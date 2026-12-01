@@ -46,10 +46,14 @@ import {
   calculateFixedAssetValuation,
   calculateTotalLiquidCash,
   classifyTransaction,
+  getAccountCreditBill,
+  isCreditAccount,
+  isKprDebtRecord,
   MonthlyIncomeStatementPoint,
   isInternalTransfer,
   isOperatingIncome,
   isOperatingExpense,
+  normalizeAbsAmount,
   parseLocalDate,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
@@ -162,6 +166,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportMonth, setExportMonth] = useState<number>(() => new Date().getMonth() + 1);
   const [exportYear, setExportYear] = useState<number>(() => new Date().getFullYear());
+  const [balanceSheetLoanFilter, setBalanceSheetLoanFilter] = useState<'all' | 'active' | 'paid'>('all');
 
   // Synced Period State & O(1) Pre-Index Map shared across all ReportsTab period modules
   const [isSankeyPending, startSankeyTransition] = useTransition();
@@ -432,6 +437,117 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const balanceSheetData = useMemo(() => {
     return calculateBalanceSheet(accounts, emergencyTransactions, investments, debts, syncedFixedAssets, journalLines, coaList);
   }, [accounts, emergencyTransactions, investments, debts, syncedFixedAssets, journalLines, coaList]);
+
+  const creditAccountBreakdowns = useMemo(() => {
+    const creditAccounts = accounts.filter((acc) => isCreditAccount(acc));
+    const usageCountMap = new Map<string, number>();
+    const usageVolumeMap = new Map<string, number>();
+
+    transactions.forEach((tx) => {
+      if (!tx?.accountId || tx.isAdjustment || tx.linkedDebtAction === 'pay') return;
+      usageCountMap.set(tx.accountId, (usageCountMap.get(tx.accountId) || 0) + 1);
+      usageVolumeMap.set(
+        tx.accountId,
+        (usageVolumeMap.get(tx.accountId) || 0) + normalizeAbsAmount(tx.amount)
+      );
+    });
+
+    const rawItems = creditAccounts.map((acc) => {
+      const bill = getAccountCreditBill(acc);
+      const limit = normalizeAbsAmount(acc.creditLimit ?? acc.startingBalance);
+      const utilizationPct = limit > 0 ? Math.min(999, (bill / limit) * 100) : 0;
+      const txCount = usageCountMap.get(acc.id) || 0;
+      const txVolume = usageVolumeMap.get(acc.id) || 0;
+      return {
+        id: acc.id,
+        name: acc.name,
+        typeLabel: acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater',
+        bill,
+        limit,
+        utilizationPct,
+        txCount,
+        txVolume,
+        isMostUsed: false,
+      };
+    });
+
+    let topUsedId: string | null = null;
+    let bestTxCount = 0;
+    let bestScoreBill = -1;
+    rawItems.forEach((item) => {
+      if (
+        item.txCount > bestTxCount ||
+        (item.txCount === bestTxCount && item.txCount > 0 && item.bill > bestScoreBill)
+      ) {
+        bestTxCount = item.txCount;
+        bestScoreBill = item.bill;
+        topUsedId = item.id;
+      }
+    });
+
+    const sortedItems = rawItems
+      .map((item) => ({
+        ...item,
+        isMostUsed: Boolean(topUsedId && item.id === topUsedId && bestTxCount > 0),
+      }))
+      .sort((a, b) => b.bill - a.bill || b.txCount - a.txCount || a.name.localeCompare(b.name));
+
+    const itemBillsTotal = sortedItems.reduce((sum, item) => sum + item.bill, 0);
+    const journalDelta = balanceSheetData.creditCardPaylaterBills - itemBillsTotal;
+
+    return {
+      items: sortedItems,
+      itemBillsTotal,
+      journalDelta,
+    };
+  }, [accounts, transactions, balanceSheetData.creditCardPaylaterBills]);
+
+  const loanBreakdowns = useMemo(() => {
+    const paymentCountByDebt = new Map<string, number>();
+    transactions.forEach((tx) => {
+      if (tx?.linkedDebtAction === 'pay' && tx.linkedDebtId) {
+        paymentCountByDebt.set(
+          tx.linkedDebtId,
+          (paymentCountByDebt.get(tx.linkedDebtId) || 0) + 1
+        );
+      }
+    });
+
+    const items = (debts || []).map((debt) => {
+      const remaining = Math.max(0, normalizeAbsAmount(debt.balance));
+      const isPaidOff = remaining <= 0;
+      const isKpr = isKprDebtRecord(debt);
+      return {
+        id: debt.id,
+        name: debt.name,
+        typeLabel: isKpr ? 'KPR / Properti' : debt.category || 'Pinjaman Bank / Personal',
+        isKpr,
+        remaining,
+        isPaidOff,
+        monthlyInstallment: normalizeAbsAmount(debt.minPayment),
+        apr: Number(debt.interestRate) || 0,
+        paidTxCount: paymentCountByDebt.get(debt.id) || 0,
+      };
+    });
+
+    const activeLoans = items
+      .filter((item) => !item.isPaidOff)
+      .sort((a, b) => Number(b.isKpr) - Number(a.isKpr) || b.remaining - a.remaining || a.name.localeCompare(b.name));
+    const paidLoans = items
+      .filter((item) => item.isPaidOff)
+      .sort((a, b) => Number(b.isKpr) - Number(a.isKpr) || a.name.localeCompare(b.name));
+
+    const sumActiveRemaining = activeLoans.reduce((sum, item) => sum + item.remaining, 0);
+    const journalDelta = balanceSheetData.activeDebtsBalance - sumActiveRemaining;
+
+    return {
+      totalCount: items.length,
+      activeLoans,
+      paidLoans,
+      sumActiveRemaining,
+      journalDelta,
+    };
+  }, [debts, transactions, balanceSheetData.activeDebtsBalance]);
 
   // --- 3. BUDGET VS REALIZATION CALCULATIONS (O(M_currentMonth + B) via Map Bucket) ---
   const baseBudgetVsRealization = useMemo(() => {
@@ -1909,17 +2025,240 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   <span className="text-[10px] text-slate-400">Sisi Pasiva (Liabilitas)</span>
                 </div>
 
-                <div className="p-4 space-y-3 text-xs">
-                  <div className="space-y-1.5 text-slate-600">
-                    <div className="flex justify-between">
-                      <span>Penggunaan Limit Kartu Kredit & Paylater</span>
-                      <span className="font-mono font-semibold text-rose-600">
+                <div className="p-4 space-y-5 text-xs">
+                  {/* A. Penggunaan Limit Kartu Kredit & PayLater per Akun */}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2 border-b border-slate-200 pb-1">
+                      <p className="font-bold text-slate-700 uppercase text-[11px]">
+                        A. Penggunaan Limit Kartu Kredit &amp; PayLater
+                      </p>
+                      <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                        {creditAccountBreakdowns.items.length} akun
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-slate-100 pl-2">
+                      {creditAccountBreakdowns.items.length === 0 ? (
+                        <div className="py-2 text-[11px] text-slate-400 italic">
+                          Belum ada akun kartu kredit atau paylater terdaftar.
+                        </div>
+                      ) : (
+                        creditAccountBreakdowns.items.map((item, index) => (
+                          <div
+                            key={item.id ? `cc-liab-${item.id}-${index}` : `cc-liab-${index}`}
+                            className="py-2 flex items-start justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-slate-800 font-semibold truncate">
+                                {item.name}
+                                {item.isMostUsed && (
+                                  <span className="text-amber-700 font-medium">
+                                    {' '}
+                                    · Paling sering dipakai
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                                {item.typeLabel} · {item.txCount} transaksi ·{' '}
+                                {item.limit > 0
+                                  ? `Limit ${formatterIDR.format(item.limit)} (${item.utilizationPct.toFixed(1)}% terpakai)`
+                                  : 'Limit belum diatur'}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0 font-mono tabular-nums">
+                              <div
+                                className={`font-semibold ${
+                                  item.bill > 0 ? 'text-rose-600' : 'text-slate-400'
+                                }`}
+                              >
+                                {formatterIDR.format(item.bill)}
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                {item.bill > 0 ? 'Tagihan aktif' : 'Nihil / Lunas'}
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                      {Math.abs(creditAccountBreakdowns.journalDelta) >= 1 && (
+                        <div className="py-2 flex items-center justify-between gap-3 text-slate-500">
+                          <span>Penyesuaian Jurnal Kartu Kredit / PayLater (2100/2200)</span>
+                          <span className="font-mono tabular-nums font-semibold text-rose-600">
+                            {formatterIDR.format(creditAccountBreakdowns.journalDelta)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-between font-bold text-slate-800 border-t border-slate-200 pt-1.5 mt-1 pl-2">
+                      <span>Subtotal Kartu Kredit &amp; PayLater</span>
+                      <span className="font-mono tabular-nums text-rose-600">
                         {formatterIDR.format(balanceSheetData.creditCardPaylaterBills)}
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Pinjaman Bank / Personal / KPR</span>
-                      <span className="font-mono font-semibold text-rose-600">
+                  </div>
+
+                  {/* B. Pinjaman Bank / Personal / KPR per Item (Aktif vs Lunas) */}
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2 border-b border-slate-200 pb-1.5">
+                      <div>
+                        <p className="font-bold text-slate-700 uppercase text-[11px]">
+                          B. Pinjaman Bank / Personal / KPR
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                          {loanBreakdowns.activeLoans.length} aktif · {loanBreakdowns.paidLoans.length} lunas
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setBalanceSheetLoanFilter('all')}
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                            balanceSheetLoanFilter === 'all'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Semua ({loanBreakdowns.totalCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBalanceSheetLoanFilter('active')}
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                            balanceSheetLoanFilter === 'active'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Aktif ({loanBreakdowns.activeLoans.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBalanceSheetLoanFilter('paid')}
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                            balanceSheetLoanFilter === 'paid'
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Lunas ({loanBreakdowns.paidLoans.length})
+                        </button>
+                      </div>
+                    </div>
+
+                    {loanBreakdowns.totalCount === 0 ? (
+                      <div className="py-2 pl-2 text-[11px] text-slate-400 italic">
+                        Belum ada pinjaman bank, personal, atau KPR tercatat.
+                      </div>
+                    ) : (
+                      <div className="space-y-3 pl-2">
+                        {balanceSheetLoanFilter !== 'paid' && (
+                          <div>
+                            <div className="text-[11px] font-semibold text-rose-700 mb-1">
+                              Pinjaman Masih Aktif ({loanBreakdowns.activeLoans.length})
+                            </div>
+                            {loanBreakdowns.activeLoans.length === 0 ? (
+                              <div className="py-1.5 text-[11px] text-slate-500">
+                                Tidak ada pinjaman aktif saat ini — seluruh pinjaman tercatat sudah lunas.
+                              </div>
+                            ) : (
+                              <div className="divide-y divide-slate-100">
+                                {loanBreakdowns.activeLoans.map((loan, index) => (
+                                  <div
+                                    key={loan.id ? `loan-active-${loan.id}-${index}` : `loan-active-${index}`}
+                                    className="py-2 flex items-start justify-between gap-3"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-slate-800 font-semibold truncate">
+                                        {loan.name}
+                                        <span className="text-rose-700 font-medium">
+                                          {' '}
+                                          · Masih Aktif
+                                        </span>
+                                      </div>
+                                      <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                                        {loan.typeLabel} · Cicilan {formatterIDR.format(loan.monthlyInstallment)}/bln · Bunga {loan.apr}% APR
+                                        {loan.paidTxCount > 0 ? ` · ${loan.paidTxCount}x angsuran` : ''}
+                                      </div>
+                                    </div>
+                                    <div className="text-right shrink-0 font-mono tabular-nums">
+                                      <div className="font-semibold text-rose-600">
+                                        {formatterIDR.format(loan.remaining)}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400">Sisa pokok</div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {balanceSheetLoanFilter !== 'active' && (
+                          <div>
+                            <div className="text-[11px] font-semibold text-emerald-700 mb-1">
+                              Pinjaman Sudah Lunas ({loanBreakdowns.paidLoans.length})
+                            </div>
+                            {loanBreakdowns.paidLoans.length === 0 ? (
+                              <div className="py-1.5 text-[11px] text-slate-500 flex items-center justify-between gap-2">
+                                <span>Belum ada pinjaman yang berstatus lunas.</span>
+                                {balanceSheetLoanFilter === 'paid' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setBalanceSheetLoanFilter('all')}
+                                    className="text-slate-700 font-medium underline hover:text-slate-900 whitespace-nowrap shrink-0"
+                                  >
+                                    Tampilkan Semua
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="divide-y divide-slate-100">
+                                {loanBreakdowns.paidLoans.map((loan, index) => (
+                                  <div
+                                    key={loan.id ? `loan-paid-${loan.id}-${index}` : `loan-paid-${index}`}
+                                    className="py-2 flex items-start justify-between gap-3"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-slate-700 font-medium truncate">
+                                        {loan.name}
+                                        <span className="text-emerald-700 font-semibold">
+                                          {' '}
+                                          · Lunas (Tidak ada pinjaman)
+                                        </span>
+                                      </div>
+                                      <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                                        {loan.typeLabel} · Kewajiban selesai
+                                        {loan.paidTxCount > 0 ? ` · ${loan.paidTxCount}x angsuran tercatat` : ''}
+                                      </div>
+                                    </div>
+                                    <div className="text-right shrink-0 font-mono tabular-nums">
+                                      <div className="font-semibold text-emerald-700">
+                                        {formatterIDR.format(0)}
+                                      </div>
+                                      <div className="text-[10px] text-emerald-700">Lunas</div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {Math.abs(loanBreakdowns.journalDelta) >= 1 && balanceSheetLoanFilter !== 'paid' && (
+                          <div className="py-2 border-t border-slate-100 flex items-center justify-between gap-3 text-slate-500">
+                            <span>Penyesuaian Jurnal Pinjaman &amp; Bunga Akrual (2300/2310/2390)</span>
+                            <span className="font-mono tabular-nums font-semibold text-rose-600">
+                              {formatterIDR.format(loanBreakdowns.journalDelta)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex justify-between font-bold text-slate-800 border-t border-slate-200 pt-1.5 mt-2 pl-2">
+                      <span>Subtotal Pinjaman Aktif (Bank / Personal / KPR)</span>
+                      <span className="font-mono tabular-nums text-rose-600">
                         {formatterIDR.format(balanceSheetData.activeDebtsBalance)}
                       </span>
                     </div>
@@ -1927,7 +2266,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
                   <div className="p-3 bg-rose-50 rounded-lg border border-rose-200 flex justify-between items-center font-black text-xs text-rose-900 mt-2">
                     <span>TOTAL KEWAJIBAN (UTANG)</span>
-                    <span className="font-mono text-sm">{formatterIDR.format(balanceSheetData.totalLiabilities)}</span>
+                    <span className="font-mono tabular-nums text-sm">{formatterIDR.format(balanceSheetData.totalLiabilities)}</span>
                   </div>
                 </div>
               </div>

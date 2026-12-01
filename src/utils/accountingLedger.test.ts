@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_COA_LIST } from '../coaUtils';
-import { Account, Transaction } from '../types';
+import { Account, Debt, Transaction } from '../types';
 import {
   calculateAccountGLBalance,
   calculateBalanceSheet,
@@ -329,3 +329,89 @@ test('marks interest-bearing debt history unverifiable when payment split is mis
   );
   assert.equal(review.debtBalances[0].status, 'unverifiable');
 });
+
+test('syncs unlinked KPR and personal loan debts into journal ledger and balance sheet totals', () => {
+  const kprDebt: Debt = {
+    id: 'kpr-1',
+    name: 'KPR Rumah Utama',
+    balance: 450_000_000,
+    interestRate: 8.5,
+    minPayment: 4_500_000,
+    purpose: 'productive',
+    category: 'KPR / Properti',
+    startDate: '2025-01-01',
+    propertyPrice: 550_000_000,
+    downPayment: 100_000_000,
+  };
+  const bankLoan: Debt = {
+    id: 'loan-2',
+    name: 'KTA Bank Mandiri',
+    balance: 25_000_000,
+    interestRate: 12,
+    minPayment: 1_500_000,
+    purpose: 'consumptive',
+    category: 'Pinjaman Bank',
+    startDate: '2025-01-10',
+  };
+  const paidOffLoan: Debt = {
+    id: 'loan-3',
+    name: 'Pinjaman Lama Lunas',
+    balance: 0,
+    interestRate: 0,
+    minPayment: 0,
+    purpose: 'consumptive',
+    category: 'Pinjaman Personal',
+  };
+
+  const bankWithOpening: Account = {
+    ...bank,
+    startingBalance: 100_000_000,
+    currentBalance: 94_000_000,
+    openingDate: '2025-01-01',
+  };
+
+  const kprPayment = transaction({
+    id: 'tx-kpr-pay-1',
+    date: '2025-02-01',
+    accountId: bankWithOpening.id,
+    type: 'expense',
+    category: 'Cicilan KPR',
+    description: 'Angsuran KPR bulan 1',
+    amount: 6_000_000,
+    linkedDebtId: kprDebt.id,
+    linkedDebtAction: 'pay',
+    linkedKprBreakdown: {
+      principalPart: 2_000_000,
+      interestPart: 4_000_000,
+      principalCoaCode: '2310',
+      interestCoaCode: '5810',
+    },
+  });
+
+  const ledger = buildJournalLedger(
+    [kprPayment],
+    [bankWithOpening],
+    DEFAULT_COA_LIST,
+    [kprDebt, bankLoan, paidOffLoan]
+  );
+
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+
+  const coaBalances = calculateCoaLedgerBalances(ledger.lines, DEFAULT_COA_LIST);
+  assert.equal(coaBalances.find((b) => b.coaCode === '2310')?.balance, 450_000_000);
+  assert.equal(coaBalances.find((b) => b.coaCode === '2300')?.balance, 25_000_000);
+
+  const summary = calculateBalanceSheet(
+    [bankWithOpening],
+    [],
+    [],
+    [kprDebt, bankLoan, paidOffLoan],
+    [],
+    ledger.lines,
+    DEFAULT_COA_LIST
+  );
+  assert.equal(summary.activeDebtsBalance, 475_000_000);
+  assert.equal(summary.totalLiabilities, 475_000_000);
+  assert.equal(summary.isBalanced, true);
+});
+

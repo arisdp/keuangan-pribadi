@@ -1,7 +1,12 @@
 import { getAccountCoaMapping, AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
-import { Account, JournalEntry, JournalLine, Transaction } from '../types';
+import { Account, Debt, JournalEntry, JournalLine, Transaction } from '../types';
 import { resolveTransactionCoaCodes } from './kprPresets';
-import { isCreditAccount, normalizeAbsAmount, normalizeDebtPaymentBreakdown } from './accountingEngine';
+import {
+  isCreditAccount,
+  isKprDebtRecord,
+  normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
+} from './accountingEngine';
 
 export interface JournalLedger {
   entries: JournalEntry[];
@@ -145,6 +150,21 @@ export function buildTransactionJournal(
     if (entries.length > 0) return combineLedgers(entries);
   }
 
+  if (transaction.linkedDebtAction === 'pay' && transaction.linkedDebtId) {
+    const liabilityCode = transaction.coaDebitCode ||
+      (/kpr|properti/i.test(transaction.category) ? '2310' : LIABILITY_CODE);
+    return makeEntry(
+      `journal-${transactionId}`,
+      date,
+      description,
+      liabilityCode,
+      transaction.coaCreditCode || sourceCode,
+      amount,
+      'transaction',
+      transactionId
+    );
+  }
+
   if (transaction.linkedAccountId) {
     const linkedCode = getAccountCode(transaction.linkedAccountId, accounts, coaList);
     const isTransferOut = transaction.category.toLowerCase() === 'mutasi keluar';
@@ -235,9 +255,11 @@ export function buildTransactionJournal(
 export function buildJournalLedger(
   transactions: Transaction[],
   accounts: Account[],
-  coaList: AccountCOA[] = DEFAULT_COA_LIST
+  coaList: AccountCOA[] = DEFAULT_COA_LIST,
+  debts: Debt[] = []
 ): JournalLedger {
-  const transactionLedgers = (transactions || []).map((transaction) =>
+  const safeTransactions = transactions || [];
+  const transactionLedgers = safeTransactions.map((transaction) =>
     buildTransactionJournal(transaction, accounts, coaList)
   );
   const openingLedgers = (accounts || []).flatMap((account) => {
@@ -253,7 +275,67 @@ export function buildJournalLedger(
       : makeEntry(id, account.openingDate || '', `Saldo awal — ${account.name}`, accountCode, OPENING_EQUITY_CODE, openingAmount, 'opening_balance');
     return [ledger];
   });
-  return combineLedgers([...openingLedgers, ...transactionLedgers]);
+
+  const openingDebtLedgers = (debts || []).flatMap((debt) => {
+    const cleanNameLower = (debt.name || '').trim().toLowerCase();
+    const hasCreateTx = safeTransactions.some(
+      (tx) =>
+        tx.linkedDebtAction === 'create' &&
+        (tx.linkedDebtId === debt.id ||
+          (!tx.linkedDebtId && cleanNameLower && (tx.description || '').toLowerCase().includes(cleanNameLower)))
+    );
+    if (hasCreateTx) return [];
+
+    const paidPrincipalFromTxs = safeTransactions.reduce((sum, tx) => {
+      if (tx.linkedDebtAction !== 'pay' || tx.linkedDebtId !== debt.id) return sum;
+      if (tx.linkedKprBreakdown) {
+        return sum + normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown).principalPart;
+      }
+      return sum + getAmount(tx.amount);
+    }, 0);
+
+    const accruedInterestFromAdjustments = safeTransactions.reduce((sum, tx) => {
+      if (
+        tx.isAdjustment &&
+        tx.adjustmentType === 'debt_interest_accrual' &&
+        tx.linkedDebtId === debt.id
+      ) {
+        return sum + getAmount(tx.amount);
+      }
+      return sum;
+    }, 0);
+
+    const openingDebtPrincipal = Math.max(
+      0,
+      getAmount(debt.balance) + paidPrincipalFromTxs - accruedInterestFromAdjustments
+    );
+    if (openingDebtPrincipal <= 0) return [];
+
+    const isKpr = isKprDebtRecord(debt);
+    const liabilityCode = isKpr
+      ? debt.kprCoaSnapshot?.principalLiabilityCode || '2310'
+      : LIABILITY_CODE;
+    const debitCode = isKpr
+      ? debt.kprCoaSnapshot?.propertyAssetCode || '1600'
+      : OPENING_EQUITY_CODE;
+    const entryLabel = isKpr
+      ? `Saldo awal kewajiban KPR — ${debt.name}`
+      : `Saldo awal kewajiban pinjaman — ${debt.name}`;
+
+    return [
+      makeEntry(
+        `opening-debt-${debt.id}`,
+        debt.startDate || '',
+        entryLabel,
+        debitCode,
+        liabilityCode,
+        openingDebtPrincipal,
+        'opening_balance'
+      ),
+    ];
+  });
+
+  return combineLedgers([...openingLedgers, ...openingDebtLedgers, ...transactionLedgers]);
 }
 
 export function calculateCoaLedgerBalances(lines: JournalLine[], coaList: AccountCOA[] = DEFAULT_COA_LIST): CoaLedgerBalance[] {

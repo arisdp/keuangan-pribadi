@@ -2656,6 +2656,359 @@ Aturan Ketat:
     }
   });
 
+  // 17. AI Financial Insights (3 Key Spending Habit Highlights via gemini-4-hydrogen)
+  app.post("/api/ai-financial-insights", async (req, res) => {
+    try {
+      const snapshot = req.body?.snapshot;
+      if (!snapshot || !snapshot.hasData || !Array.isArray(snapshot.topCategories) || snapshot.topCategories.length === 0) {
+        return res.status(400).json({
+          error: "Data pengeluaran bulan berjalan diperlukan untuk menyusun AI Financial Insights.",
+        });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(503).json({
+          error:
+            "Kunci API Gemini belum terkonfigurasi di server. Tambahkan GEMINI_API_KEY di Settings > Secrets untuk mengaktifkan AI Financial Insights.",
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { "User-Agent": "aistudio-build" },
+        },
+      });
+
+      const prompt = `Anda adalah penasihat keuangan pribadi Indonesia yang ringkas, objektif, dan berbasis data.
+Analisis kebiasaan belanja pengguna pada bulan "${String(snapshot.analysisMonthLabel || "bulan ini")}" berdasarkan data aktual berikut:
+${JSON.stringify(
+  {
+    analysisMonthLabel: snapshot.analysisMonthLabel,
+    prevMonthLabel: snapshot.prevMonthLabel,
+    totalCurrentExpense: snapshot.totalCurrentExpense,
+    totalPrevExpense: snapshot.totalPrevExpense,
+    expenseChangePct: snapshot.expenseChangePct,
+    totalCurrentIncome: snapshot.totalCurrentIncome,
+    totalCurrentSaving: snapshot.totalCurrentSaving,
+    savingsRatePct: snapshot.savingsRatePct,
+    topCategories: (snapshot.topCategories || []).slice(0, 6),
+    overBudgetCategories: snapshot.overBudgetCategories || [],
+    activeGoalsCount: snapshot.activeGoalsCount || 0,
+    totalGoalRemaining: snapshot.totalGoalRemaining || 0,
+    nearestGoalTitle: snapshot.nearestGoalTitle || "",
+  },
+  null,
+  2
+)}
+
+Tugas Anda:
+Susun TEPAT 3 poin utama \`insights\` yang paling relevan dan langsung mudah dipahami pengguna:
+1. Poin 1 (\`type: "top_category"\`): Soroti kategori pengeluaran tertinggi bulan ini (contoh gaya bahasa: "Kategori pengeluaran tertinggi bulan ini adalah Makanan sebesar Rp ... (...% dari total belanja)").
+2. Poin 2 (\`type: "habit_pattern"\`): Soroti pola kebiasaan belanja penting bulan ini — misalnya kategori yang melampaui anggaran/rata-rata 3 bulan atau perbandingan laju pengeluaran dibanding bulan lalu (${String(snapshot.prevMonthLabel || "bulan lalu")}).
+3. Poin 3 (\`type: "savings_action"\`): Berikan saran tindakan konkret untuk menjaga atau mempercepat target tabungan (contoh gaya bahasa: "Saran: Kurangi pengeluaran Hiburan sekitar Rp ... per bulan agar target tabungan lebih cepat tercapai").
+
+Aturan Ketat:
+- Semua angka Rupiah, persentase, dan nama kategori WAJIB merujuk data di atas (JANGAN mengarang angka atau kategori fiktif).
+- \`title\`: judul pendek 3-6 kata Bahasa Indonesia.
+- \`description\`: 1-2 kalimat ringkas, jelas, dan langsung pada inti temuan.
+- \`metricLabel\`: label angka singkat untuk tampilan tabular (mis. "Rp 2.450.000 · 38%" atau "+24% vs rata-rata 3 bln" atau "Target hemat Rp 300.000/bln").
+- \`category\`: nama kategori utama yang paling relevan dari input.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              headline: {
+                type: Type.STRING,
+                description: "1 kalimat ringkasan singkat kebiasaan belanja bulan ini.",
+              },
+              insights: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    type: {
+                      type: Type.STRING,
+                      description: "'top_category', 'habit_pattern', atau 'savings_action'.",
+                    },
+                    category: {
+                      type: Type.STRING,
+                      description: "Nama kategori terkait dari data pengguna.",
+                    },
+                    title: {
+                      type: Type.STRING,
+                      description: "Judul ringkas 3-6 kata.",
+                    },
+                    description: {
+                      type: Type.STRING,
+                      description: "1-2 kalimat isi poin utama dalam Bahasa Indonesia.",
+                    },
+                    metricLabel: {
+                      type: Type.STRING,
+                      description: "Ringkasan angka/persentase singkat untuk poin ini.",
+                    },
+                  },
+                  required: ["type", "category", "title", "description", "metricLabel"],
+                },
+              },
+            },
+            required: ["headline", "insights"],
+          },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        return res.status(502).json({
+          error: "Model AI tidak mengembalikan AI Financial Insights. Silakan coba lagi.",
+        });
+      }
+
+      const parsed = JSON.parse(rawText);
+      const rawInsights = Array.isArray(parsed?.insights) ? parsed.insights.slice(0, 3) : [];
+      if (rawInsights.length === 0) {
+        return res.status(502).json({
+          error: "Respons poin AI Financial Insights kosong. Silakan coba lagi.",
+        });
+      }
+
+      const allowedTypes = new Set(["top_category", "habit_pattern", "savings_action"]);
+      const defaultTypes = ["top_category", "habit_pattern", "savings_action"];
+
+      const normalizedInsights = rawInsights.map((item: any, idx: number) => {
+        const rawType = String(item?.type || "").trim();
+        return {
+          type: allowedTypes.has(rawType) ? rawType : defaultTypes[idx % 3],
+          category: String(item?.category || snapshot.topCategories[0]?.category || "Pengeluaran").trim(),
+          title: String(item?.title || `Poin Analisis ${idx + 1}`).trim(),
+          description: String(item?.description || "").trim(),
+          metricLabel: String(item?.metricLabel || "").trim(),
+        };
+      });
+
+      return res.json({
+        headline: String(parsed?.headline || "").trim(),
+        insights: normalizedInsights,
+        generatedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Financial Insights Error]:", error);
+      const status =
+        typeof error?.status === "number" && error.status >= 400
+          ? error.status
+          : 500;
+      return res.status(status).json({
+        error:
+          error?.message ||
+          "Gagal memuat AI Financial Insights dari layanan Gemini.",
+      });
+    }
+  });
+
+  // 18. AI Financial Goal Tracker (Monthly Saving Allocation Adjustment via gemini-4-hydrogen)
+  app.post("/api/ai-goal-tracker", async (req, res) => {
+    try {
+      const evaluation = req.body?.evaluation;
+      if (!evaluation || !Array.isArray(evaluation.goals) || evaluation.goals.length === 0) {
+        return res.status(400).json({
+          error: "Minimal satu target tabungan atau investasi diperlukan untuk analisis Goal Tracker.",
+        });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(503).json({
+          error:
+            "Kunci API Gemini belum terkonfigurasi di server. Tambahkan GEMINI_API_KEY di Settings > Secrets untuk mengaktifkan rekomendasi AI Financial Goal Tracker.",
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { "User-Agent": "aistudio-build" },
+        },
+      });
+
+      const compactGoals = evaluation.goals.slice(0, 12).map((g: any) => ({
+        id: String(g?.id || ""),
+        title: String(g?.title || ""),
+        goalKind: g?.goalKind === "investment" ? "investment" : "saving",
+        category: String(g?.category || ""),
+        targetAmount: Math.max(0, Math.round(Number(g?.targetAmount) || 0)),
+        currentAmount: Math.max(0, Math.round(Number(g?.currentAmount) || 0)),
+        remainingAmount: Math.max(0, Math.round(Number(g?.remainingAmount) || 0)),
+        monthsRemaining: Math.max(1, Number(g?.monthsRemaining) || 1),
+        isOverdue: Boolean(g?.isOverdue),
+        requiredMonthlySaving: Math.max(0, Math.round(Number(g?.requiredMonthlySaving) || 0)),
+        actualMonthlySavingRate: Math.max(0, Math.round(Number(g?.actualMonthlySavingRate) || 0)),
+        monthlyGap: Math.max(0, Math.round(Number(g?.monthlyGap) || 0)),
+        status: String(g?.status || "behind"),
+      }));
+
+      const prompt = `Anda adalah perencana keuangan pribadi Indonesia.
+Evaluasi progres target keuangan pengguna terhadap sisa waktu hingga tanggal target, lalu berikan rekomendasi penyesuaian alokasi tabungan/investasi bulanan yang realistis agar target yang tertinggal dapat tercapai.
+
+Ringkasan Arus Kas & Tabungan 3 Bulan Terakhir:
+- Rata-rata Pemasukan/bln: ${Math.round(Number(evaluation.avgMonthlyIncome3M) || 0)}
+- Rata-rata Pengeluaran Operasional/bln: ${Math.round(Number(evaluation.avgMonthlyExpense3M) || 0)}
+- Rata-rata Surplus Bersih/bln: ${Math.round(Number(evaluation.avgMonthlyFreeSurplus) || 0)}
+- Rata-rata Tabungan Aktual/bln: ${Math.round(Number(evaluation.avgMonthlySavingRate3M) || 0)}
+- Rata-rata Investasi Aktual/bln: ${Math.round(Number(evaluation.avgMonthlyInvestmentRate3M) || 0)}
+
+Pos Pengeluaran Terbesar yang Dapat Dievaluasi:
+${JSON.stringify((evaluation.trimCandidateCategories || []).slice(0, 6), null, 2)}
+
+Daftar Target Keuangan Pengguna:
+${JSON.stringify(compactGoals, null, 2)}
+
+Aturan Ketat:
+1. Kembalikan rekomendasi untuk SETIAP goal berdasarkan \`id\` persis seperti pada input.
+2. Untuk goal berstatus 'completed', isi \`recommendedMonthlyAllocation: 0\` dan \`suggestedTrimAmount: 0\`.
+3. Untuk goal berstatus 'behind' atau 'overdue', rekomendasikan \`recommendedMonthlyAllocation\` (kelipatan Rp 10.000) yang mengejar \`requiredMonthlySaving\` secara realistis sesuai \`avgMonthlyFreeSurplus\` atau dengan memangkas salah satu pos pada \`trimCandidateCategories\`.
+4. Untuk goal 'on_track', pertahankan minimal \`requiredMonthlySaving\` atau sedikit pengamanan agar tetap tepat waktu.
+5. Sebutkan \`suggestedTrimCategory\` (pilih persis dari \`trimCandidateCategories\` jika menyarankan realokasi, atau string kosong jika surplus sudah mencukupi) dan \`suggestedTrimAmount\` (kelipatan Rp 10.000).
+6. Tulis \`actionAdvice\` (1-2 kalimat Bahasa Indonesia) yang menyebut nilai Rupiah konkret dan cara menutup kekurangan bulanan.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              overallAssessment: {
+                type: Type.STRING,
+                description: "Ringkasan 1-2 kalimat kondisi pencapaian seluruh goal terhadap sisa waktu.",
+              },
+              recommendations: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    goalId: {
+                      type: Type.STRING,
+                      description: "ID goal persis seperti pada input.",
+                    },
+                    recommendedMonthlyAllocation: {
+                      type: Type.NUMBER,
+                      description: "Alokasi tabungan/investasi bulanan yang direkomendasikan (Rupiah bulat).",
+                    },
+                    suggestedTrimCategory: {
+                      type: Type.STRING,
+                      description: "Kategori pengeluaran yang disarankan dikurangi untuk menutup selisih, atau kosong.",
+                    },
+                    suggestedTrimAmount: {
+                      type: Type.NUMBER,
+                      description: "Nominal pengurangan bulanan dari kategori tersebut (Rupiah bulat).",
+                    },
+                    actionAdvice: {
+                      type: Type.STRING,
+                      description: "1-2 kalimat saran praktis penyesuaian alokasi tabungan bulanan.",
+                    },
+                  },
+                  required: [
+                    "goalId",
+                    "recommendedMonthlyAllocation",
+                    "suggestedTrimCategory",
+                    "suggestedTrimAmount",
+                    "actionAdvice",
+                  ],
+                },
+              },
+            },
+            required: ["overallAssessment", "recommendations"],
+          },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        return res.status(502).json({
+          error: "Model AI tidak mengembalikan saran Goal Tracker. Silakan coba lagi.",
+        });
+      }
+
+      const parsed = JSON.parse(rawText);
+      const rawRecs = Array.isArray(parsed?.recommendations) ? parsed.recommendations : [];
+
+      const normalizedRecommendations = compactGoals.map((g, idx) => {
+        const match =
+          rawRecs.find((r: any) => String(r?.goalId || "").trim() === g.id) || rawRecs[idx];
+
+        const rawAlloc = Number(match?.recommendedMonthlyAllocation);
+        const fallbackAlloc =
+          g.status === "completed"
+            ? 0
+            : Math.max(10000, Math.round(g.requiredMonthlySaving / 10000) * 10000);
+        const recommendedMonthlyAllocation =
+          g.status === "completed"
+            ? 0
+            : Number.isFinite(rawAlloc) && rawAlloc > 0
+            ? Math.max(10000, Math.round(rawAlloc / 10000) * 10000)
+            : fallbackAlloc;
+
+        const rawTrim = Number(match?.suggestedTrimAmount);
+        const suggestedTrimAmount =
+          g.status === "completed" || !Number.isFinite(rawTrim) || rawTrim <= 0
+            ? 0
+            : Math.round(rawTrim / 10000) * 10000;
+
+        return {
+          goalId: g.id,
+          recommendedMonthlyAllocation,
+          suggestedTrimCategory: String(match?.suggestedTrimCategory || "").trim(),
+          suggestedTrimAmount,
+          actionAdvice:
+            String(match?.actionAdvice || "").trim() ||
+            (g.status === "completed"
+              ? "Target sudah tercapai penuh; alokasi bulanan dapat dialihkan ke tujuan berikutnya."
+              : `Sisihkan Rp ${recommendedMonthlyAllocation.toLocaleString("id-ID")}/bulan agar target tercapai dalam ${g.monthsRemaining} bulan.`),
+        };
+      });
+
+      const totalRecommendedMonthlySaving = normalizedRecommendations.reduce(
+        (sum, r) => sum + r.recommendedMonthlyAllocation,
+        0
+      );
+
+      return res.json({
+        overallAssessment:
+          String(parsed?.overallAssessment || "").trim() ||
+          "Evaluasi progres target dan rekomendasi penyesuaian alokasi bulanan selesai disusun.",
+        totalRecommendedMonthlySaving,
+        recommendations: normalizedRecommendations,
+        generatedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Financial Goal Tracker Error]:", error);
+      const status =
+        typeof error?.status === "number" && error.status >= 400
+          ? error.status
+          : 500;
+      return res.status(status).json({
+        error:
+          error?.message ||
+          "Gagal memproses saran Goal Tracker AI dari layanan Gemini.",
+      });
+    }
+  });
+
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

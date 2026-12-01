@@ -986,7 +986,7 @@ const DISTRIBUTION_PIE_COLORS = [
   '#64748b', // Slate
 ];
 
-function buildCategoryToMainGroupMap(
+export function buildCategoryToMainGroupMap(
   masterCategories: CategoryNode[] = []
 ): Map<string, string> {
   const hierarchy =

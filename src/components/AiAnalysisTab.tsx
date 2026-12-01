@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction } from '../types';
+import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal } from '../types';
 import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Coins, Percent, PiggyBank, Wallet, Calendar, Scale, Flame, Snowflake, Zap, Award, ListOrdered, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { getAccountCreditBill, getCreditAccounts, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../utils/accountingEngine';
@@ -18,6 +18,9 @@ import { CategoryAnomalyTrendChart } from './CategoryAnomalyTrendChart';
 import { AnomalyDistributionPieChart } from './AnomalyDistributionPieChart';
 import { AnomalyHistoryChatBox } from './AnomalyHistoryChatBox';
 import { AiBudgetProjectionCard } from './AiBudgetProjectionCard';
+import { AiFinancialInsightsCard } from './AiFinancialInsightsCard';
+import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
+import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -29,6 +32,8 @@ interface AiAnalysisTabProps {
   emergencyBalance: number;
   investments: InvestmentAsset[];
   masterCategories?: CategoryNode[];
+  savingsGoals?: SavingsGoal[];
+  investmentGoals?: InvestmentGoal[];
   externalCleanupTarget?: {
     category?: string;
     startDate?: string;
@@ -37,6 +42,13 @@ interface AiAnalysisTabProps {
   } | null;
   onApplyBudgetSuggestion: (category: string, recommendedLimit: number) => void;
   onBatchApplyBudgets?: (items: Array<{ category: string; limit: number }>) => void;
+  onApplyGoalAllocation?: (params: {
+    category: string;
+    monthlyLimit: number;
+    budgetType: 'saving' | 'investment';
+    investmentGoalId?: string;
+    goalTitle: string;
+  }) => void;
   onConsolidateCategories?: (sourceCategories: string[], targetCategory: string) => void;
   onReassignTransactionCategories?: (transactionIds: string[], targetCategory: string) => void;
   onBatchReassignTransactionCategories?: (
@@ -207,9 +219,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   emergencyBalance,
   investments = [],
   masterCategories = [],
+  savingsGoals = [],
+  investmentGoals = [],
   externalCleanupTarget = null,
   onApplyBudgetSuggestion,
   onBatchApplyBudgets,
+  onApplyGoalAllocation,
   onConsolidateCategories,
   onReassignTransactionCategories,
   onBatchReassignTransactionCategories,
@@ -947,6 +962,13 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </div>
       </div>
 
+      {/* AI FINANCIAL INSIGHTS: 3 POIN UTAMA KEBIASAAN BELANJA GEMINI */}
+      <AiFinancialInsightsCard
+        transactions={transactions}
+        budgets={budgets}
+        savingsGoals={savingsGoals}
+      />
+
       {/* AI BUDGET PROJECTION: PREDIKSI KEBUTUHAN ANGGARAN BULAN DEPAN */}
       <AiBudgetProjectionCard
         transactions={transactions}
@@ -964,6 +986,21 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         aiAnalysisResult={result}
         trendAnalysisResult={trendResult}
         compareResult={compareResult}
+      />
+
+      {/* TREEMAP HIRARKI PENGELUARAN: KATEGORI UTAMA -> SUB-KATEGORI */}
+      <ExpenseHierarchyTreemapCard
+        transactions={transactions}
+        masterCategories={masterCategories}
+      />
+
+      {/* AI FINANCIAL GOAL TRACKER: PROGRES WAKTU & PENYESUAIAN ALOKASI BULANAN */}
+      <AiFinancialGoalTrackerCard
+        transactions={transactions}
+        budgets={budgets}
+        savingsGoals={savingsGoals}
+        investmentGoals={investmentGoals}
+        onApplyGoalAllocation={onApplyGoalAllocation}
       />
 
       {/* PROYEKSI ARUS KAS 3 BULAN KE DEPAN */}

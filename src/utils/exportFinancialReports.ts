@@ -191,9 +191,16 @@ export const exportBalanceSheetToCSV = (
 
   csv += `KEWAJIBAN & UTANG (LIABILITIES),NILAI (IDR)\n`;
   csv += `Tagihan Kartu Kredit & Paylater,${data.creditCardPaylaterBills}\n`;
-  csv += `Sisa Pinjaman & Utang Aktif,${data.activeDebtsBalance}\n`;
+  getCreditAccounts(accounts).forEach(acc => {
+    const bill = getAccountCreditBill(acc);
+    const typeLabel = acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater';
+    csv += `  - "${acc.name.replace(/"/g, '""')} (${typeLabel})",${bill}\n`;
+  });
+  csv += `Sisa Pinjaman & Utang Aktif (Bank / Personal / KPR),${data.activeDebtsBalance}\n`;
   debts.forEach(d => {
-    csv += `  - ${d.name},${d.balance}\n`;
+    const rem = Math.max(0, d.balance || 0);
+    const statusLabel = rem > 0 ? 'Aktif' : 'Lunas';
+    csv += `  - "${d.name.replace(/"/g, '""')} (${d.category || 'Pinjaman'} - ${statusLabel})",${rem}\n`;
   });
   csv += `TOTAL KEWAJIBAN,${data.totalLiabilities}\n\n`;
 
@@ -421,13 +428,16 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     };
   });
 
-  const debtItems = debts
-    .filter((d) => (d.balance || 0) > 0)
-    .map((d) => ({
-      name: d.name,
-      category: d.category,
-      balance: d.balance,
-    }));
+  const debtItems = [...debts]
+    .sort((a, b) => (b.balance || 0) - (a.balance || 0))
+    .map((d) => {
+      const rem = Math.max(0, d.balance || 0);
+      return {
+        name: d.name,
+        category: `${d.category || 'Pinjaman'} · ${rem > 0 ? 'Aktif' : 'Lunas'}`,
+        balance: rem,
+      };
+    });
 
   const creditBillItems = getCreditAccounts(accounts)
     .map((acc) => ({
@@ -435,7 +445,7 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
       typeLabel: acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater',
       bill: getAccountCreditBill(acc),
     }))
-    .filter((item) => item.bill > 0);
+    .sort((a, b) => b.bill - a.bill);
 
   const monthTxs = transactions.filter((t) => t?.date && t.date.startsWith(ymPrefix));
   const incomeMap: Record<string, number> = {};

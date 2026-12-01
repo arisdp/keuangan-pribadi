@@ -184,8 +184,8 @@ export default function App() {
   const [kprCoaMapping, setKprCoaMapping] = useState<KprCoaMappingConfig>(DEFAULT_KPR_COA_MAPPING);
   const [investmentGoals, setInvestmentGoals] = useState<InvestmentGoal[]>([]);
   const journalLedger = useMemo(
-    () => buildJournalLedger(transactions, accounts, coaList),
-    [transactions, accounts, coaList]
+    () => buildJournalLedger(transactions, accounts, coaList, debts),
+    [transactions, accounts, coaList, debts]
   );
 
   useEffect(() => {
@@ -585,7 +585,7 @@ export default function App() {
         usedLimit: Math.max(0, limit - recordedAvailableLimit),
       };
     });
-    const nextJournalLedger = buildJournalLedger(nextTransactions, nextAccounts, nextCoaList);
+    const nextJournalLedger = buildJournalLedger(nextTransactions, nextAccounts, nextCoaList, nextDebts);
     const nextChangeLogs = Array.isArray(pkg.masterChangeLogs) ? pkg.masterChangeLogs : [];
     const nextInvestmentGoals = Array.isArray(pkg.investmentGoals) ? pkg.investmentGoals : [];
 
@@ -2533,6 +2533,42 @@ export default function App() {
     });
   };
 
+  // AI Goal Tracker allocation handler (updates saving/investment budget & optional investment goal monthlyContribution)
+  const handleApplyGoalAllocation = (params: {
+    category: string;
+    monthlyLimit: number;
+    budgetType: 'saving' | 'investment';
+    investmentGoalId?: string;
+    goalTitle: string;
+  }) => {
+    const cleanCat = String(params.category || '').trim() || 'Tabungan Berjangka';
+    const cleanLimit = Math.max(0, Math.round(Number(params.monthlyLimit) || 0));
+    if (cleanLimit <= 0) return;
+
+    setBudgets((prev) => {
+      const lower = cleanCat.toLowerCase();
+      const exists = prev.some((b) => String(b.category || '').trim().toLowerCase() === lower);
+      if (exists) {
+        return prev.map((b) =>
+          String(b.category || '').trim().toLowerCase() === lower
+            ? { ...b, limit: cleanLimit, type: params.budgetType }
+            : b
+        );
+      }
+      return [...prev, { category: cleanCat, type: params.budgetType, limit: cleanLimit }];
+    });
+
+    if (params.investmentGoalId) {
+      setInvestmentGoals((prev) =>
+        prev.map((g) =>
+          g.id === params.investmentGoalId
+            ? { ...g, monthlyContribution: cleanLimit }
+            : g
+        )
+      );
+    }
+  };
+
   // AI category consolidation handler: merges overly-specific transaction categories into a master category
   const handleConsolidateCategories = (sourceCategories: string[], targetCategory: string) => {
     const cleanTarget = targetCategory.trim();
@@ -3656,9 +3692,12 @@ export default function App() {
                     emergencyBalance={totalEmergencyBalance}
                     investments={investments}
                     masterCategories={masterCategories}
+                    savingsGoals={savingsGoals}
+                    investmentGoals={investmentGoals}
                     externalCleanupTarget={pendingSmartCleanupTarget}
                     onApplyBudgetSuggestion={handleApplyBudgetSuggestion}
                     onBatchApplyBudgets={handleBatchApplyBudgetSuggestions}
+                    onApplyGoalAllocation={handleApplyGoalAllocation}
                     onConsolidateCategories={handleConsolidateCategories}
                     onReassignTransactionCategories={handleReassignTransactionCategories}
                     onBatchReassignTransactionCategories={handleBatchReassignTransactionCategories}
