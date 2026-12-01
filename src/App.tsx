@@ -2503,6 +2503,36 @@ export default function App() {
     });
   };
 
+  // Batch AI budget projection application handler
+  const handleBatchApplyBudgetSuggestions = (
+    items: Array<{ category: string; limit: number }>
+  ) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setBudgets((prev) => {
+      const next = [...prev];
+      const indexByLower = new Map<string, number>();
+      next.forEach((b, idx) => {
+        indexByLower.set(String(b.category || '').trim().toLowerCase(), idx);
+      });
+
+      items.forEach((item) => {
+        const cleanCat = String(item.category || '').trim();
+        const cleanLimit = Math.max(0, Math.round(Number(item.limit) || 0));
+        if (!cleanCat || cleanLimit <= 0) return;
+        const lower = cleanCat.toLowerCase();
+        const existingIdx = indexByLower.get(lower);
+        if (existingIdx !== undefined) {
+          next[existingIdx] = { ...next[existingIdx], limit: cleanLimit };
+        } else {
+          indexByLower.set(lower, next.length);
+          next.push({ category: cleanCat, type: 'expense', limit: cleanLimit });
+        }
+      });
+
+      return next;
+    });
+  };
+
   // AI category consolidation handler: merges overly-specific transaction categories into a master category
   const handleConsolidateCategories = (sourceCategories: string[], targetCategory: string) => {
     const cleanTarget = targetCategory.trim();
@@ -3628,6 +3658,7 @@ export default function App() {
                     masterCategories={masterCategories}
                     externalCleanupTarget={pendingSmartCleanupTarget}
                     onApplyBudgetSuggestion={handleApplyBudgetSuggestion}
+                    onBatchApplyBudgets={handleBatchApplyBudgetSuggestions}
                     onConsolidateCategories={handleConsolidateCategories}
                     onReassignTransactionCategories={handleReassignTransactionCategories}
                     onBatchReassignTransactionCategories={handleBatchReassignTransactionCategories}

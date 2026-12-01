@@ -2460,6 +2460,202 @@ Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di a
     }
   });
 
+  // 16. AI Budget Projection (3-Month Avg + Price Increase Trend -> Next Month Budget)
+  app.post("/api/ai-budget-projection", async (req, res) => {
+    try {
+      const { targetMonthLabel, basisRangeLabel, monthLabels, categories } = req.body || {};
+
+      if (!Array.isArray(categories) || categories.length === 0) {
+        return res.status(400).json({
+          error: "Data pengeluaran 3 bulan terakhir diperlukan untuk memproyeksikan anggaran.",
+        });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(503).json({
+          error:
+            "Kunci API Gemini belum terkonfigurasi di server. Tambahkan GEMINI_API_KEY di Settings > Secrets untuk menjalankan AI Budget Projection.",
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { "User-Agent": "aistudio-build" },
+        },
+      });
+
+      const compactCategories = categories.slice(0, 18).map((item: any) => ({
+        category: String(item?.category || "").trim() || "Lainnya",
+        monthlyAmounts: Array.isArray(item?.monthlyAmounts)
+          ? item.monthlyAmounts.slice(0, 3).map((v: unknown) => Math.max(0, Math.round(Number(v) || 0)))
+          : [0, 0, 0],
+        threeMonthAvg: Math.max(0, Math.round(Number(item?.threeMonthAvg) || 0)),
+        activeMonthsCount: Math.max(1, Math.min(3, Number(item?.activeMonthsCount) || 1)),
+        txCount3Months: Math.max(1, Number(item?.txCount3Months) || 1),
+        avgTicketOverall: Math.max(0, Math.round(Number(item?.avgTicketOverall) || 0)),
+        ticketEscalationPct: Number(item?.ticketEscalationPct) || 0,
+        spendVelocityPct: Number(item?.spendVelocityPct) || 0,
+        historicalPriceTrendPct: Number(item?.historicalPriceTrendPct) || 0,
+        baselineProjectedBudget: Math.max(0, Math.round(Number(item?.baselineProjectedBudget) || 0)),
+        currentBudgetLimit: Math.max(0, Math.round(Number(item?.currentBudgetLimit) || 0)),
+      }));
+
+      const resolvedMonths = Array.isArray(monthLabels) && monthLabels.length === 3
+        ? monthLabels.map((m: unknown) => String(m || ""))
+        : ["Bulan -2", "Bulan -1", "Bulan Terkini"];
+
+      const prompt = `Anda adalah perencana anggaran keuangan pribadi Indonesia yang teliti dan berbasis data.
+Tugas Anda adalah memproyeksikan kebutuhan anggaran per kategori untuk bulan depan ("${String(targetMonthLabel || "Bulan Depan")}") berdasarkan rata-rata pengeluaran 3 bulan terakhir (${String(basisRangeLabel || resolvedMonths.join(" – "))}) dan tren kenaikan harga/pengeluaran historis pengguna ditambah pertimbangan inflasi realistis barang/jasa di Indonesia.
+
+Data Historis 3 Bulan per Kategori (${resolvedMonths.join(", ")}):
+${JSON.stringify(compactCategories, null, 2)}
+
+Aturan Ketat:
+1. Hitung ulang & sempurnakan proyeksi untuk SETIAP kategori di input (kembalikan \`category\` PERSIS sama dengan input).
+2. \`priceTrendAdjustmentPct\`: persentase penyesuaian kenaikan/penurunan harga bulan depan terhadap \`threeMonthAvg\` (kisaran wajar -15% s.d. +35%). Gabungkan tren historis (\`historicalPriceTrendPct\`, \`ticketEscalationPct\`, \`spendVelocityPct\`) dengan konteks jenis kebutuhan kategori (mis. bahan pangan/energi/utilitas cenderung terdampak inflasi ringan-moderat; lonjakan satu kali di 1 bulan tidak perlu diteruskan 100%).
+3. \`recommendedBudget\`: nominal Rupiah bulat kelipatan Rp 10.000 (minimal Rp 10.000) yang realistis dan konsisten dengan \`threeMonthAvg * (1 + priceTrendAdjustmentPct / 100)\`.
+4. \`trendDirection\`: 'rising' jika \`priceTrendAdjustmentPct\` >= 2.0, 'cooling' jika <= -2.0, atau 'stable' jika di antara -2.0 dan +2.0.
+5. \`rationale\`: 1-2 kalimat ringkas Bahasa Indonesia yang menjelaskan mengapa angka tersebut direkomendasikan (sebutkan perbandingan rata-rata 3 bulan dan arah tren harga/frekuensi kategori tersebut).
+6. \`headlineSummary\`: 1-2 kalimat ringkasan keseluruhan kebutuhan anggaran bulan depan dibanding rata-rata 3 bulan terakhir.
+7. \`macroInflationNote\`: 1 kalimat catatan singkat mengenai pos yang paling terdampak tren kenaikan harga.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              headlineSummary: {
+                type: Type.STRING,
+                description: "Ringkasan 1-2 kalimat kebutuhan anggaran bulan depan dalam Bahasa Indonesia.",
+              },
+              macroInflationNote: {
+                type: Type.STRING,
+                description: "1 kalimat sorotan pos pengeluaran yang mengalami tren kenaikan harga paling terasa.",
+              },
+              projections: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    category: {
+                      type: Type.STRING,
+                      description: "Nama kategori persis seperti pada input.",
+                    },
+                    recommendedBudget: {
+                      type: Type.NUMBER,
+                      description: "Rekomendasi limit budget bulan depan dalam angka Rupiah bulat.",
+                    },
+                    priceTrendAdjustmentPct: {
+                      type: Type.NUMBER,
+                      description: "Persentase penyesuaian tren kenaikan harga terhadap rata-rata 3 bulan.",
+                    },
+                    trendDirection: {
+                      type: Type.STRING,
+                      description: "'rising', 'stable', atau 'cooling'.",
+                    },
+                    rationale: {
+                      type: Type.STRING,
+                      description: "Alasan ringkas 1-2 kalimat berbasis data 3 bulan & tren kenaikan harga.",
+                    },
+                  },
+                  required: [
+                    "category",
+                    "recommendedBudget",
+                    "priceTrendAdjustmentPct",
+                    "trendDirection",
+                    "rationale",
+                  ],
+                },
+              },
+            },
+            required: ["headlineSummary", "macroInflationNote", "projections"],
+          },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        return res.status(502).json({
+          error: "Model AI tidak mengembalikan proyeksi anggaran. Silakan coba lagi.",
+        });
+      }
+
+      const parsed = JSON.parse(rawText);
+      const rawProjections = Array.isArray(parsed?.projections) ? parsed.projections : [];
+
+      const normalizedProjections = compactCategories.map((inputCat, idx) => {
+        const match =
+          rawProjections.find(
+            (p: any) =>
+              String(p?.category || "").trim().toLowerCase() === inputCat.category.toLowerCase()
+          ) || rawProjections[idx];
+
+        const rawPct = Number(match?.priceTrendAdjustmentPct);
+        const clampedPct = Number.isFinite(rawPct)
+          ? Math.max(-20, Math.min(40, Number(rawPct.toFixed(1))))
+          : inputCat.historicalPriceTrendPct;
+
+        const rawBudget = Number(match?.recommendedBudget);
+        const computedFallback = Math.max(
+          10000,
+          Math.round((inputCat.threeMonthAvg * (1 + clampedPct / 100)) / 10000) * 10000
+        );
+        const recommendedBudget =
+          Number.isFinite(rawBudget) && rawBudget > 0
+            ? Math.max(10000, Math.round(rawBudget / 10000) * 10000)
+            : computedFallback;
+
+        const trendDirection =
+          clampedPct >= 2
+            ? "rising"
+            : clampedPct <= -2
+            ? "cooling"
+            : "stable";
+
+        return {
+          category: inputCat.category,
+          recommendedBudget,
+          priceTrendAdjustmentPct: clampedPct,
+          trendDirection,
+          rationale:
+            String(match?.rationale || "").trim() ||
+            `Berdasarkan rata-rata 3 bulan dan tren pengeluaran (${clampedPct >= 0 ? "+" : ""}${clampedPct}%), pagu ini memberi ruang yang proporsional untuk bulan depan.`,
+        };
+      });
+
+      return res.json({
+        headlineSummary:
+          String(parsed?.headlineSummary || "").trim() ||
+          `Proyeksi kebutuhan anggaran ${String(targetMonthLabel || "bulan depan")} disusun dari rata-rata 3 bulan terakhir dengan penyesuaian tren kenaikan biaya per kategori.`,
+        macroInflationNote:
+          String(parsed?.macroInflationNote || "").trim() ||
+          "Pantau kategori dengan tren kenaikan di atas rata-rata agar batas pengeluaran bulan depan tetap terjaga.",
+        projections: normalizedProjections,
+        generatedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Budget Projection Error]:", error);
+      const status =
+        typeof error?.status === "number" && error.status >= 400
+          ? error.status
+          : 500;
+      return res.status(status).json({
+        error:
+          error?.message ||
+          "Gagal memproses proyeksi anggaran AI melalui layanan Gemini.",
+      });
+    }
+  });
+
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

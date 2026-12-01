@@ -17,6 +17,7 @@ import { AnomalySmartCleanupCard } from './AnomalySmartCleanupCard';
 import { CategoryAnomalyTrendChart } from './CategoryAnomalyTrendChart';
 import { AnomalyDistributionPieChart } from './AnomalyDistributionPieChart';
 import { AnomalyHistoryChatBox } from './AnomalyHistoryChatBox';
+import { AiBudgetProjectionCard } from './AiBudgetProjectionCard';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -35,6 +36,7 @@ interface AiAnalysisTabProps {
     nonce: number;
   } | null;
   onApplyBudgetSuggestion: (category: string, recommendedLimit: number) => void;
+  onBatchApplyBudgets?: (items: Array<{ category: string; limit: number }>) => void;
   onConsolidateCategories?: (sourceCategories: string[], targetCategory: string) => void;
   onReassignTransactionCategories?: (transactionIds: string[], targetCategory: string) => void;
   onBatchReassignTransactionCategories?: (
@@ -207,6 +209,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   masterCategories = [],
   externalCleanupTarget = null,
   onApplyBudgetSuggestion,
+  onBatchApplyBudgets,
   onConsolidateCategories,
   onReassignTransactionCategories,
   onBatchReassignTransactionCategories,
@@ -943,6 +946,14 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* AI BUDGET PROJECTION: PREDIKSI KEBUTUHAN ANGGARAN BULAN DEPAN */}
+      <AiBudgetProjectionCard
+        transactions={transactions}
+        budgets={budgets}
+        onApplyBudgetSuggestion={onApplyBudgetSuggestion}
+        onBatchApplyBudgets={onBatchApplyBudgets}
+      />
 
       {/* GRAFIK TREN PENGELUARAN BULANAN PER KATEGORI & TARGET HEMAT AI */}
       <AiCategoryExpenseTrendChart
