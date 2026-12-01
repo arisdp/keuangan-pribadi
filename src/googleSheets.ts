@@ -1,10 +1,52 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import config from '../firebase-applet-config.json';
+import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
+import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, Auth } from 'firebase/auth';
 import { UserFinancialData, User } from './types';
 
 const app = initializeApp(config);
 const auth = getAuth(app);
+let firebaseApp: FirebaseApp | null = null;
+let firebaseAuth: Auth | null = null;
+
+async function getFirebaseAuth(): Promise<Auth> {
+  if (firebaseAuth) return firebaseAuth;
+
+  let config: Record<string, string | undefined> | null = null;
+
+  try {
+    const res = await fetch('/api/firebase-config');
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.configured && data?.config?.apiKey) {
+        config = data.config;
+      }
+    }
+  } catch {
+    // Fallback to Vite env vars if API endpoint is unavailable
+  }
+
+  const viteEnv = (import.meta as any)?.env as Record<string, string | undefined> | undefined;
+  if (!config && viteEnv?.VITE_FIREBASE_API_KEY) {
+    config = {
+      apiKey: viteEnv.VITE_FIREBASE_API_KEY,
+      authDomain: viteEnv.VITE_FIREBASE_AUTH_DOMAIN,
+      projectId: viteEnv.VITE_FIREBASE_PROJECT_ID,
+      storageBucket: viteEnv.VITE_FIREBASE_STORAGE_BUCKET,
+      messagingSenderId: viteEnv.VITE_FIREBASE_MESSAGING_SENDER_ID,
+      appId: viteEnv.VITE_FIREBASE_APP_ID,
+    };
+  }
+
+  if (!config || !config.apiKey) {
+    throw new Error('Konfigurasi Firebase belum diatur di environment server (.env: FIREBASE_API_KEY, dll).');
+  }
+
+  firebaseApp = getApps().length > 0 ? getApps()[0] : initializeApp(config);
+  firebaseAuth = getAuth(firebaseApp);
+  return firebaseAuth;
+}
 
 let accessToken: string | null = null;
 let spreadsheetId: string | null = null;
@@ -14,6 +56,7 @@ export function loadGoogleIdentityServices(): Promise<void> {
 }
 
 export async function loginWithGoogleSheets(): Promise<User> {
+  const auth = await getFirebaseAuth();
   const provider = new GoogleAuthProvider();
   provider.addScope('https://www.googleapis.com/auth/spreadsheets');
   provider.addScope('https://www.googleapis.com/auth/drive.file');
@@ -25,7 +68,7 @@ export async function loginWithGoogleSheets(): Promise<User> {
       throw new Error('Gagal mendapatkan token akses dari Google Auth.');
     }
     accessToken = credential.accessToken;
-    
+
     return {
       username: result.user.email || 'user@example.com',
       fullName: result.user.displayName || 'Pengguna Google',
@@ -39,6 +82,9 @@ export async function loginWithGoogleSheets(): Promise<User> {
 
 export function logoutGoogleSheets() {
   signOut(auth).catch(err => console.error('Gagal sign out Firebase:', err));
+  if (firebaseAuth) {
+    signOut(firebaseAuth).catch(err => console.error('Gagal sign out Firebase:', err));
+  }
   accessToken = null;
   spreadsheetId = null;
 }
@@ -92,7 +138,7 @@ async function getSpreadsheetId(): Promise<string> {
 export async function uploadFinancesToSheets(data: UserFinancialData): Promise<void> {
   if (!accessToken) return;
   const sheetId = await getSpreadsheetId();
-  
+
   // Store the JSON data in chunks to avoid the 50,000 character limit per cell
   const jsonString = JSON.stringify({
     ...data,
@@ -133,7 +179,7 @@ export async function downloadFinancesFromSheets(): Promise<UserFinancialData | 
     headers: { Authorization: `Bearer ${accessToken}` }
   });
   const data = await res.json();
-  
+
   if (data.values && data.values.length > 0) {
     try {
       // Reassemble chunks

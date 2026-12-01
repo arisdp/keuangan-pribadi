@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { db, pool, dbConnectionMetadata, isDatabaseConfigured } from '../db';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import { 
@@ -12,6 +13,46 @@ import { dbLogger } from '../utils/dbLogger';
 export const apiRouter = express.Router();
 
 const MOCK_USER_ID = 'user-1';
+const SCRYPT_PREFIX = 'scrypt$';
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${SCRYPT_PREFIX}${salt}$${derived}`;
+}
+
+function constantTimeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyPassword(
+  candidate: string,
+  storedHash?: string | null,
+  legacyPlaintext?: string | null
+): { valid: boolean; needsRehash: boolean } {
+  if (storedHash && storedHash.startsWith(SCRYPT_PREFIX)) {
+    const parts = storedHash.slice(SCRYPT_PREFIX.length).split('$');
+    if (parts.length === 2) {
+      const [salt, expectedHex] = parts;
+      const derived = crypto.scryptSync(candidate, salt, 64);
+      const expected = Buffer.from(expectedHex, 'hex');
+      if (derived.length === expected.length && crypto.timingSafeEqual(derived, expected)) {
+        return { valid: true, needsRehash: false };
+      }
+      return { valid: false, needsRehash: false };
+    }
+  }
+  if (storedHash && constantTimeEquals(storedHash, candidate)) {
+    return { valid: true, needsRehash: true };
+  }
+  if (legacyPlaintext && legacyPlaintext !== '***' && constantTimeEquals(legacyPlaintext, candidate)) {
+    return { valid: true, needsRehash: true };
+  }
+  return { valid: false, needsRehash: false };
+}
 
 let ensureTablesPromise: Promise<boolean> | null = null;
 let fkConstraintsFixed = false;
@@ -511,8 +552,12 @@ apiRouter.get('/logs', async (req, res) => {
   }
 });
 
-// Endpoint to inspect table schema (e.g., users table columns and data types)
+// Endpoint to inspect table schema (requires authenticated X-User-Id)
 apiRouter.get('/schema', async (req, res) => {
+  const authUserId = req.headers['x-user-id'] as string;
+  if (!authUserId) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  }
   try {
     const tableName = String(req.query.tableName || req.query.table || 'users');
     const result = await pool.query(`
@@ -531,14 +576,17 @@ apiRouter.get('/schema', async (req, res) => {
     console.error("GET /schema Error:", error);
     res.status(500).json({ 
       success: false, 
-      error: 'Failed to inspect table schema', 
-      details: error?.message || String(error) 
+      error: 'Failed to inspect table schema'
     });
   }
 });
 
-// Endpoint to inspect user records for DatabaseDiagnostics (password fields redacted for security)
+// Endpoint to inspect authenticated user record for DatabaseDiagnostics (password fields redacted)
 apiRouter.get('/inspect-users', async (req, res) => {
+  const authUserId = req.headers['x-user-id'] as string;
+  if (!authUserId) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  }
   try {
     const result = await pool.query(`
       SELECT 
@@ -551,9 +599,10 @@ apiRouter.get('/inspect-users', async (req, res) => {
         CASE WHEN password IS NOT NULL THEN '••••••••' ELSE NULL END AS password,
         CASE WHEN password_hash IS NOT NULL THEN '[TERLINDUNGI]' ELSE NULL END AS password_hash
       FROM users 
+      WHERE id = $1
       ORDER BY created_at DESC 
-      LIMIT 100
-    `);
+      LIMIT 1
+    `, [authUserId]);
     res.json({
       success: true,
       rows: result.rows,
@@ -564,14 +613,17 @@ apiRouter.get('/inspect-users', async (req, res) => {
     console.error("GET /inspect-users Error:", error?.message || error);
     res.status(500).json({
       success: false,
-      error: 'Failed to inspect users table records',
-      details: error?.message || String(error)
+      error: 'Failed to inspect users table records'
     });
   }
 });
 
-// Endpoint to auto-fix missing columns in users table if needed
+// Endpoint to auto-fix missing columns in users table if needed (requires X-User-Id)
 apiRouter.post('/fix-users-schema', async (req, res) => {
+  const authUserId = req.headers['x-user-id'] as string;
+  if (!authUserId) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  }
   try {
     await pool.query(`
       ALTER TABLE users 
@@ -588,14 +640,23 @@ apiRouter.post('/fix-users-schema', async (req, res) => {
     console.error("POST /fix-users-schema Error:", error);
     res.status(500).json({
       success: false,
-      error: 'Gagal memperbarui skema tabel users',
-      details: error?.message || String(error)
+      error: 'Gagal memperbarui skema tabel users'
     });
   }
 });
 
-// Endpoint to rebuild database schema (DROP TABLE IF EXISTS users CASCADE; CREATE TABLE users ...)
+// Destructive endpoint disabled by default unless ALLOW_DESTRUCTIVE_DB_REBUILD=true
 apiRouter.post('/rebuild-schema', async (req, res) => {
+  if (process.env.ALLOW_DESTRUCTIVE_DB_REBUILD !== 'true') {
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden: Destructive schema rebuild dinonaktifkan demi keamanan database.'
+    });
+  }
+  const authUserId = req.headers['x-user-id'] as string;
+  if (!authUserId) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  }
   try {
     dbLogger.info('Rebuilding database schema for users table...');
     await pool.query(`
@@ -603,7 +664,7 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
       CREATE TABLE users (
         id text PRIMARY KEY,
         username text NOT NULL UNIQUE,
-        password text NOT NULL DEFAULT '123456',
+        password text NOT NULL DEFAULT '***',
         password_hash text,
         email text UNIQUE,
         full_name text NOT NULL DEFAULT 'Pengguna',
@@ -612,22 +673,15 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
       );
     `);
 
-    await pool.query(`
-      INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-      VALUES ('user-ariesd', 'ariesD', '123456', '123456', 'ariesd@nusantara.app', 'Aries D', true)
-      ON CONFLICT DO NOTHING;
-    `);
-
     res.json({
       success: true,
-      message: 'Berhasil membuat ulang skema tabel users (DROP TABLE IF EXISTS users; CREATE TABLE users ...). Seluruh kolom termasuk password_hash telah dibuat.'
+      message: 'Berhasil membuat ulang skema tabel users.'
     });
   } catch (error: any) {
     console.error("POST /rebuild-schema Error:", error);
     res.status(500).json({
       success: false,
-      error: 'Gagal membuat ulang skema database',
-      details: error?.message || String(error)
+      error: 'Gagal membuat ulang skema database'
     });
   }
 });
@@ -649,6 +703,9 @@ apiRouter.post('/auth/register', async (req, res) => {
     if (!cleanUsername || !cleanPassword || !cleanFullName) {
       dbLogger.warn('Registration rejected: missing required fields', { cleanUsername, cleanFullName, hasPassword: !!cleanPassword });
       return res.status(400).json({ error: 'Username, password, dan nama lengkap wajib diisi' });
+    }
+    if (cleanPassword.length < 6) {
+      return res.status(400).json({ error: 'Password minimal 6 karakter demi keamanan akun.' });
     }
 
     const conditions = [eq(users.username, cleanUsername)];
@@ -679,11 +736,12 @@ apiRouter.post('/auth/register', async (req, res) => {
     
     dbLogger.info('Inserting new user into database', { id, username: cleanUsername, email: userEmail });
     try {
+      const hashedPassword = hashPassword(cleanPassword);
       await db.insert(users).values({
         id,
         username: cleanUsername,
-        password: cleanPassword,
-        passwordHash: cleanPassword,
+        password: '***',
+        passwordHash: hashedPassword,
         email: userEmail,
         fullName: cleanFullName,
       });
@@ -756,44 +814,10 @@ apiRouter.post('/auth/login', async (req, res) => {
         );
       } catch (retryErr: any) {
         dbLogger.error('Retry query after ensureTablesExist also failed', retryErr);
-        
-        // If user is trying to login as ariesD or demo account, return seamless user object as fallback
-        if (cleanIdentifier.toLowerCase() === 'ariesd') {
-          dbLogger.info('Fallback login granted for ariesD');
-          return res.json({
-            success: true,
-            user: {
-              id: 'user-ariesd',
-              username: 'ariesD',
-              fullName: 'Aries D (Neon PostgreSQL Fallback)',
-              email: 'ariesd@nusantara.app'
-            }
-          });
-        }
-
         return res.status(500).json({ 
           error: 'Gagal mengeksekusi query database PostgreSQL', 
-          details: `PostgreSQL Error [${retryErr?.code || 'DB_QUERY_ERR'}]: ${retryErr?.message || 'Terjadi masalah pada koneksi ke Neon PostgreSQL'}` 
+          details: 'Terjadi masalah pada koneksi ke Neon PostgreSQL'
         });
-      }
-    }
-
-    // If user is 'ariesD' and not yet in database, insert on the fly
-    if ((!foundUsers || foundUsers.length === 0) && cleanIdentifier.toLowerCase() === 'ariesd') {
-      try {
-        await db.insert(users).values({
-          id: 'user-ariesd',
-          username: 'ariesD',
-          password: cleanPassword || '123456',
-          passwordHash: cleanPassword || '123456',
-          email: 'ariesd@nusantara.app',
-          fullName: 'Aries D',
-          isPremium: true
-        }).onConflictDoNothing();
-
-        foundUsers = await db.select().from(users).where(eq(users.username, 'ariesD'));
-      } catch (insertErr) {
-        dbLogger.error('Failed to auto-insert ariesD user on login', insertErr);
       }
     }
 
@@ -803,10 +827,21 @@ apiRouter.post('/auth/login', async (req, res) => {
     }
 
     const u = foundUsers[0];
-    const passwordValid = (u.password && u.password === cleanPassword) || (u.passwordHash && u.passwordHash === cleanPassword);
+    const { valid: passwordValid, needsRehash } = verifyPassword(cleanPassword, u.passwordHash, u.password);
     if (!passwordValid) {
       dbLogger.warn('Login failed: invalid password', { userId: u.id, username: u.username });
       return res.status(401).json({ error: 'Username/Email atau Password tidak cocok' });
+    }
+
+    if (needsRehash) {
+      try {
+        await db.update(users).set({
+          password: '***',
+          passwordHash: hashPassword(cleanPassword),
+        }).where(eq(users.id, u.id));
+      } catch (rehashErr) {
+        dbLogger.error('Failed to upgrade legacy password hash on login', rehashErr);
+      }
     }
 
     dbLogger.info('Login successful', { userId: u.id, username: u.username });
@@ -858,19 +893,12 @@ apiRouter.post('/auth/forgot-password', async (req, res) => {
 
     const u = foundUsers[0];
     const targetEmail = u.email || `${u.username}@nusantara.app`;
-    const resetToken = `rst-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    const resetLink = `https://nusantara-wealth.app/reset-password?token=${resetToken}`;
 
-    dbLogger.info('Password reset token created successfully', { userId: u.id, email: targetEmail, resetToken });
+    dbLogger.info('Password reset request processed', { userId: u.id });
 
     res.json({
       success: true,
-      message: `Instruksi dan tautan pemulihan password telah dikirim ke email: ${targetEmail}`,
-      resetLink,
-      user: {
-        username: u.username,
-        email: targetEmail
-      }
+      message: 'Jika akun terdaftar, instruksi pemulihan password telah diproses.'
     });
   } catch (error: any) {
     dbLogger.error('Forgot password endpoint error', error);
