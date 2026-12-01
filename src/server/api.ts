@@ -116,6 +116,9 @@ export async function ensureTablesExist(): Promise<boolean> {
           linked_debt_action text,
           linked_investment_id text,
           linked_investment_action text,
+          investment_cost_basis numeric(15, 2),
+          investment_cost_basis_reference text,
+          investment_cost_basis_confirmed_at text,
           linked_fixed_asset_id text,
           linked_fixed_asset_action text,
           linked_emergency_tx_id text,
@@ -134,6 +137,9 @@ export async function ensureTablesExist(): Promise<boolean> {
           linked_kpr_breakdown jsonb
         )`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS linked_fixed_asset_id text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_cost_basis numeric(15, 2)`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_cost_basis_reference text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_cost_basis_confirmed_at text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS linked_fixed_asset_action text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS linked_emergency_tx_id text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS unit_price numeric(15, 2)`,
@@ -992,7 +998,7 @@ apiRouter.get('/sync', async (req, res) => {
 
     // Cast PostgreSQL decimal string columns back to numbers while preserving IDs/codes/dates
     const NUMERIC_KEYS = new Set([
-      'startingBalance', 'currentBalance', 'creditLimit', 'usedLimit', 'initialDebt',
+      'startingBalance', 'currentBalance', 'creditLimit', 'usedLimit', 'initialDebt', 'investmentCostBasis',
       'interestRate', 'minPayment', 'amount', 'unitPrice', 'units', 'adjustmentRatePct',
       'balance', 'initialCapital', 'quantity', 'purchaseUnitPrice', 'currentUnitPrice',
       'dividendsOrInterest', 'previousUnitPrice', 'changePercentage', 'limitAmount',
@@ -1271,6 +1277,9 @@ apiRouter.post('/sync', async (req, res) => {
               linkedDebtAction: t.linkedDebtAction ? String(t.linkedDebtAction) : null,
               linkedInvestmentId: t.linkedInvestmentId ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0) : null,
               linkedInvestmentAction: t.linkedInvestmentAction ? String(t.linkedInvestmentAction) : null,
+              investmentCostBasis: safeNullableNumberString(t.investmentCostBasis),
+              investmentCostBasisReference: t.investmentCostBasisReference ? String(t.investmentCostBasisReference) : null,
+              investmentCostBasisConfirmedAt: t.investmentCostBasisConfirmedAt ? String(t.investmentCostBasisConfirmedAt) : null,
               linkedFixedAssetId: t.linkedFixedAssetId ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0) : null,
               linkedFixedAssetAction: t.linkedFixedAssetAction ? String(t.linkedFixedAssetAction) : null,
               linkedEmergencyTxId: t.linkedEmergencyTxId ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0) : null,

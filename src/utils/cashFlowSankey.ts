@@ -1,6 +1,7 @@
 import { Debt, Transaction } from '../types';
 import {
   classifyTransaction,
+  normalizeDebtPaymentBreakdown,
   normalizeLedgerDateYYYYMMDD,
   resolveDebtInstallmentAccounting,
   toLocalYYYYMMDD,
@@ -387,11 +388,9 @@ function accumulateCashFlowFromClassified(
           let interestCat = 'Beban Bunga Pinjaman / KPR';
 
           if (tx.linkedKprBreakdown) {
-            interestAmt = Math.min(amt, Math.abs(tx.linkedKprBreakdown.interestPart || 0));
-            principalAmt =
-              tx.linkedKprBreakdown.principalPart !== undefined
-                ? Math.min(amt, Math.abs(tx.linkedKprBreakdown.principalPart))
-                : Math.max(0, amt - interestAmt);
+            const split = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
+            interestAmt = split.interestPart;
+            principalAmt = split.principalPart;
             if (tx.linkedKprBreakdown.interestCategory) {
               interestCat = tx.linkedKprBreakdown.interestCategory;
             }

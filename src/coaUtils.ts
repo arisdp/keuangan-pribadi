@@ -43,6 +43,7 @@ export const DEFAULT_COA_LIST: AccountCOA[] = [
   { code: '4200', name: 'Pendapatan Freelance & Usaha', category: 'Income', normalBalance: 'Kredit', description: 'Hasil kerja sampingan atau proyek' },
   { code: '4300', name: 'Hasil Investasi & Dividen', category: 'Income', normalBalance: 'Kredit', description: 'Gain & dividen portofolio investasi' },
   { code: '4310', name: 'Apresiasi / Penambahan Nilai Aset Tetap', category: 'Income', normalBalance: 'Kredit', description: 'Kenaikan nilai pasar/revaluasi aset tetap dan properti' },
+  { code: '4320', name: 'Keuntungan Pelepasan Investasi', category: 'Income', normalBalance: 'Kredit', description: 'Keuntungan terealisasi dari pelepasan aset investasi' },
   { code: '4400', name: 'Pendapatan Lain-lain', category: 'Income', normalBalance: 'Kredit', description: 'Hadiah, refund, atau penerimaan tak terduga' },
   
   // 5000: Beban / Pengeluaran
@@ -62,6 +63,7 @@ export const DEFAULT_COA_LIST: AccountCOA[] = [
   { code: '5910', name: 'Beban Biaya Bank & Admin Transaksi', category: 'Expense', normalBalance: 'Debet', description: 'Biaya admin rekening bank, pajak bunga bank, dan biaya transfer/transaksi' },
   { code: '5950', name: 'Beban Depresiasi & Penurunan Nilai Investasi', category: 'Expense', normalBalance: 'Debet', description: 'Beban non-kas atas koreksi/depresiasi nilai aset investasi berdasarkan durasi kepemilikan' },
   { code: '5960', name: 'Beban Penyusutan Aset Tetap', category: 'Expense', normalBalance: 'Debet', description: 'Beban penyusutan nilai buku kendaraan, elektronik, dan aset tetap lainnya' },
+  { code: '5970', name: 'Kerugian Pelepasan Investasi', category: 'Expense', normalBalance: 'Debet', description: 'Kerugian terealisasi dari pelepasan aset investasi' },
 ];
 
 export interface CoaReportScopeInfo {

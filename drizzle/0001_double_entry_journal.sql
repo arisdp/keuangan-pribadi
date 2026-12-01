@@ -2,6 +2,9 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS opening_date text;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS opening_balance_entry_id text;
 
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS linked_account_id text;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_cost_basis numeric(15, 2);
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_cost_basis_reference text;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_cost_basis_confirmed_at text;
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS debt_disbursement_mode text;
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS debt_disbursement_coa_code text;
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reconciliation_evidence_reference text;

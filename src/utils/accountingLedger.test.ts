@@ -4,9 +4,11 @@ import { DEFAULT_COA_LIST } from '../coaUtils';
 import { Account, Transaction } from '../types';
 import {
   calculateAccountGLBalance,
+  calculateBalanceSheet,
   calculateCashFlowStatement,
   calculateIncomeStatementSummary,
   getTransactionAccountDelta,
+  normalizeDebtPaymentBreakdown,
 } from './accountingEngine';
 import {
   areJournalLinesBalanced,
@@ -14,6 +16,7 @@ import {
   buildTransactionJournal,
   calculateCoaLedgerBalances,
 } from './accountingLedger';
+import { reviewAccountingHistory } from './accountingHistoryReview';
 
 const bank: Account = {
   id: 'bank-1',
@@ -101,6 +104,13 @@ test('posts a loan disbursement to cash or directly to the selected asset or exp
   });
   assert.equal(calculateIncomeStatementSummary([directAsset]).debtProceedsIn, 0);
   assert.equal(calculateCashFlowStatement([directAsset], [bank]).netCashChange, 0);
+
+  const mappedKpr = buildTransactionJournal(transaction({
+    linkedDebtAction: 'create',
+    category: 'KPR / Properti',
+    coaCreditCode: '2390',
+  }), [bank]);
+  assert.deepEqual(mappedKpr.lines.map((line) => line.coaCode), ['1200', '2390']);
 });
 
 test('posts opening credit-card debt separately from its available limit', () => {
@@ -122,6 +132,68 @@ test('posts opening credit-card debt separately from its available limit', () =>
     ['3100', 15000, 0],
     ['2100', 0, 15000],
   ]);
+});
+
+test('allocates the full installment amount between principal and interest', () => {
+  const installment = transaction({
+    amount: 1000,
+    linkedDebtAction: 'pay',
+    linkedKprBreakdown: {
+      principalPart: 600,
+      interestPart: 300,
+      principalCoaCode: '2310',
+      interestCoaCode: '5810',
+    },
+  });
+  const journal = buildTransactionJournal(installment, [bank]);
+  assert.deepEqual(normalizeDebtPaymentBreakdown(1000, installment.linkedKprBreakdown), {
+    principalPart: 700,
+    interestPart: 300,
+  });
+  assert.equal(areJournalLinesBalanced(journal.lines), true);
+  assert.equal(journal.lines.reduce((sum, line) => sum + line.credit, 0), 1000);
+  assert.equal(calculateIncomeStatementSummary([installment]).debtPrincipalPayments, 700);
+  assert.equal(calculateIncomeStatementSummary([installment]).kprInterestExpense, 300);
+});
+
+test('records investment disposal at cost and recognizes realized gain or loss', () => {
+  const gain = buildTransactionJournal(transaction({
+    type: 'income',
+    amount: 1200,
+    linkedInvestmentAction: 'sell',
+    investmentCostBasis: 1000,
+  }), [bank]);
+  assert.deepEqual(gain.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
+    ['1200', 1200, 0],
+    ['1500', 0, 1000],
+    ['4320', 0, 200],
+  ]);
+  assert.equal(areJournalLinesBalanced(gain.lines), true);
+  assert.equal(calculateIncomeStatementSummary([transaction({
+    type: 'income',
+    amount: 1200,
+    linkedInvestmentAction: 'sell',
+    investmentCostBasis: 1000,
+  })]).investmentDisposalGain, 200);
+
+  const loss = buildTransactionJournal(transaction({
+    type: 'income',
+    amount: 800,
+    linkedInvestmentAction: 'sell',
+    investmentCostBasis: 1000,
+  }), [bank]);
+  assert.deepEqual(loss.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
+    ['1200', 800, 0],
+    ['1500', 0, 1000],
+    ['5970', 200, 0],
+  ]);
+  assert.equal(areJournalLinesBalanced(loss.lines), true);
+  assert.equal(calculateIncomeStatementSummary([transaction({
+    type: 'income',
+    amount: 800,
+    linkedInvestmentAction: 'sell',
+    investmentCostBasis: 1000,
+  })]).investmentDisposalLoss, 200);
 });
 
 test('requires confirmed evidence before posting a reconciliation adjustment', () => {
@@ -180,4 +252,80 @@ test('calculates balances using each COA normal balance and checks total debit a
   assert.equal(balances.find((balance) => balance.coaCode === '1200')?.balance, 250);
   assert.equal(balances.find((balance) => balance.coaCode === '2300')?.balance, 250);
   assert.equal(areJournalLinesBalanced(lines), true);
+});
+
+test('checks journal balance independently for each entry', () => {
+  const globallyBalancedButInvalid = [
+    { id: '1', journalEntryId: 'e1', lineNumber: 1, coaCode: '1200', debit: 100, credit: 0 },
+    { id: '2', journalEntryId: 'e1', lineNumber: 2, coaCode: '4400', debit: 0, credit: 90 },
+    { id: '3', journalEntryId: 'e2', lineNumber: 1, coaCode: '1200', debit: 90, credit: 0 },
+    { id: '4', journalEntryId: 'e2', lineNumber: 2, coaCode: '4400', debit: 0, credit: 100 },
+  ];
+  assert.equal(areJournalLinesBalanced(globallyBalancedButInvalid), false);
+});
+
+test('does not claim aggregate balance is verified without journal lines', () => {
+  const summary = calculateBalanceSheet([], [], [], []);
+  assert.equal(summary.isBalanced, null);
+});
+
+test('flags old investment sales without cost basis and only reconciles debt with complete history', () => {
+  const review = reviewAccountingHistory(
+    [
+      transaction({
+        id: 'legacy-sale',
+        linkedInvestmentId: 'inv-1',
+        linkedInvestmentAction: 'sell',
+        type: 'income',
+        amount: 150,
+      }),
+      transaction({
+        id: 'loan-open',
+        linkedDebtId: 'debt-1',
+        linkedDebtAction: 'create',
+        amount: 1000,
+      }),
+      transaction({
+        id: 'loan-payment',
+        linkedDebtId: 'debt-1',
+        linkedDebtAction: 'pay',
+        amount: 300,
+      }),
+      transaction({
+        id: 'loan-open-2',
+        linkedDebtId: 'debt-2',
+        linkedDebtAction: 'create',
+        amount: 1000,
+      }),
+      transaction({
+        id: 'loan-payment-2',
+        linkedDebtId: 'debt-2',
+        linkedDebtAction: 'pay',
+        amount: 300,
+        linkedKprBreakdown: { principalPart: 200, interestPart: 100 },
+      }),
+    ],
+    [
+      { id: 'debt-1', name: 'Tanpa bunga', balance: 700, interestRate: 0, minPayment: 0, purpose: 'consumptive', category: 'Pinjaman' },
+      { id: 'debt-2', name: 'Berbunga', balance: 800, interestRate: 12, minPayment: 0, purpose: 'consumptive', category: 'Pinjaman' },
+      { id: 'debt-3', name: 'Tanpa transaksi pembukaan', balance: 500, interestRate: 0, minPayment: 0, purpose: 'consumptive', category: 'Pinjaman' },
+    ]
+  );
+  assert.deepEqual(review.legacyInvestmentSales.map((sale) => sale.transactionId), ['legacy-sale']);
+  assert.deepEqual(review.debtBalances.map(({ status, expectedBalance }) => [status, expectedBalance]), [
+    ['matches_history', 700],
+    ['matches_history', 800],
+    ['unverifiable', null],
+  ]);
+});
+
+test('marks interest-bearing debt history unverifiable when payment split is missing', () => {
+  const review = reviewAccountingHistory(
+    [
+      transaction({ linkedDebtId: 'debt-1', linkedDebtAction: 'create', amount: 1000 }),
+      transaction({ linkedDebtId: 'debt-1', linkedDebtAction: 'pay', amount: 300 }),
+    ],
+    [{ id: 'debt-1', name: 'Pinjaman', balance: 700, interestRate: 10, minPayment: 0, purpose: 'consumptive', category: 'Pinjaman' }]
+  );
+  assert.equal(review.debtBalances[0].status, 'unverifiable');
 });

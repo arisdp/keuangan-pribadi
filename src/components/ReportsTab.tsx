@@ -24,6 +24,7 @@ import {
 import { FinancialHealthRatios } from './FinancialHealthRatios';
 import { LiquidityProjectionCard } from './LiquidityProjectionCard';
 import { AiLedgerReconciliation } from './AiLedgerReconciliation';
+import { AccountingHistoryReview } from './AccountingHistoryReview';
 import { MonthlyExpenseD3TrendChart } from './MonthlyExpenseD3TrendChart';
 import { IntegrityReport } from './IntegrityReport';
 import { AdjustingEntriesPanel, AdjustingEntryDraft } from './AdjustingEntriesPanel';
@@ -280,6 +281,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       emergencyTransactions,
       fixedAssets,
       kprCoaMapping,
+      journalLines,
+      coaList,
     });
   }, [
     showExportModal,
@@ -292,6 +295,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     emergencyTransactions,
     fixedAssets,
     kprCoaMapping,
+    journalLines,
+    coaList,
   ]);
 
   const handleExportStructuredPDF = () => {
@@ -309,6 +314,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           emergencyTransactions,
           fixedAssets,
           kprCoaMapping,
+          journalLines,
+          coaList,
         });
       const filename = exportMonthlyBalanceAndIncomePDF({
         month: exportMonth,
@@ -874,12 +881,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       <span>Bagian I · Ringkasan Neraca Posisi Terkini</span>
                       <span
                         className={
-                          exportPreviewSummary.balanceSheet.isBalanced
+                          exportPreviewSummary.balanceSheet.isBalanced === null
+                            ? 'text-slate-500'
+                            : exportPreviewSummary.balanceSheet.isBalanced
                             ? 'text-emerald-700'
                             : 'text-rose-700'
                         }
                       >
-                        {exportPreviewSummary.balanceSheet.isBalanced ? 'Seimbang' : 'Cek Balance'}
+                        {exportPreviewSummary.balanceSheet.isBalanced === null
+                          ? 'Belum diverifikasi'
+                          : exportPreviewSummary.balanceSheet.isBalanced
+                          ? 'Seimbang'
+                          : 'Cek Balance'}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-1">
@@ -1336,6 +1349,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* VIEW 0E2: LAPORAN INTEGRITAS DATASET & AUDIT ANOMALI */}
       {activeReport === 'integrity-report' && (
         <div className="animate-fadeIn">
+          <AccountingHistoryReview
+            transactions={transactions}
+            debts={debts}
+            onUpdateTransactions={onUpdateTransactions}
+          />
           <IntegrityReport
             accounts={accounts}
             transactions={transactions}
@@ -1713,16 +1731,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* Balance Status Banner — driven by Total Debit = Total Kredit from journal lines */}
           <div
             className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
-              balanceSheetData.isBalanced
+              balanceSheetData.isBalanced === null
+                ? 'bg-slate-50 border-slate-200 text-slate-700'
+                : balanceSheetData.isBalanced
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-rose-50 border-rose-200 text-rose-800'
             }`}
           >
             <div className="flex items-center gap-3">
-              <ShieldCheck className={`h-6 w-6 shrink-0 ${balanceSheetData.isBalanced ? 'text-emerald-600' : 'text-rose-500'}`} />
+              <ShieldCheck className={`h-6 w-6 shrink-0 ${balanceSheetData.isBalanced === null ? 'text-slate-500' : balanceSheetData.isBalanced ? 'text-emerald-600' : 'text-rose-500'}`} />
               <div>
                 <p className="font-extrabold text-xs uppercase tracking-wider">
-                  {balanceSheetData.isBalanced
+                  {balanceSheetData.isBalanced === null
+                    ? 'Keseimbangan belum diverifikasi tanpa jurnal'
+                    : balanceSheetData.isBalanced
                     ? 'Neraca Seimbang — Persamaan Dasar Akuntansi (Aset = Kewajiban + Ekuitas)'
                     : '⚠️ Neraca Tidak Seimbang — Periksa Jurnal Entri Anda'}
                 </p>
@@ -1731,7 +1753,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     <span className="text-blue-700 font-bold">Total Debit: {formatterIDR.format(balanceSheetData.totalDebits)}</span>
                     <span className="mx-2 text-slate-400">|</span>
                     <span className="text-purple-700 font-bold">Total Kredit: {formatterIDR.format(balanceSheetData.totalCredits)}</span>
-                    {!balanceSheetData.isBalanced && (
+                    {balanceSheetData.isBalanced === false && (
                       <span className="ml-2 text-rose-600 font-bold">
                         Selisih: {formatterIDR.format(Math.abs(balanceSheetData.totalDebits - balanceSheetData.totalCredits))}
                       </span>
@@ -1744,8 +1766,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 )}
               </div>
             </div>
-            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${balanceSheetData.isBalanced ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-              {balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
+            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-500' : balanceSheetData.isBalanced ? 'bg-emerald-600' : 'bg-rose-600'}`}>
+              {balanceSheetData.isBalanced === null ? 'NOT VERIFIED' : balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
             </span>
           </div>
 

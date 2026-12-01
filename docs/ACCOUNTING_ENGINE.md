@@ -175,6 +175,24 @@ Menghitung estimasi pajak tahunan berdasarkan histori pemasukan tahun terpilih u
    - Duplikasi kode COA dan COA yatim (`scanCoaDuplicatesAndUnused()`).
 3. **`previewSafeAnomalyCleanupImpact()` & `buildTransactionDeletionPlan()`**: Mempratinjau dampak saldo akun, sisa utang, dan nilai investasi sebelum menghapus/membersihkan entri anomali, termasuk pemulihan proporsional unit dan `initialCapital` investasi ketika transaksi `investment_buy`/`investment_sell` dibatalkan.
 
+### Kontrol Jurnal dan Pelepasan Investasi
+
+- Porsi bunga cicilan dibatasi pada nilai pembayaran; sisa pembayaran dialokasikan ke pokok agar total jurnal, pengurangan utang, dan arus kas sama dengan transaksi. Seluruh tampilan laporan memakai normalisasi yang sama.
+- Penjualan investasi menyimpan snapshot `investmentCostBasis` pada transaksi. Jurnal mendebit kas sebesar hasil penjualan, mengkredit investasi sebesar nilai perolehan yang dilepas, dan mencatat selisih terealisasi ke COA keuntungan (`4320`) atau kerugian (`5970`). Transaksi historis tanpa snapshot tidak dapat menentukan laba/rugi terealisasi secara andal dan perlu ditinjau sebelum pelaporan.
+- Ringkasan laba-rugi dan ekspor menampilkan keuntungan/kerugian pelepasan secara terpisah dari pendapatan dan beban operasional; nilai ini tidak dicampurkan ke surplus operasional.
+- Pemeriksaan keseimbangan menjumlahkan debit/kredit per entri jurnal, sehingga ketidakseimbangan dua entri tidak dapat saling menutup.
+- Neraca pada layar laporan dan PDF ekspor menerima baris jurnal serta daftar COA yang sama. Ini menyamakan sumber perhitungan, tetapi bukan pengganti rekonsiliasi dan tinjauan akuntan atas klasifikasi, cutoff, bukti transaksi, serta kebijakan SAK/PSAK.
+- Tab **Laporan Integritas Data** menampilkan penjualan lama tanpa cost basis serta perbedaan saldo utang terhadap transaksi pembukaan dan pelunasan. Hasil “konsisten dengan histori” hanya cocok dengan data internal, bukan konfirmasi dengan konfirmasi broker atau surat saldo kreditur. Basis penjualan lama dapat dikonfirmasi manual dengan memasukkan nilai perolehan bagian yang dijual dan referensi bukti; data tidak ditebak atau diperbarui otomatis. Rekonsiliasi saldo utang yang tidak cocok/tidak dapat dihitung tetap memerlukan dokumen kreditur dan koreksi jurnal yang ditinjau manusia.
+
+### Referensi pola implementasi (bukan sumber otoritatif SAK/PSAK)
+
+- [Money Manager EX `StockModel.cpp`](https://github.com/moneymanagerex/moneymanagerex/blob/1581fce40bd4467f7742f35e88021413af0ce9b3/src/model/StockModel.cpp) menghitung laba/rugi terealisasi memakai rata-rata harga perolehan saham dan biaya transaksi.
+- [Paisa `sheets.md`](https://github.com/ananthakumaran/paisa/blob/e461de91bcd7773fc3a057fa04a397564aa10062/docs/reference/sheets.md) mendokumentasikan FIFO yang mengalokasikan penjualan ke posting pembelian tertua; jurnalnya mendukung beberapa posting per transaksi.
+- [Ghostfolio `portfolio-calculator.ts`](https://github.com/ghostfolio/ghostfolio/blob/040b121c2d7438355d84c4cbad2628a9960c6a61/apps/api/src/app/portfolio/calculator/portfolio-calculator.ts) menghitung valuasi dan performa dari aktivitas beli/jual secara kronologis.
+- [Firefly III `TransactionGroupRepository.php`](https://github.com/firefly-iii/firefly-iii/blob/cb8f968da72ac11d177986ca8d7028b66fcb209e/app/Repositories/TransactionGroup/TransactionGroupRepository.php) mengelompokkan jurnal yang terhubung sebagai satu transaksi/grup.
+
+Pola-pola tersebut membantu desain audit trail dan alokasi biaya, tetapi berbeda ruang lingkup dan tidak membuktikan kepatuhan standar. Untuk SAK/PSAK, pilih kebijakan sesuai klasifikasi instrumen dan periode pelaporan bersama akuntan; dokumentasikan kebijakan sebelum mengubah catatan historis.
+
 ---
 
 ## 12. Alur Kerja `AccountingEngine` (Panduan Teknis Pengembang Bahasa Indonesia)

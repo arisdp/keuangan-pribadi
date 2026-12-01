@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useTransition } from 'react';
 import { KprCoaMappingConfig, Transaction } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
-import { calculateIncomeStatementSummary, classifyTransaction, isInternalTransfer } from '../utils/accountingEngine';
+import { calculateIncomeStatementSummary, classifyTransaction, isInternalTransfer, normalizeDebtPaymentBreakdown } from '../utils/accountingEngine';
 import { SankeyPeriodIndex } from '../utils/cashFlowSankey';
 import { DEFAULT_KPR_COA_MAPPING } from '../utils/kprPresets';
 import { formatterIDR } from '../utils/formatters';
@@ -169,7 +169,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     ) => {
       if (!tx.amount || nature === 'internal_transfer') return;
       if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
-        const interestPart = Math.max(0, Number(tx.linkedKprBreakdown.interestPart) || 0);
+        const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
         if (interestPart > 0) {
           const rawInterestCat = (
             tx.linkedKprBreakdown.interestCategory ||
