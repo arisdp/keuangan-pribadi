@@ -1,12 +1,7 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import config from '../firebase-applet-config.json';
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, Auth } from 'firebase/auth';
 import { UserFinancialData, User } from './types';
 
-const app = initializeApp(config);
-const auth = getAuth(app);
 let firebaseApp: FirebaseApp | null = null;
 let firebaseAuth: Auth | null = null;
 
@@ -81,7 +76,6 @@ export async function loginWithGoogleSheets(): Promise<User> {
 }
 
 export function logoutGoogleSheets() {
-  signOut(auth).catch(err => console.error('Gagal sign out Firebase:', err));
   if (firebaseAuth) {
     signOut(firebaseAuth).catch(err => console.error('Gagal sign out Firebase:', err));
   }

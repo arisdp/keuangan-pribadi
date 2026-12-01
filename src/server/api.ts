@@ -2,8 +2,8 @@ import express from 'express';
 import crypto from 'crypto';
 import { db, pool, dbConnectionMetadata, isDatabaseConfigured } from '../db';
 import { eq, inArray, or, sql } from 'drizzle-orm';
-import { 
-  users, accounts, transactions, investments, 
+import {
+  users, accounts, transactions, investments,
   budgets, debts, fixedAssets, recurringTransactions, savingsGoals,
   emergencyFundConfigs, emergencyFundTransactions, investmentPriceHistory, debtPayments,
   userMasterConfigs, journalEntries, journalLines
@@ -363,10 +363,10 @@ export async function ensureUserExists(userId: string, fullName?: string, userna
 
     const userCheck = await pool.query('SELECT id FROM users WHERE id = $1 LIMIT 1', [cleanId]);
     if (userCheck.rows.length === 0) {
-      const displayUsername = username || (cleanId.startsWith('user-local-') 
-        ? cleanId.replace('user-local-', '') 
-        : cleanId.startsWith('user-') 
-          ? cleanId.replace('user-', '') 
+      const displayUsername = username || (cleanId.startsWith('user-local-')
+        ? cleanId.replace('user-local-', '')
+        : cleanId.startsWith('user-')
+          ? cleanId.replace('user-', '')
           : cleanId);
 
       const name = fullName || `Pengguna (${displayUsername})`;
@@ -505,7 +505,7 @@ apiRouter.get('/health', async (req, res) => {
   try {
     await db.execute(sql`SELECT 1 as ping`);
     const latencyMs = Date.now() - startTime;
-    
+
     // Check if table users exists
     let tableReady = true;
     let tableNote = 'Tabel users dan koneksi PostgreSQL berjalan normal.';
@@ -574,8 +574,8 @@ apiRouter.get('/schema', async (req, res) => {
     });
   } catch (error: any) {
     console.error("GET /schema Error:", error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       error: 'Failed to inspect table schema'
     });
   }
@@ -687,10 +687,10 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
 });
 
 apiRouter.post('/auth/register', async (req, res) => {
-  dbLogger.info('Registration request received', { 
-    username: req.body?.username, 
-    email: req.body?.email, 
-    fullName: req.body?.fullName 
+  dbLogger.info('Registration request received', {
+    username: req.body?.username,
+    email: req.body?.email,
+    fullName: req.body?.fullName
   });
 
   try {
@@ -725,7 +725,7 @@ apiRouter.post('/auth/register', async (req, res) => {
 
     if (existingUser && existingUser.length > 0) {
       dbLogger.warn('Registration duplicate check hit', { username: cleanUsername, email: cleanEmail });
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Username atau Email sudah terdaftar dalam sistem',
         details: `Pengguna dengan username '${cleanUsername}' atau email '${cleanEmail}' sudah terdaftar. Silakan login.`
       });
@@ -733,7 +733,7 @@ apiRouter.post('/auth/register', async (req, res) => {
 
     const id = `user-${Date.now()}`;
     const userEmail = cleanEmail || `${cleanUsername}@nusantara.app`;
-    
+
     dbLogger.info('Inserting new user into database', { id, username: cleanUsername, email: userEmail });
     try {
       const hashedPassword = hashPassword(cleanPassword);
@@ -753,9 +753,9 @@ apiRouter.post('/auth/register', async (req, res) => {
       });
       const errStr = String(insertErr || '').toLowerCase();
       if (insertErr?.code === '23505' || errStr.includes('unique') || errStr.includes('duplicate')) {
-        return res.status(400).json({ 
-          error: 'Username atau Email sudah terdaftar dalam sistem', 
-          details: `Username '${cleanUsername}' atau Email '${userEmail}' telah digunakan oleh akun lain.` 
+        return res.status(400).json({
+          error: 'Username atau Email sudah terdaftar dalam sistem',
+          details: `Username '${cleanUsername}' atau Email '${userEmail}' telah digunakan oleh akun lain.`
         });
       }
       throw insertErr;
@@ -771,9 +771,9 @@ apiRouter.post('/auth/register', async (req, res) => {
         details: 'Gagal mendaftar karena username atau email sudah digunakan.'
       });
     }
-    res.status(500).json({ 
-      error: 'Terjadi kendala pada server database', 
-      details: 'Gagal terhubung atau memproses pendaftaran. Silakan coba beberapa saat lagi.' 
+    res.status(500).json({
+      error: 'Terjadi kendala pada server database',
+      details: 'Gagal terhubung atau memproses pendaftaran. Silakan coba beberapa saat lagi.'
     });
   }
 });
@@ -801,7 +801,7 @@ apiRouter.post('/auth/login', async (req, res) => {
       );
     } catch (queryErr: any) {
       dbLogger.error('Database query error during login. Attempting table auto-creation...', queryErr, { cleanIdentifier });
-      
+
       // Auto-create table and seed default user
       await ensureTablesExist();
 
@@ -814,8 +814,8 @@ apiRouter.post('/auth/login', async (req, res) => {
         );
       } catch (retryErr: any) {
         dbLogger.error('Retry query after ensureTablesExist also failed', retryErr);
-        return res.status(500).json({ 
-          error: 'Gagal mengeksekusi query database PostgreSQL', 
+        return res.status(500).json({
+          error: 'Gagal mengeksekusi query database PostgreSQL',
           details: 'Terjadi masalah pada koneksi ke Neon PostgreSQL'
         });
       }
@@ -848,9 +848,9 @@ apiRouter.post('/auth/login', async (req, res) => {
     res.json({ success: true, user: { id: u.id, username: u.username, fullName: u.fullName, email: u.email } });
   } catch (error: any) {
     dbLogger.error('Login authentication error', error);
-    res.status(500).json({ 
-      error: 'Gagal melakukan otentikasi login', 
-      details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.' 
+    res.status(500).json({
+      error: 'Gagal melakukan otentikasi login',
+      details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.'
     });
   }
 });
@@ -877,15 +877,15 @@ apiRouter.post('/auth/forgot-password', async (req, res) => {
       );
     } catch (queryErr: any) {
       dbLogger.error('Database query error during forgot password lookup', queryErr, { cleanIdentifier });
-      return res.status(500).json({ 
-        error: 'Gagal terhubung ke database server', 
-        details: 'Terjadi kendala koneksi ke database. Silakan coba beberapa saat lagi.' 
+      return res.status(500).json({
+        error: 'Gagal terhubung ke database server',
+        details: 'Terjadi kendala koneksi ke database. Silakan coba beberapa saat lagi.'
       });
     }
 
     if (!foundUsers || foundUsers.length === 0) {
       dbLogger.warn('Forgot password lookup failed: user not found', { cleanIdentifier });
-      return res.status(404).json({ 
+      return res.status(404).json({
         error: 'Email atau Username tidak terdaftar dalam sistem',
         details: `Tidak ditemukan akun dengan identifier '${cleanIdentifier}'. Silakan periksa kembali.`
       });
@@ -902,9 +902,9 @@ apiRouter.post('/auth/forgot-password', async (req, res) => {
     });
   } catch (error: any) {
     dbLogger.error('Forgot password endpoint error', error);
-    res.status(500).json({ 
-      error: 'Gagal memproses permintaan reset password', 
-      details: error?.message || 'Terjadi kesalahan sistem' 
+    res.status(500).json({
+      error: 'Gagal memproses permintaan reset password',
+      details: error?.message || 'Terjadi kesalahan sistem'
     });
   }
 });
@@ -913,13 +913,13 @@ apiRouter.use(async (req, res, next) => {
   if (req.path.startsWith('/auth/') || req.path === '/health' || req.path === '/logs') {
     return next();
   }
-  
+
   const userId = req.headers['x-user-id'] as string;
   if (!userId && req.path !== '/init-user') {
     return res.status(401).json({ error: 'Unauthorized, missing X-User-Id header' });
   }
-  
-  (req as any).userId = userId || MOCK_USER_ID; 
+
+  (req as any).userId = userId || MOCK_USER_ID;
   next();
 });
 
@@ -948,7 +948,7 @@ apiRouter.get('/sync', async (req, res) => {
       await ensureTablesExist();
       await ensureUserExists(userId);
     });
-    
+
     // Fetch all related entities scoped to userId
     const [
       allAccounts,
@@ -1135,10 +1135,10 @@ apiRouter.post('/sync', async (req, res) => {
 
       // Use transaction to delete and insert
       await db.transaction(async (tx) => {
-      // 0. Ensure user record exists in users table inside transaction
-      const userDisplayName = String(body.userFullName || body.fullName || 'Pengguna');
-      const userEmail = `${userId}@nusantara.app`;
-      await tx.execute(sql`
+        // 0. Ensure user record exists in users table inside transaction
+        const userDisplayName = String(body.userFullName || body.fullName || 'Pengguna');
+        const userEmail = `${userId}@nusantara.app`;
+        await tx.execute(sql`
         INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
         VALUES (${userId}, ${userId}, '123456', '123456', ${userEmail}, ${userDisplayName}, true)
         ON CONFLICT (id) DO UPDATE SET 
@@ -1147,8 +1147,8 @@ apiRouter.post('/sync', async (req, res) => {
           password = COALESCE(users.password, EXCLUDED.password);
       `);
 
-      // 1. Delete transactions referencing user's accounts or created by user or orphaned
-      await tx.execute(sql`
+        // 1. Delete transactions referencing user's accounts or created by user or orphaned
+        await tx.execute(sql`
         DELETE FROM transactions 
         WHERE user_id = ${userId} 
            OR account_id IN (SELECT id FROM accounts WHERE user_id = ${userId})
@@ -1156,13 +1156,13 @@ apiRouter.post('/sync', async (req, res) => {
            OR (account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.account_id));
       `);
 
-      const hasJournalPayload = Array.isArray(body.journalEntries) && Array.isArray(body.journalLines);
-      if (hasJournalPayload) {
-        await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
-      }
+        const hasJournalPayload = Array.isArray(body.journalEntries) && Array.isArray(body.journalLines);
+        if (hasJournalPayload) {
+          await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
+        }
 
-      // 2. Delete recurring transactions
-      await tx.execute(sql`
+        // 2. Delete recurring transactions
+        await tx.execute(sql`
         DELETE FROM recurring_transactions 
         WHERE user_id = ${userId} 
            OR account_id IN (SELECT id FROM accounts WHERE user_id = ${userId})
@@ -1170,413 +1170,413 @@ apiRouter.post('/sync', async (req, res) => {
            OR (account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = recurring_transactions.account_id));
       `);
 
-      // 3. Delete debt payments
-      await tx.execute(sql`
+        // 3. Delete debt payments
+        await tx.execute(sql`
         DELETE FROM debt_payments 
         WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId})
            OR debt_id LIKE ${userId + '_%'}
            OR (debt_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM debts WHERE debts.id = debt_payments.debt_id));
       `);
 
-      // 4. Delete investment price history
-      await tx.execute(sql`
+        // 4. Delete investment price history
+        await tx.execute(sql`
         DELETE FROM investment_price_history 
         WHERE asset_id IN (SELECT id FROM investments WHERE user_id = ${userId})
            OR asset_id LIKE ${userId + '_%'}
            OR (asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM investments WHERE investments.id = investment_price_history.asset_id));
       `);
 
-      // 5. Delete simple user-scoped tables
-      await tx.execute(sql`DELETE FROM emergency_fund_transactions WHERE user_id = ${userId};`);
-      await tx.execute(sql`DELETE FROM budgets WHERE user_id = ${userId};`);
-      await tx.execute(sql`DELETE FROM savings_goals WHERE user_id = ${userId};`);
-      await tx.execute(sql`DELETE FROM emergency_fund_configs WHERE user_id = ${userId};`);
+        // 5. Delete simple user-scoped tables
+        await tx.execute(sql`DELETE FROM emergency_fund_transactions WHERE user_id = ${userId};`);
+        await tx.execute(sql`DELETE FROM budgets WHERE user_id = ${userId};`);
+        await tx.execute(sql`DELETE FROM savings_goals WHERE user_id = ${userId};`);
+        await tx.execute(sql`DELETE FROM emergency_fund_configs WHERE user_id = ${userId};`);
 
-      // 6. Delete investments, fixed_assets & debts
-      await tx.execute(sql`DELETE FROM fixed_assets WHERE user_id = ${userId};`);
-      await tx.execute(sql`DELETE FROM investments WHERE user_id = ${userId};`);
-      await tx.execute(sql`DELETE FROM debts WHERE user_id = ${userId};`);
+        // 6. Delete investments, fixed_assets & debts
+        await tx.execute(sql`DELETE FROM fixed_assets WHERE user_id = ${userId};`);
+        await tx.execute(sql`DELETE FROM investments WHERE user_id = ${userId};`);
+        await tx.execute(sql`DELETE FROM debts WHERE user_id = ${userId};`);
 
-      // 7. Ensure no remaining transactions or recurring_transactions reference accounts of userId before deleting accounts
-      await tx.execute(sql`DELETE FROM transactions WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ${userId});`);
-      await tx.execute(sql`DELETE FROM recurring_transactions WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ${userId});`);
+        // 7. Ensure no remaining transactions or recurring_transactions reference accounts of userId before deleting accounts
+        await tx.execute(sql`DELETE FROM transactions WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ${userId});`);
+        await tx.execute(sql`DELETE FROM recurring_transactions WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ${userId});`);
 
-      // 8. Delete accounts for user
-      await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId};`);
+        // 8. Delete accounts for user
+        await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId};`);
 
-      // 2. Insert new records safely with mapped IDs and strict deduplication
-      const ensureUserScopedId = (id: string | undefined | null, prefix = 'item', idx = 0) => {
-        if (!id || typeof id !== 'string' || !id.trim()) {
-          return `${userId}_${prefix}_${idx}_${Math.random().toString(36).substring(2, 7)}`;
+        // 2. Insert new records safely with mapped IDs and strict deduplication
+        const ensureUserScopedId = (id: string | undefined | null, prefix = 'item', idx = 0) => {
+          if (!id || typeof id !== 'string' || !id.trim()) {
+            return `${userId}_${prefix}_${idx}_${Math.random().toString(36).substring(2, 7)}`;
+          }
+          const cleanId = id.trim();
+          return cleanId.startsWith(userId) ? cleanId : `${userId}_${cleanId}`;
+        };
+
+        const deduplicateById = <T extends { id: string }>(arr: T[]): T[] => {
+          return Array.from(new Map(arr.map(item => [item.id, item])).values());
+        };
+
+        // 2a. ACCOUNTS
+        const mappedAccounts = (body.accounts || []).map((a: any, idx: number) => ({
+          id: ensureUserScopedId(a.id, 'acc', idx),
+          userId,
+          name: String(a.name || 'Rekening'),
+          type: String(a.type || 'cash'),
+          startingBalance: safeNumberString(a.startingBalance, '0'),
+          currentBalance: safeNumberString(a.currentBalance, '0'),
+          accountNumber: a.accountNumber ? String(a.accountNumber) : null,
+          creditLimit: safeNullableNumberString(a.creditLimit),
+          usedLimit: safeNullableNumberString(a.usedLimit),
+          initialDebt: safeNullableNumberString(a.initialDebt),
+          openingDate: a.openingDate ? String(a.openingDate) : null,
+          openingBalanceEntryId: a.openingBalanceEntryId ? String(a.openingBalanceEntryId) : null,
+          dueDay: safeNullableInt(a.dueDay),
+          interestRate: safeNullableNumberString(a.interestRate),
+          minPayment: safeNullableNumberString(a.minPayment),
+          coaCode: a.coaCode ? String(a.coaCode) : null,
+        }));
+
+        const uniqueAccounts = deduplicateById(mappedAccounts);
+        if (uniqueAccounts.length > 0) {
+          await tx.insert(accounts).values(uniqueAccounts as any).onConflictDoNothing();
         }
-        const cleanId = id.trim();
-        return cleanId.startsWith(userId) ? cleanId : `${userId}_${cleanId}`;
-      };
+        const validAccountIds = new Set(uniqueAccounts.map(a => a.id));
+        const fallbackAccountId = uniqueAccounts[0]?.id;
 
-      const deduplicateById = <T extends { id: string }>(arr: T[]): T[] => {
-        return Array.from(new Map(arr.map(item => [item.id, item])).values());
-      };
+        // 2b. TRANSACTIONS
+        if (fallbackAccountId) {
+          const mappedTransactions = (body.transactions || []).map((t: any, idx: number) => {
+            const mappedAccId = t.accountId ? ensureUserScopedId(t.accountId, 'acc', 0) : null;
+            const finalAccId = (mappedAccId && validAccountIds.has(mappedAccId)) ? mappedAccId : fallbackAccountId;
+            let mappedLinkedDebtId: string | null = null;
+            if (t.linkedDebtId && typeof t.linkedDebtId === 'string') {
+              if (t.linkedDebtId.startsWith('acc-debt-')) {
+                const targetAccRaw = t.linkedDebtId.slice('acc-debt-'.length);
+                mappedLinkedDebtId = `acc-debt-${ensureUserScopedId(targetAccRaw, 'acc', 0)}`;
+              } else {
+                mappedLinkedDebtId = ensureUserScopedId(t.linkedDebtId, 'debt', 0);
+              }
+            }
+            return {
+              id: ensureUserScopedId(t.id, 'tx', idx),
+              userId,
+              date: String(t.date || new Date().toISOString().split('T')[0]),
+              accountId: finalAccId,
+              type: String(t.type || 'expense'),
+              category: String(t.category || 'Lainnya'),
+              description: String(t.description || ''),
+              amount: safeNumberString(t.amount, '0'),
+              linkedDebtId: mappedLinkedDebtId,
+              linkedDebtAction: t.linkedDebtAction ? String(t.linkedDebtAction) : null,
+              linkedInvestmentId: t.linkedInvestmentId ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0) : null,
+              linkedInvestmentAction: t.linkedInvestmentAction ? String(t.linkedInvestmentAction) : null,
+              linkedFixedAssetId: t.linkedFixedAssetId ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0) : null,
+              linkedFixedAssetAction: t.linkedFixedAssetAction ? String(t.linkedFixedAssetAction) : null,
+              linkedEmergencyTxId: t.linkedEmergencyTxId ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0) : null,
+              unitPrice: safeNullableNumberString(t.unitPrice),
+              units: safeNullableNumberString(t.units),
+              unitName: t.unitName ? String(t.unitName) : null,
+              isAdjustment: Boolean(t.isAdjustment),
+              adjustmentType: t.adjustmentType ? String(t.adjustmentType) : null,
+              reconciliationEvidenceReference: t.reconciliationEvidenceReference ? String(t.reconciliationEvidenceReference) : null,
+              reconciliationEvidenceConfirmedAt: t.reconciliationEvidenceConfirmedAt ? String(t.reconciliationEvidenceConfirmedAt) : null,
+              reconciliationActualBalance: t.reconciliationActualBalance != null ? Number(t.reconciliationActualBalance) : null,
+              reconciliationRecordedBalance:
+                t.reconciliationRecordedBalance != null ? Number(t.reconciliationRecordedBalance) : null,
+              adjustmentPeriodKey: t.adjustmentPeriodKey ? String(t.adjustmentPeriodKey) : null,
+              adjustmentRatePct: safeNullableNumberString(t.adjustmentRatePct),
+              adjustmentDurationDays: safeNullableInt(t.adjustmentDurationDays),
+              linkedFixedAssetAdjustmentId: t.linkedFixedAssetAdjustmentId ? String(t.linkedFixedAssetAdjustmentId) : null,
+              previousRateEffectiveDate: t.previousRateEffectiveDate ? String(t.previousRateEffectiveDate) : null,
+              coaDebitCode: t.coaDebitCode ? String(t.coaDebitCode) : null,
+              coaCreditCode: t.coaCreditCode ? String(t.coaCreditCode) : null,
+              linkedKprBreakdown: t.linkedKprBreakdown && typeof t.linkedKprBreakdown === 'object' ? t.linkedKprBreakdown : null,
+              linkedAccountId: t.linkedAccountId ? ensureUserScopedId(t.linkedAccountId, 'acc', 0) : null,
+              debtDisbursementMode: t.debtDisbursementMode ? String(t.debtDisbursementMode) : null,
+              debtDisbursementCoaCode: t.debtDisbursementCoaCode ? String(t.debtDisbursementCoaCode) : null,
+            };
+          });
+          const uniqueTransactions = deduplicateById(mappedTransactions);
+          if (uniqueTransactions.length > 0) {
+            await tx.insert(transactions).values(uniqueTransactions as any).onConflictDoNothing();
+          }
 
-      // 2a. ACCOUNTS
-      const mappedAccounts = (body.accounts || []).map((a: any, idx: number) => ({
-        id: ensureUserScopedId(a.id, 'acc', idx),
-        userId,
-        name: String(a.name || 'Rekening'),
-        type: String(a.type || 'cash'),
-        startingBalance: safeNumberString(a.startingBalance, '0'),
-        currentBalance: safeNumberString(a.currentBalance, '0'),
-        accountNumber: a.accountNumber ? String(a.accountNumber) : null,
-        creditLimit: safeNullableNumberString(a.creditLimit),
-        usedLimit: safeNullableNumberString(a.usedLimit),
-        initialDebt: safeNullableNumberString(a.initialDebt),
-        openingDate: a.openingDate ? String(a.openingDate) : null,
-        openingBalanceEntryId: a.openingBalanceEntryId ? String(a.openingBalanceEntryId) : null,
-        dueDay: safeNullableInt(a.dueDay),
-        interestRate: safeNullableNumberString(a.interestRate),
-        minPayment: safeNullableNumberString(a.minPayment),
-        coaCode: a.coaCode ? String(a.coaCode) : null,
-      }));
-
-      const uniqueAccounts = deduplicateById(mappedAccounts);
-      if (uniqueAccounts.length > 0) {
-        await tx.insert(accounts).values(uniqueAccounts as any).onConflictDoNothing();
-      }
-      const validAccountIds = new Set(uniqueAccounts.map(a => a.id));
-      const fallbackAccountId = uniqueAccounts[0]?.id;
-
-      // 2b. TRANSACTIONS
-      if (fallbackAccountId) {
-        const mappedTransactions = (body.transactions || []).map((t: any, idx: number) => {
-          const mappedAccId = t.accountId ? ensureUserScopedId(t.accountId, 'acc', 0) : null;
-          const finalAccId = (mappedAccId && validAccountIds.has(mappedAccId)) ? mappedAccId : fallbackAccountId;
-          let mappedLinkedDebtId: string | null = null;
-          if (t.linkedDebtId && typeof t.linkedDebtId === 'string') {
-            if (t.linkedDebtId.startsWith('acc-debt-')) {
-              const targetAccRaw = t.linkedDebtId.slice('acc-debt-'.length);
-              mappedLinkedDebtId = `acc-debt-${ensureUserScopedId(targetAccRaw, 'acc', 0)}`;
-            } else {
-              mappedLinkedDebtId = ensureUserScopedId(t.linkedDebtId, 'debt', 0);
+          if (hasJournalPayload) {
+            const mappedEntries = deduplicateById((body.journalEntries as any[]).map((entry, idx) => ({
+              id: ensureUserScopedId(entry.id, 'journal', idx),
+              userId,
+              transactionId: entry.transactionId ? ensureUserScopedId(entry.transactionId, 'tx', 0) : null,
+              date: String(entry.date || ''),
+              description: String(entry.description || ''),
+              sourceType: String(entry.sourceType || 'transaction'),
+              evidenceReference: entry.evidenceReference ? String(entry.evidenceReference) : null,
+              evidenceConfirmedAt: entry.evidenceConfirmedAt ? String(entry.evidenceConfirmedAt) : null,
+              reconciliationActualBalance:
+                entry.reconciliationActualBalance != null ? Number(entry.reconciliationActualBalance) : null,
+            })));
+            const entryIds = new Set(mappedEntries.map((entry) => entry.id));
+            const mappedLines = deduplicateById((body.journalLines as any[]).map((line, idx) => ({
+              id: ensureUserScopedId(line.id, 'journal-line', idx),
+              userId,
+              journalEntryId: ensureUserScopedId(line.journalEntryId, 'journal', 0),
+              lineNumber: safeInt(line.lineNumber, 0),
+              coaCode: String(line.coaCode || ''),
+              debit: safeNumberString(line.debit, '0'),
+              credit: safeNumberString(line.credit, '0'),
+            }))).filter((line) => entryIds.has(line.journalEntryId));
+            if (mappedEntries.length > 0) {
+              await tx.insert(journalEntries).values(mappedEntries as any).onConflictDoNothing();
+            }
+            if (mappedLines.length > 0) {
+              await tx.insert(journalLines).values(mappedLines as any).onConflictDoNothing();
             }
           }
-          return {
-            id: ensureUserScopedId(t.id, 'tx', idx),
-            userId,
-            date: String(t.date || new Date().toISOString().split('T')[0]),
-            accountId: finalAccId,
-            type: String(t.type || 'expense'),
-            category: String(t.category || 'Lainnya'),
-            description: String(t.description || ''),
-            amount: safeNumberString(t.amount, '0'),
-            linkedDebtId: mappedLinkedDebtId,
-            linkedDebtAction: t.linkedDebtAction ? String(t.linkedDebtAction) : null,
-            linkedInvestmentId: t.linkedInvestmentId ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0) : null,
-            linkedInvestmentAction: t.linkedInvestmentAction ? String(t.linkedInvestmentAction) : null,
-            linkedFixedAssetId: t.linkedFixedAssetId ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0) : null,
-            linkedFixedAssetAction: t.linkedFixedAssetAction ? String(t.linkedFixedAssetAction) : null,
-            linkedEmergencyTxId: t.linkedEmergencyTxId ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0) : null,
-            unitPrice: safeNullableNumberString(t.unitPrice),
-            units: safeNullableNumberString(t.units),
-            unitName: t.unitName ? String(t.unitName) : null,
-            isAdjustment: Boolean(t.isAdjustment),
-            adjustmentType: t.adjustmentType ? String(t.adjustmentType) : null,
-            reconciliationEvidenceReference: t.reconciliationEvidenceReference ? String(t.reconciliationEvidenceReference) : null,
-            reconciliationEvidenceConfirmedAt: t.reconciliationEvidenceConfirmedAt ? String(t.reconciliationEvidenceConfirmedAt) : null,
-            reconciliationActualBalance: t.reconciliationActualBalance != null ? Number(t.reconciliationActualBalance) : null,
-            reconciliationRecordedBalance:
-              t.reconciliationRecordedBalance != null ? Number(t.reconciliationRecordedBalance) : null,
-            adjustmentPeriodKey: t.adjustmentPeriodKey ? String(t.adjustmentPeriodKey) : null,
-            adjustmentRatePct: safeNullableNumberString(t.adjustmentRatePct),
-            adjustmentDurationDays: safeNullableInt(t.adjustmentDurationDays),
-            linkedFixedAssetAdjustmentId: t.linkedFixedAssetAdjustmentId ? String(t.linkedFixedAssetAdjustmentId) : null,
-            previousRateEffectiveDate: t.previousRateEffectiveDate ? String(t.previousRateEffectiveDate) : null,
-            coaDebitCode: t.coaDebitCode ? String(t.coaDebitCode) : null,
-            coaCreditCode: t.coaCreditCode ? String(t.coaCreditCode) : null,
-            linkedKprBreakdown: t.linkedKprBreakdown && typeof t.linkedKprBreakdown === 'object' ? t.linkedKprBreakdown : null,
-            linkedAccountId: t.linkedAccountId ? ensureUserScopedId(t.linkedAccountId, 'acc', 0) : null,
-            debtDisbursementMode: t.debtDisbursementMode ? String(t.debtDisbursementMode) : null,
-            debtDisbursementCoaCode: t.debtDisbursementCoaCode ? String(t.debtDisbursementCoaCode) : null,
-          };
-        });
-        const uniqueTransactions = deduplicateById(mappedTransactions);
-        if (uniqueTransactions.length > 0) {
-          await tx.insert(transactions).values(uniqueTransactions as any).onConflictDoNothing();
         }
 
-        if (hasJournalPayload) {
-          const mappedEntries = deduplicateById((body.journalEntries as any[]).map((entry, idx) => ({
-            id: ensureUserScopedId(entry.id, 'journal', idx),
-            userId,
-            transactionId: entry.transactionId ? ensureUserScopedId(entry.transactionId, 'tx', 0) : null,
-            date: String(entry.date || ''),
-            description: String(entry.description || ''),
-            sourceType: String(entry.sourceType || 'transaction'),
-            evidenceReference: entry.evidenceReference ? String(entry.evidenceReference) : null,
-            evidenceConfirmedAt: entry.evidenceConfirmedAt ? String(entry.evidenceConfirmedAt) : null,
-            reconciliationActualBalance:
-              entry.reconciliationActualBalance != null ? Number(entry.reconciliationActualBalance) : null,
-          })));
-          const entryIds = new Set(mappedEntries.map((entry) => entry.id));
-          const mappedLines = deduplicateById((body.journalLines as any[]).map((line, idx) => ({
-            id: ensureUserScopedId(line.id, 'journal-line', idx),
-            userId,
-            journalEntryId: ensureUserScopedId(line.journalEntryId, 'journal', 0),
-            lineNumber: safeInt(line.lineNumber, 0),
-            coaCode: String(line.coaCode || ''),
-            debit: safeNumberString(line.debit, '0'),
-            credit: safeNumberString(line.credit, '0'),
-          }))).filter((line) => entryIds.has(line.journalEntryId));
-          if (mappedEntries.length > 0) {
-            await tx.insert(journalEntries).values(mappedEntries as any).onConflictDoNothing();
-          }
-          if (mappedLines.length > 0) {
-            await tx.insert(journalLines).values(mappedLines as any).onConflictDoNothing();
-          }
-        }
-      }
-
-      // 2c. BUDGETS
-      const mappedBudgets = (body.budgets || []).map((b: any, idx: number) => ({
-        id: ensureUserScopedId(b.id, `b_${b.category || 'cat'}`, idx),
-        userId,
-        category: String(b.category || 'Umum'),
-        type: String(b.type || 'expense'),
-        limitAmount: safeNumberString(b.limitAmount ?? b.limit, '0'),
-      }));
-      const uniqueBudgets = deduplicateById(mappedBudgets);
-      if (uniqueBudgets.length > 0) {
-        await tx.insert(budgets).values(uniqueBudgets as any).onConflictDoNothing();
-      }
-
-      // 2d. DEBTS
-      const mappedDebts = (body.debts || []).map((d: any, idx: number) => ({
-        id: ensureUserScopedId(d.id, 'debt', idx),
-        userId,
-        name: String(d.name || 'Utang'),
-        balance: safeNumberString(d.balance, '0'),
-        interestRate: safeNumberString(d.interestRate, '0'),
-        minPayment: safeNumberString(d.minPayment, '0'),
-        purpose: String(d.purpose || 'Lainnya'),
-        category: String(d.category || 'Utang Konsumtif'),
-        dueDay: safeNullableInt(d.dueDay),
-        dueDate: d.dueDate ? String(d.dueDate) : null,
-        startDate: d.startDate ? String(d.startDate) : null,
-        kprScheme: d.kprScheme ? String(d.kprScheme) : null,
-        kprPresetId: d.kprPresetId ? String(d.kprPresetId) : null,
-        propertyPrice: safeNullableNumberString(d.propertyPrice),
-        downPayment: safeNullableNumberString(d.downPayment),
-        tenorMonths: safeNullableInt(d.tenorMonths),
-        fixedRate: safeNullableNumberString(d.fixedRate),
-        fixedYears: safeNullableInt(d.fixedYears),
-        floatingRate: safeNullableNumberString(d.floatingRate),
-        kprFeesSummary: d.kprFeesSummary && typeof d.kprFeesSummary === 'object' ? d.kprFeesSummary : null,
-        kprCoaSnapshot: d.kprCoaSnapshot && typeof d.kprCoaSnapshot === 'object' ? d.kprCoaSnapshot : null,
-      }));
-      const uniqueDebts = deduplicateById(mappedDebts);
-      if (uniqueDebts.length > 0) {
-        await tx.insert(debts).values(uniqueDebts as any).onConflictDoNothing();
-      }
-      const validDebtIds = new Set(uniqueDebts.map(d => d.id));
-
-      const mappedPayments: any[] = [];
-      for (const rawDebt of (body.debts || [])) {
-        const parentDebtId = ensureUserScopedId(rawDebt.id, 'debt', 0);
-        if (validDebtIds.has(parentDebtId) && rawDebt.paymentHistory && Array.isArray(rawDebt.paymentHistory)) {
-          for (let phIdx = 0; phIdx < rawDebt.paymentHistory.length; phIdx++) {
-            const ph = rawDebt.paymentHistory[phIdx];
-            mappedPayments.push({
-              id: ensureUserScopedId(ph.id, 'ph', phIdx),
-              debtId: parentDebtId,
-              date: String(ph.date || new Date().toISOString().split('T')[0]),
-              amountPaid: safeNumberString(ph.amountPaid ?? ph.amount, '0'),
-            });
-          }
-        }
-      }
-      const uniquePayments = deduplicateById(mappedPayments);
-      if (uniquePayments.length > 0) {
-        await tx.insert(debtPayments).values(uniquePayments as any).onConflictDoNothing();
-      }
-
-      // 2e. INVESTMENTS
-      const mappedInvestments = (body.investments || []).map((i: any, idx: number) => ({
-        id: ensureUserScopedId(i.id, 'inv', idx),
-        userId,
-        name: String(i.name || 'Aset'),
-        category: String(i.category || 'Lainnya'),
-        balance: safeNumberString(i.balance, '0'),
-        dateAdded: String(i.dateAdded || new Date().toISOString().split('T')[0]),
-        initialCapital: safeNullableNumberString(i.initialCapital),
-        quantity: safeNullableNumberString(i.quantity),
-        unitPrice: safeNullableNumberString(i.unitPrice),
-        units: safeNullableNumberString(i.units),
-        unitName: i.unitName ? String(i.unitName) : null,
-        purchaseUnitPrice: safeNullableNumberString(i.purchaseUnitPrice),
-        currentUnitPrice: safeNullableNumberString(i.currentUnitPrice),
-        dividendsOrInterest: safeNullableNumberString(i.dividendsOrInterest),
-      }));
-      const uniqueInvestments = deduplicateById(mappedInvestments);
-      if (uniqueInvestments.length > 0) {
-        await tx.insert(investments).values(uniqueInvestments as any).onConflictDoNothing();
-      }
-      const validInvIds = new Set(uniqueInvestments.map(i => i.id));
-
-      const mappedPriceHistories: any[] = [];
-      for (const rawInv of (body.investments || [])) {
-        const parentAssetId = ensureUserScopedId(rawInv.id, 'inv', 0);
-        if (validInvIds.has(parentAssetId) && rawInv.priceHistory && Array.isArray(rawInv.priceHistory)) {
-          for (let iphIdx = 0; iphIdx < rawInv.priceHistory.length; iphIdx++) {
-            const ph = rawInv.priceHistory[iphIdx];
-            mappedPriceHistories.push({
-              id: ensureUserScopedId(ph.id, 'iph', iphIdx),
-              assetId: parentAssetId,
-              assetName: String(ph.assetName || rawInv.name || 'Aset'),
-              date: String(ph.date || new Date().toISOString().split('T')[0]),
-              unitPrice: safeNumberString(ph.unitPrice, '0'),
-              previousUnitPrice: safeNullableNumberString(ph.previousUnitPrice),
-              changePercentage: safeNullableNumberString(ph.changePercentage),
-              note: ph.note ? String(ph.note) : null,
-            });
-          }
-        }
-      }
-      const uniquePriceHistories = deduplicateById(mappedPriceHistories);
-      if (uniquePriceHistories.length > 0) {
-        await tx.insert(investmentPriceHistory).values(uniquePriceHistories as any).onConflictDoNothing();
-      }
-
-      // 2e-2. FIXED ASSETS
-      const mappedFixedAssets = (body.fixedAssets || []).map((fa: any, idx: number) => ({
-        id: ensureUserScopedId(fa.id, 'fa', idx),
-        userId,
-        name: String(fa.name || 'Aset Tetap'),
-        category: String(fa.category || 'Lainnya'),
-        purchasePrice: safeNumberString(fa.purchasePrice, '0'),
-        acquisitionDate: String(fa.acquisitionDate || new Date().toISOString().split('T')[0]),
-        annualRatePct: safeNumberString(fa.annualRatePct, '0'),
-        rateEffectiveDate: fa.rateEffectiveDate ? String(fa.rateEffectiveDate) : null,
-        fundingMode: String(fa.fundingMode || 'direct_record'),
-        linkedAccountId: fa.linkedAccountId ? ensureUserScopedId(fa.linkedAccountId, 'acc', 0) : null,
-        linkedTransactionId: fa.linkedTransactionId ? ensureUserScopedId(fa.linkedTransactionId, 'tx', 0) : null,
-        linkedDebtId: fa.linkedDebtId ? ensureUserScopedId(fa.linkedDebtId, 'debt', 0) : null,
-        isKprLinked: Boolean(fa.isKprLinked),
-        kprPaidPrincipalLock: safeNullableNumberString(fa.kprPaidPrincipalLock),
-        kprIsPaidOff: Boolean(fa.kprIsPaidOff),
-        manualAdjustments: Array.isArray(fa.manualAdjustments) ? fa.manualAdjustments : [],
-        notes: fa.notes ? String(fa.notes) : null,
-      }));
-      const uniqueFixedAssets = deduplicateById(mappedFixedAssets);
-      if (uniqueFixedAssets.length > 0) {
-        await tx.insert(fixedAssets).values(uniqueFixedAssets as any).onConflictDoNothing();
-      }
-
-      // 2f. RECURRING TRANSACTIONS
-      if (fallbackAccountId) {
-        const mappedRecurring = (body.recurringTransactions || []).map((r: any, idx: number) => {
-          const mappedAccId = r.accountId ? ensureUserScopedId(r.accountId, 'acc', 0) : null;
-          const finalAccId = (mappedAccId && validAccountIds.has(mappedAccId)) ? mappedAccId : fallbackAccountId;
-          return {
-            id: ensureUserScopedId(r.id, 'rec', idx),
-            userId,
-            title: String(r.title || 'Transaksi Rutin'),
-            type: String(r.type || 'expense'),
-            category: String(r.category || 'Lainnya'),
-            amount: safeNumberString(r.amount, '0'),
-            accountId: finalAccId,
-            frequency: String(r.frequency || 'monthly'),
-            dayOfMonth: safeInt(r.dayOfMonth, 1),
-            isActive: Boolean(r.isActive ?? true),
-            description: r.description ? String(r.description) : null,
-            lastProcessedDate: r.lastProcessedDate ? String(r.lastProcessedDate) : null,
-          };
-        });
-        const uniqueRecurring = deduplicateById(mappedRecurring);
-        if (uniqueRecurring.length > 0) {
-          await tx.insert(recurringTransactions).values(uniqueRecurring as any).onConflictDoNothing();
-        }
-      }
-
-      // 2g. SAVINGS GOALS
-      const mappedSavingsGoals = (body.savingsGoals || []).map((sg: any, idx: number) => ({
-        id: ensureUserScopedId(sg.id, 'sg', idx),
-        userId,
-        title: String(sg.title || 'Target'),
-        targetAmount: safeNumberString(sg.targetAmount, '0'),
-        currentAmount: safeNumberString(sg.currentAmount, '0'),
-        targetDate: String(sg.targetDate || new Date().toISOString().split('T')[0]),
-        category: sg.category ? String(sg.category) : null,
-        notes: sg.notes ? String(sg.notes) : null,
-      }));
-      const uniqueSavingsGoals = deduplicateById(mappedSavingsGoals);
-      if (uniqueSavingsGoals.length > 0) {
-        await tx.insert(savingsGoals).values(uniqueSavingsGoals as any).onConflictDoNothing();
-      }
-
-      // 2h. EMERGENCY FUND CONFIG
-      if (body.emergencyConfig) {
-        await tx.insert(emergencyFundConfigs).values({
+        // 2c. BUDGETS
+        const mappedBudgets = (body.budgets || []).map((b: any, idx: number) => ({
+          id: ensureUserScopedId(b.id, `b_${b.category || 'cat'}`, idx),
           userId,
-          jobStability: String(body.emergencyConfig.jobStability || 'medium'),
-          dependents: safeInt(body.emergencyConfig.dependents, 0),
-          monthlyExpense: safeNumberString(body.emergencyConfig.monthlyExpense, '0'),
-        }).onConflictDoNothing();
-      }
+          category: String(b.category || 'Umum'),
+          type: String(b.type || 'expense'),
+          limitAmount: safeNumberString(b.limitAmount ?? b.limit, '0'),
+        }));
+        const uniqueBudgets = deduplicateById(mappedBudgets);
+        if (uniqueBudgets.length > 0) {
+          await tx.insert(budgets).values(uniqueBudgets as any).onConflictDoNothing();
+        }
 
-      // 2i. EMERGENCY FUND TRANSACTIONS
-      const mappedEfTxs = (body.emergencyTransactions || []).map((et: any, idx: number) => ({
-        id: ensureUserScopedId(et.id, 'etx', idx),
-        userId,
-        date: String(et.date || new Date().toISOString().split('T')[0]),
-        type: String(et.type || 'addition'),
-        amount: safeNumberString(et.amount, '0'),
-        location: String(et.location || 'Bank'),
-        description: String(et.description || ''),
-      }));
-      const uniqueEfTxs = deduplicateById(mappedEfTxs);
-      if (uniqueEfTxs.length > 0) {
-        await tx.insert(emergencyFundTransactions).values(uniqueEfTxs as any).onConflictDoNothing();
-      }
+        // 2d. DEBTS
+        const mappedDebts = (body.debts || []).map((d: any, idx: number) => ({
+          id: ensureUserScopedId(d.id, 'debt', idx),
+          userId,
+          name: String(d.name || 'Utang'),
+          balance: safeNumberString(d.balance, '0'),
+          interestRate: safeNumberString(d.interestRate, '0'),
+          minPayment: safeNumberString(d.minPayment, '0'),
+          purpose: String(d.purpose || 'Lainnya'),
+          category: String(d.category || 'Utang Konsumtif'),
+          dueDay: safeNullableInt(d.dueDay),
+          dueDate: d.dueDate ? String(d.dueDate) : null,
+          startDate: d.startDate ? String(d.startDate) : null,
+          kprScheme: d.kprScheme ? String(d.kprScheme) : null,
+          kprPresetId: d.kprPresetId ? String(d.kprPresetId) : null,
+          propertyPrice: safeNullableNumberString(d.propertyPrice),
+          downPayment: safeNullableNumberString(d.downPayment),
+          tenorMonths: safeNullableInt(d.tenorMonths),
+          fixedRate: safeNullableNumberString(d.fixedRate),
+          fixedYears: safeNullableInt(d.fixedYears),
+          floatingRate: safeNullableNumberString(d.floatingRate),
+          kprFeesSummary: d.kprFeesSummary && typeof d.kprFeesSummary === 'object' ? d.kprFeesSummary : null,
+          kprCoaSnapshot: d.kprCoaSnapshot && typeof d.kprCoaSnapshot === 'object' ? d.kprCoaSnapshot : null,
+        }));
+        const uniqueDebts = deduplicateById(mappedDebts);
+        if (uniqueDebts.length > 0) {
+          await tx.insert(debts).values(uniqueDebts as any).onConflictDoNothing();
+        }
+        const validDebtIds = new Set(uniqueDebts.map(d => d.id));
 
-      // 2j. USER MASTER CONFIGS (COA List, Master Categories, KPR Presets, KPR COA Mapping, Change Logs, Investment Goals)
-      const scopedInvestmentGoals = Array.isArray(body.investmentGoals)
-        ? body.investmentGoals.map((g: any) => ({
+        const mappedPayments: any[] = [];
+        for (const rawDebt of (body.debts || [])) {
+          const parentDebtId = ensureUserScopedId(rawDebt.id, 'debt', 0);
+          if (validDebtIds.has(parentDebtId) && rawDebt.paymentHistory && Array.isArray(rawDebt.paymentHistory)) {
+            for (let phIdx = 0; phIdx < rawDebt.paymentHistory.length; phIdx++) {
+              const ph = rawDebt.paymentHistory[phIdx];
+              mappedPayments.push({
+                id: ensureUserScopedId(ph.id, 'ph', phIdx),
+                debtId: parentDebtId,
+                date: String(ph.date || new Date().toISOString().split('T')[0]),
+                amountPaid: safeNumberString(ph.amountPaid ?? ph.amount, '0'),
+              });
+            }
+          }
+        }
+        const uniquePayments = deduplicateById(mappedPayments);
+        if (uniquePayments.length > 0) {
+          await tx.insert(debtPayments).values(uniquePayments as any).onConflictDoNothing();
+        }
+
+        // 2e. INVESTMENTS
+        const mappedInvestments = (body.investments || []).map((i: any, idx: number) => ({
+          id: ensureUserScopedId(i.id, 'inv', idx),
+          userId,
+          name: String(i.name || 'Aset'),
+          category: String(i.category || 'Lainnya'),
+          balance: safeNumberString(i.balance, '0'),
+          dateAdded: String(i.dateAdded || new Date().toISOString().split('T')[0]),
+          initialCapital: safeNullableNumberString(i.initialCapital),
+          quantity: safeNullableNumberString(i.quantity),
+          unitPrice: safeNullableNumberString(i.unitPrice),
+          units: safeNullableNumberString(i.units),
+          unitName: i.unitName ? String(i.unitName) : null,
+          purchaseUnitPrice: safeNullableNumberString(i.purchaseUnitPrice),
+          currentUnitPrice: safeNullableNumberString(i.currentUnitPrice),
+          dividendsOrInterest: safeNullableNumberString(i.dividendsOrInterest),
+        }));
+        const uniqueInvestments = deduplicateById(mappedInvestments);
+        if (uniqueInvestments.length > 0) {
+          await tx.insert(investments).values(uniqueInvestments as any).onConflictDoNothing();
+        }
+        const validInvIds = new Set(uniqueInvestments.map(i => i.id));
+
+        const mappedPriceHistories: any[] = [];
+        for (const rawInv of (body.investments || [])) {
+          const parentAssetId = ensureUserScopedId(rawInv.id, 'inv', 0);
+          if (validInvIds.has(parentAssetId) && rawInv.priceHistory && Array.isArray(rawInv.priceHistory)) {
+            for (let iphIdx = 0; iphIdx < rawInv.priceHistory.length; iphIdx++) {
+              const ph = rawInv.priceHistory[iphIdx];
+              mappedPriceHistories.push({
+                id: ensureUserScopedId(ph.id, 'iph', iphIdx),
+                assetId: parentAssetId,
+                assetName: String(ph.assetName || rawInv.name || 'Aset'),
+                date: String(ph.date || new Date().toISOString().split('T')[0]),
+                unitPrice: safeNumberString(ph.unitPrice, '0'),
+                previousUnitPrice: safeNullableNumberString(ph.previousUnitPrice),
+                changePercentage: safeNullableNumberString(ph.changePercentage),
+                note: ph.note ? String(ph.note) : null,
+              });
+            }
+          }
+        }
+        const uniquePriceHistories = deduplicateById(mappedPriceHistories);
+        if (uniquePriceHistories.length > 0) {
+          await tx.insert(investmentPriceHistory).values(uniquePriceHistories as any).onConflictDoNothing();
+        }
+
+        // 2e-2. FIXED ASSETS
+        const mappedFixedAssets = (body.fixedAssets || []).map((fa: any, idx: number) => ({
+          id: ensureUserScopedId(fa.id, 'fa', idx),
+          userId,
+          name: String(fa.name || 'Aset Tetap'),
+          category: String(fa.category || 'Lainnya'),
+          purchasePrice: safeNumberString(fa.purchasePrice, '0'),
+          acquisitionDate: String(fa.acquisitionDate || new Date().toISOString().split('T')[0]),
+          annualRatePct: safeNumberString(fa.annualRatePct, '0'),
+          rateEffectiveDate: fa.rateEffectiveDate ? String(fa.rateEffectiveDate) : null,
+          fundingMode: String(fa.fundingMode || 'direct_record'),
+          linkedAccountId: fa.linkedAccountId ? ensureUserScopedId(fa.linkedAccountId, 'acc', 0) : null,
+          linkedTransactionId: fa.linkedTransactionId ? ensureUserScopedId(fa.linkedTransactionId, 'tx', 0) : null,
+          linkedDebtId: fa.linkedDebtId ? ensureUserScopedId(fa.linkedDebtId, 'debt', 0) : null,
+          isKprLinked: Boolean(fa.isKprLinked),
+          kprPaidPrincipalLock: safeNullableNumberString(fa.kprPaidPrincipalLock),
+          kprIsPaidOff: Boolean(fa.kprIsPaidOff),
+          manualAdjustments: Array.isArray(fa.manualAdjustments) ? fa.manualAdjustments : [],
+          notes: fa.notes ? String(fa.notes) : null,
+        }));
+        const uniqueFixedAssets = deduplicateById(mappedFixedAssets);
+        if (uniqueFixedAssets.length > 0) {
+          await tx.insert(fixedAssets).values(uniqueFixedAssets as any).onConflictDoNothing();
+        }
+
+        // 2f. RECURRING TRANSACTIONS
+        if (fallbackAccountId) {
+          const mappedRecurring = (body.recurringTransactions || []).map((r: any, idx: number) => {
+            const mappedAccId = r.accountId ? ensureUserScopedId(r.accountId, 'acc', 0) : null;
+            const finalAccId = (mappedAccId && validAccountIds.has(mappedAccId)) ? mappedAccId : fallbackAccountId;
+            return {
+              id: ensureUserScopedId(r.id, 'rec', idx),
+              userId,
+              title: String(r.title || 'Transaksi Rutin'),
+              type: String(r.type || 'expense'),
+              category: String(r.category || 'Lainnya'),
+              amount: safeNumberString(r.amount, '0'),
+              accountId: finalAccId,
+              frequency: String(r.frequency || 'monthly'),
+              dayOfMonth: safeInt(r.dayOfMonth, 1),
+              isActive: Boolean(r.isActive ?? true),
+              description: r.description ? String(r.description) : null,
+              lastProcessedDate: r.lastProcessedDate ? String(r.lastProcessedDate) : null,
+            };
+          });
+          const uniqueRecurring = deduplicateById(mappedRecurring);
+          if (uniqueRecurring.length > 0) {
+            await tx.insert(recurringTransactions).values(uniqueRecurring as any).onConflictDoNothing();
+          }
+        }
+
+        // 2g. SAVINGS GOALS
+        const mappedSavingsGoals = (body.savingsGoals || []).map((sg: any, idx: number) => ({
+          id: ensureUserScopedId(sg.id, 'sg', idx),
+          userId,
+          title: String(sg.title || 'Target'),
+          targetAmount: safeNumberString(sg.targetAmount, '0'),
+          currentAmount: safeNumberString(sg.currentAmount, '0'),
+          targetDate: String(sg.targetDate || new Date().toISOString().split('T')[0]),
+          category: sg.category ? String(sg.category) : null,
+          notes: sg.notes ? String(sg.notes) : null,
+        }));
+        const uniqueSavingsGoals = deduplicateById(mappedSavingsGoals);
+        if (uniqueSavingsGoals.length > 0) {
+          await tx.insert(savingsGoals).values(uniqueSavingsGoals as any).onConflictDoNothing();
+        }
+
+        // 2h. EMERGENCY FUND CONFIG
+        if (body.emergencyConfig) {
+          await tx.insert(emergencyFundConfigs).values({
+            userId,
+            jobStability: String(body.emergencyConfig.jobStability || 'medium'),
+            dependents: safeInt(body.emergencyConfig.dependents, 0),
+            monthlyExpense: safeNumberString(body.emergencyConfig.monthlyExpense, '0'),
+          }).onConflictDoNothing();
+        }
+
+        // 2i. EMERGENCY FUND TRANSACTIONS
+        const mappedEfTxs = (body.emergencyTransactions || []).map((et: any, idx: number) => ({
+          id: ensureUserScopedId(et.id, 'etx', idx),
+          userId,
+          date: String(et.date || new Date().toISOString().split('T')[0]),
+          type: String(et.type || 'addition'),
+          amount: safeNumberString(et.amount, '0'),
+          location: String(et.location || 'Bank'),
+          description: String(et.description || ''),
+        }));
+        const uniqueEfTxs = deduplicateById(mappedEfTxs);
+        if (uniqueEfTxs.length > 0) {
+          await tx.insert(emergencyFundTransactions).values(uniqueEfTxs as any).onConflictDoNothing();
+        }
+
+        // 2j. USER MASTER CONFIGS (COA List, Master Categories, KPR Presets, KPR COA Mapping, Change Logs, Investment Goals)
+        const scopedInvestmentGoals = Array.isArray(body.investmentGoals)
+          ? body.investmentGoals.map((g: any) => ({
             ...g,
             linkedAssetId: g?.linkedAssetId ? ensureUserScopedId(g.linkedAssetId, 'inv', 0) : undefined,
           }))
-        : null;
+          : null;
 
-      await tx
-        .insert(userMasterConfigs)
-        .values({
-          userId,
-          coaList: Array.isArray(body.coaList) ? body.coaList : null,
-          masterCategories: Array.isArray(body.masterCategories) ? body.masterCategories : null,
-          kprPresets: Array.isArray(body.kprPresets) ? body.kprPresets : null,
-          kprCoaMapping: body.kprCoaMapping && typeof body.kprCoaMapping === 'object' ? body.kprCoaMapping : null,
-          masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : null,
-          investmentGoals: scopedInvestmentGoals,
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: userMasterConfigs.userId,
-          set: {
-            coaList: Array.isArray(body.coaList) ? body.coaList : sql`${userMasterConfigs.coaList}`,
-            masterCategories: Array.isArray(body.masterCategories) ? body.masterCategories : sql`${userMasterConfigs.masterCategories}`,
-            kprPresets: Array.isArray(body.kprPresets) ? body.kprPresets : sql`${userMasterConfigs.kprPresets}`,
-            kprCoaMapping: body.kprCoaMapping && typeof body.kprCoaMapping === 'object' ? body.kprCoaMapping : sql`${userMasterConfigs.kprCoaMapping}`,
-            masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : sql`${userMasterConfigs.masterChangeLogs}`,
-            investmentGoals: Array.isArray(body.investmentGoals) ? scopedInvestmentGoals : sql`${userMasterConfigs.investmentGoals}`,
+        await tx
+          .insert(userMasterConfigs)
+          .values({
+            userId,
+            coaList: Array.isArray(body.coaList) ? body.coaList : null,
+            masterCategories: Array.isArray(body.masterCategories) ? body.masterCategories : null,
+            kprPresets: Array.isArray(body.kprPresets) ? body.kprPresets : null,
+            kprCoaMapping: body.kprCoaMapping && typeof body.kprCoaMapping === 'object' ? body.kprCoaMapping : null,
+            masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : null,
+            investmentGoals: scopedInvestmentGoals,
             updatedAt: new Date(),
-          },
-        });
+          })
+          .onConflictDoUpdate({
+            target: userMasterConfigs.userId,
+            set: {
+              coaList: Array.isArray(body.coaList) ? body.coaList : sql`${userMasterConfigs.coaList}`,
+              masterCategories: Array.isArray(body.masterCategories) ? body.masterCategories : sql`${userMasterConfigs.masterCategories}`,
+              kprPresets: Array.isArray(body.kprPresets) ? body.kprPresets : sql`${userMasterConfigs.kprPresets}`,
+              kprCoaMapping: body.kprCoaMapping && typeof body.kprCoaMapping === 'object' ? body.kprCoaMapping : sql`${userMasterConfigs.kprCoaMapping}`,
+              masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : sql`${userMasterConfigs.masterChangeLogs}`,
+              investmentGoals: Array.isArray(body.investmentGoals) ? scopedInvestmentGoals : sql`${userMasterConfigs.investmentGoals}`,
+              updatedAt: new Date(),
+            },
+          });
+      });
     });
-  });
 
-  res.json({ success: true });
+    res.json({ success: true });
   } catch (error: any) {
     console.error("POST /sync Error:", error, error?.cause);
     const pgCode = error?.code || error?.cause?.code || error?.sqlState || '500';
-    res.status(500).json({ 
-      error: 'Failed to save data', 
+    res.status(500).json({
+      error: 'Failed to save data',
       details: error?.cause?.message || error?.message || String(error),
       code: pgCode,
       sqlState: pgCode

@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction } from '../types';
 import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Coins, Percent, PiggyBank, Wallet, Calendar, Scale, Flame, Snowflake, Zap, Award, ListOrdered, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
-import { getAccountCreditBill, getCreditAccounts, isOperatingExpense, isOperatingIncome, parseLocalDate } from '../utils/accountingEngine';
+import { getAccountCreditBill, getCreditAccounts, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../utils/accountingEngine';
+import { buildCategoryAnomalyTimeline } from '../utils/anomalyDetection';
+import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { WhatIfSavingsSimulator } from './WhatIfSavingsSimulator';
 import { DebtPriorityScheduler } from './DebtPriorityScheduler';
@@ -294,6 +297,90 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   const [consolidationResult, setConsolidationResult] = useState<AICategoryConsolidationResult | null>(null);
   const [consolidationError, setConsolidationError] = useState<string | null>(null);
   const [appliedGroupIds, setAppliedGroupIds] = useState<string[]>([]);
+
+  // --- TWO-CATEGORY AREA CHART COMPARISON STATES ---
+  const [compareTwoCategoriesEnabled, setCompareTwoCategoriesEnabled] = useState<boolean>(false);
+  const [primaryComparisonCategory, setPrimaryComparisonCategory] = useState<string>('');
+  const [anomalyComparisonCategory, setAnomalyComparisonCategory] = useState<string>('');
+
+  const twoCategoryComparisonData = React.useMemo(() => {
+    const timeline = buildCategoryAnomalyTimeline({ transactions, budgets, monthCount: 6 });
+    const expenseTotalsByCategory = new Map<string, number>();
+    const monthlyAmountsByCategory = new Map<string, Map<string, number>>();
+
+    transactions.forEach((tx) => {
+      if (!isOperatingExpense(tx)) return;
+      const cat = (tx.category || 'Lainnya').trim();
+      const absAmt = Math.abs(Number(tx.amount) || 0);
+      if (absAmt <= 0) return;
+
+      expenseTotalsByCategory.set(cat, (expenseTotalsByCategory.get(cat) || 0) + absAmt);
+
+      const ymd = normalizeLedgerDateYYYYMMDD(tx.date);
+      const ym = ymd ? ymd.slice(0, 7) : '';
+      if (!ym) return;
+      if (!monthlyAmountsByCategory.has(cat)) {
+        monthlyAmountsByCategory.set(cat, new Map());
+      }
+      const mMap = monthlyAmountsByCategory.get(cat)!;
+      mMap.set(ym, (mMap.get(ym) || 0) + absAmt);
+    });
+
+    const allExpenseCategories = Array.from(expenseTotalsByCategory.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat]) => cat);
+
+    const anomalyCategoryNames = timeline.topCategories.map((c) => c.category);
+    const aiAnomalyNames = (anomalyResult?.anomalies || []).map((a) => a.category).filter(Boolean);
+    const combinedAnomalyCandidates = Array.from(new Set([...aiAnomalyNames, ...anomalyCategoryNames, ...allExpenseCategories]));
+
+    const effectivePrimary =
+      primaryComparisonCategory && allExpenseCategories.includes(primaryComparisonCategory)
+        ? primaryComparisonCategory
+        : allExpenseCategories[0] || '';
+
+    const defaultAnomaly =
+      combinedAnomalyCandidates.find((c) => c !== effectivePrimary) ||
+      allExpenseCategories[1] ||
+      effectivePrimary;
+
+    const effectiveAnomaly =
+      anomalyComparisonCategory && allExpenseCategories.includes(anomalyComparisonCategory)
+        ? anomalyComparisonCategory
+        : defaultAnomaly;
+
+    const primaryMonthMap = monthlyAmountsByCategory.get(effectivePrimary) || new Map<string, number>();
+    const anomalyMonthMap = monthlyAmountsByCategory.get(effectiveAnomaly) || new Map<string, number>();
+
+    const series = timeline.series.map((pt) => {
+      const primaryAmount = primaryMonthMap.get(pt.ym) || 0;
+      const anomalyAmount = anomalyMonthMap.get(pt.ym) || 0;
+      return {
+        ym: pt.ym,
+        monthLabel: pt.monthLabel,
+        primaryAmount,
+        anomalyAmount,
+        difference: primaryAmount - anomalyAmount,
+        primarySpikePct: pt.categorySpikePct?.[effectivePrimary],
+        anomalySpikePct: pt.categorySpikePct?.[effectiveAnomaly],
+      };
+    });
+
+    const primaryTotal = series.reduce((s, p) => s + p.primaryAmount, 0);
+    const anomalyTotal = series.reduce((s, p) => s + p.anomalyAmount, 0);
+
+    return {
+      allExpenseCategories,
+      anomalyCategorySet: new Set([...aiAnomalyNames, ...anomalyCategoryNames]),
+      effectivePrimary,
+      effectiveAnomaly,
+      series,
+      primaryTotal,
+      anomalyTotal,
+      primaryAvg: series.length > 0 ? primaryTotal / series.length : 0,
+      anomalyAvg: series.length > 0 ? anomalyTotal / series.length : 0,
+    };
+  }, [transactions, budgets, anomalyResult, primaryComparisonCategory, anomalyComparisonCategory]);
 
   const masterCategoryNames = React.useMemo(() => {
     const sourceHierarchy =
@@ -888,6 +975,153 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           }
         }}
       />
+
+      {/* PERBANDINGAN DUA KATEGORI DALAM SATU AREA CHART */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-rose-500 text-white rounded-xl shadow-sm shrink-0">
+              <ArrowRightLeft className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">
+                Perbandingan Dua Kategori (Area Chart)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Bandingkan pola pengeluaran bulanan antara kategori utama dengan kategori anomali secara berdampingan dalam satu area chart.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={compareTwoCategoriesEnabled}
+            onClick={() => setCompareTwoCategoriesEnabled((prev) => !prev)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer shrink-0 border ${
+              compareTwoCategoriesEnabled
+                ? 'bg-blue-600 text-white border-blue-600 shadow-sm hover:bg-blue-700'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+            {compareTwoCategoriesEnabled ? 'Perbandingan Aktif' : 'Aktifkan Perbandingan Dua Kategori'}
+          </button>
+        </div>
+
+        {compareTwoCategoriesEnabled && (
+          <div className="space-y-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+            {twoCategoryComparisonData.allExpenseCategories.length < 1 ? (
+              <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                Belum ada data transaksi pengeluaran yang cukup untuk membandingkan dua kategori.
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 space-y-1.5">
+                    <label className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">
+                      Kategori Utama (Baseline)
+                    </label>
+                    <select
+                      value={twoCategoryComparisonData.effectivePrimary}
+                      onChange={(e) => setPrimaryComparisonCategory(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+                    >
+                      {twoCategoryComparisonData.allExpenseCategories.map((cat) => (
+                        <option key={`primary-${cat}`} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 pt-1">
+                      <span>Rata-rata / bln:</span>
+                      <span className="font-mono font-bold text-blue-700 dark:text-blue-300">
+                        {formatterIDR.format(twoCategoryComparisonData.primaryAvg)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-1.5">
+                    <label className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300 block">
+                      Kategori Anomali (Pembanding)
+                    </label>
+                    <select
+                      value={twoCategoryComparisonData.effectiveAnomaly}
+                      onChange={(e) => setAnomalyComparisonCategory(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-700 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+                    >
+                      {twoCategoryComparisonData.allExpenseCategories.map((cat) => (
+                        <option key={`anomaly-${cat}`} value={cat}>
+                          {twoCategoryComparisonData.anomalyCategorySet.has(cat) ? `⚠ ${cat} (Anomali)` : cat}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300 pt-1">
+                      <span>Rata-rata / bln:</span>
+                      <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+                        {formatterIDR.format(twoCategoryComparisonData.anomalyAvg)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={twoCategoryComparisonData.series} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="gradPrimaryCategory" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#2563eb" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="gradAnomalyCategory" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#e11d48" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#e11d48" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="monthLabel" tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <YAxis
+                        tick={{ fontSize: 11, fill: '#64748b' }}
+                        tickFormatter={(v: number) =>
+                          v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}jt` : v >= 1_000 ? `${Math.round(v / 1_000)}rb` : String(v)
+                        }
+                      />
+                      <Tooltip
+                        formatter={(value: number, name: string) => [formatterIDR.format(Number(value) || 0), name]}
+                        contentStyle={{
+                          borderRadius: '12px',
+                          border: '1px solid #e2e8f0',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 700 }} />
+                      <Area
+                        type="monotone"
+                        dataKey="primaryAmount"
+                        name={`Utama: ${twoCategoryComparisonData.effectivePrimary}`}
+                        stroke="#2563eb"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#gradPrimaryCategory)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="anomalyAmount"
+                        name={`Anomali: ${twoCategoryComparisonData.effectiveAnomaly}`}
+                        stroke="#e11d48"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#gradAnomalyCategory)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* DISTRIBUSI PROPORSI ANOMALI BERDASARKAN KATEGORI UTAMA & INSIGHT OTOMATIS */}
       <AnomalyDistributionPieChart
