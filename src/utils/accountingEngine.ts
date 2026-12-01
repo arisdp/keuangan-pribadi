@@ -224,11 +224,7 @@ export function resolveDebtInstallmentAccounting(params: {
   const interestCategory = isKpr ? effectiveCoa.interestExpenseCategory : 'Beban Bunga Pinjaman / KPR';
 
   if (tx.linkedKprBreakdown) {
-    const interestPart = Math.min(safeAmt, normalizeAbsAmount(tx.linkedKprBreakdown.interestPart));
-    const principalPart =
-      tx.linkedKprBreakdown.principalPart !== undefined
-        ? Math.min(safeAmt, normalizeAbsAmount(tx.linkedKprBreakdown.principalPart))
-        : Math.max(0, safeAmt - interestPart);
+    const { principalPart, interestPart } = normalizeDebtPaymentBreakdown(safeAmt, tx.linkedKprBreakdown);
     return {
       linkedKprBreakdown: {
         principalPart,
@@ -1319,6 +1315,18 @@ export function normalizeAbsAmount(value: unknown): number {
   return Number.isFinite(num) ? Math.abs(num) : 0;
 }
 
+export function normalizeDebtPaymentBreakdown(
+  amount: unknown,
+  breakdown?: Transaction['linkedKprBreakdown']
+): { principalPart: number; interestPart: number } {
+  const total = normalizeAbsAmount(amount);
+  const interestPart = Math.min(total, normalizeAbsAmount(breakdown?.interestPart));
+  return {
+    principalPart: total - interestPart,
+    interestPart,
+  };
+}
+
 export function getTransactionAccountDelta(
   tx: Pick<Transaction, 'type' | 'amount' | 'isAdjustment' | 'linkedDebtAction' | 'debtDisbursementMode'>
 ): number {
@@ -2146,6 +2154,8 @@ export interface IncomeStatementSummary {
   operatingIncome: number;
   operatingExpense: number;
   netOperatingProfit: number;
+  investmentDisposalGain: number;
+  investmentDisposalLoss: number;
   debtPrincipalPayments: number;
   debtProceedsIn: number;
   debtProceedsOut: number;
@@ -2163,6 +2173,8 @@ export function calculateIncomeStatementSummary(
 ): IncomeStatementSummary {
   let operatingIncome = 0;
   let operatingExpense = 0;
+  let investmentDisposalGain = 0;
+  let investmentDisposalLoss = 0;
   let debtPrincipalPayments = 0;
   let debtProceedsIn = 0;
   let debtProceedsOut = 0;
@@ -2186,11 +2198,7 @@ export function calculateIncomeStatementSummary(
         break;
       case 'debt_principal_pay':
         if (tx.linkedKprBreakdown) {
-          const interestPart = normalizeAbsAmount(tx.linkedKprBreakdown.interestPart);
-          const principalPart =
-            tx.linkedKprBreakdown.principalPart !== undefined
-              ? normalizeAbsAmount(tx.linkedKprBreakdown.principalPart)
-              : Math.max(0, amt - interestPart);
+          const { principalPart, interestPart } = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
           operatingExpense += interestPart;
           kprInterestExpense += interestPart;
           debtPrincipalPayments += principalPart;
@@ -2211,6 +2219,10 @@ export function calculateIncomeStatementSummary(
         break;
       case 'investment_sell':
         investmentSales += amt;
+        if (tx.investmentCostBasis !== undefined) {
+          investmentDisposalGain += Math.max(0, amt - normalizeAbsAmount(tx.investmentCostBasis));
+          investmentDisposalLoss += Math.max(0, normalizeAbsAmount(tx.investmentCostBasis) - amt);
+        }
         break;
       case 'fixed_asset_buy':
         fixedAssetPurchases += amt;
@@ -2236,6 +2248,8 @@ export function calculateIncomeStatementSummary(
     operatingIncome,
     operatingExpense,
     netOperatingProfit: operatingIncome - operatingExpense,
+    investmentDisposalGain,
+    investmentDisposalLoss,
     debtPrincipalPayments,
     debtProceedsIn,
     debtProceedsOut,
@@ -2300,11 +2314,7 @@ export function calculateCashFlowStatement(
         break;
       case 'debt_principal_pay':
         if (tx.linkedKprBreakdown) {
-          const interestPart = normalizeAbsAmount(tx.linkedKprBreakdown.interestPart);
-          const principalPart =
-            tx.linkedKprBreakdown.principalPart !== undefined
-              ? normalizeAbsAmount(tx.linkedKprBreakdown.principalPart)
-              : Math.max(0, amt - interestPart);
+          const { principalPart, interestPart } = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
           if (isCreditCharge) {
             nonCashCreditOutflows += amt;
           } else {
@@ -2389,7 +2399,7 @@ export interface BalanceSheetSummary {
   activeDebtsBalance: number;
   totalLiabilities: number;
   equity: number;
-  isBalanced: boolean;
+  isBalanced: boolean | null;
   totalDebits?: number;
   totalCredits?: number;
 }
@@ -2434,8 +2444,20 @@ export function calculateBalanceSheet(
     const creditCardPaylaterBills = amountFor((coa) => ['2100', '2200'].includes(coa.code));
     const activeDebtsBalance = liabilities - creditCardPaylaterBills;
     const totalLiabilities = liabilities;
+    const journalTotals = new Map<string, { debit: number; credit: number }>();
+    journalLines.forEach((line) => {
+      const totals = journalTotals.get(line.journalEntryId) || { debit: 0, credit: 0 };
+      totals.debit += normalizeAbsAmount(line.debit);
+      totals.credit += normalizeAbsAmount(line.credit);
+      journalTotals.set(line.journalEntryId, totals);
+    });
+    const entriesBalanced = Array.from(journalTotals.values()).every(
+      ({ debit, credit }) => Math.abs(debit - credit) < 0.005
+    );
     const equity = equityAccounts + income - expenses;
-    const isBalanced = Math.abs(totalDebits - totalCredits) < 0.005;
+    const isBalanced = entriesBalanced &&
+      Math.abs(totalDebits - totalCredits) < 0.005 &&
+      Math.abs(assets - liabilities - equity) < 0.005;
 
     return {
       liquidAssets,
@@ -2471,7 +2493,7 @@ export function calculateBalanceSheet(
   const totalLiabilities = creditCardPaylaterBills + activeDebtsBalance;
 
   const equity = totalAssets - totalLiabilities;
-  const isBalanced = Math.abs(totalAssets - (totalLiabilities + equity)) < 1;
+  const isBalanced = null;
 
   return {
     liquidAssets,
@@ -2552,7 +2574,7 @@ function rollbackAssetsAndDebtsAtDate(
           break;
         case 'debt_principal_pay': {
           const principalPart = tx.linkedKprBreakdown
-            ? Math.max(0, Number(tx.linkedKprBreakdown.principalPart) || 0)
+            ? normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown).principalPart
             : amt;
           if (onCreditCard) {
             rolledDebts -= amt;
@@ -3786,7 +3808,7 @@ export function calculateMonthlyIncomeStatementSeries(
           isAdjustment: tx.isAdjustment,
         });
       } else if (classifyTransaction(tx) === 'debt_principal_pay' && tx.linkedKprBreakdown) {
-        const interestPart = Math.max(0, Number(tx.linkedKprBreakdown.interestPart) || 0);
+        const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
         if (interestPart > 0) {
           const coaCode =
             tx.linkedKprBreakdown.interestCoaCode || kprCoaMapping?.interestExpenseCode || '5810';
@@ -3809,8 +3831,17 @@ export function calculateMonthlyIncomeStatementSeries(
       }
     }
 
-    const totalIncome = summary.operatingIncome;
-    const totalExpense = summary.operatingExpense;
+    const totalIncome = summary.operatingIncome + summary.investmentDisposalGain;
+    const totalExpense = summary.operatingExpense + summary.investmentDisposalLoss;
+
+    if (summary.investmentDisposalGain > 0) {
+      incomeMap['Keuntungan Pelepasan Investasi'] =
+        (incomeMap['Keuntungan Pelepasan Investasi'] || 0) + summary.investmentDisposalGain;
+    }
+    if (summary.investmentDisposalLoss > 0) {
+      expenseMap['Kerugian Pelepasan Investasi'] =
+        (expenseMap['Kerugian Pelepasan Investasi'] || 0) + summary.investmentDisposalLoss;
+    }
     const netProfitLoss = totalIncome - totalExpense;
     const marginPct = totalIncome > 0 ? (netProfitLoss / totalIncome) * 100 : 0;
 

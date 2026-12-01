@@ -8,11 +8,14 @@ import {
   InvestmentAsset,
   EmergencyFundTransaction,
   KprCoaMappingConfig,
+  JournalLine,
 } from '../types';
 import {
   isOperatingIncome,
   isOperatingExpense,
   classifyTransaction,
+  calculateIncomeStatementSummary,
+  normalizeDebtPaymentBreakdown,
   calculateBalanceSheet,
   calculateFixedAssetValuation,
   syncKprDebtsToFixedAssets,
@@ -37,7 +40,7 @@ interface BalanceSheetExportData {
   activeDebtsBalance: number;
   totalLiabilities: number;
   equity: number;
-  isBalanced: boolean;
+  isBalanced: boolean | null;
 }
 
 interface CashFlowExportData {
@@ -87,7 +90,7 @@ export const exportIncomeStatementToCSV = (
   });
   transactions.forEach((t) => {
     if (classifyTransaction(t) === 'debt_principal_pay' && t.linkedKprBreakdown) {
-      const interestPart = Math.max(0, Number(t.linkedKprBreakdown.interestPart) || 0);
+      const { interestPart } = normalizeDebtPaymentBreakdown(t.amount, t.linkedKprBreakdown);
       if (interestPart > 0) {
         const coaCode =
           t.linkedKprBreakdown.interestCoaCode || kprCoaMapping?.interestExpenseCode || '5810';
@@ -100,6 +103,24 @@ export const exportIncomeStatementToCSV = (
       }
     }
   });
+  const investmentDisposal = transactions.reduce(
+    (totals, tx) => {
+      if (tx.linkedInvestmentAction === 'sell' && tx.investmentCostBasis !== undefined) {
+        const proceeds = Math.abs(Number(tx.amount) || 0);
+        const costBasis = Math.abs(Number(tx.investmentCostBasis) || 0);
+        totals.gain += Math.max(0, proceeds - costBasis);
+        totals.loss += Math.max(0, costBasis - proceeds);
+      }
+      return totals;
+    },
+    { gain: 0, loss: 0 }
+  );
+  if (investmentDisposal.gain > 0) {
+    incomeCategorySums['Keuntungan Pelepasan Investasi'] = investmentDisposal.gain;
+  }
+  if (investmentDisposal.loss > 0) {
+    expenseCategorySums['Kerugian Pelepasan Investasi'] = investmentDisposal.loss;
+  }
 
   const totalIncome = Object.values(incomeCategorySums).reduce((a, b) => a + b, 0);
   const totalExpense = Object.values(expenseCategorySums).reduce((a, b) => a + b, 0);
@@ -109,19 +130,19 @@ export const exportIncomeStatementToCSV = (
   csv += `Periode Laporan,${periodTitle}\n`;
   csv += `Tanggal Diterbitkan,${new Date().toLocaleDateString('id-ID')}\n\n`;
 
-  csv += `KATEGORI PENDAPATAN OPERASIONAL,JUMLAH (IDR)\n`;
+  csv += `KATEGORI PENDAPATAN OPERASIONAL & KEUNTUNGAN PELEPASAN,JUMLAH (IDR)\n`;
   Object.entries(incomeCategorySums).forEach(([cat, val]) => {
     csv += `"${cat}",${val}\n`;
   });
-  csv += `TOTAL PENDAPATAN OPERASIONAL,${totalIncome}\n\n`;
+  csv += `TOTAL PENDAPATAN & KEUNTUNGAN,${totalIncome}\n\n`;
 
-  csv += `KATEGORI BEBAN & PENGELUARAN OPERASIONAL,JUMLAH (IDR)\n`;
+  csv += `KATEGORI BEBAN OPERASIONAL & KERUGIAN PELEPASAN,JUMLAH (IDR)\n`;
   Object.entries(expenseCategorySums).forEach(([cat, val]) => {
     csv += `"${cat}",${val}\n`;
   });
-  csv += `TOTAL BEBAN OPERASIONAL,${totalExpense}\n\n`;
+  csv += `TOTAL BEBAN & KERUGIAN,${totalExpense}\n\n`;
 
-  csv += `SURPLUS / DEFISIT OPERASIONAL BERSIH (NET OPERATING INCOME),${netSurplus}\n`;
+  csv += `LABA / RUGI BERSIH,${netSurplus}\n`;
 
   downloadBlob(csv, `Laporan_Laba_Rugi_${toLocalYYYYMMDD()}.csv`, 'text/csv;charset=utf-8;');
 };
@@ -177,7 +198,7 @@ export const exportBalanceSheetToCSV = (
   csv += `TOTAL KEWAJIBAN,${data.totalLiabilities}\n\n`;
 
   csv += `EKUITAS BERSIH (NET WORTH = ASET - KEWAJIBAN),${data.equity}\n`;
-  csv += `STATUS BALANCE,${data.isBalanced ? 'BALANCED (SEIMBANG)' : 'UNBALANCED'}\n`;
+  csv += `STATUS BALANCE,${data.isBalanced === null ? 'NOT VERIFIED' : data.isBalanced ? 'BALANCED (SEIMBANG)' : 'UNBALANCED'}\n`;
 
   downloadBlob(csv, `Laporan_Neraca_${toLocalYYYYMMDD()}.csv`, 'text/csv;charset=utf-8;');
 };
@@ -343,6 +364,8 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
   emergencyTransactions: EmergencyFundTransaction[];
   fixedAssets?: FixedAsset[];
   kprCoaMapping?: KprCoaMappingConfig;
+  journalLines?: JournalLine[];
+  coaList?: Array<{ code: string; category: string; normalBalance: string }>;
 }): MonthlyBalanceAndIncomeSummary {
   const {
     month,
@@ -354,6 +377,8 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     emergencyTransactions = [],
     fixedAssets = [],
     kprCoaMapping,
+    journalLines,
+    coaList,
   } = params;
 
   const ymPrefix = `${year}-${String(month).padStart(2, '0')}`;
@@ -365,7 +390,9 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     emergencyTransactions,
     investments,
     debts,
-    syncedFixedAssets
+    syncedFixedAssets,
+    journalLines,
+    coaList
   );
 
   const liquidAccounts = getLiquidAccounts(accounts).map((acc) => ({
@@ -423,7 +450,7 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
       const cat = tx.category || 'Pengeluaran Lainnya';
       expenseMap[cat] = (expenseMap[cat] || 0) + amt;
     } else if (classifyTransaction(tx) === 'debt_principal_pay' && tx.linkedKprBreakdown) {
-      const interestPart = Math.max(0, Number(tx.linkedKprBreakdown.interestPart) || 0);
+      const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
       if (interestPart > 0) {
         const coaCode =
           tx.linkedKprBreakdown.interestCoaCode || kprCoaMapping?.interestExpenseCode || '5810';
@@ -435,6 +462,16 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
         expenseMap[interestCat] = (expenseMap[interestCat] || 0) + interestPart;
       }
     }
+  }
+
+  const incomeSummary = calculateIncomeStatementSummary(monthTxs);
+  if (incomeSummary.investmentDisposalGain > 0) {
+    incomeMap['Keuntungan Pelepasan Investasi'] =
+      (incomeMap['Keuntungan Pelepasan Investasi'] || 0) + incomeSummary.investmentDisposalGain;
+  }
+  if (incomeSummary.investmentDisposalLoss > 0) {
+    expenseMap['Kerugian Pelepasan Investasi'] =
+      (expenseMap['Kerugian Pelepasan Investasi'] || 0) + incomeSummary.investmentDisposalLoss;
   }
 
   const incomeCategories = Object.entries(incomeMap)
@@ -615,7 +652,7 @@ export function exportMonthlyBalanceAndIncomePDF(params: {
     align: 'right',
   });
   doc.text(
-    `Status Akuntansi: ${summary.balanceSheet.isBalanced ? 'SEIMBANG (BALANCED)' : 'PERLU CEK'}`,
+    `Status Akuntansi: ${summary.balanceSheet.isBalanced === null ? 'BELUM DIVERIFIKASI' : summary.balanceSheet.isBalanced ? 'SEIMBANG (BALANCED)' : 'PERLU CEK'}`,
     marginX + 5,
     y + 20.5
   );

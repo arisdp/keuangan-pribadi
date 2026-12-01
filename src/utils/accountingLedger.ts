@@ -1,7 +1,7 @@
 import { getAccountCoaMapping, AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
 import { Account, JournalEntry, JournalLine, Transaction } from '../types';
 import { resolveTransactionCoaCodes } from './kprPresets';
-import { isCreditAccount, normalizeAbsAmount } from './accountingEngine';
+import { isCreditAccount, normalizeAbsAmount, normalizeDebtPaymentBreakdown } from './accountingEngine';
 
 export interface JournalLedger {
   entries: JournalEntry[];
@@ -80,7 +80,8 @@ export function buildTransactionJournal(
   }
 
   if (transaction.linkedDebtAction === 'create') {
-    const liabilityCode = /kpr|properti/i.test(transaction.category) ? '2310' : LIABILITY_CODE;
+    const liabilityCode = transaction.coaCreditCode ||
+      (/kpr|properti/i.test(transaction.category) ? '2310' : LIABILITY_CODE);
     const isCashDisbursement = transaction.debtDisbursementMode !== 'direct_asset' &&
       transaction.debtDisbursementMode !== 'direct_expense';
     const debitCode = isCashDisbursement
@@ -114,8 +115,8 @@ export function buildTransactionJournal(
   }
 
   if (transaction.linkedDebtAction === 'pay' && transaction.linkedKprBreakdown) {
-    const principal = Math.min(amount, getAmount(transaction.linkedKprBreakdown.principalPart));
-    const interest = Math.min(amount - principal, getAmount(transaction.linkedKprBreakdown.interestPart));
+    const { principalPart: principal, interestPart: interest } =
+      normalizeDebtPaymentBreakdown(amount, transaction.linkedKprBreakdown);
     const entries: JournalLedger[] = [];
     if (principal > 0) {
       entries.push(makeEntry(
@@ -168,6 +169,37 @@ export function buildTransactionJournal(
     debitCode = transaction.coaDebitCode || '1500';
     creditCode = sourceCode;
   } else if (transaction.linkedInvestmentAction === 'sell') {
+    if (transaction.investmentCostBasis !== undefined) {
+      const costBasis = getAmount(transaction.investmentCostBasis);
+      const proceeds = amount;
+      const assetCode = transaction.coaCreditCode || '1500';
+      const gain = Math.max(0, proceeds - costBasis);
+      const loss = Math.max(0, costBasis - proceeds);
+      const id = `journal-${transactionId}`;
+      const lines: JournalLine[] = [
+        { id: `${id}-cash`, journalEntryId: id, lineNumber: 1, coaCode: sourceCode, debit: proceeds, credit: 0, transactionId },
+      ];
+      if (costBasis > 0) {
+        lines.push({
+          id: `${id}-asset`,
+          journalEntryId: id,
+          lineNumber: lines.length + 1,
+          coaCode: assetCode,
+          debit: 0,
+          credit: costBasis,
+          transactionId,
+        });
+      }
+      if (gain > 0) {
+        lines.push({ id: `${id}-gain`, journalEntryId: id, lineNumber: lines.length + 1, coaCode: '4320', debit: 0, credit: gain, transactionId });
+      } else if (loss > 0) {
+        lines.push({ id: `${id}-loss`, journalEntryId: id, lineNumber: lines.length + 1, coaCode: '5970', debit: loss, credit: 0, transactionId });
+      }
+      return {
+        entries: [{ id, date, description, transactionId, sourceType: 'transaction' }],
+        lines,
+      };
+    }
     debitCode = sourceCode;
     creditCode = transaction.coaCreditCode || '1500';
   } else if (transaction.category === 'Tabungan Darurat') {
@@ -242,9 +274,16 @@ export function calculateCoaLedgerBalances(lines: JournalLine[], coaList: Accoun
 }
 
 export function areJournalLinesBalanced(lines: JournalLine[], tolerance = 0.005): boolean {
-  const debit = (lines || []).reduce((sum, line) => sum + getAmount(line.debit), 0);
-  const credit = (lines || []).reduce((sum, line) => sum + getAmount(line.credit), 0);
-  return Math.abs(debit - credit) <= tolerance;
+  const totalsByEntry = new Map<string, { debit: number; credit: number }>();
+  (lines || []).forEach((line) => {
+    const totals = totalsByEntry.get(line.journalEntryId) || { debit: 0, credit: 0 };
+    totals.debit += getAmount(line.debit);
+    totals.credit += getAmount(line.credit);
+    totalsByEntry.set(line.journalEntryId, totals);
+  });
+  return Array.from(totalsByEntry.values()).every(
+    ({ debit, credit }) => Math.abs(debit - credit) <= tolerance
+  );
 }
 
 export function reconcileCreditAccountBalances(account: Account, lines: JournalLine[]): {

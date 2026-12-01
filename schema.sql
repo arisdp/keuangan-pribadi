@@ -151,7 +151,10 @@ CREATE TABLE "transactions" (
 	"linked_debt_id" text,
 	"linked_debt_action" text,
 	"linked_investment_id" text,
-	"linked_investment_action" text
+	"linked_investment_action" text,
+	"investment_cost_basis" numeric(15, 2),
+	"investment_cost_basis_reference" text,
+	"investment_cost_basis_confirmed_at" text
 );
 
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;

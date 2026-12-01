@@ -23,6 +23,9 @@ export interface Transaction {
   unitPrice?: number;
   units?: number;
   unitName?: string;
+  investmentCostBasis?: number;
+  investmentCostBasisReference?: string;
+  investmentCostBasisConfirmedAt?: string;
   // Non-cash Adjusting Entries properties
   isAdjustment?: boolean;
   adjustmentType?: 'investment_depreciation' | 'debt_interest_accrual' | 'fixed_asset_depreciation' | 'reconciliation';
@@ -189,7 +192,7 @@ export interface JournalEntry {
 export interface JournalLine {
   id: string;
   journalEntryId: string;
-  lineNumber: 1 | 2;
+  lineNumber: number;
   coaCode: string;
   debit: number;
   credit: number;

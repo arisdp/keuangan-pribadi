@@ -20,6 +20,7 @@ import {
   getTransactionAccountDelta,
   isCreditAccount,
   normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
   resolveDebtInstallmentAccounting,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
@@ -1160,6 +1161,36 @@ export default function App() {
     }
 
     const resolvedKprBreakdown = resolvedDebtAccounting?.linkedKprBreakdown ?? newTx.linkedKprBreakdown;
+    if (
+      newTx.linkedDebtAction === 'create' &&
+      /kpr|properti/i.test(newTx.newDebtDetails?.category || newTx.category)
+    ) {
+      resolvedCoaCreditCode = resolvedCoaCreditCode || kprCoaMapping.principalLiabilityCode;
+    }
+
+    const soldInvestment = newTx.linkedInvestmentAction === 'sell'
+      ? investments.find((investment) => investment.id === resolvedInvestmentId)
+      : undefined;
+    const soldInvestmentQuantity = soldInvestment?.quantity ?? soldInvestment?.units ?? 0;
+    const soldInvestmentPrice =
+      txUnitPrice ||
+      soldInvestment?.unitPrice ||
+      soldInvestment?.currentUnitPrice ||
+      (soldInvestmentQuantity > 0 ? soldInvestment.balance / soldInvestmentQuantity : 0);
+    const soldQuantity = txUnits && txUnits > 0
+      ? txUnits
+      : soldInvestmentPrice > 0
+      ? normalizedAmount / soldInvestmentPrice
+      : 0;
+    const investmentCostBasis = soldInvestment && soldQuantity > 0
+      ? Math.min(
+          normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
+          soldQuantity * normalizeAbsAmount(
+            soldInvestment.purchaseUnitPrice ??
+            ((soldInvestment.initialCapital ?? soldInvestment.balance) / Math.max(soldInvestmentQuantity, 1))
+          )
+        )
+      : undefined;
 
     const tx: Transaction = {
       id: txId,
@@ -1184,6 +1215,7 @@ export default function App() {
       unitPrice: txUnitPrice,
       units: txUnits,
       unitName: txUnitName,
+      ...(investmentCostBasis !== undefined ? { investmentCostBasis } : {}),
     };
 
     setTransactions((prev) => [tx, ...prev]);
@@ -1231,7 +1263,7 @@ export default function App() {
         );
       } else {
         const principalPayAmt = tx.linkedKprBreakdown
-          ? Math.max(0, Number(tx.linkedKprBreakdown.principalPart) || 0)
+          ? normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown).principalPart
           : (resolvedDebtAccounting?.principalPayAmount ?? tx.amount);
         setDebts((prevDebts) =>
           prevDebts.map((d) => {
@@ -1497,7 +1529,7 @@ export default function App() {
         );
       } else {
         const principalPayAmt = targetTx.linkedKprBreakdown
-          ? normalizeAbsAmount(targetTx.linkedKprBreakdown.principalPart)
+          ? normalizeDebtPaymentBreakdown(targetTx.amount, targetTx.linkedKprBreakdown).principalPart
           : safeTxAmount;
         setDebts((prevDebts) =>
           prevDebts.map((d) => {
