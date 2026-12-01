@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useTransition, useCallback } from 'react';
 import { Transaction, Account, CategoryBudget, Debt, FixedAsset, InvestmentAsset, EmergencyFundTransaction, KprCoaMappingConfig, JournalLine } from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
-import { CoaScanResult } from '../coaUtils';
+import { CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
 import { HierarchicalPivotReport } from './HierarchicalPivotReport';
 import { MasterCategoryManager } from './MasterCategoryManager';
 import { CategoryTreeDiagram } from './CategoryTreeDiagram';
@@ -53,6 +53,7 @@ import {
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
+import { calculateCoaLedgerBalances } from '../utils/accountingLedger';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import { 
@@ -1709,7 +1710,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* VIEW 2: REPORT - NERACA (BALANCE SHEET) */}
       {activeReport === 'balance-sheet' && (
         <div className="space-y-6 animate-fadeIn">
-          {/* Balance Status Banner */}
+          {/* Balance Status Banner — driven by Total Debit = Total Kredit from journal lines */}
           <div
             className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
               balanceSheetData.isBalanced
@@ -1718,18 +1719,33 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             }`}
           >
             <div className="flex items-center gap-3">
-              <ShieldCheck className="h-6 w-6 text-emerald-600 shrink-0" />
+              <ShieldCheck className={`h-6 w-6 shrink-0 ${balanceSheetData.isBalanced ? 'text-emerald-600' : 'text-rose-500'}`} />
               <div>
                 <p className="font-extrabold text-xs uppercase tracking-wider">
-                  Status Persamaan Dasar Akuntansi (Aset = Kewajiban + Ekuitas)
+                  {balanceSheetData.isBalanced
+                    ? 'Neraca Seimbang — Persamaan Dasar Akuntansi (Aset = Kewajiban + Ekuitas)'
+                    : '⚠️ Neraca Tidak Seimbang — Periksa Jurnal Entri Anda'}
                 </p>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Neraca Keuangan Anda dalam kondisi seimbang dan terverifikasi secara matematis.
-                </p>
+                {balanceSheetData.totalDebits !== undefined && balanceSheetData.totalCredits !== undefined ? (
+                  <p className="text-xs mt-1 font-mono">
+                    <span className="text-blue-700 font-bold">Total Debit: {formatterIDR.format(balanceSheetData.totalDebits)}</span>
+                    <span className="mx-2 text-slate-400">|</span>
+                    <span className="text-purple-700 font-bold">Total Kredit: {formatterIDR.format(balanceSheetData.totalCredits)}</span>
+                    {!balanceSheetData.isBalanced && (
+                      <span className="ml-2 text-rose-600 font-bold">
+                        Selisih: {formatterIDR.format(Math.abs(balanceSheetData.totalDebits - balanceSheetData.totalCredits))}
+                      </span>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Neraca Keuangan Anda dalam kondisi seimbang dan terverifikasi secara matematis.
+                  </p>
+                )}
               </div>
             </div>
-            <span className="px-3 py-1 bg-emerald-600 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0">
-              BALANCED (SEIMBANG)
+            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${balanceSheetData.isBalanced ? 'bg-emerald-600' : 'bg-rose-600'}`}>
+              {balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
             </span>
           </div>
 
@@ -1929,6 +1945,113 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               </div>
             </div>
           </div>
+
+          {/* COA TRIAL BALANCE — Neraca Saldo Buku Besar per Akun COA */}
+          {journalLines.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+                <div>
+                  <h3 className="font-extrabold text-xs uppercase tracking-wider text-amber-300">
+                    Neraca Saldo COA — Buku Besar per Akun (Trial Balance)
+                  </h3>
+                  <p className="text-[10px] text-slate-400 mt-0.5">
+                    Total Debit harus sama dengan Total Kredit sesuai prinsip double-entry.
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className={`px-2 py-0.5 text-[10px] font-black rounded-lg uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>
+                    {balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-[10px] w-16">Kode</th>
+                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-[10px]">Nama Akun</th>
+                      <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-[10px] w-20">Kategori</th>
+                      <th className="px-4 py-2.5 text-right font-extrabold text-blue-600 uppercase tracking-wider text-[10px] w-32">Total Debit</th>
+                      <th className="px-4 py-2.5 text-right font-extrabold text-purple-600 uppercase tracking-wider text-[10px] w-32">Total Kredit</th>
+                      <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-[10px] w-32">Saldo Akhir</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(() => {
+                      const ledgerBalances = calculateCoaLedgerBalances(journalLines, coaList as any);
+                      const categoryOrder: Record<string, number> = { Asset: 1, Liability: 2, Equity: 3, Income: 4, Expense: 5 };
+                      const sorted = [...ledgerBalances].sort((a, b) => {
+                        const coaA = coaList.find(c => c.code === a.coaCode);
+                        const coaB = coaList.find(c => c.code === b.coaCode);
+                        const catA = categoryOrder[coaA?.category || ''] || 9;
+                        const catB = categoryOrder[coaB?.category || ''] || 9;
+                        if (catA !== catB) return catA - catB;
+                        return a.coaCode.localeCompare(b.coaCode);
+                      });
+
+                      let grandDebit = 0;
+                      let grandCredit = 0;
+                      sorted.forEach(r => { grandDebit += r.debitTotal; grandCredit += r.creditTotal; });
+
+                      const catColors: Record<string, string> = {
+                        Asset: 'bg-emerald-100 text-emerald-700',
+                        Liability: 'bg-rose-100 text-rose-700',
+                        Equity: 'bg-blue-100 text-blue-700',
+                        Income: 'bg-sky-100 text-sky-700',
+                        Expense: 'bg-amber-100 text-amber-700',
+                      };
+
+                      return (
+                        <>
+                          {sorted.map((row) => {
+                            const coa = coaList.find(c => c.code === row.coaCode);
+                            const coaName = DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || `COA ${row.coaCode}`;
+                            const catName = coa?.category || '—';
+                            const isCredit = coa?.normalBalance === 'Kredit';
+                            return (
+                              <tr key={row.coaCode} className="hover:bg-slate-50 transition">
+                                <td className="px-4 py-2 font-mono text-slate-500 font-bold">{row.coaCode}</td>
+                                <td className="px-4 py-2 text-slate-700 font-semibold">{coaName}</td>
+                                <td className="px-4 py-2 text-center">
+                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>
+                                    {catName}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-2 text-right font-mono text-blue-700 font-semibold">
+                                  {row.debitTotal > 0 ? formatterIDR.format(row.debitTotal) : '—'}
+                                </td>
+                                <td className="px-4 py-2 text-right font-mono text-purple-700 font-semibold">
+                                  {row.creditTotal > 0 ? formatterIDR.format(row.creditTotal) : '—'}
+                                </td>
+                                <td className={`px-4 py-2 text-right font-mono font-black ${
+                                  row.balance > 0 ? (isCredit ? 'text-rose-700' : 'text-emerald-700') : row.balance < 0 ? 'text-rose-500' : 'text-slate-400'
+                                }`}>
+                                  {row.balance !== 0 ? formatterIDR.format(row.balance) : '0'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
+                            <td colSpan={3} className="px-4 py-3 uppercase tracking-wider">GRAND TOTAL</td>
+                            <td className="px-4 py-3 text-right font-mono text-blue-300">
+                              {formatterIDR.format(grandDebit)}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono text-purple-300">
+                              {formatterIDR.format(grandCredit)}
+                            </td>
+                            <td className={`px-4 py-3 text-right font-mono ${Math.abs(grandDebit - grandCredit) < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {Math.abs(grandDebit - grandCredit) < 1 ? 'BALANCE ✓' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
+                            </td>
+                          </tr>
+                        </>
+                      );
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

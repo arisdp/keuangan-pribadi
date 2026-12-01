@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Account, AccountType, Transaction } from '../types';
+import { Account, AccountType, Transaction, JournalLine } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { Plus, Trash2, CreditCard, Wallet, Banknote, ShieldCheck, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2 } from 'lucide-react';
 import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport } from '../coaUtils';
+import { reconcileCreditAccountBalances } from '../utils/accountingLedger';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
@@ -21,7 +22,12 @@ import {
 interface AccountsTabProps {
   accounts: Account[];
   transactions: Transaction[];
+  journalLines?: JournalLine[];
   onUpdateAccountBalance: (accountId: string, newStartingBalance: number, newName?: string) => void;
+  onUpdateCreditAccountDetails?: (
+    accountId: string,
+    updates: { startingBalance?: number; initialDebt?: number; openingDate?: string; name?: string }
+  ) => void;
   onAddAccountWithNumber: (
     name: string,
     type: AccountType,
@@ -44,7 +50,9 @@ interface AccountsTabProps {
 export const AccountsTab: React.FC<AccountsTabProps> = ({
   accounts,
   transactions = [],
+  journalLines = [],
   onUpdateAccountBalance,
+  onUpdateCreditAccountDetails,
   onAddAccountWithNumber,
   onDeleteAccount,
   onTransferFunds,
@@ -105,10 +113,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   const [interestRateInput, setInterestRateInput] = useState('');
   const [minPaymentInput, setMinPaymentInput] = useState('');
 
-  // Editing state for starting balances (limits)
+  // Editing state for starting balances (limits) & credit opening identity
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tempName, setTempName] = useState<string>('');
   const [tempBalance, setTempBalance] = useState<string>('');
+  const [tempInitialDebt, setTempInitialDebt] = useState<string>('');
+  const [tempOpeningDate, setTempOpeningDate] = useState<string>('');
 
   // Repayment / Bayar Tagihan state
   const [payingId, setPayingId] = useState<string | null>(null);
@@ -198,6 +208,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     setEditingId(acc.id);
     setTempName(acc.name);
     setTempBalance(acc.startingBalance.toString());
+    setTempInitialDebt((acc.initialDebt || 0).toString());
+    setTempOpeningDate(acc.openingDate || toLocalYYYYMMDD());
   };
 
   const saveEditing = (id: string) => {
@@ -210,9 +222,28 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       showAlert('Formulir Tidak Valid', 'Saldo / limit harus bernilai positif.');
       return;
     }
-    onUpdateAccountBalance(id, val, tempName.trim());
+    const targetAcc = accounts.find((a) => a.id === id);
+    if (targetAcc && isCreditAccount(targetAcc) && onUpdateCreditAccountDetails) {
+      const debtVal = parseFloat(tempInitialDebt || '0');
+      if (isNaN(debtVal) || debtVal < 0) {
+        showAlert('Formulir Tidak Valid', 'Saldo awal hutang harus bernilai positif atau 0.');
+        return;
+      }
+      if (debtVal > val) {
+        showAlert('Formulir Tidak Valid', 'Saldo awal hutang tidak boleh melebihi limit maksimal.');
+        return;
+      }
+      onUpdateCreditAccountDetails(id, {
+        startingBalance: val,
+        initialDebt: debtVal,
+        openingDate: tempOpeningDate || undefined,
+        name: tempName.trim(),
+      });
+    } else {
+      onUpdateAccountBalance(id, val, tempName.trim());
+    }
     setEditingId(null);
-    showAlert('Perubahan Disimpan', 'Nama dan saldo/limit akun berhasil diperbarui.');
+    showAlert('Perubahan Disimpan', 'Detail akun berhasil diperbarui.');
   };
 
   const initiatePayment = (card: Account) => {
@@ -647,6 +678,51 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             <span className="text-amber-300 font-mono tabular-nums text-xs block">{acc.dueDay ? `Tgl ${acc.dueDay}` : '-'}</span>
                           </div>
                         </div>
+
+                        {/* Identitas Pembukuan & Rekonsiliasi Akun Kredit */}
+                        {(() => {
+                          const recon = reconcileCreditAccountBalances(acc, journalLines);
+                          const isSyncedWithLedger = Math.abs(recon.usedLimit - recon.ledgerLiability) < 1;
+                          return (
+                            <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-[10px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                  <Calendar className="h-3 w-3 text-slate-500" />
+                                  Awal Buku: {acc.openingDate || 'Belum diset'}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${
+                                    isSyncedWithLedger
+                                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  }`}
+                                  title="Perbandingan usedLimit akun terhadap saldo kewajiban Buku Besar COA"
+                                >
+                                  {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-[9px]">
+                                <div>
+                                  <span className="text-slate-500 block">Hutang Awal</span>
+                                  <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
+                                </div>
+                                <div className="text-center">
+                                  <span className="text-slate-500 block">Tagihan (Used)</span>
+                                  <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
+                                </div>
+                                <div className="text-right">
+                                  <span className="text-slate-500 block">Buku Besar COA</span>
+                                  <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
+                                </div>
+                              </div>
+                              {acc.openingBalanceEntryId && (
+                                <p className="text-[8px] font-mono text-slate-500 truncate">
+                                  ID Jurnal Awal: {acc.openingBalanceEntryId}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>
@@ -786,7 +862,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                         {editingId === acc.id ? (
                           <div 
-                            className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-lg border border-slate-800"
+                            className="flex flex-wrap items-center gap-1.5 bg-slate-900 p-1.5 rounded-lg border border-slate-800"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide px-1 shrink-0">
@@ -799,6 +875,30 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               className="bg-slate-950 border border-slate-850 rounded text-slate-100 px-2 py-1 text-xs font-mono w-28 focus:outline-none focus:border-blue-500 font-bold"
                               placeholder="Saldo"
                             />
+                            {isCreditOrPaylater && (
+                              <>
+                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide px-1 shrink-0">
+                                  Hutang Awal:
+                                </span>
+                                <FormattedNumberInput
+                                  value={tempInitialDebt}
+                                  onChange={(val) => setTempInitialDebt(val)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="bg-slate-950 border border-slate-850 rounded text-slate-100 px-2 py-1 text-xs font-mono w-24 focus:outline-none focus:border-blue-500 font-bold"
+                                  placeholder="0"
+                                />
+                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide px-1 shrink-0">
+                                  Tgl Awal:
+                                </span>
+                                <input
+                                  type="date"
+                                  value={tempOpeningDate}
+                                  onChange={(e) => setTempOpeningDate(e.target.value)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="bg-slate-950 border border-slate-850 rounded text-slate-100 px-2 py-1 text-[11px] font-mono focus:outline-none focus:border-blue-500"
+                                />
+                              </>
+                            )}
                             <button
                               onClick={(e) => { e.stopPropagation(); saveEditing(acc.id); }}
                               className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition hover:scale-105 active:scale-95 shrink-0"

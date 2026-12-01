@@ -165,7 +165,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
           expectedValue: formatterIDR.format(glBalance),
           actualValue: formatterIDR.format(recordedBal),
           variance,
-          autoFixable: true,
+          autoFixable: false,
           fixType: 'reconcile-account',
           payload: { accountId: acc.id, targetBalance: glBalance },
         });
@@ -501,13 +501,16 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
   const handleFixSingleDiscrepancy = (item: DiscrepancyItem) => {
     if (!item.autoFixable || !item.fixType) return;
 
-    if (item.fixType === 'reconcile-account' && item.payload?.accountId && onUpdateAccounts) {
-      const { accountId, targetBalance } = item.payload;
-      const updated = accounts.map((acc) =>
-        acc.id === accountId ? setAccountTargetBalance(acc, targetBalance) : acc
+    if (item.fixType === 'reconcile-account') {
+      // ⚠️ Saldo tidak boleh diubah langsung tanpa bukti rekonsiliasi.
+      // Arahkan pengguna ke jurnal penyesuaian (adjusting entry) yang ter-evidensi.
+      showToast(
+        `⚠️ Selisih saldo akun "${item.affectedRecordName}" memerlukan Jurnal Penyesuaian berbuktikan. Gunakan menu "Adjusting Entries" untuk membuat entri koreksi yang sah.`
       );
-      onUpdateAccounts(updated);
-      showToast(`Berhasil merekonsiliasi saldo akun "${item.affectedRecordName}" ke ${formatterIDR.format(targetBalance)}!`);
+      if (onOpenIntegrityModal) {
+        onOpenIntegrityModal();
+      }
+      return;
     } else if (item.fixType === 'remove-orphan-tx' && onUpdateTransactions) {
       const { txIndex, transactionId } = item.payload || {};
       if (typeof txIndex === 'number') {
@@ -600,15 +603,10 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     }
 
     fixableItems.forEach((item) => {
-      if (item.fixType === 'reconcile-account' && item.payload?.accountId) {
-        updatedAccounts = updatedAccounts.map((acc) => {
-          if (acc.id !== item.payload.accountId) return acc;
-          const freshTarget =
-            allRemovedTxIndices.length > 0
-              ? calculateAccountGLBalance(acc, updatedTransactions).glCalculatedBalance
-              : item.payload.targetBalance;
-          return setAccountTargetBalance(acc, freshTarget);
-        });
+      if (item.fixType === 'reconcile-account') {
+        // ⚠️ Jangan mutasi saldo akun secara langsung dalam bulk-fix.
+        // Selisih saldo harus diselesaikan melalui Jurnal Penyesuaian berbuktikan.
+        // Skip item ini — tampilkan toast di bawah untuk informasikan pengguna.
       } else if (item.fixType === 'add-missing-cat' && item.payload?.categoryName) {
         missingCatsToAdd.push(item.payload.categoryName);
       } else if (item.fixType === 'reconcile-investment' && item.payload?.investmentId) {
@@ -636,7 +634,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       onHarmonizeCategories(missingCatsToAdd);
     }
 
-    showToast(`Berhasil memperbaiki ${fixableItems.length} anomali dataset secara otomatis!`);
+    showToast(`Berhasil memperbaiki ${fixableItems.filter(i => i.fixType !== 'reconcile-account').length} anomali dataset secara otomatis! ${fixableItems.filter(i => i.fixType === 'reconcile-account').length > 0 ? `(${fixableItems.filter(i => i.fixType === 'reconcile-account').length} selisih saldo memerlukan Jurnal Penyesuaian berbuktikan — gunakan menu "Adjusting Entries".)` : ''}`);
   };
 
   // Export Audit Summary CSV

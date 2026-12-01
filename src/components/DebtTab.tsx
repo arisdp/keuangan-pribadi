@@ -111,6 +111,8 @@ interface DebtTabProps {
       | {
           accountId: string;
           linkAccount?: boolean;
+          disbursementMode?: 'cash' | 'direct_asset' | 'direct_expense';
+          disbursementCoaCode?: string;
           transactionType?: 'income' | 'expense';
           postKprInitialCostsToJournal?: boolean;
         }
@@ -164,7 +166,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [dueDayInput, setDueDayInput] = useState('');
   const [linkBankEnabled, setLinkBankEnabled] = useState<boolean>(false);
   const [addDisburseAccountId, setAddDisburseAccountId] = useState('');
-  const [bankLinkTxType, setBankLinkTxType] = useState<'expense' | 'income'>('expense');
+  const [debtDisbursementMode, setDebtDisbursementMode] = useState<'cash' | 'direct_asset' | 'direct_expense'>('cash');
+  const [debtDisbursementCoaCode, setDebtDisbursementCoaCode] = useState<string>('1610');
+  const [kprDisbursementMode, setKprDisbursementMode] = useState<'direct_asset' | 'cash'>('direct_asset');
 
   // --- KPR (KREDIT PEMILIKAN RUMAH) CALCULATOR STATE ---
   const [kprName, setKprName] = useState('KPR Rumah Tinggal');
@@ -523,14 +527,20 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
   const executeSaveNewDebt = (
     debtPayload: Omit<Debt, 'id'>,
-    bankLink?: { accountId: string; transactionType: 'income' | 'expense' }
+    bankLink?: {
+      accountId: string;
+      disbursementMode?: 'cash' | 'direct_asset' | 'direct_expense';
+      disbursementCoaCode?: string;
+      transactionType?: 'income' | 'expense';
+    }
   ) => {
     onAddDebt(debtPayload, bankLink);
 
     const linkedAcc = bankLink ? liquidAccounts.find((a) => a.id === bankLink.accountId) : null;
+    const isDirect = bankLink?.disbursementMode === 'direct_asset' || bankLink?.disbursementMode === 'direct_expense';
     const bankActionText = linkedAcc
-      ? bankLink?.transactionType === 'expense'
-        ? ` Pengeluaran otomatis sebesar ${formatterIDR.format(debtPayload.balance)} telah dipotong dari saldo ${linkedAcc.name}.`
+      ? isDirect
+        ? ` Pencairan diteruskan langsung untuk ${bankLink?.disbursementMode === 'direct_asset' ? 'perolehan aset' : 'biaya'} (Saldo kas tidak berubah, kewajiban utang bertambah).`
         : ` Dana pencairan sebesar ${formatterIDR.format(debtPayload.balance)} telah ditambahkan ke saldo ${linkedAcc.name}.`
       : '';
 
@@ -542,6 +552,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setDueDayInput('');
     setLinkBankEnabled(false);
     setAddDisburseAccountId('');
+    setDebtDisbursementMode('cash');
 
     showAlert(
       'Hutang Disimpan & Tersinkronisasi',
@@ -583,15 +594,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         showAlert('Akun Tidak Ditemukan', 'Akun bank/kas yang dipilih tidak tersedia.');
         return;
       }
-      if (bankLinkTxType === 'expense' && targetAcc.currentBalance < b) {
-        showConfirm(
-          'Saldo Kas Lebih Kecil dari Pinjaman',
-          `Saldo ${targetAcc.name} (${formatterIDR.format(targetAcc.currentBalance)}) lebih kecil dari nominal pengeluaran otomatis pencairan pinjaman (${formatterIDR.format(b)}). Lanjutkan pencatatan dan sinkronisasi saldo?`,
-          () => executeSaveNewDebt(debtPayload, { accountId: targetAcc.id, transactionType: bankLinkTxType })
-        );
-        return;
-      }
-      executeSaveNewDebt(debtPayload, { accountId: targetAcc.id, transactionType: bankLinkTxType });
+      executeSaveNewDebt(debtPayload, {
+        accountId: targetAcc.id,
+        disbursementMode: debtDisbursementMode,
+        disbursementCoaCode: debtDisbursementMode !== 'cash' ? debtDisbursementCoaCode : undefined,
+        transactionType: debtDisbursementMode === 'cash' ? 'income' : 'expense',
+      });
       return;
     }
 
@@ -638,15 +646,17 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
     const commitKpr = (bankLink?: {
       accountId: string;
-      transactionType: 'income' | 'expense';
+      disbursementMode?: 'direct_asset' | 'cash';
+      transactionType?: 'income' | 'expense';
       postKprInitialCostsToJournal?: boolean;
     }) => {
       onAddDebt(kprPayload, bankLink);
       const linkedAcc = bankLink ? liquidAccounts.find((a) => a.id === bankLink.accountId) : null;
+      const isDirect = bankLink?.disbursementMode === 'direct_asset';
       const bankSyncMsg = linkedAcc
-        ? bankLink?.transactionType === 'expense'
-          ? ` Pengeluaran pencairan KPR sebesar ${formatterIDR.format(principalAmt)} otomatis dicatat ke ${linkedAcc.name}.`
-          : ` Pencairan dana KPR sebesar ${formatterIDR.format(principalAmt)} otomatis masuk ke ${linkedAcc.name}.`
+        ? isDirect
+          ? ` Pokok KPR sebesar ${formatterIDR.format(principalAmt)} dicatat langsung ke perolehan Aset Properti Rumah (Saldo kas ${linkedAcc.name} tidak terpotong).`
+          : ` Dana pencairan KPR sebesar ${formatterIDR.format(principalAmt)} dicatat masuk ke rekening ${linkedAcc.name}.`
         : '';
       const feesJournalMsg =
         bankLink?.postKprInitialCostsToJournal && linkedAcc
@@ -672,17 +682,16 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         showAlert('Akun Tidak Ditemukan', 'Akun bank/kas yang dipilih tidak tersedia.');
         return;
       }
-      const totalDebitEstimate =
-        (kprBankTxType === 'expense' ? principalAmt : 0) +
-        (kprPostInitialFees ? kprCalculation.totalInitialCashNeeded : 0);
+      const totalDebitEstimate = kprPostInitialFees ? kprCalculation.totalInitialCashNeeded : 0;
       if (totalDebitEstimate > 0 && targetAcc.currentBalance < totalDebitEstimate) {
         showConfirm(
-          'Saldo Kas Lebih Kecil dari Total Pencatatan',
-          `Saldo ${targetAcc.name} (${formatterIDR.format(targetAcc.currentBalance)}) lebih kecil dari total nominal pencatatan otomatis (${formatterIDR.format(totalDebitEstimate)}). Tetap hubungkan dan sinkronkan?`,
+          'Saldo Kas Lebih Kecil dari Estimasi Biaya Awal KPR',
+          `Saldo ${targetAcc.name} (${formatterIDR.format(targetAcc.currentBalance)}) lebih kecil dari total nominal uang muka dan biaya akad (${formatterIDR.format(totalDebitEstimate)}). Tetap hubungkan dan sinkronkan?`,
           () =>
             commitKpr({
               accountId: targetAcc.id,
-              transactionType: kprBankTxType,
+              disbursementMode: kprDisbursementMode,
+              transactionType: kprDisbursementMode === 'cash' ? 'income' : 'expense',
               postKprInitialCostsToJournal: kprPostInitialFees,
             })
         );
@@ -690,7 +699,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       }
       commitKpr({
         accountId: targetAcc.id,
-        transactionType: kprBankTxType,
+        disbursementMode: kprDisbursementMode,
+        transactionType: kprDisbursementMode === 'cash' ? 'income' : 'expense',
         postKprInitialCostsToJournal: kprPostInitialFees,
       });
       return;
@@ -1402,30 +1412,32 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       </div>
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
-                          Jenis Transaksi Otomatis
+                          Skenario Pencairan KPR
                         </label>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setKprBankTxType('expense')}
-                            className={`py-2 px-2 rounded-xl text-[10px] font-extrabold border transition cursor-pointer ${
-                              kprBankTxType === 'expense'
-                                ? 'bg-rose-600 text-white border-rose-600'
+                            onClick={() => setKprDisbursementMode('direct_asset')}
+                            className={`py-2 px-2.5 rounded-xl text-[10px] font-extrabold border transition cursor-pointer text-left ${
+                              kprDisbursementMode === 'direct_asset'
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                             }`}
                           >
-                            Pengeluaran (- Kas)
+                            <span className="block font-bold">1. Langsung untuk Rumah KPR</span>
+                            <span className="text-[9px] opacity-90 block font-normal">Non-Kas: Dr. Aset 1600 · Cr. Utang 2310</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => setKprBankTxType('income')}
-                            className={`py-2 px-2 rounded-xl text-[10px] font-extrabold border transition cursor-pointer ${
-                              kprBankTxType === 'income'
-                                ? 'bg-emerald-600 text-white border-emerald-600'
+                            onClick={() => setKprDisbursementMode('cash')}
+                            className={`py-2 px-2.5 rounded-xl text-[10px] font-extrabold border transition cursor-pointer text-left ${
+                              kprDisbursementMode === 'cash'
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                             }`}
                           >
-                            Pencairan (+ Kas)
+                            <span className="block font-bold">2. Diterima ke Rekening Kas</span>
+                            <span className="text-[9px] opacity-90 block font-normal">Kas bertambah: Dr. Kas · Cr. Utang 2310</span>
                           </button>
                         </div>
                       </div>
@@ -1794,62 +1806,110 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </select>
                       </div>
 
-                      <div className="space-y-1">
+                      {/* SKENARIO PENCAIRAN: 2 jalur yang jelas sesuai standar akuntansi */}
+                      <div className="space-y-2">
                         <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
-                          Arah Mutasi Kas Pencairan Pinjaman
+                          Skenario Pencairan Pinjaman
                         </label>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setBankLinkTxType('expense')}
-                            className={`py-2 px-2 rounded-xl text-[10px] font-extrabold border transition cursor-pointer ${
-                              bankLinkTxType === 'expense'
-                                ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            Pengeluaran (- Saldo Kas)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBankLinkTxType('income')}
-                            className={`py-2 px-2 rounded-xl text-[10px] font-extrabold border transition cursor-pointer ${
-                              bankLinkTxType === 'income'
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            Dana Masuk (+ Saldo Kas)
-                          </button>
-                        </div>
+
+                        {/* Skenario 1: Dana masuk ke kas/bank */}
+                        <button
+                          type="button"
+                          onClick={() => setDebtDisbursementMode('cash')}
+                          className={`w-full py-2.5 px-3 rounded-xl text-left transition cursor-pointer border ${
+                            debtDisbursementMode === 'cash'
+                              ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span className={`text-[10px] font-extrabold block ${debtDisbursementMode === 'cash' ? 'text-emerald-700' : 'text-slate-700'}`}>
+                            1. Diterima ke Kas / Bank ✓
+                          </span>
+                          <span className="text-[9px] text-slate-400 block mt-0.5">
+                            Jurnal: Dr. Kas/Bank → Cr. Utang. Saldo akun bertambah.
+                          </span>
+                        </button>
+
+                        {/* Skenario 2: Langsung ke aset/biaya, tidak ke kas */}
+                        <button
+                          type="button"
+                          onClick={() => setDebtDisbursementMode('direct_asset')}
+                          className={`w-full py-2.5 px-3 rounded-xl text-left transition cursor-pointer border ${
+                            debtDisbursementMode === 'direct_asset'
+                              ? 'bg-blue-50 border-blue-400 text-blue-800'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span className={`text-[10px] font-extrabold block ${debtDisbursementMode === 'direct_asset' ? 'text-blue-700' : 'text-slate-700'}`}>
+                            2. Langsung untuk Aset / Biaya (Tidak ke Kas)
+                          </span>
+                          <span className="text-[9px] text-slate-400 block mt-0.5">
+                            Jurnal: Dr. Aset/Beban → Cr. Utang. Saldo kas tidak berubah.
+                          </span>
+                        </button>
+
+                        {/* Sub-pilihan COA untuk skenario 2 */}
+                        {debtDisbursementMode === 'direct_asset' && (
+                          <div className="pl-3 space-y-1.5 border-l-2 border-blue-200">
+                            <label className="text-[9px] font-bold text-blue-600 uppercase tracking-wider block">
+                              Debit ke Akun COA:
+                            </label>
+                            {[
+                              { code: '1600', label: '1600 – Properti / Tanah / Bangunan' },
+                              { code: '1610', label: '1610 – Aset Tetap Lainnya' },
+                              { code: '5900', label: '5900 – Beban Lainnya' },
+                            ].map((opt) => (
+                              <button
+                                key={opt.code}
+                                type="button"
+                                onClick={() => setDebtDisbursementCoaCode(opt.code)}
+                                className={`w-full py-1.5 px-2.5 rounded-lg text-[9px] font-bold border transition cursor-pointer text-left ${
+                                  debtDisbursementCoaCode === opt.code
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       {(() => {
                         const selectedAcc = liquidAccounts.find((a) => a.id === addDisburseAccountId);
                         const parsedBal = normalizeAbsAmount(parseFloat(balance));
                         if (!selectedAcc) return null;
-                        const delta = getTransactionAccountDelta({
-                          type: bankLinkTxType,
-                          amount: parsedBal,
-                        });
-                        const projectedBankBal = applyAccountBalanceChange(selectedAcc, delta).currentBalance;
+                        const cashDelta = debtDisbursementMode === 'cash'
+                          ? getTransactionAccountDelta({ type: 'income', amount: parsedBal })
+                          : 0;
+                        const projectedBankBal = debtDisbursementMode === 'cash'
+                          ? applyAccountBalanceChange(selectedAcc, cashDelta).currentBalance
+                          : selectedAcc.currentBalance;
                         return (
-                          <div className="bg-white border border-blue-100 rounded-xl p-2.5 text-[10px] space-y-1">
+                          <div className={`border rounded-xl p-2.5 text-[10px] space-y-1 ${debtDisbursementMode === 'cash' ? 'bg-emerald-50 border-emerald-200' : 'bg-blue-50 border-blue-200'}`}>
                             <div className="flex justify-between gap-2">
                               <span className="text-slate-500 font-semibold">Saldo {selectedAcc.name}:</span>
                               <span className="font-mono font-bold text-slate-800">
-                                {formatterIDR.format(selectedAcc.currentBalance)} →{' '}
-                                <span className={bankLinkTxType === 'expense' ? 'text-rose-600' : 'text-emerald-600'}>
-                                  {formatterIDR.format(projectedBankBal)}
-                                </span>
+                                {formatterIDR.format(selectedAcc.currentBalance)}{' '}
+                                {debtDisbursementMode === 'cash' ? (
+                                  <>→ <span className="text-emerald-600">{formatterIDR.format(projectedBankBal)}</span></>
+                                ) : (
+                                  <span className="text-blue-500 italic">(tidak berubah)</span>
+                                )}
                               </span>
                             </div>
                             <div className="flex justify-between gap-2">
                               <span className="text-slate-500 font-semibold">Total Kewajiban Utang:</span>
                               <span className="font-mono font-bold text-slate-800">
                                 {formatterIDR.format(totalDebtBalance)} →{' '}
-                                <span className="text-blue-700">{formatterIDR.format(totalDebtBalance + parsedBal)}</span>
+                                <span className="text-rose-600">{formatterIDR.format(totalDebtBalance + parsedBal)}</span>
                               </span>
+                            </div>
+                            <div className={`text-[9px] font-semibold mt-1 ${debtDisbursementMode === 'cash' ? 'text-emerald-600' : 'text-blue-600'}`}>
+                              {debtDisbursementMode === 'cash'
+                                ? `Jurnal: Dr. ${selectedAcc.name} / Cr. Utang ${formatterIDR.format(parsedBal)}`
+                                : `Jurnal: Dr. COA ${debtDisbursementCoaCode} / Cr. Utang ${formatterIDR.format(parsedBal)}`}
                             </div>
                           </div>
                         );

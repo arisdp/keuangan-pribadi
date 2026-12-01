@@ -298,7 +298,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
       .attr('stroke-width', 2.5)
       .style('cursor', 'pointer')
       .on('mouseenter', (event, d) => {
-        d3.select(event.currentTarget)
+        d3.select(event.currentTarget as SVGCircleElement)
           .transition()
           .duration(150)
           .attr('r', 8)
@@ -313,7 +313,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
         });
       })
       .on('mouseleave', (event) => {
-        d3.select(event.currentTarget)
+        d3.select(event.currentTarget as SVGCircleElement)
           .transition()
           .duration(150)
           .attr('r', 5.5)

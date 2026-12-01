@@ -2138,6 +2138,31 @@ export default function App() {
 
   // Debt tracker handlers
 
+  const handleUpdateCreditAccountDetails = (
+    accountId: string,
+    updates: { startingBalance?: number; initialDebt?: number; openingDate?: string; name?: string }
+  ) => {
+    setAccounts((prev) =>
+      prev.map((acc) => {
+        if (acc.id !== accountId) return acc;
+        const safeStart = updates.startingBalance !== undefined ? normalizeAbsAmount(updates.startingBalance) : acc.startingBalance;
+        const safeDebt = updates.initialDebt !== undefined ? normalizeAbsAmount(updates.initialDebt) : acc.initialDebt;
+        const safeDate = updates.openingDate !== undefined ? updates.openingDate : acc.openingDate;
+        const safeName = updates.name !== undefined ? updates.name : acc.name;
+        const creditAccount = isCreditAccount(acc);
+        return {
+          ...acc,
+          name: safeName,
+          startingBalance: safeStart,
+          creditLimit: creditAccount ? safeStart : acc.creditLimit,
+          initialDebt: creditAccount ? safeDebt : acc.initialDebt,
+          openingDate: safeDate,
+          openingBalanceEntryId: acc.openingBalanceEntryId || `opening-${acc.id}`,
+        };
+      })
+    );
+  };
+
   const handleAddDebt = (
     newDebt: Omit<Debt, 'id'>,
     bankLink?:
@@ -2145,6 +2170,8 @@ export default function App() {
       | {
           accountId: string;
           linkAccount?: boolean;
+          disbursementMode?: 'cash' | 'direct_asset' | 'direct_expense';
+          disbursementCoaCode?: string;
           transactionType?: 'income' | 'expense';
           postKprInitialCostsToJournal?: boolean;
         }
@@ -2174,11 +2201,6 @@ export default function App() {
         : bankLink?.accountId
       : undefined;
 
-    const resolvedTxType: 'income' | 'expense' =
-      typeof bankLink === 'object' && bankLink?.transactionType
-        ? bankLink.transactionType
-        : 'expense';
-
     const shouldPostKprInitialCosts =
       typeof bankLink === 'object' && Boolean(bankLink?.postKprInitialCostsToJournal);
 
@@ -2191,33 +2213,52 @@ export default function App() {
         const bankCoa = getAccountCoaMapping(targetAcc, coaList);
         const effKprCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, newDebt.kprCoaSnapshot);
 
+        const disbursementMode: 'cash' | 'direct_asset' | 'direct_expense' =
+          typeof bankLink === 'object' && bankLink?.disbursementMode
+            ? bankLink.disbursementMode
+            : typeof bankLink === 'object' && bankLink?.transactionType === 'income'
+              ? 'cash'
+              : isKprDebt ? 'direct_asset' : 'cash';
+
+        const isDirect = disbursementMode === 'direct_asset' || disbursementMode === 'direct_expense';
+        const disbursementCoaCode =
+          typeof bankLink === 'object' && bankLink?.disbursementCoaCode
+            ? bankLink.disbursementCoaCode
+            : isKprDebt
+              ? effKprCoa.propertyAssetCode
+              : disbursementMode === 'direct_asset'
+                ? '1610'
+                : disbursementMode === 'direct_expense'
+                  ? '5900'
+                  : undefined;
+
+        const liabilityCode = isKprDebt ? effKprCoa.principalLiabilityCode : '2300';
+        const primaryDebitCode = isDirect
+          ? (disbursementCoaCode || (isKprDebt ? effKprCoa.propertyAssetCode : '1610'))
+          : bankCoa.code;
+
         const primaryTx: Transaction = {
           id: `tx-debt-${Date.now()}-${uniqueSuffix}`,
           date: todayStr,
           accountId: targetAcc.id,
-          type: resolvedTxType,
+          type: 'income',
           category: isKprDebt
-            ? resolvedTxType === 'income'
-              ? effKprCoa.disbursementIncomeCategory || 'Pencairan KPR'
-              : 'Pengeluaran Pencairan Pinjaman'
-            : resolvedTxType === 'expense'
-              ? 'Pengeluaran Pencairan Pinjaman'
-              : 'Penerimaan Utang Baru',
-          description:
-            resolvedTxType === 'expense'
-              ? `Pengeluaran Pencairan Pinjaman: ${newDebt.name}`
-              : isKprDebt
-                ? `Pencairan KPR: ${newDebt.name}`
-                : `Pencairan Hutang: ${newDebt.name}`,
+            ? effKprCoa.disbursementIncomeCategory || 'Pencairan KPR'
+            : 'Penerimaan Utang Baru',
+          description: isDirect
+            ? isKprDebt
+              ? `Pencairan KPR: ${newDebt.name} (Langsung Perolehan Properti)`
+              : `Pencairan Pinjaman: ${newDebt.name} (Diteruskan langsung untuk ${disbursementMode === 'direct_asset' ? 'aset' : 'biaya'})`
+            : isKprDebt
+              ? `Pencairan KPR: ${newDebt.name} ke ${targetAcc.name}`
+              : `Pencairan Pinjaman: ${newDebt.name} ke ${targetAcc.name}`,
           amount: normalizedDebtBalance,
           linkedDebtId: debtId,
           linkedDebtAction: 'create',
-          ...(isKprDebt
-            ? {
-                coaDebitCode: resolvedTxType === 'income' ? bankCoa.code : effKprCoa.propertyAssetCode,
-                coaCreditCode: resolvedTxType === 'income' ? effKprCoa.principalLiabilityCode : bankCoa.code,
-              }
-            : {}),
+          debtDisbursementMode: disbursementMode,
+          debtDisbursementCoaCode: isDirect ? primaryDebitCode : undefined,
+          coaDebitCode: primaryDebitCode,
+          coaCreditCode: liabilityCode,
         };
 
         const generatedTxs: Transaction[] = [primaryTx];
@@ -2299,10 +2340,9 @@ export default function App() {
         showToast({
           type: 'success',
           title: 'Hutang & Rekening Tersinkronisasi',
-          message:
-            resolvedTxType === 'expense'
-              ? `Hutang "${newDebt.name}" dicatat dan saldo ${targetAcc.name} berkurang ${formatCurrencyIDR(normalizedDebtBalance)}${initialFeeNote}.`
-              : `Hutang "${newDebt.name}" dicatat dan saldo ${targetAcc.name} bertambah ${formatCurrencyIDR(normalizedDebtBalance)}${initialFeeNote}.`,
+          message: isDirect
+            ? `Hutang "${newDebt.name}" dicatat dan diteruskan langsung ke ${disbursementMode === 'direct_asset' ? 'aset' : 'biaya'} (${formatCurrencyIDR(normalizedDebtBalance)})${initialFeeNote}. Saldo kas fisik ${targetAcc.name} tidak berubah.`
+            : `Hutang "${newDebt.name}" dicatat dan dana cair sebesar ${formatCurrencyIDR(normalizedDebtBalance)} masuk ke ${targetAcc.name}${initialFeeNote}.`,
           duration: 4500,
         });
       } else {
@@ -3403,7 +3443,9 @@ export default function App() {
                   <AccountsTab
                     accounts={accounts}
                     transactions={transactions}
+                    journalLines={journalLedger.lines}
                     onUpdateAccountBalance={handleUpdateAccountBalance}
+                    onUpdateCreditAccountDetails={handleUpdateCreditAccountDetails}
                     onAddAccountWithNumber={handleAddAccount}
                     onDeleteAccount={handleDeleteAccount}
                     onTransferFunds={handleTransferFunds}
