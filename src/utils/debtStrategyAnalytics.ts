@@ -1,5 +1,13 @@
-import { Debt, Transaction } from '../types';
-import { normalizeAbsAmount, normalizeDebtPaymentBreakdown, parseLocalDate, toLocalYYYYMMDD } from './accountingEngine';
+import { Debt, EmergencyFundConfig, Transaction } from '../types';
+import {
+  isOperatingExpense,
+  isOperatingIncome,
+  normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
+  parseLocalDate,
+  toLocalYYYYMMDD,
+} from './accountingEngine';
+import { getLoanProviderPreset } from './loanProviderPresets';
 
 export interface EffectiveDebtAssessment {
   id: string;
@@ -67,10 +75,23 @@ export function computeEffectiveAprForDebt(debt: Debt): {
     };
   }
 
-  if (debt.category === 'Kartu Kredit' || debt.category === 'PayLater') {
+  if (debt.loanProviderId && debt.loanProviderId !== 'custom') {
+    const preset = getLoanProviderPreset(debt.loanProviderId);
+    const flatMonthly = Number(debt.monthlyFlatRatePct ?? 0);
+    const tenorLabel = debt.tenorMonths ? `${debt.tenorMonths}x` : 'cicilan';
     return {
       effectiveApr: Number(nominal.toFixed(2)),
-      aprMethodNote: 'Bunga bergulir (revolving) tahunan',
+      aprMethodNote:
+        flatMonthly > 0
+          ? `${preset.shortLabel} · Flat ${flatMonthly.toFixed(2)}%/bln (${tenorLabel})`
+          : `${preset.shortLabel} · Tenor ${tenorLabel}`,
+    };
+  }
+
+  if (debt.category === 'Kartu Kredit' || debt.category === 'PayLater' || debt.category === 'PayLater / Fintech') {
+    return {
+      effectiveApr: Number(nominal.toFixed(2)),
+      aprMethodNote: 'Bunga bergulir / cicilan tahunan',
     };
   }
 
@@ -923,4 +944,387 @@ export function simulateKprInterestRateWhatIf(params: {
     yearlyComparison,
   };
 }
+
+export type DebtAllocationPosture = 'conservative' | 'balanced' | 'aggressive';
+
+export interface CashflowDebtPosturePlan {
+  posture: DebtAllocationPosture;
+  label: string;
+  sharePct: number;
+  description: string;
+  recommendedExtraMonthly: number;
+  retainedSafetyBuffer: number;
+  baselineTotalMonths: number;
+  acceleratedTotalMonths: number;
+  monthsSaved: number;
+  baselineTotalInterest: number;
+  acceleratedTotalInterest: number;
+  interestSaved: number;
+  targetDebtBaselineMonths: number;
+  targetDebtAcceleratedMonths: number;
+  targetDebtMonthsSaved: number;
+}
+
+export interface MonthlyExpenseCategoryAverage {
+  category: string;
+  monthlyAverage: number;
+  sharePct: number;
+}
+
+export interface MonthlyCashflowDebtAllocationAnalysis {
+  monthsAnalyzed: number;
+  periodLabel: string;
+  avgMonthlyIncome: number;
+  avgMonthlyOperatingExpense: number;
+  totalMinDebtPayment: number;
+  rawMonthlySurplus: number;
+  safetyBufferAmount: number;
+  safetyBufferReason: string;
+  allocatableSurplus: number;
+  emergencyTargetAmount: number;
+  emergencyBalance: number;
+  emergencyFundedPct: number;
+  isEmergencyFundAdequate: boolean;
+  cashflowStatus: 'surplus' | 'tight' | 'deficit' | 'no-data';
+  highestInterestDebt: EffectiveDebtAssessment | null;
+  activeDebtCount: number;
+  totalActiveDebtBalance: number;
+  defaultRecommendedPosture: DebtAllocationPosture;
+  posturePlans: Record<DebtAllocationPosture, CashflowDebtPosturePlan>;
+  topExpenseCategories: MonthlyExpenseCategoryAverage[];
+}
+
+function roundToCleanAllocationStep(amount: number, maxCap: number): number {
+  const safeMax = Math.max(0, Math.floor(maxCap));
+  if (amount <= 0 || safeMax <= 0) return 0;
+  const step = amount >= 200_000 ? 50_000 : 25_000;
+  const rounded = Math.round(amount / step) * step;
+  const bounded = Math.min(safeMax, rounded > 0 ? rounded : Math.floor(amount));
+  return Math.max(0, bounded);
+}
+
+function simulateAvalancheForAllocation(
+  assessments: EffectiveDebtAssessment[],
+  extraMonthly: number,
+  targetDebtId: string | null
+): {
+  totalMonths: number;
+  totalInterest: number;
+  targetDebtMonths: number;
+} {
+  if (assessments.length === 0) {
+    return { totalMonths: 0, totalInterest: 0, targetDebtMonths: 0 };
+  }
+
+  const ordered = assessments.map((a) => ({
+    id: a.id,
+    balance: normalizeAbsAmount(a.balance),
+    effectiveApr: Math.max(0, a.effectiveApr),
+    minPayment: Math.max(
+      normalizeAbsAmount(a.minPayment),
+      Math.round((normalizeAbsAmount(a.balance) * Math.max(0, a.effectiveApr)) / 100 / 12) + 10_000
+    ),
+    payoffMonth: 0,
+  }));
+
+  const totalBudget =
+    ordered.reduce((sum, item) => sum + item.minPayment, 0) + Math.max(0, extraMonthly);
+  let month = 0;
+  let totalInterest = 0;
+  const maxMonths = 360;
+
+  while (month < maxMonths && ordered.some((item) => item.balance > 0.5)) {
+    month++;
+
+    for (const item of ordered) {
+      if (item.balance > 0) {
+        const interest = item.balance * (item.effectiveApr / 100 / 12);
+        item.balance += interest;
+        totalInterest += interest;
+      }
+    }
+
+    let paidMinimums = 0;
+    for (const item of ordered) {
+      if (item.balance > 0) {
+        const pay = Math.min(item.balance, item.minPayment);
+        item.balance = Math.max(0, item.balance - pay);
+        paidMinimums += pay;
+        if (item.balance <= 0.5 && item.payoffMonth === 0) {
+          item.balance = 0;
+          item.payoffMonth = month;
+        }
+      }
+    }
+
+    let extraRemaining = Math.max(0, totalBudget - paidMinimums);
+    for (const item of ordered) {
+      if (item.balance > 0 && extraRemaining > 0) {
+        const pay = Math.min(item.balance, extraRemaining);
+        item.balance = Math.max(0, item.balance - pay);
+        extraRemaining = Math.max(0, extraRemaining - pay);
+        if (item.balance <= 0.5 && item.payoffMonth === 0) {
+          item.balance = 0;
+          item.payoffMonth = month;
+        }
+      }
+    }
+  }
+
+  const targetItem = ordered.find((item) => item.id === targetDebtId);
+  return {
+    totalMonths: month,
+    totalInterest: Math.round(totalInterest),
+    targetDebtMonths: targetItem ? targetItem.payoffMonth || month : 0,
+  };
+}
+
+export function analyzeMonthlyCashflowForDebtAllocation(params: {
+  transactions: Transaction[];
+  activeDebts: Debt[];
+  emergencyConfig?: EmergencyFundConfig;
+  emergencyBalance?: number;
+}): MonthlyCashflowDebtAllocationAnalysis {
+  const { transactions = [], activeDebts = [], emergencyConfig, emergencyBalance = 0 } = params;
+
+  const categorization = categorizeActiveDebtsByEffectiveInterest(activeDebts);
+  const highestInterestDebt = categorization.highestEffectiveDebt;
+  const totalMinDebtPayment = categorization.assessments.reduce((sum, d) => sum + d.minPayment, 0);
+  const totalActiveDebtBalance = categorization.assessments.reduce((sum, d) => sum + d.balance, 0);
+
+  // Aggregate operating income and operating expense by calendar month (YYYY-MM)
+  const monthBuckets = new Map<
+    string,
+    { income: number; expense: number; categories: Map<string, number> }
+  >();
+
+  transactions.forEach((tx) => {
+    if (!tx?.date) return;
+    const isInc = isOperatingIncome(tx);
+    const isExp = isOperatingExpense(tx);
+    if (!isInc && !isExp) return;
+    const parsed = parseLocalDate(tx.date);
+    if (!parsed) return;
+    const ym = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+    const amt = normalizeAbsAmount(tx.amount);
+    if (amt <= 0) return;
+
+    const bucket = monthBuckets.get(ym) || {
+      income: 0,
+      expense: 0,
+      categories: new Map<string, number>(),
+    };
+
+    if (isInc) {
+      bucket.income += amt;
+    } else if (isExp) {
+      bucket.expense += amt;
+      const cat = String(tx.category || 'Lainnya').trim() || 'Lainnya';
+      bucket.categories.set(cat, (bucket.categories.get(cat) || 0) + amt);
+    }
+    monthBuckets.set(ym, bucket);
+  });
+
+  // Use latest up to 3 active calendar months
+  const recentMonths = Array.from(monthBuckets.keys())
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, 3)
+    .sort((a, b) => a.localeCompare(b));
+
+  const monthsAnalyzed = recentMonths.length;
+  const formatYM = (ym: string) => {
+    const [y, m] = ym.split('-').map(Number);
+    const idx = Math.max(0, Math.min(11, (m || 1) - 1));
+    return `${SHORT_MONTHS_ID[idx]} ${y}`;
+  };
+
+  const periodLabel =
+    monthsAnalyzed === 0
+      ? 'Belum ada riwayat transaksi'
+      : monthsAnalyzed === 1
+      ? formatYM(recentMonths[0])
+      : `${formatYM(recentMonths[0])} – ${formatYM(recentMonths[recentMonths.length - 1])} (${monthsAnalyzed} bln)`;
+
+  let sumIncome = 0;
+  let sumExpense = 0;
+  const categoryTotals = new Map<string, number>();
+
+  recentMonths.forEach((ym) => {
+    const bucket = monthBuckets.get(ym);
+    if (!bucket) return;
+    sumIncome += bucket.income;
+    sumExpense += bucket.expense;
+    bucket.categories.forEach((val, cat) => {
+      categoryTotals.set(cat, (categoryTotals.get(cat) || 0) + val);
+    });
+  });
+
+  const avgMonthlyIncome = monthsAnalyzed > 0 ? Math.round(sumIncome / monthsAnalyzed) : 0;
+  const avgMonthlyOperatingExpense = monthsAnalyzed > 0 ? Math.round(sumExpense / monthsAnalyzed) : 0;
+  const rawMonthlySurplus = avgMonthlyIncome - avgMonthlyOperatingExpense - totalMinDebtPayment;
+
+  const topExpenseCategories: MonthlyExpenseCategoryAverage[] =
+    monthsAnalyzed > 0 && sumExpense > 0
+      ? Array.from(categoryTotals.entries())
+          .map(([category, total]) => {
+            const monthlyAverage = Math.round(total / monthsAnalyzed);
+            return {
+              category,
+              monthlyAverage,
+              sharePct: Number(((total / sumExpense) * 100).toFixed(1)),
+            };
+          })
+          .sort((a, b) => b.monthlyAverage - a.monthlyAverage)
+          .slice(0, 5)
+      : [];
+
+  // Emergency fund adequacy assessment
+  const baseMonths =
+    emergencyConfig?.jobStability === 'low'
+      ? 9
+      : emergencyConfig?.jobStability === 'medium'
+      ? 6
+      : 3;
+  const dependentMonths = Math.min(4, Math.max(0, Number(emergencyConfig?.dependents) || 0));
+  const targetMonths = Math.min(12, baseMonths + dependentMonths);
+  const monthlyExpenseBase = Math.max(
+    normalizeAbsAmount(emergencyConfig?.monthlyExpense),
+    avgMonthlyOperatingExpense
+  );
+  const emergencyTargetAmount = Math.round(monthlyExpenseBase * targetMonths);
+  const safeEmergencyBalance = normalizeAbsAmount(emergencyBalance);
+  const emergencyFundedPct =
+    emergencyTargetAmount > 0
+      ? Math.min(100, Math.round((safeEmergencyBalance / emergencyTargetAmount) * 100))
+      : 100;
+  const isEmergencyFundAdequate =
+    emergencyTargetAmount > 0 ? safeEmergencyBalance >= emergencyTargetAmount : true;
+
+  // Automatic safety buffer calculation
+  let safetyBufferAmount = 0;
+  let allocatableSurplus = 0;
+  let safetyBufferReason = 'Belum ada surplus kas yang dapat disisihkan.';
+  let cashflowStatus: MonthlyCashflowDebtAllocationAnalysis['cashflowStatus'] = 'no-data';
+
+  if (monthsAnalyzed === 0) {
+    cashflowStatus = 'no-data';
+  } else if (rawMonthlySurplus <= 0) {
+    cashflowStatus = 'deficit';
+    safetyBufferReason =
+      'Arus kas bulanan belum menyisakan surplus setelah pengeluaran operasional dan cicilan minimum.';
+  } else if (rawMonthlySurplus < 100_000) {
+    cashflowStatus = 'tight';
+    safetyBufferAmount = rawMonthlySurplus;
+    allocatableSurplus = 0;
+    safetyBufferReason =
+      'Surplus bulanan di bawah Rp 100.000 dipertahankan penuh sebagai bantalan darurat likuiditas.';
+  } else {
+    cashflowStatus = 'surplus';
+    const desiredBuffer = isEmergencyFundAdequate
+      ? Math.max(Math.round(avgMonthlyOperatingExpense * 0.1), Math.round(rawMonthlySurplus * 0.15))
+      : Math.max(Math.round(avgMonthlyOperatingExpense * 0.15), Math.round(rawMonthlySurplus * 0.25));
+    // Cap buffer at 50% of raw surplus so user always keeps meaningful room to accelerate debt when surplus >= 100k
+    safetyBufferAmount = Math.min(Math.round(rawMonthlySurplus * 0.5), desiredBuffer);
+    allocatableSurplus = Math.max(0, rawMonthlySurplus - safetyBufferAmount);
+    safetyBufferReason = isEmergencyFundAdequate
+      ? 'Dana Darurat sudah memadai — disisihkan bantalan kas rutin 10% biaya bulanan (min. 15% surplus).'
+      : `Dana Darurat baru ${emergencyFundedPct}% — disisihkan bantalan lebih besar (25% surplus) agar cadangan kas tetap aman.`;
+  }
+
+  const baselineSim = simulateAvalancheForAllocation(
+    categorization.assessments,
+    0,
+    highestInterestDebt?.id || null
+  );
+
+  const buildPosturePlan = (
+    posture: DebtAllocationPosture,
+    label: string,
+    sharePct: number,
+    description: string
+  ): CashflowDebtPosturePlan => {
+    const rawRecommended = allocatableSurplus * (sharePct / 100);
+    const recommendedExtraMonthly = roundToCleanAllocationStep(rawRecommended, allocatableSurplus);
+    const retainedSafetyBuffer = Math.max(0, rawMonthlySurplus - recommendedExtraMonthly);
+
+    const accSim =
+      recommendedExtraMonthly > 0
+        ? simulateAvalancheForAllocation(
+            categorization.assessments,
+            recommendedExtraMonthly,
+            highestInterestDebt?.id || null
+          )
+        : baselineSim;
+
+    return {
+      posture,
+      label,
+      sharePct,
+      description,
+      recommendedExtraMonthly,
+      retainedSafetyBuffer,
+      baselineTotalMonths: baselineSim.totalMonths,
+      acceleratedTotalMonths: accSim.totalMonths,
+      monthsSaved: Math.max(0, baselineSim.totalMonths - accSim.totalMonths),
+      baselineTotalInterest: baselineSim.totalInterest,
+      acceleratedTotalInterest: accSim.totalInterest,
+      interestSaved: Math.max(0, baselineSim.totalInterest - accSim.totalInterest),
+      targetDebtBaselineMonths: baselineSim.targetDebtMonths,
+      targetDebtAcceleratedMonths: accSim.targetDebtMonths,
+      targetDebtMonthsSaved: Math.max(0, baselineSim.targetDebtMonths - accSim.targetDebtMonths),
+    };
+  };
+
+  const posturePlans: Record<DebtAllocationPosture, CashflowDebtPosturePlan> = {
+    conservative: buildPosturePlan(
+      'conservative',
+      'Konservatif',
+      50,
+      'Menjaga bantalan kas longgar sambil mulai mempercepat pelunasan utang berbunga tertinggi.'
+    ),
+    balanced: buildPosturePlan(
+      'balanced',
+      'Seimbang',
+      70,
+      'Keseimbangan optimal antara kecepatan bebas utang, penghematan bunga, dan ketenangan arus kas.'
+    ),
+    aggressive: buildPosturePlan(
+      'aggressive',
+      'Agresif',
+      90,
+      'Menyalurkan hampir seluruh surplus siap alokasi untuk memangkas bunga tinggi secepat mungkin.'
+    ),
+  };
+
+  const defaultRecommendedPosture: DebtAllocationPosture =
+    !isEmergencyFundAdequate
+      ? 'balanced'
+      : (highestInterestDebt?.effectiveApr || 0) >= 24
+      ? 'aggressive'
+      : 'balanced';
+
+  return {
+    monthsAnalyzed,
+    periodLabel,
+    avgMonthlyIncome,
+    avgMonthlyOperatingExpense,
+    totalMinDebtPayment,
+    rawMonthlySurplus,
+    safetyBufferAmount,
+    safetyBufferReason,
+    allocatableSurplus,
+    emergencyTargetAmount,
+    emergencyBalance: safeEmergencyBalance,
+    emergencyFundedPct,
+    isEmergencyFundAdequate,
+    cashflowStatus,
+    highestInterestDebt,
+    activeDebtCount: categorization.assessments.length,
+    totalActiveDebtBalance,
+    defaultRecommendedPosture,
+    posturePlans,
+    topExpenseCategories,
+  };
+}
+
 

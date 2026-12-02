@@ -3217,6 +3217,194 @@ Aturan Ketat:
     }
   });
 
+  // 20. AI Monthly Cash Flow Surplus & Highest-Interest Debt Allocation Optimizer (gemini-4-hydrogen)
+  app.post("/api/ai-cashflow-debt-allocation", async (req, res) => {
+    try {
+      const payload = req.body?.payload;
+      if (!payload || typeof payload !== "object") {
+        return res.status(400).json({
+          error: "Data ringkasan arus kas dan kewajiban aktif diperlukan untuk analisis AI.",
+        });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(503).json({
+          error:
+            "Kunci API Gemini belum terkonfigurasi di server. Tambahkan GEMINI_API_KEY di Settings > Secrets untuk mengaktifkan analisis arus kas AI.",
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { "User-Agent": "aistudio-build" },
+        },
+      });
+
+      const avgMonthlyIncome = Math.max(0, Math.round(Number(payload.avgMonthlyIncome) || 0));
+      const avgMonthlyOperatingExpense = Math.max(
+        0,
+        Math.round(Number(payload.avgMonthlyOperatingExpense) || 0)
+      );
+      const totalMinDebtPayment = Math.max(0, Math.round(Number(payload.totalMinDebtPayment) || 0));
+      const rawMonthlySurplus = Math.round(Number(payload.rawMonthlySurplus) || 0);
+      const safetyBufferAmount = Math.max(0, Math.round(Number(payload.safetyBufferAmount) || 0));
+      const allocatableSurplus = Math.max(0, Math.round(Number(payload.allocatableSurplus) || 0));
+      const emergencyFundedPct = Math.max(0, Math.min(100, Math.round(Number(payload.emergencyFundedPct) || 0)));
+      const selectedPosture = String(payload.selectedPosture || "balanced");
+      const highestInterestDebt = payload.highestInterestDebt || null;
+      const posturePlans = payload.posturePlans || {};
+      const topExpenseCategories = Array.isArray(payload.topExpenseCategories)
+        ? payload.topExpenseCategories.slice(0, 5)
+        : [];
+
+      const prompt = `Anda adalah perencana keuangan pribadi Indonesia spesialis optimasi arus kas bulanan dan percepatan pelunasan utang berbunga tinggi.
+Tugas Anda adalah mengevaluasi arus kas bulanan aktual pengguna, penyisihan dana aman (safety buffer), status dana darurat, dan utang berbunga efektif tertinggi, lalu memberikan rekomendasi konkret pengalokasian surplus bulanan serta pos pengeluaran yang dapat dihemat.
+
+Data Aktual Pengguna:
+- Periode analisis: ${String(payload.periodLabel || "3 bulan terakhir")}
+- Rata-rata pemasukan bulanan: Rp ${avgMonthlyIncome.toLocaleString("id-ID")}
+- Rata-rata pengeluaran operasional bulanan: Rp ${avgMonthlyOperatingExpense.toLocaleString("id-ID")}
+- Total cicilan minimum seluruh utang aktif: Rp ${totalMinDebtPayment.toLocaleString("id-ID")}
+- Surplus bersih sebelum dana aman: Rp ${rawMonthlySurplus.toLocaleString("id-ID")}
+- Dana aman otomatis yang disisihkan: Rp ${safetyBufferAmount.toLocaleString("id-ID")}
+- Surplus siap alokasi ke utang: Rp ${allocatableSurplus.toLocaleString("id-ID")}
+- Keterpenuhan Dana Darurat: ${emergencyFundedPct}%
+- Pilihan porsi pengguna saat ini: ${selectedPosture}
+- Ringkasan 3 profil alokasi (Konservatif / Seimbang / Agresif):
+${JSON.stringify(posturePlans, null, 2)}
+- Utang dengan bunga efektif tertinggi (target #1):
+${JSON.stringify(highestInterestDebt, null, 2)}
+- 5 Pos pengeluaran operasional rata-rata terbesar per bulan:
+${JSON.stringify(topExpenseCategories, null, 2)}
+
+Aturan Ketat:
+1. Jangan mengarang angka baru yang bertentangan dengan data di atas; gunakan hanya angka dari input.
+2. Tentukan \`recommendedPosture\` ('conservative', 'balanced', atau 'aggressive') yang paling bijak mengingat status Dana Darurat (${emergencyFundedPct}%), besaran bunga efektif utang #1, dan kelonggaran arus kas.
+3. Berikan \`headline\` singkat (6–10 kata), \`cashflowVerdict\` (2 kalimat lugas Bahasa Indonesia), dan \`postureReason\` (1–2 kalimat menjelaskan alasan memilih porsi tersebut).
+4. Berikan 2–3 \`expenseOptimizationIdeas\` yang merujuk pada kategori nyata dari \`topExpenseCategories\` (jika daftar kategori kosong, berikan saran umum penghematan arus kas dengan \`suggestedMonthlySaving\` realistis kelipatan Rp 25.000).
+5. Berikan tepat 3 \`monthlyExecutionPlan\` singkat, praktis, dan berurutan yang bisa langsung dilakukan bulan ini.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              headline: {
+                type: Type.STRING,
+                description: "Judul ringkas rekomendasi arus kas & alokasi utang.",
+              },
+              cashflowVerdict: {
+                type: Type.STRING,
+                description: "Penilaian kondisi arus kas bulanan pengguna dalam 2 kalimat.",
+              },
+              recommendedPosture: {
+                type: Type.STRING,
+                description: "'conservative', 'balanced', atau 'aggressive'.",
+              },
+              postureReason: {
+                type: Type.STRING,
+                description: "Alasan pemilihan profil alokasi tersebut.",
+              },
+              expenseOptimizationIdeas: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    category: { type: Type.STRING },
+                    suggestedMonthlySaving: { type: Type.NUMBER },
+                    actionNote: { type: Type.STRING },
+                  },
+                  required: ["category", "suggestedMonthlySaving", "actionNote"],
+                },
+                description: "2-3 ide penghematan kategori pengeluaran untuk memperbesar dana pelunasan.",
+              },
+              monthlyExecutionPlan: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "3 langkah konkret pelaksanaan bulan ini.",
+              },
+            },
+            required: [
+              "headline",
+              "cashflowVerdict",
+              "recommendedPosture",
+              "postureReason",
+              "expenseOptimizationIdeas",
+              "monthlyExecutionPlan",
+            ],
+          },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        return res.status(502).json({
+          error: "Model AI tidak mengembalikan hasil analisis arus kas. Silakan coba lagi.",
+        });
+      }
+
+      const parsed = JSON.parse(rawText);
+      const rawPosture = String(parsed?.recommendedPosture || "").toLowerCase();
+      const recommendedPosture: "conservative" | "balanced" | "aggressive" =
+        rawPosture === "conservative" || rawPosture === "aggressive"
+          ? rawPosture
+          : "balanced";
+
+      const expenseOptimizationIdeas = Array.isArray(parsed?.expenseOptimizationIdeas)
+        ? parsed.expenseOptimizationIdeas
+            .slice(0, 3)
+            .map((item: any) => ({
+              category: String(item?.category || "Pengeluaran").trim(),
+              suggestedMonthlySaving: Math.max(
+                0,
+                Math.round((Number(item?.suggestedMonthlySaving) || 0) / 25000) * 25000
+              ),
+              actionNote: String(item?.actionNote || "").trim(),
+            }))
+            .filter((item: any) => Boolean(item.actionNote))
+        : [];
+
+      const monthlyExecutionPlan = Array.isArray(parsed?.monthlyExecutionPlan)
+        ? parsed.monthlyExecutionPlan
+            .map((step: any) => String(step || "").trim())
+            .filter(Boolean)
+            .slice(0, 3)
+        : [];
+
+      return res.json({
+        headline:
+          String(parsed?.headline || "").trim() ||
+          "Optimasi Surplus Arus Kas ke Utang Bunga Tertinggi",
+        cashflowVerdict: String(parsed?.cashflowVerdict || "").trim(),
+        recommendedPosture,
+        postureReason: String(parsed?.postureReason || "").trim(),
+        expenseOptimizationIdeas,
+        monthlyExecutionPlan,
+        generatedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Cashflow Debt Allocation Error]:", error);
+      const status =
+        typeof error?.status === "number" && error.status >= 400
+          ? error.status
+          : 500;
+      return res.status(status).json({
+        error:
+          error?.message ||
+          "Gagal memproses analisis arus kas & alokasi utang melalui layanan Gemini.",
+      });
+    }
+  });
+
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

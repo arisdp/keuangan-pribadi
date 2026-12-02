@@ -18,12 +18,17 @@ import {
 } from './accountingLedger';
 import { reviewAccountingHistory } from './accountingHistoryReview';
 import {
+  analyzeMonthlyCashflowForDebtAllocation,
   buildActiveLoansBalanceTimeline,
   buildDebtCategoryComposition,
   categorizeActiveDebtsByEffectiveInterest,
   computeEffectiveAprForDebt,
   simulateKprInterestRateWhatIf,
 } from './debtStrategyAnalytics';
+import {
+  calculateLoanFromProviderRule,
+  getLoanProviderPreset,
+} from './loanProviderPresets';
 import {
   buildBalanceSheetLiabilityGroups,
   filterLiabilityRowsByStatus,
@@ -758,6 +763,176 @@ test('separates Balance Sheet liabilities into Credit Cards, PayLater, and Bank/
   assert.equal(filterLiabilityRowsByStatus(structured.creditCards.rows, 'paid').length, 1);
   assert.equal(filterLiabilityRowsByStatus(structured.bankLoans.rows, 'paid').length, 1);
 });
+
+test('Loan provider preset engine calculates SPinjam, SPayLater, GoPay Pinjam, Kredivo, and KTA Bank accurately', () => {
+  // 1. SPinjam: Rp 3.000.000, 6x, 1.95%/bln flat, 1% admin deduct_disbursement
+  const spinjamPreset = getLoanProviderPreset('spinjam');
+  const spinjamRule = spinjamPreset.getRuleForTenor(6);
+  const spinjam = calculateLoanFromProviderRule({
+    providerId: 'spinjam',
+    principal: 3_000_000,
+    tenorMonths: 6,
+    ...spinjamRule,
+  });
+  assert.equal(spinjam.adminFeeAmount, 30_000);
+  assert.equal(spinjam.netDisbursedAmount, 2_970_000);
+  assert.equal(spinjam.totalInterest, 351_000);
+  assert.equal(spinjam.totalObligation, 3_351_000);
+  assert.equal(spinjam.monthlyInstallment, 558_500);
+  assert.ok(spinjam.effectiveApr > 35 && spinjam.effectiveApr < 45);
+
+  // 2. SPayLater 1x (0% interest, 1% handling fee added to bill) vs 6x (2.95%/bln)
+  const spaylaterPreset = getLoanProviderPreset('spaylater');
+  const spay1x = calculateLoanFromProviderRule({
+    providerId: 'spaylater',
+    principal: 1_000_000,
+    tenorMonths: 1,
+    ...spaylaterPreset.getRuleForTenor(1),
+  });
+  assert.equal(spay1x.totalInterest, 0);
+  assert.equal(spay1x.adminFeeAmount, 10_000);
+  assert.equal(spay1x.totalObligation, 1_010_000);
+  assert.equal(spay1x.monthlyInstallment, 1_010_000);
+
+  const spay6x = calculateLoanFromProviderRule({
+    providerId: 'spaylater',
+    principal: 1_000_000,
+    tenorMonths: 6,
+    ...spaylaterPreset.getRuleForTenor(6),
+  });
+  assert.equal(spay6x.totalInterest, 177_000);
+  assert.equal(spay6x.totalObligation, 1_187_000);
+  assert.equal(spay6x.monthlyInstallment, Math.ceil(1_187_000 / 6));
+
+  // 3. Kredivo 1x (0% + 1% add_to_bill) vs 6x (2.6%/bln + 3% deduct_disbursement)
+  const kredivoPreset = getLoanProviderPreset('kredivo');
+  const kredivo1x = calculateLoanFromProviderRule({
+    providerId: 'kredivo',
+    principal: 2_000_000,
+    tenorMonths: 1,
+    ...kredivoPreset.getRuleForTenor(1),
+  });
+  assert.equal(kredivo1x.totalObligation, 2_020_000);
+  assert.equal(kredivo1x.netDisbursedAmount, 2_000_000);
+
+  const kredivo6x = calculateLoanFromProviderRule({
+    providerId: 'kredivo',
+    principal: 2_000_000,
+    tenorMonths: 6,
+    ...kredivoPreset.getRuleForTenor(6),
+  });
+  assert.equal(kredivo6x.adminFeeAmount, 60_000);
+  assert.equal(kredivo6x.netDisbursedAmount, 1_940_000);
+  assert.equal(kredivo6x.totalObligation, 2_312_000);
+
+  // 4. KTA Bank 12x (1%/bln + 1.5% deduct_disbursement)
+  const ktaPreset = getLoanProviderPreset('kta-bank');
+  const kta12 = calculateLoanFromProviderRule({
+    providerId: 'kta-bank',
+    principal: 10_000_000,
+    tenorMonths: 12,
+    ...ktaPreset.getRuleForTenor(12),
+  });
+  assert.equal(kta12.adminFeeAmount, 150_000);
+  assert.equal(kta12.netDisbursedAmount, 9_850_000);
+  assert.equal(kta12.totalInterest, 1_200_000);
+  assert.equal(kta12.totalObligation, 11_200_000);
+});
+
+test('Monthly cash flow analyzer reserves adaptive safety buffer and allocates extra funds to highest-interest debt', () => {
+  const sampleTxs: Transaction[] = [
+    transaction({ id: 'inc-1', date: '2026-09-01', type: 'income', category: 'Gaji', amount: 15_000_000 }),
+    transaction({ id: 'exp-1', date: '2026-09-05', type: 'expense', category: 'Makanan & Minuman', amount: 4_500_000 }),
+    transaction({ id: 'exp-2', date: '2026-09-10', type: 'expense', category: 'Transportasi', amount: 1_500_000 }),
+    transaction({
+      id: 'pay-debt-1',
+      date: '2026-09-12',
+      type: 'expense',
+      category: 'Bayar Hutang',
+      amount: 2_000_000,
+      linkedDebtId: 'd-high',
+      linkedDebtAction: 'pay',
+    }),
+    transaction({ id: 'inc-2', date: '2026-10-01', type: 'income', category: 'Gaji', amount: 15_000_000 }),
+    transaction({ id: 'exp-3', date: '2026-10-05', type: 'expense', category: 'Makanan & Minuman', amount: 5_000_000 }),
+    transaction({ id: 'exp-4', date: '2026-10-10', type: 'expense', category: 'Transportasi', amount: 1_000_000 }),
+  ];
+
+  const activeDebts: Debt[] = [
+    {
+      id: 'd-high',
+      name: 'SPinjam Shopee',
+      balance: 12_000_000,
+      interestRate: 36,
+      minPayment: 1_200_000,
+      purpose: 'consumptive',
+      category: 'PayLater / Fintech',
+      loanProviderId: 'spinjam',
+      monthlyFlatRatePct: 1.95,
+      tenorMonths: 12,
+    },
+    {
+      id: 'd-low',
+      name: 'KPR Rumah',
+      balance: 120_000_000,
+      interestRate: 8.5,
+      minPayment: 1_800_000,
+      purpose: 'productive',
+      category: 'KPR / Properti',
+    },
+  ];
+
+  // Emergency fund adequate -> smaller buffer
+  const adequateRes = analyzeMonthlyCashflowForDebtAllocation({
+    transactions: sampleTxs,
+    activeDebts,
+    emergencyConfig: { jobStability: 'high', dependents: 0, monthlyExpense: 6_000_000 },
+    emergencyBalance: 25_000_000,
+  });
+
+  // Operating expense excludes linkedDebtAction='pay', so avg operating expense = 6_000_000
+  assert.equal(adequateRes.monthsAnalyzed, 2);
+  assert.equal(adequateRes.avgMonthlyIncome, 15_000_000);
+  assert.equal(adequateRes.avgMonthlyOperatingExpense, 6_000_000);
+  assert.equal(adequateRes.totalMinDebtPayment, 3_000_000);
+  assert.equal(adequateRes.rawMonthlySurplus, 6_000_000);
+  assert.equal(adequateRes.cashflowStatus, 'surplus');
+  assert.equal(adequateRes.highestInterestDebt?.id, 'd-high');
+  assert.ok(adequateRes.safetyBufferAmount >= 600_000);
+  assert.ok(
+    adequateRes.posturePlans.conservative.recommendedExtraMonthly <
+      adequateRes.posturePlans.balanced.recommendedExtraMonthly
+  );
+  assert.ok(
+    adequateRes.posturePlans.balanced.recommendedExtraMonthly <
+      adequateRes.posturePlans.aggressive.recommendedExtraMonthly
+  );
+  assert.ok(adequateRes.posturePlans.balanced.monthsSaved > 0);
+  assert.ok(adequateRes.posturePlans.balanced.interestSaved > 0);
+
+  // Underfunded emergency fund -> larger safety buffer than adequate case
+  const underfundedRes = analyzeMonthlyCashflowForDebtAllocation({
+    transactions: sampleTxs,
+    activeDebts,
+    emergencyConfig: { jobStability: 'medium', dependents: 1, monthlyExpense: 6_000_000 },
+    emergencyBalance: 5_000_000,
+  });
+  assert.equal(underfundedRes.isEmergencyFundAdequate, false);
+  assert.ok(underfundedRes.safetyBufferAmount > adequateRes.safetyBufferAmount);
+
+  // Deficit cash flow -> extra allocation locked to Rp 0
+  const deficitRes = analyzeMonthlyCashflowForDebtAllocation({
+    transactions: [
+      transaction({ id: 'inc-def', date: '2026-10-01', type: 'income', category: 'Gaji', amount: 4_000_000 }),
+      transaction({ id: 'exp-def', date: '2026-10-05', type: 'expense', category: 'Belanja', amount: 3_500_000 }),
+    ],
+    activeDebts,
+  });
+  assert.equal(deficitRes.cashflowStatus, 'deficit');
+  assert.equal(deficitRes.posturePlans.balanced.recommendedExtraMonthly, 0);
+  assert.equal(deficitRes.posturePlans.aggressive.recommendedExtraMonthly, 0);
+});
+
 
 
 

@@ -247,6 +247,13 @@ export interface Debt {
     totalClosingCosts: number;
   };
   kprCoaSnapshot?: Partial<KprCoaMappingConfig>;
+  // Optional preset loan provider metadata (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA Bank)
+  loanProviderId?: 'spinjam' | 'spaylater' | 'gopay-pinjam' | 'kredivo' | 'kta-bank' | 'custom';
+  loanPrincipal?: number;
+  monthlyFlatRatePct?: number;
+  adminFeePct?: number;
+  adminFeeAmount?: number;
+  netDisbursedAmount?: number;
 }
 
 export interface DebtPayment {

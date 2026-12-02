@@ -2206,6 +2206,7 @@ export default function App() {
           disbursementCoaCode?: string;
           transactionType?: 'income' | 'expense';
           postKprInitialCostsToJournal?: boolean;
+          disbursementCashAmount?: number;
         }
   ) => {
     const normalizedDebtBalance = normalizeAbsAmount(newDebt.balance);
@@ -2269,6 +2270,14 @@ export default function App() {
           ? (disbursementCoaCode || (isKprDebt ? effKprCoa.propertyAssetCode : '1610'))
           : bankCoa.code;
 
+        const resolvedCashDisbursementAmount =
+          !isDirect &&
+          typeof bankLink === 'object' &&
+          typeof bankLink.disbursementCashAmount === 'number' &&
+          bankLink.disbursementCashAmount > 0
+            ? normalizeAbsAmount(bankLink.disbursementCashAmount)
+            : normalizedDebtBalance;
+
         const primaryTx: Transaction = {
           id: `tx-debt-${Date.now()}-${uniqueSuffix}`,
           date: todayStr,
@@ -2283,8 +2292,10 @@ export default function App() {
               : `Pencairan Pinjaman: ${newDebt.name} (Diteruskan langsung untuk ${disbursementMode === 'direct_asset' ? 'aset' : 'biaya'})`
             : isKprDebt
               ? `Pencairan KPR: ${newDebt.name} ke ${targetAcc.name}`
-              : `Pencairan Pinjaman: ${newDebt.name} ke ${targetAcc.name}`,
-          amount: normalizedDebtBalance,
+              : resolvedCashDisbursementAmount !== normalizedDebtBalance
+                ? `Pencairan Bersih ${newDebt.name} ke ${targetAcc.name} (Total kewajiban ${formatCurrencyIDR(normalizedDebtBalance)})`
+                : `Pencairan Pinjaman: ${newDebt.name} ke ${targetAcc.name}`,
+          amount: resolvedCashDisbursementAmount,
           linkedDebtId: debtId,
           linkedDebtAction: 'create',
           debtDisbursementMode: disbursementMode,
@@ -2374,7 +2385,9 @@ export default function App() {
           title: 'Hutang & Rekening Tersinkronisasi',
           message: isDirect
             ? `Hutang "${newDebt.name}" dicatat dan diteruskan langsung ke ${disbursementMode === 'direct_asset' ? 'aset' : 'biaya'} (${formatCurrencyIDR(normalizedDebtBalance)})${initialFeeNote}. Saldo kas fisik ${targetAcc.name} tidak berubah.`
-            : `Hutang "${newDebt.name}" dicatat dan dana cair sebesar ${formatCurrencyIDR(normalizedDebtBalance)} masuk ke ${targetAcc.name}${initialFeeNote}.`,
+            : resolvedCashDisbursementAmount !== normalizedDebtBalance
+              ? `Hutang "${newDebt.name}" dicatat (${formatCurrencyIDR(normalizedDebtBalance)}) dan dana cair bersih ${formatCurrencyIDR(resolvedCashDisbursementAmount)} masuk ke ${targetAcc.name}${initialFeeNote}.`
+              : `Hutang "${newDebt.name}" dicatat dan dana cair sebesar ${formatCurrencyIDR(normalizedDebtBalance)} masuk ke ${targetAcc.name}${initialFeeNote}.`,
           duration: 4500,
         });
       } else {

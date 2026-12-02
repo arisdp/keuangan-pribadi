@@ -22,6 +22,7 @@ import { AiFinancialInsightsCard } from './AiFinancialInsightsCard';
 import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
 import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
 import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
+import { AiCashflowDebtAllocationCard } from './AiCashflowDebtAllocationCard';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -1698,6 +1699,27 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* ANALISIS ARUS KAS BULANAN OTOMATIS & REKOMENDASI ALOKASI EKSTRA UTANG */}
+      <AiCashflowDebtAllocationCard
+        transactions={transactions}
+        activeDebts={debtAnalysis.activeDebts}
+        emergencyConfig={emergencyConfig}
+        emergencyBalance={emergencyBalance}
+        onApplyRecommendation={(params) => {
+          setSelectedDebtStrategy(params.strategy);
+          setExtraDebtPayoff(Math.max(0, params.extraMonthly));
+          if (onApplyDebtStrategy) {
+            onApplyDebtStrategy(params);
+          } else {
+            showToast({
+              type: 'success',
+              title: 'Alokasi Ekstra Diterapkan',
+              message: `Tambahan +${formatterIDR.format(params.extraMonthly)}/bln diarahkan ke ${params.targetPriorityName || 'utang bunga tertinggi'}.`,
+            });
+          }
+        }}
+      />
 
       {/* ANALISIS STRUKTUR UTANG & STRATEGI PELUNASAN (SNOWBALL VS AVALANCHE) */}
       <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-6">
