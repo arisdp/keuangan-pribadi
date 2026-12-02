@@ -6,6 +6,10 @@ import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Sparkles, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  MasterReferenceCatalog,
+} from '../utils/masterReferenceCatalog';
 import { DEFAULT_KPR_COA_MAPPING, resolveEffectiveKprCoaMapping, resolveTransactionCoaCodes } from '../utils/kprPresets';
 import { showToast } from '../utils/toast';
 import { downloadCurrentMonthTransactionsSummaryCSV } from '../utils/exportMonthlyTransactionsCsv';
@@ -28,6 +32,8 @@ interface TransactionsTabProps {
   investments: InvestmentAsset[];
   recurringTransactions?: RecurringTransaction[];
   masterCategories?: CategoryNode[];
+  coaList?: AccountCOA[];
+  referenceCatalog?: MasterReferenceCatalog;
   kprCoaMapping?: KprCoaMappingConfig;
   preselectedPayDebtId?: string | null;
   onClearPreselectedPayDebt?: () => void;
@@ -74,6 +80,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   investments = [],
   recurringTransactions = [],
   masterCategories = [],
+  coaList,
+  referenceCatalog = DEFAULT_MASTER_REFERENCE_CATALOG,
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   preselectedPayDebtId = null,
   onClearPreselectedPayDebt,
@@ -402,8 +410,35 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   };
 
-  // Load Master COA list from coaUtils or localStorage
-  const storedCoaList = React.useMemo(() => getStoredCoaList(), []);
+  // Load Master COA list reactively from PostgreSQL-hydrated coaList prop (fallback to coaUtils store)
+  const storedCoaList = React.useMemo(
+    () => (coaList && coaList.length > 0 ? coaList : getStoredCoaList()),
+    [coaList]
+  );
+
+  const debtCategoryOptions = React.useMemo(
+    () =>
+      referenceCatalog.debtCategories && referenceCatalog.debtCategories.length > 0
+        ? referenceCatalog.debtCategories
+        : DEFAULT_MASTER_REFERENCE_CATALOG.debtCategories,
+    [referenceCatalog.debtCategories]
+  );
+
+  const investmentCategoryOptions = React.useMemo(
+    () =>
+      referenceCatalog.investmentCategories && referenceCatalog.investmentCategories.length > 0
+        ? referenceCatalog.investmentCategories
+        : DEFAULT_MASTER_REFERENCE_CATALOG.investmentCategories,
+    [referenceCatalog.investmentCategories]
+  );
+
+  const investmentUnitOptions = React.useMemo(
+    () =>
+      referenceCatalog.investmentUnits && referenceCatalog.investmentUnits.length > 0
+        ? referenceCatalog.investmentUnits
+        : DEFAULT_MASTER_REFERENCE_CATALOG.investmentUnits,
+    [referenceCatalog.investmentUnits]
+  );
 
   // Top Frequent Master COA Categories per Transaction Type based on usage history
   const masterCoaCategoryAutosuggestions = React.useMemo(() => {
@@ -672,7 +707,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newDebtInterestRate, setNewDebtInterestRate] = useState<string>('');
   const [newDebtMinPayment, setNewDebtMinPayment] = useState<string>('');
   const [newDebtPurpose, setNewDebtPurpose] = useState<'productive' | 'consumptive'>('consumptive');
-  const [newDebtCategory, setNewDebtCategory] = useState<string>('Pinjaman Bank');
+  const [newDebtCategory, setNewDebtCategory] = useState<string>(
+    debtCategoryOptions[1] || debtCategoryOptions[0] || 'Pinjaman Bank / KTA'
+  );
   const [newDebtDisbursementMode, setNewDebtDisbursementMode] =
     useState<'cash' | 'direct_asset' | 'direct_expense'>('cash');
   const [newDebtDisbursementCoaCode, setNewDebtDisbursementCoaCode] = useState('1610');
@@ -2185,10 +2222,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         onChange={(e) => setNewDebtCategory(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
                       >
-                        <option value="Pinjaman Bank">Pinjaman Bank</option>
-                        <option value="Kredit Motor/Mobil">Kredit Kendaraan</option>
-                        <option value="KPR Rumah">KPR Rumah</option>
-                        <option value="Lainnya">Lainnya</option>
+                        {Array.from(new Set([...debtCategoryOptions, newDebtCategory].filter(Boolean))).map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -2220,11 +2256,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         onChange={(e) => setNewDebtDisbursementCoaCode(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
                       >
-                        {getStoredCoaList()
+                        {storedCoaList
                           .filter((coa) =>
                             coa.category === (newDebtDisbursementMode === 'direct_asset' ? 'Asset' : 'Expense') &&
                             coa.normalBalance === 'Debet' &&
-                            (newDebtDisbursementMode !== 'direct_asset' || !['1100', '1200', '1300'].includes(coa.code))
+                            (newDebtDisbursementMode !== 'direct_asset' || !['1100', '1190', '1200', '1300'].includes(coa.code))
                           )
                           .map((coa) => (
                             <option key={coa.code} value={coa.code}>{coa.code} · {coa.name}</option>
@@ -2262,12 +2298,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       onChange={(e) => setNewInvestmentCategory(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
                     >
-                      <option value="Saham">Saham</option>
-                      <option value="Reksadana">Reksadana</option>
-                      <option value="Logam Mulia (Emas)">Logam Mulia (Emas)</option>
-                      <option value="Cryptocurrency">Cryptocurrency</option>
-                      <option value="Bisnis Riil">Bisnis Riil</option>
-                      <option value="Lainnya">Lainnya</option>
+                      {Array.from(new Set([...investmentCategoryOptions, newInvestmentCategory].filter(Boolean))).map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -2330,13 +2363,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       onChange={(e) => handleUnitPriceOrQtyChange(invUnitPrice, invQuantity, e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 font-semibold"
                     >
-                      <option value="Lot">Lot (1 Lot = 100 Lembar)</option>
-                      <option value="Lembar">Lembar</option>
-                      <option value="Gram">Gram</option>
-                      <option value="Unit">Unit</option>
-                      <option value="Koin">Koin / Token</option>
-                      <option value="Paket">Paket / Porsi</option>
-                      <option value="Lainnya">Lainnya</option>
+                      {investmentUnitOptions.map((u) => (
+                        <option key={u.value} value={u.value}>{u.label}</option>
+                      ))}
+                      {!investmentUnitOptions.some((u) => u.value === invUnitName) && invUnitName && (
+                        <option value={invUnitName}>{invUnitName}</option>
+                      )}
                     </select>
                   </div>
 

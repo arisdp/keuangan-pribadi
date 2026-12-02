@@ -12,12 +12,17 @@ import {
   resolveEffectiveKprCoaMapping,
 } from '../utils/kprPresets';
 import {
-  LOAN_PROVIDER_PRESETS,
   LoanProviderPresetId,
   AdminFeeMode,
   getLoanProviderPreset,
   calculateLoanFromProviderRule,
+  toLoanProviderPresets,
 } from '../utils/loanProviderPresets';
+import { AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  SerializableLoanProviderPreset,
+} from '../utils/masterReferenceCatalog';
 import {
   applyAccountBalanceChange,
   getAccountCreditBill,
@@ -112,6 +117,9 @@ interface DebtTabProps {
   debts: Debt[];
   accounts: Account[];
   transactions?: Transaction[];
+  coaList?: AccountCOA[];
+  debtCategories?: string[];
+  loanProviderPresets?: SerializableLoanProviderPreset[];
   kprPresets?: KprPreset[];
   kprCoaMapping?: KprCoaMappingConfig;
   onAddDebt: (
@@ -142,6 +150,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   debts,
   accounts,
   transactions = [],
+  coaList = DEFAULT_COA_LIST,
+  debtCategories = DEFAULT_MASTER_REFERENCE_CATALOG.debtCategories,
+  loanProviderPresets = DEFAULT_MASTER_REFERENCE_CATALOG.loanProviderPresets,
   kprPresets = DEFAULT_KPR_PRESETS,
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   onAddDebt,
@@ -175,8 +186,40 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('avalanche');
   const [obligationStatusFilter, setObligationStatusFilter] = useState<'active' | 'paid' | 'all'>('active');
 
+  const effectiveLoanPresets = useMemo(
+    () => toLoanProviderPresets(loanProviderPresets),
+    [loanProviderPresets]
+  );
+
+  const effectiveDebtCategories = useMemo(() => {
+    const base =
+      debtCategories && debtCategories.length > 0
+        ? debtCategories
+        : DEFAULT_MASTER_REFERENCE_CATALOG.debtCategories;
+    return Array.from(new Set(base.map((c) => c.trim()).filter(Boolean)));
+  }, [debtCategories]);
+
+  const directDisbursementCoaOptions = useMemo(() => {
+    const source = coaList && coaList.length > 0 ? coaList : DEFAULT_COA_LIST;
+    const priorityOrder = ['1600', '1610', '5900'];
+    const eligible = source.filter(
+      (c) =>
+        c.normalBalance === 'Debet' &&
+        ((c.category === 'Asset' && !['1100', '1190', '1200', '1300'].includes(c.code)) ||
+          c.category === 'Expense')
+    );
+    return [...eligible].sort((a, b) => {
+      const pa = priorityOrder.indexOf(a.code);
+      const pb = priorityOrder.indexOf(b.code);
+      if (pa !== -1 && pb !== -1) return pa - pb;
+      if (pa !== -1) return -1;
+      if (pb !== -1) return 1;
+      return a.code.localeCompare(b.code);
+    });
+  }, [coaList]);
+
   // Add Debt form state (with automatic loan provider preset rules)
-  const initialLoanPreset = getLoanProviderPreset('spinjam');
+  const initialLoanPreset = getLoanProviderPreset('spinjam', effectiveLoanPresets);
   const initialLoanRule = initialLoanPreset.getRuleForTenor(initialLoanPreset.defaultTenor);
   const [loanProviderId, setLoanProviderId] = useState<LoanProviderPresetId>('spinjam');
   const [loanPrincipalInput, setLoanPrincipalInput] = useState('');
@@ -205,8 +248,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [kprDisbursementMode, setKprDisbursementMode] = useState<'direct_asset' | 'cash'>('direct_asset');
 
   const activeLoanPreset = useMemo(
-    () => getLoanProviderPreset(loanProviderId),
-    [loanProviderId]
+    () => getLoanProviderPreset(loanProviderId, effectiveLoanPresets),
+    [loanProviderId, effectiveLoanPresets]
   );
 
   const isPresetLoanMode = loanProviderId !== 'custom';
@@ -222,6 +265,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       monthlyFlatRatePct: parsedMonthlyRate,
       adminFeePct: parsedAdminPct,
       adminFeeMode: loanAdminFeeMode,
+      customPresets: effectiveLoanPresets,
     });
   }, [
     loanProviderId,
@@ -230,11 +274,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     loanMonthlyRateInput,
     loanAdminFeePctInput,
     loanAdminFeeMode,
+    effectiveLoanPresets,
   ]);
 
   const handleSelectLoanProvider = (nextId: LoanProviderPresetId) => {
-    const prevPreset = getLoanProviderPreset(loanProviderId);
-    const nextPreset = getLoanProviderPreset(nextId);
+    const prevPreset = getLoanProviderPreset(loanProviderId, effectiveLoanPresets);
+    const nextPreset = getLoanProviderPreset(nextId, effectiveLoanPresets);
     const nextRule = nextPreset.getRuleForTenor(nextPreset.defaultTenor);
 
     setLoanProviderId(nextId);
@@ -249,7 +294,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     const isAutoPresetName =
       !trimmedName ||
       trimmedName === prevPreset.defaultName ||
-      LOAN_PROVIDER_PRESETS.some((p) => p.defaultName && p.defaultName === trimmedName);
+      effectiveLoanPresets.some((p) => p.defaultName && p.defaultName === trimmedName);
 
     if (isAutoPresetName) {
       setName(nextId === 'custom' ? '' : nextPreset.defaultName);
@@ -667,7 +712,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       : '';
 
     // Reset Add Debt Form
-    const resetPreset = getLoanProviderPreset(loanProviderId);
+    const resetPreset = getLoanProviderPreset(loanProviderId, effectiveLoanPresets);
     const resetRule = resetPreset.getRuleForTenor(resetPreset.defaultTenor);
     setName(loanProviderId === 'custom' ? '' : resetPreset.defaultName);
     setLoanPrincipalInput('');
@@ -772,13 +817,22 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         showAlert('Akun Tidak Ditemukan', 'Akun bank/kas yang dipilih tidak tersedia.');
         return;
       }
+      const selectedDisbCoa = directDisbursementCoaOptions.find(
+        (c) => c.code === debtDisbursementCoaCode
+      );
+      const effectiveMode: 'cash' | 'direct_asset' | 'direct_expense' =
+        debtDisbursementMode === 'cash'
+          ? 'cash'
+          : selectedDisbCoa?.category === 'Expense'
+            ? 'direct_expense'
+            : 'direct_asset';
       executeSaveNewDebt(debtPayload, {
         accountId: targetAcc.id,
-        disbursementMode: debtDisbursementMode,
-        disbursementCoaCode: debtDisbursementMode !== 'cash' ? debtDisbursementCoaCode : undefined,
-        transactionType: debtDisbursementMode === 'cash' ? 'income' : 'expense',
+        disbursementMode: effectiveMode,
+        disbursementCoaCode: effectiveMode !== 'cash' ? debtDisbursementCoaCode : undefined,
+        transactionType: effectiveMode === 'cash' ? 'income' : 'expense',
         disbursementCashAmount:
-          debtDisbursementMode === 'cash' ? cashDisbursementAmount : undefined,
+          effectiveMode === 'cash' ? cashDisbursementAmount : undefined,
       });
       return;
     }
@@ -1848,7 +1902,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   Penyedia Pinjaman (Aturan Otomatis)
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {LOAN_PROVIDER_PRESETS.map((preset) => {
+                  {effectiveLoanPresets.map((preset) => {
                     const isSelected = loanProviderId === preset.id;
                     return (
                       <button
@@ -1899,12 +1953,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer"
                   >
-                    <option value="KPR / Properti">KPR / Properti</option>
-                    <option value="Pinjaman Bank / KTA">Pinjaman Bank / KTA</option>
-                    <option value="Cicilan Kendaraan">Cicilan Kendaraan</option>
-                    <option value="Kartu Kredit">Kartu Kredit</option>
-                    <option value="PayLater / Fintech">PayLater / Fintech</option>
-                    <option value="Pinjaman Keluarga / Lainnya">Pinjaman Lainnya</option>
+                    {Array.from(new Set([...effectiveDebtCategories, category].filter(Boolean))).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -2239,30 +2292,41 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           </span>
                         </button>
 
-                        {/* Sub-pilihan COA untuk skenario 2 */}
+                        {/* Sub-pilihan COA untuk skenario 2 (Dinamis dari Master COA DB) */}
                         {debtDisbursementMode === 'direct_asset' && (
                           <div className="pl-3 space-y-1.5 border-l-2 border-blue-200">
                             <label className="text-[9px] font-bold text-blue-600 uppercase tracking-wider block">
-                              Debit ke Akun COA:
+                              Debit ke Akun COA (Master COA):
                             </label>
-                            {[
-                              { code: '1600', label: '1600 – Properti / Tanah / Bangunan' },
-                              { code: '1610', label: '1610 – Aset Tetap Lainnya' },
-                              { code: '5900', label: '5900 – Beban Lainnya' },
-                            ].map((opt) => (
-                              <button
-                                key={opt.code}
-                                type="button"
-                                onClick={() => setDebtDisbursementCoaCode(opt.code)}
-                                className={`w-full py-1.5 px-2.5 rounded-lg text-[9px] font-bold border transition cursor-pointer text-left ${
-                                  debtDisbursementCoaCode === opt.code
-                                    ? 'bg-blue-600 text-white border-blue-600'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                }`}
+                            <div className="grid grid-cols-1 gap-1">
+                              {directDisbursementCoaOptions.slice(0, 3).map((opt) => (
+                                <button
+                                  key={opt.code}
+                                  type="button"
+                                  onClick={() => setDebtDisbursementCoaCode(opt.code)}
+                                  className={`w-full py-1.5 px-2.5 rounded-lg text-[9px] font-bold border transition cursor-pointer text-left ${
+                                    debtDisbursementCoaCode === opt.code
+                                      ? 'bg-blue-600 text-white border-blue-600'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {opt.code} – {opt.name}
+                                </button>
+                              ))}
+                            </div>
+                            {directDisbursementCoaOptions.length > 3 && (
+                              <select
+                                value={debtDisbursementCoaCode}
+                                onChange={(e) => setDebtDisbursementCoaCode(e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] font-semibold text-slate-700 cursor-pointer"
                               >
-                                {opt.label}
-                              </button>
-                            ))}
+                                {directDisbursementCoaOptions.map((opt) => (
+                                  <option key={opt.code} value={opt.code}>
+                                    {opt.code} · {opt.name} ({opt.category === 'Asset' ? 'Aset' : 'Beban'})
+                                  </option>
+                                ))}
+                              </select>
+                            )}
                           </div>
                         )}
                       </div>

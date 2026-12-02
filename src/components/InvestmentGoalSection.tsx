@@ -4,6 +4,7 @@ import { FormattedNumberInput } from './FormattedNumberInput';
 import { formatterIDR } from '../utils/formatters';
 import { parseLocalDate, toLocalYYYYMMDD } from '../utils/accountingEngine';
 import { showToast } from '../utils/toast';
+import { DEFAULT_MASTER_REFERENCE_CATALOG } from '../utils/masterReferenceCatalog';
 import {
   Target,
   Plus,
@@ -28,6 +29,7 @@ import {
 interface InvestmentGoalSectionProps {
   investments?: InvestmentAsset[];
   investmentGoals?: InvestmentGoal[];
+  investmentCategories?: string[];
   onUpdateInvestmentGoals?: (goals: InvestmentGoal[]) => void;
 }
 
@@ -149,6 +151,7 @@ export const DEFAULT_INVESTMENT_GOALS: InvestmentGoal[] = [
 export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
   investments = [],
   investmentGoals,
+  investmentCategories = DEFAULT_MASTER_REFERENCE_CATALOG.investmentCategories,
   onUpdateInvestmentGoals,
 }) => {
   const [localGoals, setLocalGoals] = useState<InvestmentGoal[]>(() => investmentGoals ?? []);
@@ -713,13 +716,19 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                     onChange={(e) => setFormCategory(e.target.value)}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="Logam Mulia (Emas)">Logam Mulia (Emas)</option>
-                    <option value="Saham">Saham</option>
-                    <option value="Reksadana">Reksadana</option>
-                    <option value="Cryptocurrency">Cryptocurrency</option>
-                    <option value="Bisnis Riil">Bisnis Riil / Surat Berharga</option>
-                    <option value="Properti / Lahan">Properti / Lahan</option>
-                    <option value="Lainnya">Lainnya</option>
+                    {Array.from(
+                      new Set([
+                        ...(investmentCategories.length > 0
+                          ? investmentCategories
+                          : DEFAULT_MASTER_REFERENCE_CATALOG.investmentCategories),
+                        'Properti / Lahan',
+                        formCategory,
+                      ].filter(Boolean))
+                    ).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

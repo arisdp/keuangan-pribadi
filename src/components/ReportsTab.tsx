@@ -2,7 +2,8 @@ import React, { useState, useMemo, useRef, useEffect, useTransition, useCallback
 import { logger } from '../utils/logger';
 import { Transaction, Account, CategoryBudget, Debt, FixedAsset, InvestmentAsset, EmergencyFundTransaction, KprCoaMappingConfig, JournalLine } from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
-import { CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
+import { AccountCOA, CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
+import { DEFAULT_TAX_CONFIG, MasterTaxConfig } from '../utils/masterReferenceCatalog';
 import { HierarchicalPivotReport } from './HierarchicalPivotReport';
 import { MasterCategoryManager } from './MasterCategoryManager';
 import { CategoryTreeDiagram } from './CategoryTreeDiagram';
@@ -101,7 +102,7 @@ interface ReportsTabProps {
   transactions: Transaction[];
   accounts: Account[];
   journalLines: JournalLine[];
-  coaList: Array<{ code: string; category: string; normalBalance: string }>;
+  coaList: AccountCOA[];
   budgets: CategoryBudget[];
   debts: Debt[];
   investments: InvestmentAsset[];
@@ -109,6 +110,7 @@ interface ReportsTabProps {
   fixedAssets?: FixedAsset[];
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
+  taxConfig?: MasterTaxConfig;
   onUpdateMasterCategories?: (newCats: CategoryNode[]) => void;
   onResetMasterCategories?: () => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
@@ -134,6 +136,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   fixedAssets = [],
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   kprCoaMapping,
+  taxConfig = DEFAULT_TAX_CONFIG,
   onUpdateMasterCategories,
   onResetMasterCategories,
   onUpdateAccounts,
@@ -1197,6 +1200,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <LaporanLabaRugi
             transactions={transactions}
             accounts={accounts}
+            coaList={coaList}
             masterCategories={masterCategories}
             kprCoaMapping={kprCoaMapping}
             periodIndex={sankeyPeriodIndex}
@@ -1226,6 +1230,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           transactions={transactions}
           investments={investments}
           debts={debts}
+          coaList={coaList}
           kprCoaMapping={kprCoaMapping}
           onApplyAdjustments={(entries) => onApplyAdjustments?.(entries)}
           onReverseAdjustment={(txId) => onReverseAdjustment?.(txId)}
@@ -1360,6 +1365,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <IntegrityReport
             accounts={accounts}
             transactions={transactions}
+            coaList={coaList}
             masterCategories={masterCategories}
             investments={investments}
             coaScanResult={coaScanResult}
@@ -1399,7 +1405,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* VIEW 0C: KALKULATOR ESTIMASI PAJAK TAHUNAN */}
       {activeReport === 'tax-calculator' && (
         <div className="animate-fadeIn">
-          <TaxCalculatorCard transactions={transactions} />
+          <TaxCalculatorCard transactions={transactions} taxConfig={taxConfig} />
         </div>
       )}
 
@@ -2010,7 +2016,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         <>
                           {sorted.map((row) => {
                             const coa = coaList.find(c => c.code === row.coaCode);
-                            const coaName = DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || `COA ${row.coaCode}`;
+                            const coaName = coa?.name || DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || `COA ${row.coaCode}`;
                             const catName = coa?.category || '—';
                             const isCredit = coa?.normalBalance === 'Kredit';
                             return (

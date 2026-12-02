@@ -21,6 +21,10 @@ import { formatterIDR } from '../utils/formatters';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { showToast } from '../utils/toast';
 import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  FixedAssetCategoryMaster,
+} from '../utils/masterReferenceCatalog';
+import {
   Building2,
   Car,
   Edit2,
@@ -58,6 +62,7 @@ interface FixedAssetSectionProps {
   fixedAssets: FixedAsset[];
   debts: Debt[];
   accounts: Account[];
+  fixedAssetCategories?: FixedAssetCategoryMaster[];
   onAddFixedAsset?: (payload: FixedAssetCreatePayload) => boolean | void;
   onUpdateFixedAsset?: (id: string, updated: Partial<FixedAsset>) => void;
   onDeleteFixedAsset?: (id: string) => void;
@@ -114,6 +119,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
   fixedAssets = [],
   debts = [],
   accounts = [],
+  fixedAssetCategories = DEFAULT_MASTER_REFERENCE_CATALOG.fixedAssetCategories,
   onAddFixedAsset,
   onUpdateFixedAsset,
   onDeleteFixedAsset,
@@ -122,6 +128,38 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
   onSyncAssetDepreciation,
   showCombinedBanner = true,
 }) => {
+  const effectiveCategoryMasters = useMemo(
+    () =>
+      fixedAssetCategories && fixedAssetCategories.length > 0
+        ? fixedAssetCategories
+        : DEFAULT_MASTER_REFERENCE_CATALOG.fixedAssetCategories,
+    [fixedAssetCategories]
+  );
+
+  const effectiveCategories = useMemo(
+    () => effectiveCategoryMasters.map((c) => c.name as FixedAssetCategory),
+    [effectiveCategoryMasters]
+  );
+
+  const defaultRateByCategory = useMemo(() => {
+    const map: Record<string, number> = { ...DEFAULT_RATE_BY_CATEGORY };
+    effectiveCategoryMasters.forEach((c) => {
+      map[c.name] = c.defaultAnnualRatePct;
+    });
+    return map;
+  }, [effectiveCategoryMasters]);
+
+  const effectiveRatePresets = useMemo(() => {
+    const items = effectiveCategoryMasters
+      .filter((c) => c.defaultAnnualRatePct !== 0)
+      .slice(0, 4)
+      .map((c) => ({
+        label: `${c.defaultAnnualRatePct > 0 ? '+' : ''}${c.defaultAnnualRatePct}%/thn ${c.name.split(' ')[0]}`,
+        rate: c.defaultAnnualRatePct,
+        category: c.name as FixedAssetCategory,
+      }));
+    return [...items, { label: '0%/thn Tetap', rate: 0 }];
+  }, [effectiveCategoryMasters]);
   const todayStr = toLocalYYYYMMDD();
 
   const syncedFixedAssets = useMemo(
@@ -179,11 +217,14 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
   const openAddModal = () => {
     const defaultAcc =
       accounts.find((a) => !isCreditAccount(a) && a.currentBalance > 0) || accounts[0];
+    const defaultCat = (effectiveCategories.includes('Kendaraan')
+      ? 'Kendaraan'
+      : effectiveCategories[0] || 'Kendaraan') as FixedAssetCategory;
     setAddName('');
-    setAddCategory('Kendaraan');
+    setAddCategory(defaultCat);
     setAddPrice(0);
     setAddDate(todayStr);
-    setAddRatePct(DEFAULT_RATE_BY_CATEGORY['Kendaraan']);
+    setAddRatePct(defaultRateByCategory[defaultCat] ?? 0);
     setAddFundingMode(accounts.length > 0 ? 'account_deduction' : 'direct_record');
     setAddAccountId(defaultAcc?.id || '');
     setAddNotes('');
@@ -192,7 +233,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
   const handleSelectAddCategory = (cat: FixedAssetCategory) => {
     setAddCategory(cat);
-    setAddRatePct(DEFAULT_RATE_BY_CATEGORY[cat]);
+    setAddRatePct(defaultRateByCategory[cat] ?? 0);
   };
 
   const selectedFundingAccount = useMemo(
@@ -809,7 +850,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                     onChange={(e) => handleSelectAddCategory(e.target.value as FixedAssetCategory)}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    {FIXED_ASSET_CATEGORIES.map((cat) => (
+                    {Array.from(new Set([...effectiveCategories, addCategory].filter(Boolean))).map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -860,7 +901,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {RATE_PRESETS.map((preset) => (
+                {effectiveRatePresets.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
@@ -1042,7 +1083,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                     onChange={(e) => setEditCategory(e.target.value as FixedAssetCategory)}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-bold text-slate-800 dark:text-slate-100"
                   >
-                    {FIXED_ASSET_CATEGORIES.map((cat) => (
+                    {Array.from(new Set([...effectiveCategories, editCategory].filter(Boolean))).map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>

@@ -2,10 +2,12 @@ import React, { useState, useMemo } from 'react';
 import { Transaction } from '../types';
 import { isOperatingIncome, parseLocalDate } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
+import { DEFAULT_TAX_CONFIG, MasterTaxConfig } from '../utils/masterReferenceCatalog';
 import { CalculatorIcon, FileText, Info } from 'lucide-react';
 
 interface TaxCalculatorCardProps {
   transactions: Transaction[];
+  taxConfig?: MasterTaxConfig;
   className?: string;
 }
 
@@ -17,25 +19,33 @@ export interface PTKPOption {
   value: number;
 }
 
-export const PTKP_LIST: PTKPOption[] = [
-  { code: 'TK/0', label: 'TK/0 - Tidak Kawin, 0 Tanggungan (Rp 54 Juta)', value: 54000000 },
-  { code: 'TK/1', label: 'TK/1 - Tidak Kawin, 1 Tanggungan (Rp 58,5 Juta)', value: 58500000 },
-  { code: 'TK/2', label: 'TK/2 - Tidak Kawin, 2 Tanggungan (Rp 63 Juta)', value: 63000000 },
-  { code: 'TK/3', label: 'TK/3 - Tidak Kawin, 3 Tanggungan (Rp 67,5 Juta)', value: 67500000 },
-  { code: 'K/0', label: 'K/0 - Kawin, 0 Tanggungan (Rp 58,5 Juta)', value: 58500000 },
-  { code: 'K/1', label: 'K/1 - Kawin, 1 Tanggungan (Rp 63 Juta)', value: 63000000 },
-  { code: 'K/2', label: 'K/2 - Kawin, 2 Tanggungan (Rp 67,5 Juta)', value: 67500000 },
-  { code: 'K/3', label: 'K/3 - Kawin, 3 Tanggungan (Rp 72 Juta)', value: 72000000 },
-];
+export const PTKP_LIST: PTKPOption[] = DEFAULT_TAX_CONFIG.ptkpList;
 
 export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
   transactions,
+  taxConfig = DEFAULT_TAX_CONFIG,
   className = '',
 }) => {
+  const effectiveTaxConfig = taxConfig || DEFAULT_TAX_CONFIG;
+  const effectivePtkpList = useMemo(
+    () =>
+      effectiveTaxConfig.ptkpList && effectiveTaxConfig.ptkpList.length > 0
+        ? effectiveTaxConfig.ptkpList
+        : DEFAULT_TAX_CONFIG.ptkpList,
+    [effectiveTaxConfig.ptkpList]
+  );
+  const effectiveBrackets = useMemo(
+    () =>
+      effectiveTaxConfig.progressiveBrackets && effectiveTaxConfig.progressiveBrackets.length > 0
+        ? effectiveTaxConfig.progressiveBrackets
+        : DEFAULT_TAX_CONFIG.progressiveBrackets,
+    [effectiveTaxConfig.progressiveBrackets]
+  );
+
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [taxProfile, setTaxProfile] = useState<TaxProfileType>('karyawan');
-  const [ptkpCode, setPtkpCode] = useState<string>('TK/0');
+  const [ptkpCode, setPtkpCode] = useState<string>(effectivePtkpList[0]?.code || 'TK/0');
   const [manualGrossIncomeOverride, setManualGrossIncomeOverride] = useState<string>('');
   const [additionalDeductions, setAdditionalDeductions] = useState<string>('0');
 
@@ -72,16 +82,16 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
   }, [recordedAnnualIncome, manualGrossIncomeOverride]);
 
   const ptkpValue = useMemo(() => {
-    const found = PTKP_LIST.find((p) => p.code === ptkpCode);
-    return found ? found.value : 54000000;
-  }, [ptkpCode]);
+    const found = effectivePtkpList.find((p) => p.code === ptkpCode);
+    return found ? found.value : effectivePtkpList[0]?.value ?? 54000000;
+  }, [ptkpCode, effectivePtkpList]);
 
   const extraDeductionValue = useMemo(() => {
     const val = parseFloat(additionalDeductions);
     return isNaN(val) ? 0 : Math.max(0, val);
   }, [additionalDeductions]);
 
-  // Tax Calculations according to Indonesian UU HPP & PP 55/2022
+  // Tax Calculations driven dynamically by Master Tax Config (PostgreSQL)
   const taxCalculation = useMemo(() => {
     let jabatanDeduction = 0;
     let netAnnualIncome = 0;
@@ -89,70 +99,50 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
     let totalTaxAnnual = 0;
     const layerBreakdown: { label: string; rate: string; taxableAmount: number; taxAmount: number }[] = [];
 
+    const applyProgressiveBrackets = (taxablePkp: number) => {
+      let remainingPKP = Math.max(0, taxablePkp);
+      let prevMax = 0;
+      for (const bracket of effectiveBrackets) {
+        if (remainingPKP <= 0) break;
+        const layerCap =
+          bracket.upTo === null || bracket.upTo === undefined
+            ? Infinity
+            : Math.max(0, bracket.upTo - prevMax);
+        const amountInLayer = layerCap === Infinity ? remainingPKP : Math.min(remainingPKP, layerCap);
+        const tax = amountInLayer * (bracket.ratePct / 100);
+        layerBreakdown.push({
+          label: bracket.label,
+          rate: `${bracket.ratePct}%`,
+          taxableAmount: amountInLayer,
+          taxAmount: tax,
+        });
+        totalTaxAnnual += tax;
+        remainingPKP -= amountInLayer;
+        if (bracket.upTo !== null && bracket.upTo !== undefined) {
+          prevMax = bracket.upTo;
+        }
+      }
+    };
+
     if (taxProfile === 'karyawan') {
-      // Biaya Jabatan 5% max Rp 6.000.000/tahun
-      jabatanDeduction = Math.min(grossAnnualIncome * 0.05, 6000000);
+      const jabatanRate = Math.max(0, effectiveTaxConfig.jabatanRatePct) / 100;
+      const jabatanMax = Math.max(0, effectiveTaxConfig.jabatanMaxAnnual);
+      jabatanDeduction = Math.min(grossAnnualIncome * jabatanRate, jabatanMax);
       netAnnualIncome = Math.max(0, grossAnnualIncome - jabatanDeduction - extraDeductionValue);
       pkp = Math.max(0, netAnnualIncome - ptkpValue);
-
-      // UU HPP Progressive Rates
-      let remainingPKP = pkp;
-
-      // Layer 1: 0 - 60jt (5%)
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 60000000);
-        const tax = amountInLayer * 0.05;
-        layerBreakdown.push({ label: 'Lapisan 1 (s.d. Rp 60 Juta)', rate: '5%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      // Layer 2: 60jt - 250jt (15%)
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 190000000); // 250m - 60m
-        const tax = amountInLayer * 0.15;
-        layerBreakdown.push({ label: 'Lapisan 2 (> Rp 60 - 250 Juta)', rate: '15%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      // Layer 3: 250jt - 500jt (25%)
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 250000000); // 500m - 250m
-        const tax = amountInLayer * 0.25;
-        layerBreakdown.push({ label: 'Lapisan 3 (> Rp 250 - 500 Juta)', rate: '25%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      // Layer 4: 500jt - 5M (30%)
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 4500000000); // 5B - 500m
-        const tax = amountInLayer * 0.30;
-        layerBreakdown.push({ label: 'Lapisan 4 (> Rp 500 Juta - 5 Miliar)', rate: '30%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      // Layer 5: > 5M (35%)
-      if (remainingPKP > 0) {
-        const tax = remainingPKP * 0.35;
-        layerBreakdown.push({ label: 'Lapisan 5 (> Rp 5 Miliar)', rate: '35%', taxableAmount: remainingPKP, taxAmount: tax });
-        totalTaxAnnual += tax;
-      }
-
+      applyProgressiveBrackets(pkp);
     } else if (taxProfile === 'umkm') {
-      // PP 55/2022: PPh Final 0.5% dengan ambang batas omzet Rp 500 Juta BEBAS PAJAK untuk Orang Pribadi
-      const taxExemptThreshold = 500000000;
+      const taxExemptThreshold = Math.max(0, effectiveTaxConfig.umkmNonTaxableThreshold);
+      const umkmRatePct = Math.max(0, effectiveTaxConfig.umkmFinalRatePct);
       const taxableTurnover = Math.max(0, grossAnnualIncome - taxExemptThreshold);
-      totalTaxAnnual = taxableTurnover * 0.005;
+      totalTaxAnnual = taxableTurnover * (umkmRatePct / 100);
 
       jabatanDeduction = 0;
       netAnnualIncome = grossAnnualIncome;
       pkp = taxableTurnover;
 
       layerBreakdown.push({
-        label: 'Omzet s.d. Rp 500 Juta',
+        label: `Omzet s.d. ${formatterIDR.format(taxExemptThreshold)}`,
         rate: '0% (Bebas Pajak)',
         taxableAmount: Math.min(grossAnnualIncome, taxExemptThreshold),
         taxAmount: 0,
@@ -160,59 +150,18 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
 
       if (taxableTurnover > 0) {
         layerBreakdown.push({
-          label: 'Omzet > Rp 500 Juta',
-          rate: '0.5% PPh Final',
+          label: `Omzet > ${formatterIDR.format(taxExemptThreshold)}`,
+          rate: `${umkmRatePct}% PPh Final`,
           taxableAmount: taxableTurnover,
           taxAmount: totalTaxAnnual,
         });
       }
-
     } else if (taxProfile === 'freelance') {
-      // Pekerja Bebas (NPPN Norma 50%)
-      const normaRate = 0.50; // 50%
+      const normaRate = Math.min(1, Math.max(0, effectiveTaxConfig.freelanceNormPct / 100));
       netAnnualIncome = Math.max(0, grossAnnualIncome * normaRate - extraDeductionValue);
       pkp = Math.max(0, netAnnualIncome - ptkpValue);
       jabatanDeduction = grossAnnualIncome * (1 - normaRate);
-
-      let remainingPKP = pkp;
-
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 60000000);
-        const tax = amountInLayer * 0.05;
-        layerBreakdown.push({ label: 'Lapisan 1 (s.d. Rp 60 Juta)', rate: '5%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 190000000);
-        const tax = amountInLayer * 0.15;
-        layerBreakdown.push({ label: 'Lapisan 2 (> Rp 60 - 250 Juta)', rate: '15%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 250000000);
-        const tax = amountInLayer * 0.25;
-        layerBreakdown.push({ label: 'Lapisan 3 (> Rp 250 - 500 Juta)', rate: '25%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      if (remainingPKP > 0) {
-        const amountInLayer = Math.min(remainingPKP, 4500000000); // 5B - 500m
-        const tax = amountInLayer * 0.30;
-        layerBreakdown.push({ label: 'Lapisan 4 (> Rp 500 Juta - 5 Miliar)', rate: '30%', taxableAmount: amountInLayer, taxAmount: tax });
-        totalTaxAnnual += tax;
-        remainingPKP -= amountInLayer;
-      }
-
-      if (remainingPKP > 0) {
-        const tax = remainingPKP * 0.35;
-        layerBreakdown.push({ label: 'Lapisan 5 (> Rp 5 Miliar)', rate: '35%', taxableAmount: remainingPKP, taxAmount: tax });
-        totalTaxAnnual += tax;
-      }
+      applyProgressiveBrackets(pkp);
     }
 
     const effectiveTaxRate = grossAnnualIncome > 0 ? (totalTaxAnnual / grossAnnualIncome) * 100 : 0;
@@ -227,7 +176,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
       effectiveTaxRate,
       layerBreakdown,
     };
-  }, [grossAnnualIncome, taxProfile, ptkpValue, extraDeductionValue]);
+  }, [grossAnnualIncome, taxProfile, ptkpValue, extraDeductionValue, effectiveTaxConfig, effectiveBrackets]);
 
   return (
     <div className={`bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6 ${className}`}>
@@ -243,7 +192,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
                 Kalkulator Estimasi Pajak Tahunan (PPh 21 / PPh OP)
               </h3>
               <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded font-black text-[10px] uppercase">
-                UU HPP 2026
+                {effectiveTaxConfig.taxYearLabel}
               </span>
             </div>
             <p className="text-xs text-slate-400 font-medium">
@@ -282,13 +231,16 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="karyawan">Karyawan / Pegawai Swasta (PPh 21 Tarif Progresif)</option>
-            <option value="umkm">UMKM / Usaha Sendiri (PPh Final PP 55 0.5%)</option>
-            <option value="freelance">Pekerja Bebas / Freelance (NPPN Norma 50%)</option>
+            <option value="umkm">UMKM / Usaha Sendiri (PPh Final PP 55 {effectiveTaxConfig.umkmFinalRatePct}%)</option>
+            <option value="freelance">Pekerja Bebas / Freelance (NPPN Norma {effectiveTaxConfig.freelanceNormPct}%)</option>
           </select>
           <p className="text-[10px] text-slate-400">
-            {taxProfile === 'karyawan' && 'Biaya jabatan 5% (maks Rp 6 Juta/th) & PTKP resmi.'}
-            {taxProfile === 'umkm' && 'Omzet s.d. Rp 500 Juta BEBAS pajak, sisanya 0.5% PPh Final.'}
-            {taxProfile === 'freelance' && 'Norma penghitungan 50% bruto sebelum dikurangi PTKP.'}
+            {taxProfile === 'karyawan' &&
+              `Biaya jabatan ${effectiveTaxConfig.jabatanRatePct}% (maks ${formatterIDR.format(effectiveTaxConfig.jabatanMaxAnnual)}/th) & PTKP dari Master Referensi.`}
+            {taxProfile === 'umkm' &&
+              `Omzet s.d. ${formatterIDR.format(effectiveTaxConfig.umkmNonTaxableThreshold)} BEBAS pajak, sisanya ${effectiveTaxConfig.umkmFinalRatePct}% PPh Final.`}
+            {taxProfile === 'freelance' &&
+              `Norma penghitungan ${effectiveTaxConfig.freelanceNormPct}% bruto sebelum dikurangi PTKP.`}
           </p>
         </div>
 
@@ -334,14 +286,16 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             onChange={(e) => setPtkpCode(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
           >
-            {PTKP_LIST.map((opt) => (
+            {effectivePtkpList.map((opt) => (
               <option key={opt.code} value={opt.code}>
                 {opt.label}
               </option>
             ))}
           </select>
           <p className="text-[10px] text-slate-400">
-            {taxProfile === 'umkm' ? 'Status PTKP digantikan ambang omzet Rp 500 Juta PP 55/2022.' : `Nilai PTKP: ${formatterIDR.format(ptkpValue)} / tahun`}
+            {taxProfile === 'umkm'
+              ? `Status PTKP digantikan ambang omzet ${formatterIDR.format(effectiveTaxConfig.umkmNonTaxableThreshold)} PP 55/2022.`
+              : `Nilai PTKP: ${formatterIDR.format(ptkpValue)} / tahun`}
           </p>
         </div>
       </div>

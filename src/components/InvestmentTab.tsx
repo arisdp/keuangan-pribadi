@@ -23,6 +23,10 @@ import {
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
 import { showToast } from '../utils/toast';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  MasterReferenceCatalog,
+} from '../utils/masterReferenceCatalog';
 
 interface InvestmentTabProps {
   investments: InvestmentAsset[];
@@ -31,6 +35,7 @@ interface InvestmentTabProps {
   fixedAssets?: FixedAsset[];
   debts?: Debt[];
   investmentGoals?: InvestmentGoal[];
+  referenceCatalog?: MasterReferenceCatalog;
   onUpdateInvestmentGoals?: (goals: InvestmentGoal[]) => void;
   onUpdateInvestment?: (id: string, updatedFields: Partial<InvestmentAsset>) => void;
   onAddFixedAsset?: (payload: FixedAssetCreatePayload) => boolean | void;
@@ -62,6 +67,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   fixedAssets = [],
   debts = [],
   investmentGoals,
+  referenceCatalog = DEFAULT_MASTER_REFERENCE_CATALOG,
   onUpdateInvestmentGoals,
   onUpdateInvestment,
   onAddFixedAsset,
@@ -843,6 +849,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
           fixedAssets={syncedFixedAssets}
           debts={debts}
           accounts={accounts}
+          fixedAssetCategories={referenceCatalog.fixedAssetCategories}
           onAddFixedAsset={onAddFixedAsset}
           onUpdateFixedAsset={onUpdateFixedAsset}
           onDeleteFixedAsset={onDeleteFixedAsset}
@@ -1766,6 +1773,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         <InvestmentGoalSection
           investments={investments}
           investmentGoals={investmentGoals}
+          investmentCategories={referenceCatalog.investmentCategories}
           onUpdateInvestmentGoals={onUpdateInvestmentGoals}
         />
       </div>
@@ -1816,12 +1824,18 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                   onChange={(e) => setEditCategory(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 font-semibold"
                 >
-                  <option value="Logam Mulia (Emas)">Logam Mulia (Emas)</option>
-                  <option value="Saham">Saham</option>
-                  <option value="Reksadana">Reksadana</option>
-                  <option value="Cryptocurrency">Cryptocurrency</option>
-                  <option value="Bisnis Riil">Bisnis Riil</option>
-                  <option value="Lainnya">Lainnya</option>
+                  {Array.from(
+                    new Set([
+                      ...(referenceCatalog.investmentCategories.length > 0
+                        ? referenceCatalog.investmentCategories
+                        : DEFAULT_MASTER_REFERENCE_CATALOG.investmentCategories),
+                      editCategory,
+                    ].filter(Boolean))
+                  ).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
               </div>
 

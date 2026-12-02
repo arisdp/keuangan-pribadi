@@ -231,5 +231,6 @@ export const userMasterConfigs = pgTable('user_master_configs', {
   kprCoaMapping: jsonb('kpr_coa_mapping'),
   masterChangeLogs: jsonb('master_change_logs'),
   investmentGoals: jsonb('investment_goals'),
+  referenceCatalog: jsonb('reference_catalog'),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

@@ -102,6 +102,7 @@ import {
   getAccountCoaMapping,
   factoryResetMasterData,
   DEFAULT_COA_LIST,
+  mergeMissingDefaultCoas,
   scanCoaDuplicatesAndUnused,
   CoaScanResult,
   AccountCOA,
@@ -110,6 +111,11 @@ import {
   hydrateMasterCoaAndLogs,
   subscribeMasterConfigUpdates,
 } from './coaUtils';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  MasterReferenceCatalog,
+  mergeMasterReferenceCatalog,
+} from './utils/masterReferenceCatalog';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTheme } from './ThemeContext';
 import { 
@@ -183,6 +189,9 @@ export default function App() {
   const [kprPresets, setKprPresets] = useState<KprPreset[]>(DEFAULT_KPR_PRESETS);
   const [kprCoaMapping, setKprCoaMapping] = useState<KprCoaMappingConfig>(DEFAULT_KPR_COA_MAPPING);
   const [investmentGoals, setInvestmentGoals] = useState<InvestmentGoal[]>([]);
+  const [referenceCatalog, setReferenceCatalog] = useState<MasterReferenceCatalog>(
+    DEFAULT_MASTER_REFERENCE_CATALOG
+  );
   const journalLedger = useMemo(
     () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories),
     [transactions, accounts, coaList, debts, masterCategories]
@@ -473,7 +482,12 @@ export default function App() {
       setSavingsGoals(restoredData.savingsGoals);
     }
     if (Array.isArray(restoredData.coaList)) {
-      hydrateMasterCoaAndLogs(restoredData.coaList, restoredData.masterChangeLogs || masterChangeLogs, true);
+      hydrateMasterCoaAndLogs(
+        mergeMissingDefaultCoas(restoredData.coaList),
+        restoredData.masterChangeLogs || masterChangeLogs,
+        true
+      );
+      setCoaList(getStoredCoaList());
     }
     if (Array.isArray(restoredData.kprPresets)) {
       setKprPresets(restoredData.kprPresets);
@@ -483,6 +497,9 @@ export default function App() {
     }
     if (Array.isArray(restoredData.investmentGoals)) {
       setInvestmentGoals(restoredData.investmentGoals);
+    }
+    if (restoredData.referenceCatalog && typeof restoredData.referenceCatalog === 'object') {
+      setReferenceCatalog(mergeMasterReferenceCatalog(restoredData.referenceCatalog));
     }
   };
 
@@ -538,8 +555,9 @@ export default function App() {
         : DEFAULT_KPR_COA_MAPPING;
     const nextCoaList =
       Array.isArray(pkg.coaList) && pkg.coaList.length > 0
-        ? pkg.coaList
+        ? mergeMissingDefaultCoas(pkg.coaList)
         : [...DEFAULT_COA_LIST];
+    const nextReferenceCatalog = mergeMasterReferenceCatalog(pkg.referenceCatalog);
     const earliestTransactionDateByAccount = new Map<string, string>();
     nextTransactions.forEach((transaction) => {
       if (!transaction.accountId || !transaction.date) return;
@@ -617,6 +635,7 @@ export default function App() {
     setCoaList(getStoredCoaList());
     setMasterChangeLogs(getMasterChangeLogs());
     setInvestmentGoals(nextInvestmentGoals);
+    setReferenceCatalog(nextReferenceCatalog);
 
     return {
       transactions: nextTransactions,
@@ -635,6 +654,7 @@ export default function App() {
       kprCoaMapping: nextKprCoaMapping,
       masterChangeLogs: getMasterChangeLogs(),
       investmentGoals: nextInvestmentGoals,
+      referenceCatalog: nextReferenceCatalog,
       journalEntries: nextJournalLedger.entries,
       journalLines: nextJournalLedger.lines,
     };
@@ -720,6 +740,7 @@ export default function App() {
                   kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
                   masterChangeLogs: [],
                   investmentGoals: DEFAULT_INVESTMENT_GOALS,
+                  referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
                 }
               : (() => {
                   const { cleanAccounts, cleanBudgets, cleanEmergencyConfig } = getDefaultCleanStarterData();
@@ -740,6 +761,7 @@ export default function App() {
                     kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
                     masterChangeLogs: [],
                     investmentGoals: [],
+                    referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
                   };
                 })();
 
@@ -808,6 +830,7 @@ export default function App() {
         kprCoaMapping,
         masterChangeLogs,
         investmentGoals,
+        referenceCatalog,
         journalEntries: journalLedger.entries,
         journalLines: journalLedger.lines,
         userFullName: currentUser.fullName,
@@ -844,6 +867,7 @@ export default function App() {
     kprCoaMapping,
     masterChangeLogs,
     investmentGoals,
+    referenceCatalog,
     journalLedger,
     currentUser,
     loadingPg,
@@ -1094,7 +1118,7 @@ export default function App() {
           });
           return false;
         }
-        const bankCoa = getAccountCoaMapping(paymentSource, getStoredCoaList());
+        const bankCoa = getAccountCoaMapping(paymentSource, coaList);
         resolvedDebtAccounting = resolveDebtInstallmentAccounting({
           tx: {
             amount: normalizedAmount,
@@ -1158,7 +1182,6 @@ export default function App() {
       const isKprDebt = Boolean(targetDebt && (targetDebt.category === 'KPR / Properti' || Boolean(targetDebt.kprScheme)));
       if (isKprDebt && targetDebt) {
         const payAcc = accounts.find((a) => a.id === newTx.accountId);
-        const coaList = getStoredCoaList();
         const bankCoa = payAcc ? getAccountCoaMapping(payAcc, coaList) : { code: '1200', name: 'Bank' };
         const effKpr = resolveEffectiveKprCoaMapping(kprCoaMapping, targetDebt.kprCoaSnapshot);
         resolvedCoaDebitCode = effKpr.principalLiabilityCode;
@@ -1984,7 +2007,7 @@ export default function App() {
       }
 
       const preTxId = `tx-fa-${Date.now()}-${suffix}`;
-      const bankCoa = getAccountCoaMapping(sourceAcc, getStoredCoaList());
+      const bankCoa = getAccountCoaMapping(sourceAcc, coaList);
       const ok = handleAddTransaction({
         id: preTxId,
         date: payload.acquisitionDate || toLocalYYYYMMDD(),
@@ -2250,7 +2273,6 @@ export default function App() {
       if (targetAcc) {
         const todayStr = toLocalYYYYMMDD();
         const isKprDebt = newDebt.category === 'KPR / Properti' || Boolean(newDebt.kprScheme);
-        const coaList = getStoredCoaList();
         const bankCoa = getAccountCoaMapping(targetAcc, coaList);
         const effKprCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, newDebt.kprCoaSnapshot);
 
@@ -2940,6 +2962,7 @@ export default function App() {
       setKprPresets(DEFAULT_KPR_PRESETS);
       setKprCoaMapping(DEFAULT_KPR_COA_MAPPING);
       setInvestmentGoals([]);
+      setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG);
       setActiveTab('dashboard');
 
       // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
@@ -2972,6 +2995,7 @@ export default function App() {
           kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
           masterChangeLogs: [],
           investmentGoals: [],
+          referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
           userFullName: currentUser.fullName,
           username: currentUser.username
         };
@@ -3053,6 +3077,7 @@ export default function App() {
     setKprPresets(DEFAULT_KPR_PRESETS);
     setKprCoaMapping(DEFAULT_KPR_COA_MAPPING);
     setInvestmentGoals([]);
+    setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG);
     hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
     setCoaList([...DEFAULT_COA_LIST]);
     setMasterChangeLogs([]);
@@ -3545,6 +3570,8 @@ export default function App() {
                     investments={investments}
                     fixedAssets={fixedAssets}
                     savingsGoals={savingsGoals}
+                    savingsGoalCategories={referenceCatalog.savingsGoalCategories}
+                    taxConfig={referenceCatalog.taxConfig}
                     onAddSavingsGoal={handleAddSavingsGoal}
                     onUpdateSavingsGoal={handleUpdateSavingsGoal}
                     onDeleteSavingsGoal={handleDeleteSavingsGoal}
@@ -3574,6 +3601,8 @@ export default function App() {
                     investments={investments}
                     recurringTransactions={recurringTransactions}
                     masterCategories={masterCategories}
+                    coaList={coaList}
+                    referenceCatalog={referenceCatalog}
                     kprCoaMapping={kprCoaMapping}
                     preselectedPayDebtId={pendingPayDebtId}
                     onClearPreselectedPayDebt={() => setPendingPayDebtId(null)}
@@ -3634,6 +3663,9 @@ export default function App() {
                     debts={debts}
                     accounts={accounts}
                     transactions={transactions}
+                    coaList={coaList}
+                    debtCategories={referenceCatalog.debtCategories}
+                    loanProviderPresets={referenceCatalog.loanProviderPresets}
                     kprPresets={kprPresets}
                     kprCoaMapping={kprCoaMapping}
                     externalStrategyConfig={pendingDebtStrategyConfig}
@@ -3655,6 +3687,7 @@ export default function App() {
                     fixedAssets={fixedAssets}
                     debts={debts}
                     investmentGoals={investmentGoals}
+                    referenceCatalog={referenceCatalog}
                     onUpdateInvestmentGoals={setInvestmentGoals}
                     onUpdateInvestment={handleUpdateInvestment}
                     onAddFixedAsset={handleAddFixedAsset}
@@ -3675,6 +3708,9 @@ export default function App() {
                       transactions={transactions}
                       kprPresets={kprPresets}
                       kprCoaMapping={kprCoaMapping}
+                      referenceCatalog={referenceCatalog}
+                      onUpdateReferenceCatalog={(updated) => setReferenceCatalog(updated)}
+                      onResetReferenceCatalog={() => setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG)}
                       onUpdateKprPresets={(updated) => setKprPresets(updated)}
                       onResetKprPresets={() => setKprPresets(resetStoredKprPresets())}
                       onUpdateKprCoaMapping={(updated) => setKprCoaMapping(updated)}
@@ -3689,6 +3725,7 @@ export default function App() {
                         setMasterCategories(DEFAULT_CATEGORY_HIERARCHY);
                         setKprPresets(resetStoredKprPresets());
                         setKprCoaMapping(resetStoredKprCoaMapping());
+                        setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG);
                       }}
                       onReassignTransactionCategory={(txId, newCategory) => {
                         setTransactions((prev) =>
@@ -3721,6 +3758,7 @@ export default function App() {
                     fixedAssets={fixedAssets}
                     masterCategories={masterCategories}
                     kprCoaMapping={kprCoaMapping}
+                    taxConfig={referenceCatalog.taxConfig}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
                     onResetMasterCategories={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
@@ -3892,6 +3930,11 @@ export default function App() {
             masterCategories,
             recurringTransactions,
             savingsGoals,
+            coaList,
+            kprPresets,
+            kprCoaMapping,
+            investmentGoals,
+            referenceCatalog,
           }}
           onRestoreData={handleRestoreData}
           onOpenResetModal={handleResetData}
@@ -3983,6 +4026,7 @@ export default function App() {
                 kprCoaMapping,
                 masterChangeLogs,
                 investmentGoals,
+                referenceCatalog,
                 journalEntries: journalLedger.entries,
                 journalLines: journalLedger.lines,
                 userFullName: currentUser.fullName,
@@ -4006,6 +4050,7 @@ export default function App() {
               kprCoaMapping,
               masterChangeLogs,
               investmentGoals,
+              referenceCatalog,
               ...conflictState.cloudData,
             });
             showToast({
@@ -4025,6 +4070,7 @@ export default function App() {
               kprCoaMapping,
               masterChangeLogs,
               investmentGoals,
+              referenceCatalog,
               ...mergedPkg,
             });
             if (currentUser) {

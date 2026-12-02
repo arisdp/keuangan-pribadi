@@ -7,7 +7,7 @@ import {
   resolveCategoryCoaInfo,
   ResolvedCategoryCoaInfo,
 } from '../categoryHierarchy';
-import { getStoredCoaList } from '../coaUtils';
+import { AccountCOA, getStoredCoaList } from '../coaUtils';
 import {
   calculateMonthlyIncomeStatementSeries,
   MonthlyIncomeStatementPoint,
@@ -86,6 +86,7 @@ export type IncomeStatementPeriodRange = '3m' | '6m' | '12m' | 'ytd';
 interface LaporanLabaRugiProps {
   transactions: Transaction[];
   accounts?: Account[];
+  coaList?: AccountCOA[];
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   periodIndex?: SankeyPeriodIndex;
@@ -159,6 +160,7 @@ function formatCompactAxisIDR(val: number): string {
 export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
   transactions,
   accounts = [],
+  coaList: propCoaList,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   kprCoaMapping,
   periodIndex,
@@ -195,7 +197,10 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
   const onSelectedMonthChangeRef = useRef(onSelectedMonthChange);
   onSelectedMonthChangeRef.current = onSelectedMonthChange;
 
-  const coaList = useMemo(() => getStoredCoaList(), [masterCategories]);
+  const coaList = useMemo(
+    () => (propCoaList && propCoaList.length > 0 ? propCoaList : getStoredCoaList()),
+    [propCoaList, masterCategories]
+  );
 
   // Close multi-select dropdown on outside click or Escape key
   useEffect(() => {

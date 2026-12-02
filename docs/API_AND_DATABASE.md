@@ -33,7 +33,7 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), s
 | 13 | `emergency_fund_configs` | `user_id` (PK & FK → `users.id`), `job_stability`, `dependents`, `monthly_expense` |
 | 14 | `emergency_fund_transactions` | `id` (PK), `user_id`, `date`, `type`, `amount`, `location`, `description` |
 | 15 | `savings_goals` | `id` (PK), `user_id`, `title`, `target_amount`, `current_amount`, `target_date`, `category`, `notes` |
-| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals` (semua `jsonb`), `updated_at` |
+| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals`, `reference_catalog` (kategori utang/investasi/satuan/aset tetap/target tabungan, preset penyedia pinjaman, serta parameter pajak PPh/PTKP — semua `jsonb`), `updated_at` |
 
 > **Drizzle Kit (`src/db/drizzle.config.ts`)**: Mengarahkan `schema` ke `./src/db/schema.ts` dengan dialect `postgresql`.
 
@@ -70,7 +70,7 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 | `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan `X-User-Id`. |
 | `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan header `X-User-Id` disertakan. |
 | `POST /api/db/init-user` | Inisialisasi akun default internal bila belum tersedia. |
-| `GET /api/db/sync` | Mengambil seluruh entitas milik `userId` (termasuk `journalEntries`, `journalLines`, serta `user_master_configs`: `coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`, `investmentGoals`) dalam satu respons JSON. |
+| `GET /api/db/sync` | Mengambil seluruh entitas milik `userId` (termasuk `journalEntries`, `journalLines`, serta `user_master_configs`: `coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`, `investmentGoals`, `referenceCatalog`) dalam satu respons JSON. |
 | `POST /api/db/sync` | Menyimpan state finansial penuh milik `userId` dalam `db.transaction` dengan `withDbRetry`, membersihkan baris lama dalam urutan FK-safe, lalu menyisipkan ulang entitas dan buku besar jurnal secara atomik. |
 
 ---

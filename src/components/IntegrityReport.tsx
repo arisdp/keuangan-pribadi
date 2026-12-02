@@ -68,6 +68,7 @@ export interface DiscrepancyItem {
 interface IntegrityReportProps {
   accounts: Account[];
   transactions: Transaction[];
+  coaList?: AccountCOA[];
   investments?: InvestmentAsset[];
   masterCategories?: CategoryNode[];
   debts?: Debt[];
@@ -86,6 +87,7 @@ interface IntegrityReportProps {
 export const IntegrityReport: React.FC<IntegrityReportProps> = ({
   accounts = [],
   transactions = [],
+  coaList,
   investments = [],
   masterCategories = [],
   debts = [],
@@ -129,6 +131,11 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     return names;
   }, [masterCategories]);
 
+  const activeCoasList = useMemo(
+    () => (coaList && coaList.length > 0 ? coaList : getStoredCoaList()),
+    [coaList]
+  );
+
   // Comprehensive Discrepancy Scanning Engine
   const discrepancies = useMemo<DiscrepancyItem[]>(() => {
     const list: DiscrepancyItem[] = [];
@@ -137,7 +144,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     const safeInvestments = Array.isArray(investments) ? investments : [];
     const safeDebts = Array.isArray(debts) ? debts : [];
     const safeBudgets = Array.isArray(budgets) ? budgets : [];
-    const currentCoasList = getStoredCoaList();
+    const currentCoasList = activeCoasList;
 
     const accountMap = new Map<string, Account>();
     safeAccounts.forEach((acc) => {
@@ -416,7 +423,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     });
 
     return list;
-  }, [accounts, transactions, investments, debts, budgets, masterCategories, allMasterCategoryNames]);
+  }, [accounts, transactions, investments, debts, budgets, masterCategories, allMasterCategoryNames, activeCoasList]);
 
   // Handle Manual Trigger for Re-scan
   const handleTriggerReScan = () => {
@@ -551,14 +558,14 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       showToast(`Berhasil menyelaraskan valuasi investasi "${item.affectedRecordName}" ke ${formatterIDR.format(targetBalance)}!`);
     } else if (item.fixType === 'link-coa' && item.payload?.accountId && onUpdateAccounts) {
       const { accountId, accountType, accountName } = item.payload;
-      const coaList = getStoredCoaList();
+      const effectiveCoaList = activeCoasList;
       // Find best match by type
-      const defaultCoa = coaList.find((c) => {
+      const defaultCoa = effectiveCoaList.find((c) => {
         if (accountType === 'cash') return c.code === '1100';
         if (accountType === 'bank') return c.category === 'Asset';
         if (accountType === 'credit-card' || accountType === 'paylater') return c.category === 'Liability';
         return c.category === 'Asset';
-      }) || coaList[0];
+      }) || effectiveCoaList[0];
 
       const codeToAssign = defaultCoa ? defaultCoa.code : '1100';
       const updated = accounts.map((acc) =>
@@ -581,7 +588,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     const duplicateIndicesToRemove: number[] = [];
     const orphanIndicesToRemove: number[] = [];
 
-    const currentCoasList = getStoredCoaList();
+    const currentCoasList = activeCoasList;
 
     fixableItems.forEach((item) => {
       if (item.fixType === 'remove-duplicate-tx' && Array.isArray(item.payload?.duplicateIndices)) {

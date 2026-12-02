@@ -48,6 +48,12 @@ import {
 } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  DEFAULT_TAX_CONFIG,
+  LabeledOption,
+  MasterTaxConfig,
+} from '../utils/masterReferenceCatalog';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -1630,6 +1636,8 @@ interface DashboardTabProps {
   investments: InvestmentAsset[];
   fixedAssets?: FixedAsset[];
   savingsGoals?: SavingsGoal[];
+  savingsGoalCategories?: LabeledOption[];
+  taxConfig?: MasterTaxConfig;
   onAddSavingsGoal?: (goal: Omit<SavingsGoal, 'id'>) => void;
   onUpdateSavingsGoal?: (id: string, updated: Partial<SavingsGoal>) => void;
   onDeleteSavingsGoal?: (id: string) => void;
@@ -1660,6 +1668,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   investments = [],
   fixedAssets = [],
   savingsGoals = [],
+  savingsGoalCategories = DEFAULT_MASTER_REFERENCE_CATALOG.savingsGoalCategories,
+  taxConfig = DEFAULT_TAX_CONFIG,
   onAddSavingsGoal,
   onUpdateSavingsGoal,
   onDeleteSavingsGoal,
@@ -5465,7 +5475,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       </div>
 
       {/* KALKULATOR ESTIMASI PAJAK TAHUNAN */}
-      <TaxCalculatorCard transactions={transactions} />
+      <TaxCalculatorCard transactions={transactions} taxConfig={taxConfig} />
 
       {/* MODAL 1: ADD / EDIT SAVINGS GOAL */}
       {showGoalModal && (
@@ -5528,14 +5538,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     onChange={(e) => setGoalCategoryInput(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                   >
-                    <option value="Liburan">Liburan</option>
-                    <option value="DP Rumah">DP Rumah / Properti</option>
-                    <option value="Gadget">Gadget & Elektronik</option>
-                    <option value="Mobil/Motor">Kendaraan</option>
-                    <option value="Pendidikan">Pendidikan</option>
-                    <option value="Dana Darurat">Dana Darurat</option>
-                    <option value="Pernikahan">Pernikahan</option>
-                    <option value="Lainnya">Lainnya</option>
+                    {(savingsGoalCategories.length > 0
+                      ? savingsGoalCategories
+                      : DEFAULT_MASTER_REFERENCE_CATALOG.savingsGoalCategories
+                    ).map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                    {goalCategoryInput &&
+                      !(
+                        savingsGoalCategories.length > 0
+                          ? savingsGoalCategories
+                          : DEFAULT_MASTER_REFERENCE_CATALOG.savingsGoalCategories
+                      ).some((opt) => opt.value === goalCategoryInput) && (
+                        <option value={goalCategoryInput}>{goalCategoryInput}</option>
+                      )}
                   </select>
                 </div>
 

@@ -30,6 +30,11 @@ import { SchemaDebugModal } from './SchemaDebugModal';
 import { DatabaseDiagnostics } from './DatabaseDiagnostics';
 import { DatabaseSchemaFixer } from './DatabaseSchemaFixer';
 import { MasterKprPresetsPanel } from './MasterKprPresetsPanel';
+import { MasterReferenceCatalogPanel } from './MasterReferenceCatalogPanel';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  MasterReferenceCatalog,
+} from '../utils/masterReferenceCatalog';
 import {
   AccountCOA,
   DEFAULT_COA_LIST,
@@ -99,6 +104,9 @@ interface MasterCategoryManagerProps {
   transactions?: Transaction[];
   kprPresets?: KprPreset[];
   kprCoaMapping?: KprCoaMappingConfig;
+  referenceCatalog?: MasterReferenceCatalog;
+  onUpdateReferenceCatalog?: (updatedCatalog: MasterReferenceCatalog) => void;
+  onResetReferenceCatalog?: () => void;
   onUpdateKprPresets?: (updatedPresets: KprPreset[]) => void;
   onResetKprPresets?: () => void;
   onUpdateKprCoaMapping?: (updatedMapping: KprCoaMappingConfig) => void;
@@ -396,6 +404,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   transactions = [],
   kprPresets = DEFAULT_KPR_PRESETS,
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
+  referenceCatalog = DEFAULT_MASTER_REFERENCE_CATALOG,
+  onUpdateReferenceCatalog,
+  onResetReferenceCatalog,
   onUpdateKprPresets,
   onResetKprPresets,
   onUpdateKprCoaMapping,
@@ -408,8 +419,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   onUpdateAccounts,
   onFactoryReset,
 }) => {
-  // Main Tab State: 'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master'
-  const [activeSubTab, setActiveSubTab] = useState<'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master'>('hierarchy');
+  // Main Tab State: 'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master' | 'reference-catalog'
+  const [activeSubTab, setActiveSubTab] = useState<
+    'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master' | 'reference-catalog'
+  >('hierarchy');
   const [showSchemaDebugModal, setShowSchemaDebugModal] = useState<boolean>(false);
 
   // Bulk Accounts Selection state
@@ -1334,7 +1347,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       </div>
 
       {/* FULL-WIDTH SEGMENTED SUB-TAB BAR */}
-      <div className="bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 w-full">
+      <div className="bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 w-full">
         <button
           onClick={() => setActiveSubTab('hierarchy')}
           className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
@@ -1417,6 +1430,18 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         >
           <Home className="h-4 w-4 shrink-0" />
           <span className="truncate">7. Master Data KPR</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('reference-catalog')}
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+            activeSubTab === 'reference-catalog'
+              ? 'bg-emerald-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
+          }`}
+        >
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span className="truncate">8. Katalog Referensi</span>
         </button>
       </div>
 
@@ -2882,6 +2907,35 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               'Master Data KPR',
               'SYNC',
               'Sinkronisasi kode COA KPR (1600, 2310, 2390, 5810-5830) dan kategori KPR berhasil.',
+              'User Admin'
+            );
+            setChangeLogs(getMasterChangeLogs());
+          }}
+        />
+      )}
+
+      {/* SUB TAB 8: KATALOG REFERENSI MASTER (DB POSTGRESQL) */}
+      {activeSubTab === 'reference-catalog' && (
+        <MasterReferenceCatalogPanel
+          catalog={referenceCatalog}
+          onUpdateCatalog={(nextCatalog) => {
+            onUpdateReferenceCatalog?.(nextCatalog);
+            addMasterChangeLog(
+              'Category',
+              'Katalog Referensi Master',
+              'UPDATE',
+              `Katalog referensi master diperbarui (Utang: ${nextCatalog.debtCategories.length}, Investasi: ${nextCatalog.investmentCategories.length}, Unit: ${nextCatalog.investmentUnits.length}, Aset Tetap: ${nextCatalog.fixedAssetCategories.length}, Target: ${nextCatalog.savingsGoalCategories.length}, Provider Pinjaman: ${nextCatalog.loanProviderPresets.length}, PTKP: ${nextCatalog.taxConfig.ptkpList.length}).`,
+              'User Admin'
+            );
+            setChangeLogs(getMasterChangeLogs());
+          }}
+          onResetCatalog={() => {
+            onResetReferenceCatalog?.();
+            addMasterChangeLog(
+              'Category',
+              'Katalog Referensi Master',
+              'SYNC',
+              'Katalog referensi master direset kembali ke konfigurasi standar default.',
               'User Admin'
             );
             setChangeLogs(getMasterChangeLogs());

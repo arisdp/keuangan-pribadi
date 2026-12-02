@@ -330,8 +330,10 @@ export async function ensureTablesExist(): Promise<boolean> {
           kpr_coa_mapping jsonb,
           master_change_logs jsonb,
           investment_goals jsonb,
+          reference_catalog jsonb,
           updated_at timestamp DEFAULT NOW() NOT NULL
-        )`
+        )`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS reference_catalog jsonb`
       ];
 
       for (const q of tableQueries) {
@@ -1102,6 +1104,7 @@ apiRouter.get('/sync', async (req, res) => {
       kprCoaMapping: masterCfg?.kprCoaMapping && typeof masterCfg.kprCoaMapping === 'object' ? masterCfg.kprCoaMapping : null,
       masterChangeLogs: Array.isArray(masterCfg?.masterChangeLogs) ? masterCfg.masterChangeLogs : null,
       investmentGoals: Array.isArray(masterCfg?.investmentGoals) ? masterCfg.investmentGoals : null,
+      referenceCatalog: masterCfg?.referenceCatalog && typeof masterCfg.referenceCatalog === 'object' ? masterCfg.referenceCatalog : null,
     });
   } catch (error: any) {
     console.error("GET /sync Error:", formatSafeServerError(error));
@@ -1591,6 +1594,7 @@ apiRouter.post('/sync', async (req, res) => {
             kprCoaMapping: body.kprCoaMapping && typeof body.kprCoaMapping === 'object' ? body.kprCoaMapping : null,
             masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : null,
             investmentGoals: scopedInvestmentGoals,
+            referenceCatalog: body.referenceCatalog && typeof body.referenceCatalog === 'object' ? body.referenceCatalog : null,
             updatedAt: new Date(),
           })
           .onConflictDoUpdate({
@@ -1602,6 +1606,7 @@ apiRouter.post('/sync', async (req, res) => {
               kprCoaMapping: body.kprCoaMapping && typeof body.kprCoaMapping === 'object' ? body.kprCoaMapping : sql`${userMasterConfigs.kprCoaMapping}`,
               masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : sql`${userMasterConfigs.masterChangeLogs}`,
               investmentGoals: Array.isArray(body.investmentGoals) ? scopedInvestmentGoals : sql`${userMasterConfigs.investmentGoals}`,
+              referenceCatalog: body.referenceCatalog && typeof body.referenceCatalog === 'object' ? body.referenceCatalog : sql`${userMasterConfigs.referenceCatalog}`,
               updatedAt: new Date(),
             },
           });

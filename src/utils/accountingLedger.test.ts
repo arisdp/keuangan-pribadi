@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_COA_LIST } from '../coaUtils';
+import { DEFAULT_COA_LIST, mergeMissingDefaultCoas } from '../coaUtils';
+import {
+  DEFAULT_MASTER_REFERENCE_CATALOG,
+  mergeMasterReferenceCatalog,
+} from './masterReferenceCatalog';
 import { Account, Debt, Transaction } from '../types';
 import {
   calculateAccountGLBalance,
@@ -31,6 +35,7 @@ import {
 import {
   calculateLoanFromProviderRule,
   getLoanProviderPreset,
+  toLoanProviderPresets,
 } from './loanProviderPresets';
 import {
   buildBalanceSheetLiabilityGroups,
@@ -1181,6 +1186,76 @@ test('maps ordinary categories and savings to specific COA codes in Trial Balanc
   assert.equal(balances.find((b) => b.coaCode === '1400')?.balance, 3_000_000);
   assert.equal(balances.find((b) => b.coaCode === '4400'), undefined);
   assert.equal(balances.find((b) => b.coaCode === '5900'), undefined);
+});
+
+test('mergeMissingDefaultCoas backfills new system COAs like 1190 without overwriting user custom names', () => {
+  const legacyDbCoas = [
+    { code: '1100', name: 'Kas Dompet Utama (Custom)', category: 'Asset' as const, normalBalance: 'Debet' as const, description: 'Kas kustom' },
+    { code: '1200', name: 'Bank BCA Pribadi', category: 'Asset' as const, normalBalance: 'Debet' as const, description: 'Rekening BCA' },
+    { code: '9900', name: 'Akun Khusus Kustom', category: 'Expense' as const, normalBalance: 'Debet' as const, description: 'Beban kustom' },
+  ];
+
+  const merged = mergeMissingDefaultCoas(legacyDbCoas);
+
+  assert.equal(merged.find((c) => c.code === '1100')?.name, 'Kas Dompet Utama (Custom)');
+  assert.equal(merged.find((c) => c.code === '9900')?.name, 'Akun Khusus Kustom');
+  assert.ok(merged.some((c) => c.code === TRANSFER_CLEARING_CODE));
+  assert.ok(merged.length >= DEFAULT_COA_LIST.length + 1);
+});
+
+test('mergeMasterReferenceCatalog preserves DB custom master items and powers custom loan provider calculations', () => {
+  const merged = mergeMasterReferenceCatalog({
+    debtCategories: ['Pinjaman Koperasi', 'KPR / Properti'],
+    fixedAssetCategories: [{ name: 'Koleksi Jam Tangan', defaultAnnualRatePct: 4 }],
+    loanProviderPresets: [
+      {
+        id: 'koperasi-karyawan',
+        label: 'Koperasi Karyawan',
+        shortLabel: 'Koperasi',
+        defaultName: 'Pinjaman Koperasi',
+        defaultCategory: 'Pinjaman Koperasi',
+        defaultPurpose: 'productive',
+        tenors: [6, 12],
+        defaultTenor: 12,
+        ruleSummary: 'Bunga flat 0.8%/bln, admin 1% potong cair.',
+        tenorRules: [
+          { maxTenor: 6, monthlyFlatRatePct: 0.7, adminFeePct: 1, adminFeeMode: 'deduct_disbursement' },
+          { minTenor: 7, monthlyFlatRatePct: 0.8, adminFeePct: 1, adminFeeMode: 'deduct_disbursement' },
+        ],
+      },
+    ],
+    taxConfig: {
+      ...DEFAULT_MASTER_REFERENCE_CATALOG.taxConfig,
+      umkmFinalRatePct: 0.5,
+      umkmNonTaxableThreshold: 600_000_000,
+    },
+  });
+
+  assert.deepEqual(merged.debtCategories, ['Pinjaman Koperasi', 'KPR / Properti']);
+  assert.equal(merged.fixedAssetCategories[0].name, 'Koleksi Jam Tangan');
+  assert.equal(merged.taxConfig.umkmNonTaxableThreshold, 600_000_000);
+  // Fallback lists remain populated when omitted in partial DB payload
+  assert.equal(
+    merged.investmentCategories.length,
+    DEFAULT_MASTER_REFERENCE_CATALOG.investmentCategories.length
+  );
+  // Always guarantees 'custom' fallback loan preset is available
+  assert.ok(merged.loanProviderPresets.some((p) => p.id === 'custom'));
+
+  const runtimePresets = toLoanProviderPresets(merged.loanProviderPresets);
+  const customPreset = getLoanProviderPreset('koperasi-karyawan', runtimePresets);
+  const calc = calculateLoanFromProviderRule({
+    providerId: 'koperasi-karyawan',
+    principal: 10_000_000,
+    tenorMonths: 12,
+    ...customPreset.getRuleForTenor(12),
+    customPresets: runtimePresets,
+  });
+
+  assert.equal(calc.adminFeeAmount, 100_000);
+  assert.equal(calc.netDisbursedAmount, 9_900_000);
+  assert.equal(calc.totalInterest, 960_000);
+  assert.equal(calc.totalObligation, 10_960_000);
 });
 
 

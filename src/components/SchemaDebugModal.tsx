@@ -129,15 +129,22 @@ export const SchemaDebugModal: React.FC<SchemaDebugModalProps> = ({
               onChange={(e) => setTableName(e.target.value)}
               className="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="users">users (Pengguna & Auth)</option>
+              <option value="users">users (Pengguna &amp; Auth)</option>
               <option value="accounts">accounts (Rekening / Akun COA)</option>
               <option value="transactions">transactions (Jurnal Transaksi)</option>
+              <option value="journal_entries">journal_entries (Header Jurnal Double-Entry)</option>
+              <option value="journal_lines">journal_lines (Baris Debit/Kredit Buku Besar)</option>
               <option value="budgets">budgets (Anggaran Kategori)</option>
-              <option value="debts">debts (Utang Piutang)</option>
+              <option value="debts">debts (Utang &amp; KPR)</option>
+              <option value="debt_payments">debt_payments (Riwayat Cicilan Utang)</option>
               <option value="investments">investments (Aset Investasi)</option>
-              <option value="emergency_funds">emergency_funds (Dana Darurat)</option>
-              <option value="emergency_fund_transactions">emergency_fund_transactions</option>
-              <option value="recurring_transactions">recurring_transactions</option>
+              <option value="investment_price_history">investment_price_history (Histori Harga Investasi)</option>
+              <option value="fixed_assets">fixed_assets (Aset Tetap &amp; Penyusutan)</option>
+              <option value="savings_goals">savings_goals (Target Tabungan)</option>
+              <option value="emergency_fund_configs">emergency_fund_configs (Konfigurasi Dana Darurat)</option>
+              <option value="emergency_fund_transactions">emergency_fund_transactions (Mutasi Dana Darurat)</option>
+              <option value="recurring_transactions">recurring_transactions (Transaksi Berulang)</option>
+              <option value="user_master_configs">user_master_configs (COA, Kategori, KPR &amp; Katalog Referensi)</option>
             </select>
 
             <button

@@ -59,6 +59,11 @@ interface BackupDataModalProps {
     masterCategories: CategoryNode[];
     recurringTransactions: RecurringTransaction[];
     savingsGoals: SavingsGoal[];
+    coaList?: any[];
+    kprPresets?: any[];
+    kprCoaMapping?: any;
+    investmentGoals?: any[];
+    referenceCatalog?: any;
   };
   onRestoreData: (restoredData: any) => void;
   onOpenResetModal?: () => void;

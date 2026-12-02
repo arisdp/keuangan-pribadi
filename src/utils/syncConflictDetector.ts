@@ -23,6 +23,7 @@ export interface SyncDataPackage {
   emergencyTransactions?: any[];
   journalEntries?: JournalEntry[];
   journalLines?: JournalLine[];
+  referenceCatalog?: any;
   _lastUpdated?: string;
 }
 

@@ -129,13 +129,13 @@ export const subscribeMasterConfigUpdates = (listener: () => void): (() => void)
   };
 };
 
-const mergeMissingDefaultCoas = (list: AccountCOA[]): AccountCOA[] => {
-  const existingCodes = new Set(list.map((c) => c.code));
-  const missingDefaults = DEFAULT_COA_LIST.filter((d) => !existingCodes.has(d.code));
-  if (missingDefaults.length > 0) {
-    return [...list, ...missingDefaults].sort((a, b) => a.code.localeCompare(b.code));
-  }
-  return list;
+export const mergeMissingDefaultCoas = (storedCoas: AccountCOA[]): AccountCOA[] => {
+  const safeStored = Array.isArray(storedCoas) ? storedCoas.filter((c) => c && c.code) : [];
+  if (safeStored.length === 0) return [...DEFAULT_COA_LIST];
+  const existingCodes = new Set(safeStored.map((c) => c.code.trim()));
+  const missingDefaults = DEFAULT_COA_LIST.filter((def) => !existingCodes.has(def.code));
+  if (missingDefaults.length === 0) return safeStored;
+  return [...safeStored, ...missingDefaults].sort((a, b) => a.code.localeCompare(b.code));
 };
 
 export const getStoredCoaList = (): AccountCOA[] => {

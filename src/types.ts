@@ -127,7 +127,8 @@ export type FixedAssetCategory =
   | 'Elektronik & Perangkat'
   | 'Mesin & Usaha'
   | 'Barang Berharga & Koleksi'
-  | 'Lainnya';
+  | 'Lainnya'
+  | (string & {});
 
 export interface FixedAssetAdjustment {
   id: string;
@@ -247,8 +248,8 @@ export interface Debt {
     totalClosingCosts: number;
   };
   kprCoaSnapshot?: Partial<KprCoaMappingConfig>;
-  // Optional preset loan provider metadata (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA Bank)
-  loanProviderId?: 'spinjam' | 'spaylater' | 'gopay-pinjam' | 'kredivo' | 'kta-bank' | 'custom';
+  // Optional preset loan provider metadata (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA Bank, or custom DB preset)
+  loanProviderId?: 'spinjam' | 'spaylater' | 'gopay-pinjam' | 'kredivo' | 'kta-bank' | 'custom' | (string & {});
   loanPrincipal?: number;
   monthlyFlatRatePct?: number;
   adminFeePct?: number;

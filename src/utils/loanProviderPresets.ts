@@ -1,12 +1,20 @@
+import {
+  AdminFeeMode,
+  DEFAULT_LOAN_PROVIDER_PRESETS_DATA,
+  LoanProviderTenorRuleEntry,
+  SerializableLoanProviderPreset,
+} from './masterReferenceCatalog';
+
+export type { AdminFeeMode, LoanProviderTenorRuleEntry, SerializableLoanProviderPreset };
+
 export type LoanProviderPresetId =
   | 'spinjam'
   | 'spaylater'
   | 'gopay-pinjam'
   | 'kredivo'
   | 'kta-bank'
-  | 'custom';
-
-export type AdminFeeMode = 'deduct_disbursement' | 'add_to_bill';
+  | 'custom'
+  | (string & {});
 
 export interface LoanProviderTenorRule {
   monthlyFlatRatePct: number;
@@ -24,6 +32,7 @@ export interface LoanProviderPreset {
   tenors: number[];
   defaultTenor: number;
   ruleSummary: string;
+  tenorRules: LoanProviderTenorRuleEntry[];
   getRuleForTenor: (tenorMonths: number) => LoanProviderTenorRule;
 }
 
@@ -49,117 +58,58 @@ export interface LoanRuleCalculationResult {
   effectiveApr: number;
 }
 
-export const LOAN_PROVIDER_PRESETS: LoanProviderPreset[] = [
-  {
-    id: 'spinjam',
-    label: 'SPinjam',
-    shortLabel: 'SPinjam',
-    defaultName: 'SPinjam Shopee',
-    defaultCategory: 'PayLater / Fintech',
-    defaultPurpose: 'consumptive',
-    tenors: [2, 3, 6, 9, 12],
-    defaultTenor: 6,
-    ruleSummary: 'Bunga flat mulai 1,95%/bln · Biaya pencairan 1% dipotong saat cair',
-    getRuleForTenor: () => ({
-      monthlyFlatRatePct: 1.95,
-      adminFeePct: 1.0,
-      adminFeeMode: 'deduct_disbursement',
-    }),
-  },
-  {
-    id: 'spaylater',
-    label: 'SPayLater',
-    shortLabel: 'SPayLater',
-    defaultName: 'SPayLater Shopee',
-    defaultCategory: 'PayLater / Fintech',
-    defaultPurpose: 'consumptive',
-    tenors: [1, 3, 6, 12, 24],
-    defaultTenor: 3,
-    ruleSummary: 'Tenor 1x 0% · Cicilan 3–24x ~2,95%/bln · Biaya penanganan 1% ke tagihan',
-    getRuleForTenor: (tenor) => ({
-      monthlyFlatRatePct: tenor <= 1 ? 0 : 2.95,
-      adminFeePct: 1.0,
-      adminFeeMode: 'add_to_bill',
-    }),
-  },
-  {
-    id: 'gopay-pinjam',
-    label: 'GoPay Pinjam',
-    shortLabel: 'GoPay Pinjam',
-    defaultName: 'GoPay Pinjam',
-    defaultCategory: 'PayLater / Fintech',
-    defaultPurpose: 'consumptive',
-    tenors: [1, 2, 3, 6, 12],
-    defaultTenor: 6,
-    ruleSummary: 'Bunga flat ~2,25%/bln · Biaya provisi/layanan 2% dipotong saat cair',
-    getRuleForTenor: () => ({
-      monthlyFlatRatePct: 2.25,
-      adminFeePct: 2.0,
-      adminFeeMode: 'deduct_disbursement',
-    }),
-  },
-  {
-    id: 'kredivo',
-    label: 'Kredivo',
-    shortLabel: 'Kredivo',
-    defaultName: 'Kredivo',
-    defaultCategory: 'PayLater / Fintech',
-    defaultPurpose: 'consumptive',
-    tenors: [1, 3, 6, 9, 12],
-    defaultTenor: 3,
-    ruleSummary: 'Bayar 30 hari 0% (layanan 1%) · Cicilan 3–12x ~2,6%/bln (admin 3% potong cair)',
-    getRuleForTenor: (tenor) =>
-      tenor <= 1
-        ? {
-            monthlyFlatRatePct: 0,
-            adminFeePct: 1.0,
-            adminFeeMode: 'add_to_bill',
-          }
-        : {
-            monthlyFlatRatePct: 2.6,
-            adminFeePct: 3.0,
-            adminFeeMode: 'deduct_disbursement',
-          },
-  },
-  {
-    id: 'kta-bank',
-    label: 'KTA Bank',
-    shortLabel: 'KTA Bank',
-    defaultName: 'KTA Bank',
-    defaultCategory: 'Pinjaman Bank / KTA',
-    defaultPurpose: 'consumptive',
-    tenors: [6, 12, 18, 24, 36],
-    defaultTenor: 12,
-    ruleSummary: 'Bunga flat ~1,0%/bln · Biaya provisi 1,5% dipotong saat pencairan',
-    getRuleForTenor: () => ({
-      monthlyFlatRatePct: 1.0,
-      adminFeePct: 1.5,
-      adminFeeMode: 'deduct_disbursement',
-    }),
-  },
-  {
-    id: 'custom',
-    label: 'Custom / Manual',
-    shortLabel: 'Custom',
-    defaultName: '',
-    defaultCategory: 'Pinjaman Bank / KTA',
-    defaultPurpose: 'consumptive',
-    tenors: [3, 6, 12, 24],
-    defaultTenor: 12,
-    ruleSummary: 'Input manual saldo hutang, bunga APR tahunan, dan cicilan minimum seperti biasa',
-    getRuleForTenor: () => ({
-      monthlyFlatRatePct: 1.0,
-      adminFeePct: 0,
-      adminFeeMode: 'deduct_disbursement',
-    }),
-  },
-];
+export function resolveRuleFromTenorRules(
+  tenorRules: LoanProviderTenorRuleEntry[],
+  tenorMonths: number
+): LoanProviderTenorRule {
+  const safeTenor = Math.max(1, Math.round(Number(tenorMonths) || 1));
+  const matched = (tenorRules || []).find((rule) => {
+    const minOk = rule.minTenor === undefined || safeTenor >= rule.minTenor;
+    const maxOk = rule.maxTenor === undefined || safeTenor <= rule.maxTenor;
+    return minOk && maxOk;
+  });
+  const fallback = matched || tenorRules?.[0] || {
+    monthlyFlatRatePct: 1.0,
+    adminFeePct: 0,
+    adminFeeMode: 'deduct_disbursement' as AdminFeeMode,
+  };
+  return {
+    monthlyFlatRatePct: fallback.monthlyFlatRatePct,
+    adminFeePct: fallback.adminFeePct,
+    adminFeeMode: fallback.adminFeeMode,
+  };
+}
 
-export function getLoanProviderPreset(id?: string): LoanProviderPreset {
-  return (
-    LOAN_PROVIDER_PRESETS.find((preset) => preset.id === id) ||
-    LOAN_PROVIDER_PRESETS[LOAN_PROVIDER_PRESETS.length - 1]
-  );
+export function toLoanProviderPreset(item: SerializableLoanProviderPreset): LoanProviderPreset {
+  return {
+    ...item,
+    id: item.id as LoanProviderPresetId,
+    getRuleForTenor: (tenorMonths: number) => resolveRuleFromTenorRules(item.tenorRules, tenorMonths),
+  };
+}
+
+export function toLoanProviderPresets(
+  items?: SerializableLoanProviderPreset[] | null
+): LoanProviderPreset[] {
+  const source = Array.isArray(items) && items.length > 0 ? items : DEFAULT_LOAN_PROVIDER_PRESETS_DATA;
+  return source.map(toLoanProviderPreset);
+}
+
+export const LOAN_PROVIDER_PRESETS: LoanProviderPreset[] = toLoanProviderPresets(
+  DEFAULT_LOAN_PROVIDER_PRESETS_DATA
+);
+
+export function getLoanProviderPreset(
+  id?: string,
+  customPresets?: SerializableLoanProviderPreset[] | LoanProviderPreset[]
+): LoanProviderPreset {
+  const list: LoanProviderPreset[] =
+    Array.isArray(customPresets) && customPresets.length > 0
+      ? customPresets.map((item) =>
+          'getRuleForTenor' in item ? item : toLoanProviderPreset(item)
+        )
+      : LOAN_PROVIDER_PRESETS;
+  return list.find((preset) => preset.id === id) || list[list.length - 1];
 }
 
 export function calculateLoanFromProviderRule(params: {
@@ -169,8 +119,9 @@ export function calculateLoanFromProviderRule(params: {
   monthlyFlatRatePct: number;
   adminFeePct: number;
   adminFeeMode?: AdminFeeMode;
+  customPresets?: SerializableLoanProviderPreset[] | LoanProviderPreset[];
 }): LoanRuleCalculationResult {
-  const preset = getLoanProviderPreset(params.providerId);
+  const preset = getLoanProviderPreset(params.providerId, params.customPresets);
   const safeTenor = Math.max(1, Math.min(120, Math.round(Number(params.tenorMonths) || 1)));
   const defaultRule = preset.getRuleForTenor(safeTenor);
 
