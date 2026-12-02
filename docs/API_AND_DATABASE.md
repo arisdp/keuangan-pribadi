@@ -1,171 +1,149 @@
 # Spesifikasi Backend API, Gemini AI, & Database PostgreSQL
 
-Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), skema Drizzle ORM (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna, seluruh endpoint REST `/api/db/*`, dan seluruh endpoint analitik **Gemini AI** di `/api/*`.
+Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), skema Drizzle ORM **16 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna, seluruh endpoint REST `/api/db/*`, dan seluruh **21 endpoint analitik Gemini AI** di `/api/*`.
+
+> Untuk detail celah keamanan yang ditemukan pada audit Desember 2026 serta rencana remediasi, lihat **[SECURITY.md](./SECURITY.md)** dan **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)**.
 
 ---
 
 ## 1. Konfigurasi Database & Migrasi (`src/db/`)
 
 ### 1.1 Resolusi Koneksi & SSL (`src/db/index.ts`)
-- Fungsi `resolveDatabaseUrl()` mencari string koneksi berurutan dari `NEON_DATABASE_URL`, `DATABASE_URL`, lalu fallback lingkungan Neon yang tersedia.
-- Fungsi `resolveSslConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`) dan parameter `?sslmode=` pada URL koneksi; untuk Neon PostgreSQL defaultnya mengaktifkan SSL dengan `rejectUnauthorized: false` bila diperlukan agar kompatibel di lingkungan container.
-- Pool `pg.Pool` diekspor bersama instance Drizzle ORM (`db`).
-- Fungsi **`ensureTablesExist()`** dijalankan saat startup `server.ts` untuk membuat 13 tabel dengan `CREATE TABLE IF NOT EXISTS` dan menjalankan **`fixFkConstraints()`** guna memastikan relasi foreign-key konsisten tanpa memblokir sinkronisasi penuh per-user.
+- Fungsi `resolveNeonConnectionUrl()` mencari string koneksi berurutan dari `NEON_DATABASE_URL`, `DATABASE_URL`, `POSTGRES_URL`, dan `POSTGRES_PRISMA_URL`.
+- Fungsi `buildNeonPoolConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`), opsi `DATABASE_SSL_STRICT`, serta sertifikat CA opsional (`DATABASE_SSL_CA` / `PGSSLROOTCERT`). Metadata publik (`publicDbConnectionMetadata`) menyembunyikan hostname, port, nama database, dan kredensial.
+- Pool `pg.Pool` (`max: 10`, `idleTimeoutMillis: 20000`, `connectionTimeoutMillis: 15000`, `keepAlive: true`) diekspor bersama instance Drizzle ORM (`db`).
+- Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **16 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, membuat indeks jurnal, dan menjalankan **`fixFkConstraints()`**.
 
-### 1.2 Skema 13 Tabel PostgreSQL (`src/db/schema.ts`)
+### 1.2 Skema 16 Tabel PostgreSQL (`src/db/schema.ts`)
 
 | # | Nama Tabel SQL | Kolom Kunci & Relasi Utama |
 | :--- | :--- | :--- |
-| 1 | `users` | `id` (PK), `username` (unique), `passwordHash`, `email`, `fullName`, `createdAt` |
-| 2 | `accounts` | `id` (PK), `userId` (FK -> `users.id`), `name`, `type`, `startingBalance`, `currentBalance`, `creditLimit`, `usedLimit`, `dueDay`, `coaCode` |
-| 3 | `transactions` | `id` (PK), `userId`, `date`, `accountId`, `toAccountId`, `type`, `category`, `description`, `amount`, `debtId`, `investmentAssetId`, `investmentUnits`, `fixedAssetId`, `isAdjustment`, `coaCode` |
-| 4 | `recurring_transactions` | `id` (PK), `userId`, `title`, `type`, `category`, `amount`, `accountId`, `toAccountId`, `frequency`, `dayOfMonth`, `isActive`, `description`, `lastProcessedDate` |
-| 5 | `investments` | `id` (PK), `userId`, `name`, `category`, `balance`, `dateAdded`, `initialCapital`, `quantity`, `units`, `unitName`, `purchaseUnitPrice`, `currentUnitPrice`, `unitPrice`, `dividendsOrInterest` |
-| 6 | `investment_price_history` | `id` (PK), `userId`, `assetId` (FK -> `investments.id`), `assetName`, `date`, `unitPrice`, `previousUnitPrice`, `changePercentage`, `note` |
-| 7 | `budgets` | `id` (PK), `userId`, `category`, `type`, `limitAmount` |
-| 8 | `debts` | `id` (PK), `userId`, `name`, `balance`, `interestRate`, `minPayment`, `purpose`, `category`, `dueDay`, `isKpr`, `kprScheme`, `kprTenorMonths`, `kprFixedMonths`, `kprFloatingRate`, `kprPropertyValue`, `kprDownPayment`, `kprStartDate`, `kprLinkedFixedAssetId`, `kprIsPaidOff` |
-| 9 | `fixed_assets` | `id` (PK), `userId`, `name`, `category`, `acquisitionDate`, `acquisitionCost`, `currentValue`, `usefulLifeYears`, `salvageValue`, `isDepreciable`, `linkedDebtId`, `kprFullAcquisitionValue`, `kprIsPaidOff`, `kprPaidPrincipalLock`, `rateEffectiveDate`, `adjustmentsJson` |
-| 10 | `debt_payments` | `id` (PK), `userId`, `debtId`, `date`, `amount`, `principalAmount`, `interestAmount`, `accountId`, `note` |
-| 11 | `emergency_fund_configs` | `id` (PK), `userId`, `jobStability`, `dependents`, `monthlyExpense` |
-| 12 | `emergency_fund_transactions` | `id` (PK), `userId`, `date`, `type`, `amount`, `location`, `description` |
-| 13 | `savings_goals` | `id` (PK), `userId`, `title`, `targetAmount`, `currentAmount`, `targetDate`, `category`, `notes`, `linkedAccountId` |
+| 1 | `users` | `id` (PK), `username` (unique), `password` (`'***'` untuk akun ter-hash), `password_hash` (`scrypt$salt$hash`), `email` (unique), `full_name`, `is_premium`, `created_at` |
+| 2 | `accounts` | `id` (PK), `user_id` (FK → `users.id`), `name`, `type`, `starting_balance`, `current_balance`, `account_number`, `credit_limit`, `used_limit`, `initial_debt`, `opening_date`, `opening_balance_entry_id`, `due_day`, `interest_rate`, `min_payment`, `coa_code` |
+| 3 | `transactions` | `id` (PK), `user_id` (FK), `date`, `account_id` (FK → `accounts.id`), `type`, `category`, `description`, `amount`, relasi `linked_debt_*`, `linked_investment_*` + `investment_cost_basis*`, `linked_fixed_asset_*`, `linked_emergency_tx_id`, `linked_account_id`, `is_adjustment`, `adjustment_*`, `reconciliation_evidence_*`, `coa_debit_code`, `coa_credit_code`, `linked_kpr_breakdown` (jsonb), `debt_disbursement_mode`, `debt_disbursement_coa_code` |
+| 4 | `journal_entries` | `id` (PK), `user_id` (FK → `users.id`), `transaction_id`, `date`, `description`, `source_type`, `evidence_reference`, `evidence_confirmed_at`, `reconciliation_actual_balance` |
+| 5 | `journal_lines` | `id` (PK), `user_id` (FK → `users.id`), `journal_entry_id` (FK → `journal_entries.id` cascade), `line_number`, `coa_code`, `debit`, `credit` |
+| 6 | `recurring_transactions` | `id` (PK), `user_id`, `title`, `type`, `category`, `amount`, `account_id` (FK → `accounts.id`), `frequency`, `day_of_month`, `is_active`, `description`, `last_processed_date` |
+| 7 | `investments` | `id` (PK), `user_id`, `name`, `category`, `balance`, `date_added`, `initial_capital`, `quantity`, `unit_price`, `units`, `unit_name`, `purchase_unit_price`, `current_unit_price`, `dividends_or_interest` |
+| 8 | `investment_price_history` | `id` (PK), `asset_id` (FK → `investments.id` cascade), `asset_name`, `date`, `unit_price`, `previous_unit_price`, `change_percentage`, `note` |
+| 9 | `budgets` | `id` (PK), `user_id`, `category`, `type` (`expense` \| `saving` \| `investment`), `limit_amount` |
+| 10 | `debts` | `id` (PK), `user_id`, `name`, `balance`, `interest_rate`, `min_payment`, `purpose`, `category`, `due_day`, `due_date`, `start_date`, kolom KPR (`kpr_scheme`, `kpr_preset_id`, `property_price`, `down_payment`, `tenor_months`, `fixed_rate`, `fixed_years`, `floating_rate`, `kpr_fees_summary`, `kpr_coa_snapshot`) |
+| 11 | `fixed_assets` | `id` (PK), `user_id`, `name`, `category`, `purchase_price`, `acquisition_date`, `annual_rate_pct`, `rate_effective_date`, `funding_mode`, `linked_account_id`, `linked_transaction_id`, `linked_debt_id`, `is_kpr_linked`, `kpr_paid_principal_lock`, `kpr_is_paid_off`, `manual_adjustments` (jsonb), `notes` |
+| 12 | `debt_payments` | `id` (PK), `debt_id` (FK → `debts.id` cascade), `date`, `amount_paid` |
+| 13 | `emergency_fund_configs` | `user_id` (PK & FK → `users.id`), `job_stability`, `dependents`, `monthly_expense` |
+| 14 | `emergency_fund_transactions` | `id` (PK), `user_id`, `date`, `type`, `amount`, `location`, `description` |
+| 15 | `savings_goals` | `id` (PK), `user_id`, `title`, `target_amount`, `current_amount`, `target_date`, `category`, `notes` |
+| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals` (semua `jsonb`), `updated_at` |
 
-> **Drizzle Kit (`src/db/drizzle.config.ts`)**: Mengarahkan `schema` ke `./src/db/schema.ts` dengan dialect `postgresql` untuk kebutuhan inspeksi/push skema CLI.
+> **Drizzle Kit (`src/db/drizzle.config.ts`)**: Mengarahkan `schema` ke `./src/db/schema.ts` dengan dialect `postgresql`.
 
 ---
 
-## 2. Router Database & Isolasi Multi-User (`src/server/api.ts`)
+## 2. Router Database & Kontrol Akses (`src/server/api.ts`)
 
 Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 
 ### 2.1 Utilitas Keamanan & Ketahanan
-- **Password Hashing**: Menggunakan `crypto.scryptSync` dengan salt acak 16-byte (`format: salt:hash`) dan verifikasi `crypto.timingSafeEqual` (serta kompatibilitas verifikasi hash SHA-256 lama bila ada).
+- **Password Hashing**: `crypto.scryptSync` dengan salt acak 16-byte (`format: scrypt$<salt>$<hash>`) dan verifikasi `crypto.timingSafeEqual`, termasuk migrasi otomatis ke format `scrypt$` saat akun legacy berhasil login.
+- **Redaksi Error & Log (`src/utils/dbLogger.ts`)**: `formatSafeServerError` dan `sanitizeSensitiveText` menyamarkan token, API key, URL database, dan pesan error SQL mentah sebelum dicatat atau dikembalikan ke klien.
 - **Retry Koneksi (`withDbRetry`)**: Menjalankan operasi query/transaksi hingga 3 percobaan ulang dengan jeda backoff apabila Neon PostgreSQL mengalami *timeout* atau *cold start*.
-- **Isolasi ID per User (`ensureUserScopedId` & `deduplicateById`)**: Memastikan setiap baris milik user tertentu memiliki ID unik yang diawali `${userId}_` agar dua pengguna dengan ID lokal bawaan yang sama (mis. `acc-1`) tidak saling menimpa di tabel bersama.
-- **Seed Akun Demo Default**: Pada inisialisasi database, akun demo **`user-ariesd`** (`username: 'ariesD'`, `email: 'ariesd@nusantara.app'`) dipastikan tersedia.
+- **Isolasi ID per User (`ensureUserScopedId` & `deduplicateById`)**: Memastikan baris memiliki prefix ID per pengguna agar tidak bentrok antar pengguna. *(Catatan audit S1/S2: lihat [SECURITY.md](./SECURITY.md) untuk rencana migrasi ke autentikasi cookie `HttpOnly` dan penghapusan klausa `LIKE` lintas-tenant.)*
 
-### 2.2 Urutan Middleware & Otorisasi `X-User-Id`
-Pada `src/server/api.ts`, route diagnostik publik dan auth didefinisikan terlebih dahulu sebelum guard header `X-User-Id` (baris ~797):
+### 2.2 Daftar Endpoint `/api/db/*`
 
-**A. Endpoint Publik / Diagnostik & Autentikasi (`/api/db/*` tanpa wajib header `X-User-Id`)**:
-| Method & Path | Fungsi |
-| :--- | :--- |
-| `GET /api/db/health` | Memeriksa koneksi pool Neon PostgreSQL & mengembalikan status/latensi. |
-| `GET /api/db/logs` | Mengambil catatan interaksi database terbaru dari server (`dbLogger`, maks 20 entri, parameter `?limit=`). |
-| `GET /api/db/schema` | Menginspeksi struktur kolom tabel pada `information_schema.columns` (`?table=users`, dll.). |
-| `GET /api/db/inspect-users` | Menginspeksi ringkasan pengguna & tabel terkait untuk debugging admin. |
-| `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang & memperbaiki constraint tabel `users`. |
-| `POST /api/db/rebuild-schema` | Menjalankan ulang `ensureTablesExist()` & `fixFkConstraints()`. |
-| `POST /api/db/auth/login` | Autentikasi berdasarkan `username`/`email` + `password` via scrypt; mengembalikan profil `User`. |
-| `POST /api/db/auth/register` | Mendaftarkan pengguna baru dengan password ter-hash `scrypt` + validasi duplikasi username/email. |
-| `POST /api/db/auth/forgot-password` | Penanganan reset / verifikasi akun berdasarkan identifier (`username`/`email`). |
-| `POST /api/db/init-user` | Memastikan baris user ada pada tabel `users` (khususnya saat sinkronisasi user Google/Firebase/Lokal). |
-
-**B. Middleware Guard & Endpoint Terproteksi (`X-User-Id`)**:
-Middleware `apiRouter.use` memvalidasi keberadaan header `X-User-Id` (atau fallback field `userId` pada body bila relevan) untuk menolak permintaan anonim dengan HTTP `401`, lalu melayani:
+**A. Kesehatan & Autentikasi (tanpa `X-User-Id`):**
 
 | Method & Path | Fungsi |
 | :--- | :--- |
-| `GET /api/db/sync` | Mengambil seluruh 12 koleksi finansial milik `userId` (accounts, transactions, recurringTransactions, investments, priceHistory, budgets, debts, fixedAssets, debtPayments, emergencyConfig, emergencyTransactions, savingsGoals) dalam satu respons JSON. |
-| `POST /api/db/sync` | Menerima payload finansial penuh milik `userId`, membungkusnya dalam `db.transaction` dengan `withDbRetry`, membersihkan entri lama milik `userId` secara terurut (FK-safe), menerapkan `ensureUserScopedId` & `deduplicateById`, lalu menyisipkan ulang secara atomik. |
+| `GET /api/db/health` | Memeriksa koneksi pool Neon PostgreSQL, kesiapan tabel `users`, dan latensi (metadata host/kredensial teredaksi). |
+| `POST /api/db/auth/register` | Mendaftarkan pengguna baru (validasi password minimal 6 karakter di server, hash `scrypt$`, cek duplikasi username/email). |
+| `POST /api/db/auth/login` | Autentikasi `username`/`email` + `password` via `verifyPassword` (`timingSafeEqual`) + upgrade hash otomatis untuk akun lama. |
+| `POST /api/db/auth/forgot-password` | Memproses permintaan pemulihan kata sandi tanpa membocorkan token/resetLink pada respons JSON maupun log. |
+
+**B. Diagnostik, Inisialisasi & Sinkronisasi (memerlukan header `X-User-Id`):**
+
+| Method & Path | Fungsi & Proteksi |
+| :--- | :--- |
+| `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi (`?limit=`, maks 20). Memerlukan `X-User-Id`. |
+| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **16 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan `X-User-Id`. |
+| `GET /api/db/inspect-users` | Menginspeksi ringkasan **1 baris milik pengguna terautentikasi** (`WHERE id = $1`) dengan kolom password teredaksi. Memerlukan `X-User-Id`. |
+| `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan `X-User-Id`. |
+| `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan header `X-User-Id` disertakan. |
+| `POST /api/db/init-user` | Inisialisasi akun default internal bila belum tersedia. |
+| `GET /api/db/sync` | Mengambil seluruh entitas milik `userId` (termasuk `journalEntries`, `journalLines`, serta `user_master_configs`: `coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`, `investmentGoals`) dalam satu respons JSON. |
+| `POST /api/db/sync` | Menyimpan state finansial penuh milik `userId` dalam `db.transaction` dengan `withDbRetry`, membersihkan baris lama dalam urutan FK-safe, lalu menyisipkan ulang entitas dan buku besar jurnal secara atomik. |
 
 ---
 
-## 3. Endpoint Utama Server & 12 Endpoint Gemini AI (`server.ts`)
+## 3. Endpoint Utama Server & 21 Endpoint Gemini AI (`server.ts`)
 
-### 3.1 Endpoint Utilitas (`server.ts`)
+### 3.1 Utilitas & Hardening HTTP (`server.ts`)
+- Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, dan batas payload `express.json({ limit: "5mb" })`.
+
 | Method & Path | Fungsi |
 | :--- | :--- |
-| `GET /api/health` | Status kesehatan server Express + info environment. |
-| `GET /api/firebase-config` | Mengembalikan konfigurasi Firebase Web SDK dari environment server (`FIREBASE_*`). |
+| `GET /api/health` | Status kesehatan server Express (`{ status: "ok" }`). |
+| `GET /api/firebase-config` | Mengembalikan konfigurasi Firebase Web SDK dari environment server (`FIREBASE_*`) agar tidak tertanam statis di repositori. |
 
-### 3.2 Endpoint AI Berbasis `gemini-2.5-flash` (dengan Fallback Rules-Based)
-Seluruh endpoint di bawah menggunakan SDK `@google/genai` dengan model **`gemini-2.5-flash`** dan `responseMimeType: "application/json"`. Apabila `GEMINI_API_KEY` belum diisi atau terjadi kegagalan panggilan API eksternal, server otomatis mengeksekusi **fungsi fallback deterministik (*rules-based*)** sehingga UI tetap berfungsi penuh tanpa crash:
+### 3.2 10 Endpoint AI Berbasis `gemini-2.5-flash` (dengan Fallback Rules-Based)
+Jika `GEMINI_API_KEY` kosong atau panggilan API gagal, endpoint berikut mengembalikan objek fallback bertanda `isFallback: true`:
 
-| Endpoint (`POST`) | Input Ringkas | Output Utama |
-| :--- | :--- | :--- |
-| `/api/analyze` | Ringkasan pemasukan, pengeluaran, utang, dana darurat, investasi, anggaran | `AIAnalysisResult`: skor kesehatan, ringkasan, kekuatan, peringatan, rekomendasi langkah. |
-| `/api/detect-anomalies` | Daftar transaksi terbaru & rata-rata kategori | Daftar anomali transaksi (lonjakan nominal, pengeluaran tak biasa, duplikasi potensial). |
-| `/api/compare-monthly-expenses` | Data pengeluaran bulan berjalan vs bulan lalu per kategori | `AIMonthlyComparisonResult`: selisih bersih, kategori naik/turun paling signifikan, saran pengendalian. |
-| `/api/analyze-3month-trend` | Agregasi pengeluaran 3 bulan terakhir per kategori | Tren 3 bulan, proyeksi kategori rawan bocor, dan rekomendasi efisiensi. |
-| `/api/suggest-category` | Deskripsi & nominal transaksi baru + daftar kategori tersedia | Rekomendasi `category` dan `type` paling sesuai beserta alasan singkat. |
-| `/api/analyze-diversification` | Daftar aset investasi (`investments`) & `riskProfile` | `AIDiversificationResult`: evaluasi alokasi aset, risiko konsentrasi, dan target rebalancing. |
-| `/api/weekly-insights` | Transaksi 7 hari terakhir, anggaran, tagihan jatuh tempo | Sorotan mingguan & tips aksi cepat yang dapat ditindaklanjuti. |
-| `/api/parse-natural-transaction` | Teks natural Bahasa Indonesia (mis. *"Beli kopi 35rb pakai GoPay"*) + daftar akun & kategori | Ekstraksi terstruktur `{ type, amount, category, accountId, description, date }`. |
-| `/api/suggest-category-cleanup` | Daftar kategori & histori transaksi jarang dipakai/duplikat | Saran penggabungan atau pembersihan kategori tidak aktif. |
-| `/api/analyze-category-consolidation` | Daftar seluruh kategori & jumlah transaksi masing-masing | `AICategoryConsolidationResult`: kelompok kategori mirip yang aman dikonsolidasikan beserta mapping target. |
+| # | Endpoint (`POST`) | Fungsi Utama |
+| :-: | :--- | :--- |
+| 1 | `/api/analyze` | Analisis kesehatan keuangan menyeluruh (`AIAnalysisResult`), saran anggaran, utang, dana darurat, dan investasi. |
+| 2 | `/api/detect-anomalies` | Deteksi lonjakan pengeluaran (*spend spikes*) dan transaksi mencurigakan. |
+| 3 | `/api/compare-monthly-expenses` | Perbandingan pengeluaran bulan berjalan vs. bulan lalu per kategori (`AIMonthlyComparisonResult`). |
+| 4 | `/api/analyze-3month-trend` | Analisis tren pengeluaran 3 bulan terakhir dan rekomendasi efisiensi. |
+| 5 | `/api/suggest-category` | Saran kategori otomatis dari deskripsi & nominal transaksi baru. |
+| 6 | `/api/analyze-diversification` | Evaluasi diversifikasi portofolio investasi sesuai profil risiko (`AIDiversificationResult`). |
+| 7 | `/api/weekly-insights` | Ringkasan dan peluang penghematan pengeluaran 7 hari terakhir. |
+| 8 | `/api/parse-natural-transaction` | Ekstraksi transaksi terstruktur dari kalimat natural Bahasa Indonesia. |
+| 9 | `/api/suggest-category-cleanup` | Rekomendasi perbaikan kategori transaksi yang tidak rapi/yatim. |
+| 10 | `/api/analyze-category-consolidation` | Pemindaian & rekomendasi penggabungan kategori master terfragmentasi (`AICategoryConsolidationResult`). |
 
-### 3.3 Endpoint AI Berbasis `gemini-4-hydrogen` (`ThinkingLevel.LOW` + `responseSchema` Ketat)
-Tiga endpoint analitik tingkat lanjut menggunakan model **`gemini-4-hydrogen`** dengan konfigurasi `thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }` dan skema JSON terstruktur (`responseSchema`). Jika `GEMINI_API_KEY` tidak tersedia, server mengembalikan HTTP **`503`**; jika AI mengembalikan respons kosong, mengembalikan HTTP **`502`**:
+### 3.3 11 Endpoint AI Berbasis `gemini-4-hydrogen` (`ThinkingLevel.LOW` + `responseSchema` Ketat)
+Endpoint analitik terstruktur menggunakan `gemini-4-hydrogen` dengan validasi skema respons ketat (mengembalikan HTTP `503` jika `GEMINI_API_KEY` tidak tersedia atau `502` jika respons AI kosong, kecuali endpoint yang memiliki fallback):
 
-| Endpoint (`POST`) | Input Utama | Output Terstruktur (`responseSchema`) |
-| :--- | :--- | :--- |
-| `/api/income-statement-summary` | Periode laporan, pendapatan, beban, rasio tabungan, rincian kategori Laba-Rugi | Ringkasan eksekutif naratif Laba-Rugi, evaluasi efisiensi beban, & rekomendasi taktis. |
-| `/api/savings-projection` | Total target tabungan, akumulasi tabungan saat ini, rata-rata laju menabung 3 bulan terakhir, daftar `savingsGoals` & proyeksi matematis dasar | Tanggal estimasi pencapaian total target (`projectedCompletionDate`), status laju (`on_track` / `needs_boost` / `stagnant`), sorotan target terdekat (*nearest goal spotlight*), selisih bulanan yang disarankan, dan pesan strategi personal. |
-| `/api/estimate-asset-yield` | `assetName`, `ticker?`, `shouldExtractTicker?`, `category`, `currentBalance`, referensi `localYieldPct` & `localGrowthPct` | Menggunakan `googleSearch` grounding untuk mengekstrak/menstandarkan simbol pasar (`extractedTicker`), mengembalikan `estimatedDividendYieldPct`, `estimatedPriceGrowthPct`, `suggestedPayoutFrequency`, `rationale`, dan daftar sitasi web `sources`. |
+| # | Endpoint (`POST`) | Fungsi Utama |
+| :-: | :--- | :--- |
+| 11 | `/api/income-statement-summary` | Ringkasan eksekutif naratif Laba-Rugi & efisiensi beban bulanan. |
+| 12 | `/api/savings-projection` | Proyeksi pencapaian target tabungan (`on_track` / `needs_boost` / `stagnant`) & *nearest goal spotlight*. |
+| 13 | `/api/estimate-asset-yield` | Estimasi yield dividen/pertumbuhan aset + ekstraksi ticker menggunakan `googleSearch` grounding. |
+| 14 | `/api/smart-cleanup-suggest-categories` | Saran pengelompokan ulang transaksi pemicu anomali untuk *Smart Cleanup*. |
+| 15 | `/api/anomaly-auto-insights` | Wawasan otomatis mendalam terhadap pola lonjakan pengeluaran per kategori. |
+| 16 | `/api/anomaly-history-chat` | Tanya-jawab kontekstual riwayat anomali pengeluaran berbasis data transaksi. |
+| 17 | `/api/ai-budget-projection` | Proyeksi kebutuhan anggaran dan potensi penghematan berbasis histori transaksi. |
+| 18 | `/api/ai-financial-insights` | Wawasan finansial lintas metrik untuk dasbor (`AiFinancialInsightsCard`). |
+| 19 | `/api/ai-goal-tracker` | Evaluasi dan rekomendasi percepatan pencapaian target tabungan (`AiFinancialGoalTrackerCard`). |
+| 20 | `/api/ai-debt-strategy` | Rekomendasi strategi pelunasan utang (Avalanche vs. Snowball) & simulasi beban bunga. |
+| 21 | `/api/ai-cashflow-debt-allocation` | Alokasi optimal arus kas bulanan untuk dana darurat vs. percepatan pelunasan utang berbunga tertinggi. |
 
 ---
 
-## 4. Alur Kerja Sinkronisasi Data: Neon PostgreSQL & Google Sheets (Panduan Pengembang)
+## 4. Alur Kerja Sinkronisasi Data: Neon PostgreSQL & Google Sheets
 
-Nusantara Wealth mendukung **3 lapis persistensi** yang bekerja paralel tanpa memblokir antarmuka pengguna: (1) **Local Encrypted Storage (`secureStorage`)**, (2) **Neon PostgreSQL (`/api/db/sync`)**, dan (3) **Google Sheets Backup (`src/googleSheets.ts`)**.
-
-### 4.1 Diagram Alir Sinkronisasi End-to-End
+Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)** dengan dukungan sinkronisasi **Google Sheets** opsional. Data keuangan **tidak lagi disimpan di `localStorage` browser** (`secureStorage` hanya menyimpan metadata sesi login `fin_current_user`, status onboarding, dan log diagnostik ringan).
 
 ```text
-  [Mutasi State React di App.tsx] (transactions, accounts, budgets, debts, dll.)
+  [Login Pengguna]
          │
-         ├──► [1] Local Batch Persistence (debounce 150ms + beforeunload flush)
-         │          └── Cek dirty reference per slice -> JSON.stringify -> XOR NW_ENC_V1 -> localStorage
+         ▼
+  GET /api/db/sync (Header: X-User-Id) ──► Hidrasi Penuh State + Master Configs + Journal Ledger
+         │                                  (isPgHydrated = true; tanpa fallback cache localStorage)
+         ▼
+  [Mutasi State React di App.tsx]
+         ├──► [1] Neon PostgreSQL Sync (debounce 450ms + payload signature deduplication)
+         │          └── syncToPostgres() (retry eksponensial 3x) -> POST /api/db/sync
+         │                └── withDbRetry(3x) -> db.transaction() -> 16 tabel PostgreSQL
          │
-         ├──► [2] Neon PostgreSQL Sync (debounce 450ms + signature dedup)
-         │          └── signature = `${activeUserId}:${JSON.stringify(payload)}`
-         │                └── Berubah? -> syncToPostgres(payload, activeUserId) (`src/apiClient.ts`)
-         │                      └── POST /api/db/sync (Header: X-User-Id) (`src/server/api.ts`)
-         │                            └── withDbRetry(3x) -> db.transaction()
-         │                                  ├── Hapus baris lama milik userId (urutan FK-safe)
-         │                                  ├── ensureUserScopedId(`${userId}_${id}`)
-         │                                  ├── deduplicateById()
-         │                                  └── Bulk INSERT ke 13 tabel PostgreSQL
-         │
-         └──► [3] Google Sheets Cloud Sync (debounce 650ms + signature dedup)
-                    └── Hanya aktif jika `cloudSync === true` & `!loadingCloudData`
-                          └── signature = `${username}:${JSON.stringify(sheetsPayload)}`
-                                └── Berubah? -> uploadFinancesToSheets() (`src/googleSheets.ts`)
-                                      ├── Cek token akses Firebase GoogleAuthProvider
-                                      ├── Cari/buat spreadsheet "Nusantara Wealth Data" (Drive API)
-                                      └── Clear Sheet1!A:A -> Bagi JSON per 40.000 char -> PUT values
+         └──► [2] Google Sheets Cloud Sync (opsional, debounce 650ms + signature dedup)
+                    └── Hanya aktif pasca-hidrasi PostgreSQL jika cloudSync === true
+                          ├── Konflik? -> detectDataConflict() -> SyncConflictModal / mergeSyncData()
+                          └── Clear Sheet1!A:A -> chunk 40.000 karakter/baris -> PUT values
 ```
 
-### 4.2 Siklus Login, Penarikan Awal (*Hydration*), & Resolusi Konflik (`SyncConflictModal`)
-
-1. **Saat Login ke Neon PostgreSQL (`App.tsx` -> `loadPgData`)**:
-   - `App.tsx` menandai `loadingPg = true` agar efek auto-upload tertunda selama proses *hydration* awal.
-   - Memanggil `syncFromPostgres(activeUserId)` (`GET /api/db/sync` dengan header `X-User-Id`).
-   - Secara paralel membaca snapshot backup lokal `nusantara_wealth_backup_${activeUserId}` dari `secureStorage`.
-   - Memanggil `detectDataConflict(localDataPkg, pgData)` (`src/utils/syncConflictDetector.ts`):
-     - **Jika konflik terdeteksi** (kedua sumber non-kosong namun jumlah item atau total saldo/utang berbeda): `SyncConflictModal` terbuka dan pengguna memilih **Gunakan Data Lokal**, **Gunakan Data Cloud**, atau **Gabungkan Cerdas (`mergeSyncData`)** yang menggabungkan himpunan ID unik secara aman.
-     - **Jika tidak ada konflik**: `applySyncPackage(pgData)` langsung menghidrasi state aplikasi.
-   - Setelah `finally { setLoadingPg(false) }`, perubahan state berikutnya otomatis dijadwalkan untuk sinkronisasi inkremental kembali ke Postgres.
-2. **Saat Login dengan Google Sheets (`App.tsx` -> `loadCloudData`)**:
-   - `App.tsx` menandai `loadingCloudData = true`, memanggil `downloadFinancesFromSheets()` (`GET` `Sheet1!A:A`, menggabungkan potongan 40.000 karakter kembali menjadi `UserFinancialData`), mengisi state lokal, lalu melepaskan `loadingCloudData = false`.
-
-### 4.3 Mekanisme Detail Google Sheets (`src/googleSheets.ts`)
-
-- **Autentikasi**: Memanfaatkan konfigurasi dari `GET /api/firebase-config` + Firebase `GoogleAuthProvider` (`signInWithPopup`) dengan dua scope minimal:
-  - `https://www.googleapis.com/auth/spreadsheets`
-  - `https://www.googleapis.com/auth/drive.file`
-- **Batasan Sel Google Sheets (50.000 karakter/sel)**:
-  - Karena seluruh JSON finansial dapat melampaui 50.000 karakter pada dataset besar, `uploadFinancesToSheets()` memecah string JSON menjadi *chunks* berukuran maksimal **`40.000` karakter** dan menuliskannya baris demi baris ke kolom `Sheet1!A:A`.
-  - Saat membaca kembali, `downloadFinancesFromSheets()` menggabungkan seluruh baris kolom A (`rows.map(r => r[0] || '').join('')`) sebelum melakukan `JSON.parse`.
-- **Optimasi Batching**: Pemanggilan di `App.tsx` kini didebounce **`650ms`** dan dicegah mengirim ulang payload identik melalui `lastSheetsSyncSignatureRef` (reset otomatis pada blok `.catch()` bila jaringan gagal atau token kedaluwarsa).
-
-### 4.4 Checklist Pemeliharaan Bagi Tim Pengembang
-
-- **Menambah Entitas/Koleksi Baru ke Sinkronisasi**:
-  1. Tambahkan tabel/kolom di `src/db/schema.ts` + DDL migrasi aman di `ensureTablesExist()` (`src/db/index.ts`).
-  2. Perbarui `GET /api/db/sync` dan `POST /api/db/sync` di `src/server/api.ts` (wajib memakai `ensureUserScopedId` & `deduplicateById` di dalam transaksi `withDbRetry`).
-  3. Tambahkan field baru ke payload `syncToPostgres`, `lastPersistedSlicesRef` (di `App.tsx`), `UserFinancialData` (`src/googleSheets.ts` bila perlu dicadangkan ke Sheets), dan `SyncDataPackage` (`src/utils/syncConflictDetector.ts`).
-- **Menjaga Performa Saat Menambah Efek Sinkronisasi**:
-  - Jangan pernah memanggil `secureStorage.setItem` secara sinkron di banyak `useEffect` terpisah untuk setiap slice state; daftarkan slice baru ke batch writer `150ms` di `App.tsx`.
-  - Jangan menghapus *signature guard* (`lastPgSyncSignatureRef` / `lastSheetsSyncSignatureRef`) karena mencegah siklus upload ganda setelah *hydration* atau saat state di-set ulang dengan nilai yang sama.
+### Checklist Pemeliharaan Saat Menambah Entitas Baru
+1. Tambahkan tabel/kolom pada `src/db/schema.ts`, DDL migrasi aman di `ensureTablesExist()` (`src/server/api.ts`), dan daftarkan nama tabel di `ALLOWED_SCHEMA_TABLES`.
+2. Perbarui `GET /api/db/sync` (termasuk `NUMERIC_KEYS` bila ada kolom desimal) dan `POST /api/db/sync` di `src/server/api.ts`.
+3. Perbarui payload di `src/App.tsx`, `UserFinancialData` (`src/types.ts` / `src/googleSheets.ts`), serta `SyncDataPackage` (`src/utils/syncConflictDetector.ts`).
+4. Pertahankan *signature guard* (`lastPgSyncSignatureRef` / `lastSheetsSyncSignatureRef`) agar tidak terjadi loop sinkronisasi pasca-hidrasi.

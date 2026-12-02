@@ -26,13 +26,14 @@
   - **Mode Fokus Privasi**: Menyembunyikan nominal saldo sensitif di layar saat mengakses aplikasi di tempat umum.
   - **Kalkulator Pajak**: Estimasi pajak penghasilan berdasarkan riwayat pemasukan yang tercatat.
 - **Asisten Cerdas AI (Google Gemini)**:
-  - Analisis kesehatan arus kas dan rekomendasi anggaran otomatis berdasarkan pola transaksi nyata.
-  - Deteksi anomali pengeluaran (*spend spikes*) dan transaksi mencurigakan.
-  - Perbandingan pengeluaran antar bulan dan analisis tren 3 bulan terakhir.
+  - Analisis kesehatan arus kas, wawasan finansial otomatis, proyeksi anggaran berbasis AI, dan rekomendasi anggaran otomatis.
+  - Deteksi anomali pengeluaran (*spend spikes*), **Perbandingan Dua Kategori (Area Chart)** antara kategori utama dengan kategori anomali secara berdampingan, *Smart Cleanup*, serta chat riwayat anomali.
+  - Perbandingan pengeluaran antar bulan, analisis tren 3 bulan terakhir, strategi pelunasan utang & alokasi arus kas AI, serta *AI Goal Tracker*.
   - Wawasan mingguan (*Weekly Insights*), simulator tabungan *What-If*, penjadwal prioritas utang AI, serta kalkulator **Zakat Mal & Zakat Profesi**.
 - **Laporan & Akuntansi**:
-  - Laporan keuangan terstruktur (*Hierarchical Pivot Report*), diagram aliran dana (**Sankey Flow Chart**), dan **Rasio Kesehatan Keuangan** (DTI, Rasio Tabungan, Rasio Likuiditas, Solvabilitas).
-  - Proyeksi likuiditas jangka pendek–menengah, **Rekonsiliasi Ledger AI**, dan ekspor/cetak laporan PDF.
+  - Buku besar **Double-Entry (`journal_entries` & `journal_lines`)**, **Neraca Keuangan** berbasis saldo akun COA dengan indikator keseimbangan `Total Debit = Total Kredit`, serta tabel **Neraca Saldo COA (Trial Balance)**.
+  - Laporan keuangan terstruktur (*Hierarchical Pivot Report*), Laba-Rugi bulanan, diagram aliran dana (**Sankey Flow Chart**), dan **Rasio Kesehatan Keuangan** (DTI, Rasio Tabungan, Rasio Likuiditas, Solvabilitas).
+  - Proyeksi likuiditas jangka pendek–menengah, **Rekonsiliasi Ledger AI**, **Adjusting Entries berbuktikan** (rekonsiliasi tanpa mutasi saldo kas diam-diam), dan ekspor/cetak laporan CSV & PDF.
 
 ### 2. Operasional Harian
 - **Jurnal Transaksi**:
@@ -56,12 +57,12 @@
 - **Utang & Pelunasan (`DebtTab`)**:
   - **Kapasitas Pembayaran Utang (*Debt Service Ratio*)**: Menghitung otomatis rasio cicilan utang bulanan terhadap total pendapatan bulanan (dari transaksi atau **Simulasi Pendapatan Manual**), dilengkapi meteran risiko visual (`0%–50%+`), indikator tingkat risiko (*Risiko Rendah* ≤ 20%, *Terkendali* ≤ 30%, *Risiko Tinggi* > 30%, *Kritis* > 40%), peringatan otomatis saat melewati batas sehat **30%**, serta simulasi dampak apabila KPR baru ditambahkan.
   - **Kalkulator & Visualisasi Data KPR**: Mendukung skema **Berjenjang (Fixed → Floating)**, **Anuitas Efektif**, dan **Bunga Flat**. Menyajikan grafik **Recharts** bertumpuk untuk membandingkan **Porsi Pokok vs Porsi Bunga** (tampilan **Tahunan sepanjang tenor** maupun **Rincian 12 Bulan Pertama**), **Tren Sisa Pokok**, grafik donat komposisi bulan pertama, tabel amortisasi tahunan, serta tombol **Tambah ke Daftar Utang** yang langsung menyimpan hasil perhitungan ke daftar utang aktif.
-  - **Tambah Utang & Hubungkan ke Akun Bank**: Opsi menghubungkan utang baru dengan akun kas/bank (otomatis membuat transaksi pengeluaran atau dana masuk saat disimpan).
+  - **Tambah Utang & 2 Skenario Pencairan Pinjaman**: Memilih secara eksplisit antara **(1) Diterima ke Kas/Bank** (`Dr. Kas/Bank / Cr. Utang`, saldo kas bertambah) atau **(2) Diteruskan Langsung untuk Aset/Biaya** (`Dr. COA Aset/Beban / Cr. Utang`, saldo kas tidak berubah), plus preset penyedia pinjaman (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA Bank).
   - **Bayar Cicilan dengan Proteksi Saldo**: Mencegah pembayaran cicilan melebihi saldo rekening sumber maupun sisa pokok utang, lengkap dengan notifikasi toast jika dana tidak mencukupi.
   - **Strategi Snowball & Avalanche** + **What-If Payoff Simulator**: Menghitung urutan pelunasan optimal serta simulasi percepatan bebas utang dengan cicilan ekstra atau *lump-sum* (bonus/THR).
 
 ### 5. Master Data & Konfigurasi Keuangan
-- **Master Akun & Rekening**: Mengelola akun Kas Tunai, Rekening Bank, E-Wallet, Kartu Kredit, dan PayLater (termasuk limit kredit, limit terpakai, tanggal jatuh tempo, dan APR).
+- **Master Akun & Rekening**: Mengelola akun Kas Tunai, Rekening Bank, E-Wallet, Kartu Kredit, dan PayLater lengkap dengan **Identitas Pembukuan Akun Kredit** (`openingDate`, `openingBalanceEntryId`, pemisahan `startingBalance` plafon, `initialDebt` hutang awal, `usedLimit` tagihan berjalan, dan status keselarasan terhadap `ledgerLiability` COA).
 - **Master Kategori & COA (*Chart of Accounts*)**: Struktur kategori hierarkis yang terhubung dengan kode akun akuntansi (COA), visualisasi **Pohon Interaktif D3.js**, pembersihan kategori berbantuan AI, serta **Audit Integritas Akuntansi** (*Dual-Entry Ledger*).
 
 ---
@@ -90,12 +91,16 @@ flowchart LR
     State <-->|Opsional 650ms<br/>SyncConflictModal| Sheets[(Google Sheets API)]
 ```
 
-### 3. Panduan Teknis Mendalam (`/docs`)
+### 3. Panduan Teknis, Audit & Roadmap (`/docs`)
 Tim pengembang dan auditor dapat menelusuri dokumentasi teknis lengkap pada direktori `./docs`:
+- **[Audit Menyeluruh & Roadmap Pengembangan](./docs/AUDIT_AND_ROADMAP.md)** — Hasil audit keamanan, proses akuntansi, performa web app, analitik, dan kesiapan monetisasi SaaS lengkap dengan prioritas remediasi.
+- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** — Daftar kontrol keamanan aktif, prosedur rotasi API key/secrets, dan backlog hardening wajib sebelum produksi publik.
+- **[Rencana Pengukuran & Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — *Measurement Readiness Index*, skema event `object_action`, definisi konversi, dan aturan privasi data finansial (UU PDP).
 - **[Protokol Validasi Integritas Ledger & Panduan Modal](./docs/LedgerIntegrity.md)** — Diagram alur Mermaid siklus validasi integritas, matriks perbaikan anomali COA/transaksi, serta panduan langkah demi langkah `AccountingIntegrityModal`.
 - **[Siklus Hidup AccountingEngine & Integritas Ledger](./docs/ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** — Penjabaran lengkap 6 fase siklus hidup `AccountingEngine`, rumus klasifikasi KPR/kredit, dan algoritma audit GL.
 - **[Protokol Sinkronisasi Data (PostgreSQL & Sheets)](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Arsitektur hidrasi, skema transaksi atomik `/api/db/sync`, resolusi konflik, dan chunking Google Sheets API v4.
-- **[Indeks Dokumentasi Teknis Lengkap](./docs/README.md)** — Peta seluruh dokumen arsitektur, API/database Drizzle, modul inti, dan katalog 53 komponen UI.
+- **[Spesifikasi API & Database 16 Tabel](./docs/API_AND_DATABASE.md)** — Rincian 16 tabel Drizzle ORM PostgreSQL, endpoint `/api/db/*`, dan seluruh 21 endpoint Gemini AI.
+- **[Indeks Dokumentasi Teknis Lengkap](./docs/README.md)** — Peta seluruh dokumen arsitektur, modul inti, dan katalog 78 berkas komponen UI.
 
 ---
 
@@ -126,9 +131,9 @@ Menu samping (*sidebar*) pada layar desktop terkunci setinggi viewport penuh den
 
 - **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data finansial dan konfigurasi master (`Master COA`, kategori, KPR, `coaCode` rekening, dan log master) diambil dan disimpan langsung pada PostgreSQL (`/api/db/sync`) melalui query berparameter Drizzle ORM yang terisolasi per `userId`. Browser tidak lagi menyimpan salinan data keuangan di `LocalStorage`, sehingga membuka akun dari komputer yang berbeda selalu menampilkan data yang 100% identik.
 - **Sinkronisasi Google Sheets & Penanganan Konflik**: Bila integrasi Google Sheets diaktifkan, perbedaan antara dataset PostgreSQL dan Google Sheets dideteksi otomatis dan diselesaikan lewat **Sync Conflict Modal**.
-- **Penyimpanan Sesi Terenkripsi & Proteksi Log Produksi**: Sesi login pengguna (`fin_current_user`) dilindungi lapisan sandi (`secureStorage`), sedangkan utilitas logger global menonaktifkan `console.log`/`info`/`debug`/`warn` di lingkungan produksi untuk mencegah kebocoran data finansial pada konsol browser.
-- **Backup & Restore**: Fitur cadangkan (*export*) dan pulihkan (*import*) seluruh data aplikasi ke dalam berkas JSON terenkripsi AES-GCM-256 melalui tombol **Backup** di header global.
-- **Progressive Web App (PWA)**: Mendukung instalasi aplikasi ke perangkat serta pengingat transaksi berulang via Service Worker (`/sw.js`).
+- **Penyimpanan Sesi & Proteksi Log Produksi**: Metadata sesi login (`fin_current_user`) disimpan menggunakan *obfuscation* ringan (`secureStorage` — bukan enkripsi kriptografis), sementara password di server di-hash dengan `crypto.scryptSync` + `timingSafeEqual`, log/error sensitif disamarkan secara terpusat (`dbLogger` & `logger`), dan konfigurasi Firebase dimuat dinamis lewat `/api/firebase-config` (tidak di-commit ke Git). Rincian lengkap dan rencana migrasi ke sesi cookie `HttpOnly` tersedia di [docs/SECURITY.md](./docs/SECURITY.md).
+- **Backup & Restore**: Fitur cadangkan (*export*) dan pulihkan (*import*) seluruh data aplikasi ke dalam berkas JSON terenkripsi **PBKDF2 + AES-GCM-256** melalui tombol **Backup** di header global.
+- **Progressive Web App (PWA)**: Mendukung instalasi aplikasi ke perangkat serta pengingat transaksi berulang via Service Worker (`/sw.js`). *(Catatan: data keuangan memerlukan koneksi ke PostgreSQL untuk sinkronisasi; belum tersedia antrean outbox offline.)*
 
 ---
 
@@ -181,9 +186,11 @@ FIREBASE_APP_ID=""
   ```
   Server otomatis melakukan migrasi/pengecekan skema tabel PostgreSQL saat startup (`ensureTablesExist`) dan menyajikan aplikasi di `http://localhost:3000`.
 
-- **Pemeriksaan Tipe TypeScript**:
+- **Pemeriksaan Tipe TypeScript & Unit Test**:
   ```bash
   npm run lint
+  npm test
+  npx tsx --test src/utils/accountingLedger.test.ts src/utils/securityFilters.test.ts
   ```
 
 - **Build & Menjalankan Mode Produksi**:
@@ -235,17 +242,11 @@ FIREBASE_APP_ID=""
 | Method | Endpoint | Fungsi |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Pemeriksaan status server |
+| `GET` | `/api/firebase-config` | Konfigurasi Firebase Web SDK dari environment server |
 | `GET` | `/api/db/health` | Pemeriksaan koneksi database PostgreSQL |
-| `POST` | `/api/db/auth/register` | Registrasi akun pengguna baru |
+| `POST` | `/api/db/auth/register` | Registrasi akun pengguna baru (hash `scrypt`) |
 | `POST` | `/api/db/auth/login` | Autentikasi pengguna |
 | `POST` | `/api/db/auth/forgot-password` | Pemulihan kata sandi pengguna |
-| `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan data keuangan ke PostgreSQL |
-| `POST` | `/api/analyze` | Analisis keuangan menyeluruh oleh Gemini AI |
-| `POST` | `/api/detect-anomalies` | Deteksi anomali & lonjakan pengeluaran oleh AI |
-| `POST` | `/api/compare-monthly-expenses` | Perbandingan pengeluaran antar bulan oleh AI |
-| `POST` | `/api/analyze-3month-trend` | Analisis tren pengeluaran 3 bulan terakhir oleh AI |
-| `POST` | `/api/weekly-insights` | Wawasan pengeluaran mingguan oleh AI |
-| `POST` | `/api/suggest-category` | Saran kategori transaksi otomatis oleh AI |
-| `POST` | `/api/parse-natural-transaction` | Parsing kalimat transaksi natural language oleh AI |
-| `POST` | `/api/analyze-diversification` | Evaluasi diversifikasi portofolio investasi oleh AI |
-| `POST` | `/api/suggest-category-cleanup` | Rekomendasi perapihan kategori master COA oleh AI |
+| `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan 16 tabel data keuangan & jurnal ke PostgreSQL |
+| `POST` | `/api/analyze`, `/api/detect-anomalies`, `/api/compare-monthly-expenses`, `/api/analyze-3month-trend`, `/api/weekly-insights`, `/api/suggest-category`, `/api/parse-natural-transaction`, `/api/analyze-diversification`, `/api/suggest-category-cleanup`, `/api/analyze-category-consolidation` | 10 endpoint analitik AI berbasis `gemini-2.5-flash` (dengan fallback rules-based) |
+| `POST` | `/api/income-statement-summary`, `/api/savings-projection`, `/api/estimate-asset-yield`, `/api/smart-cleanup-suggest-categories`, `/api/anomaly-auto-insights`, `/api/anomaly-history-chat`, `/api/ai-budget-projection`, `/api/ai-financial-insights`, `/api/ai-goal-tracker`, `/api/ai-debt-strategy`, `/api/ai-cashflow-debt-allocation` | 11 endpoint analitik terstruktur berbasis `gemini-4-hydrogen` (rincian lengkap di [docs/API_AND_DATABASE.md](./docs/API_AND_DATABASE.md)) |

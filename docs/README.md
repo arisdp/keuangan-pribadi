@@ -8,14 +8,17 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 
 | Berkas | Cakupan Utama |
 | :--- | :--- |
+| **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)** | **Laporan Audit Menyeluruh & Roadmap Prioritas (Desember 2026)**: Audit keamanan & multi-tenant, kualitas data AI, proses akuntansi, performa web app, kesiapan analitik, hipotesis monetisasi SaaS, dan roadmap remediasi bertahap. |
+| **[SECURITY.md](./SECURITY.md)** | **Panduan Keamanan & Hardening**: Kontrol aktif (`scrypt`, redaksi log, HTTP security headers, isolasi Firebase config, proteksi endpoint destruktif), prosedur rotasi secret, serta backlog hardening wajib sebelum produksi publik. |
+| **[ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md)** | **Rencana Pengukuran & Pelacakan Analitik**: Skor *Measurement Readiness & Signal Quality Index* (`10/100 — Broken`), taksonomi event `object_action`, definisi konversi, atribusi UTM, dan aturan privasi data finansial (UU PDP). |
 | **[LedgerIntegrity.md](./LedgerIntegrity.md)** | **Panduan Validasi & Audit Ledger (Bahasa Indonesia)**: Diagram alur **Mermaid** siklus validasi integritas (*flowchart* & *sequence diagram*), **matriks perbaikan masalah** untuk anomali COA dan transaksi buku besar, serta **panduan langkah demi langkah** pengoperasian 4 tab `AccountingIntegrityModal`. |
 | **[ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md](./ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Siklus hidup lengkap 6-fase `AccountingEngine` (normalisasi tanggal cache `4096`, 11 sifat akuntansi, pemisahan KPR, anti-double-counting, penyusutan akhir tahun `5960/1690`), serta **Protokol Penuh Validasi Integritas *Ledger*** lengkap dengan diagram alur kode dan matriks perbaikan anomali (`auditLedgerIntegrity`, `calculateAccountGLBalance`, `previewSafeAnomalyCleanupImpact`). |
 | **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Mekanisme sinkronisasi data dua arah antara **Neon PostgreSQL (`450ms`, Single Source of Truth)** dan **Google Sheets (`650ms`)**, mencakup hidrasi login otoritatif dari PostgreSQL tanpa cache keuangan `localStorage`, persistensi penuh konfigurasi master (`user_master_configs`), `SyncConflictModal` & `mergeSyncData`, transaksi atomik server (`withDbRetry` + urutan DELETE aman FK), isolasi `${userId}_`, serta chunking `40.000` karakter Google Sheets API v4. |
 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | Arsitektur full-stack (React 19 + Vite + Express + Neon PostgreSQL), alur state di `src/App.tsx`, navigasi `NAV_GROUPS`, hidrasi otoritatif dari PostgreSQL (`isPgHydrated`), cadangan terenkripsi AES-GCM-256, sinkronisasi Google Sheets & deteksi konflik, Google Sheets/Firebase Auth, dan PWA Service Worker (`public/sw.js`). |
-| **[ACCOUNTING_ENGINE.md](./ACCOUNTING_ENGINE.md)** | Aturan akuntansi pribadi, standar tanggal lokal bebas UTC & cache `normalizeLedgerDateYYYYMMDD`, Chart of Accounts (`1xxx–5xxx`), 11 klasifikasi transaksi, Laba-Rugi Operasional, Arus Kas 3 pilar, Neraca & properti KPR anti-double-counting, proyeksi Net Worth 6+3 bulan, CFP 4 rasio kesehatan, skema KPR & penyusutan aset tetap otomatis, Pajak UU HPP 2026 & Zakat, strategi utang Avalanche/Snowball rollover, serta ringkasan alur kerja `AccountingEngine`. |
-| **[API_AND_DATABASE.md](./API_AND_DATABASE.md)** | Spesifikasi backend (`server.ts`, `src/server/api.ts`), skema Drizzle ORM 14 tabel Neon PostgreSQL (`src/db/schema.ts`, termasuk `user_master_configs`), migrasi & perbaikan FK (`src/db/index.ts`), mekanisme isolasi user `X-User-Id` & prefix `${userId}_`, endpoint REST `/api/db/*`, 13 endpoint AI (`gemini-2.5-flash` & `gemini-4-hydrogen`), serta ringkasan kontrak sinkronisasi database. |
-| **[CORE_MODULES_AND_TYPES.md](./CORE_MODULES_AND_TYPES.md)** | Referensi super detail seluruh tipe data & interface (`src/types.ts`), seluruh fungsi di `src/utils/accountingEngine.ts`, pre-indexing `Map` periode `src/utils/cashFlowSankey.ts`, sistem COA & integritas master (`src/coaUtils.ts`), hirarki kategori (`src/categoryHierarchy.ts`), preset & mapping KPR (`src/utils/kprPresets.ts`), klien HTTP PostgreSQL (`src/apiClient.ts`), utilitas ekspor CSV/PDF, enkripsi, formatter, logger, toast, dan data awal (`src/initialData.ts`). |
-| **[COMPONENTS_AND_EXTENSION_GUIDE.md](./COMPONENTS_AND_EXTENSION_GUIDE.md)** | Katalog lengkap seluruh **53 komponen React** di `src/components/` lengkap dengan seluruh *exports*, tanda tangan `Props`, dan perilaku akuntansi/performa internal (termasuk `SankeyCashFlowSummary`, `TransactionDrillDownTable`, `LaporanLabaRugi`, `HierarchicalPivotReport`), ditambah panduan pengembangan lanjutan & pola optimasi dataset besar. |
+| **[ACCOUNTING_ENGINE.md](./ACCOUNTING_ENGINE.md)** | Aturan akuntansi pribadi, standar tanggal lokal bebas UTC & cache `normalizeLedgerDateYYYYMMDD`, Chart of Accounts (`1xxx–5xxx`), 11 klasifikasi transaksi, jurnal double-entry (`accountingLedger.ts`), Laba-Rugi Operasional, Arus Kas 3 pilar, Neraca & Trial Balance COA, proyeksi Net Worth 6+3 bulan, CFP 4 rasio kesehatan, skema KPR & penyusutan aset tetap otomatis, Pajak UU HPP 2026 & Zakat, strategi utang Avalanche/Snowball rollover, serta ringkasan alur kerja `AccountingEngine`. |
+| **[API_AND_DATABASE.md](./API_AND_DATABASE.md)** | Spesifikasi backend (`server.ts`, `src/server/api.ts`), skema Drizzle ORM **16 tabel** Neon PostgreSQL (`src/db/schema.ts`, termasuk `journal_entries`, `journal_lines`, dan `user_master_configs`), migrasi & perbaikan FK (`src/db/index.ts`), kontrol akses `/api/db/*`, dan seluruh **21 endpoint AI** (`10 × gemini-2.5-flash` & `11 × gemini-4-hydrogen`). |
+| **[CORE_MODULES_AND_TYPES.md](./CORE_MODULES_AND_TYPES.md)** | Referensi detail tipe data & interface (`src/types.ts`), fungsi inti `accountingEngine.ts`, `accountingLedger.ts`, `cashFlowSankey.ts`, `anomalyDetection.ts`, `debtStrategyAnalytics.ts`, `loanProviderPresets.ts`, `coaUtils.ts`, `categoryHierarchy.ts`, `kprPresets.ts`, klien HTTP PostgreSQL (`src/apiClient.ts`), utilitas ekspor CSV/PDF, enkripsi backup, logger, dan data awal. |
+| **[COMPONENTS_AND_EXTENSION_GUIDE.md](./COMPONENTS_AND_EXTENSION_GUIDE.md)** | Katalog komponen React di `src/components/` (**78 berkas** komponen UI, visualisasi D3/Recharts, panel AI & anomali, serta modal analitik), ditambah panduan pengembangan lanjutan & pola optimasi dataset besar. |
 
 ---
 
@@ -50,42 +53,51 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 ├── .env.example                 # Template variabel lingkungan (Gemini, App URL, Firebase, Neon DB)
 ├── index.html                   # Entry HTML, Google Fonts, manifest PWA, meta tags
 ├── package.json                 # Skrip NPM & dependensi runtime/dev
-├── server.ts                    # Server Express utama (port 3000), Vite dev/static, & 12 endpoint Gemini AI
+├── server.ts                    # Server Express utama (port 3000), Vite dev/static, & 21 endpoint Gemini AI
 ├── public/
 │   ├── manifest.json            # Konfigurasi Web App Manifest PWA
 │   └── sw.js                    # Service Worker PWA (cache strategi + notifikasi tagihan <= 3 hari)
-├── docs/                        # Dokumentasi teknis terstruktur (berkas ini)
+├── docs/                        # Dokumentasi teknis, audit, keamanan, & tracking plan
 └── src/
     ├── main.tsx                 # Entry point React, initGlobalLogger, registrasi /sw.js, ThemeProvider
-    ├── App.tsx                  # Orchestrator state, NAV_GROUPS, handler domain, & auto-sync cloud/lokal
+    ├── App.tsx                  # Orchestrator state, NAV_GROUPS, handler domain, & auto-sync cloud
     ├── ThemeContext.tsx         # Context tema (light mode aktif)
     ├── index.css                # Entry Tailwind CSS v4
-    ├── types.ts                 # Definisi seluruh tipe domain & interface laporan
+    ├── types.ts                 # Definisi seluruh tipe domain, jurnal, & interface laporan
     ├── initialData.ts           # Dataset demo awal (akun, anggaran, transaksi, utang, investasi, rutin)
     ├── coaUtils.ts              # Chart of Accounts (DEFAULT_COA_LIST), log master, sinkronisasi & scan duplikat
     ├── categoryHierarchy.ts     # Pohon kategori bertingkat & pemetaan kategori -> COA
-    ├── apiClient.ts             # Klien fetch ke /api/db/* & parser koneksi PostgreSQL
-    ├── googleSheets.ts          # Integrasi Firebase Google Auth & Google Sheets chunked sync
+    ├── apiClient.ts             # Klien fetch ke /api/db/* & sanitasi respons error
+    ├── googleSheets.ts          # Integrasi Firebase Google Auth (via /api/firebase-config) & Sheets chunked sync
     ├── db/
     │   ├── drizzle.config.ts    # Konfigurasi Drizzle Kit (schema.ts -> PostgreSQL)
-    │   ├── index.ts             # Pool PG Neon, ensureTablesExist, fixFkConstraints, dengan retry & SSL
-    │   └── schema.ts            # Skema 14 tabel Drizzle ORM PostgreSQL (termasuk user_master_configs)
+    │   ├── index.ts             # Pool PG Neon SSL, metadata publik teredaksi, & konfigurasi koneksi
+    │   └── schema.ts            # Skema 16 tabel Drizzle ORM PostgreSQL (termasuk journal_entries, journal_lines, user_master_configs)
     ├── server/
-    │   └── api.ts               # Router Express /api/db (auth, schema diagnostics, init-user, /sync)
+    │   └── api.ts               # Router Express /api/db (auth scrypt, schema diagnostics, init-user, /sync)
     ├── utils/
-    │   ├── accountingEngine.ts  # Inti logika akuntansi, cache tanggal, KPR, penyusutan, CFP ratios, audit GL
-    │   ├── cashFlowSankey.ts    # Pre-indexing periode O(1) (SankeyPeriodIndex) & agregator arus kas Sankey
-    │   ├── cryptoBackup.ts      # Enkripsi & dekripsi cadangan JSON (PBKDF2 100k SHA-256 + AES-GCM-256)
-    │   ├── dbLogger.ts          # Buffer log koneksi & operasi database (maks 20 entri)
+    │   ├── accountingEngine.ts      # Inti akuntansi, cache tanggal, KPR, penyusutan, CFP ratios, audit GL
+    │   ├── accountingLedger.ts      # Mesin buku besar double-entry (2 baris debit/kredit), Trial Balance COA, & rekonsiliasi akun kredit
+    │   ├── accountingHistoryReview.ts # Tinjauan konsistensi histori investasi & utang
+    │   ├── aiInsightsAndGoals.ts    # Agregasi metrik untuk insight finansial & goal tracker AI
+    │   ├── anomalyDetection.ts      # Deteksi lonjakan pengeluaran, timeline anomali, & sparkline harian
+    │   ├── balanceSheetLiabilities.ts # Pengelompokan kewajiban Neraca (Kartu Kredit, PayLater, Bank/KPR)
+    │   ├── budgetProjection.ts      # Proyeksi kebutuhan anggaran berbasis histori
+    │   ├── cashFlowSankey.ts        # Pre-indexing periode O(1) (SankeyPeriodIndex) & agregator arus kas Sankey
+    │   ├── cryptoBackup.ts          # Enkripsi & dekripsi cadangan JSON (PBKDF2 100k SHA-256 + AES-GCM-256)
+    │   ├── dbLogger.ts              # Buffer log operasi database (maks 20 entri) + masker data sensitif
+    │   ├── debtStrategyAnalytics.ts # Analitik kategori utang, simulasi suku bunga KPR, & alokasi arus kas
     │   ├── exportFinancialReports.ts # Ekspor CSV & PDF Laba-Rugi, Neraca, Arus Kas, Anggaran, & Ringkasan Bulanan
-    │   ├── exportInvestment.ts  # Ekspor CSV & PDF portofolio investasi
-    │   ├── formatters.ts        # Formatter IDR & parser input angka terformat
-    │   ├── kprPresets.ts        # Preset penutupan KPR (DP, BPHTB, Provisi, Notaris) & mapping COA KPR (in-memory + PG sync)
-    │   ├── logger.ts            # Wrapper global console logger (mematikan log debug di production)
-    │   ├── secureStorage.ts     # Wrapper localStorage tersandi ringan (khusus sesi login, onboarding, & log diagnosa DB)
-    │   ├── syncConflictDetector.ts # Ringkasan paket data, deteksi konflik PostgreSQL vs Google Sheets, & smart merge
-    │   └── toast.ts             # Store pub-sub notifikasi toast global
-    └── components/              # 53 komponen React UI, visualisasi D3, & modal analitik
+    │   ├── exportInvestment.ts      # Ekspor CSV & PDF portofolio investasi
+    │   ├── formatters.ts            # Formatter IDR & parser input angka terformat
+    │   ├── kprPresets.ts            # Preset penutupan KPR & mapping COA KPR
+    │   ├── loanProviderPresets.ts   # Preset kalkulasi penyedia pinjaman (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA)
+    │   ├── logger.ts                # Wrapper global console logger + redaksi log produksi
+    │   ├── secureStorage.ts         # Obfuscation XOR ringan di localStorage (khusus sesi & metadata non-keuangan; bukan enkripsi kriptografis)
+    │   ├── syncConflictDetector.ts  # Deteksi konflik PostgreSQL vs Google Sheets & smart merge
+    │   ├── toast.ts                 # Store pub-sub notifikasi toast global
+    │   └── *.test.ts                # Unit test Node/tsx (`accountingLedger.test.ts` & `securityFilters.test.ts` — 24 test)
+    └── components/                  # 78 berkas komponen React UI, visualisasi D3/Recharts, & modal analitik
 ```
 
 ---
@@ -94,9 +106,10 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 
 ### Variabel Lingkungan (`.env.example`)
 Salin `.env.example` menjadi `.env` saat menjalankan secara lokal:
-- `GEMINI_API_KEY`: API key Gemini untuk 12 endpoint analitik AI di `server.ts`.
+- `GEMINI_API_KEY`: API key Gemini untuk **21 endpoint analitik AI** di `server.ts`.
 - `APP_URL`: URL publik applet/server.
-- `NEON_DATABASE_URL` / `DATABASE_URL` & `DATABASE_SSL_MODE="require"`: Koneksi utama Neon PostgreSQL.
+- `NEON_DATABASE_URL` / `DATABASE_URL`, `DATABASE_SSL_MODE="require"`, `DATABASE_SSL_STRICT`, `DATABASE_SSL_CA`: Koneksi utama Neon PostgreSQL.
+- `ALLOW_DESTRUCTIVE_DB_REBUILD="false"`: Pengaman endpoint destruktif `/api/db/rebuild-schema` (wajib `false` di produksi).
 - `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`: Opsional untuk autentikasi & konfigurasi Firebase client via `/api/firebase-config`.
 
 ### Skrip NPM (`package.json`)
@@ -106,6 +119,7 @@ Salin `.env.example` menjadi `.env` saat menjalankan secara lokal:
 | `npm run build` | `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs` | Membangun frontend ke `dist/` dan membundel backend ke `dist/server.cjs`. |
 | `npm start` | `node dist/server.cjs` | Menjalankan server produksi yang telah dibundel. |
 | `npm run lint` | `tsc --noEmit` | Verifikasi tipe TypeScript penuh tanpa menghasilkan artefak build. |
+| `npm test` | `node --import tsx --test src/utils/accountingLedger.test.ts` | Menjalankan unit test inti akuntansi (`npx tsx --test src/utils/*.test.ts` untuk seluruh 24 test termasuk `securityFilters.test.ts`). |
 | `npm run clean` | `rm -rf dist server.js` | Membersihkan hasil build. |
 
 ---
