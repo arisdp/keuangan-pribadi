@@ -14,6 +14,7 @@ import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { BudgetRebalancingCard } from './BudgetRebalancingCard';
+import { AddBudgetModal } from './AddBudgetModal';
 import { Wallet, Settings, Plus, Trash2, ShieldAlert, BarChart3, AlertTriangle, CheckCircle2, Info, ShieldCheck, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 
@@ -53,6 +54,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
   const [isFocusModeActive, setIsFocusModeActive] = useState<boolean>(true);
   const [isFocusModalOpen, setIsFocusModalOpen] = useState<boolean>(true);
   const [dismissedFocusAlerts, setDismissedFocusAlerts] = useState<string[]>([]);
+  const [isAddBudgetModalOpen, setIsAddBudgetModalOpen] = useState<boolean>(false);
 
   const handleAddBudgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,6 +178,17 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
           {/* Month & Category Type Selectors & Mode Fokus Controls */}
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Primary Add Budget Modal Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsAddBudgetModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              title="Buka modal untuk menambah batas anggaran bulanan baru"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span>Tambah Anggaran</span>
+            </button>
+
             {/* Mode Fokus Toggle Button */}
             <button
               type="button"
@@ -613,9 +626,19 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
       {/* 2. SEKTOR PENGATURAN ANGGARAN & KATEGORI */}
       <div className="space-y-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center gap-2 mb-4">
-            <Settings className="h-5 w-5 text-blue-600" />
-            <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">Batas Anggaran Kategori</h3>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2">
+              <Settings className="h-5 w-5 text-blue-600" />
+              <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">Batas Anggaran Kategori</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAddBudgetModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span>Tambah Anggaran</span>
+            </button>
           </div>
 
           <div className="space-y-4">
@@ -700,6 +723,16 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         </div>
       </div>
     </div>
+
+      {/* ADD BUDGET MODAL */}
+      <AddBudgetModal
+        isOpen={isAddBudgetModalOpen}
+        onClose={() => setIsAddBudgetModalOpen(false)}
+        budgets={budgets}
+        transactions={transactions}
+        masterCategories={masterCategories}
+        onAddBudgetCategory={onAddBudgetCategory}
+      />
 
       {/* MODE FOKUS POP-UP WARNING MODAL (TAMPIL APABILA ADA KATEGORI MENCAPAI >= 90% ANGGARAN) */}
       {isFocusModeActive && isFocusModalOpen && focusAlertCategories.length > 0 && (

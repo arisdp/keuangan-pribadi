@@ -32,6 +32,7 @@ import { IntegrityReport } from './IntegrityReport';
 import { AdjustingEntriesPanel, AdjustingEntryDraft } from './AdjustingEntriesPanel';
 import { LaporanLabaRugi } from './LaporanLabaRugi';
 import { BalanceSheetLiabilitiesModule } from './BalanceSheetLiabilitiesModule';
+import { SpendingBreakdownCard } from './SpendingBreakdownCard';
 import {
   exportIncomeStatementToCSV,
   exportBalanceSheetToCSV,
@@ -991,6 +992,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           </div>
         </div>
       )}
+
+      {/* SPENDING BREAKDOWN: TOP OVERVIEW SECTION VISIBLE ACROSS REPORTSTAB */}
+      <SpendingBreakdownCard
+        transactions={transactions}
+        kprCoaMapping={kprCoaMapping}
+      />
 
       {/* REPORT SUB-TAB NAVIGATOR (CATEGORIZED GRID UI) */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
