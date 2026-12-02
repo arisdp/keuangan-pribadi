@@ -15,6 +15,9 @@ import {
   buildJournalLedger,
   buildTransactionJournal,
   calculateCoaLedgerBalances,
+  computeAdjustmentAccrualWindow,
+  reconcileCreditAccountBalances,
+  TRANSFER_CLEARING_CODE,
 } from './accountingLedger';
 import { reviewAccountingHistory } from './accountingHistoryReview';
 import {
@@ -54,18 +57,30 @@ const transaction = (overrides: Partial<Transaction>): Transaction => ({
   ...overrides,
 });
 
-test('posts ordinary income and expenses as balanced two-line journal entries', () => {
-  const expense = buildTransactionJournal(transaction({}), [bank]);
+test('posts ordinary income and expenses as balanced two-line journal entries with category-specific COA mapping', () => {
+  const expense = buildTransactionJournal(transaction({ category: 'Belanja' }), [bank]);
   assert.equal(expense.entries.length, 1);
   assert.equal(expense.lines.length, 2);
   assert.deepEqual(expense.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
-    ['5900', 100, 0],
+    ['5200', 100, 0],
     ['1200', 0, 100],
   ]);
   assert.equal(areJournalLinesBalanced(expense.lines), true);
 
-  const income = buildTransactionJournal(transaction({ type: 'income' }), [bank]);
-  assert.deepEqual(income.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
+  const fallbackExpense = buildTransactionJournal(transaction({ category: 'Keperluan Khusus Lainnya' }), [bank]);
+  assert.deepEqual(fallbackExpense.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
+    ['5900', 100, 0],
+    ['1200', 0, 100],
+  ]);
+
+  const salaryIncome = buildTransactionJournal(transaction({ type: 'income', category: 'Gaji Bulanan' }), [bank]);
+  assert.deepEqual(salaryIncome.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
+    ['1200', 100, 0],
+    ['4100', 0, 100],
+  ]);
+
+  const fallbackIncome = buildTransactionJournal(transaction({ type: 'income', category: 'Hadiah' }), [bank]);
+  assert.deepEqual(fallbackIncome.lines.map((line) => [line.coaCode, line.debit, line.credit]), [
     ['1200', 100, 0],
     ['4400', 0, 100],
   ]);
@@ -931,6 +946,241 @@ test('Monthly cash flow analyzer reserves adaptive safety buffer and allocates e
   assert.equal(deficitRes.cashflowStatus, 'deficit');
   assert.equal(deficitRes.posturePlans.balanced.recommendedExtraMonthly, 0);
   assert.equal(deficitRes.posturePlans.aggressive.recommendedExtraMonthly, 0);
+});
+
+test('internal transfers never inflate 4400/5900 and deduplicate paired linked legs cleanly', () => {
+  const ewallet: Account = {
+    id: 'ewallet-1',
+    name: 'GoPay',
+    type: 'e-wallet',
+    startingBalance: 0,
+    currentBalance: 0,
+    coaCode: '1300',
+  };
+
+  // 1. Linked paired transfer (from handleTransferFunds)
+  const linkedTransferTxs: Transaction[] = [
+    transaction({
+      id: 'tx-t-out',
+      date: '2026-02-10',
+      accountId: bank.id,
+      linkedAccountId: ewallet.id,
+      type: 'expense',
+      category: 'Mutasi Keluar',
+      description: 'Topup GoPay',
+      amount: 1_000_000,
+    }),
+    transaction({
+      id: 'tx-t-in',
+      date: '2026-02-10',
+      accountId: ewallet.id,
+      linkedAccountId: bank.id,
+      type: 'income',
+      category: 'Mutasi Masuk',
+      description: 'Topup GoPay',
+      amount: 1_000_000,
+    }),
+  ];
+
+  const linkedLedger = buildJournalLedger(linkedTransferTxs, [bank, ewallet], DEFAULT_COA_LIST);
+  assert.equal(linkedLedger.entries.length, 1);
+  assert.equal(areJournalLinesBalanced(linkedLedger.lines), true);
+  const linkedBalances = calculateCoaLedgerBalances(linkedLedger.lines, DEFAULT_COA_LIST);
+  assert.equal(linkedBalances.find((b) => b.coaCode === '1300')?.balance, 1_000_000);
+  assert.equal(linkedBalances.find((b) => b.coaCode === '1200')?.balance, -1_000_000);
+  assert.equal(linkedBalances.find((b) => b.coaCode === '4400'), undefined);
+  assert.equal(linkedBalances.find((b) => b.coaCode === '5900'), undefined);
+
+  // 2. Legacy unlinked transfer pair -> routes via clearing account 1190 netting to 0
+  const legacyTransferTxs: Transaction[] = [
+    transaction({
+      id: 'tx-leg-out',
+      date: '2026-02-12',
+      accountId: bank.id,
+      type: 'expense',
+      category: 'Mutasi Keluar',
+      amount: 500_000,
+    }),
+    transaction({
+      id: 'tx-leg-in',
+      date: '2026-02-12',
+      accountId: ewallet.id,
+      type: 'income',
+      category: 'Mutasi Masuk',
+      amount: 500_000,
+    }),
+  ];
+  const legacyLedger = buildJournalLedger(legacyTransferTxs, [bank, ewallet], DEFAULT_COA_LIST);
+  assert.equal(areJournalLinesBalanced(legacyLedger.lines), true);
+  const legacyBalances = calculateCoaLedgerBalances(legacyLedger.lines, DEFAULT_COA_LIST);
+  assert.equal(legacyBalances.find((b) => b.coaCode === TRANSFER_CLEARING_CODE)?.balance, 0);
+  assert.equal(legacyBalances.find((b) => b.coaCode === '1300')?.balance, 500_000);
+  assert.equal(legacyBalances.find((b) => b.coaCode === '1200')?.balance, -500_000);
+  assert.equal(legacyBalances.find((b) => b.coaCode === '4400'), undefined);
+  assert.equal(legacyBalances.find((b) => b.coaCode === '5900'), undefined);
+});
+
+test('computeAdjustmentAccrualWindow prevents monthly over-accrual across consecutive closing periods', () => {
+  // Month 1: loan started 2026-01-01, closing on 2026-01-31 -> 31 days
+  const jan = computeAdjustmentAccrualWindow({
+    assetStartDate: '2026-01-01',
+    cutoffDate: '2026-01-31',
+    periodKey: '2026-01',
+    previousPostedDates: [],
+  });
+  assert.equal(jan.effectiveStartDate, '2026-01-01');
+  assert.equal(jan.durationDays, 31);
+
+  // Month 2: closing on 2026-02-28 after Jan 31 was posted -> 28 days (Feb 1..28), NOT 59 days
+  const feb = computeAdjustmentAccrualWindow({
+    assetStartDate: '2026-01-01',
+    cutoffDate: '2026-02-28',
+    periodKey: '2026-02',
+    previousPostedDates: ['2026-01-31'],
+  });
+  assert.equal(feb.effectiveStartDate, '2026-02-01');
+  assert.equal(feb.durationDays, 28);
+  assert.equal(feb.previousAdjustmentDate, '2026-01-31');
+
+  // Asset opened years ago (2024-01-01) with no prior adjustment closing for 2026-11-30 -> current month only (30 days)
+  const nov = computeAdjustmentAccrualWindow({
+    assetStartDate: '2024-01-01',
+    cutoffDate: '2026-11-30',
+    periodKey: '2026-11',
+    previousPostedDates: [],
+  });
+  assert.equal(nov.effectiveStartDate, '2026-11-01');
+  assert.equal(nov.durationDays, 30);
+
+  // Mid-month opening (2026-11-15) closing 2026-11-30 -> 16 days
+  const midMonth = computeAdjustmentAccrualWindow({
+    assetStartDate: '2026-11-15',
+    cutoffDate: '2026-11-30',
+    periodKey: '2026-11',
+    previousPostedDates: [],
+  });
+  assert.equal(midMonth.effectiveStartDate, '2026-11-15');
+  assert.equal(midMonth.durationDays, 16);
+});
+
+test('reviewAccountingHistory reconciles debt balances cleanly when debt_interest_accrual adjustments exist', () => {
+  const txs: Transaction[] = [
+    transaction({
+      id: 'loan-open',
+      date: '2026-01-01',
+      linkedDebtId: 'debt-accrual-1',
+      linkedDebtAction: 'create',
+      debtDisbursementMode: 'cash',
+      type: 'income',
+      amount: 10_000_000,
+    }),
+    transaction({
+      id: 'loan-accrual-jan',
+      date: '2026-01-31',
+      accountId: '',
+      type: 'expense',
+      category: 'Akrual Bunga Utang',
+      isAdjustment: true,
+      adjustmentType: 'debt_interest_accrual',
+      adjustmentPeriodKey: '2026-01',
+      linkedDebtId: 'debt-accrual-1',
+      coaDebitCode: '5810',
+      coaCreditCode: '2390',
+      amount: 100_000,
+    }),
+  ];
+
+  const review = reviewAccountingHistory(txs, [
+    {
+      id: 'debt-accrual-1',
+      name: 'KTA Bank',
+      balance: 10_100_000,
+      interestRate: 12,
+      minPayment: 500_000,
+      purpose: 'productive',
+      category: 'Pinjaman Bank / KTA',
+    },
+  ]);
+
+  assert.equal(review.debtBalances[0].status, 'matches_history');
+  assert.equal(review.debtBalances[0].expectedPrincipal, 10_000_000);
+  assert.equal(review.debtBalances[0].accruedInterest, 100_000);
+  assert.equal(review.debtBalances[0].expectedBalance, 10_100_000);
+  assert.equal(review.debtBalances[0].variance, 0);
+});
+
+test('reconcileCreditAccountBalances tracks sub-ledger liability per card when multiple cards share COA 2100', () => {
+  const cardA: Account = {
+    id: 'cc-bca',
+    name: 'Kartu Kredit BCA',
+    type: 'credit-card',
+    startingBalance: 20_000_000,
+    creditLimit: 20_000_000,
+    initialDebt: 1_000_000,
+    usedLimit: 1_500_000,
+    currentBalance: 18_500_000,
+    openingDate: '2026-01-01',
+    openingBalanceEntryId: 'opening-cc-bca',
+    coaCode: '2100',
+  };
+  const cardB: Account = {
+    id: 'cc-mandiri',
+    name: 'Kartu Kredit Mandiri',
+    type: 'credit-card',
+    startingBalance: 15_000_000,
+    creditLimit: 15_000_000,
+    initialDebt: 500_000,
+    usedLimit: 800_000,
+    currentBalance: 14_200_000,
+    openingDate: '2026-01-01',
+    openingBalanceEntryId: 'opening-cc-mandiri',
+    coaCode: '2100',
+  };
+
+  const txs: Transaction[] = [
+    transaction({ id: 'tx-cc-a-spend', date: '2026-01-05', accountId: cardA.id, type: 'expense', category: 'Makanan', amount: 1_000_000 }),
+    transaction({
+      id: 'tx-cc-a-pay',
+      date: '2026-01-20',
+      accountId: bank.id,
+      type: 'expense',
+      category: 'Pelunasan Kartu Kredit',
+      linkedDebtId: `acc-debt-${cardA.id}`,
+      linkedDebtAction: 'pay',
+      amount: 500_000,
+    }),
+    transaction({ id: 'tx-cc-b-spend', date: '2026-01-10', accountId: cardB.id, type: 'expense', category: 'Transportasi', amount: 300_000 }),
+  ];
+
+  const ledger = buildJournalLedger(txs, [bank, cardA, cardB], DEFAULT_COA_LIST);
+  const reconA = reconcileCreditAccountBalances(cardA, ledger.lines, txs);
+  const reconB = reconcileCreditAccountBalances(cardB, ledger.lines, txs);
+
+  assert.equal(reconA.ledgerLiability, 1_500_000);
+  assert.equal(reconA.usedLimit, 1_500_000);
+  assert.equal(reconA.coaControlLiability, 2_300_000);
+
+  assert.equal(reconB.ledgerLiability, 800_000);
+  assert.equal(reconB.usedLimit, 800_000);
+  assert.equal(reconB.coaControlLiability, 2_300_000);
+});
+
+test('maps ordinary categories and savings to specific COA codes in Trial Balance', () => {
+  const txs: Transaction[] = [
+    transaction({ id: 't-gaji', type: 'income', category: 'Gaji Bulanan', amount: 12_000_000 }),
+    transaction({ id: 't-makan', type: 'expense', category: 'Makanan & Minuman', amount: 2_000_000 }),
+    transaction({ id: 't-trans', type: 'expense', category: 'Transportasi', amount: 1_000_000 }),
+    transaction({ id: 't-sav', type: 'saving', category: 'Tabungan Berjangka', amount: 3_000_000 }),
+  ];
+  const ledger = buildJournalLedger(txs, [bank], DEFAULT_COA_LIST);
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+  const balances = calculateCoaLedgerBalances(ledger.lines, DEFAULT_COA_LIST);
+  assert.equal(balances.find((b) => b.coaCode === '4100')?.balance, 12_000_000);
+  assert.equal(balances.find((b) => b.coaCode === '5100')?.balance, 2_000_000);
+  assert.equal(balances.find((b) => b.coaCode === '5400')?.balance, 1_000_000);
+  assert.equal(balances.find((b) => b.coaCode === '1400')?.balance, 3_000_000);
+  assert.equal(balances.find((b) => b.coaCode === '4400'), undefined);
+  assert.equal(balances.find((b) => b.coaCode === '5900'), undefined);
 });
 
 

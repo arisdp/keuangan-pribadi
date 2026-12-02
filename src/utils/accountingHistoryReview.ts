@@ -14,6 +14,8 @@ export interface DebtBalanceReview {
   debtName: string;
   storedBalance: number;
   expectedBalance: number | null;
+  expectedPrincipal?: number | null;
+  accruedInterest?: number;
   variance: number | null;
   status: 'matches_history' | 'variance' | 'unverifiable';
   reason?: string;
@@ -80,7 +82,14 @@ export function reviewAccountingHistory(
       }
       return sum + normalizeAbsAmount(tx.amount);
     }, 0);
-    const expectedBalance = totalOpened - principalRepaid;
+    const accruedInterest = debtTransactions.reduce((sum, tx) => {
+      if (tx.isAdjustment && tx.adjustmentType === 'debt_interest_accrual') {
+        return sum + normalizeAbsAmount(tx.amount);
+      }
+      return sum;
+    }, 0);
+    const expectedPrincipal = totalOpened - principalRepaid;
+    const expectedBalance = expectedPrincipal + accruedInterest;
     const variance = storedBalance - expectedBalance;
 
     return {
@@ -88,11 +97,13 @@ export function reviewAccountingHistory(
       debtName: debt.name,
       storedBalance,
       expectedBalance,
+      expectedPrincipal,
+      accruedInterest,
       variance,
       status: Math.abs(variance) < 0.01 ? 'matches_history' : 'variance',
       ...(Math.abs(variance) < 0.01
         ? {}
-        : { reason: 'Saldo tersimpan berbeda dari pembukaan dikurangi pembayaran pokok yang tercatat.' }),
+        : { reason: 'Saldo tersimpan berbeda dari pembukaan dikurangi pembayaran pokok ditambah akrual bunga yang tercatat.' }),
     };
   });
 

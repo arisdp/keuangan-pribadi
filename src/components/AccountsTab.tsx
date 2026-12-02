@@ -681,8 +681,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                         {/* Identitas Pembukuan & Rekonsiliasi Akun Kredit */}
                         {(() => {
-                          const recon = reconcileCreditAccountBalances(acc, journalLines);
+                          const recon = reconcileCreditAccountBalances(acc, journalLines, transactions);
                           const isSyncedWithLedger = Math.abs(recon.usedLimit - recon.ledgerLiability) < 1;
+                          const hasSharedCoaControl = Math.abs(recon.coaControlLiability - recon.ledgerLiability) >= 1;
                           return (
                             <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-[10px]">
                               <div className="flex items-center justify-between gap-2">
@@ -696,7 +697,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                                       : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
                                   }`}
-                                  title="Perbandingan usedLimit akun terhadap saldo kewajiban Buku Besar COA"
+                                  title={
+                                    hasSharedCoaControl
+                                      ? `Sub-ledger kartu: ${formatterIDR.format(recon.ledgerLiability)} · Total COA gabungan: ${formatterIDR.format(recon.coaControlLiability)}`
+                                      : 'Perbandingan usedLimit akun terhadap saldo kewajiban sub-ledger kartu pada Buku Besar COA'
+                                  }
                                 >
                                   {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
                                 </span>
@@ -711,10 +716,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
                                 </div>
                                 <div className="text-right">
-                                  <span className="text-slate-500 block">Buku Besar COA</span>
+                                  <span className="text-slate-500 block">Sub-Ledger COA</span>
                                   <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
                                 </div>
                               </div>
+                              {hasSharedCoaControl && (
+                                <p className="text-[8px] font-mono text-slate-400">
+                                  Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
+                                </p>
+                              )}
                               {acc.openingBalanceEntryId && (
                                 <p className="text-[8px] font-mono text-slate-500 truncate">
                                   ID Jurnal Awal: {acc.openingBalanceEntryId}

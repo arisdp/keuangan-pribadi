@@ -18,6 +18,7 @@ export interface AccountCOA {
 export const DEFAULT_COA_LIST: AccountCOA[] = [
   // 1000: Aset
   { code: '1100', name: 'Kas Tunai / Cash on Hand', category: 'Asset', normalBalance: 'Debet', description: 'Uang fisik tunai di dompet' },
+  { code: '1190', name: 'Kliring Transfer Antar Rekening', category: 'Asset', normalBalance: 'Debet', description: 'Akun perantara sementara untuk mutasi transfer antar rekening (saldo normal Rp 0 jika kedua sisi lengkap)' },
   { code: '1200', name: 'Bank / Tabungan', category: 'Asset', normalBalance: 'Debet', description: 'Seluruh rekening simpanan bank (BCA, Mandiri, BRI, BNI, dll)' },
   { code: '1300', name: 'E-Wallet (GoPay, OVO, ShopeePay)', category: 'Asset', normalBalance: 'Debet', description: 'Dompet digital dan transaksi online' },
   { code: '1400', name: 'Alokasi Dana Darurat', category: 'Asset', normalBalance: 'Debet', description: 'Dana cadangan darurat likuid' },

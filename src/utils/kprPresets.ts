@@ -1,5 +1,6 @@
 import { Account, KprCoaMappingConfig, KprPreset, Transaction } from '../types';
 import { AccountCOA, getAccountCoaMapping } from '../coaUtils';
+import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, resolveCategoryCoaInfo } from '../categoryHierarchy';
 
 export const DEFAULT_KPR_COA_MAPPING: KprCoaMappingConfig = {
   propertyAssetCode: '1600',
@@ -211,7 +212,8 @@ export function resolveTransactionCoaCodes(
   tx: Pick<Transaction, 'type' | 'category' | 'accountId' | 'coaDebitCode' | 'coaCreditCode' | 'isAdjustment'>,
   accounts: Account[],
   coaList: AccountCOA[],
-  kprCoaMapping: KprCoaMappingConfig = DEFAULT_KPR_COA_MAPPING
+  kprCoaMapping: KprCoaMappingConfig = DEFAULT_KPR_COA_MAPPING,
+  masterCategories: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
 ): {
   debitCode: string;
   debitName: string;
@@ -311,18 +313,34 @@ export function resolveTransactionCoaCodes(
   }
 
   if (tx.type === 'income') {
+    const resolved = resolveCategoryCoaInfo(
+      tx.category || '',
+      masterCategories,
+      coaList,
+      kprCoaMapping,
+      'income'
+    );
+    const incomeCode = resolved.coaCategory === 'Income' ? resolved.coaCode : '4400';
     return {
       debitCode: accCoa.code,
       debitName: accCoa.name,
-      creditCode: '4400',
-      creditName: coaName('4400'),
+      creditCode: incomeCode,
+      creditName: coaName(incomeCode),
       isKprRelated: false,
     };
   }
 
+  const resolved = resolveCategoryCoaInfo(
+    tx.category || '',
+    masterCategories,
+    coaList,
+    kprCoaMapping,
+    'expense'
+  );
+  const expenseCode = resolved.coaCategory === 'Expense' ? resolved.coaCode : '5900';
   return {
-    debitCode: '5900',
-    debitName: coaName('5900'),
+    debitCode: expenseCode,
+    debitName: coaName(expenseCode),
     creditCode: accCoa.code,
     creditName: accCoa.name,
     isKprRelated: false,

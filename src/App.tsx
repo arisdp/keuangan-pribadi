@@ -184,8 +184,8 @@ export default function App() {
   const [kprCoaMapping, setKprCoaMapping] = useState<KprCoaMappingConfig>(DEFAULT_KPR_COA_MAPPING);
   const [investmentGoals, setInvestmentGoals] = useState<InvestmentGoal[]>([]);
   const journalLedger = useMemo(
-    () => buildJournalLedger(transactions, accounts, coaList, debts),
-    [transactions, accounts, coaList, debts]
+    () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories),
+    [transactions, accounts, coaList, debts, masterCategories]
   );
 
   useEffect(() => {
@@ -585,7 +585,13 @@ export default function App() {
         usedLimit: Math.max(0, limit - recordedAvailableLimit),
       };
     });
-    const nextJournalLedger = buildJournalLedger(nextTransactions, nextAccounts, nextCoaList, nextDebts);
+    const nextJournalLedger = buildJournalLedger(
+      nextTransactions,
+      nextAccounts,
+      nextCoaList,
+      nextDebts,
+      nextMasterCategories
+    );
     const nextChangeLogs = Array.isArray(pkg.masterChangeLogs) ? pkg.masterChangeLogs : [];
     const nextInvestmentGoals = Array.isArray(pkg.investmentGoals) ? pkg.investmentGoals : [];
 
@@ -1694,6 +1700,7 @@ export default function App() {
       id: outTxId,
       date: dateStr,
       accountId: fromAccountId,
+      linkedAccountId: toAccountId,
       type: 'expense',
       category: 'Mutasi Keluar',
       description: `${description} (Ke ${toAcc.name})`,
@@ -1704,6 +1711,7 @@ export default function App() {
       id: inTxId,
       date: dateStr,
       accountId: toAccountId,
+      linkedAccountId: fromAccountId,
       type: 'income',
       category: 'Mutasi Masuk',
       description: `${description} (Dari ${fromAcc.name})`,

@@ -4,6 +4,7 @@ import { AccountCOA, getStoredCoaList } from '../coaUtils';
 import { DEFAULT_KPR_COA_MAPPING, resolveEffectiveKprCoaMapping } from '../utils/kprPresets';
 import { formatterIDR } from '../utils/formatters';
 import { parseLocalDate, toLocalYYYYMMDD } from '../utils/accountingEngine';
+import { computeAdjustmentAccrualWindow } from '../utils/accountingLedger';
 import { showToast } from '../utils/toast';
 import {
   AlertTriangle,
@@ -122,8 +123,22 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
       .filter((inv) => (inv.balance || 0) > 0)
       .forEach((inv) => {
         const draftId = `adj-inv-${inv.id}`;
-        const startDate = inv.dateAdded || thirtyDaysAgoFromCutoff;
-        const computedDays = calcDaysBetween(startDate, cutoffDate);
+        const prevInvAdjustmentDates = postedAdjustments
+          .filter(
+            (tx) =>
+              tx.adjustmentType === 'investment_depreciation' &&
+              tx.linkedInvestmentId === inv.id &&
+              Boolean(tx.date)
+          )
+          .map((tx) => tx.date);
+        const accrualWindow = computeAdjustmentAccrualWindow({
+          assetStartDate: inv.dateAdded || thirtyDaysAgoFromCutoff,
+          cutoffDate,
+          periodKey,
+          previousPostedDates: prevInvAdjustmentDates,
+        });
+        const startDate = accrualWindow.effectiveStartDate;
+        const computedDays = accrualWindow.durationDays;
         const durationDays =
           durationOverrides[draftId] !== undefined ? Math.max(0, durationOverrides[draftId]) : computedDays;
         const annualRatePct =
@@ -161,14 +176,32 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
         });
       });
 
-    // 2. Debt Interest Accrual
+    // 2. Debt Interest Accrual (computed on pure principal balance for the non-overlapping period window)
     (debts || [])
       .filter((debt) => (debt.balance || 0) > 0 && (debt.interestRate || 0) > 0)
       .forEach((debt) => {
         const draftId = `adj-debt-${debt.id}`;
-        const startDate =
-          debt.startDate || debtCreationDateMap.get(debt.id) || thirtyDaysAgoFromCutoff;
-        const computedDays = calcDaysBetween(startDate, cutoffDate);
+        const prevDebtAdjustments = postedAdjustments.filter(
+          (tx) => tx.adjustmentType === 'debt_interest_accrual' && tx.linkedDebtId === debt.id
+        );
+        const prevDebtAdjustmentDates = prevDebtAdjustments
+          .filter((tx) => Boolean(tx.date))
+          .map((tx) => tx.date);
+        const priorAccruedInterest = prevDebtAdjustments.reduce(
+          (sum, tx) => sum + Math.abs(Number(tx.amount) || 0),
+          0
+        );
+        // Strip prior accrued interest (COA 2390) so interest is not compounded on unpaid accrual
+        const principalBaseBalance = Math.max(0, debt.balance - priorAccruedInterest);
+
+        const accrualWindow = computeAdjustmentAccrualWindow({
+          assetStartDate: debt.startDate || debtCreationDateMap.get(debt.id) || thirtyDaysAgoFromCutoff,
+          cutoffDate,
+          periodKey,
+          previousPostedDates: prevDebtAdjustmentDates,
+        });
+        const startDate = accrualWindow.effectiveStartDate;
+        const computedDays = accrualWindow.durationDays;
         const durationDays =
           durationOverrides[draftId] !== undefined ? Math.max(0, durationOverrides[draftId]) : computedDays;
         const annualRatePct =
@@ -176,15 +209,12 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
         const adjustmentAmount = Math.max(
           0,
-          Math.round(debt.balance * (annualRatePct / 100) * (durationDays / 365))
+          Math.round(principalBaseBalance * (annualRatePct / 100) * (durationDays / 365))
         );
         const projectedBalance = debt.balance + adjustmentAmount;
 
-        const alreadyPostedThisPeriod = postedAdjustments.some(
-          (tx) =>
-            tx.adjustmentType === 'debt_interest_accrual' &&
-            tx.linkedDebtId === debt.id &&
-            tx.adjustmentPeriodKey === periodKey
+        const alreadyPostedThisPeriod = prevDebtAdjustments.some(
+          (tx) => tx.adjustmentPeriodKey === periodKey
         );
 
         const isKprDebt =
@@ -207,7 +237,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           periodKey,
           durationDays,
           annualRatePct,
-          baseBalance: debt.balance,
+          baseBalance: principalBaseBalance,
           adjustmentAmount,
           projectedBalance,
           coaDebitCode: debitCode,
