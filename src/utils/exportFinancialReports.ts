@@ -1,4 +1,5 @@
 import jsPDF from 'jspdf';
+import { logger } from './logger';
 import html2canvas from 'html2canvas';
 import {
   Transaction,
@@ -304,7 +305,7 @@ export const exportReportSectionToPDF = async (
 
     pdf.save(`${reportTitle.replace(/\s+/g, '_')}_${toLocalYYYYMMDD()}.pdf`);
   } catch (err) {
-    console.error('Failed to export PDF:', err);
+    logger.error('Failed to export financial report PDF');
     showToast({
       type: 'error',
       title: 'Gagal Ekspor PDF',

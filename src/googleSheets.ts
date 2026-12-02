@@ -1,6 +1,7 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, Auth } from 'firebase/auth';
 import { UserFinancialData, User } from './types';
+import { logger } from './utils/logger';
 
 let firebaseApp: FirebaseApp | null = null;
 let firebaseAuth: Auth | null = null;
@@ -70,14 +71,18 @@ export async function loginWithGoogleSheets(): Promise<User> {
       isPremium: true
     };
   } catch (error: any) {
-    console.error('Firebase sign-in error:', error);
-    throw new Error(error?.message || 'Gagal login via Firebase Auth.');
+    logger.error('Firebase sign-in failed', { code: error?.code || 'AUTH_ERR' });
+    throw new Error(error?.code === 'auth/unauthorized-domain'
+      ? 'auth/unauthorized-domain'
+      : 'Gagal login melalui Google Auth. Silakan coba lagi.');
   }
 }
 
 export function logoutGoogleSheets() {
   if (firebaseAuth) {
-    signOut(firebaseAuth).catch(err => console.error('Gagal sign out Firebase:', err));
+    signOut(firebaseAuth).catch((err: any) =>
+      logger.error('Firebase sign-out failed', { code: err?.code || 'SIGNOUT_ERR' })
+    );
   }
   accessToken = null;
   spreadsheetId = null;
@@ -182,8 +187,8 @@ export async function downloadFinancesFromSheets(): Promise<UserFinancialData | 
       // Remove updatedAt wrapper
       delete parsedData.updatedAt;
       return parsedData as UserFinancialData;
-    } catch (e) {
-      console.error("Failed to parse Sheets data:", e);
+    } catch {
+      logger.error('Failed to parse synced spreadsheet data');
       return null;
     }
   }

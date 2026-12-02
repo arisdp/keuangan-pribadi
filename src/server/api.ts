@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
-import { db, pool, dbConnectionMetadata, isDatabaseConfigured } from '../db';
+import { db, pool, publicDbConnectionMetadata, isDatabaseConfigured } from '../db';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import {
   users, accounts, transactions, investments,
@@ -8,7 +8,7 @@ import {
   emergencyFundConfigs, emergencyFundTransactions, investmentPriceHistory, debtPayments,
   userMasterConfigs, journalEntries, journalLines
 } from '../db/schema';
-import { dbLogger } from '../utils/dbLogger';
+import { dbLogger, formatSafeServerError } from '../utils/dbLogger';
 
 export const apiRouter = express.Router();
 
@@ -81,7 +81,7 @@ export async function ensureTablesExist(): Promise<boolean> {
           created_at timestamp DEFAULT NOW() NOT NULL
         )`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text`,
-        `ALTER TABLE users ADD COLUMN IF NOT EXISTS password text DEFAULT '123456'`,
+        `ALTER TABLE users ADD COLUMN IF NOT EXISTS password text DEFAULT '***'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS email text`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name text DEFAULT 'Pengguna'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean DEFAULT false`,
@@ -331,26 +331,38 @@ export async function ensureTablesExist(): Promise<boolean> {
           master_change_logs jsonb,
           investment_goals jsonb,
           updated_at timestamp DEFAULT NOW() NOT NULL
-        )`,
-        `INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-          VALUES ('user-ariesd', 'ariesD', '123456', '123456', 'ariesd@nusantara.app', 'Aries D', true)
-          ON CONFLICT DO NOTHING`
+        )`
       ];
 
       for (const q of tableQueries) {
         try {
           await pool.query(q);
         } catch (singleErr: any) {
-          dbLogger.warn('Table initialization sub-query warning:', singleErr?.message || singleErr);
+          dbLogger.warn('Table initialization sub-query skipped', {
+            action: 'ensureTablesExist',
+            statusCode: singleErr?.code ? Number(singleErr.code) || 0 : 0,
+          });
         }
+      }
+
+      try {
+        const defaultDemoHash = hashPassword('123456');
+        await pool.query(
+          `INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
+           VALUES ($1, $2, '***', $3, $4, $5, true)
+           ON CONFLICT DO NOTHING`,
+          ['user-ariesd', 'ariesD', defaultDemoHash, 'ariesd@nusantara.app', 'Aries D']
+        );
+      } catch {
+        // Ignore if seed user already exists
       }
 
       await fixFkConstraints();
 
-      dbLogger.info('Tables verified and default user seeded successfully');
+      dbLogger.info('Database tables verified successfully', { action: 'ensureTablesExist' });
       return true;
     } catch (err: any) {
-      dbLogger.error('Failed to auto-create tables in PostgreSQL', err);
+      dbLogger.error('Failed to auto-create tables in PostgreSQL', err, { action: 'ensureTablesExist' });
       ensureTablesPromise = null;
       return false;
     }
@@ -378,28 +390,28 @@ export async function ensureUserExists(userId: string, fullName?: string, userna
       const name = fullName || `Pengguna (${displayUsername})`;
       const email = `${cleanId}@nusantara.app`;
 
-      dbLogger.info(`Auto-provisioning missing user record in PostgreSQL users table: ${cleanId}`);
+      dbLogger.info('Auto-provisioning missing user record in PostgreSQL', { action: 'ensureUserExists' });
 
       try {
         await pool.query(`
           INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-          VALUES ($1, $2, '123456', '123456', $3, $4, true)
+          VALUES ($1, $2, '***', NULL, $3, $4, true)
           ON CONFLICT DO NOTHING
         `, [cleanId, cleanId, email, name]);
-      } catch (insertErr: any) {
+      } catch {
         // Fallback in case of unique constraint violation on username or email
         const uniqueSuffix = Date.now().toString(36);
         await pool.query(`
           INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-          VALUES ($1, $2, '123456', '123456', $3, $4, true)
+          VALUES ($1, $2, '***', NULL, $3, $4, true)
           ON CONFLICT DO NOTHING
         `, [cleanId, `${cleanId}_${uniqueSuffix}`, `${cleanId}_${uniqueSuffix}@nusantara.app`, name]);
       }
 
-      dbLogger.info(`User record ${cleanId} successfully provisioned in PostgreSQL.`);
+      dbLogger.info('User record provisioned in PostgreSQL', { action: 'ensureUserExists' });
     }
   } catch (err: any) {
-    dbLogger.error(`ensureUserExists error for user ${userId}:`, err?.message || err);
+    dbLogger.error('Failed to provision user record in PostgreSQL', err, { action: 'ensureUserExists' });
   }
 }
 
@@ -430,7 +442,7 @@ export async function fixFkConstraints(): Promise<void> {
         } catch (e: any) {
           const msg = e?.message || String(e);
           if (!msg.includes('must be owner')) {
-            dbLogger.warn(`Failed to drop FK constraint ${cName} on ${tName}:`, msg);
+            dbLogger.warn('Skipped dropping FK constraint', { action: 'fixFkConstraints', table: tName });
           }
         }
       }
@@ -465,31 +477,31 @@ export async function fixFkConstraints(): Promise<void> {
       } catch (e: any) {
         const msg = e?.message || String(e);
         if (!msg.includes('must be owner') && !msg.includes('already exists')) {
-          dbLogger.warn('Error re-adding FK constraint:', msg);
+          dbLogger.warn('Skipped re-adding FK constraint', { action: 'fixFkConstraints' });
         }
       }
     }
   } catch (err: any) {
-    dbLogger.warn('Error in fixFkConstraints:', err?.message || err);
+    dbLogger.warn('Error in fixFkConstraints', { action: 'fixFkConstraints' });
   }
 }
 
 // Call ensureTablesExist immediately on startup
 ensureTablesExist().catch(err => {
-  console.error('[DB Startup] Error running ensureTablesExist:', err);
+  console.error('[DB Startup] Error running ensureTablesExist:', formatSafeServerError(err));
 });
 
 // Guard middleware so unconfigured Neon URLs fail fast with a clear diagnostic message
 apiRouter.use((req, res, next) => {
-  if (req.path === '/health' || req.path === '/logs') {
+  if (req.path === '/health') {
     return next();
   }
   if (!isDatabaseConfigured) {
     return res.status(503).json({
       success: false,
-      error: 'Database Neon PostgreSQL belum dikonfigurasi',
-      details: 'Silakan tambahkan NEON_DATABASE_URL atau DATABASE_URL pada environment/Secrets server.',
-      connection: dbConnectionMetadata,
+      error: 'Database PostgreSQL belum dikonfigurasi',
+      details: 'Silakan tambahkan konfigurasi database pada environment/Secrets server.',
+      connection: publicDbConnectionMetadata,
     });
   }
   return next();
@@ -502,8 +514,8 @@ apiRouter.get('/health', async (req, res) => {
       status: 'error',
       database: 'disconnected',
       latencyMs: Date.now() - startTime,
-      details: 'NEON_DATABASE_URL / DATABASE_URL belum dikonfigurasi. Tambahkan connection string Neon PostgreSQL di Secrets/Environment.',
-      connection: dbConnectionMetadata,
+      details: 'Database belum dikonfigurasi di environment server.',
+      connection: publicDbConnectionMetadata,
       timestamp: new Date().toISOString()
     });
   }
@@ -514,49 +526,78 @@ apiRouter.get('/health', async (req, res) => {
 
     // Check if table users exists
     let tableReady = true;
-    let tableNote = 'Tabel users dan koneksi PostgreSQL berjalan normal.';
+    let tableNote = 'Koneksi database PostgreSQL berjalan normal.';
     try {
       await db.select({ id: users.id }).from(users).limit(1);
-    } catch (tableErr: any) {
+    } catch {
       tableReady = false;
-      tableNote = `Ping PostgreSQL sukses (${latencyMs}ms), tetapi query tabel 'users' bermasalah: ${tableErr?.message || 'Izin/tabel belum siap'}`;
+      tableNote = `Koneksi database aktif (${latencyMs}ms), skema sedang disiapkan.`;
       // Attempt auto-creation in background
       ensureTablesExist();
     }
 
-    dbLogger.info('Database health check ping successful', { latencyMs, tableReady, host: dbConnectionMetadata.host, sslMode: dbConnectionMetadata.sslMode });
+    dbLogger.info('Database health check ping successful', {
+      action: 'health',
+      latencyMs,
+      tableReady,
+      sslEnabled: publicDbConnectionMetadata.sslEnabled,
+    });
     res.json({
       status: 'ok',
       database: tableReady ? 'connected' : 'table_warning',
       latencyMs,
       details: tableNote,
-      connection: dbConnectionMetadata,
+      connection: publicDbConnectionMetadata,
       timestamp: new Date().toISOString()
     });
   } catch (error: any) {
     const latencyMs = Date.now() - startTime;
-    dbLogger.error('Database health check failed', error);
+    dbLogger.error('Database health check failed', error, { action: 'health' });
     res.status(500).json({
       status: 'error',
       database: 'disconnected',
       latencyMs,
-      details: error?.message || 'Database connection failure',
-      connection: dbConnectionMetadata,
+      details: 'Gagal terhubung ke layanan database saat ini.',
+      connection: publicDbConnectionMetadata,
       timestamp: new Date().toISOString()
     });
   }
 });
 
-// Endpoint to fetch recent DB logs for diagnostic UI
+// Endpoint to fetch sanitized recent DB operational logs (requires authenticated X-User-Id)
 apiRouter.get('/logs', async (req, res) => {
+  const authUserId = req.headers['x-user-id'] as string;
+  if (!authUserId) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: autentikasi diperlukan' });
+  }
   try {
     const limit = Math.min(Number(req.query.limit) || 5, 20);
     const logs = dbLogger.getRecentLogs(limit);
     res.json({ logs });
   } catch (error: any) {
-    res.status(500).json({ error: 'Failed to retrieve logs', details: error?.message });
+    console.error('GET /logs Error:', formatSafeServerError(error));
+    res.status(500).json({ error: 'Failed to retrieve operational logs' });
   }
 });
+
+const ALLOWED_SCHEMA_TABLES = new Set([
+  'users',
+  'accounts',
+  'transactions',
+  'investments',
+  'budgets',
+  'debts',
+  'fixed_assets',
+  'recurring_transactions',
+  'savings_goals',
+  'emergency_fund_configs',
+  'emergency_fund_transactions',
+  'investment_price_history',
+  'debt_payments',
+  'user_master_configs',
+  'journal_entries',
+  'journal_lines',
+]);
 
 // Endpoint to inspect table schema (requires authenticated X-User-Id)
 apiRouter.get('/schema', async (req, res) => {
@@ -565,7 +606,10 @@ apiRouter.get('/schema', async (req, res) => {
     return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
   }
   try {
-    const tableName = String(req.query.tableName || req.query.table || 'users');
+    const tableName = String(req.query.tableName || req.query.table || 'users').trim().toLowerCase();
+    if (!ALLOWED_SCHEMA_TABLES.has(tableName)) {
+      return res.status(400).json({ success: false, error: 'Nama tabel tidak diizinkan untuk inspeksi skema' });
+    }
     const result = await pool.query(`
       SELECT column_name, data_type, is_nullable, column_default 
       FROM information_schema.columns 
@@ -579,7 +623,7 @@ apiRouter.get('/schema', async (req, res) => {
       columns: result.rows
     });
   } catch (error: any) {
-    console.error("GET /schema Error:", error);
+    console.error("GET /schema Error:", formatSafeServerError(error));
     res.status(500).json({
       success: false,
       error: 'Failed to inspect table schema'
@@ -616,7 +660,7 @@ apiRouter.get('/inspect-users', async (req, res) => {
       fields: result.fields ? result.fields.map((f: any) => f.name) : []
     });
   } catch (error: any) {
-    console.error("GET /inspect-users Error:", error?.message || error);
+    console.error("GET /inspect-users Error:", formatSafeServerError(error));
     res.status(500).json({
       success: false,
       error: 'Failed to inspect users table records'
@@ -643,7 +687,7 @@ apiRouter.post('/fix-users-schema', async (req, res) => {
       message: 'Berhasil menyelaraskan skema tabel users. Seluruh kolom pendukung telah tersedia.'
     });
   } catch (error: any) {
-    console.error("POST /fix-users-schema Error:", error);
+    console.error("POST /fix-users-schema Error:", formatSafeServerError(error));
     res.status(500).json({
       success: false,
       error: 'Gagal memperbarui skema tabel users'
@@ -664,7 +708,7 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
     return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
   }
   try {
-    dbLogger.info('Rebuilding database schema for users table...');
+    dbLogger.info('Rebuilding database schema for users table', { action: 'rebuild-schema' });
     await pool.query(`
       DROP TABLE IF EXISTS users CASCADE;
       CREATE TABLE users (
@@ -684,7 +728,7 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
       message: 'Berhasil membuat ulang skema tabel users.'
     });
   } catch (error: any) {
-    console.error("POST /rebuild-schema Error:", error);
+    console.error("POST /rebuild-schema Error:", formatSafeServerError(error));
     res.status(500).json({
       success: false,
       error: 'Gagal membuat ulang skema database'
@@ -693,11 +737,7 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
 });
 
 apiRouter.post('/auth/register', async (req, res) => {
-  dbLogger.info('Registration request received', {
-    username: req.body?.username,
-    email: req.body?.email,
-    fullName: req.body?.fullName
-  });
+  dbLogger.info('Registration request received', { action: 'auth_register' });
 
   try {
     const { username, password, fullName, email } = req.body || {};
@@ -707,7 +747,7 @@ apiRouter.post('/auth/register', async (req, res) => {
     const cleanEmail = String(email || '').trim();
 
     if (!cleanUsername || !cleanPassword || !cleanFullName) {
-      dbLogger.warn('Registration rejected: missing required fields', { cleanUsername, cleanFullName, hasPassword: !!cleanPassword });
+      dbLogger.warn('Registration rejected: missing required fields', { action: 'auth_register' });
       return res.status(400).json({ error: 'Username, password, dan nama lengkap wajib diisi' });
     }
     if (cleanPassword.length < 6) {
@@ -719,28 +759,25 @@ apiRouter.post('/auth/register', async (req, res) => {
       conditions.push(eq(users.email, cleanEmail));
     }
 
-    dbLogger.info('Checking existing user in database', { cleanUsername, cleanEmail });
     await ensureTablesExist();
     let existingUser: any[] = [];
     try {
       existingUser = await db.select().from(users).where(or(...conditions));
     } catch (checkErr: any) {
-      dbLogger.error('Database query error while checking existing user', checkErr, { cleanUsername, cleanEmail });
-      // If check fails due to query syntax or connection error, log and continue to attempt insert or report database issue
+      dbLogger.error('Database query error while checking existing user', checkErr, { action: 'auth_register' });
     }
 
     if (existingUser && existingUser.length > 0) {
-      dbLogger.warn('Registration duplicate check hit', { username: cleanUsername, email: cleanEmail });
+      dbLogger.warn('Registration rejected: duplicate account identifier', { action: 'auth_register' });
       return res.status(400).json({
         error: 'Username atau Email sudah terdaftar dalam sistem',
-        details: `Pengguna dengan username '${cleanUsername}' atau email '${cleanEmail}' sudah terdaftar. Silakan login.`
+        details: 'Akun dengan data tersebut sudah terdaftar. Silakan gunakan akun lain atau login.'
       });
     }
 
     const id = `user-${Date.now()}`;
     const userEmail = cleanEmail || `${cleanUsername}@nusantara.app`;
 
-    dbLogger.info('Inserting new user into database', { id, username: cleanUsername, email: userEmail });
     try {
       const hashedPassword = hashPassword(cleanPassword);
       await db.insert(users).values({
@@ -751,17 +788,16 @@ apiRouter.post('/auth/register', async (req, res) => {
         email: userEmail,
         fullName: cleanFullName,
       });
-      dbLogger.info('User registered successfully', { id, username: cleanUsername });
+      dbLogger.info('User registered successfully', { action: 'auth_register' });
     } catch (insertErr: any) {
       dbLogger.error('Database insert constraint violation on registration', insertErr, {
-        username: cleanUsername,
-        email: userEmail
+        action: 'auth_register',
       });
       const errStr = String(insertErr || '').toLowerCase();
       if (insertErr?.code === '23505' || errStr.includes('unique') || errStr.includes('duplicate')) {
         return res.status(400).json({
           error: 'Username atau Email sudah terdaftar dalam sistem',
-          details: `Username '${cleanUsername}' atau Email '${userEmail}' telah digunakan oleh akun lain.`
+          details: 'Username atau Email tersebut telah digunakan oleh akun lain.'
         });
       }
       throw insertErr;
@@ -769,7 +805,7 @@ apiRouter.post('/auth/register', async (req, res) => {
 
     res.json({ success: true, user: { id, username: cleanUsername, fullName: cleanFullName, email: userEmail } });
   } catch (error: any) {
-    dbLogger.error('Fatal database registration error', error, { username: req.body?.username });
+    dbLogger.error('Database registration error', error, { action: 'auth_register' });
     const errMsg = error?.message || '';
     if (errMsg.toLowerCase().includes('failed query') || errMsg.toLowerCase().includes('unique') || errMsg.toLowerCase().includes('duplicate')) {
       return res.status(400).json({
@@ -791,11 +827,9 @@ apiRouter.post('/auth/login', async (req, res) => {
     const cleanPassword = String(password || '').trim();
 
     if (!cleanIdentifier || !cleanPassword) {
-      dbLogger.warn('Login rejected: missing credentials');
+      dbLogger.warn('Login rejected: missing credentials', { action: 'auth_login' });
       return res.status(400).json({ error: 'Username/Email dan Password wajib diisi' });
     }
-
-    dbLogger.info('Login lookup initiated', { cleanIdentifier });
 
     let foundUsers: any[] = [];
     try {
@@ -806,9 +840,8 @@ apiRouter.post('/auth/login', async (req, res) => {
         )
       );
     } catch (queryErr: any) {
-      dbLogger.error('Database query error during login. Attempting table auto-creation...', queryErr, { cleanIdentifier });
+      dbLogger.error('Database query error during login; attempting table check', queryErr, { action: 'auth_login' });
 
-      // Auto-create table and seed default user
       await ensureTablesExist();
 
       try {
@@ -819,23 +852,23 @@ apiRouter.post('/auth/login', async (req, res) => {
           )
         );
       } catch (retryErr: any) {
-        dbLogger.error('Retry query after ensureTablesExist also failed', retryErr);
+        dbLogger.error('Retry login query failed', retryErr, { action: 'auth_login' });
         return res.status(500).json({
           error: 'Gagal mengeksekusi query database PostgreSQL',
-          details: 'Terjadi masalah pada koneksi ke Neon PostgreSQL'
+          details: 'Terjadi masalah pada koneksi ke database server.'
         });
       }
     }
 
     if (!foundUsers || foundUsers.length === 0) {
-      dbLogger.warn('Login failed: user not found', { cleanIdentifier });
+      dbLogger.warn('Login failed: invalid credentials', { action: 'auth_login' });
       return res.status(401).json({ error: 'Username/Email atau Password tidak cocok' });
     }
 
     const u = foundUsers[0];
     const { valid: passwordValid, needsRehash } = verifyPassword(cleanPassword, u.passwordHash, u.password);
     if (!passwordValid) {
-      dbLogger.warn('Login failed: invalid password', { userId: u.id, username: u.username });
+      dbLogger.warn('Login failed: invalid credentials', { action: 'auth_login' });
       return res.status(401).json({ error: 'Username/Email atau Password tidak cocok' });
     }
 
@@ -846,14 +879,14 @@ apiRouter.post('/auth/login', async (req, res) => {
           passwordHash: hashPassword(cleanPassword),
         }).where(eq(users.id, u.id));
       } catch (rehashErr) {
-        dbLogger.error('Failed to upgrade legacy password hash on login', rehashErr);
+        dbLogger.error('Failed to upgrade legacy password hash on login', rehashErr, { action: 'auth_login' });
       }
     }
 
-    dbLogger.info('Login successful', { userId: u.id, username: u.username });
+    dbLogger.info('Login successful', { action: 'auth_login' });
     res.json({ success: true, user: { id: u.id, username: u.username, fullName: u.fullName, email: u.email } });
   } catch (error: any) {
-    dbLogger.error('Login authentication error', error);
+    dbLogger.error('Login authentication error', error, { action: 'auth_login' });
     res.status(500).json({
       error: 'Gagal melakukan otentikasi login',
       details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.'
@@ -867,56 +900,48 @@ apiRouter.post('/auth/forgot-password', async (req, res) => {
     const cleanIdentifier = String(identifier || '').trim();
 
     if (!cleanIdentifier) {
-      dbLogger.warn('Forgot password request missing identifier');
+      dbLogger.warn('Forgot password request missing identifier', { action: 'auth_forgot_password' });
       return res.status(400).json({ error: 'Username atau Email wajib diisi' });
     }
 
-    dbLogger.info('Forgot password request received', { cleanIdentifier });
-
     let foundUsers: any[] = [];
     try {
-      foundUsers = await db.select().from(users).where(
+      foundUsers = await db.select({ id: users.id }).from(users).where(
         or(
           eq(users.username, cleanIdentifier),
           eq(users.email, cleanIdentifier)
         )
       );
     } catch (queryErr: any) {
-      dbLogger.error('Database query error during forgot password lookup', queryErr, { cleanIdentifier });
+      dbLogger.error('Database query error during forgot password lookup', queryErr, { action: 'auth_forgot_password' });
       return res.status(500).json({
         error: 'Gagal terhubung ke database server',
         details: 'Terjadi kendala koneksi ke database. Silakan coba beberapa saat lagi.'
       });
     }
 
-    if (!foundUsers || foundUsers.length === 0) {
-      dbLogger.warn('Forgot password lookup failed: user not found', { cleanIdentifier });
-      return res.status(404).json({
-        error: 'Email atau Username tidak terdaftar dalam sistem',
-        details: `Tidak ditemukan akun dengan identifier '${cleanIdentifier}'. Silakan periksa kembali.`
-      });
+    if (foundUsers && foundUsers.length > 0) {
+      dbLogger.info('Password reset request processed', { action: 'auth_forgot_password' });
+    } else {
+      dbLogger.info('Password reset request completed', { action: 'auth_forgot_password' });
     }
 
-    const u = foundUsers[0];
-    const targetEmail = u.email || `${u.username}@nusantara.app`;
-
-    dbLogger.info('Password reset request processed', { userId: u.id });
-
+    // Always return identical neutral response to prevent account enumeration
     res.json({
       success: true,
       message: 'Jika akun terdaftar, instruksi pemulihan password telah diproses.'
     });
   } catch (error: any) {
-    dbLogger.error('Forgot password endpoint error', error);
+    dbLogger.error('Forgot password endpoint error', error, { action: 'auth_forgot_password' });
     res.status(500).json({
       error: 'Gagal memproses permintaan reset password',
-      details: error?.message || 'Terjadi kesalahan sistem'
+      details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.'
     });
   }
 });
 
 apiRouter.use(async (req, res, next) => {
-  if (req.path.startsWith('/auth/') || req.path === '/health' || req.path === '/logs') {
+  if (req.path.startsWith('/auth/') || req.path === '/health') {
     return next();
   }
 
@@ -936,12 +961,14 @@ apiRouter.post('/init-user', async (req, res) => {
       await db.insert(users).values({
         id: MOCK_USER_ID,
         username: 'default_user',
-        password: 'default_password',
+        password: '***',
+        passwordHash: null,
         fullName: 'Default User',
       });
     }
     res.json({ success: true });
   } catch (error) {
+    console.error('POST /init-user Error:', formatSafeServerError(error));
     res.status(500).json({ error: 'Failed to initialize user' });
   }
 });
@@ -1077,8 +1104,8 @@ apiRouter.get('/sync', async (req, res) => {
       investmentGoals: Array.isArray(masterCfg?.investmentGoals) ? masterCfg.investmentGoals : null,
     });
   } catch (error: any) {
-    console.error("GET /sync Error:", error);
-    res.status(500).json({ error: 'Failed to sync data', details: error?.message || String(error) });
+    console.error("GET /sync Error:", formatSafeServerError(error));
+    res.status(500).json({ error: 'Failed to sync data', details: 'Terjadi kendala saat memuat data dari server.' });
   }
 });
 
@@ -1119,7 +1146,8 @@ async function withDbRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> 
         ['57P01', '57P02', '57P03', '08000', '08001', '08003', '08006'].includes(code) ||
         /terminated|connection|CLOSED|ECONNRESET|ETIMEDOUT|endpoint|compute/i.test(msg);
       if (isConnError && attempt <= maxRetries) {
-        console.warn(`[DB Retry] Retrying Neon operation after transient/cold-start error (attempt ${attempt}/${maxRetries}):`, msg);
+        const safeErr = formatSafeServerError(err);
+        console.warn(`[DB Retry] Retrying database operation after transient error (attempt ${attempt}/${maxRetries}, code=${safeErr.code}).`);
         ensureTablesPromise = null;
         await new Promise((r) => setTimeout(r, 400 * attempt));
         continue;
@@ -1146,7 +1174,7 @@ apiRouter.post('/sync', async (req, res) => {
         const userEmail = `${userId}@nusantara.app`;
         await tx.execute(sql`
         INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-        VALUES (${userId}, ${userId}, '123456', '123456', ${userEmail}, ${userDisplayName}, true)
+        VALUES (${userId}, ${userId}, '***', NULL, ${userEmail}, ${userDisplayName}, true)
         ON CONFLICT (id) DO UPDATE SET 
           full_name = EXCLUDED.full_name,
           password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash),
@@ -1582,11 +1610,16 @@ apiRouter.post('/sync', async (req, res) => {
 
     res.json({ success: true });
   } catch (error: any) {
-    console.error("POST /sync Error:", error, error?.cause);
-    const pgCode = error?.code || error?.cause?.code || error?.sqlState || '500';
+    const safeErr = formatSafeServerError(error);
+    console.error("POST /sync Error:", safeErr);
+    const pgCode = typeof error?.code === 'string'
+      ? error.code
+      : typeof error?.cause?.code === 'string'
+        ? error.cause.code
+        : '500';
     res.status(500).json({
       error: 'Failed to save data',
-      details: error?.cause?.message || error?.message || String(error),
+      details: 'Gagal menyimpan data ke database server. Silakan coba kembali.',
       code: pgCode,
       sqlState: pgCode
     });

@@ -133,27 +133,43 @@ export function buildNeonPoolConfig(connectionUrl: string): {
   return { poolConfig, metadata };
 }
 
+export interface PublicDbConnectionMetadata {
+  provider: string;
+  configured: boolean;
+  sslMode: PostgresSslMode;
+  sslEnabled: boolean;
+  isPooled: boolean;
+}
+
 const activeConnectionUrl = resolveNeonConnectionUrl();
 const { poolConfig, metadata: dbConnectionMetadata } = buildNeonPoolConfig(activeConnectionUrl);
 
 export const isDatabaseConfigured = dbConnectionMetadata.configured;
 
+export const publicDbConnectionMetadata: PublicDbConnectionMetadata = {
+  provider: dbConnectionMetadata.provider,
+  configured: dbConnectionMetadata.configured,
+  sslMode: dbConnectionMetadata.sslMode,
+  sslEnabled: dbConnectionMetadata.sslEnabled,
+  isPooled: dbConnectionMetadata.isPooled,
+};
+
 if (isDatabaseConfigured) {
   console.log(
-    `[DB] Initializing ${dbConnectionMetadata.provider} pool -> ${dbConnectionMetadata.host}:${dbConnectionMetadata.port}/${dbConnectionMetadata.database} (pooled=${dbConnectionMetadata.isPooled}, sslmode=${dbConnectionMetadata.sslMode})`
+    `[DB] ${dbConnectionMetadata.provider} pool initialized (pooled=${dbConnectionMetadata.isPooled}, ssl=${dbConnectionMetadata.sslEnabled})`
   );
 } else {
-  console.warn(
-    '[DB] NEON_DATABASE_URL / DATABASE_URL is not set yet. Set your Neon PostgreSQL connection string in environment/Secrets.'
-  );
+  console.warn('[DB] Database connection is not configured in server environment.');
 }
 
 const pool = new Pool(poolConfig);
 
-pool.on('error', (err) => {
-  console.warn('[DB Pool Warning] Neon connection reset or idle client error:', err?.message || err);
+pool.on('error', (err: any) => {
+  const errCode = typeof err?.code === 'string' ? err.code : 'POOL_IDLE_ERROR';
+  console.warn(`[DB Pool Warning] Idle database client reset (code=${errCode}).`);
 });
 
 export const db = drizzle({ client: pool, schema });
 export { pool, dbConnectionMetadata };
+
 

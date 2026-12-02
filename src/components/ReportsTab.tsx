@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useTransition, useCallback } from 'react';
+import { logger } from '../utils/logger';
 import { Transaction, Account, CategoryBudget, Debt, FixedAsset, InvestmentAsset, EmergencyFundTransaction, KprCoaMappingConfig, JournalLine } from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import { CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
@@ -337,7 +338,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       });
       setShowExportModal(false);
     } catch (error) {
-      console.error('Failed to export structured PDF:', error);
+      logger.error('Failed to export structured PDF');
       showToast({
         type: 'error',
         title: 'Gagal Ekspor PDF',
@@ -362,7 +363,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       pdf.save(`Laporan_Keuangan_NusantaraWealth_${toLocalYYYYMMDD()}.pdf`);
       setShowExportModal(false);
     } catch (error) {
-      console.error('Failed to export PDF:', error);
+      logger.error('Failed to export PDF');
       showToast({
         type: 'error',
         title: 'Gagal Ekspor PDF',

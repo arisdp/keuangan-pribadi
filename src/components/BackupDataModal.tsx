@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { logger } from '../utils/logger';
 import {
   Shield,
   Download,
@@ -119,7 +120,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
       setBackupSuccessNotice(`Berhasil mengunduh file backup terenkripsi '${filename}'! Simpan kata sandi Anda untuk proses restore.`);
     } catch (err: any) {
-      console.error('Backup Encryption Error:', err);
+      logger.error('Backup encryption failed');
       setBackupErrorNotice(err?.message || 'Gagal mengenkripsi data backup.');
     } finally {
       setIsExporting(false);
@@ -174,7 +175,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
         setRestoreSuccessNotice(null);
       }, 2000);
     } catch (err: any) {
-      console.error('Restore Error:', err);
+      logger.error('Backup restore failed');
       setRestoreErrorNotice(err?.message || 'Gagal mendekripsi file. Pastikan kata sandi benar.');
     } finally {
       setIsImporting(false);

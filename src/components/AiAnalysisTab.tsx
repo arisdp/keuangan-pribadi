@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { logger } from '../utils/logger';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal } from '../types';
 import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Coins, Percent, PiggyBank, Wallet, Calendar, Scale, Flame, Snowflake, Zap, Award, ListOrdered, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
@@ -478,7 +479,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       const data: AICategoryConsolidationResult = await response.json();
       setConsolidationResult(data);
     } catch (err: any) {
-      console.error(err);
+      logger.error('AI analysis request failed');
       setConsolidationError(err.message || 'Gagal tersambung ke layanan konsolidasi kategori AI.');
     } finally {
       setConsolidationLoading(false);
@@ -537,7 +538,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       const data = await response.json();
       setTrendResult(data);
     } catch (err: any) {
-      console.error(err);
+      logger.error('AI analysis request failed');
       setTrendError(err.message || 'Gagal tersambung ke layanan analisis tren AI Gemini.');
     } finally {
       setTrendLoading(false);
@@ -560,7 +561,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       const data = await response.json();
       setCompareResult(data);
     } catch (err: any) {
-      console.error(err);
+      logger.error('AI analysis request failed');
       setCompareError(err.message || 'Gagal tersambung ke layanan komparasi bulanan AI Gemini.');
     } finally {
       setCompareLoading(false);
@@ -583,7 +584,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       const data = await response.json();
       setAnomalyResult(data);
     } catch (err: any) {
-      console.error(err);
+      logger.error('AI analysis request failed');
       setAnomalyError(err.message || 'Gagal tersambung ke layanan deteksi anomali AI.');
     } finally {
       setAnomalyLoading(false);
@@ -831,7 +832,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       const data = await response.json();
       setResult(data);
     } catch (err: any) {
-      console.error(err);
+      logger.error('AI analysis request failed');
       setError(err.message || 'Gagal tersambung dengan asisten AI Gemini.');
     } finally {
       setLoading(false);

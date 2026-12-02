@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'motion/react';
 import { Transaction, Account, TransactionType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
@@ -170,7 +171,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         });
       }
     } catch (err) {
-      console.error('Notification permission error:', err);
+      logger.error('Notification permission request failed');
     }
   };
 
@@ -251,7 +252,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
       setNaturalTxParseNotice(data.explanation || 'Form transaksi berhasil diisi secara otomatis oleh AI Gemini! Silakan periksa atau langsung simpan.');
     } catch (err: any) {
-      console.error("Natural Language Parse Error:", err);
+      logger.error('Natural language parse failed');
       // Fallback local regex parsing
       const text = naturalLanguageInput.toLowerCase();
       let extractedAmt = 0;
@@ -348,7 +349,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         setCleanupSuggestions([]);
       }
     } catch (err: any) {
-      console.error("AI Cleanup Error:", err);
+      logger.error('AI category cleanup failed');
       // Fallback local heuristic
       const fallbackSuggestions = uncategorizedTransactions.map(t => {
         const desc = t.description.toLowerCase();
@@ -592,7 +593,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         }
       }
     } catch (err) {
-      console.error('Failed to suggest category', err);
+      logger.error('Category suggestion failed');
     } finally {
       setIsSuggestingCategory(false);
     }

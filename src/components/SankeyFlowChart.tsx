@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useTransition } from 'react';
+import { logger } from '../utils/logger';
 import { Account, Debt, Transaction } from '../types';
 import { normalizeLedgerDateYYYYMMDD } from '../utils/accountingEngine';
 import {
@@ -403,7 +404,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
 
       return graph as { nodes: CustomSankeyNode[]; links: CustomSankeyLink[] };
     } catch (e) {
-      console.error('Sankey layout error:', e);
+      logger.error('Sankey layout error');
       return null;
     }
   }, [sankeyData]);

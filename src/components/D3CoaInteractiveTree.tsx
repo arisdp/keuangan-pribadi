@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { logger } from '../utils/logger';
 import * as d3 from 'd3';
 import { CategoryNode } from '../categoryHierarchy';
 import { Transaction } from '../types';
@@ -324,7 +325,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
         }
       });
     } catch (err) {
-      console.error('Error rendering D3 COA Tree Canvas:', err);
+      logger.error('Error rendering D3 COA Tree Canvas');
     }
   }, [treeData, hoveredNodeId, safeTransactions, onReassignCategory]);
 

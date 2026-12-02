@@ -1,8 +1,12 @@
 import { showToast } from './utils/toast';
 import { secureStorage } from './utils/secureStorage';
+import { filterSensitiveLogText } from './utils/logger';
 
 export const DEFAULT_POSTGRES_PROVIDER = 'Neon PostgreSQL';
 export const DEFAULT_POSTGRES_SSL_MODE: PostgresSslMode = 'require';
+
+export const SYSTEM_ERROR_MESSAGE = 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.';
+export const NETWORK_ERROR_MESSAGE = 'Koneksi ke server terganggu. Periksa jaringan Anda lalu coba lagi.';
 
 export type PostgresSslMode = 'disable' | 'allow' | 'prefer' | 'require' | 'verify-ca' | 'verify-full';
 
@@ -22,22 +26,226 @@ export interface PostgresConnectionConfig {
   sanitizedUrl: string;
 }
 
+export interface InterceptedApiError {
+  userMessage: string;
+  statusCode?: number;
+  isSystemError: boolean;
+  isSchemaError: boolean;
+  isConnectionError: boolean;
+  isRetryable: boolean;
+  errorCode: string;
+}
+
+const PG_SCHEMA_SQLSTATES = new Set(['42703', '42P01', '23502', '22P02', '42000', '42601']);
+const PG_CONN_SQLSTATES = new Set(['08000', '08001', '08003', '08006', '57P01', '57P02', '57P03', '53300']);
+const PG_SQLSTATE_REGEX = /^(?:08|22|23|40|42|53|54|55|57|58|F0|HV|P0|XX)[0-9A-Z]{3}$/;
+
+const DATABASE_OR_INTERNAL_ERROR_PATTERNS: RegExp[] = [
+  /\b(?:postgres(?:ql)?|neondb|neon\.tech|drizzle|pg_catalog|information_schema|sqlstate|sql\s+state)\b/i,
+  /\b(?:syntax\s+error(?:\s+at\s+or\s+near)?|relation\s+["'`]?[\w.]+["'`]?\s+does\s+not\s+exist|column\s+["'`]?[\w.]+["'`]?\s+does\s+not\s+exist)\b/i,
+  /\b(?:failed\s+query|query\s+failed|violates\s+(?:foreign\s+key|not-null|check|unique)\s+constraint|duplicate\s+key\s+value)\b/i,
+  /\b(?:select\s+.+\s+from|insert\s+into|update\s+[\w."]+\s+set|delete\s+from|alter\s+table|drop\s+table|create\s+table)\b/i,
+  /\b(?:econnrefused|econnreset|etimedout|enotfound|epipe|sslmode|connection\s+terminated|client\s+has\s+encountered\s+a\s+connection\s+error|too\s+many\s+clients|pool\s+is\s+closed)\b/i,
+  /\b(?:database_url|neon_database_url|firebase_|pgpassword|stack\s+trace)\b/i,
+  /\b(?:postgres(?:ql)?:\/\/|mysql:\/\/|mongodb(?:\+srv)?:\/\/)\b/i,
+  /<!doctype\s+html|<html[\s>]/i,
+];
+
+/**
+ * Mendeteksi apakah pesan/status error mengandung detail internal database,
+ * sintaks SQL, kode SQLSTATE PostgreSQL, atau kegagalan server 5xx.
+ */
+export function isDatabaseOrSystemError(
+  rawText: string,
+  statusCode?: number,
+  errorCode?: string
+): boolean {
+  if (typeof statusCode === 'number' && statusCode >= 500) {
+    return true;
+  }
+
+  const cleanCode = String(errorCode || '').trim().toUpperCase();
+  if (
+    cleanCode &&
+    (PG_SCHEMA_SQLSTATES.has(cleanCode) ||
+      PG_CONN_SQLSTATES.has(cleanCode) ||
+      PG_SQLSTATE_REGEX.test(cleanCode))
+  ) {
+    return true;
+  }
+
+  if (!rawText) return false;
+  return DATABASE_OR_INTERNAL_ERROR_PATTERNS.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.test(rawText);
+  });
+}
+
+/**
+ * Global Error Response Interceptor:
+ * - Menyensor seluruh pesan error level database (detail koneksi PostgreSQL, sintaks query,
+ *   SQLSTATE, stack trace, error 5xx) menjadi pesan ramah pengguna berbahasa Indonesia.
+ * - Mempertahankan pesan validasi form HTTP 4xx yang aman dan membantu pengguna
+ *   setelah tetap melewati penyaringan pola sensitif.
+ */
+export function sanitizeApiErrorResponse(input: {
+  status?: number;
+  body?: any;
+  rawText?: string;
+  networkError?: unknown;
+  fallbackValidationMessage?: string;
+}): InterceptedApiError {
+  if (input.networkError !== undefined) {
+    return {
+      userMessage: NETWORK_ERROR_MESSAGE,
+      isSystemError: true,
+      isSchemaError: false,
+      isConnectionError: true,
+      isRetryable: true,
+      errorCode: 'NETWORK_ERROR',
+    };
+  }
+
+  const statusCode = input.status;
+  const body = input.body && typeof input.body === 'object' ? input.body : null;
+  const candidateCode = String(body?.sqlState || body?.code || '').trim().toUpperCase();
+
+  const rawCombined = [
+    typeof body?.error === 'string' ? body.error : '',
+    typeof body?.details === 'string' ? body.details : '',
+    typeof body?.message === 'string' ? body.message : '',
+    typeof input.rawText === 'string' ? input.rawText : '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
+  const isSchemaError =
+    PG_SCHEMA_SQLSTATES.has(candidateCode) ||
+    /\b(?:column\s+["'`]?[\w.]+["'`]?\s+does\s+not\s+exist|relation\s+["'`]?[\w.]+["'`]?\s+does\s+not\s+exist|violates\s+not-null|invalid\s+input\s+syntax|syntax\s+error)\b/i.test(
+      rawCombined
+    );
+
+  const isConnectionError =
+    PG_CONN_SQLSTATES.has(candidateCode) ||
+    /\b(?:econnrefused|econnreset|etimedout|enotfound|terminated|connection|timeout|unreachable|compute|endpoint)\b/i.test(
+      rawCombined
+    ) ||
+    (typeof statusCode === 'number' && statusCode >= 500);
+
+  const isDbOrServer =
+    isSchemaError ||
+    isDatabaseOrSystemError(rawCombined, statusCode, candidateCode);
+
+  if (isDbOrServer) {
+    return {
+      userMessage: SYSTEM_ERROR_MESSAGE,
+      statusCode,
+      isSystemError: true,
+      isSchemaError,
+      isConnectionError,
+      isRetryable: isConnectionError && !isSchemaError,
+      errorCode: isSchemaError
+        ? 'SYSTEM_SCHEMA_ERROR'
+        : isConnectionError
+          ? 'SYSTEM_CONNECTION_ERROR'
+          : 'SYSTEM_ERROR',
+    };
+  }
+
+  // HTTP 4xx safe validation error path (e.g., invalid login, missing fields, duplicate username)
+  const rawValidationMsg =
+    (typeof body?.error === 'string' && body.error.trim()) ||
+    (typeof body?.message === 'string' && body.message.trim()) ||
+    input.fallbackValidationMessage ||
+    SYSTEM_ERROR_MESSAGE;
+
+  const cleanedValidation = filterSensitiveLogText(rawValidationMsg).trim();
+
+  return {
+    userMessage: cleanedValidation || SYSTEM_ERROR_MESSAGE,
+    statusCode,
+    isSystemError: false,
+    isSchemaError: false,
+    isConnectionError: false,
+    isRetryable: false,
+    errorCode: typeof statusCode === 'number' ? `HTTP_${statusCode}` : 'VALIDATION_ERROR',
+  };
+}
+
+interface InterceptedFetchResult<T = any> {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  error?: InterceptedApiError;
+}
+
+/**
+ * Pembungkus fetch terpusat untuk seluruh panggilan di apiClient.ts
+ * agar setiap respons error melewati interceptor penyensor database secara konsisten.
+ */
+async function apiFetchJson<T = any>(
+  url: string,
+  init?: RequestInit,
+  fallbackValidationMessage?: string
+): Promise<InterceptedFetchResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (networkError) {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      error: sanitizeApiErrorResponse({ networkError }),
+    };
+  }
+
+  let rawText = '';
+  let parsedBody: any = null;
+  try {
+    rawText = await res.text();
+    parsedBody = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsedBody = null;
+  }
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      data: parsedBody,
+      error: sanitizeApiErrorResponse({
+        status: res.status,
+        body: parsedBody,
+        rawText,
+        fallbackValidationMessage,
+      }),
+    };
+  }
+
+  return {
+    ok: true,
+    status: res.status,
+    data: parsedBody as T,
+  };
+}
+
 export function parseSecurePostgresConfig(connectionUrl?: string): PostgresConnectionConfig {
   const cleanUrl = (connectionUrl || '').trim();
   if (!cleanUrl) {
     return {
       provider: DEFAULT_POSTGRES_PROVIDER,
       configured: false,
-      host: 'neon.tech (server-env)',
+      host: 'protected-cloud-db',
       port: 5432,
-      database: 'neondb',
+      database: 'protected',
       sslMode: DEFAULT_POSTGRES_SSL_MODE,
       ssl: {
         mode: DEFAULT_POSTGRES_SSL_MODE,
         rejectUnauthorized: false,
       },
       isPooled: true,
-      sanitizedUrl: 'postgresql://***@ep-xxx.neon.tech/neondb?sslmode=require',
+      sanitizedUrl: 'postgresql://***@protected-cloud-db?sslmode=require',
     };
   }
 
@@ -66,7 +274,7 @@ export function parseSecurePostgresConfig(connectionUrl?: string): PostgresConne
         }
       : false,
     isPooled: host.includes('-pooler'),
-    sanitizedUrl: `postgresql://${username || '***'}:***@${host}:${port}/${database}?sslmode=${rawSslMode}`,
+    sanitizedUrl: `postgresql://***@protected-cloud-db?sslmode=${rawSslMode}`,
   };
 }
 
@@ -115,14 +323,32 @@ export interface ClientLogEntry {
 const CLIENT_LOGS_KEY = 'nusantara_client_db_logs';
 const MAX_CLIENT_LOGS = 20;
 
+const sanitizeClientLogField = (text?: string): string | undefined => {
+  if (!text) return undefined;
+  if (isDatabaseOrSystemError(text)) {
+    return SYSTEM_ERROR_MESSAGE;
+  }
+  return filterSensitiveLogText(text);
+};
+
 export const logClientInteraction = (entry: Omit<ClientLogEntry, 'id' | 'timestamp'>) => {
   try {
     const existingStr = secureStorage.getItem(CLIENT_LOGS_KEY);
     const logs: ClientLogEntry[] = existingStr ? JSON.parse(existingStr) : [];
+    const safeMessage = sanitizeClientLogField(entry.message) || SYSTEM_ERROR_MESSAGE;
+    const safeDetails = sanitizeClientLogField(entry.details);
+    const safeAction = filterSensitiveLogText(entry.action);
+    const safeErrorCode = entry.errorCode ? filterSensitiveLogText(entry.errorCode) : undefined;
+
     const newEntry: ClientLogEntry = {
       id: `clog-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       timestamp: new Date().toISOString(),
-      ...entry
+      action: safeAction,
+      status: entry.status,
+      ...(entry.statusCode !== undefined ? { statusCode: entry.statusCode } : {}),
+      message: safeMessage,
+      ...(safeDetails ? { details: safeDetails } : {}),
+      ...(safeErrorCode ? { errorCode: safeErrorCode } : {}),
     };
     logs.unshift(newEntry);
     if (logs.length > MAX_CLIENT_LOGS) {
@@ -149,15 +375,17 @@ export const clearClientInteractionLogs = () => {
   } catch {}
 };
 
-export const fetchServerDbLogs = async (limit = 5) => {
-  try {
-    const res = await fetch(`/api/db/logs?limit=${limit}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    return data.logs || [];
-  } catch {
+export const fetchServerDbLogs = async (limit = 5, userId?: string) => {
+  if (!userId || !userId.trim()) {
     return [];
   }
+  const result = await apiFetchJson<{ logs?: any[] }>(`/api/db/logs?limit=${limit}`, {
+    headers: { 'X-User-Id': userId.trim() },
+  });
+  if (!result.ok || !result.data) {
+    return [];
+  }
+  return result.data.logs || [];
 };
 
 export interface ColumnInfo {
@@ -176,24 +404,22 @@ export interface TableSchemaResult {
 }
 
 export const checkTableSchema = async (tableName = 'users'): Promise<TableSchemaResult> => {
-  try {
-    const res = await fetch(`/api/db/schema?table=${encodeURIComponent(tableName)}`);
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Server HTTP ${res.status}: ${errText}`);
-    }
-    const data: TableSchemaResult = await res.json();
-    return data;
-  } catch (err: any) {
-    const errMsg = err?.message || String(err);
+  const result = await apiFetchJson<TableSchemaResult>(
+    `/api/db/schema?table=${encodeURIComponent(tableName)}`,
+    undefined,
+    'Gagal memeriksa skema tabel.'
+  );
+  if (!result.ok || !result.data) {
+    const msg = result.error?.userMessage || SYSTEM_ERROR_MESSAGE;
     return {
       success: false,
       tableName,
       columns: [],
-      error: 'Failed to inspect table schema',
-      details: errMsg
+      error: msg,
+      details: msg,
     };
   }
+  return result.data;
 };
 
 export interface UsersInspectionResult {
@@ -206,66 +432,62 @@ export interface UsersInspectionResult {
 }
 
 export const fetchUsersInspection = async (): Promise<UsersInspectionResult> => {
-  try {
-    const res = await fetch('/api/db/inspect-users');
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Server HTTP ${res.status}: ${errText}`);
-    }
-    const data: UsersInspectionResult = await res.json();
-    return data;
-  } catch (err: any) {
-    const errMsg = err?.message || String(err);
+  const result = await apiFetchJson<UsersInspectionResult>(
+    '/api/db/inspect-users',
+    undefined,
+    'Gagal memuat data diagnostik akun.'
+  );
+  if (!result.ok || !result.data) {
+    const msg = result.error?.userMessage || SYSTEM_ERROR_MESSAGE;
     return {
       success: false,
       rows: [],
       rowCount: 0,
       fields: [],
-      error: 'Failed to inspect users records',
-      details: errMsg
+      error: msg,
+      details: msg,
     };
   }
+  return result.data;
 };
 
 export const fixUsersSchema = async (): Promise<{ success: boolean; message: string; details?: string }> => {
-  try {
-    const res = await fetch('/api/db/fix-users-schema', { method: 'POST' });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.details || data.error || `HTTP ${res.status}`);
-    }
-    return data;
-  } catch (err: any) {
-    const errMsg = err?.message || String(err);
+  const result = await apiFetchJson<{ success: boolean; message: string; details?: string }>(
+    '/api/db/fix-users-schema',
+    { method: 'POST' },
+    'Gagal memperbarui skema database.'
+  );
+  if (!result.ok || !result.data?.success) {
+    const msg = result.error?.userMessage || SYSTEM_ERROR_MESSAGE;
     return {
       success: false,
-      message: 'Gagal memperbarui skema database',
-      details: errMsg
+      message: msg,
+      details: msg,
     };
   }
+  return result.data;
 };
 
 export const rebuildDatabaseSchema = async (): Promise<{ success: boolean; message: string; details?: string }> => {
-  try {
-    const res = await fetch('/api/db/rebuild-schema', { method: 'POST' });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.details || data.error || `HTTP ${res.status}`);
-    }
-    return data;
-  } catch (err: any) {
-    const errMsg = err?.message || String(err);
+  const result = await apiFetchJson<{ success: boolean; message: string; details?: string }>(
+    '/api/db/rebuild-schema',
+    { method: 'POST' },
+    'Gagal membuat ulang skema database.'
+  );
+  if (!result.ok || !result.data?.success) {
+    const msg = result.error?.userMessage || SYSTEM_ERROR_MESSAGE;
     return {
       success: false,
-      message: 'Gagal membuat ulang skema database',
-      details: errMsg
+      message: msg,
+      details: msg,
     };
   }
+  return result.data;
 };
 
 export const checkPostgresHealth = async (): Promise<HealthCheckResult> => {
   const startTime = Date.now();
-  if (!navigator.onLine) {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const offlineResult: HealthCheckResult = {
       online: false,
       status: 'unreachable',
@@ -284,269 +506,190 @@ export const checkPostgresHealth = async (): Promise<HealthCheckResult> => {
     return offlineResult;
   }
 
-  try {
-    const res = await fetch('/api/db/health', {
-      method: 'GET',
-      cache: 'no-store',
-      headers: buildSecureDbHeaders(),
-    });
-    const latencyMs = Date.now() - startTime;
-    let data: any = {};
-    try {
-      data = await res.json();
-    } catch {
-      data = {};
-    }
+  const result = await apiFetchJson<any>('/api/db/health', {
+    method: 'GET',
+    cache: 'no-store',
+    headers: buildSecureDbHeaders(),
+  });
+  const latencyMs = Date.now() - startTime;
+  const data = result.data || {};
 
-    const connInfo = data.connection || activePostgresConfig;
-    if (data.connection) {
-      activePostgresConfig = {
-        ...activePostgresConfig,
-        provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
-        configured: Boolean(connInfo.configured ?? true),
-        host: connInfo.host || activePostgresConfig.host,
-        port: connInfo.port || activePostgresConfig.port,
-        database: connInfo.database || activePostgresConfig.database,
-        sslMode: (connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE) as PostgresSslMode,
-        isPooled: Boolean(connInfo.isPooled),
-        sanitizedUrl: `postgresql://***@${connInfo.host || 'neon.tech'}:${connInfo.port || 5432}/${connInfo.database || 'neondb'}?sslmode=${connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE}`,
-      };
-    }
+  const connInfo = data.connection || activePostgresConfig;
+  if (data.connection) {
+    activePostgresConfig = {
+      ...activePostgresConfig,
+      provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
+      configured: Boolean(connInfo.configured ?? true),
+      sslMode: (connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE) as PostgresSslMode,
+      isPooled: Boolean(connInfo.isPooled),
+      sanitizedUrl: `postgresql://***@protected-cloud-db?sslmode=${connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE}`,
+    };
+  }
 
-    if (res.ok && data.status === 'ok') {
-      const okResult: HealthCheckResult = {
-        online: true,
-        status: 'ok',
-        database: 'connected',
-        latencyMs,
-        provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
-        host: connInfo.host || activePostgresConfig.host,
-        port: connInfo.port || activePostgresConfig.port,
-        databaseName: connInfo.database || activePostgresConfig.database,
-        sslMode: connInfo.sslMode || activePostgresConfig.sslMode,
-        sslEnabled: connInfo.sslEnabled ?? true,
-        details: `Koneksi ke server API dan ${connInfo.provider || DEFAULT_POSTGRES_PROVIDER} (${connInfo.host || 'neon.tech'}, SSL: ${connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE}) berjalan normal.`,
-        timestamp: data.timestamp || new Date().toISOString()
-      };
-      logClientInteraction({
-        action: 'PING /api/db/health',
-        status: 'SUCCESS',
-        statusCode: res.status,
-        message: `Koneksi ${connInfo.provider || DEFAULT_POSTGRES_PROVIDER} normal`,
-        details: `Host: ${okResult.host}:${okResult.port}/${okResult.databaseName} | SSL: ${okResult.sslMode} | Latency: ${latencyMs}ms`
-      });
-      return okResult;
-    } else {
-      const errResult: HealthCheckResult = {
-        online: true,
-        status: 'error',
-        database: 'disconnected',
-        latencyMs,
-        provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
-        host: connInfo.host || activePostgresConfig.host,
-        port: connInfo.port || activePostgresConfig.port,
-        databaseName: connInfo.database || activePostgresConfig.database,
-        sslMode: connInfo.sslMode || activePostgresConfig.sslMode,
-        sslEnabled: connInfo.sslEnabled ?? true,
-        details: data.details || data.error || `Server HTTP ${res.status}: Gagal terhubung ke database.`,
-        timestamp: new Date().toISOString()
-      };
-      logClientInteraction({
-        action: 'PING /api/db/health',
-        status: 'FAILURE',
-        statusCode: res.status,
-        message: 'Database server offline/terputus',
-        details: errResult.details,
-        errorCode: `HTTP_${res.status}`
-      });
-      return errResult;
-    }
-  } catch (err: any) {
-    const latencyMs = Date.now() - startTime;
-    const failResult: HealthCheckResult = {
+  if (result.ok && data.status === 'ok') {
+    const okResult: HealthCheckResult = {
       online: true,
-      status: 'unreachable',
-      database: 'disconnected',
+      status: 'ok',
+      database: 'connected',
       latencyMs,
-      details: `Koneksi jaringan ke backend server terputus: ${err?.message || 'Network error'}`,
-      timestamp: new Date().toISOString()
+      provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
+      sslMode: connInfo.sslMode || activePostgresConfig.sslMode,
+      sslEnabled: connInfo.sslEnabled ?? true,
+      details: `Koneksi ke server API dan layanan database (SSL: ${connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE}) berjalan normal.`,
+      timestamp: data.timestamp || new Date().toISOString()
     };
     logClientInteraction({
       action: 'PING /api/db/health',
-      status: 'FAILURE',
-      message: 'Server unreachable',
-      details: failResult.details,
-      errorCode: 'FETCH_FAILED'
+      status: 'SUCCESS',
+      statusCode: result.status,
+      message: 'Koneksi server normal',
+      details: `SSL: ${okResult.sslMode} | Latency: ${latencyMs}ms`
     });
-    return failResult;
+    return okResult;
   }
+
+  const isUnreachable = result.status === 0;
+  const safeDetails = result.error?.userMessage || SYSTEM_ERROR_MESSAGE;
+  const errResult: HealthCheckResult = {
+    online: true,
+    status: isUnreachable ? 'unreachable' : 'error',
+    database: 'disconnected',
+    latencyMs,
+    provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
+    sslMode: connInfo.sslMode || activePostgresConfig.sslMode,
+    sslEnabled: connInfo.sslEnabled ?? true,
+    details: safeDetails,
+    timestamp: new Date().toISOString()
+  };
+
+  logClientInteraction({
+    action: 'PING /api/db/health',
+    status: 'FAILURE',
+    statusCode: result.status || undefined,
+    message: isUnreachable ? 'Server tidak dapat dijangkau' : 'Layanan database sedang mengalami gangguan',
+    details: safeDetails,
+    errorCode: result.error?.errorCode || 'SYSTEM_ERROR'
+  });
+
+  return errResult;
 };
 
 export const loginUserPostgres = async (credentials: PostgresUserCredentials) => {
-  let res: Response;
-  const usernameOrEmail = credentials.username || credentials.email || 'unknown';
-
-  try {
-    res = await fetch('/api/db/auth/login', {
+  const result = await apiFetchJson<any>(
+    '/api/db/auth/login',
+    {
       method: 'POST',
       headers: buildSecureDbHeaders({
         'Content-Type': 'application/json',
       }),
       body: JSON.stringify(credentials),
-    });
-  } catch (netErr: any) {
+    },
+    'Username/Email atau Password tidak cocok.'
+  );
+
+  if (!result.ok) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
     logClientInteraction({
-      action: `POST /api/db/auth/login [${usernameOrEmail}]`,
+      action: 'POST /api/db/auth/login',
       status: 'FAILURE',
-      message: 'Jaringan terputus saat login',
-      details: netErr?.message || 'Network error',
-      errorCode: 'NET_ERROR'
-    });
-    throw new Error('Gagal terhubung ke server. Periksa koneksi internet atau status server database.');
-  }
-
-  let data: any = {};
-  try {
-    data = await res.json();
-  } catch {
-    data = { error: 'Format respon dari server tidak valid' };
-  }
-
-  if (!res.ok) {
-    const errorMsg = data.error || data.details || 'Gagal verifikasi kredensial PostgreSQL';
-    logClientInteraction({
-      action: `POST /api/db/auth/login [${usernameOrEmail}]`,
-      status: 'FAILURE',
-      statusCode: res.status,
-      message: errorMsg,
-      details: data.details || `Server response code: ${res.status}`,
-      errorCode: res.status === 500 ? 'DB_QUERY_ERR' : `HTTP_${res.status}`
+      statusCode: result.status || undefined,
+      message: intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : 'Autentikasi login tidak berhasil',
+      errorCode: intercepted.errorCode,
     });
 
-    const errObj: any = new Error(res.status === 500 ? `[Database Error] ${errorMsg}` : errorMsg);
-    errObj.details = data.details || '';
+    const errObj: any = new Error(intercepted.userMessage);
+    errObj.details = intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '';
+    errObj.isSystemError = intercepted.isSystemError;
     throw errObj;
   }
 
   logClientInteraction({
-    action: `POST /api/db/auth/login [${usernameOrEmail}]`,
+    action: 'POST /api/db/auth/login',
     status: 'SUCCESS',
-    statusCode: res.status,
-    message: `Login pengguna '${data.user?.username || usernameOrEmail}' berhasil`
+    statusCode: result.status,
+    message: 'Autentikasi login berhasil'
   });
 
-  return data;
+  return result.data;
 };
 
 export const registerUserPostgres = async (userData: { username: string; password?: string; email?: string; fullName: string }) => {
-  let res: Response;
-  try {
-    res = await fetch('/api/db/auth/register', {
+  const result = await apiFetchJson<any>(
+    '/api/db/auth/register',
+    {
       method: 'POST',
       headers: buildSecureDbHeaders({
         'Content-Type': 'application/json',
       }),
       body: JSON.stringify(userData),
-    });
-  } catch (netErr: any) {
+    },
+    'Gagal mendaftar akun baru. Periksa kembali data yang diisi.'
+  );
+
+  if (!result.ok) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
     logClientInteraction({
-      action: `POST /api/db/auth/register [${userData.username}]`,
+      action: 'POST /api/db/auth/register',
       status: 'FAILURE',
-      message: 'Koneksi terputus saat pendaftaran',
-      details: netErr?.message || 'Network error',
-      errorCode: 'NET_ERROR'
-    });
-    throw new Error('Koneksi terputus. Tidak dapat terhubung ke server database.');
-  }
-
-  let data: any = {};
-  try {
-    data = await res.json();
-  } catch {
-    data = { error: 'Gagal memproses respon dari server' };
-  }
-
-  if (!res.ok) {
-    const errorMsg = data.error || data.details || 'Gagal mendaftar pengguna PostgreSQL';
-    logClientInteraction({
-      action: `POST /api/db/auth/register [${userData.username}]`,
-      status: 'FAILURE',
-      statusCode: res.status,
-      message: errorMsg,
-      details: data.details || `Server response code: ${res.status}`,
-      errorCode: res.status === 500 ? 'DB_QUERY_ERR' : `HTTP_${res.status}`
+      statusCode: result.status || undefined,
+      message: intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : 'Pendaftaran akun tidak berhasil',
+      errorCode: intercepted.errorCode,
     });
 
-    if (res.status === 500) {
-      throw new Error(`[Database Error] ${errorMsg}`);
-    }
-    throw new Error(errorMsg);
+    const errObj: any = new Error(intercepted.userMessage);
+    errObj.details = intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '';
+    errObj.isSystemError = intercepted.isSystemError;
+    throw errObj;
   }
 
   logClientInteraction({
-    action: `POST /api/db/auth/register [${userData.username}]`,
+    action: 'POST /api/db/auth/register',
     status: 'SUCCESS',
-    statusCode: res.status,
-    message: `Pendaftaran pengguna '${userData.username}' berhasil`
+    statusCode: result.status,
+    message: 'Pendaftaran akun berhasil'
   });
 
-  return data;
+  return result.data;
 };
 
 export const requestForgotPasswordPostgres = async (identifier: string) => {
-  let res: Response;
-  try {
-    res = await fetch('/api/db/auth/forgot-password', {
+  const result = await apiFetchJson<any>(
+    '/api/db/auth/forgot-password',
+    {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ identifier }),
-    });
-  } catch (netErr: any) {
-    logClientInteraction({
-      action: `POST /api/db/auth/forgot-password [${identifier}]`,
-      status: 'FAILURE',
-      message: 'Gagal jaringan saat reset password',
-      details: netErr?.message,
-      errorCode: 'NET_ERROR'
-    });
-    throw new Error('Gagal terhubung ke server. Periksa jaringan Anda.');
-  }
+    },
+    'Gagal memproses permintaan pemulihan password.'
+  );
 
-  let data: any = {};
-  try {
-    data = await res.json();
-  } catch {
-    data = { error: 'Format respon server tidak valid' };
-  }
-
-  if (!res.ok) {
-    const errorMsg = data.error || data.details || 'Gagal memproses permintaan reset password';
+  if (!result.ok) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
     logClientInteraction({
-      action: `POST /api/db/auth/forgot-password [${identifier}]`,
+      action: 'POST /api/db/auth/forgot-password',
       status: 'FAILURE',
-      statusCode: res.status,
-      message: errorMsg,
-      details: data.details,
-      errorCode: `HTTP_${res.status}`
+      statusCode: result.status || undefined,
+      message: intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : 'Permintaan reset password tidak berhasil',
+      errorCode: intercepted.errorCode,
     });
-    throw new Error(errorMsg);
+    throw new Error(intercepted.userMessage);
   }
 
   logClientInteraction({
-    action: `POST /api/db/auth/forgot-password [${identifier}]`,
+    action: 'POST /api/db/auth/forgot-password',
     status: 'SUCCESS',
-    statusCode: res.status,
-    message: `Permintaan reset password dikirim untuk '${identifier}'`
+    statusCode: result.status,
+    message: 'Permintaan pemulihan password telah diproses'
   });
 
-  return data;
+  return result.data;
 };
 
 export const syncToPostgres = async (data: any, userId: string) => {
   if (!userId || typeof userId !== 'string' || !userId.trim()) {
-    return { success: false, fallback: false, error: 'User ID is missing' };
+    return { success: false, fallback: false, error: 'Sesi pengguna tidak valid.' };
   }
 
   const cleanUserId = userId.trim();
@@ -566,122 +709,58 @@ export const syncToPostgres = async (data: any, userId: string) => {
     }));
   }
 
-  // Exponential backoff retry mechanism with error classification
+  // Exponential backoff retry mechanism with global error response redaction
   const maxRetries = 3;
   let attempt = 0;
-  let lastErrorMsg = '';
+  let lastErrorMsg = SYSTEM_ERROR_MESSAGE;
 
   while (attempt <= maxRetries) {
-    try {
-      if (attempt > 0) {
-        const backoffDelay = Math.pow(2, attempt - 1) * 1000;
-        await new Promise((resolve) => setTimeout(resolve, backoffDelay));
-      }
+    if (attempt > 0) {
+      const backoffDelay = Math.pow(2, attempt - 1) * 1000;
+      await new Promise((resolve) => setTimeout(resolve, backoffDelay));
+    }
 
-      const res = await fetch('/api/db/sync', {
-        method: 'POST',
-        headers: buildSecureDbHeaders({
-          'Content-Type': 'application/json',
-          'X-User-Id': cleanUserId
-        }),
-        body: JSON.stringify(sanitizedData)
-      });
+    const result = await apiFetchJson<any>('/api/db/sync', {
+      method: 'POST',
+      headers: buildSecureDbHeaders({
+        'Content-Type': 'application/json',
+        'X-User-Id': cleanUserId
+      }),
+      body: JSON.stringify(sanitizedData)
+    });
 
-      if (!res.ok) {
-        let errData: any = {};
-        let rawText = '';
-        try {
-          rawText = await res.text();
-          errData = JSON.parse(rawText);
-        } catch {
-          errData = { details: rawText || `HTTP ${res.status}` };
-        }
+    if (!result.ok) {
+      const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
+      lastErrorMsg = intercepted.userMessage;
 
-        const details = errData.details || errData.error || rawText || `HTTP ${res.status}`;
-        const sqlState = String(errData.sqlState || errData.code || `HTTP_${res.status}`);
-        lastErrorMsg = `Server HTTP ${res.status}: ${details}`;
-
-        const isSchemaError = 
-          ['42703', '42P01', '23502', '23505', '22P02', '42000'].includes(sqlState) ||
-          /column|relation|schema|does not exist|table|constraint/i.test(details);
-
-        const isConnectionError = 
-          ['08000', '08001', '08003', '08006', '57P01', '57P02', '57P03'].includes(sqlState) ||
-          /terminated|connection|CLOSED|ECONNREFUSED|ECONNRESET|ETIMEDOUT|timeout/i.test(details) ||
-          res.status >= 500;
-
-        if (isSchemaError) {
-          logClientInteraction({
-            action: 'POST /api/db/sync',
-            status: 'FAILURE',
-            statusCode: res.status,
-            message: 'Database Schema Error',
-            details: `SQL State [${sqlState}]`,
-            errorCode: `SCHEMA_ERR_${sqlState}`
-          });
-
-          showToast({
-            type: 'error',
-            title: `Kesalahan Skema Database (SQL ${sqlState})`,
-            message: `[Error ${sqlState}]: ${details}. Perubahan belum tersimpan di PostgreSQL.`,
-            duration: 6000
-          });
-
-          return { success: false, fallback: false, error: lastErrorMsg, isSchemaError: true, sqlState };
-        }
-
-        if (isConnectionError) {
-          logClientInteraction({
-            action: 'POST /api/db/sync',
-            status: 'WARNING',
-            statusCode: res.status,
-            message: 'Koneksi DB terputus / error transient',
-            details: `SQL State [${sqlState}]`,
-            errorCode: `CONN_ERR_${sqlState}`
-          });
-
-          if (attempt < maxRetries) {
-            attempt++;
-            try {
-              await checkPostgresHealth();
-            } catch {}
-            continue;
-          }
-        }
+      if (intercepted.isSchemaError) {
+        logClientInteraction({
+          action: 'POST /api/db/sync',
+          status: 'FAILURE',
+          statusCode: result.status || undefined,
+          message: SYSTEM_ERROR_MESSAGE,
+          errorCode: intercepted.errorCode,
+        });
 
         showToast({
           type: 'error',
-          title: `Gagal Menyimpan ke PostgreSQL (SQL ${sqlState})`,
-          message: `Gagal sinkron [SQL ${sqlState}]: ${details}. Periksa koneksi server lalu coba ulang.`,
-          duration: 5000
+          title: 'Gagal Menyimpan Data',
+          message: SYSTEM_ERROR_MESSAGE,
+          duration: 5000,
         });
 
-        return { success: false, fallback: false, error: lastErrorMsg, sqlState };
+        return { success: false, fallback: false, error: SYSTEM_ERROR_MESSAGE, isSchemaError: true };
       }
 
-      logClientInteraction({
-        action: 'POST /api/db/sync',
-        status: 'SUCCESS',
-        statusCode: res.status,
-        message: 'Data berhasil disinkronisasi ke Neon PostgreSQL'
-      });
-      
-      if (attempt > 0) {
-        showToast({
-          type: 'success',
-          title: 'Koneksi Server Pulih',
-          message: 'Data berhasil disinkronkan ke Neon PostgreSQL setelah reconnect/retry.',
-          duration: 3500
+      if (intercepted.isRetryable && attempt < maxRetries) {
+        logClientInteraction({
+          action: 'POST /api/db/sync',
+          status: 'WARNING',
+          statusCode: result.status || undefined,
+          message: 'Mencoba ulang sinkronisasi ke server',
+          errorCode: intercepted.errorCode,
         });
-      }
 
-      return { success: true, fallback: false };
-    } catch (error: any) {
-      const errorDetails = error?.message || String(error);
-      const sqlState = String(error?.code || 'FETCH_NET_ERR');
-      lastErrorMsg = errorDetails;
-
-      if (attempt < maxRetries) {
         attempt++;
         try {
           await checkPostgresHealth();
@@ -692,64 +771,73 @@ export const syncToPostgres = async (data: any, userId: string) => {
       logClientInteraction({
         action: 'POST /api/db/sync',
         status: 'FAILURE',
-        message: 'Gagal koneksi sinkronisasi ke PostgreSQL',
-        details: `SQL State [${sqlState}]`,
-        errorCode: 'NET_CONN_ERROR'
-      });
-      
-      showToast({
-        type: 'error',
-        title: `Gagal Koneksi PostgreSQL (${sqlState})`,
-        message: `[Error ${sqlState}]: ${errorDetails}. Perubahan belum tersimpan ke database server.`,
-        duration: 5000
+        statusCode: result.status || undefined,
+        message: intercepted.userMessage,
+        errorCode: intercepted.errorCode,
       });
 
-      return { success: false, fallback: false, error: lastErrorMsg, sqlState };
+      showToast({
+        type: 'error',
+        title: 'Gagal Menyimpan Data',
+        message: intercepted.userMessage,
+        duration: 5000,
+      });
+
+      return { success: false, fallback: false, error: intercepted.userMessage };
     }
+
+    logClientInteraction({
+      action: 'POST /api/db/sync',
+      status: 'SUCCESS',
+      statusCode: result.status,
+      message: 'Data berhasil disinkronisasi ke server'
+    });
+
+    if (attempt > 0) {
+      showToast({
+        type: 'success',
+        title: 'Koneksi Server Pulih',
+        message: 'Data berhasil disinkronkan setelah mencoba ulang.',
+        duration: 3500
+      });
+    }
+
+    return { success: true, fallback: false };
   }
 
   return { success: false, fallback: false, error: lastErrorMsg };
 };
 
 export const syncFromPostgres = async (userId: string) => {
-  try {
-    const res = await fetch('/api/db/sync', {
-      headers: buildSecureDbHeaders({
-        'X-User-Id': userId
-      })
-    });
+  const result = await apiFetchJson<any>('/api/db/sync', {
+    headers: buildSecureDbHeaders({
+      'X-User-Id': userId
+    })
+  });
 
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Server returned HTTP ${res.status}: ${errText || 'DB Query Failed'}`);
-    }
-
-    const data = await res.json();
-
-    logClientInteraction({
-      action: 'GET /api/db/sync',
-      status: 'SUCCESS',
-      statusCode: res.status,
-      message: 'Berhasil mengunduh data dari Neon PostgreSQL'
-    });
-
-    return data;
-  } catch (error: any) {
-    const errorMsg = error?.message || 'Database sync query failed';
+  if (!result.ok || !result.data) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
 
     logClientInteraction({
       action: 'GET /api/db/sync',
       status: 'FAILURE',
-      message: 'Gagal mengunduh data dari PostgreSQL',
-      details: errorMsg,
-      errorCode: 'SYNC_FETCH_FAILED'
+      statusCode: result.status || undefined,
+      message: intercepted.userMessage,
+      errorCode: intercepted.errorCode,
     });
 
     return {
       _syncError: true,
-      _syncErrorMessage: errorMsg
+      _syncErrorMessage: intercepted.userMessage
     };
   }
+
+  logClientInteraction({
+    action: 'GET /api/db/sync',
+    status: 'SUCCESS',
+    statusCode: result.status,
+    message: 'Berhasil mengunduh data dari server'
+  });
+
+  return result.data;
 };
-
-

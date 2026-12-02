@@ -15,7 +15,6 @@ import {
   HealthCheckResult,
   getClientInteractionLogs,
   clearClientInteractionLogs,
-  fetchServerDbLogs,
   ClientLogEntry
 } from '../apiClient';
 
@@ -60,12 +59,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const refreshLogsAndDiagnostics = async () => {
     setTestingDiagnostic(true);
     try {
-      const [pingRes, sLogs] = await Promise.all([
-        checkPostgresHealth(),
-        fetchServerDbLogs(5)
-      ]);
+      const pingRes = await checkPostgresHealth();
       setDiagnosticResult(pingRes);
-      setServerLogs(sLogs);
+      setServerLogs([]);
       setClientLogs(getClientInteractionLogs());
     } catch (err: any) {
       setDiagnosticResult({
@@ -119,24 +115,23 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         isPremium: true
       }, 'empty', false);
     } catch (err: any) {
-      const rawMsg = err?.message || 'Login database PostgreSQL gagal.';
-      const cleanMsg = rawMsg.replace(/^\[Database Error\]\s*/i, '');
+      const cleanMsg = err?.message || 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.';
 
       // Check specific user failure scenarios
       if (cleanMsg.toLowerCase().includes('tidak cocok') || cleanMsg.toLowerCase().includes('salah')) {
-        setError(`Otentikasi Gagal: Password atau Username/Email untuk '${cleanUser}' tidak cocok.`);
-        setErrorDetails(`Sistem menemukan bahwa data login untuk '${cleanUser}' tidak sesuai dengan password yang diketikkan. Pastikan caps lock tidak aktif.`);
-        setErrorCode('AUTH_CREDENTIALS_MISMATCH');
-      } else if (cleanMsg.toLowerCase().includes('terhubung') || cleanMsg.toLowerCase().includes('koneksi') || cleanMsg.toLowerCase().includes('failed to fetch')) {
-        setError('Gagal terhubung ke server database PostgreSQL.');
-        setErrorDetails(err?.details || 'Layanan database mungkin sedang tidak dapat dijangkau atau terjadi rintangan jaringan.');
-        setErrorCode('DB_CONNECTION_TIMEOUT');
+        setError('Otentikasi Gagal: Username/Email atau Password tidak cocok.');
+        setErrorDetails('Periksa kembali kombinasi akun dan password Anda. Pastikan caps lock tidak aktif.');
+        setErrorCode('AUTH_FAILED');
+      } else if (cleanMsg.toLowerCase().includes('terhubung') || cleanMsg.toLowerCase().includes('koneksi') || cleanMsg.toLowerCase().includes('jaringan')) {
+        setError('Gagal terhubung ke server. Periksa koneksi internet Anda.');
+        setErrorDetails('Layanan sedang tidak dapat dijangkau atau terjadi gangguan jaringan sementara.');
+        setErrorCode('CONNECTION_ERROR');
         setShowDiagnostic(true);
         runDiagnosticCheck();
       } else {
         setError(cleanMsg);
-        setErrorDetails(err?.details || 'Periksa kembali data masukan Anda dan pastikan server PostgreSQL terhubung.');
-        setErrorCode('DB_QUERY_ERR');
+        setErrorDetails('Silakan periksa kembali data masukan Anda atau coba beberapa saat lagi.');
+        setErrorCode('SYSTEM_ERROR');
         setShowDiagnostic(true);
         runDiagnosticCheck();
       }
@@ -188,22 +183,21 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         }, dataChoice, true);
       }, 1200);
     } catch (err: any) {
-      const rawMsg = err?.message || 'Pendaftaran ke database PostgreSQL gagal.';
-      const cleanMsg = rawMsg.replace(/^\[Database Error\]\s*/i, '');
-      if (cleanMsg.includes('terdaftar') || cleanMsg.toLowerCase().includes('already exist') || cleanMsg.toLowerCase().includes('unique') || cleanMsg.includes('23505') || cleanMsg.toLowerCase().includes('failed query')) {
+      const cleanMsg = err?.message || 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.';
+      if (cleanMsg.toLowerCase().includes('terdaftar') || cleanMsg.toLowerCase().includes('sudah digunakan')) {
         setError('Username atau Email sudah terdaftar dalam sistem.');
-        setErrorDetails(`Username '${username.trim()}' atau Email sudah terpakai di database. Silakan langsung login.`);
-        setErrorCode('SQL_UNIQUE_VIOLATION_23505');
-      } else if (cleanMsg.toLowerCase().includes('koneksi') || cleanMsg.toLowerCase().includes('unreachable') || cleanMsg.toLowerCase().includes('failed to fetch')) {
-        setError('Terjadi kendala koneksi ke database server.');
-        setErrorDetails('Tidak dapat melakukan query pendaftaran ke PostgreSQL.');
-        setErrorCode('DB_NETWORK_FAIL');
+        setErrorDetails('Akun dengan data tersebut sudah terdaftar. Silakan langsung login atau gunakan data lain.');
+        setErrorCode('ACCOUNT_EXISTS');
+      } else if (cleanMsg.toLowerCase().includes('koneksi') || cleanMsg.toLowerCase().includes('jaringan') || cleanMsg.toLowerCase().includes('terhubung')) {
+        setError('Terjadi kendala koneksi ke server. Periksa jaringan Anda.');
+        setErrorDetails('Silakan coba lagi beberapa saat setelah koneksi internet stabil.');
+        setErrorCode('CONNECTION_ERROR');
         setShowDiagnostic(true);
         runDiagnosticCheck();
       } else {
         setError(cleanMsg);
-        setErrorDetails(err?.details || '');
-        setErrorCode('DB_REG_ERROR');
+        setErrorDetails('');
+        setErrorCode('SYSTEM_ERROR');
       }
       refreshLogsAndDiagnostics();
     } finally {

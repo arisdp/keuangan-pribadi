@@ -1,4 +1,5 @@
 import { Debt, FixedAsset, InvestmentAsset } from '../types';
+import { logger } from './logger';
 import {
   calculateCombinedPortfolioWealth,
   calculateFixedAssetValuation,
@@ -168,7 +169,7 @@ export const exportInvestmentsToPDF = async (
         pdf.save(`Laporan_Portofolio_Investasi_${toLocalYYYYMMDD()}.pdf`);
         return;
       } catch (err) {
-        console.error('Failed to capture PDF canvas, fallback to generated PDF:', err);
+        logger.error('Failed to capture PDF canvas, falling back to generated PDF');
       }
     }
   }

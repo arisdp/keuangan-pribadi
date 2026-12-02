@@ -1,9 +1,11 @@
 import express from "express";
+import http from "http";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 import { apiRouter, ensureTablesExist } from "./src/server/api";
+import { formatSafeServerError } from "./src/utils/dbLogger";
 
 dotenv.config();
 
@@ -27,7 +29,7 @@ async function startServer() {
 
   // Auto-synchronize PostgreSQL schema and missing columns on server startup
   ensureTablesExist().catch(err => {
-    console.error('[Database Migration Startup Error]:', err);
+    console.error('[Database Migration Startup Error]:', formatSafeServerError(err));
   });
 
   // API Route - Health Check
@@ -1559,15 +1561,13 @@ Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di
         }),
       });
     } catch (error: any) {
-      console.error("[AI Income Statement Summary Error]:", error);
+      console.error("[AI Income Statement Summary Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal menghubungi layanan AI untuk merangkum performa laporan.",
+        error: "Gagal menghubungi layanan AI untuk merangkum performa laporan.",
       });
     }
   });
@@ -1720,15 +1720,13 @@ Aturan Perhitungan:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Savings Projection Error]:", error);
+      console.error("[AI Savings Projection Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal menghubungi layanan AI untuk memproyeksikan tanggal target tabungan.",
+        error: "Gagal menghubungi layanan AI untuk memproyeksikan tanggal target tabungan.",
       });
     }
   });
@@ -1877,15 +1875,13 @@ Tugas:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Estimate Asset Yield Error]:", error);
+      console.error("[AI Estimate Asset Yield Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal mengambil estimasi yield pasar dari layanan AI.",
+        error: "Gagal mengambil estimasi yield pasar dari layanan AI.",
       });
     }
   });
@@ -2093,15 +2089,13 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Smart Cleanup Suggest Categories Error]:", error);
+      console.error("[AI Smart Cleanup Suggest Categories Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal meminta saran kategori AI dari layanan Gemini.",
+        error: "Gagal meminta saran kategori AI dari layanan Gemini.",
       });
     }
   });
@@ -2315,15 +2309,13 @@ Tugas Anda:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Anomaly Auto Insights Error]:", error);
+      console.error("[AI Anomaly Auto Insights Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal menghasilkan Insight Otomatis AI dari layanan Gemini.",
+        error: "Gagal menghasilkan Insight Otomatis AI dari layanan Gemini.",
       });
     }
   });
@@ -2447,15 +2439,13 @@ Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di a
         }),
       });
     } catch (error: any) {
-      console.error("[AI Anomaly History Chat Error]:", error);
+      console.error("[AI Anomaly History Chat Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal memproses pertanyaan riwayat anomali melalui layanan Gemini.",
+        error: "Gagal memproses pertanyaan riwayat anomali melalui layanan Gemini.",
       });
     }
   });
@@ -2643,15 +2633,13 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Budget Projection Error]:", error);
+      console.error("[AI Budget Projection Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal memproses proyeksi anggaran AI melalui layanan Gemini.",
+        error: "Gagal memproses proyeksi anggaran AI melalui layanan Gemini.",
       });
     }
   });
@@ -2802,15 +2790,13 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Financial Insights Error]:", error);
+      console.error("[AI Financial Insights Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal memuat AI Financial Insights dari layanan Gemini.",
+        error: "Gagal memuat AI Financial Insights dari layanan Gemini.",
       });
     }
   });
@@ -2996,15 +2982,13 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Financial Goal Tracker Error]:", error);
+      console.error("[AI Financial Goal Tracker Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal memproses saran Goal Tracker AI dari layanan Gemini.",
+        error: "Gagal memproses saran Goal Tracker AI dari layanan Gemini.",
       });
     }
   });
@@ -3204,15 +3188,13 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Debt Strategy Error]:", error);
+      console.error("[AI Debt Strategy Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal memproses analisis strategi utang AI melalui layanan Gemini.",
+        error: "Gagal memproses analisis strategi utang AI melalui layanan Gemini.",
       });
     }
   });
@@ -3392,25 +3374,90 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Cashflow Debt Allocation Error]:", error);
+      console.error("[AI Cashflow Debt Allocation Error]:", formatSafeServerError(error));
       const status =
         typeof error?.status === "number" && error.status >= 400
           ? error.status
           : 500;
       return res.status(status).json({
-        error:
-          error?.message ||
-          "Gagal memproses analisis arus kas & alokasi utang melalui layanan Gemini.",
+        error: "Gagal memproses analisis arus kas & alokasi utang melalui layanan Gemini.",
       });
     }
   });
 
+  const httpServer = http.createServer(app);
+
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: false,
+        ws: false,
+      },
       appType: "spa",
     });
+
+    // Serve a zero-WebSocket @vite/client shim so CSS injection and module hot context work
+    // without triggering failing HMR WebSocket connections behind the preview reverse proxy.
+    app.get("/@vite/client", (_req, res) => {
+      res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.send(`
+const sheetsMap = new Map();
+
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptDeps() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+
+export function injectQuery(url, queryToInject) {
+  if (typeof url !== 'string' || (url[0] !== '.' && url[0] !== '/')) {
+    return url;
+  }
+  const pathname = url.replace(/[?#].*$/, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return \`\${pathname}?\${queryToInject}\${search ? '&' + search.slice(1) : ''}\${hash || ''}\`;
+}
+
+export class ErrorOverlay extends (typeof HTMLElement !== 'undefined' ? HTMLElement : Object) {}
+`);
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
@@ -3420,7 +3467,7 @@ Aturan Ketat:
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }

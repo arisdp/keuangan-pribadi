@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AlertTriangle, RotateCcw, ShieldAlert } from 'lucide-react';
+import { logger } from '../utils/logger';
 
 interface Props {
   children: React.ReactNode;
@@ -28,7 +29,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   public override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    logger.error('ErrorBoundary caught UI error:', error?.name || 'RenderError');
     this.setState({ error, errorInfo });
   }
 
