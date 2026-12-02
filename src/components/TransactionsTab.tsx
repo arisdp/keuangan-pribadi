@@ -4,10 +4,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Transaction, Account, TransactionType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Sparkles, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home } from 'lucide-react';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Sparkles, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import { DEFAULT_KPR_COA_MAPPING, resolveEffectiveKprCoaMapping, resolveTransactionCoaCodes } from '../utils/kprPresets';
 import { showToast } from '../utils/toast';
+import { downloadCurrentMonthTransactionsSummaryCSV } from '../utils/exportMonthlyTransactionsCsv';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
@@ -2901,6 +2902,34 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Histori Jurnal Transaksi</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      const result = downloadCurrentMonthTransactionsSummaryCSV(transactions, accounts);
+                      showToast({
+                        type: result.transactionCount > 0 ? 'success' : 'info',
+                        title: 'Ringkasan CSV Diunduh',
+                        message:
+                          result.transactionCount > 0
+                            ? `${result.transactionCount} transaksi periode ${result.periodLabel} diekspor ke ${result.filename}.`
+                            : `Belum ada transaksi pada ${result.periodLabel}; ringkasan kosong diekspor ke ${result.filename}.`,
+                      });
+                    } catch (err) {
+                      logger.error('Gagal mengunduh ringkasan CSV bulan berjalan', err);
+                      showToast({
+                        type: 'error',
+                        title: 'Gagal Ekspor CSV',
+                        message: 'Terjadi kendala saat menyiapkan file ringkasan CSV.',
+                      });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                  title="Unduh file CSV ringkasan transaksi bulan berjalan"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>Unduh Ringkasan CSV</span>
+                </button>
                 <button
                   onClick={() => {
                     setIsCleanupModalOpen(true);

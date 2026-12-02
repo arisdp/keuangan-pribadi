@@ -8,6 +8,7 @@ import { DashboardHealthScannerCard } from './DashboardHealthScannerCard';
 import { DashboardAnomalyAlertBanner } from './DashboardAnomalyAlertBanner';
 import { Dashboard7DayVelocityAlertBanner } from './Dashboard7DayVelocityAlertBanner';
 import { SavingsAchievementCard } from './SavingsAchievementCard';
+import { SpendingTrendsSection } from './SpendingTrendsSection';
 import { CategoryAnomalyDetectionResult, SevenDayVelocityAlertResult } from '../utils/anomalyDetection';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
 import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Sparkles, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
@@ -3095,6 +3096,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         isFocusMode={isFocusMode}
         formatValue={formatValue}
         formatCompactValue={formatCompactValue}
+      />
+
+      {/* SPENDING TRENDS: PENGELUARAN BULANAN VS ANGGARAN (6 BULAN TERAKHIR) */}
+      <SpendingTrendsSection
+        transactions={transactions}
+        budgets={budgets}
+        isFocusMode={isFocusMode}
+        formatValue={formatValue}
+        formatCompactValue={formatCompactValue}
+        onOpenBudgetTab={() => onQuickAction('budget')}
+        onOpenTransactionsTab={() => onQuickAction('transactions')}
       />
 
       {/* PANEL WAWASAN AI TERKONSOLIDASI (3 PRIORITAS MINGGU INI) */}
