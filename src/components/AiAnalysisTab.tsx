@@ -21,6 +21,7 @@ import { AiBudgetProjectionCard } from './AiBudgetProjectionCard';
 import { AiFinancialInsightsCard } from './AiFinancialInsightsCard';
 import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
 import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
+import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -54,6 +55,12 @@ interface AiAnalysisTabProps {
   onBatchReassignTransactionCategories?: (
     assignments: Array<{ transactionIds: string[]; targetCategory: string }>
   ) => void;
+  onApplyDebtStrategy?: (params: {
+    strategy: 'avalanche' | 'snowball';
+    extraMonthly: number;
+    targetPriorityName?: string;
+    navigateToDebtsTab?: boolean;
+  }) => void;
 }
 
 export interface DebtPayoffItem {
@@ -228,6 +235,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   onConsolidateCategories,
   onReassignTransactionCategories,
   onBatchReassignTransactionCategories,
+  onApplyDebtStrategy,
 }) => {
   const formatterIDR = new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -2036,6 +2044,35 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 </p>
               </div>
             )}
+
+            {/* Deep AI Debt Categorization & Avalanche vs Snowball Strategy Panel */}
+            <AiDebtStrategyDeepPanel
+              activeDebts={debtAnalysis.activeDebts}
+              transactions={transactions}
+              currentExtraMonthly={extraDebtPayoff}
+              avalancheSummary={{
+                totalMonths: debtAnalysis.avalancheSim.totalMonths,
+                totalInterestPaid: debtAnalysis.avalancheSim.totalInterestPaid,
+              }}
+              snowballSummary={{
+                totalMonths: debtAnalysis.snowballSim.totalMonths,
+                totalInterestPaid: debtAnalysis.snowballSim.totalInterestPaid,
+              }}
+              recommendedLocalStrategy={debtAnalysis.recommendedStrategy}
+              onApplyStrategy={(params) => {
+                setSelectedDebtStrategy(params.strategy);
+                setExtraDebtPayoff(Math.max(0, params.extraMonthly));
+                if (onApplyDebtStrategy) {
+                  onApplyDebtStrategy(params);
+                } else {
+                  showToast({
+                    type: 'success',
+                    title: `Strategi ${params.strategy === 'avalanche' ? 'Debt Avalanche' : 'Debt Snowball'} Diterapkan`,
+                    message: `Tambahan alokasi +${formatterIDR.format(params.extraMonthly)}/bln.`,
+                  });
+                }
+              }}
+            />
           </div>
         )}
       </div>

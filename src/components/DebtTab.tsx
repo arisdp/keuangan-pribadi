@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
+import { LoanBalanceTrendChart } from './LoanBalanceTrendChart';
 import {
   DEFAULT_KPR_PRESETS,
   DEFAULT_KPR_COA_MAPPING,
@@ -119,6 +120,12 @@ interface DebtTabProps {
   ) => void;
   onDeleteDebt: (id: string) => void;
   onNavigateToPayDebt?: (debtId?: string) => void;
+  externalStrategyConfig?: {
+    strategy: 'avalanche' | 'snowball';
+    extraMonthly?: number;
+    targetDebtId?: string;
+    nonce: number;
+  } | null;
 }
 
 export const DebtTab: React.FC<DebtTabProps> = ({
@@ -130,6 +137,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   onAddDebt,
   onDeleteDebt,
   onNavigateToPayDebt,
+  externalStrategyConfig,
 }) => {
   // Custom Modal/Dialog States to replace window.confirm and window.alert
   const [confirmModal, setConfirmModal] = useState<{
@@ -435,6 +443,20 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [selectedSimDebtId, setSelectedSimDebtId] = useState<string>('all');
   const [simExtraMonthly, setSimExtraMonthly] = useState<number>(250000);
   const [simLumpSum, setSimLumpSum] = useState<number>(0);
+
+  useEffect(() => {
+    if (!externalStrategyConfig) return;
+    setStrategy(externalStrategyConfig.strategy);
+    if (
+      typeof externalStrategyConfig.extraMonthly === 'number' &&
+      Number.isFinite(externalStrategyConfig.extraMonthly)
+    ) {
+      setSimExtraMonthly(Math.max(0, Math.round(externalStrategyConfig.extraMonthly)));
+    }
+    if (externalStrategyConfig.targetDebtId) {
+      setSelectedSimDebtId(externalStrategyConfig.targetDebtId);
+    }
+  }, [externalStrategyConfig]);
 
   const simResult = React.useMemo(() => {
     const targetDebts = selectedSimDebtId === 'all'
@@ -2217,6 +2239,17 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* SECTION 2B: RECHARTS ACTIVE LOAN BALANCE DECLINE TREND */}
+      <LoanBalanceTrendChart
+        activeDebts={allDebts.filter((d) => d.balance > 0)}
+        transactions={transactions}
+        strategy={strategy}
+        simExtraMonthly={simExtraMonthly}
+        simLumpSum={simLumpSum}
+        formatterIDR={formatterIDR}
+        formatCompactIDR={formatCompactIDR}
+      />
 
       {/* SECTION 3: WHAT-IF DEBT PAYOFF SIMULATOR */}
       <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 rounded-2xl text-white shadow-xl border border-indigo-800/50 space-y-6">

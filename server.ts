@@ -3009,6 +3009,214 @@ Aturan Ketat:
     }
   });
 
+  // 19. AI Deep Debt Strategy & Effective Interest Analysis (gemini-4-hydrogen)
+  app.post("/api/ai-debt-strategy", async (req, res) => {
+    try {
+      const payload = req.body?.payload;
+      if (!payload || !Array.isArray(payload.debts) || payload.debts.length === 0) {
+        return res.status(400).json({
+          error: "Minimal satu pinjaman aktif diperlukan untuk analisis strategi utang AI.",
+        });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(503).json({
+          error:
+            "Kunci API Gemini belum terkonfigurasi di server. Tambahkan GEMINI_API_KEY di Settings > Secrets untuk mengaktifkan analisis strategi utang AI.",
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { "User-Agent": "aistudio-build" },
+        },
+      });
+
+      const compactDebts = payload.debts.slice(0, 15).map((d: any) => ({
+        id: String(d?.id || ""),
+        name: String(d?.name || ""),
+        category: String(d?.category || "Pinjaman"),
+        balance: Math.max(0, Math.round(Number(d?.balance) || 0)),
+        nominalApr: Number(d?.nominalApr) || 0,
+        effectiveApr: Number(d?.effectiveApr) || 0,
+        aprMethodNote: String(d?.aprMethodNote || ""),
+        interestTierLabel: String(d?.interestTierLabel || ""),
+        monthlyInterestCost: Math.max(0, Math.round(Number(d?.monthlyInterestCost) || 0)),
+        minPayment: Math.max(0, Math.round(Number(d?.minPayment) || 0)),
+        purpose: String(d?.purpose || "consumptive"),
+      }));
+
+      const avalancheMonths = Math.max(0, Math.round(Number(payload?.avalancheSummary?.totalMonths) || 0));
+      const avalancheInterest = Math.max(0, Math.round(Number(payload?.avalancheSummary?.totalInterestPaid) || 0));
+      const snowballMonths = Math.max(0, Math.round(Number(payload?.snowballSummary?.totalMonths) || 0));
+      const snowballInterest = Math.max(0, Math.round(Number(payload?.snowballSummary?.totalInterestPaid) || 0));
+      const freeMonthlySurplus = Math.round(Number(payload?.freeMonthlySurplus) || 0);
+      const currentExtraMonthly = Math.max(0, Math.round(Number(payload?.currentExtraMonthly) || 0));
+      const totalMonthlyInterestBurn = Math.max(0, Math.round(Number(payload?.totalMonthlyInterestBurn) || 0));
+
+      const prompt = `Anda adalah penasihat restrukturisasi dan strategi pelunasan utang pribadi Indonesia.
+Tugas Anda adalah menganalisis daftar pinjaman aktif pengguna berdasarkan BUNGA EFEKTIF tahunan, beban bunga bulanan, sifat utang (konsumtif vs produktif), serta perbandingan matematis metode Debt Avalanche vs Debt Snowball.
+
+Ringkasan Kondisi Arus Kas & Simulasi:
+- Surplus kas bebas bulanan (rata-rata 3 bln setelah pengeluaran & cicilan minimum): Rp ${freeMonthlySurplus.toLocaleString("id-ID")}
+- Alokasi ekstra pelunasan yang sedang disimulasikan pengguna: Rp ${currentExtraMonthly.toLocaleString("id-ID")}/bulan
+- Total beban bunga seluruh utang saat ini: Rp ${totalMonthlyInterestBurn.toLocaleString("id-ID")}/bulan
+- Simulasi Debt Avalanche: ${avalancheMonths} bulan, total bunga Rp ${avalancheInterest.toLocaleString("id-ID")}
+- Simulasi Debt Snowball: ${snowballMonths} bulan, total bunga Rp ${snowballInterest.toLocaleString("id-ID")}
+- Selisih hemat bunga Avalanche vs Snowball: Rp ${Math.max(0, snowballInterest - avalancheInterest).toLocaleString("id-ID")}
+
+Daftar Pinjaman Aktif (sudah diurutkan dari bunga efektif tertinggi):
+${JSON.stringify(compactDebts, null, 2)}
+
+Aturan Ketat:
+1. Tentukan \`recommendedStrategy\` ('avalanche' atau 'snowball'):
+   - Pilih 'avalanche' apabila terdapat pinjaman berbunga efektif tinggi atau selisih hemat bunga Avalanche signifikan.
+   - Pilih 'snowball' hanya apabila selisih bunga sangat tipis dan pelunasan cepat pinjaman kecil memberi kelegaan arus kas bulanan lebih besar.
+2. Identifikasi \`highestInterestDebtId\` & \`highestInterestDebtName\` persis sesuai pinjaman dengan \`effectiveApr\` tertinggi dari input di atas, lalu jelaskan \`highestInterestReason\` dalam 1-2 kalimat konkret (sebutkan % bunga efektif & beban bunga/bulan).
+3. Tentukan \`targetPriorityDebtId\` & \`targetPriorityDebtName\` sesuai strategi yang direkomendasikan.
+4. Hitung \`recommendedExtraMonthly\` (kelipatan Rp 50.000, realistis dan aman terhadap \`freeMonthlySurplus\`; jika surplus <= 0, sarankan nominal konservatif Rp 100.000 - Rp 250.000 dari efisiensi pos konsumtif).
+5. Berikan \`strategyHeadline\` (judul singkat 5-10 kata), \`strategyRationale\` (2-3 kalimat Bahasa Indonesia lugas tanpa angka fiktif), dan tepat 3 \`actionSteps\` konkret yang langsung dapat dijalankan pengguna.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              recommendedStrategy: {
+                type: Type.STRING,
+                description: "'avalanche' atau 'snowball'.",
+              },
+              strategyHeadline: {
+                type: Type.STRING,
+                description: "Judul rekomendasi strategi pelunasan yang singkat dan jelas.",
+              },
+              strategyRationale: {
+                type: Type.STRING,
+                description: "Alasan pemilihan metode Avalanche vs Snowball dalam 2-3 kalimat.",
+              },
+              highestInterestDebtId: {
+                type: Type.STRING,
+                description: "ID pinjaman dengan bunga efektif tertinggi dari input.",
+              },
+              highestInterestDebtName: {
+                type: Type.STRING,
+                description: "Nama pinjaman dengan bunga efektif tertinggi dari input.",
+              },
+              highestInterestReason: {
+                type: Type.STRING,
+                description: "Penjelasan 1-2 kalimat mengapa pinjaman ini paling mahal secara bunga efektif.",
+              },
+              targetPriorityDebtId: {
+                type: Type.STRING,
+                description: "ID pinjaman prioritas #1 yang harus diserang terlebih dahulu.",
+              },
+              targetPriorityDebtName: {
+                type: Type.STRING,
+                description: "Nama pinjaman prioritas #1.",
+              },
+              recommendedExtraMonthly: {
+                type: Type.NUMBER,
+                description: "Tambahan cicilan bulanan yang direkomendasikan (Rupiah kelipatan 50000).",
+              },
+              actionSteps: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "3 langkah eksekusi pelunasan utang yang konkret.",
+              },
+            },
+            required: [
+              "recommendedStrategy",
+              "strategyHeadline",
+              "strategyRationale",
+              "highestInterestDebtId",
+              "highestInterestDebtName",
+              "highestInterestReason",
+              "targetPriorityDebtId",
+              "targetPriorityDebtName",
+              "recommendedExtraMonthly",
+              "actionSteps",
+            ],
+          },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        return res.status(502).json({
+          error: "Model AI tidak mengembalikan hasil analisis strategi utang. Silakan coba lagi.",
+        });
+      }
+
+      const parsed = JSON.parse(rawText);
+      const strategy: "avalanche" | "snowball" =
+        String(parsed?.recommendedStrategy || "").toLowerCase() === "snowball"
+          ? "snowball"
+          : "avalanche";
+
+      const highestFallback = compactDebts[0];
+      const highestMatched =
+        compactDebts.find((d: any) => d.id === String(parsed?.highestInterestDebtId || "")) ||
+        highestFallback;
+
+      const targetFallback =
+        strategy === "snowball"
+          ? [...compactDebts].sort((a: any, b: any) => a.balance - b.balance)[0]
+          : highestFallback;
+      const targetMatched =
+        compactDebts.find((d: any) => d.id === String(parsed?.targetPriorityDebtId || "")) ||
+        targetFallback;
+
+      const rawExtra = Number(parsed?.recommendedExtraMonthly);
+      const recommendedExtraMonthly =
+        Number.isFinite(rawExtra) && rawExtra > 0
+          ? Math.max(50000, Math.round(rawExtra / 50000) * 50000)
+          : Math.max(100000, currentExtraMonthly || 250000);
+
+      const actionSteps = Array.isArray(parsed?.actionSteps)
+        ? parsed.actionSteps
+            .map((s: any) => String(s || "").trim())
+            .filter(Boolean)
+            .slice(0, 3)
+        : [];
+
+      return res.json({
+        recommendedStrategy: strategy,
+        strategyHeadline:
+          String(parsed?.strategyHeadline || "").trim() ||
+          `Prioritaskan Strategi ${strategy === "avalanche" ? "Debt Avalanche" : "Debt Snowball"}`,
+        strategyRationale: String(parsed?.strategyRationale || "").trim(),
+        highestInterestDebtId: highestMatched.id,
+        highestInterestDebtName: highestMatched.name,
+        highestInterestReason: String(parsed?.highestInterestReason || "").trim(),
+        targetPriorityDebtId: targetMatched.id,
+        targetPriorityDebtName: targetMatched.name,
+        recommendedExtraMonthly,
+        actionSteps,
+        generatedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Debt Strategy Error]:", error);
+      const status =
+        typeof error?.status === "number" && error.status >= 400
+          ? error.status
+          : 500;
+      return res.status(status).json({
+        error:
+          error?.message ||
+          "Gagal memproses analisis strategi utang AI melalui layanan Gemini.",
+      });
+    }
+  });
+
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

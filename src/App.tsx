@@ -2664,6 +2664,37 @@ export default function App() {
     endDate?: string;
     nonce: number;
   } | null>(null);
+  const [pendingDebtStrategyConfig, setPendingDebtStrategyConfig] = useState<{
+    strategy: 'avalanche' | 'snowball';
+    extraMonthly?: number;
+    targetDebtId?: string;
+    nonce: number;
+  } | null>(null);
+
+  const handleApplyAiDebtStrategy = (params: {
+    strategy: 'avalanche' | 'snowball';
+    extraMonthly: number;
+    targetPriorityName?: string;
+    navigateToDebtsTab?: boolean;
+  }) => {
+    setPendingDebtStrategyConfig({
+      strategy: params.strategy,
+      extraMonthly: Math.max(0, params.extraMonthly),
+      targetDebtId: 'all',
+      nonce: Date.now(),
+    });
+    const methodLabel = params.strategy === 'avalanche' ? 'Debt Avalanche' : 'Debt Snowball';
+    const targetInfo = params.targetPriorityName ? ` · Prioritas #1: ${params.targetPriorityName}` : '';
+    showToast({
+      type: 'success',
+      title: `Strategi ${methodLabel} Diterapkan`,
+      message: `Disinkronkan ke Urutan Prioritas & Simulator What-If${targetInfo}.`,
+    });
+    if (params.navigateToDebtsTab) {
+      setActiveTab('debts');
+      scrollWorkspaceToTop();
+    }
+  };
 
   const undismissedAnomalies = useMemo(
     () =>
@@ -3584,6 +3615,7 @@ export default function App() {
                     transactions={transactions}
                     kprPresets={kprPresets}
                     kprCoaMapping={kprCoaMapping}
+                    externalStrategyConfig={pendingDebtStrategyConfig}
                     onAddDebt={handleAddDebt}
                     onDeleteDebt={handleDeleteDebt}
                     onNavigateToPayDebt={(debtId) => {
@@ -3701,6 +3733,7 @@ export default function App() {
                     onConsolidateCategories={handleConsolidateCategories}
                     onReassignTransactionCategories={handleReassignTransactionCategories}
                     onBatchReassignTransactionCategories={handleBatchReassignTransactionCategories}
+                    onApplyDebtStrategy={handleApplyAiDebtStrategy}
                   />
                 )}
               </motion.div>

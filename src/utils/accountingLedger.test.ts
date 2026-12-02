@@ -17,6 +17,11 @@ import {
   calculateCoaLedgerBalances,
 } from './accountingLedger';
 import { reviewAccountingHistory } from './accountingHistoryReview';
+import {
+  buildActiveLoansBalanceTimeline,
+  categorizeActiveDebtsByEffectiveInterest,
+  computeEffectiveAprForDebt,
+} from './debtStrategyAnalytics';
 
 const bank: Account = {
   id: 'bank-1',
@@ -414,4 +419,127 @@ test('syncs unlinked KPR and personal loan debts into journal ledger and balance
   assert.equal(summary.totalLiabilities, 475_000_000);
   assert.equal(summary.isBalanced, true);
 });
+
+test('categorizes active debts by effective interest rate including flat KPR conversion and tiered KPR', () => {
+  const flatLoan: Debt = {
+    id: 'flat-1',
+    name: 'KPR Subsidi Flat',
+    balance: 100_000_000,
+    interestRate: 7,
+    minPayment: 2_500_000,
+    purpose: 'productive',
+    category: 'KPR / Properti',
+    kprScheme: 'flat',
+    tenorMonths: 120,
+  };
+  const tieredKpr: Debt = {
+    id: 'tiered-1',
+    name: 'KPR Komersial Tiered',
+    balance: 300_000_000,
+    interestRate: 5,
+    minPayment: 3_500_000,
+    purpose: 'productive',
+    category: 'KPR / Properti',
+    kprScheme: 'tiered',
+    fixedRate: 5,
+    fixedYears: 3,
+    floatingRate: 12,
+    tenorMonths: 180,
+  };
+  const creditCard: Debt = {
+    id: 'cc-1',
+    name: 'Kartu Kredit Utama',
+    balance: 12_000_000,
+    interestRate: 21,
+    minPayment: 1_200_000,
+    purpose: 'consumptive',
+    category: 'Kartu Kredit',
+  };
+  const paidOff: Debt = {
+    id: 'paid-1',
+    name: 'Pinjaman Lunas',
+    balance: 0,
+    interestRate: 30,
+    minPayment: 0,
+    purpose: 'consumptive',
+    category: 'PayLater',
+  };
+
+  const flatEff = computeEffectiveAprForDebt(flatLoan);
+  assert.ok(flatEff.effectiveApr > 13 && flatEff.effectiveApr < 14.5);
+
+  const summary = categorizeActiveDebtsByEffectiveInterest([
+    flatLoan,
+    tieredKpr,
+    creditCard,
+    paidOff,
+  ]);
+  assert.equal(summary.assessments.length, 3);
+  assert.equal(summary.highestEffectiveDebt?.id, 'cc-1');
+  assert.equal(summary.assessments[0].interestTier, 'high');
+  assert.equal(summary.assessments[1].id, 'flat-1');
+  assert.equal(summary.assessments[1].interestTier, 'medium');
+  assert.equal(summary.assessments[2].id, 'tiered-1');
+  assert.equal(summary.highCount, 1);
+  assert.equal(summary.mediumCount, 2);
+  assert.equal(summary.lowCount, 0);
+});
+
+test('builds combined historical and projected declining balance timeline for active loans', () => {
+  const now = new Date();
+  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+  const prevDateStr = `${prevMonth.getFullYear()}-${String(prevMonth.getMonth() + 1).padStart(2, '0')}-15`;
+  const curDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-05`;
+
+  const activeLoan: Debt = {
+    id: 'loan-trend-1',
+    name: 'KTA Aktif',
+    balance: 10_000_000,
+    interestRate: 12,
+    minPayment: 2_000_000,
+    purpose: 'consumptive',
+    category: 'Pinjaman Bank',
+    startDate: prevDateStr,
+  };
+
+  const txs: Transaction[] = [
+    transaction({
+      id: 'tx-pay-cur',
+      date: curDateStr,
+      type: 'expense',
+      amount: 2_000_000,
+      linkedDebtId: 'loan-trend-1',
+      linkedDebtAction: 'pay',
+      linkedKprBreakdown: {
+        principalPart: 1_900_000,
+        interestPart: 100_000,
+      },
+    }),
+  ];
+
+  const timeline = buildActiveLoansBalanceTimeline({
+    activeDebts: [activeLoan],
+    transactions: txs,
+    horizonMode: 'payoff',
+    scenario: 'whatif',
+    extraMonthly: 1_000_000,
+    strategy: 'avalanche',
+  });
+
+  assert.equal(timeline.series.length, 1);
+  assert.equal(timeline.hasHistoricalTransactions, true);
+  assert.ok(timeline.points.some((p) => p.phase === 'history'));
+  assert.ok(timeline.points.some((p) => p.phase === 'current'));
+  assert.ok(timeline.points.some((p) => p.phase === 'projection'));
+
+  const key = timeline.series[0].key;
+  const histPoint = timeline.points.find((p) => p.phase === 'history');
+  const curPoint = timeline.points.find((p) => p.phase === 'current');
+  const lastPoint = timeline.points[timeline.points.length - 1];
+
+  assert.equal(Number(histPoint?.[key]), 11_900_000);
+  assert.equal(Number(curPoint?.[key]), 10_000_000);
+  assert.equal(Number(lastPoint?.[key]), 0);
+});
+
 
