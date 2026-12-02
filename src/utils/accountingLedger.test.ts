@@ -19,9 +19,15 @@ import {
 import { reviewAccountingHistory } from './accountingHistoryReview';
 import {
   buildActiveLoansBalanceTimeline,
+  buildDebtCategoryComposition,
   categorizeActiveDebtsByEffectiveInterest,
   computeEffectiveAprForDebt,
+  simulateKprInterestRateWhatIf,
 } from './debtStrategyAnalytics';
+import {
+  buildBalanceSheetLiabilityGroups,
+  filterLiabilityRowsByStatus,
+} from './balanceSheetLiabilities';
 
 const bank: Account = {
   id: 'bank-1',
@@ -541,5 +547,218 @@ test('builds combined historical and projected declining balance timeline for ac
   assert.equal(Number(curPoint?.[key]), 10_000_000);
   assert.equal(Number(lastPoint?.[key]), 0);
 });
+
+test('aggregates combined loans, credit cards, and paylater balances into normalized category pie slices', () => {
+  const debtsList: Debt[] = [
+    {
+      id: 'kpr-a',
+      name: 'KPR Rumah',
+      balance: 300_000_000,
+      interestRate: 8.5,
+      minPayment: 3_200_000,
+      purpose: 'productive',
+      category: 'KPR / Properti',
+    },
+    {
+      id: 'cc-a',
+      name: 'Kartu Kredit BCA',
+      balance: 15_000_000,
+      interestRate: 21,
+      minPayment: 1_500_000,
+      purpose: 'consumptive',
+      category: 'Kartu Kredit',
+    },
+    {
+      id: 'cc-b',
+      name: 'Kartu Kredit Mandiri',
+      balance: 5_000_000,
+      interestRate: 21,
+      minPayment: 500_000,
+      purpose: 'consumptive',
+      category: 'Kartu Kredit',
+    },
+    {
+      id: 'pl-a',
+      name: 'Shopee PayLater',
+      balance: 10_000_000,
+      interestRate: 24,
+      minPayment: 1_000_000,
+      purpose: 'consumptive',
+      category: 'PayLater / Fintech',
+    },
+    {
+      id: 'kta-a',
+      name: 'KTA Bank',
+      balance: 70_000_000,
+      interestRate: 12,
+      minPayment: 2_500_000,
+      purpose: 'consumptive',
+      category: 'Pinjaman Bank / KTA',
+    },
+    {
+      id: 'lunas-a',
+      name: 'Pinjaman Lunas',
+      balance: 0,
+      interestRate: 15,
+      minPayment: 0,
+      purpose: 'consumptive',
+      category: 'Pinjaman Bank / KTA',
+    },
+  ];
+
+  const comp = buildDebtCategoryComposition(debtsList);
+  assert.equal(comp.totalBalance, 400_000_000);
+  assert.equal(comp.totalCount, 5);
+  assert.equal(comp.slices.length, 4);
+  assert.equal(comp.slices[0].category, 'KPR / Properti');
+  assert.equal(comp.slices[0].percentage, 75);
+  assert.equal(comp.slices[1].category, 'Pinjaman Bank / KTA');
+  assert.equal(comp.slices[1].percentage, 17.5);
+  assert.equal(comp.slices[2].category, 'Kartu Kredit');
+  assert.equal(comp.slices[2].count, 2);
+  assert.equal(comp.slices[2].percentage, 5);
+  assert.equal(comp.slices[3].category, 'PayLater');
+  assert.equal(comp.slices[3].percentage, 2.5);
+});
+
+test('simulates KPR interest rate hikes, rate cuts, fixed-tenor mode, and negative amortization accurately', () => {
+  const rateHikeFixedPay = simulateKprInterestRateWhatIf({
+    principal: 400_000_000,
+    baselineAnnualRate: 8,
+    baselineTenorMonths: 180,
+    newAnnualRate: 10,
+    lockMode: 'fixed-payment',
+  });
+  assert.equal(rateHikeFixedPay.isNegativeAmortization, false);
+  assert.ok(rateHikeFixedPay.simulatedMonths > rateHikeFixedPay.baselineMonths);
+  assert.ok(rateHikeFixedPay.interestDelta > 0);
+  assert.equal(rateHikeFixedPay.monthlyPaymentDelta, 0);
+
+  const rateCutFixedPay = simulateKprInterestRateWhatIf({
+    principal: 400_000_000,
+    baselineAnnualRate: 10,
+    baselineTenorMonths: 180,
+    newAnnualRate: 7.5,
+    lockMode: 'fixed-payment',
+  });
+  assert.equal(rateCutFixedPay.isNegativeAmortization, false);
+  assert.ok(rateCutFixedPay.simulatedMonths < rateCutFixedPay.baselineMonths);
+  assert.ok(rateCutFixedPay.interestDelta < 0);
+
+  const negAmort = simulateKprInterestRateWhatIf({
+    principal: 400_000_000,
+    baselineAnnualRate: 6,
+    baselineTenorMonths: 180,
+    newAnnualRate: 15,
+    lockMode: 'fixed-payment',
+  });
+  assert.equal(negAmort.isNegativeAmortization, true);
+  assert.ok(negAmort.minViableMonthlyPayment > negAmort.baselineMonthlyPayment);
+
+  const rateHikeFixedTenor = simulateKprInterestRateWhatIf({
+    principal: 400_000_000,
+    baselineAnnualRate: 8,
+    baselineTenorMonths: 180,
+    newAnnualRate: 11,
+    lockMode: 'fixed-tenor',
+  });
+  assert.equal(rateHikeFixedTenor.simulatedMonths, rateHikeFixedTenor.baselineMonths);
+  assert.ok(rateHikeFixedTenor.monthlyPaymentDelta > 0);
+  assert.ok(rateHikeFixedTenor.interestDelta > 0);
+});
+
+test('separates Balance Sheet liabilities into Credit Cards, PayLater, and Bank/KPR groups with available limits and global status filtering', () => {
+  const ccActive: Account = {
+    id: 'cc-1',
+    name: 'BCA Card Platinum',
+    type: 'credit-card',
+    startingBalance: 20_000_000,
+    creditLimit: 20_000_000,
+    currentBalance: 14_000_000,
+    usedLimit: 6_000_000,
+    coaCode: '2100',
+  };
+  const ccPaid: Account = {
+    id: 'cc-2',
+    name: 'Mandiri Signature',
+    type: 'credit-card',
+    startingBalance: 15_000_000,
+    creditLimit: 15_000_000,
+    currentBalance: 15_000_000,
+    usedLimit: 0,
+    coaCode: '2100',
+  };
+  const plActive: Account = {
+    id: 'pl-1',
+    name: 'GoPayLater',
+    type: 'paylater',
+    startingBalance: 5_000_000,
+    creditLimit: 5_000_000,
+    currentBalance: 3_500_000,
+    usedLimit: 1_500_000,
+    coaCode: '2200',
+  };
+  const kprActive: Debt = {
+    id: 'kpr-1',
+    name: 'KPR Rumah',
+    balance: 350_000_000,
+    interestRate: 8.5,
+    minPayment: 3_500_000,
+    purpose: 'productive',
+    category: 'KPR / Properti',
+    propertyPrice: 500_000_000,
+    downPayment: 100_000_000,
+  };
+  const bankPaid: Debt = {
+    id: 'loan-paid',
+    name: 'KTA Selesai',
+    balance: 0,
+    interestRate: 12,
+    minPayment: 0,
+    purpose: 'consumptive',
+    category: 'Pinjaman Bank / KTA',
+  };
+
+  const structured = buildBalanceSheetLiabilityGroups({
+    accounts: [bank, ccActive, ccPaid, plActive],
+    debts: [kprActive, bankPaid],
+    transactions: [
+      transaction({ id: 't-cc', accountId: 'cc-1', amount: 1_000_000 }),
+      transaction({ id: 't-pl', accountId: 'pl-1', amount: 500_000 }),
+    ],
+    ledgerCreditBillsTotal: 7_500_000,
+    ledgerActiveLoansTotal: 350_000_000,
+  });
+
+  assert.equal(structured.creditCards.rows.length, 2);
+  assert.equal(structured.creditCards.activeCount, 1);
+  assert.equal(structured.creditCards.paidCount, 1);
+  assert.equal(structured.creditCards.rows[0].remainingAmount, 6_000_000);
+  assert.equal(structured.creditCards.rows[0].availableLimit, 14_000_000);
+  assert.equal(structured.creditCards.rows[0].status, 'active');
+  assert.equal(structured.creditCards.rows[1].availableLimit, 15_000_000);
+  assert.equal(structured.creditCards.rows[1].status, 'paid');
+
+  assert.equal(structured.paylaters.rows.length, 1);
+  assert.equal(structured.paylaters.rows[0].remainingAmount, 1_500_000);
+  assert.equal(structured.paylaters.rows[0].availableLimit, 3_500_000);
+
+  assert.equal(structured.bankLoans.rows.length, 2);
+  assert.equal(structured.bankLoans.rows[0].originalPlafon, 400_000_000);
+  assert.equal(structured.bankLoans.rows[0].status, 'active');
+  assert.equal(structured.bankLoans.rows[1].status, 'paid');
+
+  assert.equal(structured.totalCount, 5);
+  assert.equal(structured.totalActiveCount, 3);
+  assert.equal(structured.totalPaidCount, 2);
+  assert.equal(structured.creditJournalDelta, 0);
+  assert.equal(structured.loanJournalDelta, 0);
+
+  assert.equal(filterLiabilityRowsByStatus(structured.creditCards.rows, 'active').length, 1);
+  assert.equal(filterLiabilityRowsByStatus(structured.creditCards.rows, 'paid').length, 1);
+  assert.equal(filterLiabilityRowsByStatus(structured.bankLoans.rows, 'paid').length, 1);
+});
+
+
 
 

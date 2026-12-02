@@ -534,3 +534,393 @@ export function buildActiveLoansBalanceTimeline(params: {
       maxPayoffMonth >= 360 ? `> 30 Tahun (${zeroMeta.label})` : zeroMeta.label,
   };
 }
+
+export interface DebtCategorySliceItem {
+  id: string;
+  name: string;
+  balance: number;
+  effectiveApr: number;
+  minPayment: number;
+  shareWithinCategoryPct: number;
+}
+
+export interface DebtCategorySlice {
+  category: string;
+  color: string;
+  balance: number;
+  percentage: number;
+  count: number;
+  weightedApr: number;
+  items: DebtCategorySliceItem[];
+}
+
+export interface DebtCategoryCompositionResult {
+  totalBalance: number;
+  totalCount: number;
+  slices: DebtCategorySlice[];
+}
+
+const DEBT_CATEGORY_META: Record<string, { label: string; color: string }> = {
+  kpr: { label: 'KPR / Properti', color: '#4f46e5' },
+  creditCard: { label: 'Kartu Kredit', color: '#e11d48' },
+  paylater: { label: 'PayLater', color: '#d97706' },
+  bankLoan: { label: 'Pinjaman Bank / KTA', color: '#2563eb' },
+  vehicle: { label: 'Cicilan Kendaraan', color: '#059669' },
+  other: { label: 'Pinjaman Lainnya', color: '#64748b' },
+};
+
+export function normalizeDebtCategoryKey(debt: Debt): keyof typeof DEBT_CATEGORY_META {
+  const cat = (debt.category || '').toLowerCase();
+  const name = (debt.name || '').toLowerCase();
+
+  if (cat.includes('kpr') || cat.includes('properti') || Boolean(debt.kprScheme) || /\bkpr\b/.test(name)) {
+    return 'kpr';
+  }
+  if (cat.includes('kartu kredit') || cat.includes('credit card')) {
+    return 'creditCard';
+  }
+  if (cat.includes('paylater') || cat.includes('pay later') || cat.includes('fintech')) {
+    return 'paylater';
+  }
+  if (cat.includes('kendaraan') || cat.includes('mobil') || cat.includes('motor') || cat.includes('leasing')) {
+    return 'vehicle';
+  }
+  if (cat.includes('bank') || cat.includes('kta') || cat.includes('personal') || cat.includes('kredit')) {
+    return 'bankLoan';
+  }
+  return 'other';
+}
+
+export function buildDebtCategoryComposition(activeDebts: Debt[]): DebtCategoryCompositionResult {
+  const valid = (activeDebts || []).filter((d) => normalizeAbsAmount(d.balance) > 0);
+  if (valid.length === 0) {
+    return {
+      totalBalance: 0,
+      totalCount: 0,
+      slices: [],
+    };
+  }
+
+  const totalBalance = valid.reduce((sum, d) => sum + normalizeAbsAmount(d.balance), 0);
+  const grouped = new Map<
+    keyof typeof DEBT_CATEGORY_META,
+    {
+      balance: number;
+      weightedAprNumerator: number;
+      items: Array<{ id: string; name: string; balance: number; effectiveApr: number; minPayment: number }>;
+    }
+  >();
+
+  valid.forEach((debt) => {
+    const key = normalizeDebtCategoryKey(debt);
+    const bal = normalizeAbsAmount(debt.balance);
+    const { effectiveApr } = computeEffectiveAprForDebt(debt);
+    const entry = grouped.get(key) || {
+      balance: 0,
+      weightedAprNumerator: 0,
+      items: [],
+    };
+    entry.balance += bal;
+    entry.weightedAprNumerator += bal * effectiveApr;
+    entry.items.push({
+      id: debt.id,
+      name: debt.name,
+      balance: bal,
+      effectiveApr,
+      minPayment: normalizeAbsAmount(debt.minPayment),
+    });
+    grouped.set(key, entry);
+  });
+
+  const slices: DebtCategorySlice[] = Array.from(grouped.entries())
+    .map(([key, bucket]) => {
+      const meta = DEBT_CATEGORY_META[key];
+      const sortedItems = bucket.items
+        .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name))
+        .map((item) => ({
+          ...item,
+          shareWithinCategoryPct:
+            bucket.balance > 0 ? Number(((item.balance / bucket.balance) * 100).toFixed(1)) : 0,
+        }));
+      return {
+        category: meta.label,
+        color: meta.color,
+        balance: Math.round(bucket.balance),
+        percentage: totalBalance > 0 ? Number(((bucket.balance / totalBalance) * 100).toFixed(1)) : 0,
+        count: sortedItems.length,
+        weightedApr:
+          bucket.balance > 0
+            ? Number((bucket.weightedAprNumerator / bucket.balance).toFixed(2))
+            : 0,
+        items: sortedItems,
+      };
+    })
+    .sort((a, b) => b.balance - a.balance);
+
+  return {
+    totalBalance: Math.round(totalBalance),
+    totalCount: valid.length,
+    slices,
+  };
+}
+
+export type KprWhatIfLockMode = 'fixed-payment' | 'fixed-tenor';
+
+export interface KprRateComparisonPoint {
+  year: number;
+  yearLabel: string;
+  baselineBalance: number;
+  simulatedBalance: number;
+}
+
+export interface KprInterestWhatIfResult {
+  principal: number;
+  baselineRate: number;
+  simulatedRate: number;
+  rateDelta: number;
+  lockMode: KprWhatIfLockMode;
+  baselineMonths: number;
+  simulatedMonths: number;
+  monthsDelta: number;
+  baselineMonthlyPayment: number;
+  simulatedMonthlyPayment: number;
+  monthlyPaymentDelta: number;
+  baselineTotalInterest: number;
+  simulatedTotalInterest: number;
+  interestDelta: number;
+  isNegativeAmortization: boolean;
+  isCappedAtMaxTenor: boolean;
+  minViableMonthlyPayment: number;
+  monthlyInterestAtNewRate: number;
+  yearlyComparison: KprRateComparisonPoint[];
+}
+
+function calcAnnuityMonthly(principal: number, annualRatePct: number, months: number): number {
+  if (principal <= 0 || months <= 0) return 0;
+  if (annualRatePct <= 0) return principal / months;
+  const r = annualRatePct / 100 / 12;
+  const factor = Math.pow(1 + r, months);
+  return (principal * (r * factor)) / (factor - 1);
+}
+
+function runFixedPaymentTrajectory(
+  principal: number,
+  annualRatePct: number,
+  monthlyPayment: number,
+  maxMonths = 600
+): {
+  months: number;
+  totalInterest: number;
+  yearlyBalances: number[];
+  isNegativeAmortization: boolean;
+  isCapped: boolean;
+} {
+  const r = Math.max(0, annualRatePct) / 100 / 12;
+  if (principal <= 0) {
+    return {
+      months: 0,
+      totalInterest: 0,
+      yearlyBalances: [0],
+      isNegativeAmortization: false,
+      isCapped: false,
+    };
+  }
+
+  const firstMonthInterest = principal * r;
+  if (monthlyPayment <= firstMonthInterest + 1) {
+    // Negative amortization: payment does not cover interest
+    const yearlyBalances: number[] = [Math.round(principal)];
+    let bal = principal;
+    for (let y = 1; y <= 15; y++) {
+      for (let m = 0; m < 12; m++) {
+        const interest = bal * r;
+        bal = bal + interest - monthlyPayment;
+      }
+      yearlyBalances.push(Math.round(bal));
+    }
+    return {
+      months: maxMonths,
+      totalInterest: Math.round(firstMonthInterest * maxMonths),
+      yearlyBalances,
+      isNegativeAmortization: true,
+      isCapped: true,
+    };
+  }
+
+  let rem = principal;
+  let month = 0;
+  let totalInterest = 0;
+  const yearlyBalances: number[] = [Math.round(principal)];
+
+  while (rem > 0.5 && month < maxMonths) {
+    month++;
+    const interest = rem * r;
+    const principalPaid = Math.min(rem, Math.max(0, monthlyPayment - interest));
+    rem = Math.max(0, rem - principalPaid);
+    totalInterest += interest;
+    if (month % 12 === 0 || rem <= 0.5) {
+      yearlyBalances.push(Math.round(rem));
+    }
+  }
+
+  return {
+    months: month,
+    totalInterest: Math.round(totalInterest),
+    yearlyBalances,
+    isNegativeAmortization: false,
+    isCapped: rem > 0.5,
+  };
+}
+
+function runFixedTenorTrajectory(
+  principal: number,
+  annualRatePct: number,
+  tenorMonths: number
+): {
+  monthlyPayment: number;
+  totalInterest: number;
+  yearlyBalances: number[];
+} {
+  const safeTenor = Math.max(1, Math.min(480, Math.round(tenorMonths)));
+  const payment = calcAnnuityMonthly(principal, annualRatePct, safeTenor);
+  const r = Math.max(0, annualRatePct) / 100 / 12;
+
+  let rem = principal;
+  let totalInterest = 0;
+  const yearlyBalances: number[] = [Math.round(principal)];
+
+  for (let m = 1; m <= safeTenor && rem > 0.5; m++) {
+    const interest = rem * r;
+    const principalPaid =
+      m === safeTenor ? rem : Math.min(rem, Math.max(0, payment - interest));
+    rem = Math.max(0, rem - principalPaid);
+    totalInterest += interest;
+    if (m % 12 === 0 || m === safeTenor || rem <= 0.5) {
+      yearlyBalances.push(Math.round(rem));
+    }
+  }
+
+  return {
+    monthlyPayment: Math.round(payment),
+    totalInterest: Math.round(totalInterest),
+    yearlyBalances,
+  };
+}
+
+export function simulateKprInterestRateWhatIf(params: {
+  principal: number;
+  baselineAnnualRate: number;
+  baselineTenorMonths: number;
+  baselineMonthlyPayment?: number;
+  newAnnualRate: number;
+  lockMode: KprWhatIfLockMode;
+}): KprInterestWhatIfResult {
+  const principal = Math.max(0, normalizeAbsAmount(params.principal));
+  const baselineRate = Math.max(0, Number(params.baselineAnnualRate) || 0);
+  const simulatedRate = Math.max(0, Math.min(35, Number(params.newAnnualRate) || 0));
+  const safeBaselineTenor = Math.max(1, Math.min(480, Math.round(params.baselineTenorMonths || 120)));
+  const lockMode = params.lockMode;
+
+  const providedPay =
+    params.baselineMonthlyPayment && params.baselineMonthlyPayment > 0
+      ? params.baselineMonthlyPayment
+      : 0;
+
+  const baselineRun = runFixedTenorTrajectory(principal, baselineRate, safeBaselineTenor);
+  const effectiveBaselinePayment =
+    providedPay > principal * (baselineRate / 100 / 12) + 1
+      ? Math.round(providedPay)
+      : baselineRun.monthlyPayment;
+
+  const baselineCurveRun =
+    providedPay > principal * (baselineRate / 100 / 12) + 1
+      ? runFixedPaymentTrajectory(principal, baselineRate, effectiveBaselinePayment, 480)
+      : {
+          months: safeBaselineTenor,
+          totalInterest: baselineRun.totalInterest,
+          yearlyBalances: baselineRun.yearlyBalances,
+          isNegativeAmortization: false,
+          isCapped: false,
+        };
+
+  const monthlyInterestAtNewRate = Math.round(principal * (simulatedRate / 100 / 12));
+  const minViableMonthlyPayment = Math.ceil(
+    calcAnnuityMonthly(principal, simulatedRate, Math.min(420, Math.max(safeBaselineTenor, 360)))
+  );
+
+  let simulatedMonths = baselineCurveRun.months;
+  let simulatedMonthlyPayment = effectiveBaselinePayment;
+  let simulatedTotalInterest = baselineCurveRun.totalInterest;
+  let simulatedBalances = baselineCurveRun.yearlyBalances;
+  let isNegativeAmortization = false;
+  let isCappedAtMaxTenor = false;
+
+  if (lockMode === 'fixed-payment') {
+    const simRun = runFixedPaymentTrajectory(
+      principal,
+      simulatedRate,
+      effectiveBaselinePayment,
+      600
+    );
+    simulatedMonths = simRun.months;
+    simulatedMonthlyPayment = effectiveBaselinePayment;
+    simulatedTotalInterest = simRun.totalInterest;
+    simulatedBalances = simRun.yearlyBalances;
+    isNegativeAmortization = simRun.isNegativeAmortization;
+    isCappedAtMaxTenor = simRun.isCapped;
+  } else {
+    const simRun = runFixedTenorTrajectory(principal, simulatedRate, baselineCurveRun.months);
+    simulatedMonths = baselineCurveRun.months;
+    simulatedMonthlyPayment = simRun.monthlyPayment;
+    simulatedTotalInterest = simRun.totalInterest;
+    simulatedBalances = simRun.yearlyBalances;
+  }
+
+  const maxYearsToPlot = Math.min(
+    35,
+    Math.max(baselineCurveRun.yearlyBalances.length, simulatedBalances.length) - 1
+  );
+
+  const yearlyComparison: KprRateComparisonPoint[] = [];
+  for (let y = 0; y <= Math.max(1, maxYearsToPlot); y++) {
+    const baseVal =
+      y < baselineCurveRun.yearlyBalances.length
+        ? baselineCurveRun.yearlyBalances[y]
+        : 0;
+    const simVal =
+      y < simulatedBalances.length
+        ? simulatedBalances[y]
+        : isNegativeAmortization
+        ? simulatedBalances[simulatedBalances.length - 1]
+        : 0;
+    yearlyComparison.push({
+      year: y,
+      yearLabel: y === 0 ? 'Kini' : `Thn ${y}`,
+      baselineBalance: baseVal,
+      simulatedBalance: simVal,
+    });
+  }
+
+  return {
+    principal: Math.round(principal),
+    baselineRate: Number(baselineRate.toFixed(2)),
+    simulatedRate: Number(simulatedRate.toFixed(2)),
+    rateDelta: Number((simulatedRate - baselineRate).toFixed(2)),
+    lockMode,
+    baselineMonths: baselineCurveRun.months,
+    simulatedMonths,
+    monthsDelta: simulatedMonths - baselineCurveRun.months,
+    baselineMonthlyPayment: effectiveBaselinePayment,
+    simulatedMonthlyPayment,
+    monthlyPaymentDelta: simulatedMonthlyPayment - effectiveBaselinePayment,
+    baselineTotalInterest: baselineCurveRun.totalInterest,
+    simulatedTotalInterest,
+    interestDelta: simulatedTotalInterest - baselineCurveRun.totalInterest,
+    isNegativeAmortization,
+    isCappedAtMaxTenor,
+    minViableMonthlyPayment,
+    monthlyInterestAtNewRate,
+    yearlyComparison,
+  };
+}
+

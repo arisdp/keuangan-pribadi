@@ -3,6 +3,8 @@ import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../t
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
 import { LoanBalanceTrendChart } from './LoanBalanceTrendChart';
+import { DebtCategoryPieCard } from './DebtCategoryPieCard';
+import { KprInterestRateWhatIfCard } from './KprInterestRateWhatIfCard';
 import {
   DEFAULT_KPR_PRESETS,
   DEFAULT_KPR_COA_MAPPING,
@@ -161,8 +163,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setAlertModal({ isOpen: true, title, message });
   };
 
-  // Strategy toggle
+  // Strategy toggle & Obligation status filter
   const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('avalanche');
+  const [obligationStatusFilter, setObligationStatusFilter] = useState<'active' | 'paid' | 'all'>('active');
 
   // Add Debt form state
   const [name, setName] = useState('');
@@ -244,6 +247,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       const defaultAPR = acc.type === 'credit-card' ? 21 : 24;
       const rate = acc.interestRate !== undefined ? acc.interestRate : defaultAPR;
       const bill = getAccountCreditBill(acc);
+      const limit = normalizeAbsAmount(acc.creditLimit ?? acc.startingBalance);
+      const availableLimit = limit > 0 ? Math.max(0, limit - bill) : Math.max(0, acc.currentBalance);
       const overlimitAmount = getCreditOverlimitAmount(acc);
       const calculatedMin = Math.max(bill * 0.1, bill > 0 ? 50000 : 0);
       const min = acc.minPayment !== undefined ? acc.minPayment : calculatedMin;
@@ -252,6 +257,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         id: acc.id,
         name: acc.name,
         balance: bill,
+        creditLimit: limit,
+        availableLimit,
         overlimitAmount,
         remainingLimit: acc.currentBalance,
         interestRate: rate,
@@ -285,6 +292,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   };
 
   const orderedDebts = getOrderedDebts();
+  const paidOffDebts = allDebts
+    .filter((d) => d.balance <= 0)
+    .sort((a, b) => Number(a.isAccount) - Number(b.isAccount) || a.name.localeCompare(b.name));
   const totalDebtBalance = allDebts.reduce((sum, d) => sum + d.balance, 0);
   const totalMinPayment = allDebts
     .filter((d) => d.balance > 0)
@@ -1096,6 +1106,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
+      {/* SECTION 0B: DIAGRAM LINGKARAN KOMPOSISI PROPORSI SALDO HUTANG PER KATEGORI */}
+      <DebtCategoryPieCard
+        activeDebts={allDebts.filter((d) => d.balance > 0)}
+        formatterIDR={formatterIDR}
+        formatCompactIDR={formatCompactIDR}
+      />
+
       {/* SECTION 1: KALKULATOR, VISUALISASI & MODEL PERHITUNGAN KPR */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1647,6 +1664,18 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
+      {/* SECTION 1B: SIMULATOR WHAT-IF DAMPAK PERUBAHAN SUKU BUNGA KPR */}
+      <KprInterestRateWhatIfCard
+        activeKprDebts={activeKprDebts}
+        calculatorPrincipal={kprCalculation.principal}
+        calculatorTenorMonths={kprCalculation.tenorMonths}
+        calculatorEffectiveRate={kprCalculation.effectiveApr}
+        calculatorMonthlyPayment={kprCalculation.firstMonthPayment}
+        calculatorName={kprName}
+        formatterIDR={formatterIDR}
+        formatCompactIDR={formatCompactIDR}
+      />
+
       {/* SECTION 2: MANAJEMEN HUTANG & PRIORITAS PELUNASAN */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Column 1: Add New Debt Only (Payments are centralized in Jurnal Transaksi) */}
@@ -2029,30 +2058,99 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <div className="grid grid-cols-2 gap-4 mb-6">
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span className="text-[10px] uppercase font-bold text-slate-400">Total Akumulasi Hutang</span>
-                <p className="text-base font-bold text-rose-600 font-mono mt-1">
+                <p className="text-base font-bold text-rose-600 font-mono tabular-nums mt-1">
                   {formatterIDR.format(totalDebtBalance)}
                 </p>
               </div>
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span className="text-[10px] uppercase font-bold text-slate-400">Total Cicilan Minimum Bulanan</span>
-                <p className="text-base font-bold text-slate-800 font-mono mt-1">
+                <p className="text-base font-bold text-slate-800 font-mono tabular-nums mt-1">
                   {formatterIDR.format(totalMinPayment)}
                 </p>
               </div>
             </div>
 
-            {/* Ordered payment list */}
-            {allDebts.filter(d => d.balance > 0).length === 0 ? (
+            {/* Filter Status Kewajiban (Aktif | Lunas | Semua) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Daftar Kewajiban &amp; Prioritas Pelunasan
+                </h4>
+                <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                  {orderedDebts.length} aktif · {paidOffDebts.length} lunas / nihil · {allDebts.length} total terdaftar
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setObligationStatusFilter('active')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    obligationStatusFilter === 'active'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Aktif ({orderedDebts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setObligationStatusFilter('paid')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    obligationStatusFilter === 'paid'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Lunas ({paidOffDebts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setObligationStatusFilter('all')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    obligationStatusFilter === 'all'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Semua ({allDebts.length})
+                </button>
+              </div>
+            </div>
+
+            {/* Ordered payment list & Paid-off liabilities */}
+            {allDebts.length === 0 ? (
               <div className="text-center py-12 text-slate-400 text-sm">
-                Hebat! Tidak ada catatan hutang aktif. Gunakan kalkulator KPR atau formulir Tambah Hutang jika ingin mensimulasikan kewajiban baru.
+                Hebat! Tidak ada catatan kewajiban terdaftar. Gunakan kalkulator KPR atau formulir Tambah Hutang jika ingin mensimulasikan kewajiban baru.
               </div>
             ) : (
-              <div className="space-y-4">
-                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Prioritas Alokasi Dana Tambahan (Urutan Pelunasan):
-                </h4>
+              <div className="space-y-6">
+                {obligationStatusFilter !== 'paid' && (
+                  <div className="space-y-4">
+                    {orderedDebts.length === 0 ? (
+                      <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-2">
+                        <p className="text-sm font-semibold text-slate-700">
+                          Tidak Ada Kewajiban Aktif Saat Ini
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Seluruh {paidOffDebts.length} pinjaman dan rekening kredit yang terdaftar saat ini berstatus lunas / nihil.
+                        </p>
+                        {paidOffDebts.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setObligationStatusFilter('paid')}
+                            className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Lihat Kewajiban Lunas ({paidOffDebts.length})
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <h5 className="text-xs font-semibold text-rose-700">
+                          Kewajiban Masih Aktif — Urutan Pelunasan ({orderedDebts.length})
+                        </h5>
 
-                <div className="space-y-3">
+                        <div className="space-y-3">
                   {orderedDebts.map((d, index) => {
                     const dueInfo = getDaysUntilDue((d as Debt).dueDate, d.dueDay);
                     const isKpr = d.category === 'KPR / Properti' || Boolean((d as Debt).kprScheme);
@@ -2224,16 +2322,134 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </p>
                 </div>
 
-                {/* Action options */}
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDeleteTop}
-                    className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+                        {/* Action options */}
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={handleDeleteTop}
+                            className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
+                          >
+                            <Trash2 className="h-4 w-4" /> Hapus Teratas (Lunas!)
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {obligationStatusFilter !== 'active' && (
+                  <div
+                    className={`space-y-3 ${
+                      obligationStatusFilter === 'all' ? 'border-t border-slate-200 pt-5' : ''
+                    }`}
                   >
-                    <Trash2 className="h-4 w-4" /> Hapus Teratas (Lunas!)
-                  </button>
-                </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h5 className="text-xs font-semibold text-emerald-700">
+                        Kewajiban Sudah Lunas / Tagihan Nihil ({paidOffDebts.length})
+                      </h5>
+                      {obligationStatusFilter === 'paid' && orderedDebts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setObligationStatusFilter('active')}
+                          className="text-xs font-medium text-slate-600 hover:text-slate-900 underline whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Kembali ke Aktif ({orderedDebts.length})
+                        </button>
+                      )}
+                    </div>
+
+                    {paidOffDebts.length === 0 ? (
+                      <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-2">
+                        <p className="text-sm font-semibold text-slate-700">
+                          Belum Ada Kewajiban Berstatus Lunas
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Pinjaman bersaldo Rp 0 serta Kartu Kredit dan PayLater tanpa tagihan berjalan akan muncul di sini.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setObligationStatusFilter('all')}
+                          className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          Tampilkan Semua Kewajiban
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {paidOffDebts.map((d) => {
+                          const creditAcc = d.isAccount
+                            ? (d as typeof accountDebts[number])
+                            : null;
+                          return (
+                            <div
+                              key={`paid-${d.id}`}
+                              className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h5 className="font-semibold text-slate-800 text-sm truncate">
+                                    {d.name}
+                                  </h5>
+                                  <span className="text-xs font-semibold text-emerald-700">
+                                    · {d.isAccount ? 'Nihil / Lunas' : 'Lunas'}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-500 font-mono tabular-nums flex flex-wrap items-center gap-1.5">
+                                  <span>{d.category}</span>
+                                  <span aria-hidden="true">·</span>
+                                  {creditAcc ? (
+                                    <span>
+                                      Limit Tersedia{' '}
+                                      <strong className="text-emerald-700">
+                                        {formatterIDR.format(creditAcc.availableLimit)}
+                                      </strong>
+                                      {creditAcc.creditLimit > 0
+                                        ? ` dari ${formatterIDR.format(creditAcc.creditLimit)}`
+                                        : ''}
+                                    </span>
+                                  ) : (
+                                    <span>Kewajiban selesai · Tidak ada sisa pokok</span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                                <div className="text-right font-mono tabular-nums">
+                                  <div className="text-sm font-bold text-emerald-700">
+                                    {formatterIDR.format(0)}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {d.isAccount ? 'Sisa Tagihan' : 'Sisa Pokok'}
+                                  </div>
+                                </div>
+
+                                {!d.isAccount && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      showConfirm(
+                                        'Hapus Hutang Lunas',
+                                        `Apakah Anda yakin ingin menghapus riwayat hutang lunas "${d.name}"?`,
+                                        () => {
+                                          onDeleteDebt(d.id);
+                                          showAlert('Berhasil Dihapus', 'Catatan hutang berhasil dihapus.');
+                                        }
+                                      )
+                                    }
+                                    title={`Hapus ${d.name}`}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
