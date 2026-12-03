@@ -6,6 +6,11 @@ import { LoanBalanceTrendChart } from './LoanBalanceTrendChart';
 import { DebtCategoryPieCard } from './DebtCategoryPieCard';
 import { KprInterestRateWhatIfCard } from './KprInterestRateWhatIfCard';
 import { DebtAccelerationDashboard } from './DebtAccelerationDashboard';
+import { DebtPayoffCalendar } from './DebtPayoffCalendar';
+import {
+  AccelerationDebtInput,
+  simulateDebtAcceleration,
+} from '../utils/debtAcceleration';
 import {
   DEFAULT_KPR_PRESETS,
   DEFAULT_KPR_COA_MAPPING,
@@ -183,8 +188,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setAlertModal({ isOpen: true, title, message });
   };
 
-  // Strategy toggle & Obligation status filter
+  // Strategy toggle, shared acceleration extra payment & Obligation status filter
   const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('avalanche');
+  const [accelerationExtraPayment, setAccelerationExtraPayment] = useState<number>(500000);
   const [obligationStatusFilter, setObligationStatusFilter] = useState<'active' | 'paid' | 'all'>('active');
 
   const effectiveLoanPresets = useMemo(
@@ -399,10 +405,35 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       };
     });
 
-  const allDebts = [
-    ...debts.map(d => ({ ...d, isAccount: false })),
-    ...accountDebts
-  ];
+  const allDebts = useMemo(
+    () => [
+      ...debts.map((d) => ({ ...d, isAccount: false })),
+      ...accountDebts,
+    ],
+    [debts, accountDebts]
+  );
+
+  const activeAccelerationDebts = useMemo<AccelerationDebtInput[]>(
+    () =>
+      allDebts
+        .filter((d) => d.balance > 0)
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          balance: d.balance,
+          interestRate: d.interestRate,
+          minPayment: d.minPayment,
+          category: d.category,
+          dueDay: d.dueDay,
+          dueDate: 'dueDate' in d ? d.dueDate : undefined,
+        })),
+    [allDebts]
+  );
+
+  const accelerationSimulation = useMemo(
+    () => simulateDebtAcceleration(activeAccelerationDebts, accelerationExtraPayment, strategy),
+    [activeAccelerationDebts, accelerationExtraPayment, strategy]
+  );
 
   const liquidAccounts = accounts
     .filter(a => a.type !== 'credit-card' && a.type !== 'paylater')
@@ -590,7 +621,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       typeof externalStrategyConfig.extraMonthly === 'number' &&
       Number.isFinite(externalStrategyConfig.extraMonthly)
     ) {
-      setSimExtraMonthly(Math.max(0, Math.round(externalStrategyConfig.extraMonthly)));
+      const normalizedExtra = Math.max(0, Math.round(externalStrategyConfig.extraMonthly));
+      setSimExtraMonthly(normalizedExtra);
+      setAccelerationExtraPayment(normalizedExtra);
     }
     if (externalStrategyConfig.targetDebtId) {
       setSelectedSimDebtId(externalStrategyConfig.targetDebtId);
@@ -1309,20 +1342,21 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
-      {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR) */}
+      {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR & CUMULATIVE INTEREST SAVED) */}
       <DebtAccelerationDashboard
-        activeDebts={allDebts
-          .filter((d) => d.balance > 0)
-          .map((d) => ({
-            id: d.id,
-            name: d.name,
-            balance: d.balance,
-            interestRate: d.interestRate,
-            minPayment: d.minPayment,
-            category: d.category,
-          }))}
+        simulation={accelerationSimulation}
         strategy={strategy}
         onChangeStrategy={setStrategy}
+        extraPayment={accelerationExtraPayment}
+        onChangeExtraPayment={setAccelerationExtraPayment}
+      />
+
+      {/* SECTION 0A-CAL: DEBT PAYOFF CALENDAR (LIVE-SYNCED MONTHLY SCHEDULE & PAYOFF MILESTONES) */}
+      <DebtPayoffCalendar
+        simulation={accelerationSimulation}
+        strategy={strategy}
+        onChangeStrategy={setStrategy}
+        onNavigateToPayDebt={onNavigateToPayDebt}
       />
 
       {/* SECTION 0B: DIAGRAM LINGKARAN KOMPOSISI PROPORSI SALDO HUTANG PER KATEGORI */}

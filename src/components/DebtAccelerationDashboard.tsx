@@ -21,36 +21,36 @@ import {
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { formatterIDR } from '../utils/formatters';
 import {
-  AccelerationDebtInput,
   AccelerationTimelinePoint,
+  DebtAccelerationSimulation,
   DebtPayoffStrategy,
   formatDurationMonths,
-  simulateDebtAcceleration,
 } from '../utils/debtAcceleration';
 
 interface DebtAccelerationDashboardProps {
-  activeDebts: AccelerationDebtInput[];
+  simulation: DebtAccelerationSimulation;
   strategy: DebtPayoffStrategy;
   onChangeStrategy: (next: DebtPayoffStrategy) => void;
+  extraPayment: number;
+  onChangeExtraPayment: (next: number) => void;
 }
 
 const EXTRA_PRESETS = [0, 250000, 500000, 1000000, 2000000];
 
 export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps> = ({
-  activeDebts,
+  simulation,
   strategy,
   onChangeStrategy,
+  extraPayment,
+  onChangeExtraPayment,
 }) => {
-  const [extraPayment, setExtraPayment] = useState<number>(500000);
   const [showPayoffOrder, setShowPayoffOrder] = useState<boolean>(false);
 
-  const simulation = useMemo(
-    () => simulateDebtAcceleration(activeDebts, extraPayment, strategy),
-    [activeDebts, extraPayment, strategy]
-  );
-
   const sliderMax = useMemo(() => {
-    const dynamicMax = Math.max(5000000, Math.ceil((simulation.totalMinPayment * 1.5) / 500000) * 500000);
+    const dynamicMax = Math.max(
+      5000000,
+      Math.ceil((simulation.totalMinPayment * 1.5) / 500000) * 500000
+    );
     return Math.min(25000000, Math.max(dynamicMax, extraPayment));
   }, [simulation.totalMinPayment, extraPayment]);
 
@@ -85,6 +85,11 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
   }
 
   const { selectedResult, baseline, avalanche, snowball } = simulation;
+  const strategyLabel = strategy === 'avalanche' ? 'Avalanche' : 'Snowball';
+  const interestAvoidedPct =
+    baseline.totalInterest > 0
+      ? Math.round((selectedResult.interestSaved / baseline.totalInterest) * 100)
+      : 0;
 
   return (
     <section
@@ -101,7 +106,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
             </h2>
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
-            Masukkan dana tambahan bulanan untuk mensimulasikan penghematan bunga dan percepatan bebas utang pada{' '}
+            Masukkan dana tambahan bulanan untuk mensimulasikan penghematan bunga kumulatif dan percepatan bebas utang pada{' '}
             <span className="font-mono tabular-nums font-semibold text-slate-700">
               {simulation.activeDebtCount} kewajiban aktif
             </span>{' '}
@@ -169,7 +174,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
               <FormattedNumberInput
                 id="acceleration-extra-payment"
                 value={extraPayment}
-                onChange={(_, numVal) => setExtraPayment(Math.max(0, numVal))}
+                onChange={(_, numVal) => onChangeExtraPayment(Math.max(0, numVal))}
                 className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
               />
             </div>
@@ -181,7 +186,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
                   <button
                     key={preset}
                     type="button"
-                    onClick={() => setExtraPayment(preset)}
+                    onClick={() => onChangeExtraPayment(preset)}
                     className={`px-2.5 py-2 rounded-lg text-xs font-mono tabular-nums font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
                       isSelected
                         ? 'bg-slate-900 text-white'
@@ -204,7 +209,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
             max={sliderMax}
             step={50000}
             value={Math.min(sliderMax, extraPayment)}
-            onChange={(e) => setExtraPayment(Number(e.target.value))}
+            onChange={(e) => onChangeExtraPayment(Number(e.target.value))}
             className="w-full accent-slate-900 cursor-pointer"
           />
           <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
@@ -283,107 +288,247 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
         </div>
       )}
 
-      {/* Main Chart: Baseline vs Accelerated Payoff Curve (Recharts) */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-          <div className="font-semibold text-slate-800">
-            Kurva Penurunan Saldo Utang · Baseline vs {strategy === 'avalanche' ? 'Avalanche' : 'Snowball'}
+      {/* Side-by-Side 2-Column Charts: Remaining Balance vs Cumulative Interest Saved */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+        {/* Left Chart: Baseline vs Accelerated Remaining Balance */}
+        <div className="space-y-3 flex flex-col">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-800">
+                Kurva Penurunan Saldo Utang
+              </h3>
+              <span className="text-xs font-mono tabular-nums text-slate-500">
+                Baseline vs {strategyLabel}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-0.5 border-t-2 border-dashed border-slate-400 inline-block" />
+                <span>Tanpa Ekstra (Baseline)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-2 rounded-xs bg-emerald-600 inline-block" />
+                <span>Dipercepat ({strategyLabel})</span>
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-4 h-0.5 border-t-2 border-dashed border-slate-400 inline-block" />
-              <span>Tanpa Ekstra (Baseline)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-2 rounded-xs bg-emerald-600 inline-block" />
-              <span>Dipercepat ({strategy === 'avalanche' ? 'Avalanche' : 'Snowball'})</span>
-            </span>
+
+          <div className="h-[270px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={simulation.chartTimeline}
+                margin={{ top: 10, right: 12, left: 2, bottom: 4 }}
+              >
+                <defs>
+                  <linearGradient id="accelBalanceFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis
+                  dataKey="monthLabel"
+                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  axisLine={{ stroke: '#cbd5e1' }}
+                  tickLine={false}
+                  minTickGap={28}
+                />
+                <YAxis
+                  tickFormatter={(val: number) => formatCompactRp(val)}
+                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={50}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0) return null;
+                    const pt = payload[0].payload as AccelerationTimelinePoint;
+                    const diff = Math.max(0, pt.baselineBalance - pt.acceleratedBalance);
+                    return (
+                      <div className="bg-white border border-slate-200 rounded-lg shadow-md p-3 text-xs space-y-1.5 min-w-[220px]">
+                        <div className="font-bold text-slate-900 border-b border-slate-100 pb-1">
+                          {pt.monthLabel} {pt.monthIndex > 0 ? `(Bulan ke-${pt.monthIndex})` : ''}
+                        </div>
+                        <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
+                          <span className="text-slate-500 font-sans">Saldo Baseline</span>
+                          <span className="font-semibold text-slate-700">
+                            {formatterIDR.format(pt.baselineBalance)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
+                          <span className="text-slate-500 font-sans">Saldo Dipercepat</span>
+                          <span className="font-bold text-emerald-700">
+                            {formatterIDR.format(pt.acceleratedBalance)}
+                          </span>
+                        </div>
+                        {diff > 0 && (
+                          <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-100 font-mono tabular-nums">
+                            <span className="text-slate-500 font-sans">Saldo Lebih Rendah</span>
+                            <span className="font-bold text-emerald-700">
+                              -{formatterIDR.format(diff)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="baselineBalance"
+                  name="Tanpa Ekstra (Baseline)"
+                  stroke="#94a3b8"
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                  fill="transparent"
+                  dot={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="acceleratedBalance"
+                  name="Dipercepat"
+                  stroke="#059669"
+                  strokeWidth={2.5}
+                  fill="url(#accelBalanceFill)"
+                  dot={false}
+                  activeDot={{ r: 5, fill: '#059669', stroke: '#ffffff', strokeWidth: 2 }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="h-[280px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
-              data={simulation.chartTimeline}
-              margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
-            >
-              <defs>
-                <linearGradient id="accelBalanceFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#059669" stopOpacity={0.24} />
-                  <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis
-                dataKey="monthLabel"
-                tick={{ fill: '#64748b', fontSize: 11 }}
-                axisLine={{ stroke: '#cbd5e1' }}
-                tickLine={false}
-                minTickGap={24}
-              />
-              <YAxis
-                tickFormatter={(val: number) => formatCompactRp(val)}
-                tick={{ fill: '#64748b', fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-                width={52}
-              />
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload || payload.length === 0) return null;
-                  const pt = payload[0].payload as AccelerationTimelinePoint;
-                  const diff = Math.max(0, pt.baselineBalance - pt.acceleratedBalance);
-                  return (
-                    <div className="bg-white border border-slate-200 rounded-lg shadow-md p-3 text-xs space-y-1.5 min-w-[220px]">
-                      <div className="font-bold text-slate-900 border-b border-slate-100 pb-1">
-                        {pt.monthLabel} {pt.monthIndex > 0 ? `(Bulan ke-${pt.monthIndex})` : ''}
-                      </div>
-                      <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
-                        <span className="text-slate-500 font-sans">Baseline</span>
-                        <span className="font-semibold text-slate-700">
-                          {formatterIDR.format(pt.baselineBalance)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
-                        <span className="text-slate-500 font-sans">Dipercepat</span>
-                        <span className="font-bold text-emerald-700">
-                          {formatterIDR.format(pt.acceleratedBalance)}
-                        </span>
-                      </div>
-                      {diff > 0 && (
-                        <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-100 font-mono tabular-nums">
-                          <span className="text-slate-500 font-sans">Saldo Lebih Rendah</span>
-                          <span className="font-bold text-emerald-700">
-                            -{formatterIDR.format(diff)}
+        {/* Right Chart: Cumulative Interest Saved + Baseline vs Accelerated Cumulative Interest */}
+        <div
+          aria-label="Cumulative Interest Saved Chart"
+          className="space-y-3 flex flex-col xl:border-l xl:border-slate-200 xl:pl-6 pt-5 xl:pt-0 border-t xl:border-t-0 border-slate-200"
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-800">
+                Cumulative Interest Saved · Total Bunga Dihindari
+              </h3>
+              <span className="text-xs font-mono tabular-nums font-bold text-emerald-700">
+                +{formatterIDR.format(selectedResult.interestSaved)}
+                {interestAvoidedPct > 0 ? ` (${interestAvoidedPct}%)` : ''}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-0.5 border-t-2 border-dashed border-slate-400 inline-block" />
+                <span>Bunga Baseline</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-0.5 bg-blue-600 inline-block" />
+                <span>Bunga Dipercepat</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-2 rounded-xs bg-emerald-600 inline-block" />
+                <span>Bunga Dihemat (Kumulatif)</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="h-[270px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={simulation.chartTimeline}
+                margin={{ top: 10, right: 12, left: 2, bottom: 4 }}
+              >
+                <defs>
+                  <linearGradient id="cumInterestSavedFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0.03} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis
+                  dataKey="monthLabel"
+                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  axisLine={{ stroke: '#cbd5e1' }}
+                  tickLine={false}
+                  minTickGap={28}
+                />
+                <YAxis
+                  tickFormatter={(val: number) => formatCompactRp(val)}
+                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={50}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0) return null;
+                    const pt = payload[0].payload as AccelerationTimelinePoint;
+                    const pctSaved =
+                      pt.baselineCumulativeInterest > 0
+                        ? Math.round(
+                            (pt.cumulativeInterestSaved / pt.baselineCumulativeInterest) * 100
+                          )
+                        : 0;
+                    return (
+                      <div className="bg-white border border-slate-200 rounded-lg shadow-md p-3 text-xs space-y-1.5 min-w-[235px]">
+                        <div className="font-bold text-slate-900 border-b border-slate-100 pb-1">
+                          {pt.monthLabel} {pt.monthIndex > 0 ? `(Bulan ke-${pt.monthIndex})` : ''}
+                        </div>
+                        <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
+                          <span className="text-slate-500 font-sans">Bunga Baseline</span>
+                          <span className="font-semibold text-slate-700">
+                            {formatterIDR.format(pt.baselineCumulativeInterest)}
                           </span>
                         </div>
-                      )}
-                    </div>
-                  );
-                }}
-              />
-              <Area
-                type="monotone"
-                dataKey="baselineBalance"
-                name="Tanpa Ekstra (Baseline)"
-                stroke="#94a3b8"
-                strokeWidth={2}
-                strokeDasharray="5 4"
-                fill="transparent"
-                dot={false}
-              />
-              <Area
-                type="monotone"
-                dataKey="acceleratedBalance"
-                name="Dipercepat"
-                stroke="#059669"
-                strokeWidth={2.5}
-                fill="url(#accelBalanceFill)"
-                dot={false}
-                activeDot={{ r: 5, fill: '#059669', stroke: '#ffffff', strokeWidth: 2 }}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+                        <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
+                          <span className="text-slate-500 font-sans">Bunga Dipercepat</span>
+                          <span className="font-semibold text-blue-700">
+                            {formatterIDR.format(pt.acceleratedCumulativeInterest)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-100 font-mono tabular-nums">
+                          <span className="text-slate-600 font-sans font-semibold">
+                            Total Bunga Dihindari
+                          </span>
+                          <span className="font-bold text-emerald-700">
+                            +{formatterIDR.format(pt.cumulativeInterestSaved)}
+                            {pctSaved > 0 ? ` (${pctSaved}%)` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="baselineCumulativeInterest"
+                  name="Bunga Kumulatif Baseline"
+                  stroke="#94a3b8"
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                  fill="transparent"
+                  dot={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="acceleratedCumulativeInterest"
+                  name="Bunga Kumulatif Dipercepat"
+                  stroke="#2563eb"
+                  strokeWidth={2}
+                  fill="transparent"
+                  dot={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="cumulativeInterestSaved"
+                  name="Total Bunga Dihemat (Kumulatif)"
+                  stroke="#059669"
+                  strokeWidth={2.5}
+                  fill="url(#cumInterestSavedFill)"
+                  dot={false}
+                  activeDot={{ r: 5, fill: '#059669', stroke: '#ffffff', strokeWidth: 2 }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
 

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Transaction } from '../types';
 import {
   AccelerationDebtInput,
+  buildDebtPayoffCalendar,
+  resolveDebtDueDay,
   simulateDebtAcceleration,
 } from './debtAcceleration';
 import {
@@ -71,6 +73,116 @@ test('simulateDebtAcceleration handles zero active debts cleanly', () => {
   assert.equal(sim.totalStartingBalance, 0);
   assert.equal(sim.selectedResult.monthsToPayoff, 0);
   assert.equal(sim.selectedResult.interestSaved, 0);
+  assert.equal(sim.chartTimeline[0].cumulativeInterestSaved, 0);
+
+  const cal = buildDebtPayoffCalendar(sim, new Date(2026, 11, 2));
+  assert.equal(cal.totalProjectedEvents, 0);
+  assert.equal(cal.milestones.length, 0);
+});
+
+test('simulateDebtAcceleration tracks cumulative interest avoided over full baseline lifetime', () => {
+  const debts: AccelerationDebtInput[] = [
+    {
+      id: 'd-cc',
+      name: 'Kartu Kredit Utama',
+      balance: 10000000,
+      interestRate: 24,
+      minPayment: 500000,
+      dueDay: 15,
+    },
+    {
+      id: 'd-kta',
+      name: 'KTA Bank',
+      balance: 8000000,
+      interestRate: 15,
+      minPayment: 450000,
+      dueDay: 28,
+    },
+  ];
+
+  const refDate = new Date(2026, 11, 2); // Dec 2, 2026
+  const sim = simulateDebtAcceleration(debts, 800000, 'avalanche', refDate);
+
+  assert.equal(sim.chartTimeline[0].baselineCumulativeInterest, 0);
+  assert.equal(sim.chartTimeline[0].acceleratedCumulativeInterest, 0);
+  assert.equal(sim.chartTimeline[0].cumulativeInterestSaved, 0);
+
+  // Verify monotonic cumulative interest and exact savings identity at every timeline point
+  for (let i = 1; i < sim.chartTimeline.length; i += 1) {
+    const prev = sim.chartTimeline[i - 1];
+    const curr = sim.chartTimeline[i];
+    assert.ok(curr.baselineCumulativeInterest >= prev.baselineCumulativeInterest);
+    assert.ok(curr.acceleratedCumulativeInterest >= prev.acceleratedCumulativeInterest);
+    assert.ok(curr.cumulativeInterestSaved >= prev.cumulativeInterestSaved);
+    assert.equal(
+      curr.cumulativeInterestSaved,
+      Math.max(0, curr.baselineCumulativeInterest - curr.acceleratedCumulativeInterest)
+    );
+  }
+
+  // Final timeline point matches full lifetime interest saved
+  const lastPoint = sim.chartTimeline[sim.chartTimeline.length - 1];
+  assert.equal(lastPoint.baselineCumulativeInterest, sim.baseline.totalInterest);
+  assert.equal(lastPoint.acceleratedCumulativeInterest, sim.selectedResult.totalInterest);
+  assert.equal(lastPoint.cumulativeInterestSaved, sim.selectedResult.interestSaved);
+  assert.ok(lastPoint.cumulativeInterestSaved > 0);
+});
+
+test('buildDebtPayoffCalendar projects due dates, clamps month-end days, and highlights payoff milestones', () => {
+  assert.deepEqual(resolveDebtDueDay({ dueDay: 31 }), { dueDay: 31, isDefault: false });
+  assert.deepEqual(resolveDebtDueDay({ dueDate: '2026-12-18' }), { dueDay: 18, isDefault: false });
+  assert.deepEqual(resolveDebtDueDay({}), { dueDay: 25, isDefault: true });
+
+  const debts: AccelerationDebtInput[] = [
+    {
+      id: 'd-end-of-month',
+      name: 'Pinjaman Akhir Bulan',
+      balance: 2000000,
+      interestRate: 18,
+      minPayment: 400000,
+      dueDay: 31, // Must clamp to Feb 28 in 2027
+    },
+    {
+      id: 'd-default-day',
+      name: 'PayLater Tanpa Tanggal',
+      balance: 1200000,
+      interestRate: 12,
+      minPayment: 300000,
+      // No dueDay or dueDate -> default day 25
+    },
+  ];
+
+  // Reference date: Jan 10, 2027 -> both day 31 and day 25 fall in Jan 2027 for month 1
+  const refDate = new Date(2027, 0, 10);
+  const sim = simulateDebtAcceleration(debts, 500000, 'avalanche', refDate);
+  const cal = buildDebtPayoffCalendar(sim, refDate);
+
+  // Month 1 (Jan 2027): d-end-of-month on 2027-01-31, d-default-day on 2027-01-25
+  assert.ok(cal.eventsByDate['2027-01-31']?.some((e) => e.debtId === 'd-end-of-month'));
+  const defaultDayEvent = cal.eventsByDate['2027-01-25']?.find(
+    (e) => e.debtId === 'd-default-day'
+  );
+  assert.ok(defaultDayEvent);
+  assert.equal(defaultDayEvent.isDefaultDueDay, true);
+
+  // Month 2 (Feb 2027, non-leap): dueDay 31 must clamp cleanly to 2027-02-28
+  assert.ok(cal.eventsByDate['2027-02-28']?.some((e) => e.debtId === 'd-end-of-month'));
+
+  // Avalanche targets higher APR debt first (d-end-of-month at 18%)
+  const janPriorityEvent = cal.eventsByDate['2027-01-31']?.find(
+    (e) => e.debtId === 'd-end-of-month'
+  );
+  assert.equal(janPriorityEvent?.isPriorityTarget, true);
+  assert.ok((janPriorityEvent?.extraPaymentApplied || 0) > 0);
+
+  // Both debts must produce payoff milestones with remainingBalanceAfter === 0 on their milestone date
+  assert.equal(cal.milestones.length, 2);
+  cal.milestones.forEach((m) => {
+    const milestoneEvent = cal.eventsByDate[m.dateKey]?.find((e) => e.debtId === m.debtId);
+    assert.ok(milestoneEvent);
+    assert.equal(milestoneEvent.isPayoffMilestone, true);
+    assert.equal(milestoneEvent.remainingBalanceAfter, 0);
+  });
 });
 
 test('categorySimilarityMatcher detects unlabeled categories and computes strong similarity scores', () => {
