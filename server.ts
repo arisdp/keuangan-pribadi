@@ -3431,6 +3431,240 @@ Aturan Ketat:
     }
   });
 
+  // API Route - Dynamic Interest Savings Tip for Debt Acceleration Dashboard (Gemini Powered)
+  app.post("/api/debt-interest-savings-tip", async (req, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          error:
+            "Layanan analisis Gemini belum aktif karena kunci API server belum dikonfigurasi.",
+          code: "GEMINI_API_KEY_MISSING",
+        });
+      }
+
+      const payload = req.body || {};
+      const rawDebts = Array.isArray(payload.debts) ? payload.debts : [];
+      const sanitizedDebts = rawDebts
+        .slice(0, 30)
+        .map((d: any) => {
+          const id = String(d?.id || "").trim().slice(0, 128);
+          const name = String(d?.name || "").trim().slice(0, 120);
+          const category = String(d?.category || "Pinjaman").trim().slice(0, 60);
+          const balance = Math.max(0, Math.round(Number(d?.balance) || 0));
+          const effectiveApr = Math.max(
+            0,
+            Math.min(500, Number((Number(d?.effectiveApr ?? d?.interestRate) || 0).toFixed(2)))
+          );
+          const minPayment = Math.max(0, Math.round(Number(d?.minPayment) || 0));
+          const monthlyInterestCost = Math.max(
+            0,
+            Math.round(
+              Number(d?.monthlyInterestCost) || (balance * (effectiveApr / 100)) / 12
+            )
+          );
+          return {
+            id,
+            name,
+            category,
+            balance,
+            effectiveApr,
+            minPayment,
+            monthlyInterestCost,
+          };
+        })
+        .filter((d: any) => d.id && d.name && d.balance > 0);
+
+      if (sanitizedDebts.length === 0) {
+        return res.status(400).json({
+          error: "Tidak ada data utang aktif yang valid untuk dianalisis.",
+          code: "NO_ACTIVE_DEBTS",
+        });
+      }
+
+      const currentStrategy =
+        String(payload.currentStrategy || "avalanche").toLowerCase() === "snowball"
+          ? "snowball"
+          : "avalanche";
+      const extraMonthly = Math.max(0, Math.round(Number(payload.extraMonthly) || 0));
+      const sim = payload.simulationSummary && typeof payload.simulationSummary === "object"
+        ? payload.simulationSummary
+        : {};
+
+      const simulationContext = {
+        totalActiveBalance: sanitizedDebts.reduce((s: number, d: any) => s + d.balance, 0),
+        totalMonthlyInterestBurn: sanitizedDebts.reduce(
+          (s: number, d: any) => s + d.monthlyInterestCost,
+          0
+        ),
+        extraMonthlyPayment: extraMonthly,
+        currentStrategy,
+        baselineTotalInterest: Math.max(0, Math.round(Number(sim.baselineTotalInterest) || 0)),
+        baselineMonthsToPayoff: Math.max(0, Math.round(Number(sim.baselineMonthsToPayoff) || 0)),
+        avalancheTotalInterest: Math.max(0, Math.round(Number(sim.avalancheTotalInterest) || 0)),
+        avalancheInterestSaved: Math.max(0, Math.round(Number(sim.avalancheInterestSaved) || 0)),
+        avalancheMonthsToPayoff: Math.max(0, Math.round(Number(sim.avalancheMonthsToPayoff) || 0)),
+        avalancheMonthsSaved: Math.max(0, Math.round(Number(sim.avalancheMonthsSaved) || 0)),
+        snowballTotalInterest: Math.max(0, Math.round(Number(sim.snowballTotalInterest) || 0)),
+        snowballInterestSaved: Math.max(0, Math.round(Number(sim.snowballInterestSaved) || 0)),
+        snowballMonthsToPayoff: Math.max(0, Math.round(Number(sim.snowballMonthsToPayoff) || 0)),
+        snowballMonthsSaved: Math.max(0, Math.round(Number(sim.snowballMonthsSaved) || 0)),
+      };
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            "User-Agent": "aistudio-build",
+          },
+        },
+      });
+
+      const prompt = `Anda adalah penasihat keuangan pribadi senior spesialis optimasi pelunasan utang di Indonesia.
+Tugas Anda adalah menganalisis rincian utang aktif pengguna berikut dan menentukan SATU utang paling berdampak untuk diprioritaskan agar menghasilkan penghematan biaya bunga jangka panjang terbesar.
+
+Rincian Utang Aktif Pengguna:
+${JSON.stringify(sanitizedDebts, null, 2)}
+
+Ringkasan Simulasi Acceleration Dashboard Saat Ini:
+${JSON.stringify(simulationContext, null, 2)}
+
+Aturan Ketat:
+1. Pilih \`targetDebtId\` PERSIS sama dengan salah satu field \`id\` dari daftar Rincian Utang Aktif di atas yang memberikan dampak penurunan beban bunga jangka panjang terbesar (utamakan APR efektif tertinggi dan beban bunga bulanan signifikan; jika semua APR 0%, pilih saldo terkecil untuk mempercepat rollover cicilan).
+2. Tentukan \`recommendedStrategy\` ('avalanche' atau 'snowball'): rekomendasikan 'avalanche' jika terdapat selisih bunga yang jelas antara metode Avalanche dan Snowball atau ada utang berbunga tinggi; rekomendasikan 'snowball' hanya jika bunga relatif seragam atau selisih bunga sangat kecil sehingga penutupan saldo kecil lebih dulu memberi percepatan arus kas lebih baik.
+3. Jangan mengarang nominal yang bertentangan dengan data input. Gunakan angka Rupiah dan persen dari data di atas.
+4. Gunakan Bahasa Indonesia yang lugas, tenang, dan profesional:
+   - \`headline\`: 6–12 kata yang langsung menyebut target utang dan manfaat utamanya.
+   - \`rationale\`: 2 kalimat tajam menjelaskan mengapa utang ini paling menguras bunga jangka panjang dibanding kewajiban lainnya.
+   - \`impactSummary\`: 1–2 kalimat yang mengaitkan dana ekstra Rp ${extraMonthly.toLocaleString("id-ID")}/bln dengan proyeksi penghematan bunga & percepatan waktu lunas.
+   - \`estimatedInterestImpactText\`: ringkasan metrik singkat (maks 8 kata, misal: "Hemat bunga Rp 4,2 jt · 6 bln lebih cepat").
+   - \`actionSteps\`: tepat 2–3 langkah praktis dan spesifik yang dapat langsung diterapkan bulan ini.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              targetDebtId: {
+                type: Type.STRING,
+                description: "Exact ID of the highest-impact debt to prioritize from the input list.",
+              },
+              headline: {
+                type: Type.STRING,
+                description: "Short headline (6-12 words) naming the target debt and interest savings focus.",
+              },
+              recommendedStrategy: {
+                type: Type.STRING,
+                description: "'avalanche' or 'snowball'.",
+              },
+              rationale: {
+                type: Type.STRING,
+                description: "2 concise sentences explaining why targeting this debt reduces long-term interest the most.",
+              },
+              impactSummary: {
+                type: Type.STRING,
+                description: "1-2 concise sentences summarizing projected interest savings and payoff acceleration.",
+              },
+              estimatedInterestImpactText: {
+                type: Type.STRING,
+                description: "Short crisp impact summary text under 8 words.",
+              },
+              actionSteps: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "2 to 3 concrete monthly action steps in Indonesian.",
+              },
+            },
+            required: [
+              "targetDebtId",
+              "headline",
+              "recommendedStrategy",
+              "rationale",
+              "impactSummary",
+              "estimatedInterestImpactText",
+              "actionSteps",
+            ],
+          },
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        return res.status(502).json({
+          error: "Model Gemini tidak mengembalikan rekomendasi. Silakan coba lagi.",
+          code: "GEMINI_EMPTY_RESPONSE",
+        });
+      }
+
+      const parsed = JSON.parse(rawText);
+
+      // Ground returned targetDebtId strictly against sanitized input debts
+      const rawTargetId = String(parsed?.targetDebtId || "").trim();
+      const sortedByImpact = [...sanitizedDebts].sort(
+        (a: any, b: any) =>
+          b.effectiveApr - a.effectiveApr ||
+          b.monthlyInterestCost - a.monthlyInterestCost ||
+          b.balance - a.balance
+      );
+      const matchedDebt =
+        sanitizedDebts.find((d: any) => d.id === rawTargetId) ||
+        sanitizedDebts.find(
+          (d: any) => d.name.toLowerCase() === rawTargetId.toLowerCase()
+        ) ||
+        sortedByImpact[0];
+
+      const rawStrategy = String(parsed?.recommendedStrategy || "").toLowerCase();
+      const recommendedStrategy: "avalanche" | "snowball" =
+        rawStrategy === "snowball" ? "snowball" : "avalanche";
+
+      const actionSteps = Array.isArray(parsed?.actionSteps)
+        ? parsed.actionSteps
+            .map((step: any) => String(step || "").trim())
+            .filter(Boolean)
+            .slice(0, 3)
+        : [];
+
+      return res.json({
+        targetDebtId: matchedDebt.id,
+        targetDebtName: matchedDebt.name,
+        targetDebtCategory: matchedDebt.category,
+        targetDebtBalance: matchedDebt.balance,
+        targetDebtApr: matchedDebt.effectiveApr,
+        targetDebtMonthlyInterest: matchedDebt.monthlyInterestCost,
+        headline:
+          String(parsed?.headline || "").trim() ||
+          `Prioritaskan ${matchedDebt.name} untuk Pangkas Bunga Terbesar`,
+        recommendedStrategy,
+        rationale: String(parsed?.rationale || "").trim(),
+        impactSummary: String(parsed?.impactSummary || "").trim(),
+        estimatedInterestImpactText: String(
+          parsed?.estimatedInterestImpactText || ""
+        ).trim(),
+        actionSteps,
+        generatedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Debt Interest Savings Tip Error]:", formatSafeServerError(error));
+      const rawStatus = typeof error?.status === "number" ? error.status : 502;
+      const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 502;
+      const message =
+        status === 429
+          ? "Batas permintaan layanan Gemini sementara tercapai. Silakan coba lagi sebentar lagi."
+          : "Gagal memproses rekomendasi penghematan bunga melalui layanan Gemini. Silakan coba lagi.";
+      return res.status(status).json({
+        error: message,
+        code: status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_UPSTREAM_ERROR",
+      });
+    }
+  });
+
   const httpServer = http.createServer(app);
 
   // Vite integration

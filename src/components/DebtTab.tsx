@@ -7,6 +7,7 @@ import { DebtCategoryPieCard } from './DebtCategoryPieCard';
 import { KprInterestRateWhatIfCard } from './KprInterestRateWhatIfCard';
 import { DebtAccelerationDashboard } from './DebtAccelerationDashboard';
 import { DebtPayoffCalendar } from './DebtPayoffCalendar';
+import { DebtPayoffTrendsChart } from './DebtPayoffTrendsChart';
 import {
   AccelerationDebtInput,
   simulateDebtAcceleration,
@@ -1351,13 +1352,36 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
-      {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR & CUMULATIVE INTEREST SAVED) */}
+      {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR, INTEREST SAVINGS TIP & CUMULATIVE INTEREST SAVED) */}
       <DebtAccelerationDashboard
+        activeDebts={activeAccelerationDebts}
         simulation={accelerationSimulation}
         strategy={strategy}
         onChangeStrategy={setStrategy}
         extraPayment={accelerationExtraPayment}
         onChangeExtraPayment={setAccelerationExtraPayment}
+        onNavigateToPayDebt={
+          onNavigateToPayDebt
+            ? (debtId) => {
+                if (!debtId) {
+                  onNavigateToPayDebt();
+                  return;
+                }
+                const matched = allDebts.find((d) => d.id === debtId);
+                onNavigateToPayDebt(
+                  matched?.isAccount && !debtId.startsWith('acc-debt-')
+                    ? `acc-debt-${debtId}`
+                    : debtId
+                );
+              }
+            : undefined
+        }
+      />
+
+      {/* SECTION 0A-TRENDS: DEBT PAYOFF TRENDS (MONTH-OVER-MONTH INTEREST-BEARING DEBT DECREASE VS INITIAL STATE) */}
+      <DebtPayoffTrendsChart
+        debts={allDebts}
+        transactions={transactions}
       />
 
       {/* SECTION 0A-CAL: DEBT PAYOFF CALENDAR (LIVE-SYNCED MONTHLY SCHEDULE & PAYOFF MILESTONES) */}
@@ -1365,7 +1389,22 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         simulation={accelerationSimulation}
         strategy={strategy}
         onChangeStrategy={setStrategy}
-        onNavigateToPayDebt={onNavigateToPayDebt}
+        onNavigateToPayDebt={
+          onNavigateToPayDebt
+            ? (debtId) => {
+                if (!debtId) {
+                  onNavigateToPayDebt();
+                  return;
+                }
+                const matched = allDebts.find((d) => d.id === debtId);
+                onNavigateToPayDebt(
+                  matched?.isAccount && !debtId.startsWith('acc-debt-')
+                    ? `acc-debt-${debtId}`
+                    : debtId
+                );
+              }
+            : undefined
+        }
       />
 
       {/* SECTION 0B: DIAGRAM LINGKARAN KOMPOSISI PROPORSI SALDO HUTANG PER KATEGORI */}

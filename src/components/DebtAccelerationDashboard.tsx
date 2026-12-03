@@ -21,28 +21,34 @@ import {
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { formatterIDR } from '../utils/formatters';
 import {
+  AccelerationDebtInput,
   AccelerationTimelinePoint,
   DebtAccelerationSimulation,
   DebtPayoffStrategy,
   formatDurationMonths,
 } from '../utils/debtAcceleration';
+import { InterestSavingsTipCard } from './InterestSavingsTipCard';
 
 interface DebtAccelerationDashboardProps {
+  activeDebts: AccelerationDebtInput[];
   simulation: DebtAccelerationSimulation;
   strategy: DebtPayoffStrategy;
   onChangeStrategy: (next: DebtPayoffStrategy) => void;
   extraPayment: number;
   onChangeExtraPayment: (next: number) => void;
+  onNavigateToPayDebt?: (debtId?: string) => void;
 }
 
 const EXTRA_PRESETS = [0, 250000, 500000, 1000000, 2000000];
 
 export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps> = ({
+  activeDebts,
   simulation,
   strategy,
   onChangeStrategy,
   extraPayment,
   onChangeExtraPayment,
+  onNavigateToPayDebt,
 }) => {
   const [showPayoffOrder, setShowPayoffOrder] = useState<boolean>(false);
 
@@ -287,6 +293,16 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
           </span>
         </div>
       )}
+
+      {/* Dynamic Gemini Interest Savings Tip Card */}
+      <InterestSavingsTipCard
+        activeDebts={activeDebts}
+        simulation={simulation}
+        strategy={strategy}
+        extraPayment={extraPayment}
+        onApplyStrategy={onChangeStrategy}
+        onNavigateToPayDebt={onNavigateToPayDebt}
+      />
 
       {/* Side-by-Side 2-Column Charts: Remaining Balance vs Cumulative Interest Saved */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">

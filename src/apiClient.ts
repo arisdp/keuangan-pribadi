@@ -1018,3 +1018,80 @@ export const syncFromPostgres = async (_userId?: string) => {
 
   return result.data;
 };
+
+export interface DebtInterestSavingsTipDebtInput {
+  id: string;
+  name: string;
+  category: string;
+  balance: number;
+  effectiveApr: number;
+  minPayment: number;
+  monthlyInterestCost: number;
+}
+
+export interface DebtInterestSavingsTipRequest {
+  debts: DebtInterestSavingsTipDebtInput[];
+  currentStrategy: 'avalanche' | 'snowball';
+  extraMonthly: number;
+  simulationSummary: {
+    baselineTotalInterest: number;
+    baselineMonthsToPayoff: number;
+    avalancheTotalInterest: number;
+    avalancheInterestSaved: number;
+    avalancheMonthsToPayoff: number;
+    avalancheMonthsSaved: number;
+    snowballTotalInterest: number;
+    snowballInterestSaved: number;
+    snowballMonthsToPayoff: number;
+    snowballMonthsSaved: number;
+  };
+}
+
+export interface DebtInterestSavingsTipResponse {
+  targetDebtId: string;
+  targetDebtName: string;
+  targetDebtCategory: string;
+  targetDebtBalance: number;
+  targetDebtApr: number;
+  targetDebtMonthlyInterest: number;
+  headline: string;
+  recommendedStrategy: 'avalanche' | 'snowball';
+  rationale: string;
+  impactSummary: string;
+  estimatedInterestImpactText: string;
+  actionSteps: string[];
+  generatedAt: string;
+}
+
+export const fetchDebtInterestSavingsTip = async (
+  payload: DebtInterestSavingsTipRequest
+): Promise<DebtInterestSavingsTipResponse> => {
+  const result = await apiFetchJson<DebtInterestSavingsTipResponse & { error?: string }>(
+    '/api/debt-interest-savings-tip',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+    'Gagal memuat rekomendasi target utang dari Gemini.'
+  );
+
+  if (!result.ok || !result.data || !result.data.targetDebtId) {
+    const serverMsg =
+      typeof result.data?.error === 'string' &&
+      result.data.error.trim() &&
+      !isDatabaseOrSystemError(result.data.error)
+        ? filterSensitiveLogText(result.data.error.trim())
+        : null;
+    const errorMessage =
+      serverMsg ||
+      result.error?.userMessage ||
+      'Gagal memuat rekomendasi penghematan bunga dari layanan Gemini.';
+    throw new Error(errorMessage);
+  }
+
+  return result.data;
+};
+
