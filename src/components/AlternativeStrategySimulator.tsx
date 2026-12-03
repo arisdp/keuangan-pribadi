@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   BarChart3,
   LineChart as LineChartIcon,
+  Sparkles,
 } from 'lucide-react';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { formatterIDR } from '../utils/formatters';
@@ -38,6 +39,8 @@ import {
   AlternativeStrategyParams,
   simulateAlternativeStrategyComparison,
 } from '../utils/debtAlternativeAndDti';
+import { evaluateSixMonthClearanceMilestone } from '../utils/debtProgressAndMilestones';
+import { showToast } from '../utils/toast';
 
 interface AlternativeStrategySimulatorProps {
   activeDebts: AccelerationDebtInput[];
@@ -108,6 +111,50 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
       }),
     [activeDebts, currentStrategy, currentExtraMonthly, alternativeParams]
   );
+
+  // Trigger celebratory toast when user-adjusted alternative scenario projects full debt clearance within 6 months
+  const altMilestoneAlert = useMemo(
+    () =>
+      evaluateSixMonthClearanceMilestone({
+        context: 'alternative-simulator',
+        hasActiveDebts: comparison.hasActiveDebts,
+        strategy: altStrategy,
+        monthsToPayoff: comparison.alternativePlan.monthsToPayoff,
+        payoffDateLabel: comparison.alternativePlan.payoffDateLabel,
+        interestSaved: comparison.alternativePlan.interestSavedVsMinimum,
+        capped: comparison.alternativePlan.capped,
+      }),
+    [comparison, altStrategy]
+  );
+
+  const hasMountedAltRef = useRef<boolean>(false);
+  const lastAltMilestoneRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hasMountedAltRef.current) {
+      hasMountedAltRef.current = true;
+      lastAltMilestoneRef.current = altMilestoneAlert.isQualified
+        ? altMilestoneAlert.milestoneKey
+        : null;
+      return;
+    }
+    if (!altMilestoneAlert.isQualified) {
+      lastAltMilestoneRef.current = null;
+      return;
+    }
+    if (lastAltMilestoneRef.current === altMilestoneAlert.milestoneKey) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      lastAltMilestoneRef.current = altMilestoneAlert.milestoneKey;
+      showToast({
+        type: 'success',
+        title: altMilestoneAlert.toastTitle,
+        message: altMilestoneAlert.toastMessage,
+        duration: 6500,
+      });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [altMilestoneAlert]);
 
   const formatCompactRp = (val: number) => {
     const abs = Math.abs(val);
@@ -549,6 +596,20 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
 
         {/* Right: Live Comparison KPIs & Chart */}
         <div className="xl:col-span-7 space-y-5">
+          {altMilestoneAlert.isQualified && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-emerald-950">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
+                <span className="truncate font-semibold">
+                  {altMilestoneAlert.toastTitle} · Lunas penuh {altMilestoneAlert.payoffDateLabel}
+                </span>
+              </div>
+              <span className="font-mono tabular-nums font-bold text-emerald-700 whitespace-nowrap shrink-0">
+                ≤ 6 bln
+              </span>
+            </div>
+          )}
+
           {/* 3-Column Headline Comparison Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50/50 p-4 gap-y-3 sm:gap-y-0">
             <div className="sm:pr-4">

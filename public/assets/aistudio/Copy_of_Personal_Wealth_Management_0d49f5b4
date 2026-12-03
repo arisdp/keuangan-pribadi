@@ -1,0 +1,233 @@
+,READ-ME,,"HI, WELCOME TO YOUR  PERSONAL WEALTH MANAGEMENT",,M A K E    Y O U R    O W N    E D I T A B L E    C O P Y,,F O R    F U R T H E R    I N F O R M A T I O N ,,A T T E N T I O N
+,,,Template ini dirancang untuk memudahkan kamu melakukan manajemen kekayaan pribadi dengan fitur-fitur seperti:,,Akses file preview ini hanya viewer only. Silahkan membuat duplikasi file dengan cara klik menu File > Make a copy.,,"Untuk informasi lebih lanjut atau kendala terkait penggunaan template, kamu bisa mengajukan pertanyaan lewat DM Instagram, di link:",,Template ini hanya untuk pembeli dan tidak boleh dibagikan atau dijual kembali. Pelanggaran hak cipta akan ditindak secara hukum.
+,,,Budgeting & Spending Tracker,,,,,,
+,,,Assets Management: Liquid & Non-liquid,,,,@satu.miliar.pertama,,V I S I T    O U R    T E M P L A T E    S T O R E
+,,,Assets Management: Investment,,,,Kita Usahakan 1 Miliar Pertama dalam Hidupmu Itu!,,www.satumiliarpertama.com
+,,,Debt Management,,,,,,karyakarsa.com/satumiliarpertama
+,Instruction: 🔻,,Emergency Fund Calculator & Tracker,,,,Bashid Effendi,,etsy.com/satumiliarpertama
+,,,Net Worth Calculator,,IMPORTANT NOTE: PLEASE DO NOT REQUEST 'EDIT' ACCESS,,,,
+,,,,,,,,,
+,Budgeting & Spending Tracker,,Assets Management: Liquid & Non-liquid,,Assets Management: Investment,,Debt Management,,Net Worth
+,"Untuk budgeting dan spending tracker, empat sheet utama yang terkait:
+ ⚙️ Setup, Budgeting, Transaction Log, dan Dashboard",,"Untuk manajemen aset non investasi, dua sheet utama yang terkait:
+Asset: Liquid dan Assets: Non-liquid",,"Untuk manajemen aset investasi, tiga sheet utama yang terkait:
+Assets: Variable Income Investments, Assets: Fixed Income Investment, dan Assets: Business Investment",,"Untuk manajemen utang, dua sheet utama yang terkait: 
+⚙️ Setup dan Debt",,"Untuk perhitungan Net Worth, sheet utama yang terkait: 
+Net Worth"
+,"⚙️ Setup
+
+Hal pertama yang harus kamu lakukan adalah melakukan pengaturan di ⚙️ Setup. Berikut hal-hal yang perlu kamu atur:
+
+- Income / Apa saja jenis pemasukan yang kamu peroleh.
+- Expense / Apa saja jenis pengeluaran yang ingin kamu catat.
+- Saving / Apa saja jenis tabungan yang akan kamu pakai.
+- Investment / Apa saja instrumen investasi yang kamu pilih.
+- Account / Apa saja account yang kamu pakai untuk menyimpan uang.
+
+Khusus pada pengaturan Account, setelah kamu aktifkan, kamu bisa memasukkan detail Account, seperti nomor rekening bank atau nomor handphone yang terintegrasi dengan digital wallet. 
+
+Selanjutnya, kamu harus mengisi nominal Starting Balance pada setiap akun dengan jumlah dana yang tersedia pada saat waktu kamu melakukan pengaturan ini.
+",,"Assets: Liquid
+
+Sheet ini khusus untuk mencatat aset liquid, yaitu aset yang bisa dengan mudah dan cepat diubah menjadi uang tunai tanpa mengurangi nilainya. Pada sheet ini terdapat dua jenis aset likuid yang bisa kamu tambahkan, yaitu Kas dan Piutang.
+
+Untuk Kas, tidak banyak yang perlu kamu ubah. Satu-satunya yang bisa kamu ubah adalah pilihan bulan. Nilai di tabel Kas ini secara otomatis diambil dari Starting Balance yang kamu isi di ⚙️ Setup. Sementara itu, mutasi masuk dan keluar diambil dari transaksi yang sudah kamu catat di Transaction Log.
+
+Untuk Piutang, kamu bisa mengisinya secara manual pada tabel yang disediakan.
+
+",,"Assets: Variable Income Investments
+
+Sheet ini khusus untuk mencatat Investasi Pendapatan Variabel.  Investasi Pendapatan Variabel adalah jenis investasi di mana pengembaliannya tidak tetap dan dapat berubah-ubah sesuai dengan kondisi pasar.  Pasa sheet ini, ada empat jenis Investasi Pendapatan Variabel yang bisa kamu catat:
+
+1. Saham
+- Saham yang bisa kamu catat adalah saham yang listing di Indonesia (IDX) dan US.
+- Data yang perlu diinput adalah: Kode Saham (Pilih dari dropdown list), Shares (Jumlah lembar saham), Avg. Cost (Harga rata-rata),  dan Sekuritas.
+
+2. Reksadana
+- Data yang perlu diinput hanya: Investment Manager (Pilih dari dropdown list), Type (Tipe reksadana), Last (Harga terakhir), Unit (Jumah unit yang dimiliki), Avg. Cost (Harga rata-rata) dan Platform.
+
+3. Cryptocurrency
+- Data yang perlu diinput hanya: Cryptocurrency (Pilih dari dropdown list), Unit (Jumah unit yang dimiliki), Avg. Cost (Harga rata-rata) dan Platform.
+
+4. Emas
+- Provider Emas, Gram/Unit, Avg. Cost (Harga rata-rata), Buyback Price (Harga pembelian kembali oleh provider)
+
+IMPORTANT NOTES: Harga terakhir Reksadana dan Emas hanya bisa di-update secara manual karena data tersebut belum tersedia di Google Finance.",,"⚙️ Setup
+
+Untuk melakukan manajemen utang, hal yang pertama kali kamu lakukan adalah melakukan pengaturan di ⚙️ Setup, tepatnya pada tabel Debt Payoff. Di sini, kamu dapat mengaktifkan utang dengan cara mencentang pada Tickmart Box. Kamu bisa mengaktifkan berbagai jenis utang, seeprti utang Bank, Fintech, Multifinance, ataupun Personal.
+
+Jika tidak ada provider utang kamu di daftar, kamu bisa menambahkannya secara manual pada kolom yang telah disediakan dan jangan lupa untuk mengaktifkannya.
+
+Setelah semua utang telah diaktifkan, kamu dapat melanjutkan pada sheet Debts",,"Net Worth
+
+Tidak ada yang perlu kamu ubah disini. Pada sheet ini kamu akan melihat total kekayaan kamu yang dihitung berdasarkan akumulasi aset dan dikurangi dengan total hutang yang sebelumnya sudah kamu input pada sheet lain."
+,,,,,,,,,
+,,,,,,,,,
+,,,,,,,,,
+,,,,,,,,,Emergency Fund
+,,,"Transfer Tool
+
+IMPORTANT NOTES:
+
+- Fitur ini berfungsi untuk melakukan mutasi/transfer antar rekening / dompet digital yang kamu miliki.
+
+- Fitur ini hanya bisa dijalankan pada versi Desktop karena menggunakan App Script dari Google Sheet.
+
+- Untuk menjalankan fitur ini pertama kali, Akun Google kamu harus memberikan izin / otorisasi agar script dapat berfungsi. Pertama, lakukan kilik pada tombol transfer (tombol merah) agar script berjalan. Akun Google yang belum pernah memberikan izin, akan muncul dialog Peringatan Otorisasi, Klik OK > Pilih Akun Google > Muncul peringatan ""Google belum memverifikasi aplikasi ini"", namun tetap pilih ""Lanjutan / Advanced"" > Klik Buka Mutasi (Tidak aman)  / Go To Mutasi (Unsafe) > Izinkan
+
+- Untuk Smartphone, tetap bisa melakukan mutasi antar rekening/dompet digital dengan melakukan dua kali pencatatan transaksi pada sheet Transaction Log, menggunakan Type Mutasi dengan Category Mutasi Masuk dan Mutasi Keluar.
+
+- Mohon untuk tidak merubah nama sheet Transaction Log dan Assets: Liquid, karena akan mengganggu fungsi script",,,,"Debts
+
+Utang yang telah kamu aktifkan pada ⚙️ Setup, akan muncul pada sheet Debts, tepatnya pada tabel Debt Input.
+
+Pada tabel Debt Input, tambahkan detail terkait utang, seperti: 
+- Debt Type / Pilih antara Credit Card atau Loan.
+- Category
+- Purpose / Pilih antara Productive atau Consumtive.
+- Current Debt Balance / Masukan besaran utang saat ini.
+- Interest Rate / Annual Percentage Rate (APR) / Masukan bunga tahunan.
+- Monthly Minimum Payment / Masukan besar cicilan bulanan minimal yang ditetapkan oleh provider.)
+
+IMPORTANT NOTES:
+
+- Terkait Interest Rate / APR, kamu mungkin perlu melihat dokumen/klausul perjanjian utang yang kamu miliki untuk menemukan informasi ini. Carilah APR (Annual Percentage Rate) atau Bunga per Tahun di dokumen tersebut.
+
+- Tools di sheet ini ini akan mengonversi APR menjadi tingkat bunga bulanan untuk Pinjaman dan tingkat bunga harian untuk Kartu Kredit. Sebagian besar kartu kredit menggunakan metode saldo harian rata-rata dan sebenarnya mengenakan bunga setiap hari.
+
+- Jika Current Debt Balance kamu sudah termasuk bunga dalam saldo keseluruhan, maka masukkan tingkat bunga sebagai 0% atau kurangi bunga tersebut dari saldo keseluruhan.
+
+- Jika kartu kredit kamu memiliki beberapa tingkat APR yang berbeda (misalnya, sebagian saldo memiliki APR 0%), catat utang tersebut secara terpisah.
+
+",,"Untuk manajemen dana darurat, sheet utama yang terkait: 
+Emergency Fund"
+,,,,,,,,,"Emergency Fund
+
+Emergency Fund Calculator
+
+Emergency Calculator berguna untuk memberikan rekomendasi besaran Dana Darurat yang berdasarkankroteia Kestabilan Pekerjaan dan Jumlah Tanggungan kamu. Semakin beresiko stabilitas pekerjaan dan semakain banyak tanggungan maka akan semakain besar dana darurat yang direkomendasikan untuk dibentuk.
+
+Data yang perlu kamu sediakan dalam Emergency Calculator tersebut adalah: 
+
+1. Job Stability (Kestabilan Pekerjaan)
+Kriteria stabilitas pekerjaan digunakan untuk menilai risiko kehilangan pekerjaan dan ketidakpastian pendapatan guna menentukan jumlah dana darurat yang diperlukan. Pekerjaan yang lebih stabil memerlukan dana darurat yang lebih kecil, sementara pekerjaan yang kurang stabil membutuhkan dana darurat yang lebih besar.
+
+2. Dependants (Jumlah Tanggungan)
+Tanggungan adalah individu yang bergantung pada orang lain untuk mendapatkan dukungan keuangan, seperti anak-anak atau pasangan. Semakin banyak tanggungan yang dimiliki seseorang, semakin besar kebutuhan dana daruratnya untuk menutupi pengeluaran tambahan.
+
+3. Monthly Expenses (Pengeluaran Bulanan Esensial)
+Pengeluaran bulanan dalam kalkulator dana darurat mencakup biaya perumahan, utilitas, makanan, transportasi, kesehatan, pendidikan, hiburan, pakaian, asuransi, dan utang. Menghitung semua komponen ini secara tepat penting untuk memastikan dana darurat cukup menutupi seluruh pengeluaran bulanan dalam situasi darurat."
+,"Budgeting
+
+Setelah melakukan pengaturan pada ⚙️ Setup, selanjutnya kamu dapat melakukan budgeting di Sheet Budgeting. 
+
+Kamu dapat melakukan budgeting untuk satu tahun penuh dengan mengisi tabel: Expected Income, Expenses Budget, Saving Budget, dan Investment Budget. 
+
+Category yanga ada di setiap tabel, merupakan category yang telah kamu aktifkan di ⚙️ Setup.
+
+Jika kamu merasa sulit memproyeksikan untuk satu tahun penuh, kamu bisa mengisinya setiap awal bulan.",,,,,,,,
+,,,,,,,,,
+,,,,,,,,,
+,,,,,"Assets: Fixed Income Investment
+
+Sheet ini dikhususkan untuk mencatat Investasi Pendapatan Tetap. Investasi Pendapatan Tetap adalah jenis investasi yang memberikan pengembalian tetap dalam bentuk bunga atau pembayaran berkala lainnya. Pada sheet ini, ada tiga jenis Investasi Pendapatan Tetap yang bisa kamu catat:
+
+1. Bonds (Surat Berharga/Obligasi)
+- Data yang perlu diinput adalah: Bond Type (Pilih dari dropdown list), Seri (Kode Bond), Issuer (Penerbit Bond), Tenor, Maturity Date (Tanggal Jatuh Tempo), Interest Rate (Bunga), Tax (Pajak yang dikenakan), Principal (Modal yang kamu sertakan), Interest Payment Period (Periode pembayaran bunga), dan Mitra Distribusi
+
+2. Time Deposit (Deposito Berjangka)
+- Data yang perlu diinput hanya: Bank (Pilih dari dropdown list), Type (Tipe deposito), Tenor, Satuan Tenor (Bulan atau Tahun), Issue Date (Tanggal mulai deposito), Interest Rate (Bunga), Tax (Pajak yang dikenakan), Principal (Modal yang kamu sertakan), Interest Payment Period (Periode pembayaran bunga)
+
+3. P2P Lending
+- Data yang perlu diinput hanya: P2P Provider (Penyedia P2P), Product Name, Type (Consumer atau Productive), Tenor, Satuan Tenor (Bulan atau Tahun), Issue Date (Tanggal mulai lending), Interest Rate (Bunga), Tax (Pajak yang dikenakan), Principal (Modal yang kamu sertakan), Interest Payment Period (Periode pembayaran bunga)
+
+Tax
+
+Terkait besaran pajak yang dikenakan oleh pemerintah untuk masing-masing jenis investasi tersebut adalah: Bonds 10% , Time Deposit 20%, dan P2P Lending (15%). Besaran pajak tersebut dapat berubah sewaktu-waktu tergantung kebijakan pemerintah Indonesia.",,,,
+,,,,,,,,,
+,"Transaction Log
+
+Setelah membuat anggaran pada sheet Budgeting, kamu bisa memulai mencatat semua transaksi di Transaction Log. Pastikan untuk mengisinya secara lengkap, mulai dari: 
+- Date / Kamu dapat klik dua kali pada cell untuk memunculkan pilihan tanggal.
+- Account / Account yang telah kamu aktifkan di Setup.
+- Type / Pilih tipe transaksi (Income, Expense, Saving, atau Investment).
+- Category / Category yang telah kamu aktifkan untuk setiap tipe transaksi di Setup.
+- Description
+- Total Transaksi
+
+",,,,,,,,
+,,,,,,,,,
+,,,"Assets: Non-liquid
+
+Sheet ini dikhususkan untuk mencatat aset yang tidak likuid. Aset non-liquid adalah aset yang memerlukan waktu lebih lama untuk diubah menjadi uang tunai dan mungkin tidak bisa dijual dengan cepat tanpa mengurangi nilainya. 
+
+Aset Non-liquid yang bisa kamu tambahkan adalah Properties, Vehicles & Equipment, serta Personal Assets.
+
+Pada tabel Properties, kamu bisa mengisi data properti yang kamu miliki. Khusus untuk tabel properti, kita hanya mengakomodir kenaikan nilai saja, tanpa kolom penyusutan, karena kami percaya harga properti akan selalu naik.
+
+Pada tabel Vehicles & Equipment serta tabel Personal Assets, kami menambahkan fitur untuk menghitung penyusutan, sehingga kamu bisa mengetahui nilai terkini dari aset tersebut. Metode penyusutan yang kita gunakan adalah Straight Line Method (Metode Garis Lurus), baik secara bulanan maupun tahunan.",,,,,,
+,,,,,,,,,
+,,,,,,,,,
+,"Dashboard
+
+Di sheet Dashboard, kamu dapat melihat ringkasan dari semua transaksimu. Tidak banyak yang perlu diubah pada Dashboard, kecuali bulan dan tahun (di pojok kanan atas) serta jenis transaksi yang bisa kamu pilih dari dropdown list di tabel.
+",,,,,,"Debt Repayment Strategy
+
+Pada sheet Debts, terdapat Tabel Debt Repayment Strategy, yang akan merekomendasikan strategi untuk melunasi utang dengan dua tipe skema: Snowball Method dan Avalanche Method.
+
+Snowball Method: Strategi pembayaran utang dengan melunasi utang dari saldo terendah terlebih dahulu untuk meningkatkan motivasi melalui pencapaian cepat.
+
+Avalanche Method: Strategi pembayaran utang dengan melunasi utang dari suku bunga tertinggi terlebih dahulu untuk meminimalkan total biaya bunga yang dibayar.
+
+IMPORTANT NOTES:
+
+Jika kamu berencana membayar utang lebih dari budget / besar utang minimal yang ditetapkan provider, kamu dapat mengisi besaran dana tambahan pada Planned Additional Payment pada sel yang tersedia.",,"Emergency Fund Tracker
+
+Di bawah Emergency Fund Calculator, terdapat tabel untuk mencatat transaksi pembentukan Dana Darurat. 
+
+Data yang perlu kamu input adalah:
+
+1. Transaction Date - Tanggal Transaksi
+
+2. Transaction Type - Pilih pada dropdown list: Addition (Penambahan) atau Reduction (Pengurangan)
+
+3. Addition - Jumlah Penambahan (Di-input jika transaction type yang dipilih adalah Addition)
+
+4. Reduction - Jumlah Pengurangan (Di-input jika transaction type yang dipilih adalah Reduction)
+
+5. Emergency Funds Location - Lokasi penyimpanan Dana Darurat, baik itu pada Instrumen Investasi atau Rekening Bank
+
+Khusus untuk lokasi penyimpanan seperti Stock, Mutual Fund, Cryptocurrency, Gold, Bond, Time Deposit, P2P Lending sudah default
+
+Sedangkan lokasi penyimpanan selain itu merupakan Account yang kamu aktifkan pada ⚙️ Setup, baik itu berbentuk Bank, Digital Wallet, atau Cash
+
+6. Description - Penjelasan atas transaksi"
+,,,,,,,,,
+,,,,,,,,,
+,,,,,,,,,
+,,,"Straight Line Method
+
+Metode penyusutan garis lurus adalah metode di mana nilai aset disusutkan secara merata setiap periode selama masa manfaatnya. Ini berarti biaya penyusutan per periode (baik bulanan maupun tahunan) akan sama sepanjang umur aset tersebut.
+
+Contoh Tahunan:
+
+Sebuah perusahaan membeli mesin seharga Rp120.000.000 dengan masa manfaat 8 tahun dan tanpa nilai residu. Setiap tahun, perusahaan akan membebankan biaya penyusutan sebesar Rp15.000.000 (Rp120.000.000/8) hingga nilai buku mesin mencapai Rp0.
+
+Contoh Bulanan:
+
+Sebuah peralatan kantor dibeli seharga Rp24.000.000 dengan masa manfaat 3 tahun dan tanpa nilai residu. Biaya penyusutan bulanan adalah Rp666.667 (Rp24.000.000/36), sehingga peralatan tersebut disusutkan secara merata setiap bulan hingga nilainya menjadi Rp0 pada akhir masa manfaat.
+
+",,,,,,
+,,,,,"Assets: Business Investment
+
+Sheet ini khusus untuk mencatat investasi pada bisnis riil. Investasi Bisnis adalah penanaman modal langsung ke dalam perusahaan atau usaha untuk mendapatkan keuntungan, seperti investasi dalam usaha kecil, menengah, atau perusahaan besar
+
+Data yang perlu kamu input hanya: Business name, Business Type (Pilih pada dropdown list), Industry (Pilih pada dropdown list), Year Fpunded (Tahun pendirian), Initial Investment (Nilai investasi), Current Value (Nilai bisnis sekarang), Ownership Percentage (Persentase kepemilikan)",,,,
+,,,,,,,,,
+,,,,,,,"Debt Tracker
+
+Salah satu fitur dalam sheet Debts adalah Debt Tracker. Fitur Debt Tracker digunakan untuk mendata pembayaran-pembayaran yang telah dilakukan atas utang yang aktif. 
+
+Data yang perlu kamu input adalah: Date (Tanggal Pembayaran), Amount Paid (Jumlah yang dibayarkan), Interest (Bunga yang dibayarkan)
+
+Jika jumlah yang dibayarkan pada kolom Amount Paid sudah termasuk bunga, maka pada kolom Interest tidak perlu lagi di-input.",,

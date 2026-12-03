@@ -31,6 +31,7 @@ import { DatabaseDiagnostics } from './DatabaseDiagnostics';
 import { DatabaseSchemaFixer } from './DatabaseSchemaFixer';
 import { MasterKprPresetsPanel } from './MasterKprPresetsPanel';
 import { MasterReferenceCatalogPanel } from './MasterReferenceCatalogPanel';
+import { MasterSetupSheetReferencePanel } from './MasterSetupSheetReferencePanel';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
@@ -96,6 +97,7 @@ import {
   ListFilter,
   Home,
   Link2,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface MasterCategoryManagerProps {
@@ -419,9 +421,17 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   onUpdateAccounts,
   onFactoryReset,
 }) => {
-  // Main Tab State: 'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master' | 'reference-catalog'
+  // Main Tab State: 'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master' | 'reference-catalog' | 'setup-reference'
   const [activeSubTab, setActiveSubTab] = useState<
-    'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master' | 'reference-catalog'
+    | 'hierarchy'
+    | 'coa'
+    | 'tree-view'
+    | 'd3-tree'
+    | 'logs'
+    | 'db-diagnostics'
+    | 'kpr-master'
+    | 'reference-catalog'
+    | 'setup-reference'
   >('hierarchy');
   const [showSchemaDebugModal, setShowSchemaDebugModal] = useState<boolean>(false);
 
@@ -1347,7 +1357,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       </div>
 
       {/* FULL-WIDTH SEGMENTED SUB-TAB BAR */}
-      <div className="bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 w-full">
+      <div className="bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 w-full">
         <button
           onClick={() => setActiveSubTab('hierarchy')}
           className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
@@ -1442,6 +1452,18 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         >
           <BookOpen className="h-4 w-4 shrink-0" />
           <span className="truncate">8. Katalog Referensi</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('setup-reference')}
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+            activeSubTab === 'setup-reference'
+              ? 'bg-teal-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
+          }`}
+        >
+          <FileSpreadsheet className="h-4 w-4 shrink-0" />
+          <span className="truncate">9. Referensi Sheet Setup</span>
         </button>
       </div>
 
@@ -2938,6 +2960,60 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               'Katalog referensi master direset kembali ke konfigurasi standar default.',
               'User Admin'
             );
+            setChangeLogs(getMasterChangeLogs());
+          }}
+        />
+      )}
+
+      {/* SUB TAB 9: REFERENSI SHEET SETUP (STRICTLY ADDITIVE) */}
+      {activeSubTab === 'setup-reference' && (
+        <MasterSetupSheetReferencePanel
+          coaList={coaList}
+          categories={categories}
+          referenceCatalog={referenceCatalog}
+          onApplyAdditiveSetup={({
+            nextCoaList,
+            addedCoas,
+            nextCategories,
+            addedCategories,
+            nextCatalog,
+            addedCatalogCount,
+            sourceLabel,
+          }) => {
+            if (addedCoas.length > 0) {
+              setCoaList(nextCoaList);
+              addMasterChangeLog(
+                'COA',
+                'Referensi Sheet Setup',
+                'CREATE',
+                `Menambahkan ${addedCoas.length} akun COA baru secara aditif (${addedCoas
+                  .map((c) => `${c.code} ${c.name}`)
+                  .join(', ')}) dari ${sourceLabel}.`,
+                'User Admin'
+              );
+            }
+            if (addedCategories.length > 0) {
+              onUpdateCategories(nextCategories);
+              addMasterChangeLog(
+                'Category',
+                'Referensi Sheet Setup',
+                'CREATE',
+                `Menambahkan ${addedCategories.length} kategori baru secara aditif (${addedCategories
+                  .map((c) => c.name)
+                  .join(', ')}) dari ${sourceLabel}.`,
+                'User Admin'
+              );
+            }
+            if (addedCatalogCount > 0) {
+              onUpdateReferenceCatalog?.(nextCatalog);
+              addMasterChangeLog(
+                'Category',
+                'Katalog Referensi (Sheet Setup)',
+                'CREATE',
+                `Menambahkan ${addedCatalogCount} item katalog referensi baru secara aditif dari ${sourceLabel}.`,
+                'User Admin'
+              );
+            }
             setChangeLogs(getMasterChangeLogs());
           }}
         />

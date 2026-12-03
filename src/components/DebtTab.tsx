@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
@@ -10,10 +10,18 @@ import { DebtPayoffCalendar } from './DebtPayoffCalendar';
 import { DebtPayoffTrendsChart } from './DebtPayoffTrendsChart';
 import { DebtToIncomeImpactGauge } from './DebtToIncomeImpactGauge';
 import { AlternativeStrategySimulator } from './AlternativeStrategySimulator';
+import { DebtPaidRadialGauge } from './DebtPaidRadialGauge';
+import { RefinancingEligibilityCalculator } from './RefinancingEligibilityCalculator';
 import {
   AccelerationDebtInput,
   simulateDebtAcceleration,
 } from '../utils/debtAcceleration';
+import {
+  computeDebtPaidProgress,
+  DebtPaidProgressSummary,
+  evaluateSixMonthClearanceMilestone,
+} from '../utils/debtProgressAndMilestones';
+import { showToast } from '../utils/toast';
 import {
   DEFAULT_KPR_PRESETS,
   DEFAULT_KPR_COA_MAPPING,
@@ -447,6 +455,51 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     () => simulateDebtAcceleration(activeAccelerationDebts, accelerationExtraPayment, strategy),
     [activeAccelerationDebts, accelerationExtraPayment, strategy]
   );
+
+  // Per-debt percentage-paid progress map (for radial progress gauges on every liability)
+  const debtProgressById = useMemo<Record<string, DebtPaidProgressSummary>>(() => {
+    const map: Record<string, DebtPaidProgressSummary> = {};
+    for (const d of allDebts) {
+      map[d.id] = computeDebtPaidProgress(d, transactions);
+    }
+    return map;
+  }, [allDebts, transactions]);
+
+  // 6-Month Full Debt Clearance Milestone Alert System (celebratory toast notification)
+  const activeMilestoneAlert = useMemo(
+    () =>
+      evaluateSixMonthClearanceMilestone({
+        context: 'active-plan',
+        hasActiveDebts: accelerationSimulation.hasActiveDebts,
+        strategy,
+        monthsToPayoff: accelerationSimulation.selectedResult.monthsToPayoff,
+        payoffDateLabel: accelerationSimulation.selectedResult.payoffDateLabel,
+        interestSaved: accelerationSimulation.selectedResult.interestSaved,
+        capped: accelerationSimulation.selectedResult.capped,
+      }),
+    [accelerationSimulation, strategy]
+  );
+
+  const lastAnnouncedMilestoneRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeMilestoneAlert.isQualified) {
+      lastAnnouncedMilestoneRef.current = null;
+      return;
+    }
+    if (lastAnnouncedMilestoneRef.current === activeMilestoneAlert.milestoneKey) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      lastAnnouncedMilestoneRef.current = activeMilestoneAlert.milestoneKey;
+      showToast({
+        type: 'success',
+        title: activeMilestoneAlert.toastTitle,
+        message: activeMilestoneAlert.toastMessage,
+        duration: 6500,
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [activeMilestoneAlert]);
 
   const liquidAccounts = accounts
     .filter(a => a.type !== 'credit-card' && a.type !== 'paylater')
@@ -1354,6 +1407,43 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
+      {/* MILESTONE ALERT BANNER: FULL DEBT CLEARANCE WITHIN 6 MONTHS */}
+      {activeMilestoneAlert.isQualified && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div className="space-y-0.5">
+              <div className="text-sm font-bold text-emerald-950">
+                {activeMilestoneAlert.toastTitle}
+              </div>
+              <p className="text-xs text-emerald-900 leading-relaxed">
+                {activeMilestoneAlert.toastMessage}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              showToast({
+                type: 'success',
+                title: activeMilestoneAlert.toastTitle,
+                message: activeMilestoneAlert.toastMessage,
+                duration: 6500,
+              })
+            }
+            className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            Tampilkan Notifikasi
+          </button>
+        </div>
+      )}
+
       {/* SECTION 0A-DTI: DEBT-TO-INCOME IMPACT GAUGE (LIVE DTI HEALTH INDICATOR & PAYOFF IMPACT) */}
       <DebtToIncomeImpactGauge
         allDebts={allDebts}
@@ -1398,6 +1488,38 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           setStrategy(nextStrategy);
           setAccelerationExtraPayment(nextExtra);
         }}
+      />
+
+      {/* SECTION 0A-REFI: REFINANCING ELIGIBILITY CALCULATOR (SEARCH-GROUNDED MARKET RATE COMPARISON) */}
+      <RefinancingEligibilityCalculator
+        activeDebts={allDebts
+          .filter((d) => d.balance > 0)
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            category: d.category,
+            balance: d.balance,
+            interestRate: d.interestRate,
+            minPayment: d.minPayment,
+            tenorMonths: 'tenorMonths' in d ? d.tenorMonths : undefined,
+            isAccount: d.isAccount,
+          }))}
+        onNavigateToPayDebt={
+          onNavigateToPayDebt
+            ? (debtId) => {
+                if (!debtId) {
+                  onNavigateToPayDebt();
+                  return;
+                }
+                const matched = allDebts.find((d) => d.id === debtId);
+                onNavigateToPayDebt(
+                  matched?.isAccount && !debtId.startsWith('acc-debt-')
+                    ? `acc-debt-${debtId}`
+                    : debtId
+                );
+              }
+            : undefined
+        }
       />
 
       {/* SECTION 0A-TRENDS: DEBT PAYOFF TRENDS (MONTH-OVER-MONTH INTEREST-BEARING DEBT DECREASE VS INITIAL STATE) */}
@@ -2685,6 +2807,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     const dueInfo = getDaysUntilDue((d as Debt).dueDate, d.dueDay);
                     const isKpr = d.category === 'KPR / Properti' || Boolean((d as Debt).kprScheme);
                     const kprTenor = (d as Debt).tenorMonths ? Math.round(((d as Debt).tenorMonths || 0) / 12) : null;
+                    const paidProgress =
+                      debtProgressById[d.id] || computeDebtPaidProgress(d, transactions);
                     return (
                     <div 
                       key={d.id} 
@@ -2695,10 +2819,21 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className={`p-2 rounded-lg shrink-0 ${
-                          index === 0 ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-500'
-                        }`}>
-                          <span className="text-xs font-black font-mono">#{index + 1}</span>
+                        <div className="flex flex-col items-center gap-1.5 shrink-0">
+                          <DebtPaidRadialGauge
+                            debtName={d.name}
+                            progress={paidProgress}
+                            size={56}
+                          />
+                          <span
+                            className={`text-[10px] font-black font-mono px-1.5 py-0.5 rounded ${
+                              index === 0
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            #{index + 1}
+                          </span>
                         </div>
                         
                         <div>
@@ -2751,6 +2886,19 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 </span>
                               </>
                             )}
+                          </div>
+                          <div className="mt-1.5 text-[11px] text-slate-500 font-mono tabular-nums">
+                            <span>
+                              Terlunasi{' '}
+                              <strong className="text-emerald-700">
+                                {paidProgress.percentagePaid.toFixed(1)}%
+                              </strong>
+                            </span>
+                            <span className="mx-1.5 text-slate-300">·</span>
+                            <span>
+                              {formatterIDR.format(paidProgress.paidAmount)} /{' '}
+                              {formatterIDR.format(paidProgress.originalAmount)}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -2910,36 +3058,49 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           const creditAcc = d.isAccount
                             ? (d as typeof accountDebts[number])
                             : null;
+                          const paidProgress =
+                            debtProgressById[d.id] || computeDebtPaidProgress(d, transactions);
                           return (
                             <div
                               key={`paid-${d.id}`}
                               className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                             >
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h5 className="font-semibold text-slate-800 text-sm truncate">
-                                    {d.name}
-                                  </h5>
-                                  <span className="text-xs font-semibold text-emerald-700">
-                                    · {d.isAccount ? 'Nihil / Lunas' : 'Lunas'}
-                                  </span>
-                                </div>
-                                <div className="text-[11px] text-slate-500 font-mono tabular-nums flex flex-wrap items-center gap-1.5">
-                                  <span>{d.category}</span>
-                                  <span aria-hidden="true">·</span>
-                                  {creditAcc ? (
-                                    <span>
-                                      Limit Tersedia{' '}
-                                      <strong className="text-emerald-700">
-                                        {formatterIDR.format(creditAcc.availableLimit)}
-                                      </strong>
-                                      {creditAcc.creditLimit > 0
-                                        ? ` dari ${formatterIDR.format(creditAcc.creditLimit)}`
-                                        : ''}
+                              <div className="flex items-center gap-3 min-w-0">
+                                <DebtPaidRadialGauge
+                                  debtName={d.name}
+                                  progress={paidProgress}
+                                  size={48}
+                                />
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <h5 className="font-semibold text-slate-800 text-sm truncate">
+                                      {d.name}
+                                    </h5>
+                                    <span className="text-xs font-semibold text-emerald-700">
+                                      · {d.isAccount ? 'Nihil / Lunas' : 'Lunas'}
                                     </span>
-                                  ) : (
-                                    <span>Kewajiban selesai · Tidak ada sisa pokok</span>
-                                  )}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 font-mono tabular-nums flex flex-wrap items-center gap-1.5">
+                                    <span>{d.category}</span>
+                                    <span aria-hidden="true">·</span>
+                                    {creditAcc ? (
+                                      <span>
+                                        Limit Tersedia{' '}
+                                        <strong className="text-emerald-700">
+                                          {formatterIDR.format(creditAcc.availableLimit)}
+                                        </strong>
+                                        {creditAcc.creditLimit > 0
+                                          ? ` dari ${formatterIDR.format(creditAcc.creditLimit)}`
+                                          : ''}
+                                      </span>
+                                    ) : paidProgress.originalAmount > 0 ? (
+                                      <span>
+                                        100% terlunasi ({formatterIDR.format(paidProgress.originalAmount)})
+                                      </span>
+                                    ) : (
+                                      <span>Kewajiban selesai · Tidak ada sisa pokok</span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
 

@@ -1095,3 +1095,91 @@ export const fetchDebtInterestSavingsTip = async (
   return result.data;
 };
 
+export interface DebtRefinancingRateDebtInput {
+  id: string;
+  name: string;
+  category: string;
+  balance: number;
+  effectiveApr: number;
+  minPayment: number;
+}
+
+export interface DebtRefinancingRatesRequest {
+  debts: DebtRefinancingRateDebtInput[];
+  region?: string;
+}
+
+export interface DebtRefinancingBenchmark {
+  bucket:
+    | 'kpr'
+    | 'credit-card'
+    | 'paylater'
+    | 'personal-loan'
+    | 'vehicle-loan'
+    | 'business-loan'
+    | 'other';
+  label: string;
+  typicalRateLow: number;
+  typicalRateHigh: number;
+  suggestedRefiApr: number;
+  typicalFeePct: number;
+  productExample: string;
+  notes: string;
+}
+
+export interface DebtRefinancingGroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface DebtRefinancingDebtRecommendation {
+  debtId: string;
+  suggestedMarketApr?: number;
+  refinancingOption?: string;
+  rationale?: string;
+}
+
+export interface DebtRefinancingRatesResponse {
+  marketOverview: string;
+  asOfDate: string;
+  region: string;
+  benchmarks: DebtRefinancingBenchmark[];
+  debtRecommendations: DebtRefinancingDebtRecommendation[];
+  groundingSources: DebtRefinancingGroundingSource[];
+  searchQueries: string[];
+  fetchedAt: string;
+}
+
+export const fetchDebtRefinancingRates = async (
+  payload: DebtRefinancingRatesRequest
+): Promise<DebtRefinancingRatesResponse> => {
+  const result = await apiFetchJson<DebtRefinancingRatesResponse & { error?: string }>(
+    '/api/debt-refinancing-rates',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+    'Gagal mengambil suku bunga pasar melalui Search Grounding.'
+  );
+
+  if (!result.ok || !result.data || !Array.isArray(result.data.benchmarks)) {
+    const serverMsg =
+      typeof result.data?.error === 'string' &&
+      result.data.error.trim() &&
+      !isDatabaseOrSystemError(result.data.error)
+        ? filterSensitiveLogText(result.data.error.trim())
+        : null;
+    const errorMessage =
+      serverMsg ||
+      result.error?.userMessage ||
+      'Gagal mengambil suku bunga pasar untuk kalkulator refinancing.';
+    throw new Error(errorMessage);
+  }
+
+  return result.data;
+};
+
+

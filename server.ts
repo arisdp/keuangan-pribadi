@@ -11,6 +11,13 @@ import {
   extractSessionFromRequest,
   getClientIp,
 } from "./src/server/security";
+import {
+  classifyDebtMarketBucket,
+  DEFAULT_REFI_FEE_PCT_BY_BUCKET,
+  extractJsonObjectFromGroundedText,
+  MARKET_BUCKET_LABELS,
+  RefinancingMarketBucket,
+} from "./src/utils/debtRefinancing";
 
 dotenv.config();
 
@@ -3658,6 +3665,253 @@ Aturan Ketat:
         status === 429
           ? "Batas permintaan layanan Gemini sementara tercapai. Silakan coba lagi sebentar lagi."
           : "Gagal memproses rekomendasi penghematan bunga melalui layanan Gemini. Silakan coba lagi.";
+      return res.status(status).json({
+        error: message,
+        code: status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_UPSTREAM_ERROR",
+      });
+    }
+  });
+
+  // API Route - Refinancing Eligibility Calculator: Search-Grounded Market Interest Rates (Gemini + Google Search)
+  app.post("/api/debt-refinancing-rates", async (req, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          error: "Layanan Gemini Search Grounding belum aktif (GEMINI_API_KEY tidak tersedia).",
+          code: "GEMINI_API_KEY_MISSING",
+        });
+      }
+
+      const payload = req.body && typeof req.body === "object" ? req.body : {};
+      const rawDebts = Array.isArray(payload.debts) ? payload.debts : [];
+      const region = String(payload.region || "Indonesia").trim().slice(0, 60) || "Indonesia";
+
+      const sanitizedDebts = rawDebts
+        .slice(0, 30)
+        .map((d: any) => {
+          const id = String(d?.id || "").trim().slice(0, 128);
+          const name = String(d?.name || "").trim().slice(0, 120);
+          const category = String(d?.category || "Pinjaman").trim().slice(0, 60);
+          const balance = Math.max(0, Math.round(Number(d?.balance) || 0));
+          const effectiveApr = Math.max(
+            0,
+            Math.min(500, Number((Number(d?.effectiveApr ?? d?.interestRate) || 0).toFixed(2)))
+          );
+          const minPayment = Math.max(0, Math.round(Number(d?.minPayment) || 0));
+          const bucket = classifyDebtMarketBucket(category, name);
+          return {
+            id,
+            name,
+            category,
+            bucket,
+            bucketLabel: MARKET_BUCKET_LABELS[bucket],
+            balance,
+            effectiveApr,
+            minPayment,
+          };
+        })
+        .filter((d: any) => d.id && d.name && d.balance > 0);
+
+      if (sanitizedDebts.length === 0) {
+        return res.status(400).json({
+          error: "Tidak ada data utang aktif yang valid untuk dibandingkan dengan suku bunga pasar.",
+          code: "NO_ACTIVE_DEBTS",
+        });
+      }
+
+      const uniqueBuckets = Array.from(
+        new Set<RefinancingMarketBucket>(sanitizedDebts.map((d: any) => d.bucket))
+      );
+      const bucketListSummary = uniqueBuckets.map((b) => ({
+        bucket: b,
+        label: MARKET_BUCKET_LABELS[b],
+        defaultFeePct: DEFAULT_REFI_FEE_PCT_BY_BUCKET[b],
+      }));
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            "User-Agent": "aistudio-build",
+          },
+        },
+      });
+
+      const currentMonthYear = new Date().toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+      });
+
+      const prompt = `Anda adalah analis suku bunga kredit dan refinancing perbankan di ${region}.
+Gunakan Google Search untuk mencari kisaran suku bunga pasar kredit dan program refinancing / take-over / konsolidasi utang terbaru di ${region} per ${currentMonthYear} (seperti suku bunga acuan BI-Rate, promo KPR take-over bank BUMN/swasta utama, KTA bank bunga kompetitif, cicilan balance transfer kartu kredit, kredit kendaraan/KKB, atau konsolidasi pinjaman fintech/PayLater).
+
+Daftar kategori produk utang aktif pengguna yang perlu dicarikan benchmark suku bunga pasarnya:
+${JSON.stringify(bucketListSummary, null, 2)}
+
+Rincian utang aktif pengguna saat ini:
+${JSON.stringify(sanitizedDebts, null, 2)}
+
+Tugas Anda:
+1. Cari data suku bunga kredit dan refinancing pasar terkini di ${region} melalui Google Search.
+2. Untuk SETIAP bucket dalam daftar kategori di atas, tentukan kisaran bunga tahunan efektif (APR % per tahun) di pasar saat ini (\`typicalRateLow\`, \`typicalRateHigh\`), satu angka acuan refinancing hipotetis yang realistis (\`suggestedRefiApr\`, dalam % per tahun), estimasi biaya provisi/administrasi take-over (\`typicalFeePct\`), nama contoh produk/opsi refinancing yang umum tersedia (\`productExample\`), dan catatan singkat (\`notes\`).
+3. Untuk SETIAP utang aktif pengguna, berikan saran singkat opsi refinancing yang relevan (\`debtId\` harus PERSIS cocok dengan \`id\` di input, \`suggestedMarketApr\` dalam % APR tahunan, \`refinancingOption\` maksimal 8 kata, dan \`rationale\` 1-2 kalimat dalam Bahasa Indonesia).
+4. Kembalikan HANYA SATU objek JSON valid (tanpa teks tambahan di luar blok JSON) dengan struktur persis berikut:
+{
+  "marketOverview": "2 kalimat ringkas kondisi suku bunga acuan & pasar kredit Indonesia terkini hasil pencarian.",
+  "asOfDate": "${currentMonthYear}",
+  "benchmarks": [
+    {
+      "bucket": "kpr",
+      "label": "KPR / Take Over Properti",
+      "typicalRateLow": 5.5,
+      "typicalRateHigh": 8.5,
+      "suggestedRefiApr": 6.5,
+      "typicalFeePct": 1.5,
+      "productExample": "KPR Take Over Fixed 3-5 Tahun Bank Nasional",
+      "notes": "Ringkasan 1 kalimat kisaran suku bunga pasar hasil pencarian."
+    }
+  ],
+  "debtRecommendations": [
+    {
+      "debtId": "id_utang_persis",
+      "suggestedMarketApr": 6.5,
+      "refinancingOption": "KPR Take Over Fixed 3 Tahun",
+      "rationale": "1-2 kalimat konkret perbandingan bunga saat ini terhadap bunga pasar terkini."
+    }
+  ]
+}`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
+      });
+
+      const rawText = (response.text || "").trim();
+      const parsed = extractJsonObjectFromGroundedText<any>(rawText);
+
+      if (!parsed || !Array.isArray(parsed.benchmarks)) {
+        return res.status(502).json({
+          error: "Layanan pencarian suku bunga pasar tidak mengembalikan format data yang valid. Silakan coba lagi.",
+          code: "GEMINI_INVALID_GROUNDED_JSON",
+        });
+      }
+
+      const validBucketSet = new Set<string>(Object.keys(MARKET_BUCKET_LABELS));
+      const normalizedBenchmarks = new Map<RefinancingMarketBucket, any>();
+
+      for (const item of parsed.benchmarks) {
+        const rawBucket = String(item?.bucket || "").trim().toLowerCase();
+        if (!validBucketSet.has(rawBucket)) continue;
+        const bucket = rawBucket as RefinancingMarketBucket;
+        const low = Math.max(0, Math.min(100, Number(item?.typicalRateLow)));
+        const high = Math.max(
+          Number.isFinite(low) ? low : 0,
+          Math.min(100, Number(item?.typicalRateHigh))
+        );
+        const suggestedRaw = Number(item?.suggestedRefiApr);
+        const suggested = Number.isFinite(suggestedRaw)
+          ? Math.max(0, Math.min(100, Number(suggestedRaw.toFixed(2))))
+          : Number.isFinite(low) && Number.isFinite(high)
+          ? Number(((low + high) / 2).toFixed(2))
+          : 0;
+        const feeRaw = Number(item?.typicalFeePct);
+        const feePct = Number.isFinite(feeRaw)
+          ? Math.max(0, Math.min(20, Number(feeRaw.toFixed(2))))
+          : DEFAULT_REFI_FEE_PCT_BY_BUCKET[bucket];
+
+        normalizedBenchmarks.set(bucket, {
+          bucket,
+          label: String(item?.label || MARKET_BUCKET_LABELS[bucket]).trim().slice(0, 80),
+          typicalRateLow: Number.isFinite(low) ? Number(low.toFixed(2)) : suggested,
+          typicalRateHigh: Number.isFinite(high) ? Number(high.toFixed(2)) : suggested,
+          suggestedRefiApr: suggested,
+          typicalFeePct: feePct,
+          productExample:
+            String(item?.productExample || MARKET_BUCKET_LABELS[bucket]).trim().slice(0, 100),
+          notes: String(item?.notes || "").trim().slice(0, 260),
+        });
+      }
+
+      const finalBenchmarks = Array.from(normalizedBenchmarks.values());
+      if (finalBenchmarks.length === 0) {
+        return res.status(502).json({
+          error: "Data benchmark suku bunga pasar tidak ditemukan dari hasil pencarian. Silakan coba lagi.",
+          code: "GEMINI_EMPTY_BENCHMARKS",
+        });
+      }
+
+      const validDebtIds = new Set<string>(sanitizedDebts.map((d: any) => d.id));
+      const debtRecommendations = Array.isArray(parsed.debtRecommendations)
+        ? parsed.debtRecommendations
+            .map((rec: any) => {
+              const debtId = String(rec?.debtId || "").trim();
+              if (!validDebtIds.has(debtId)) return null;
+              const aprRaw = Number(rec?.suggestedMarketApr);
+              const suggestedMarketApr = Number.isFinite(aprRaw)
+                ? Math.max(0, Math.min(100, Number(aprRaw.toFixed(2))))
+                : undefined;
+              return {
+                debtId,
+                ...(suggestedMarketApr !== undefined ? { suggestedMarketApr } : {}),
+                refinancingOption: String(rec?.refinancingOption || "").trim().slice(0, 100),
+                rationale: String(rec?.rationale || "").trim().slice(0, 320),
+              };
+            })
+            .filter(Boolean)
+        : [];
+
+      // Extract Google Search grounding citations & web search queries
+      const groundingMetadata: any = response.candidates?.[0]?.groundingMetadata || {};
+      const rawChunks = Array.isArray(groundingMetadata.groundingChunks)
+        ? groundingMetadata.groundingChunks
+        : [];
+      const seenUris = new Set<string>();
+      const groundingSources: Array<{ title: string; uri: string }> = [];
+
+      for (const chunk of rawChunks) {
+        const uri = String(chunk?.web?.uri || "").trim();
+        if (!uri || seenUris.has(uri)) continue;
+        if (!/^https?:\/\//i.test(uri)) continue;
+        seenUris.add(uri);
+        const title = String(chunk?.web?.title || uri).trim().slice(0, 140);
+        groundingSources.push({ title, uri });
+        if (groundingSources.length >= 8) break;
+      }
+
+      const searchQueries = Array.isArray(groundingMetadata.webSearchQueries)
+        ? groundingMetadata.webSearchQueries
+            .map((q: any) => String(q || "").trim())
+            .filter(Boolean)
+            .slice(0, 6)
+        : [];
+
+      return res.json({
+        marketOverview:
+          String(parsed.marketOverview || "").trim().slice(0, 500) ||
+          `Ringkasan kisaran suku bunga kredit & refinancing pasar ${region} per ${currentMonthYear}.`,
+        asOfDate: String(parsed.asOfDate || currentMonthYear).trim().slice(0, 60),
+        region,
+        benchmarks: finalBenchmarks,
+        debtRecommendations,
+        groundingSources,
+        searchQueries,
+        fetchedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      });
+    } catch (error: any) {
+      console.error("[AI Debt Refinancing Rates Error]:", formatSafeServerError(error));
+      const rawStatus = typeof error?.status === "number" ? error.status : 502;
+      const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 502;
+      const message =
+        status === 429
+          ? "Batas permintaan layanan pencarian suku bunga pasar sementara tercapai. Silakan coba lagi sebentar lagi."
+          : "Gagal mengambil suku bunga pasar melalui Gemini Search Grounding. Silakan coba lagi.";
       return res.status(status).json({
         error: message,
         code: status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_UPSTREAM_ERROR",
