@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Transaction, Account, TransactionType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
+import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Sparkles, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import {
@@ -2927,6 +2928,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             </div>
           )}
         </div>
+
+        {/* AI CATEGORIZATION ASSISTANT (SIMILARITY-MATCHING PANEL) */}
+        <AiCategorizationAssistantPanel
+          transactions={transactions}
+          budgets={budgets}
+          masterCategories={masterCategories}
+          onBatchUpdateCategories={onBatchUpdateCategories}
+        />
 
         {/* HISTORI JURNAL TRANSAKSI CARD */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">

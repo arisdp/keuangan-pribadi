@@ -5,6 +5,7 @@ import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart
 import { LoanBalanceTrendChart } from './LoanBalanceTrendChart';
 import { DebtCategoryPieCard } from './DebtCategoryPieCard';
 import { KprInterestRateWhatIfCard } from './KprInterestRateWhatIfCard';
+import { DebtAccelerationDashboard } from './DebtAccelerationDashboard';
 import {
   DEFAULT_KPR_PRESETS,
   DEFAULT_KPR_COA_MAPPING,
@@ -1307,6 +1308,22 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           )}
         </div>
       </div>
+
+      {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR) */}
+      <DebtAccelerationDashboard
+        activeDebts={allDebts
+          .filter((d) => d.balance > 0)
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            balance: d.balance,
+            interestRate: d.interestRate,
+            minPayment: d.minPayment,
+            category: d.category,
+          }))}
+        strategy={strategy}
+        onChangeStrategy={setStrategy}
+      />
 
       {/* SECTION 0B: DIAGRAM LINGKARAN KOMPOSISI PROPORSI SALDO HUTANG PER KATEGORI */}
       <DebtCategoryPieCard

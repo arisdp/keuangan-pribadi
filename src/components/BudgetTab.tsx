@@ -119,6 +119,57 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     });
   }, [budgets, transactions, selectedMonth, filterType]);
 
+  // Usage lookup across ALL budget categories for the selected month (powers per-item progress bars)
+  const allBudgetsUsageMap = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        actualSpent: number;
+        limit: number;
+        percentage: number;
+        clampedWidth: number;
+        remaining: number;
+        isOver: boolean;
+        status: 'safe' | 'warning' | 'danger' | 'unset';
+      }
+    >();
+
+    budgets.forEach((b) => {
+      const actualSpent = transactions
+        .filter((t) => {
+          if (isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') return false;
+          const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
+          const isTypeMatch = t.type === b.type;
+          const isMonthMatch = selectedMonth ? t.date.startsWith(selectedMonth) : true;
+          return isCategoryMatch && isTypeMatch && isMonthMatch;
+        })
+        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+
+      const limit = Math.max(0, Number(b.limit) || 0);
+      const percentage = limit > 0 ? Math.round((actualSpent / limit) * 100) : 0;
+      const clampedWidth = limit > 0 ? Math.min(100, Math.max(0, percentage)) : 0;
+      const remaining = limit - actualSpent;
+      const isOver = limit > 0 && actualSpent > limit;
+
+      let status: 'safe' | 'warning' | 'danger' | 'unset' = 'safe';
+      if (limit <= 0) status = 'unset';
+      else if (percentage >= 100) status = 'danger';
+      else if (percentage >= 80) status = 'warning';
+
+      map.set(b.category.toLowerCase(), {
+        actualSpent,
+        limit,
+        percentage,
+        clampedWidth,
+        remaining,
+        isOver,
+        status,
+      });
+    });
+
+    return map;
+  }, [budgets, transactions, selectedMonth]);
+
   // Overall Summary Metrics
   const summaryMetrics = useMemo(() => {
     const totalLimit = budgetComparisonList.reduce((sum, item) => sum + item.limit, 0);
@@ -641,39 +692,152 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
             </button>
           </div>
 
-          <div className="space-y-4">
-            {budgets.map((b) => (
-              <div key={b.category} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-lg gap-4">
-                <div>
-                  <h4 className="font-bold text-slate-700 text-sm">{b.category}</h4>
-                  <span className={`inline-block text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
-                    b.type === 'expense' ? 'bg-rose-50 text-rose-600' :
-                    b.type === 'saving' ? 'bg-blue-50 text-blue-600' : 'bg-purple-50 text-purple-600'
-                  }`}>
-                    {b.type === 'expense' ? 'Pengeluaran' : b.type === 'saving' ? 'Tabungan' : 'Investasi'}
-                  </span>
-                </div>
+          <div className="space-y-3.5">
+            {budgets.map((b) => {
+              const usage = allBudgetsUsageMap.get(b.category.toLowerCase()) || {
+                actualSpent: 0,
+                limit: b.limit,
+                percentage: 0,
+                clampedWidth: 0,
+                remaining: b.limit,
+                isOver: false,
+                status: b.limit > 0 ? ('safe' as const) : ('unset' as const),
+              };
 
-                <div className="flex items-center space-x-2">
-                  <div className="relative">
-                    <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">Rp</span>
-                    <FormattedNumberInput
-                      value={b.limit}
-                      onChange={(_, numVal) => onUpdateBudgetLimit(b.category, numVal)}
-                      className="bg-white border border-slate-200 rounded-md pl-8 pr-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold w-36"
-                      title="Ubah Anggaran"
-                    />
+              const barFillClass =
+                usage.status === 'danger'
+                  ? 'bg-rose-600'
+                  : usage.status === 'warning'
+                    ? 'bg-amber-500'
+                    : usage.status === 'unset'
+                      ? 'bg-slate-300'
+                      : 'bg-emerald-600';
+
+              const statusTextClass =
+                usage.status === 'danger'
+                  ? 'text-rose-700'
+                  : usage.status === 'warning'
+                    ? 'text-amber-700'
+                    : usage.status === 'unset'
+                      ? 'text-slate-500'
+                      : 'text-emerald-700';
+
+              const statusLabel =
+                usage.status === 'danger'
+                  ? 'Melebihi Batas'
+                  : usage.status === 'warning'
+                    ? 'Mendekati Batas'
+                    : usage.status === 'unset'
+                      ? 'Limit Belum Diatur'
+                      : 'Aman';
+
+              const typeLabel =
+                b.type === 'expense'
+                  ? 'Pengeluaran'
+                  : b.type === 'saving'
+                    ? 'Tabungan'
+                    : 'Investasi';
+
+              return (
+                <div
+                  key={b.category}
+                  className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-slate-800 text-sm truncate">
+                        {b.category}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                        <span>{typeLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className={`inline-flex items-center gap-1 font-semibold ${statusTextClass}`}>
+                          {usage.status === 'danger' || usage.status === 'warning' ? (
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                          ) : usage.status === 'safe' ? (
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          ) : null}
+                          <span>{statusLabel}</span>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                          {selectedMonth}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <div className="relative">
+                        <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">
+                          Rp
+                        </span>
+                        <FormattedNumberInput
+                          value={b.limit}
+                          onChange={(_, numVal) => onUpdateBudgetLimit(b.category, numVal)}
+                          className="bg-white border border-slate-200 rounded-md pl-8 pr-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 font-semibold w-36"
+                          title="Ubah Anggaran"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteBudgetCategory(b.category)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                        title="Hapus Kategori"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    onClick={() => onDeleteBudgetCategory(b.category)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
-                    title="Hapus Kategori"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+
+                  {/* Per-Category Monthly Usage Visual Progress Bar */}
+                  <div className="space-y-1.5">
+                    <div
+                      role="progressbar"
+                      aria-label={`Penggunaan anggaran ${b.category} bulan ${selectedMonth}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.min(100, usage.percentage)}
+                      className="w-full h-2.5 bg-slate-200/90 rounded-full overflow-hidden"
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${barFillClass}`}
+                        style={{ width: `${usage.clampedWidth}%` }}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                      <div className="flex items-center gap-2">
+                        <span className={`font-bold ${statusTextClass}`}>
+                          {usage.limit > 0 ? `${usage.percentage}% terpakai` : '0%'}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300 font-sans">
+                          ·
+                        </span>
+                        <span className="text-slate-600">
+                          {formatterIDR.format(usage.actualSpent)} / {formatterIDR.format(usage.limit)}
+                        </span>
+                      </div>
+
+                      <span
+                        className={`font-semibold ${
+                          usage.limit <= 0
+                            ? 'text-slate-400'
+                            : usage.isOver
+                              ? 'text-rose-700'
+                              : 'text-emerald-700'
+                        }`}
+                      >
+                        {usage.limit <= 0
+                          ? 'Tetapkan limit bulanan'
+                          : usage.isOver
+                            ? `Melebihi ${formatterIDR.format(Math.abs(usage.remaining))}`
+                            : `Sisa ${formatterIDR.format(usage.remaining)}`}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Form Tambah Anggaran */}
