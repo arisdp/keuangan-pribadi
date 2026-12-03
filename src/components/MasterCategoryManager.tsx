@@ -32,6 +32,17 @@ import { DatabaseSchemaFixer } from './DatabaseSchemaFixer';
 import { MasterKprPresetsPanel } from './MasterKprPresetsPanel';
 import { MasterReferenceCatalogPanel } from './MasterReferenceCatalogPanel';
 import { MasterSetupSheetReferencePanel } from './MasterSetupSheetReferencePanel';
+import { MasterDataAuditOptimizerPanel } from './MasterDataAuditOptimizerPanel';
+import {
+  deduplicateCategoryTree,
+  fixInvalidCategoryCoaLinks,
+  MasterAuditFixId,
+  mergeMissingDefaultCoas,
+  optimizeReferenceCatalog,
+  registerOrphanTransactionCategories,
+  runMasterDataAudit,
+  syncAccountsExplicitCoaCodes,
+} from '../utils/masterDataAudit';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
@@ -421,8 +432,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   onUpdateAccounts,
   onFactoryReset,
 }) => {
-  // Main Tab State: 'hierarchy' | 'coa' | 'tree-view' | 'd3-tree' | 'logs' | 'db-diagnostics' | 'kpr-master' | 'reference-catalog' | 'setup-reference'
-  const [activeSubTab, setActiveSubTab] = useState<
+  type MasterSubTabKey =
+    | 'audit-optimizer'
     | 'hierarchy'
     | 'coa'
     | 'tree-view'
@@ -431,8 +442,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     | 'db-diagnostics'
     | 'kpr-master'
     | 'reference-catalog'
-    | 'setup-reference'
-  >('hierarchy');
+    | 'setup-reference';
+
+  type MasterWorkflowGroupKey = 'core' | 'audit' | 'reference';
+
+  const [activeSubTab, setActiveSubTab] = useState<MasterSubTabKey>('hierarchy');
+  const [quickJumpQuery, setQuickJumpQuery] = useState<string>('');
+  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState<boolean>(false);
   const [showSchemaDebugModal, setShowSchemaDebugModal] = useState<boolean>(false);
 
   // Bulk Accounts Selection state
@@ -485,6 +501,293 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   }, [coaList]);
 
   const [coaSearchQuery, setCoaSearchQuery] = useState('');
+
+  // Full deterministic Master Data Audit (Categories, COA, Accounts, Orphan Transactions, Catalog)
+  const masterAudit = useMemo(
+    () =>
+      runMasterDataAudit({
+        categories,
+        coaList,
+        accounts,
+        transactions,
+        referenceCatalog,
+      }),
+    [categories, coaList, accounts, transactions, referenceCatalog]
+  );
+
+  const activeWorkflowGroup: MasterWorkflowGroupKey = useMemo(() => {
+    if (
+      activeSubTab === 'audit-optimizer' ||
+      activeSubTab === 'logs' ||
+      activeSubTab === 'db-diagnostics'
+    ) {
+      return 'audit';
+    }
+    if (
+      activeSubTab === 'setup-reference' ||
+      activeSubTab === 'reference-catalog' ||
+      activeSubTab === 'kpr-master'
+    ) {
+      return 'reference';
+    }
+    return 'core';
+  }, [activeSubTab]);
+
+  const quickJumpResults = useMemo(() => {
+    const q = quickJumpQuery.trim().toLowerCase();
+    if (!q) return { tabs: [], categories: [], coas: [] };
+
+    const tabCatalog: Array<{
+      id: MasterSubTabKey;
+      label: string;
+      keywords: string;
+    }> = [
+      { id: 'hierarchy', label: 'Kategori Bertingkat', keywords: 'kategori hierarki tree tambah' },
+      { id: 'coa', label: 'COA & Pembersihan Massal', keywords: 'coa akun chart of accounts massal' },
+      { id: 'tree-view', label: 'Pohon Relasi COA & Akun', keywords: 'relasi pohon akun' },
+      { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram' },
+      { id: 'audit-optimizer', label: 'Audit & Optimasi Master', keywords: 'audit optimasi orphan perbaikan duplikat' },
+      { id: 'logs', label: 'Log Master', keywords: 'riwayat log perubahan audit trail' },
+      { id: 'db-diagnostics', label: 'Diagnostik & Skema DB', keywords: 'database postgresql skema diagnostik' },
+      { id: 'setup-reference', label: 'Referensi Sheet Setup', keywords: 'sheet setup csv google sheets impor' },
+      { id: 'reference-catalog', label: 'Katalog Referensi', keywords: 'katalog dropdown utang investasi ptkp' },
+      { id: 'kpr-master', label: 'Master Data KPR', keywords: 'kpr preset properti bunga' },
+    ];
+
+    const matchedTabs = tabCatalog.filter(
+      (t) => t.label.toLowerCase().includes(q) || t.keywords.includes(q)
+    );
+    const flatCats = flattenCategoryHierarchy(categories);
+    const matchedCats = flatCats
+      .filter(
+        (c) =>
+          c.type !== 'type' &&
+          (c.name.toLowerCase().includes(q) ||
+            (c.coaCode || '').toLowerCase().includes(q))
+      )
+      .slice(0, 6);
+    const matchedCoas = coaList
+      .filter(
+        (c) =>
+          c.code.toLowerCase().includes(q) ||
+          c.name.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+
+    return { tabs: matchedTabs, categories: matchedCats, coas: matchedCoas };
+  }, [quickJumpQuery, categories, coaList]);
+
+  const executeSingleMasterFix = (fixId: MasterAuditFixId) => {
+    switch (fixId) {
+      case 'missing-default-coas': {
+        const nextCoas = mergeMissingDefaultCoas(coaList);
+        const added = nextCoas.length - coaList.length;
+        if (added > 0) {
+          setCoaList(nextCoas);
+          addMasterChangeLog(
+            'COA',
+            'Audit & Optimasi Master',
+            'SYNC',
+            `Melengkapi ${added} kode COA standar bawaan secara aditif.`,
+            'User Admin'
+          );
+          setChangeLogs(getMasterChangeLogs());
+          showToast({
+            type: 'success',
+            title: 'COA Standar Dilengkapi',
+            message: `${added} kode COA bawaan ditambahkan tanpa mengubah akun eksisting.`,
+          });
+        }
+        break;
+      }
+      case 'missing-default-categories': {
+        const nextCats = mergeMissingDefaultCategories(categories);
+        onUpdateCategories(nextCats);
+        addMasterChangeLog(
+          'Category',
+          'Audit & Optimasi Master',
+          'SYNC',
+          'Menambahkan kategori bawaan aplikasi yang belum aktif secara aditif.',
+          'User Admin'
+        );
+        setChangeLogs(getMasterChangeLogs());
+        showToast({
+          type: 'success',
+          title: 'Kategori Bawaan Dilengkapi',
+          message: 'Kategori standar yang belum ada telah ditambahkan dengan aman.',
+        });
+        break;
+      }
+      case 'invalid-category-coa-links': {
+        const res = fixInvalidCategoryCoaLinks(categories, coaList);
+        if (res.fixedCount > 0) {
+          onUpdateCategories(res.nextCategories);
+          addMasterChangeLog(
+            'Category',
+            'Audit & Optimasi Master',
+            'UPDATE',
+            `Memperbaiki ${res.fixedCount} tautan COA kategori yang kosong/tidak valid.`,
+            'User Admin'
+          );
+          setChangeLogs(getMasterChangeLogs());
+          showToast({
+            type: 'success',
+            title: 'Tautan COA Kategori Diperbaiki',
+            message: `${res.fixedCount} kategori kini tertaut ke kode COA aktif yang valid.`,
+          });
+        }
+        break;
+      }
+      case 'duplicate-category-names': {
+        const res = deduplicateCategoryTree(categories);
+        if (res.removedCount > 0) {
+          onUpdateCategories(res.nextCategories);
+          addMasterChangeLog(
+            'Category',
+            'Audit & Optimasi Master',
+            'UPDATE',
+            `Membersihkan ${res.removedCount} duplikat nama kategori identik.`,
+            'User Admin'
+          );
+          setChangeLogs(getMasterChangeLogs());
+          showToast({
+            type: 'success',
+            title: 'Duplikat Kategori Dibersihkan',
+            message: `${res.removedCount} entri duplikat identik dirapikan tanpa memengaruhi histori transaksi.`,
+          });
+        }
+        break;
+      }
+      case 'accounts-missing-explicit-coa': {
+        const res = syncAccountsExplicitCoaCodes(accounts, coaList);
+        if (res.syncedCount > 0 && onUpdateAccounts) {
+          onUpdateAccounts(res.nextAccounts);
+          addMasterChangeLog(
+            'COA',
+            'Sinkronisasi Akun',
+            'SYNC',
+            `Menetapkan kode COA eksplisit untuk ${res.syncedCount} akun aktif.`,
+            'User Admin'
+          );
+          setChangeLogs(getMasterChangeLogs());
+          showToast({
+            type: 'success',
+            title: 'COA Akun Disinkronkan',
+            message: `${res.syncedCount} akun kini memiliki kode COA eksplisit yang valid.`,
+          });
+        }
+        break;
+      }
+      case 'orphan-transaction-categories': {
+        const res = registerOrphanTransactionCategories(
+          categories,
+          transactions,
+          coaList
+        );
+        if (res.addedNames.length > 0) {
+          onUpdateCategories(res.nextCategories);
+          addMasterChangeLog(
+            'Category',
+            'Kategori Transaksi Orphan',
+            'CREATE',
+            `Mendaftarkan ${res.addedNames.length} kategori orphan dari transaksi historis (${res.addedNames.join(', ')}).`,
+            'User Admin'
+          );
+          setChangeLogs(getMasterChangeLogs());
+          showToast({
+            type: 'success',
+            title: 'Kategori Orphan Terdaftar',
+            message: `${res.addedNames.length} kategori transaksi historis ditambahkan ke Master Kategori.`,
+          });
+        }
+        break;
+      }
+      case 'duplicate-reference-catalog': {
+        const res = optimizeReferenceCatalog(referenceCatalog);
+        if (res.removedCount > 0 && onUpdateReferenceCatalog) {
+          onUpdateReferenceCatalog(res.nextCatalog);
+          addMasterChangeLog(
+            'Category',
+            'Katalog Referensi Master',
+            'UPDATE',
+            `Merapikan ${res.removedCount} entri duplikat/kosong di Katalog Referensi.`,
+            'User Admin'
+          );
+          setChangeLogs(getMasterChangeLogs());
+          showToast({
+            type: 'success',
+            title: 'Katalog Referensi Dirapikan',
+            message: `${res.removedCount} duplikat/entri kosong telah dibersihkan.`,
+          });
+        }
+        break;
+      }
+    }
+  };
+
+  const executeAllSafeMasterFixes = () => {
+    let workingCoas = mergeMissingDefaultCoas(coaList);
+    const addedCoas = workingCoas.length - coaList.length;
+
+    let workingCats = mergeMissingDefaultCategories(categories);
+    const fixedLinks = fixInvalidCategoryCoaLinks(workingCats, workingCoas);
+    workingCats = fixedLinks.nextCategories;
+    const dedupedCats = deduplicateCategoryTree(workingCats);
+    workingCats = dedupedCats.nextCategories;
+    const registeredOrphans = registerOrphanTransactionCategories(
+      workingCats,
+      transactions,
+      workingCoas
+    );
+    workingCats = registeredOrphans.nextCategories;
+
+    const syncedAcc = syncAccountsExplicitCoaCodes(accounts, workingCoas);
+    const cleanedCat = optimizeReferenceCatalog(referenceCatalog);
+
+    const actions: string[] = [];
+    if (addedCoas > 0) {
+      setCoaList(workingCoas);
+      actions.push(`${addedCoas} COA standar`);
+    }
+    if (workingCats !== categories) {
+      onUpdateCategories(workingCats);
+      if (fixedLinks.fixedCount > 0) actions.push(`${fixedLinks.fixedCount} tautan COA`);
+      if (dedupedCats.removedCount > 0) actions.push(`${dedupedCats.removedCount} duplikat kategori`);
+      if (registeredOrphans.addedNames.length > 0) actions.push(`${registeredOrphans.addedNames.length} kategori orphan`);
+    }
+    if (syncedAcc.syncedCount > 0 && onUpdateAccounts) {
+      onUpdateAccounts(syncedAcc.nextAccounts);
+      actions.push(`${syncedAcc.syncedCount} COA akun`);
+    }
+    if (cleanedCat.removedCount > 0 && onUpdateReferenceCatalog) {
+      onUpdateReferenceCatalog(cleanedCat.nextCatalog);
+      actions.push(`${cleanedCat.removedCount} entri katalog`);
+    }
+
+    if (actions.length > 0) {
+      addMasterChangeLog(
+        'Category',
+        'Optimasi Menyeluruh Data Master',
+        'SYNC',
+        `Optimasi otomatis aman diterapkan: ${actions.join(', ')}.`,
+        'User Admin'
+      );
+      setChangeLogs(getMasterChangeLogs());
+      showToast({
+        type: 'success',
+        title: 'Data Master Berhasil Dioptimalkan',
+        message: `Perbaikan diterapkan: ${actions.join(', ')}.`,
+        duration: 4500,
+      });
+    } else {
+      showToast({
+        type: 'info',
+        title: 'Sudah Optimal',
+        message: 'Tidak ada perbaikan tambahan yang diperlukan.',
+      });
+    }
+  };
 
   // Add COA State
   const [showAddCoaModal, setShowAddCoaModal] = useState(false);
@@ -1356,116 +1659,353 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         </div>
       </div>
 
-      {/* FULL-WIDTH SEGMENTED SUB-TAB BAR */}
-      <div className="bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 w-full">
-        <button
-          onClick={() => setActiveSubTab('hierarchy')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'hierarchy'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <FolderTree className="h-4 w-4 shrink-0" />
-          <span className="truncate">1. Kategori Bertingkat</span>
-        </button>
+      {/* WORKFLOW-GROUPED NAVIGATION + QUICK SEARCH JUMP BAR */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-3 w-full">
+        {/* Top Row: 3 Workflow Groups + Live Quick Search */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 w-fit">
+            <button
+              type="button"
+              onClick={() => {
+                if (activeWorkflowGroup !== 'core') setActiveSubTab('hierarchy');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeWorkflowGroup === 'core'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FolderTree className="h-3.5 w-3.5 shrink-0" />
+              <span>Struktur Inti</span>
+            </button>
 
-        <button
-          onClick={() => setActiveSubTab('coa')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'coa'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <Layers className="h-4 w-4 shrink-0" />
-          <span className="truncate">2. COA & Pembersihan Massal</span>
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeWorkflowGroup !== 'audit') setActiveSubTab('audit-optimizer');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeWorkflowGroup === 'audit'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>Audit &amp; Optimasi</span>
+              {masterAudit.totalOpenIssues > 0 && (
+                <span className="font-mono tabular-nums text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                  ({masterAudit.totalOpenIssues})
+                </span>
+              )}
+            </button>
 
-        <button
-          onClick={() => setActiveSubTab('tree-view')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'tree-view'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <FolderTree className="h-4 w-4 shrink-0" />
-          <span className="truncate">3. Pohon Relasi COA & Akun</span>
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeWorkflowGroup !== 'reference') setActiveSubTab('setup-reference');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeWorkflowGroup === 'reference'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span>Referensi &amp; Lanjutan</span>
+            </button>
+          </div>
 
-        <button
-          onClick={() => setActiveSubTab('d3-tree')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'd3-tree'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <Sparkles className="h-4 w-4 shrink-0" />
-          <span className="truncate">4. Interactive D3 Tree</span>
-        </button>
+          {/* Live Quick Search & Command Jump */}
+          <div className="relative flex-1 lg:max-w-sm">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={quickJumpQuery}
+              onFocus={() => setIsQuickJumpOpen(true)}
+              onBlur={() => window.setTimeout(() => setIsQuickJumpOpen(false), 180)}
+              onChange={(e) => {
+                setQuickJumpQuery(e.target.value);
+                setIsQuickJumpOpen(true);
+              }}
+              placeholder="Cari cepat menu, kategori, atau kode COA..."
+              className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            />
+            {quickJumpQuery && (
+              <button
+                type="button"
+                onClick={() => setQuickJumpQuery('')}
+                aria-label="Hapus pencarian cepat"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
 
-        <button
-          onClick={() => setActiveSubTab('logs')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'logs'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <History className="h-4 w-4 shrink-0" />
-          <span className="truncate">5. Log Master ({changeLogs.length})</span>
-        </button>
+            {isQuickJumpOpen && quickJumpQuery.trim().length > 0 && (
+              <div className="absolute right-0 left-0 top-full mt-1.5 z-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg overflow-hidden max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                {quickJumpResults.tabs.length === 0 &&
+                quickJumpResults.categories.length === 0 &&
+                quickJumpResults.coas.length === 0 ? (
+                  <div className="p-3.5 text-xs text-slate-500 dark:text-slate-400 text-center">
+                    Tidak ada hasil untuk &ldquo;{quickJumpQuery}&rdquo;
+                  </div>
+                ) : (
+                  <>
+                    {quickJumpResults.tabs.length > 0 && (
+                      <div className="p-2 space-y-0.5">
+                        <div className="px-2 py-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          Menu Master
+                        </div>
+                        {quickJumpResults.tabs.map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onMouseDown={() => {
+                              setActiveSubTab(tab.id);
+                              setQuickJumpQuery('');
+                              setIsQuickJumpOpen(false);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between cursor-pointer"
+                          >
+                            <span>{tab.label}</span>
+                            <ArrowRight className="h-3 w-3 text-slate-400" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-        <button
-          onClick={() => setActiveSubTab('db-diagnostics')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'db-diagnostics'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <Database className="h-4 w-4 shrink-0" />
-          <span className="truncate">6. Diagnostik & Skema DB</span>
-        </button>
+                    {quickJumpResults.categories.length > 0 && (
+                      <div className="p-2 space-y-0.5">
+                        <div className="px-2 py-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          Master Kategori
+                        </div>
+                        {quickJumpResults.categories.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onMouseDown={() => {
+                              setActiveSubTab('hierarchy');
+                              setSearchQuery(cat.name);
+                              setQuickJumpQuery('');
+                              setIsQuickJumpOpen(false);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="font-medium truncate">{cat.name}</span>
+                            <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                              {cat.coaCode || '—'}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-        <button
-          onClick={() => setActiveSubTab('kpr-master')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'kpr-master'
-              ? 'bg-blue-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <Home className="h-4 w-4 shrink-0" />
-          <span className="truncate">7. Master Data KPR</span>
-        </button>
+                    {quickJumpResults.coas.length > 0 && (
+                      <div className="p-2 space-y-0.5">
+                        <div className="px-2 py-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                          Master COA
+                        </div>
+                        {quickJumpResults.coas.map((coa) => (
+                          <button
+                            key={coa.code}
+                            type="button"
+                            onMouseDown={() => {
+                              setActiveSubTab('coa');
+                              setCoaSearchQuery(coa.code);
+                              setQuickJumpQuery('');
+                              setIsQuickJumpOpen(false);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="truncate">
+                              <span className="font-mono font-bold mr-2">{coa.code}</span>
+                              {coa.name}
+                            </span>
+                            <span className="text-[11px] text-slate-400 shrink-0">
+                              {coa.category}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
 
-        <button
-          onClick={() => setActiveSubTab('reference-catalog')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'reference-catalog'
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <BookOpen className="h-4 w-4 shrink-0" />
-          <span className="truncate">8. Katalog Referensi</span>
-        </button>
+        {/* Bottom Row: Sub-Tabs for the Active Workflow Group */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          {activeWorkflowGroup === 'core' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('hierarchy')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'hierarchy'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <FolderTree className="h-3.5 w-3.5 shrink-0" />
+                <span>Kategori Bertingkat</span>
+              </button>
 
-        <button
-          onClick={() => setActiveSubTab('setup-reference')}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-            activeSubTab === 'setup-reference'
-              ? 'bg-teal-600 text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700/60'
-          }`}
-        >
-          <FileSpreadsheet className="h-4 w-4 shrink-0" />
-          <span className="truncate">9. Referensi Sheet Setup</span>
-        </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('coa')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'coa'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span>COA &amp; Pembersihan Massal</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('tree-view')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'tree-view'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <FolderTree className="h-3.5 w-3.5 shrink-0" />
+                <span>Pohon Relasi COA &amp; Akun</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('d3-tree')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'd3-tree'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>Interactive D3 Tree</span>
+              </button>
+            </>
+          )}
+
+          {activeWorkflowGroup === 'audit' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('audit-optimizer')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'audit-optimizer'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>Audit &amp; Optimasi Master</span>
+                <span className="font-mono tabular-nums text-[11px] opacity-90">
+                  ({masterAudit.totalOpenIssues})
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('logs')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'logs'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <History className="h-3.5 w-3.5 shrink-0" />
+                <span>Log Master ({changeLogs.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('db-diagnostics')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'db-diagnostics'
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <Database className="h-3.5 w-3.5 shrink-0" />
+                <span>Diagnostik &amp; Skema DB</span>
+              </button>
+            </>
+          )}
+
+          {activeWorkflowGroup === 'reference' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('setup-reference')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'setup-reference'
+                    ? 'bg-teal-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                <span>Referensi Sheet Setup</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('reference-catalog')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'reference-catalog'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span>Katalog Referensi</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('kpr-master')}
+                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeSubTab === 'kpr-master'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                <Home className="h-3.5 w-3.5 shrink-0" />
+                <span>Master Data KPR</span>
+              </button>
+            </>
+          )}
+
+          {/* Contextual Audit Quick-Shortcut when viewing another group and issues exist */}
+          {activeWorkflowGroup !== 'audit' && masterAudit.totalOpenIssues > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('audit-optimizer')}
+              className="ml-auto inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-950/70 transition cursor-pointer whitespace-nowrap"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>{masterAudit.totalOpenIssues} temuan optimasi master</span>
+              <ArrowRight className="h-3 w-3 shrink-0" />
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* AUDIT & OPTIMASI MASTER DATA */}
+      {activeSubTab === 'audit-optimizer' && (
+        <MasterDataAuditOptimizerPanel
+          audit={masterAudit}
+          onExecuteSingleFix={executeSingleMasterFix}
+          onExecuteAllSafeFixes={executeAllSafeMasterFixes}
+          onNavigateToSubTab={(target) => setActiveSubTab(target)}
+        />
+      )}
 
       {/* SUB TAB 1: MASTER KATEGORI BERTINGKAT */}
       {activeSubTab === 'hierarchy' && (

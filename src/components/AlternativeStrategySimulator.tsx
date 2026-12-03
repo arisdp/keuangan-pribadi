@@ -37,7 +37,9 @@ import {
   AlternativeComparisonBarItem,
   AlternativeComparisonChartPoint,
   AlternativeStrategyParams,
+  computeSimulatorDtiProjection,
   simulateAlternativeStrategyComparison,
+  SimulatorDtiProjection,
 } from '../utils/debtAlternativeAndDti';
 import { evaluateSixMonthClearanceMilestone } from '../utils/debtProgressAndMilestones';
 import { showToast } from '../utils/toast';
@@ -46,7 +48,9 @@ interface AlternativeStrategySimulatorProps {
   activeDebts: AccelerationDebtInput[];
   currentStrategy: DebtPayoffStrategy;
   currentExtraMonthly: number;
+  effectiveMonthlyIncome?: number;
   onApplyToCurrentPlan: (nextStrategy: DebtPayoffStrategy, nextExtraMonthly: number) => void;
+  onSimulatorDtiChange?: (projection: SimulatorDtiProjection | null) => void;
 }
 
 const EXTRA_MONTHLY_PRESETS = [250_000, 500_000, 1_000_000, 2_000_000];
@@ -63,7 +67,9 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
   activeDebts,
   currentStrategy,
   currentExtraMonthly,
+  effectiveMonthlyIncome = 0,
   onApplyToCurrentPlan,
+  onSimulatorDtiChange,
 }) => {
   const [altStrategy, setAltStrategy] = useState<DebtPayoffStrategy>(currentStrategy);
   const [enableExtraMonthly, setEnableExtraMonthly] = useState<boolean>(true);
@@ -111,6 +117,19 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
       }),
     [activeDebts, currentStrategy, currentExtraMonthly, alternativeParams]
   );
+
+  // Live DTI trajectory projection synchronized with DebtToIncomeImpactGauge
+  const simulatorDtiProjection = useMemo(() => {
+    if (!comparison.hasActiveDebts) return null;
+    return computeSimulatorDtiProjection({
+      comparison,
+      effectiveMonthlyIncome,
+    });
+  }, [comparison, effectiveMonthlyIncome]);
+
+  useEffect(() => {
+    onSimulatorDtiChange?.(simulatorDtiProjection);
+  }, [simulatorDtiProjection, onSimulatorDtiChange]);
 
   // Trigger celebratory toast when user-adjusted alternative scenario projects full debt clearance within 6 months
   const altMilestoneAlert = useMemo(
@@ -907,6 +926,40 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                 </div>
               ))}
             </div>
+
+            {/* Live Linked DTI Impact Preview Strip */}
+            {simulatorDtiProjection && simulatorDtiProjection.hasIncome && (
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-slate-700">
+                  Dampak ke Gauge DTI (Sinkron Live):
+                </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-600">
+                  <span>
+                    Kini <strong className="text-slate-900">{simulatorDtiProjection.currentDtiRatio.toFixed(1)}%</strong>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span>
+                    Bln 6 <strong className="text-teal-700">{simulatorDtiProjection.projectedDtiMonth6.toFixed(1)}%</strong>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span>
+                    Bln 12 <strong className="text-emerald-700">{simulatorDtiProjection.projectedDtiMonth12.toFixed(1)}%</strong>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-sans font-semibold text-emerald-700">
+                    {simulatorDtiProjection.monthsToHealthyDti === 0
+                      ? 'Sudah di zona sehat ≤30%'
+                      : simulatorDtiProjection.monthsToHealthyDti !== null
+                      ? `Capai ≤30% di Bulan ke-${simulatorDtiProjection.monthsToHealthyDti}${
+                          simulatorDtiProjection.monthsFasterToHealthyDti > 0
+                            ? ` (${simulatorDtiProjection.monthsFasterToHealthyDti} bln lebih cepat)`
+                            : ''
+                        }`
+                      : 'Terus turun menuju zona sehat'}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

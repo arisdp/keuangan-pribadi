@@ -32,6 +32,8 @@ export interface StrategyScenarioMetrics {
   capped: boolean;
   monthlyBalances: number[];
   monthlyCumulativeInterest: number[];
+  monthlyActiveMinObligations: number[];
+  immediateWindfallPaidOffIds: string[];
 }
 
 export interface AlternativeComparisonChartPoint {
@@ -135,6 +137,8 @@ function runFlexibleDebtSchedule(params: {
       capped: false,
       monthlyBalances: [0],
       monthlyCumulativeInterest: [0],
+      monthlyActiveMinObligations: [0],
+      immediateWindfallPaidOffIds: [],
     };
   }
 
@@ -160,6 +164,8 @@ function runFlexibleDebtSchedule(params: {
 
   const monthlyBalances: number[] = [Math.round(totalStarting)];
   const monthlyCumulativeInterest: number[] = [0];
+  const monthlyActiveMinObligations: number[] = [Math.round(baseMinBudget)];
+  const immediateWindfallPaidOffIds: string[] = [];
 
   // If lump sum is applied immediately (month 1), reduce priority principal before month 1 interest accrues
   if (safeLump > 0 && safeLumpMonth === 1) {
@@ -169,7 +175,10 @@ function runFlexibleDebtSchedule(params: {
       if (remainingWindfall <= 0.01) break;
       const applied = Math.min(target.balance, remainingWindfall);
       target.balance = Math.max(0, target.balance - applied);
-      if (target.balance <= 0.01) target.balance = 0;
+      if (target.balance <= 0.01) {
+        target.balance = 0;
+        immediateWindfallPaidOffIds.push(target.id);
+      }
       remainingWindfall -= applied;
       totalPaid += applied;
     }
@@ -201,6 +210,7 @@ function runFlexibleDebtSchedule(params: {
     if (stillAliveAfterWindfall.length === 0) {
       monthlyBalances.push(0);
       monthlyCumulativeInterest.push(Math.round(totalInterest));
+      monthlyActiveMinObligations.push(0);
       break;
     }
 
@@ -242,8 +252,12 @@ function runFlexibleDebtSchedule(params: {
     }
 
     const remainingTotal = active.reduce((sum, d) => sum + d.balance, 0);
+    const remainingActiveMin = active
+      .filter((d) => d.balance > 0.01)
+      .reduce((sum, d) => sum + d.minPayment, 0);
     monthlyBalances.push(Math.round(remainingTotal));
     monthlyCumulativeInterest.push(Math.round(totalInterest));
+    monthlyActiveMinObligations.push(Math.round(remainingActiveMin));
 
     if (remainingTotal <= 0.01) break;
     if (month === MAX_SIM_MONTHS && remainingTotal > 0.01) {
@@ -263,6 +277,8 @@ function runFlexibleDebtSchedule(params: {
     capped,
     monthlyBalances,
     monthlyCumulativeInterest,
+    monthlyActiveMinObligations,
+    immediateWindfallPaidOffIds,
   };
 }
 
@@ -767,3 +783,134 @@ export function computeDebtToIncomeImpact(params: {
     debtContributions,
   };
 }
+
+export interface SimulatorDtiProjection {
+  strategyLabel: string;
+  hasIncome: boolean;
+  currentDtiRatio: number;
+  projectedDtiMonth1: number;
+  projectedDtiMonth6: number;
+  projectedDtiMonth12: number;
+  dtiDropByMonth6: number;
+  dtiDropByMonth12: number;
+  monthlyCashFreedMonth6: number;
+  monthlyCashFreedMonth12: number;
+  monthsToHealthyDti: number | null;
+  monthsToHealthyDtiCurrentPlan: number | null;
+  monthsFasterToHealthyDti: number;
+  immediateWindfallPaidOffIds: string[];
+  projectedTierMonth12: DtiHealthTier;
+  projectedTierLabelMonth12: string;
+  extraMonthlyAmount: number;
+  lumpSumAmount: number;
+  lumpSumMonth: number;
+}
+
+function getObligationAtMonth(series: number[], monthIndex: number): number {
+  if (!series || series.length === 0) return 0;
+  if (monthIndex < series.length) return series[monthIndex];
+  return series[series.length - 1] ?? 0;
+}
+
+function findMonthsUntilHealthy(
+  series: number[],
+  monthlyIncome: number,
+  thresholdPct: number
+): number | null {
+  if (monthlyIncome <= 0 || !series || series.length === 0) return null;
+  for (let m = 0; m < series.length; m += 1) {
+    const ratio = (series[m] / monthlyIncome) * 100;
+    if (ratio <= thresholdPct + 0.0001) {
+      return m;
+    }
+  }
+  return null;
+}
+
+/**
+ * Links an Alternative Strategy Simulator comparison directly to projected DTI
+ * milestones so the Debt-to-Income Impact Gauge reflects live payoff variables.
+ */
+export function computeSimulatorDtiProjection(params: {
+  comparison: AlternativeStrategyComparisonResult;
+  effectiveMonthlyIncome: number;
+  healthyThresholdPct?: number;
+}): SimulatorDtiProjection {
+  const {
+    comparison,
+    effectiveMonthlyIncome,
+    healthyThresholdPct = 30,
+  } = params;
+
+  const safeIncome = Math.max(0, Number(effectiveMonthlyIncome) || 0);
+  const hasIncome = safeIncome > 0;
+  const altSeries = comparison.alternativePlan.monthlyActiveMinObligations;
+  const curSeries = comparison.currentPlan.monthlyActiveMinObligations;
+
+  const startObligation = getObligationAtMonth(altSeries, 0);
+  const month1Obligation = getObligationAtMonth(altSeries, 1);
+  const month6Obligation = getObligationAtMonth(altSeries, 6);
+  const month12Obligation = getObligationAtMonth(altSeries, 12);
+
+  const toRatio = (obligation: number) =>
+    hasIncome
+      ? Number(((obligation / safeIncome) * 100).toFixed(1))
+      : obligation > 0
+      ? 100
+      : 0;
+
+  const currentDtiRatio = toRatio(startObligation);
+  const projectedDtiMonth1 = toRatio(month1Obligation);
+  const projectedDtiMonth6 = toRatio(month6Obligation);
+  const projectedDtiMonth12 = toRatio(month12Obligation);
+
+  const monthsToHealthyDti = findMonthsUntilHealthy(
+    altSeries,
+    safeIncome,
+    healthyThresholdPct
+  );
+  const monthsToHealthyDtiCurrentPlan = findMonthsUntilHealthy(
+    curSeries,
+    safeIncome,
+    healthyThresholdPct
+  );
+  const monthsFasterToHealthyDti =
+    monthsToHealthyDti !== null && monthsToHealthyDtiCurrentPlan !== null
+      ? Math.max(0, monthsToHealthyDtiCurrentPlan - monthsToHealthyDti)
+      : 0;
+
+  const tier12 = classifyDtiTier(
+    projectedDtiMonth12,
+    hasIncome,
+    month12Obligation
+  );
+
+  return {
+    strategyLabel: comparison.alternativePlan.label,
+    hasIncome,
+    currentDtiRatio,
+    projectedDtiMonth1,
+    projectedDtiMonth6,
+    projectedDtiMonth12,
+    dtiDropByMonth6: Number(
+      Math.max(0, currentDtiRatio - projectedDtiMonth6).toFixed(1)
+    ),
+    dtiDropByMonth12: Number(
+      Math.max(0, currentDtiRatio - projectedDtiMonth12).toFixed(1)
+    ),
+    monthlyCashFreedMonth6: Math.max(0, startObligation - month6Obligation),
+    monthlyCashFreedMonth12: Math.max(0, startObligation - month12Obligation),
+    monthsToHealthyDti,
+    monthsToHealthyDtiCurrentPlan,
+    monthsFasterToHealthyDti,
+    immediateWindfallPaidOffIds: [
+      ...comparison.alternativePlan.immediateWindfallPaidOffIds,
+    ],
+    projectedTierMonth12: tier12.tier,
+    projectedTierLabelMonth12: tier12.label,
+    extraMonthlyAmount: comparison.effectiveExtraMonthly,
+    lumpSumAmount: comparison.effectiveLumpSum,
+    lumpSumMonth: comparison.effectiveLumpSumMonth,
+  };
+}
+

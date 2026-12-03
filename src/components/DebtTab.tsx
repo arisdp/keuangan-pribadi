@@ -9,6 +9,7 @@ import { DebtAccelerationDashboard } from './DebtAccelerationDashboard';
 import { DebtPayoffCalendar } from './DebtPayoffCalendar';
 import { DebtPayoffTrendsChart } from './DebtPayoffTrendsChart';
 import { DebtToIncomeImpactGauge } from './DebtToIncomeImpactGauge';
+import { SimulatorDtiProjection } from '../utils/debtAlternativeAndDti';
 import { AlternativeStrategySimulator } from './AlternativeStrategySimulator';
 import { DebtPaidRadialGauge } from './DebtPaidRadialGauge';
 import { RefinancingEligibilityCalculator } from './RefinancingEligibilityCalculator';
@@ -208,6 +209,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('avalanche');
   const [accelerationExtraPayment, setAccelerationExtraPayment] = useState<number>(500000);
   const [obligationStatusFilter, setObligationStatusFilter] = useState<'active' | 'paid' | 'all'>('active');
+  const [simulatorDtiProjection, setSimulatorDtiProjection] =
+    useState<SimulatorDtiProjection | null>(null);
 
   const effectiveLoanPresets = useMemo(
     () => toLoanProviderPresets(loanProviderPresets),
@@ -1451,6 +1454,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
         incomeSourceLabel={debtCapacitySummary.incomeSourceLabel}
         nextTargetDebtId={accelerationSimulation.selectedResult.payoffOrder[0]?.id ?? null}
+        simulatorDtiProjection={simulatorDtiProjection}
       />
 
       {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR, INTEREST SAVINGS TIP & CUMULATIVE INTEREST SAVED) */}
@@ -1484,6 +1488,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         activeDebts={activeAccelerationDebts}
         currentStrategy={strategy}
         currentExtraMonthly={accelerationExtraPayment}
+        effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
+        onSimulatorDtiChange={setSimulatorDtiProjection}
         onApplyToCurrentPlan={(nextStrategy, nextExtra) => {
           setStrategy(nextStrategy);
           setAccelerationExtraPayment(nextExtra);

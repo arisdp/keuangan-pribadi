@@ -14,6 +14,7 @@ import { formatterIDR } from '../utils/formatters';
 import {
   computeDebtToIncomeImpact,
   DtiHealthTier,
+  SimulatorDtiProjection,
 } from '../utils/debtAlternativeAndDti';
 
 interface DebtToIncomeImpactGaugeProps {
@@ -22,6 +23,7 @@ interface DebtToIncomeImpactGaugeProps {
   effectiveMonthlyIncome: number;
   incomeSourceLabel: string;
   nextTargetDebtId?: string | null;
+  simulatorDtiProjection?: SimulatorDtiProjection | null;
 }
 
 const CX = 140;
@@ -85,8 +87,10 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
   effectiveMonthlyIncome,
   incomeSourceLabel,
   nextTargetDebtId,
+  simulatorDtiProjection = null,
 }) => {
   const [simulatedPaidOffIds, setSimulatedPaidOffIds] = useState<string[]>([]);
+  const [previewMode, setPreviewMode] = useState<'actual' | 'simulator'>('actual');
 
   // Filter out stale simulated IDs whenever active debts change
   const activeIdSet = useMemo(
@@ -111,11 +115,32 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
     [allDebts, transactions, effectiveMonthlyIncome, nextTargetDebtId, validSimulatedIds]
   );
 
-  const isSimulating = validSimulatedIds.length > 0;
-  const displayedDti = isSimulating ? impact.simulatedDtiRatio : impact.currentDtiRatio;
-  const displayedTier = isSimulating ? impact.simulatedTier : impact.tier;
-  const displayedTierLabel = isSimulating
+  const isManualSimulating = validSimulatedIds.length > 0;
+  const isSimulatorLinkedMode =
+    !isManualSimulating &&
+    previewMode === 'simulator' &&
+    Boolean(simulatorDtiProjection && simulatorDtiProjection.hasIncome);
+  const isSimulating = isManualSimulating || isSimulatorLinkedMode;
+
+  const displayedDti = isManualSimulating
+    ? impact.simulatedDtiRatio
+    : isSimulatorLinkedMode && simulatorDtiProjection
+    ? simulatorDtiProjection.projectedDtiMonth12
+    : impact.currentDtiRatio;
+  const displayedDropPoints = isManualSimulating
+    ? impact.simulatedDtiDropPoints
+    : isSimulatorLinkedMode && simulatorDtiProjection
+    ? simulatorDtiProjection.dtiDropByMonth12
+    : 0;
+  const displayedTier = isManualSimulating
+    ? impact.simulatedTier
+    : isSimulatorLinkedMode && simulatorDtiProjection
+    ? simulatorDtiProjection.projectedTierMonth12
+    : impact.tier;
+  const displayedTierLabel = isManualSimulating
     ? impact.simulatedTierLabel
+    : isSimulatorLinkedMode && simulatorDtiProjection
+    ? simulatorDtiProjection.projectedTierLabelMonth12
     : impact.tierLabel;
   const tierStyles = tierColorClasses(displayedTier);
 
@@ -163,16 +188,45 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
           </div>
         </div>
 
-        {isSimulating && (
-          <button
-            type="button"
-            onClick={() => setSimulatedPaidOffIds([])}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 self-start cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-            <span>Kembali ke DTI Aktual</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+          {simulatorDtiProjection && simulatorDtiProjection.hasIncome && !isManualSimulating && (
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setPreviewMode('actual')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  previewMode === 'actual'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                DTI Aktual
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('simulator')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  previewMode === 'simulator'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Proyeksi Simulator (12 Bln)
+              </button>
+            </div>
+          )}
+
+          {isManualSimulating && (
+            <button
+              type="button"
+              onClick={() => setSimulatedPaidOffIds([])}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              <span>Kembali ke DTI Aktual</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main 2-Column Gauge + Impact Metrics */}
@@ -328,19 +382,24 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                   ? `${displayedDti.toFixed(1)}%`
                   : '>100%'}
               </span>
-              {isSimulating && impact.simulatedDtiDropPoints > 0 && (
+              {isSimulating && displayedDropPoints > 0 && (
                 <span className="text-xs font-mono tabular-nums font-bold text-emerald-700">
-                  (-{impact.simulatedDtiDropPoints.toFixed(1)}%)
+                  (-{displayedDropPoints.toFixed(1)}%)
                 </span>
               )}
             </div>
             <div className={`text-xs font-bold ${tierStyles.text}`}>
-              {isSimulating ? `Simulasi: ${displayedTierLabel}` : displayedTierLabel}
+              {isManualSimulating
+                ? `Simulasi: ${displayedTierLabel}`
+                : isSimulatorLinkedMode
+                ? `Proyeksi Bln 12: ${displayedTierLabel}`
+                : displayedTierLabel}
             </div>
             {isSimulating && (
               <div className="text-[11px] text-slate-500 font-mono tabular-nums">
-                Aktual {impact.currentDtiRatio.toFixed(1)}% → Simulasi{' '}
-                {impact.simulatedDtiRatio.toFixed(1)}%
+                Aktual {impact.currentDtiRatio.toFixed(1)}% →{' '}
+                {isSimulatorLinkedMode ? 'Bln 12' : 'Simulasi'}{' '}
+                {displayedDti.toFixed(1)}%
               </div>
             )}
           </div>
@@ -376,11 +435,17 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
               </div>
               <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900">
                 {formatterIDR.format(
-                  isSimulating
+                  isManualSimulating
                     ? Math.max(
                         0,
                         impact.totalMonthlyDebtObligations -
                           impact.simulatedMonthlyCashFreed
+                      )
+                    : isSimulatorLinkedMode && simulatorDtiProjection
+                    ? Math.max(
+                        0,
+                        impact.totalMonthlyDebtObligations -
+                          simulatorDtiProjection.monthlyCashFreedMonth12
                       )
                     : impact.totalMonthlyDebtObligations
                 )}
@@ -491,6 +556,67 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
             </div>
           </div>
 
+          {/* Live Synchronized Alternative Strategy Simulator DTI Trajectory */}
+          {simulatorDtiProjection && simulatorDtiProjection.hasIncome && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-900">
+                  Proyeksi DTI dari Alternative Strategy Simulator
+                </span>
+                <span className="text-[11px] font-semibold text-emerald-800">
+                  {simulatorDtiProjection.monthsToHealthyDti === 0
+                    ? 'Sudah di zona sehat ≤30%'
+                    : simulatorDtiProjection.monthsToHealthyDti !== null
+                    ? `Target ≤30% tercapai di Bulan ke-${simulatorDtiProjection.monthsToHealthyDti}${
+                        simulatorDtiProjection.monthsFasterToHealthyDti > 0
+                          ? ` (${simulatorDtiProjection.monthsFasterToHealthyDti} bln lebih cepat)`
+                          : ''
+                      }`
+                    : 'Proyeksi penurunan bertahap'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums pt-0.5">
+                <div className="rounded-md bg-white border border-emerald-200/70 px-2.5 py-2">
+                  <div className="text-[10px] font-sans font-medium text-slate-500">
+                    Bulan 1
+                  </div>
+                  <div className="font-bold text-slate-900">
+                    {simulatorDtiProjection.projectedDtiMonth1.toFixed(1)}%
+                  </div>
+                </div>
+                <div className="rounded-md bg-white border border-emerald-200/70 px-2.5 py-2">
+                  <div className="text-[10px] font-sans font-medium text-slate-500">
+                    Bulan 6
+                  </div>
+                  <div className="font-bold text-teal-700">
+                    {simulatorDtiProjection.projectedDtiMonth6.toFixed(1)}%
+                  </div>
+                </div>
+                <div className="rounded-md bg-white border border-emerald-200/70 px-2.5 py-2">
+                  <div className="text-[10px] font-sans font-medium text-slate-500">
+                    Bulan 12
+                  </div>
+                  <div className="font-bold text-emerald-700">
+                    {simulatorDtiProjection.projectedDtiMonth12.toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-600">
+                Arus kas bulanan bebas di Bulan 12:{' '}
+                <span className="font-mono tabular-nums font-bold text-emerald-800">
+                  {formatterIDR.format(simulatorDtiProjection.monthlyCashFreedMonth12)}/bln
+                </span>
+                {simulatorDtiProjection.immediateWindfallPaidOffIds.length > 0 && (
+                  <span>
+                    {' '}
+                    · Windfall Bulan 1 langsung melunasi{' '}
+                    <strong>{simulatorDtiProjection.immediateWindfallPaidOffIds.length}</strong> utang prioritas
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Interactive Debt Payoff DTI Preview Bar */}
           {impact.debtContributions.length > 0 && impact.hasIncome && (
             <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
@@ -530,7 +656,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                   );
                 })}
               </div>
-              {isSimulating && (
+              {isManualSimulating && (
                 <div className="text-[11px] font-medium text-emerald-800 pt-1">
                   Melunasi {validSimulatedIds.length} kewajiban terpilih membebaskan{' '}
                   <span className="font-mono tabular-nums font-bold">

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeDebtToIncomeImpact,
+  computeSimulatorDtiProjection,
   simulateAlternativeStrategyComparison,
 } from './debtAlternativeAndDti';
 import { AccelerationDebtInput } from './debtAcceleration';
@@ -229,5 +230,40 @@ describe('computeDebtToIncomeImpact', () => {
     assert.equal(impact.recentNewDebtCount, 1);
     assert.equal(impact.recentNewDebtAmount, 40_000_000);
     assert.equal(impact.excessOverHealthy, 1_500_000);
+  });
+
+  it('projects live DTI milestones and windfall clearances from Alternative Strategy Simulator', () => {
+    const comparison = simulateAlternativeStrategyComparison({
+      debts: [
+        { id: 'cc-small', name: 'Kartu Kredit', balance: 4_000_000, interestRate: 24, minPayment: 1_500_000 },
+        { id: 'kta-big', name: 'KTA Bank', balance: 24_000_000, interestRate: 14, minPayment: 2_500_000 },
+      ],
+      currentStrategy: 'avalanche',
+      currentExtraMonthly: 0,
+      alternative: {
+        strategy: 'avalanche',
+        enableExtraMonthly: true,
+        extraMonthlyPayment: 1_000_000,
+        enableLumpSum: true,
+        lumpSumAmount: 5_000_000,
+        lumpSumMonth: 1,
+        enableAnnualStepUp: false,
+        annualStepUpAmount: 0,
+      },
+      referenceDate: REF_DATE,
+    });
+
+    const dtiProj = computeSimulatorDtiProjection({
+      comparison,
+      effectiveMonthlyIncome: 10_000_000,
+    });
+
+    // Starting DTI = 4M / 10M = 40.0%. Month-1 Rp 5M windfall immediately clears cc-small (1.5M/mo) -> Month-1 DTI drops to 25.0%
+    assert.equal(dtiProj.currentDtiRatio, 40.0);
+    assert.deepEqual(dtiProj.immediateWindfallPaidOffIds, ['cc-small']);
+    assert.equal(dtiProj.projectedDtiMonth1, 25.0);
+    assert.equal(dtiProj.monthsToHealthyDti, 1);
+    assert.ok(dtiProj.projectedDtiMonth12 <= 25.0);
+    assert.ok(dtiProj.monthlyCashFreedMonth12 >= 1_500_000);
   });
 });
