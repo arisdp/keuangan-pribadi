@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  DEFAULT_AUDIT_SECTIONS,
+  DEFAULT_DOCUMENT_TYPES,
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
   SerializableLoanProviderPreset,
@@ -32,7 +34,8 @@ type CatalogSectionKey =
   | 'fixed-asset'
   | 'savings-goal'
   | 'loan-providers'
-  | 'tax';
+  | 'tax'
+  | 'audit-docs';
 
 export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelProps> = ({
   catalog,
@@ -50,6 +53,8 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
   const [newFixedCatRate, setNewFixedCatRate] = useState('-10');
   const [newGoalVal, setNewGoalVal] = useState('');
   const [newGoalLabel, setNewGoalLabel] = useState('');
+  const [newDocType, setNewDocType] = useState('');
+  const [newAuditSection, setNewAuditSection] = useState('');
 
   // Loan provider preset inputs
   const [newProviderLabel, setNewProviderLabel] = useState('');
@@ -310,6 +315,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
     { id: 'savings-goal', label: 'Target Tabungan', count: catalog.savingsGoalCategories.length, icon: <Target className="h-3.5 w-3.5" /> },
     { id: 'loan-providers', label: 'Penyedia Pinjaman', count: catalog.loanProviderPresets.length, icon: <Receipt className="h-3.5 w-3.5" /> },
     { id: 'tax', label: 'Tarif Pajak & PTKP', count: catalog.taxConfig.ptkpList.length, icon: <Scale className="h-3.5 w-3.5" /> },
+    {
+      id: 'audit-docs',
+      label: 'Dokumen & Seksi Audit',
+      count:
+        (catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).length +
+        (catalog.auditSections || DEFAULT_AUDIT_SECTIONS).length,
+      icon: <Database className="h-3.5 w-3.5" />,
+    },
   ];
 
   return (
@@ -831,6 +844,128 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 )}
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {section === 'audit-docs' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Document Types */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Jenis Dokumen Sumber ({(catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).length})
+            </h4>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = newDocType.trim();
+                const list = catalog.documentTypes || DEFAULT_DOCUMENT_TYPES;
+                if (!val || list.some((x) => x.toLowerCase() === val.toLowerCase())) return;
+                onUpdateCatalog({ ...catalog, documentTypes: [...list, val] });
+                setNewDocType('');
+                notifySaved(`Jenis dokumen "${val}" ditambahkan.`);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newDocType}
+                onChange={(e) => setNewDocType(e.target.value)}
+                placeholder="Tambah jenis dokumen (mis. Polis Asuransi)"
+                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {(catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).map((dt) => (
+                <span
+                  key={dt}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  <span>{dt}</span>
+                  {(catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCatalog({
+                          ...catalog,
+                          documentTypes: (catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).filter(
+                            (x) => x !== dt
+                          ),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Audit Sections */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Seksi Berkas Audit ({(catalog.auditSections || DEFAULT_AUDIT_SECTIONS).length})
+            </h4>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = newAuditSection.trim();
+                const list = catalog.auditSections || DEFAULT_AUDIT_SECTIONS;
+                if (!val || list.some((x) => x.toLowerCase() === val.toLowerCase())) return;
+                onUpdateCatalog({ ...catalog, auditSections: [...list, val] });
+                setNewAuditSection('');
+                notifySaved(`Seksi audit "${val}" ditambahkan.`);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newAuditSection}
+                onChange={(e) => setNewAuditSection(e.target.value)}
+                placeholder="Tambah seksi audit kustom..."
+                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {(catalog.auditSections || DEFAULT_AUDIT_SECTIONS).map((sec) => (
+                <span
+                  key={sec}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  <span>{sec}</span>
+                  {(catalog.auditSections || DEFAULT_AUDIT_SECTIONS).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCatalog({
+                          ...catalog,
+                          auditSections: (catalog.auditSections || DEFAULT_AUDIT_SECTIONS).filter(
+                            (x) => x !== sec
+                          ),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       )}

@@ -145,6 +145,9 @@ export const SchemaDebugModal: React.FC<SchemaDebugModalProps> = ({
               <option value="emergency_fund_transactions">emergency_fund_transactions (Mutasi Dana Darurat)</option>
               <option value="recurring_transactions">recurring_transactions (Transaksi Berulang)</option>
               <option value="user_master_configs">user_master_configs (COA, Kategori, KPR &amp; Katalog Referensi)</option>
+              <option value="monthly_closing_statements">monthly_closing_statements (Register Tutup Buku Bulanan)</option>
+              <option value="source_document_filings">source_document_filings (Register Arsip Dokumen Sumber)</option>
+              <option value="audit_preparation_items">audit_preparation_items (Checklist 10 Seksi Paket Audit)</option>
             </select>
 
             <button

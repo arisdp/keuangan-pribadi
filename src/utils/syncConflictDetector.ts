@@ -24,6 +24,9 @@ export interface SyncDataPackage {
   journalEntries?: JournalEntry[];
   journalLines?: JournalLine[];
   referenceCatalog?: any;
+  monthlyClosings?: any[];
+  sourceDocuments?: any[];
+  auditPreparationItems?: any[];
   _lastUpdated?: string;
 }
 

@@ -1,9 +1,27 @@
 import React, { useState, useMemo, useRef, useEffect, useTransition, useCallback } from 'react';
 import { logger } from '../utils/logger';
-import { Transaction, Account, CategoryBudget, Debt, FixedAsset, InvestmentAsset, EmergencyFundTransaction, KprCoaMappingConfig, JournalLine } from '../types';
+import {
+  Transaction,
+  Account,
+  CategoryBudget,
+  Debt,
+  FixedAsset,
+  InvestmentAsset,
+  EmergencyFundTransaction,
+  KprCoaMappingConfig,
+  JournalLine,
+  MonthlyClosingStatement,
+  SourceDocumentRecord,
+  AuditPreparationItem,
+} from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import { AccountCOA, CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
-import { DEFAULT_TAX_CONFIG, MasterTaxConfig } from '../utils/masterReferenceCatalog';
+import {
+  DEFAULT_TAX_CONFIG,
+  MasterReferenceCatalog,
+  MasterTaxConfig,
+} from '../utils/masterReferenceCatalog';
+import { MonthlyClosingAuditPanel } from './MonthlyClosingAuditPanel';
 import { HierarchicalPivotReport } from './HierarchicalPivotReport';
 import { MasterCategoryManager } from './MasterCategoryManager';
 import { CategoryTreeDiagram } from './CategoryTreeDiagram';
@@ -94,6 +112,7 @@ import {
   GitCommit,
   Activity,
   FileCheck,
+  ClipboardCheck,
   LineChart as LineChartIcon,
   X,
 } from 'lucide-react';
@@ -112,6 +131,14 @@ interface ReportsTabProps {
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   taxConfig?: MasterTaxConfig;
+  referenceCatalog?: MasterReferenceCatalog;
+  currentUserName?: string;
+  monthlyClosings?: MonthlyClosingStatement[];
+  sourceDocuments?: SourceDocumentRecord[];
+  auditPreparationItems?: AuditPreparationItem[];
+  onUpdateMonthlyClosings?: (next: MonthlyClosingStatement[]) => void;
+  onUpdateSourceDocuments?: (next: SourceDocumentRecord[]) => void;
+  onUpdateAuditPreparationItems?: (next: AuditPreparationItem[]) => void;
   onUpdateMasterCategories?: (newCats: CategoryNode[]) => void;
   onResetMasterCategories?: () => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
@@ -138,6 +165,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   kprCoaMapping,
   taxConfig = DEFAULT_TAX_CONFIG,
+  referenceCatalog,
+  currentUserName = 'Pengguna',
+  monthlyClosings = [],
+  sourceDocuments = [],
+  auditPreparationItems = [],
+  onUpdateMonthlyClosings,
+  onUpdateSourceDocuments,
+  onUpdateAuditPreparationItems,
   onUpdateMasterCategories,
   onResetMasterCategories,
   onUpdateAccounts,
@@ -151,7 +186,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 }) => {
   // Sub-tab selection with non-blocking React transition
   const [isReportPending, startReportTransition] = useTransition();
-  const [activeReport, setActiveReport] = useState<'pivot-tree' | 'income-statement' | 'category-tree' | 'master-categories' | 'cashflow' | 'balance-sheet' | 'adjusting-entries' | 'budget-realization' | 'tax-calculator' | 'advanced-analytics' | 'sankey-flow' | 'financial-ratios' | 'ai-reconciliation' | 'integrity-report'>('pivot-tree');
+  const [activeReport, setActiveReport] = useState<'pivot-tree' | 'income-statement' | 'category-tree' | 'master-categories' | 'cashflow' | 'balance-sheet' | 'adjusting-entries' | 'monthly-closing' | 'budget-realization' | 'tax-calculator' | 'advanced-analytics' | 'sankey-flow' | 'financial-ratios' | 'ai-reconciliation' | 'integrity-report'>('pivot-tree');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'financial' | 'analytics' | 'planning'>('all');
   const [selectedIncomeMonthPoint, setSelectedIncomeMonthPoint] = useState<{
     monthKey: string;
@@ -1022,8 +1057,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             {[
-              { id: 'all', label: 'Semua Laporan (13)' },
-              { id: 'financial', label: 'Laporan Keuangan & Audit (7)' },
+              { id: 'all', label: 'Semua Laporan (14)' },
+              { id: 'financial', label: 'Laporan Keuangan & Audit (8)' },
               { id: 'analytics', label: 'Analisis, Tren & Visualisasi (3)' },
               { id: 'planning', label: 'Perencanaan, Rasio & Pajak (3)' },
             ].map((cat) => (
@@ -1083,6 +1118,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               icon: BookOpen,
               category: 'financial',
               badge: 'Non-Kas',
+            },
+            {
+              id: 'monthly-closing',
+              label: 'Tutup Buku & Paket Audit',
+              shortDesc: '12 Gerbang, Arsip & 10 Seksi',
+              icon: ClipboardCheck,
+              category: 'financial',
+              badge: 'Audit Pack',
             },
             {
               id: 'ai-reconciliation',
@@ -1241,6 +1284,27 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           kprCoaMapping={kprCoaMapping}
           onApplyAdjustments={(entries) => onApplyAdjustments?.(entries)}
           onReverseAdjustment={(txId) => onReverseAdjustment?.(txId)}
+        />
+      )}
+
+      {/* VIEW 0A3: TUTUP BUKU BULANAN, ARSIP DOKUMEN & PAKET SIAP AUDIT */}
+      {activeReport === 'monthly-closing' && (
+        <MonthlyClosingAuditPanel
+          transactions={transactions}
+          accounts={accounts}
+          debts={debts}
+          investments={investments}
+          fixedAssets={fixedAssets}
+          coaList={coaList}
+          masterCategories={masterCategories}
+          referenceCatalog={referenceCatalog}
+          currentUserName={currentUserName}
+          monthlyClosings={monthlyClosings}
+          sourceDocuments={sourceDocuments}
+          auditPreparationItems={auditPreparationItems}
+          onUpdateMonthlyClosings={(next) => onUpdateMonthlyClosings?.(next)}
+          onUpdateSourceDocuments={(next) => onUpdateSourceDocuments?.(next)}
+          onUpdateAuditPreparationItems={(next) => onUpdateAuditPreparationItems?.(next)}
         />
       )}
 

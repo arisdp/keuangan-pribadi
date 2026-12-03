@@ -6,7 +6,8 @@ import {
   users, accounts, transactions, investments,
   budgets, debts, fixedAssets, recurringTransactions, savingsGoals,
   emergencyFundConfigs, emergencyFundTransactions, investmentPriceHistory, debtPayments,
-  userMasterConfigs, journalEntries, journalLines
+  userMasterConfigs, journalEntries, journalLines,
+  monthlyClosingStatements, sourceDocumentFilings, auditPreparationItems
 } from '../db/schema';
 import { dbLogger, formatSafeServerError } from '../utils/dbLogger';
 
@@ -333,7 +334,98 @@ export async function ensureTablesExist(): Promise<boolean> {
           reference_catalog jsonb,
           updated_at timestamp DEFAULT NOW() NOT NULL
         )`,
-        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS reference_catalog jsonb`
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS reference_catalog jsonb`,
+        `CREATE TABLE IF NOT EXISTS monthly_closing_statements (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          closing_number text NOT NULL,
+          period_key text NOT NULL,
+          period_start text NOT NULL,
+          period_end text NOT NULL,
+          entries_completed text NOT NULL DEFAULT 'Incomplete',
+          cash_reconciled text NOT NULL DEFAULT 'Pending',
+          bank_reconciled text NOT NULL DEFAULT 'Pending',
+          party_ledgers_reconciled text NOT NULL DEFAULT 'Pending',
+          inventory_reconciled text NOT NULL DEFAULT 'Pending',
+          tds_reconciled text NOT NULL DEFAULT 'Pending',
+          other_statutory_liabilities_reconciled text NOT NULL DEFAULT 'Pending',
+          receivables_reviewed text NOT NULL DEFAULT 'Pending',
+          payables_reviewed text NOT NULL DEFAULT 'Pending',
+          depreciation_recorded numeric(15, 2) DEFAULT 0,
+          accruals_prepayments_reviewed text NOT NULL DEFAULT 'Pending',
+          vat_tax_account_reviewed text NOT NULL DEFAULT 'Pending',
+          trial_balance_prepared text NOT NULL DEFAULT 'Pending',
+          financial_statements_prepared text NOT NULL DEFAULT 'Pending',
+          revenue numeric(15, 2) NOT NULL DEFAULT 0,
+          gross_profit numeric(15, 2) NOT NULL DEFAULT 0,
+          net_profit_loss numeric(15, 2) NOT NULL DEFAULT 0,
+          receivables_outstanding numeric(15, 2) DEFAULT 0,
+          payables_outstanding numeric(15, 2) DEFAULT 0,
+          working_capital numeric(15, 2) DEFAULT 0,
+          cash_flow_position numeric(15, 2) DEFAULT 0,
+          financial_position text NOT NULL DEFAULT '',
+          open_adjustments integer NOT NULL DEFAULT 0,
+          closing_date text,
+          prepared_by text NOT NULL DEFAULT '',
+          reviewed_by text NOT NULL DEFAULT '',
+          status text NOT NULL DEFAULT 'In progress',
+          is_period_locked boolean NOT NULL DEFAULT false,
+          reopened_reason text,
+          notes text NOT NULL DEFAULT '',
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS monthly_closing_user_period_idx ON monthly_closing_statements(user_id, period_key)`,
+        `CREATE TABLE IF NOT EXISTS source_document_filings (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          document_reference text NOT NULL,
+          document_type text NOT NULL,
+          document_number text NOT NULL DEFAULT '',
+          document_date text NOT NULL,
+          party_name text NOT NULL DEFAULT '',
+          party_tax_id text,
+          amount numeric(15, 2) NOT NULL DEFAULT 0,
+          currency text NOT NULL DEFAULT 'IDR',
+          tax_amount numeric(15, 2) DEFAULT 0,
+          tds_amount numeric(15, 2) DEFAULT 0,
+          source_department text NOT NULL DEFAULT 'Finance',
+          index_key text NOT NULL DEFAULT '',
+          storage_location text NOT NULL DEFAULT '',
+          retention_period text NOT NULL DEFAULT '10 tahun',
+          linked_voucher text,
+          linked_transaction_id text,
+          document_availability text NOT NULL DEFAULT 'Original on file',
+          verification_status text NOT NULL DEFAULT 'Not started',
+          verified_by text,
+          verified_date text,
+          notes text,
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS source_document_user_date_idx ON source_document_filings(user_id, document_date)`,
+        `CREATE TABLE IF NOT EXISTS audit_preparation_items (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          audit_item text NOT NULL,
+          section text NOT NULL,
+          document_required text NOT NULL DEFAULT '',
+          reference_location text NOT NULL DEFAULT '',
+          period_covered text NOT NULL DEFAULT '',
+          requested_date text NOT NULL,
+          received_date text,
+          days_pending integer DEFAULT 0,
+          prepared_by text NOT NULL DEFAULT '',
+          reviewed_by text NOT NULL DEFAULT '',
+          query_raised text NOT NULL DEFAULT 'No',
+          query_detail text,
+          auditor_note text,
+          adjustment_required text NOT NULL DEFAULT 'No',
+          adjustment_reference text,
+          adjusted text NOT NULL DEFAULT 'Not Required',
+          status text NOT NULL DEFAULT 'Not started',
+          notes text,
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS audit_prep_user_status_idx ON audit_preparation_items(user_id, status)`
       ];
 
       for (const q of tableQueries) {
@@ -599,6 +691,9 @@ const ALLOWED_SCHEMA_TABLES = new Set([
   'user_master_configs',
   'journal_entries',
   'journal_lines',
+  'monthly_closing_statements',
+  'source_document_filings',
+  'audit_preparation_items',
 ]);
 
 // Endpoint to inspect table schema (requires authenticated X-User-Id)
@@ -998,7 +1093,10 @@ apiRouter.get('/sync', async (req, res) => {
       allEfTxs,
       masterConfigRows,
       allJournalEntries,
-      allJournalLines
+      allJournalLines,
+      allMonthlyClosings,
+      allSourceDocuments,
+      allAuditPrepItems
     ] = await Promise.all([
       db.select().from(accounts).where(eq(accounts.userId, userId)),
       db.select().from(transactions).where(eq(transactions.userId, userId)),
@@ -1012,7 +1110,10 @@ apiRouter.get('/sync', async (req, res) => {
       db.select().from(emergencyFundTransactions).where(eq(emergencyFundTransactions.userId, userId)),
       db.select().from(userMasterConfigs).where(eq(userMasterConfigs.userId, userId)),
       db.select().from(journalEntries).where(eq(journalEntries.userId, userId)),
-      db.select().from(journalLines).where(eq(journalLines.userId, userId))
+      db.select().from(journalLines).where(eq(journalLines.userId, userId)),
+      db.select().from(monthlyClosingStatements).where(eq(monthlyClosingStatements.userId, userId)),
+      db.select().from(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId)),
+      db.select().from(auditPreparationItems).where(eq(auditPreparationItems.userId, userId))
     ]);
 
     const userInvestmentIds = allInvestments.map(i => i.id);
@@ -1033,7 +1134,10 @@ apiRouter.get('/sync', async (req, res) => {
       'dividendsOrInterest', 'previousUnitPrice', 'changePercentage', 'limitAmount',
       'propertyPrice', 'downPayment', 'fixedRate', 'floatingRate', 'purchasePrice',
       'annualRatePct', 'kprPaidPrincipalLock', 'amountPaid', 'monthlyExpense',
-      'targetAmount', 'currentAmount', 'debit', 'credit'
+      'targetAmount', 'currentAmount', 'debit', 'credit',
+      'depreciationRecorded', 'revenue', 'grossProfit', 'netProfitLoss',
+      'receivablesOutstanding', 'payablesOutstanding', 'workingCapital', 'cashFlowPosition',
+      'openAdjustments', 'taxAmount', 'tdsAmount', 'daysPending'
     ]);
 
     const mapToNum = (obj: any) => {
@@ -1077,6 +1181,9 @@ apiRouter.get('/sync', async (req, res) => {
       allSavingsGoals.length > 0 ||
       allEfTxs.length > 0 ||
       efConfigs.length > 0 ||
+      allMonthlyClosings.length > 0 ||
+      allSourceDocuments.length > 0 ||
+      allAuditPrepItems.length > 0 ||
       Boolean(masterCfg);
 
     res.json({
@@ -1098,6 +1205,9 @@ apiRouter.get('/sync', async (req, res) => {
       emergencyTransactions: allEfTxs.map(mapToNum),
       journalEntries: allJournalEntries.map(mapToNum),
       journalLines: allJournalLines.map(mapToNum),
+      monthlyClosings: allMonthlyClosings.map(mapToNum),
+      sourceDocuments: allSourceDocuments.map(mapToNum),
+      auditPreparationItems: allAuditPrepItems.map(mapToNum),
       coaList: Array.isArray(masterCfg?.coaList) ? masterCfg.coaList : null,
       masterCategories: Array.isArray(masterCfg?.masterCategories) ? masterCfg.masterCategories : null,
       kprPresets: Array.isArray(masterCfg?.kprPresets) ? masterCfg.kprPresets : null,
@@ -1228,6 +1338,15 @@ apiRouter.post('/sync', async (req, res) => {
         await tx.execute(sql`DELETE FROM budgets WHERE user_id = ${userId};`);
         await tx.execute(sql`DELETE FROM savings_goals WHERE user_id = ${userId};`);
         await tx.execute(sql`DELETE FROM emergency_fund_configs WHERE user_id = ${userId};`);
+        if (Array.isArray(body.monthlyClosings)) {
+          await tx.delete(monthlyClosingStatements).where(eq(monthlyClosingStatements.userId, userId));
+        }
+        if (Array.isArray(body.sourceDocuments)) {
+          await tx.delete(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId));
+        }
+        if (Array.isArray(body.auditPreparationItems)) {
+          await tx.delete(auditPreparationItems).where(eq(auditPreparationItems.userId, userId));
+        }
 
         // 6. Delete investments, fixed_assets & debts
         await tx.execute(sql`DELETE FROM fixed_assets WHERE user_id = ${userId};`);
@@ -1574,6 +1693,123 @@ apiRouter.post('/sync', async (req, res) => {
         const uniqueEfTxs = deduplicateById(mappedEfTxs);
         if (uniqueEfTxs.length > 0) {
           await tx.insert(emergencyFundTransactions).values(uniqueEfTxs as any).onConflictDoNothing();
+        }
+
+        // 2i-2. MONTHLY CLOSING STATEMENTS
+        if (Array.isArray(body.monthlyClosings) && body.monthlyClosings.length > 0) {
+          const mappedClosings = deduplicateById(
+            body.monthlyClosings.map((mc: any, idx: number) => ({
+              id: ensureUserScopedId(mc.id, 'mc', idx),
+              userId,
+              closingNumber: String(mc.closingNumber || `CL-${mc.periodKey || idx}`),
+              periodKey: String(mc.periodKey || ''),
+              periodStart: String(mc.periodStart || ''),
+              periodEnd: String(mc.periodEnd || ''),
+              entriesCompleted: String(mc.entriesCompleted || 'Incomplete'),
+              cashReconciled: String(mc.cashReconciled || 'Pending'),
+              bankReconciled: String(mc.bankReconciled || 'Pending'),
+              partyLedgersReconciled: String(mc.partyLedgersReconciled || 'Pending'),
+              inventoryReconciled: String(mc.inventoryReconciled || 'Pending'),
+              tdsReconciled: String(mc.tdsReconciled || 'Pending'),
+              otherStatutoryLiabilitiesReconciled: String(mc.otherStatutoryLiabilitiesReconciled || 'Pending'),
+              receivablesReviewed: String(mc.receivablesReviewed || 'Pending'),
+              payablesReviewed: String(mc.payablesReviewed || 'Pending'),
+              depreciationRecorded: safeNumberString(mc.depreciationRecorded, '0'),
+              accrualsPrepaymentsReviewed: String(mc.accrualsPrepaymentsReviewed || 'Pending'),
+              vatTaxAccountReviewed: String(mc.vatTaxAccountReviewed || 'Pending'),
+              trialBalancePrepared: String(mc.trialBalancePrepared || 'Pending'),
+              financialStatementsPrepared: String(mc.financialStatementsPrepared || 'Pending'),
+              revenue: safeNumberString(mc.revenue, '0'),
+              grossProfit: safeNumberString(mc.grossProfit, '0'),
+              netProfitLoss: safeNumberString(mc.netProfitLoss, '0'),
+              receivablesOutstanding: safeNumberString(mc.receivablesOutstanding, '0'),
+              payablesOutstanding: safeNumberString(mc.payablesOutstanding, '0'),
+              workingCapital: safeNumberString(mc.workingCapital, '0'),
+              cashFlowPosition: safeNumberString(mc.cashFlowPosition, '0'),
+              financialPosition: String(mc.financialPosition || ''),
+              openAdjustments: safeInt(mc.openAdjustments, 0),
+              closingDate: mc.closingDate ? String(mc.closingDate) : null,
+              preparedBy: String(mc.preparedBy || ''),
+              reviewedBy: String(mc.reviewedBy || ''),
+              status: String(mc.status || 'In progress'),
+              isPeriodLocked: Boolean(mc.isPeriodLocked),
+              reopenedReason: mc.reopenedReason ? String(mc.reopenedReason) : null,
+              notes: String(mc.notes || ''),
+              updatedAt: mc.updatedAt ? String(mc.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedClosings.length > 0) {
+            await tx.insert(monthlyClosingStatements).values(mappedClosings as any).onConflictDoNothing();
+          }
+        }
+
+        // 2i-3. SOURCE DOCUMENT FILINGS
+        if (Array.isArray(body.sourceDocuments) && body.sourceDocuments.length > 0) {
+          const mappedDocs = deduplicateById(
+            body.sourceDocuments.map((doc: any, idx: number) => ({
+              id: ensureUserScopedId(doc.id, 'doc', idx),
+              userId,
+              documentReference: String(doc.documentReference || `DOC-${idx + 1}`),
+              documentType: String(doc.documentType || 'Other'),
+              documentNumber: String(doc.documentNumber || ''),
+              documentDate: String(doc.documentDate || new Date().toISOString().split('T')[0]),
+              partyName: String(doc.partyName || ''),
+              partyTaxId: doc.partyTaxId ? String(doc.partyTaxId) : null,
+              amount: safeNumberString(doc.amount, '0'),
+              currency: String(doc.currency || 'IDR'),
+              taxAmount: safeNumberString(doc.taxAmount, '0'),
+              tdsAmount: safeNumberString(doc.tdsAmount, '0'),
+              sourceDepartment: String(doc.sourceDepartment || 'Finance'),
+              indexKey: String(doc.indexKey || ''),
+              storageLocation: String(doc.storageLocation || ''),
+              retentionPeriod: String(doc.retentionPeriod || '10 tahun'),
+              linkedVoucher: doc.linkedVoucher ? String(doc.linkedVoucher) : null,
+              linkedTransactionId: doc.linkedTransactionId
+                ? ensureUserScopedId(doc.linkedTransactionId, 'tx', 0)
+                : null,
+              documentAvailability: String(doc.documentAvailability || 'Original on file'),
+              verificationStatus: String(doc.verificationStatus || 'Not started'),
+              verifiedBy: doc.verifiedBy ? String(doc.verifiedBy) : null,
+              verifiedDate: doc.verifiedDate ? String(doc.verifiedDate) : null,
+              notes: doc.notes ? String(doc.notes) : null,
+              updatedAt: doc.updatedAt ? String(doc.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedDocs.length > 0) {
+            await tx.insert(sourceDocumentFilings).values(mappedDocs as any).onConflictDoNothing();
+          }
+        }
+
+        // 2i-4. AUDIT PREPARATION ITEMS
+        if (Array.isArray(body.auditPreparationItems) && body.auditPreparationItems.length > 0) {
+          const mappedAuditItems = deduplicateById(
+            body.auditPreparationItems.map((item: any, idx: number) => ({
+              id: ensureUserScopedId(item.id, 'aud', idx),
+              userId,
+              auditItem: String(item.auditItem || 'Audit Item'),
+              section: String(item.section || 'Financial Information'),
+              documentRequired: String(item.documentRequired || ''),
+              referenceLocation: String(item.referenceLocation || ''),
+              periodCovered: String(item.periodCovered || ''),
+              requestedDate: String(item.requestedDate || new Date().toISOString().split('T')[0]),
+              receivedDate: item.receivedDate ? String(item.receivedDate) : null,
+              daysPending: safeInt(item.daysPending, 0),
+              preparedBy: String(item.preparedBy || ''),
+              reviewedBy: String(item.reviewedBy || ''),
+              queryRaised: String(item.queryRaised || 'No'),
+              queryDetail: item.queryDetail ? String(item.queryDetail) : null,
+              auditorNote: item.auditorNote ? String(item.auditorNote) : null,
+              adjustmentRequired: String(item.adjustmentRequired || 'No'),
+              adjustmentReference: item.adjustmentReference ? String(item.adjustmentReference) : null,
+              adjusted: String(item.adjusted || 'Not Required'),
+              status: String(item.status || 'Not started'),
+              notes: item.notes ? String(item.notes) : null,
+              updatedAt: item.updatedAt ? String(item.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedAuditItems.length > 0) {
+            await tx.insert(auditPreparationItems).values(mappedAuditItems as any).onConflictDoNothing();
+          }
         }
 
         // 2j. USER MASTER CONFIGS (COA List, Master Categories, KPR Presets, KPR COA Mapping, Change Logs, Investment Goals)

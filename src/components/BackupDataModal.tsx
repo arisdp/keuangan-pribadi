@@ -64,6 +64,9 @@ interface BackupDataModalProps {
     kprCoaMapping?: any;
     investmentGoals?: any[];
     referenceCatalog?: any;
+    monthlyClosings?: any[];
+    sourceDocuments?: any[];
+    auditPreparationItems?: any[];
   };
   onRestoreData: (restoredData: any) => void;
   onOpenResetModal?: () => void;

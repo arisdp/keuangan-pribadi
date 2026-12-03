@@ -50,9 +50,13 @@ import {
   RecurringTransaction,
   SavingsGoal,
   KprPreset,
-  KprCoaMappingConfig
+  KprCoaMappingConfig,
+  MonthlyClosingStatement,
+  SourceDocumentRecord,
+  AuditPreparationItem,
 } from './types';
 import { buildJournalLedger } from './utils/accountingLedger';
+import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
 import {
   DEFAULT_KPR_COA_MAPPING,
   DEFAULT_KPR_PRESETS,
@@ -192,6 +196,9 @@ export default function App() {
   const [referenceCatalog, setReferenceCatalog] = useState<MasterReferenceCatalog>(
     DEFAULT_MASTER_REFERENCE_CATALOG
   );
+  const [monthlyClosings, setMonthlyClosings] = useState<MonthlyClosingStatement[]>([]);
+  const [sourceDocuments, setSourceDocuments] = useState<SourceDocumentRecord[]>([]);
+  const [auditPreparationItems, setAuditPreparationItems] = useState<AuditPreparationItem[]>([]);
   const journalLedger = useMemo(
     () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories),
     [transactions, accounts, coaList, debts, masterCategories]
@@ -501,6 +508,15 @@ export default function App() {
     if (restoredData.referenceCatalog && typeof restoredData.referenceCatalog === 'object') {
       setReferenceCatalog(mergeMasterReferenceCatalog(restoredData.referenceCatalog));
     }
+    if (Array.isArray(restoredData.monthlyClosings)) {
+      setMonthlyClosings(restoredData.monthlyClosings);
+    }
+    if (Array.isArray(restoredData.sourceDocuments)) {
+      setSourceDocuments(restoredData.sourceDocuments);
+    }
+    if (Array.isArray(restoredData.auditPreparationItems)) {
+      setAuditPreparationItems(restoredData.auditPreparationItems);
+    }
   };
 
   // Onboarding Tutorial State
@@ -612,6 +628,9 @@ export default function App() {
     );
     const nextChangeLogs = Array.isArray(pkg.masterChangeLogs) ? pkg.masterChangeLogs : [];
     const nextInvestmentGoals = Array.isArray(pkg.investmentGoals) ? pkg.investmentGoals : [];
+    const nextMonthlyClosings = Array.isArray(pkg.monthlyClosings) ? pkg.monthlyClosings : [];
+    const nextSourceDocuments = Array.isArray(pkg.sourceDocuments) ? pkg.sourceDocuments : [];
+    const nextAuditPreparationItems = Array.isArray(pkg.auditPreparationItems) ? pkg.auditPreparationItems : [];
 
     setTransactions(nextTransactions);
     setAccounts(nextAccounts);
@@ -636,6 +655,9 @@ export default function App() {
     setMasterChangeLogs(getMasterChangeLogs());
     setInvestmentGoals(nextInvestmentGoals);
     setReferenceCatalog(nextReferenceCatalog);
+    setMonthlyClosings(nextMonthlyClosings);
+    setSourceDocuments(nextSourceDocuments);
+    setAuditPreparationItems(nextAuditPreparationItems);
 
     return {
       transactions: nextTransactions,
@@ -655,6 +677,9 @@ export default function App() {
       masterChangeLogs: getMasterChangeLogs(),
       investmentGoals: nextInvestmentGoals,
       referenceCatalog: nextReferenceCatalog,
+      monthlyClosings: nextMonthlyClosings,
+      sourceDocuments: nextSourceDocuments,
+      auditPreparationItems: nextAuditPreparationItems,
       journalEntries: nextJournalLedger.entries,
       journalLines: nextJournalLedger.lines,
     };
@@ -831,6 +856,9 @@ export default function App() {
         masterChangeLogs,
         investmentGoals,
         referenceCatalog,
+        monthlyClosings,
+        sourceDocuments,
+        auditPreparationItems,
         journalEntries: journalLedger.entries,
         journalLines: journalLedger.lines,
         userFullName: currentUser.fullName,
@@ -868,6 +896,9 @@ export default function App() {
     masterChangeLogs,
     investmentGoals,
     referenceCatalog,
+    monthlyClosings,
+    sourceDocuments,
+    auditPreparationItems,
     journalLedger,
     currentUser,
     loadingPg,
@@ -1025,6 +1056,18 @@ export default function App() {
       unitName?: string;
     };
   }): boolean => {
+    // Period Lock Guard: block creating entries inside a closed & locked monthly period
+    const lockedPeriod = findLockedClosingForDate(newTx.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Transaksi bertanggal ${newTx.date} tidak dapat ditambahkan karena periode ${lockedPeriod.periodKey} sudah ditutup (Done). Buka kembali periode di Laporan -> Tutup Buku & Paket Audit bila diperlukan.`,
+        duration: 6000,
+      });
+      return false;
+    }
+
     // Normalisasi Math.abs sejak gerbang masuk agar validasi & delta saldo selalu konsisten
     const normalizedAmount = normalizeAbsAmount(newTx.amount);
 
@@ -1449,6 +1492,17 @@ export default function App() {
     const targetTx = transactions.find((t) => t.id === id);
     if (!targetTx) return;
 
+    const lockedPeriod = findLockedClosingForDate(targetTx.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Transaksi bertanggal ${targetTx.date} tidak dapat dihapus karena periode ${lockedPeriod.periodKey} sudah ditutup (Done). Buka kembali periode di Tutup Buku & Paket Audit untuk melakukan koreksi.`,
+        duration: 6000,
+      });
+      return;
+    }
+
     const safeTxAmount = normalizeAbsAmount(targetTx.amount);
     setTransactions((prev) => prev.filter((t) => t.id !== id));
 
@@ -1708,6 +1762,17 @@ export default function App() {
     description: string
   ) => {
     const dateStr = toLocalYYYYMMDD();
+
+    const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Mutasi dana bertanggal ${dateStr} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
 
     const outTxId = `tx-${Date.now()}-out`;
     const inTxId = `tx-${Date.now()}-in`;
@@ -2963,6 +3028,9 @@ export default function App() {
       setKprCoaMapping(DEFAULT_KPR_COA_MAPPING);
       setInvestmentGoals([]);
       setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG);
+      setMonthlyClosings([]);
+      setSourceDocuments([]);
+      setAuditPreparationItems([]);
       setActiveTab('dashboard');
 
       // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
@@ -2996,6 +3064,9 @@ export default function App() {
           masterChangeLogs: [],
           investmentGoals: [],
           referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
+          monthlyClosings: [],
+          sourceDocuments: [],
+          auditPreparationItems: [],
           userFullName: currentUser.fullName,
           username: currentUser.username
         };
@@ -3078,6 +3149,9 @@ export default function App() {
     setKprCoaMapping(DEFAULT_KPR_COA_MAPPING);
     setInvestmentGoals([]);
     setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG);
+    setMonthlyClosings([]);
+    setSourceDocuments([]);
+    setAuditPreparationItems([]);
     hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
     setCoaList([...DEFAULT_COA_LIST]);
     setMasterChangeLogs([]);
@@ -3759,6 +3833,14 @@ export default function App() {
                     masterCategories={masterCategories}
                     kprCoaMapping={kprCoaMapping}
                     taxConfig={referenceCatalog.taxConfig}
+                    referenceCatalog={referenceCatalog}
+                    currentUserName={currentUser?.fullName || currentUser?.username}
+                    monthlyClosings={monthlyClosings}
+                    sourceDocuments={sourceDocuments}
+                    auditPreparationItems={auditPreparationItems}
+                    onUpdateMonthlyClosings={setMonthlyClosings}
+                    onUpdateSourceDocuments={setSourceDocuments}
+                    onUpdateAuditPreparationItems={setAuditPreparationItems}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
                     onResetMasterCategories={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
@@ -3935,6 +4017,9 @@ export default function App() {
             kprCoaMapping,
             investmentGoals,
             referenceCatalog,
+            monthlyClosings,
+            sourceDocuments,
+            auditPreparationItems,
           }}
           onRestoreData={handleRestoreData}
           onOpenResetModal={handleResetData}
@@ -4027,6 +4112,9 @@ export default function App() {
                 masterChangeLogs,
                 investmentGoals,
                 referenceCatalog,
+                monthlyClosings,
+                sourceDocuments,
+                auditPreparationItems,
                 journalEntries: journalLedger.entries,
                 journalLines: journalLedger.lines,
                 userFullName: currentUser.fullName,
@@ -4051,6 +4139,9 @@ export default function App() {
               masterChangeLogs,
               investmentGoals,
               referenceCatalog,
+              monthlyClosings,
+              sourceDocuments,
+              auditPreparationItems,
               ...conflictState.cloudData,
             });
             showToast({
@@ -4071,6 +4162,9 @@ export default function App() {
               masterChangeLogs,
               investmentGoals,
               referenceCatalog,
+              monthlyClosings,
+              sourceDocuments,
+              auditPreparationItems,
               ...mergedPkg,
             });
             if (currentUser) {

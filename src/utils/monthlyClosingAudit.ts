@@ -1,0 +1,945 @@
+import {
+  Account,
+  AuditPreparationItem,
+  ClosingGateStatus,
+  Debt,
+  FixedAsset,
+  InvestmentAsset,
+  MonthlyClosingStatement,
+  SourceDocumentRecord,
+  Transaction,
+} from '../types';
+import { AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
+import { CategoryNode } from '../categoryHierarchy';
+import {
+  auditLedgerIntegrity,
+  calculateAccountGLBalance,
+  calculateCreditPaylaterBills,
+  calculateTotalDebts,
+  calculateTotalLiquidCash,
+  computePendingYearEndFixedAssetDepreciations,
+  isOperatingExpense,
+  isOperatingIncome,
+  normalizeAbsAmount,
+  parseLocalDate,
+  toLocalYYYYMMDD,
+} from './accountingEngine';
+import {
+  areJournalLinesBalanced,
+  buildJournalLedger,
+  calculateCoaLedgerBalances,
+} from './accountingLedger';
+import { escapeCsvCell } from './exportMonthlyTransactionsCsv';
+
+export interface PeriodBounds {
+  periodKey: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
+export function getPeriodBounds(periodKey: string): PeriodBounds {
+  const match = String(periodKey || '').trim().match(/^(\d{4})-(\d{2})$/);
+  const now = new Date();
+  const year = match ? parseInt(match[1], 10) : now.getFullYear();
+  const month = match ? Math.min(12, Math.max(1, parseInt(match[2], 10))) : now.getMonth() + 1;
+  const normalizedKey = `${year}-${String(month).padStart(2, '0')}`;
+  const lastDay = new Date(year, month, 0).getDate();
+  return {
+    periodKey: normalizedKey,
+    periodStart: `${normalizedKey}-01`,
+    periodEnd: `${normalizedKey}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+export function getPreviousPeriodKey(periodKey: string): string {
+  const { periodKey: normalized } = getPeriodBounds(periodKey);
+  const [yStr, mStr] = normalized.split('-');
+  const year = parseInt(yStr, 10);
+  const month = parseInt(mStr, 10);
+  if (month <= 1) {
+    return `${year - 1}-12`;
+  }
+  return `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+
+export function buildClosingNumber(periodKey: string): string {
+  const { periodKey: normalized } = getPeriodBounds(periodKey);
+  return `CL-${normalized}`;
+}
+
+export interface MonthlyClosingLiveSnapshot {
+  periodKey: string;
+  periodStart: string;
+  periodEnd: string;
+  revenue: number;
+  cashOperatingExpenses: number;
+  depreciationRecorded: number;
+  accruedInterestRecorded: number;
+  grossProfit: number;
+  netProfitLoss: number;
+  previousPeriodKey: string;
+  previousNetProfitLoss: number;
+  momNetProfitDelta: number;
+  receivablesOutstanding: number;
+  payablesOutstanding: number;
+  shortTermPayables: number;
+  liquidCash: number;
+  workingCapital: number;
+  cashFlowPosition: number;
+  trialBalanceBalanced: boolean;
+  trialBalanceDebitTotal: number;
+  trialBalanceCreditTotal: number;
+  periodTxCount: number;
+  periodDocumentCount: number;
+  verifiedDocumentCount: number;
+  documentCoveragePct: number;
+  ledgerIssueCount: number;
+  pendingDepreciationCount: number;
+  suggestedOpenAdjustments: number;
+  suggestedFinancialPosition: string;
+}
+
+export function computeMonthlyClosingSnapshot(params: {
+  periodKey: string;
+  transactions: Transaction[];
+  accounts: Account[];
+  debts: Debt[];
+  investments?: InvestmentAsset[];
+  fixedAssets?: FixedAsset[];
+  coaList?: AccountCOA[];
+  masterCategories?: CategoryNode[];
+  sourceDocuments?: SourceDocumentRecord[];
+}): MonthlyClosingLiveSnapshot {
+  const {
+    transactions = [],
+    accounts = [],
+    debts = [],
+    fixedAssets = [],
+    coaList = DEFAULT_COA_LIST,
+    masterCategories,
+    sourceDocuments = [],
+  } = params;
+
+  const { periodKey, periodStart, periodEnd } = getPeriodBounds(params.periodKey);
+  const previousPeriodKey = getPreviousPeriodKey(periodKey);
+  const prevBounds = getPeriodBounds(previousPeriodKey);
+
+  const periodTxs = transactions.filter((tx) => {
+    const d = String(tx.date || '').slice(0, 10);
+    return d >= periodStart && d <= periodEnd;
+  });
+
+  const prevPeriodTxs = transactions.filter((tx) => {
+    const d = String(tx.date || '').slice(0, 10);
+    return d >= prevBounds.periodStart && d <= prevBounds.periodEnd;
+  });
+
+  let revenue = 0;
+  let cashOperatingExpenses = 0;
+  let depreciationRecorded = 0;
+  let accruedInterestRecorded = 0;
+  let periodCashIn = 0;
+  let periodCashOut = 0;
+
+  periodTxs.forEach((tx) => {
+    const amt = normalizeAbsAmount(tx.amount);
+    if (tx.isAdjustment) {
+      if (
+        tx.adjustmentType === 'fixed_asset_depreciation' ||
+        tx.adjustmentType === 'investment_depreciation'
+      ) {
+        depreciationRecorded += amt;
+      } else if (tx.adjustmentType === 'debt_interest_accrual') {
+        accruedInterestRecorded += amt;
+      }
+      return;
+    }
+
+    if (tx.type === 'income') {
+      periodCashIn += amt;
+    } else if (tx.type === 'expense' || tx.type === 'saving' || tx.type === 'investment') {
+      periodCashOut += amt;
+    }
+
+    if (isOperatingIncome(tx)) {
+      revenue += amt;
+    } else if (isOperatingExpense(tx)) {
+      cashOperatingExpenses += amt;
+    }
+  });
+
+  let prevRevenue = 0;
+  let prevTotalExpense = 0;
+  prevPeriodTxs.forEach((tx) => {
+    const amt = normalizeAbsAmount(tx.amount);
+    if (tx.isAdjustment) {
+      if (
+        tx.adjustmentType === 'fixed_asset_depreciation' ||
+        tx.adjustmentType === 'investment_depreciation' ||
+        tx.adjustmentType === 'debt_interest_accrual'
+      ) {
+        prevTotalExpense += amt;
+      }
+      return;
+    }
+    if (isOperatingIncome(tx)) prevRevenue += amt;
+    else if (isOperatingExpense(tx)) prevTotalExpense += amt;
+  });
+
+  const grossProfit = revenue - cashOperatingExpenses;
+  const netProfitLoss = revenue - cashOperatingExpenses - depreciationRecorded - accruedInterestRecorded;
+  const previousNetProfitLoss = prevRevenue - prevTotalExpense;
+  const momNetProfitDelta = netProfitLoss - previousNetProfitLoss;
+
+  // Build double-entry trial balance up to periodEnd
+  const txsUpToPeriodEnd = transactions.filter((tx) => {
+    const d = String(tx.date || '').slice(0, 10);
+    return !d || d <= periodEnd;
+  });
+  const effectiveCoa = coaList && coaList.length > 0 ? coaList : DEFAULT_COA_LIST;
+  const ledger = buildJournalLedger(txsUpToPeriodEnd, accounts, effectiveCoa, debts, masterCategories);
+  const trialBalanceBalanced = areJournalLinesBalanced(ledger.lines);
+  const coaBalances = calculateCoaLedgerBalances(ledger.lines, effectiveCoa);
+  const trialBalanceDebitTotal = coaBalances.reduce((s, r) => s + r.debitTotal, 0);
+  const trialBalanceCreditTotal = coaBalances.reduce((s, r) => s + r.creditTotal, 0);
+
+  const receivablesOutstanding = Math.max(
+    0,
+    coaBalances.find((row) => row.coaCode === '1500')?.balance ?? 0
+  );
+
+  const liquidCash = calculateTotalLiquidCash(accounts);
+  const creditPaylaterBills = calculateCreditPaylaterBills(accounts);
+  const payablesOutstanding = calculateTotalDebts(accounts, debts);
+  const monthlyDebtMinPayments = debts
+    .filter((d) => normalizeAbsAmount(d.balance) > 0)
+    .reduce((sum, d) => sum + normalizeAbsAmount(d.minPayment), 0);
+  const shortTermPayables = creditPaylaterBills + monthlyDebtMinPayments;
+  const workingCapital = liquidCash + receivablesOutstanding - shortTermPayables;
+  const cashFlowPosition = periodCashIn - periodCashOut;
+
+  // Integrity & pending depreciation diagnostics
+  const ledgerAudit = auditLedgerIntegrity(transactions, accounts);
+  const imbalancedAccountCount = accounts.filter(
+    (acc) => Math.abs(calculateAccountGLBalance(acc, transactions).difference) > 0
+  ).length;
+  const ledgerIssueCount = ledgerAudit.totalIssues + imbalancedAccountCount;
+
+  const pendingDep = computePendingYearEndFixedAssetDepreciations(
+    fixedAssets,
+    debts,
+    transactions,
+    periodEnd
+  );
+  const pendingDepreciationCount = pendingDep.postedCount;
+
+  // Document coverage in period
+  const periodTxIds = new Set(periodTxs.map((t) => t.id));
+  const periodDocs = sourceDocuments.filter((doc) => {
+    const d = String(doc.documentDate || '').slice(0, 10);
+    return (
+      (d >= periodStart && d <= periodEnd) ||
+      (doc.linkedTransactionId && periodTxIds.has(doc.linkedTransactionId))
+    );
+  });
+  const verifiedDocumentCount = periodDocs.filter((d) => d.verificationStatus === 'Done').length;
+  const linkedTxCovered = new Set(
+    periodDocs
+      .map((d) => d.linkedTransactionId)
+      .filter((id): id is string => Boolean(id && periodTxIds.has(id)))
+  ).size;
+  const nonAdjTxCount = periodTxs.filter((t) => !t.isAdjustment).length;
+  const documentCoveragePct =
+    nonAdjTxCount > 0 ? Math.min(100, Math.round((linkedTxCovered / nonAdjTxCount) * 100)) : 100;
+
+  const suggestedOpenAdjustments = pendingDepreciationCount + (trialBalanceBalanced ? 0 : 1);
+
+  // One-sentence analytical summary (per monthly-closing-statements Best Practices)
+  const positionStatus =
+    workingCapital >= 0 && netProfitLoss >= 0
+      ? 'Solven & surplus'
+      : workingCapital >= 0 && netProfitLoss < 0
+      ? 'Likuid tetapi defisit operasional'
+      : 'Tekanan likuiditas — modal kerja negatif';
+  const momNote =
+    prevRevenue > 0 || prevTotalExpense > 0
+      ? momNetProfitDelta >= 0
+        ? `surplus naik dibanding ${previousPeriodKey}`
+        : `surplus turun dibanding ${previousPeriodKey}`
+      : 'periode pembanding sebelumnya belum tercatat';
+  const suggestedFinancialPosition = `${positionStatus}; ${momNote}, rasio cakupan bukti dokumen ${documentCoveragePct}%.`;
+
+  return {
+    periodKey,
+    periodStart,
+    periodEnd,
+    revenue,
+    cashOperatingExpenses,
+    depreciationRecorded,
+    accruedInterestRecorded,
+    grossProfit,
+    netProfitLoss,
+    previousPeriodKey,
+    previousNetProfitLoss,
+    momNetProfitDelta,
+    receivablesOutstanding,
+    payablesOutstanding,
+    shortTermPayables,
+    liquidCash,
+    workingCapital,
+    cashFlowPosition,
+    trialBalanceBalanced,
+    trialBalanceDebitTotal,
+    trialBalanceCreditTotal,
+    periodTxCount: periodTxs.length,
+    periodDocumentCount: periodDocs.length,
+    verifiedDocumentCount,
+    documentCoveragePct,
+    ledgerIssueCount,
+    pendingDepreciationCount,
+    suggestedOpenAdjustments,
+    suggestedFinancialPosition,
+  };
+}
+
+export function createDraftMonthlyClosing(params: {
+  periodKey: string;
+  snapshot: MonthlyClosingLiveSnapshot;
+  preparedBy: string;
+  reviewedBy?: string;
+}): MonthlyClosingStatement {
+  const { periodKey, snapshot, preparedBy, reviewedBy = '' } = params;
+  return {
+    id: `mc-${periodKey}`,
+    closingNumber: buildClosingNumber(periodKey),
+    periodKey: snapshot.periodKey,
+    periodStart: snapshot.periodStart,
+    periodEnd: snapshot.periodEnd,
+    entriesCompleted: snapshot.periodTxCount > 0 ? 'Incomplete' : 'Incomplete',
+    cashReconciled: 'Pending',
+    bankReconciled: 'Pending',
+    partyLedgersReconciled: 'Pending',
+    inventoryReconciled: 'Pending',
+    tdsReconciled: 'Pending',
+    otherStatutoryLiabilitiesReconciled: 'Pending',
+    receivablesReviewed: 'Pending',
+    payablesReviewed: 'Pending',
+    depreciationRecorded: snapshot.depreciationRecorded,
+    accrualsPrepaymentsReviewed: 'Pending',
+    vatTaxAccountReviewed: 'Pending',
+    trialBalancePrepared: snapshot.trialBalanceBalanced ? 'Pending' : 'No',
+    financialStatementsPrepared: 'Pending',
+    revenue: snapshot.revenue,
+    grossProfit: snapshot.grossProfit,
+    netProfitLoss: snapshot.netProfitLoss,
+    receivablesOutstanding: snapshot.receivablesOutstanding,
+    payablesOutstanding: snapshot.payablesOutstanding,
+    workingCapital: snapshot.workingCapital,
+    cashFlowPosition: snapshot.cashFlowPosition,
+    financialPosition: snapshot.suggestedFinancialPosition,
+    openAdjustments: snapshot.suggestedOpenAdjustments,
+    closingDate: undefined,
+    preparedBy: preparedBy || 'Pengguna',
+    reviewedBy,
+    status: 'In progress',
+    isPeriodLocked: false,
+    notes: '',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export interface MonthlyClosingGateEvaluation {
+  canClose: boolean;
+  passedGates: number;
+  totalGates: number;
+  blockers: string[];
+}
+
+export const CLOSING_GATE_FIELDS: Array<{
+  key: keyof Pick<
+    MonthlyClosingStatement,
+    | 'cashReconciled'
+    | 'bankReconciled'
+    | 'partyLedgersReconciled'
+    | 'inventoryReconciled'
+    | 'tdsReconciled'
+    | 'otherStatutoryLiabilitiesReconciled'
+    | 'receivablesReviewed'
+    | 'payablesReviewed'
+    | 'accrualsPrepaymentsReviewed'
+    | 'vatTaxAccountReviewed'
+    | 'trialBalancePrepared'
+    | 'financialStatementsPrepared'
+  >;
+  label: string;
+  helper: string;
+}> = [
+  { key: 'cashReconciled', label: 'Rekonsiliasi Kas Tunai', helper: 'Cocokkan saldo dompet tunai fisik dengan saldo buku.' },
+  { key: 'bankReconciled', label: 'Rekonsiliasi Bank & E-Wallet', helper: 'Cocokkan e-Statement bank / e-wallet dengan buku besar.' },
+  { key: 'partyLedgersReconciled', label: 'Rekonsiliasi Kartu Kredit / PayLater / Pihak Ketiga', helper: 'Cocokkan tagihan CC, PayLater, & sisa pokok pinjaman.' },
+  { key: 'inventoryReconciled', label: 'Rekonsiliasi Portofolio Investasi & Aset Tetap', helper: 'Verifikasi unit investasi, harga pasar, & daftar aset tetap.' },
+  { key: 'tdsReconciled', label: 'Rekonsiliasi PPh Dipotong / Bukti Potong (TDS)', helper: 'Cocokkan bukti potong 1721-A1/A2 atau PPh Final.' },
+  { key: 'otherStatutoryLiabilitiesReconciled', label: 'Rekonsiliasi Kewajiban Wajib Lain (BPJS / PBB)', helper: 'Pastikan iuran BPJS, PBB, atau kewajiban rutin lain tercatat.' },
+  { key: 'receivablesReviewed', label: 'Review Piutang Pribadi', helper: 'Tinjau piutang kepada pihak lain yang masih terbuka.' },
+  { key: 'payablesReviewed', label: 'Review Utang & Cicilan', helper: 'Tinjau seluruh kewajiban jangka pendek & KPR aktif.' },
+  { key: 'accrualsPrepaymentsReviewed', label: 'Review Akrual Bunga & Biaya Dibayar Dimuka', helper: 'Pastikan akrual bunga & penyusutan periode sudah diposting.' },
+  { key: 'vatTaxAccountReviewed', label: 'Review Akun Pajak & Estimasi PPh', helper: 'Tinjau akun beban/utang pajak & kalkulasi PPh berjalan.' },
+  { key: 'trialBalancePrepared', label: 'Neraca Saldo (Trial Balance) Disusun & Seimbang', helper: 'Pastikan total Debit = Kredit pada Neraca Saldo.' },
+  { key: 'financialStatementsPrepared', label: 'Laporan Laba-Rugi, Neraca & Arus Kas Disusun', helper: 'Tinjau seluruh laporan keuangan bulanan & perbandingan MoM.' },
+];
+
+export function evaluateMonthlyClosingGates(
+  record: MonthlyClosingStatement,
+  options?: { trialBalanceBalanced?: boolean }
+): MonthlyClosingGateEvaluation {
+  const blockers: string[] = [];
+  let passed = 0;
+  const totalGates = CLOSING_GATE_FIELDS.length + 4; // 12 Yes gates + entriesCompleted + openAdjustments + trialBalance + narrative/preparer
+
+  if (record.entriesCompleted === 'Complete') {
+    passed += 1;
+  } else {
+    blockers.push(`Status entri transaksi masih "${record.entriesCompleted}" (harus Complete).`);
+  }
+
+  for (const gate of CLOSING_GATE_FIELDS) {
+    const val: ClosingGateStatus = record[gate.key];
+    if (val === 'Yes') {
+      passed += 1;
+    } else {
+      blockers.push(`${gate.label} belum berstatus "Yes" (saat ini: ${val}).`);
+    }
+  }
+
+  if ((Number(record.openAdjustments) || 0) === 0) {
+    passed += 1;
+  } else {
+    blockers.push(`Masih terdapat ${record.openAdjustments} penyesuaian terbuka (Open Adjustments harus 0).`);
+  }
+
+  if (options?.trialBalanceBalanced === false) {
+    blockers.push('Neraca Saldo periode belum seimbang (Total Debit ≠ Total Kredit).');
+  } else {
+    passed += 1;
+  }
+
+  if (record.preparedBy.trim() && record.financialPosition.trim()) {
+    passed += 1;
+  } else {
+    if (!record.preparedBy.trim()) blockers.push('Kolom "Prepared By" (Penyusun) wajib diisi.');
+    if (!record.financialPosition.trim()) blockers.push('Ringkasan naratif "Financial Position" wajib diisi.');
+  }
+
+  return {
+    canClose: blockers.length === 0,
+    passedGates: passed,
+    totalGates,
+    blockers,
+  };
+}
+
+/**
+ * Period Lock Guard: checks whether a transaction date falls inside a closed & locked monthly period.
+ */
+export function findLockedClosingForDate(
+  dateStr: string | undefined,
+  closings: MonthlyClosingStatement[] | undefined
+): MonthlyClosingStatement | null {
+  if (!dateStr || !Array.isArray(closings) || closings.length === 0) return null;
+  const normalizedDate = String(dateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) return null;
+
+  for (const closing of closings) {
+    if (closing.status !== 'Done' || closing.isPeriodLocked === false) continue;
+    const start = String(closing.periodStart || '').slice(0, 10);
+    const end = String(closing.periodEnd || '').slice(0, 10);
+    if (start && end && normalizedDate >= start && normalizedDate <= end) {
+      return closing;
+    }
+  }
+  return null;
+}
+
+/**
+ * Source Document Filing Helpers (matches source-document-filing SKILL.md)
+ */
+export function buildDocumentIndexKey(documentDate: string, partyName: string): string {
+  const safeDate = String(documentDate || toLocalYYYYMMDD()).slice(0, 10);
+  const match = safeDate.match(/^(\d{4})-(\d{2})/);
+  const ym = match ? `${match[1]}/${match[2]}` : `${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+  const slug = String(partyName || 'UMUM')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24) || 'UMUM';
+  return `${ym}/${slug}`;
+}
+
+export function buildNextDocumentReference(
+  existingDocs: SourceDocumentRecord[],
+  yearStr?: string
+): string {
+  const year = yearStr || String(new Date().getFullYear());
+  const prefix = `DOC-${year}-`;
+  let maxSeq = 0;
+  existingDocs.forEach((doc) => {
+    const ref = String(doc.documentReference || '');
+    if (ref.startsWith(prefix)) {
+      const seq = parseInt(ref.slice(prefix.length), 10);
+      if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+    }
+  });
+  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+}
+
+export function validateSourceDocumentVerification(doc: Pick<SourceDocumentRecord, 'documentAvailability' | 'verificationStatus'>): {
+  valid: boolean;
+  reason?: string;
+} {
+  if (
+    doc.verificationStatus === 'Done' &&
+    (doc.documentAvailability === 'Awaiting from party' || doc.documentAvailability === 'Not available')
+  ) {
+    return {
+      valid: false,
+      reason: `Dokumen tidak dapat ditandai "Done" selama ketersediaan masih "${doc.documentAvailability}".`,
+    };
+  }
+  return { valid: true };
+}
+
+/**
+ * Audit Preparation Helpers (matches audit-preparation SKILL.md)
+ */
+export function computeAuditDaysPending(
+  requestedDate: string,
+  receivedDate?: string,
+  referenceTodayStr?: string
+): number {
+  const start = parseLocalDate(requestedDate);
+  const end = parseLocalDate(receivedDate || referenceTodayStr || toLocalYYYYMMDD());
+  if (!start || !end) return 0;
+  start.setHours(0, 0, 0, 0);
+  end.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.max(0, diffDays);
+}
+
+export function validateAuditItemCompletion(
+  item: Pick<AuditPreparationItem, 'status' | 'receivedDate' | 'queryRaised' | 'auditorNote' | 'adjustmentRequired' | 'adjusted'>
+): { valid: boolean; blockers: string[] } {
+  const blockers: string[] = [];
+  if (item.status === 'Done') {
+    if (!item.receivedDate || !item.receivedDate.trim()) {
+      blockers.push('Tanggal diterima (Received Date) wajib diisi sebelum status ditandai Done.');
+    }
+    if (item.queryRaised === 'Yes' && (!item.auditorNote || !item.auditorNote.trim())) {
+      blockers.push('Terdapat Query Raised = Yes, isi jawaban/catatan auditor terlebih dahulu.');
+    }
+    if (item.adjustmentRequired === 'Yes' && item.adjusted !== 'Yes') {
+      blockers.push('Adjustment Required = Yes, pastikan status Adjusted sudah "Yes" sebelum menutup item.');
+    }
+  }
+  return { valid: blockers.length === 0, blockers };
+}
+
+export function createStandardPersonalAuditChecklist(
+  fiscalYear: string,
+  todayStr: string,
+  preparedBy: string
+): AuditPreparationItem[] {
+  const fy = String(fiscalYear || new Date().getFullYear()).trim();
+  const baseDate = todayStr || toLocalYYYYMMDD();
+  const prep = preparedBy || 'Pengguna';
+
+  const templates: Array<{
+    key: string;
+    section: string;
+    auditItem: string;
+    documentRequired: string;
+    referenceLocation: string;
+  }> = [
+    {
+      key: 'fin-tb',
+      section: 'Financial Information',
+      auditItem: 'Neraca Saldo, Laba-Rugi & Neraca Tahunan',
+      documentRequired: 'Rekap Neraca Saldo seimbang, Laporan Laba-Rugi 12 bulan, Neraca akhir tahun, & Arus Kas.',
+      referenceLocation: `Audit File ${fy} / Section A`,
+    },
+    {
+      key: 'fin-close',
+      section: 'Financial Information',
+      auditItem: 'Register Tutup Buku Bulanan (12 Periode)',
+      documentRequired: 'Catatan checklist rekonsiliasi bulanan Jan–Des dengan status Done.',
+      referenceLocation: `Audit File ${fy} / Section A`,
+    },
+    {
+      key: 'perm-id',
+      section: 'Permanent Company Documents',
+      auditItem: 'Dokumen Identitas & NPWP Pribadi (Asli Berlaku)',
+      documentRequired: 'Salinan terverifikasi KTP, NPWP/NIK 16 digit, Kartu Keluarga, dan aktivasi EFIN.',
+      referenceLocation: `Audit File ${fy} / Section B`,
+    },
+    {
+      key: 'rev-inc',
+      section: 'Revenue & Receivable Documents',
+      auditItem: 'Rekap Sumber Pendapatan & Bukti Dividen/Bunga',
+      documentRequired: 'Daftar pendapatan usaha/freelance, bukti dividen saham/reksadana, dan daftar piutang pribadi.',
+      referenceLocation: `Audit File ${fy} / Section C`,
+    },
+    {
+      key: 'pay-cc',
+      section: 'Purchase & Payable Documents',
+      auditItem: 'Rekap Tagihan Kartu Kredit, PayLater & Utang',
+      documentRequired: 'Billing statement akhir tahun seluruh kartu kredit, PayLater, & jadwal angsuran utang aktif.',
+      referenceLocation: `Audit File ${fy} / Section D`,
+    },
+    {
+      key: 'bank-stmt',
+      section: 'Banking & Financing',
+      auditItem: 'Rekening Koran & Rekonsiliasi Seluruh Bank/E-Wallet',
+      documentRequired: 'e-Statement asli seluruh rekening bank & e-wallet per 31 Desember + bukti rekonsiliasi.',
+      referenceLocation: `Audit File ${fy} / Section E`,
+    },
+    {
+      key: 'bank-kpr',
+      section: 'Banking & Financing',
+      auditItem: 'Akad KPR & Surat Keterangan Sisa Pokok Bank',
+      documentRequired: 'Perjanjian kredit KPR/KTA asli & konfirmasi baki debet akhir tahun dari bank.',
+      referenceLocation: `Audit File ${fy} / Section E`,
+    },
+    {
+      key: 'payroll-a1',
+      section: 'Payroll',
+      auditItem: 'Bukti Potong PPh 21 (1721-A1/A2) & Slip Gaji',
+      documentRequired: 'Formulir 1721-A1/A2 asli dari pemberi kerja & rekap slip gaji tahunan.',
+      referenceLocation: `Audit File ${fy} / Section F`,
+    },
+    {
+      key: 'fa-reg',
+      section: 'Fixed Assets',
+      auditItem: 'Daftar Aset Tetap, Sertifikat/BPKB & Jadwal Penyusutan',
+      documentRequired: 'SHM/AJB properti, BPKB kendaraan, faktur aset bernilai material, & jurnal depresiasi.',
+      referenceLocation: `Audit File ${fy} / Section G`,
+    },
+    {
+      key: 'tax-spt',
+      section: 'Tax & Statutory Documents',
+      auditItem: 'SPT Tahunan OP, BPE & Bukti Setor Pajak (SSP/NTPN)',
+      documentRequired: 'Arsip SPT Tahunan sebelumnya + BPE resmi, bukti bayar PPh Final UMKM/PBB, & BPJS.',
+      referenceLocation: `Audit File ${fy} / Section H`,
+    },
+    {
+      key: 'other-inv',
+      section: 'Other Supporting Documents',
+      auditItem: 'Laporan Portofolio Investasi & Polis Asuransi',
+      documentRequired: 'Laporan RDN/sekuritas, reksadana, logam mulia, dana darurat, & polis asuransi aktif.',
+      referenceLocation: `Audit File ${fy} / Section I`,
+    },
+    {
+      key: 'wp-adj',
+      section: 'Audit Working Papers',
+      auditItem: 'Kertas Kerja Jurnal Penyesuaian & Log Integritas',
+      documentRequired: 'Daftar jurnal penyesuaian non-kas, bukti rekonsiliasi saldo, & laporan 0 anomali integritas.',
+      referenceLocation: `Audit File ${fy} / Section J`,
+    },
+  ];
+
+  return templates.map((t) => ({
+    id: `aud-${fy}-${t.key}`,
+    auditItem: t.auditItem,
+    section: t.section,
+    documentRequired: t.documentRequired,
+    referenceLocation: t.referenceLocation,
+    periodCovered: `FY ${fy}`,
+    requestedDate: baseDate,
+    receivedDate: '',
+    daysPending: 0,
+    preparedBy: prep,
+    reviewedBy: '',
+    queryRaised: 'No',
+    queryDetail: '',
+    auditorNote: '',
+    adjustmentRequired: 'No',
+    adjustmentReference: '',
+    adjusted: 'Not Required',
+    status: 'Not started',
+    notes: '',
+    updatedAt: new Date().toISOString(),
+  }));
+}
+
+export interface AuditReadinessSummary {
+  total: number;
+  done: number;
+  inProgress: number;
+  blocked: number;
+  notStarted: number;
+  readinessPct: number;
+  openQueries: number;
+  pendingAdjustments: number;
+  avgDaysPending: number;
+  bySection: Array<{ section: string; total: number; done: number; pct: number }>;
+}
+
+export function summarizeAuditReadiness(
+  items: AuditPreparationItem[],
+  todayStr?: string
+): AuditReadinessSummary {
+  const active = items.filter((i) => i.status !== 'Cancelled');
+  const total = active.length;
+  const done = active.filter((i) => i.status === 'Done').length;
+  const inProgress = active.filter((i) => i.status === 'In progress').length;
+  const blocked = active.filter((i) => i.status === 'Blocked').length;
+  const notStarted = active.filter((i) => i.status === 'Not started').length;
+  const readinessPct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  const openQueries = active.filter(
+    (i) => i.queryRaised === 'Yes' && (!i.auditorNote || !i.auditorNote.trim() || i.status !== 'Done')
+  ).length;
+  const pendingAdjustments = active.filter(
+    (i) => i.adjustmentRequired === 'Yes' && i.adjusted !== 'Yes'
+  ).length;
+
+  const totalPendingDays = active.reduce(
+    (sum, i) => sum + computeAuditDaysPending(i.requestedDate, i.receivedDate, todayStr),
+    0
+  );
+  const avgDaysPending = total > 0 ? Math.round(totalPendingDays / total) : 0;
+
+  const sectionMap = new Map<string, { total: number; done: number }>();
+  active.forEach((item) => {
+    const sec = item.section || 'Other Supporting Documents';
+    const curr = sectionMap.get(sec) || { total: 0, done: 0 };
+    curr.total += 1;
+    if (item.status === 'Done') curr.done += 1;
+    sectionMap.set(sec, curr);
+  });
+
+  const bySection = Array.from(sectionMap.entries()).map(([section, stats]) => ({
+    section,
+    total: stats.total,
+    done: stats.done,
+    pct: stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0,
+  }));
+
+  return {
+    total,
+    done,
+    inProgress,
+    blocked,
+    notStarted,
+    readinessPct,
+    openQueries,
+    pendingAdjustments,
+    avgDaysPending,
+    bySection,
+  };
+}
+
+/**
+ * Exact Skill-Aligned CSV Exporters (formula-injection protected via escapeCsvCell)
+ */
+export function buildMonthlyClosingCSV(records: MonthlyClosingStatement[]): string {
+  const headers = [
+    'Closing Number',
+    'Period Start',
+    'Period End',
+    'Entries Completed',
+    'Cash Reconciled',
+    'Bank Reconciled',
+    'Party Ledgers Reconciled',
+    'Inventory Reconciled',
+    'TDS Reconciled',
+    'Other Statutory Liabilities Reconciled',
+    'Receivables Reviewed',
+    'Payables Reviewed',
+    'Depreciation Recorded',
+    'Accruals & Prepayments Reviewed',
+    'VAT/Tax Account Reviewed',
+    'Trial Balance Prepared',
+    'Financial Statements Prepared',
+    'Revenue',
+    'Gross Profit',
+    'Net Profit/Loss',
+    'Receivables Outstanding',
+    'Payables Outstanding',
+    'Working Capital',
+    'Cash Flow Position',
+    'Financial Position',
+    'Open Adjustments',
+    'Closing Date',
+    'Prepared By',
+    'Reviewed By',
+    'Status',
+    'Notes',
+    'Closing ID',
+  ];
+
+  const rows = records.map((r) =>
+    [
+      r.closingNumber,
+      r.periodStart,
+      r.periodEnd,
+      r.entriesCompleted,
+      r.cashReconciled,
+      r.bankReconciled,
+      r.partyLedgersReconciled,
+      r.inventoryReconciled,
+      r.tdsReconciled,
+      r.otherStatutoryLiabilitiesReconciled,
+      r.receivablesReviewed,
+      r.payablesReviewed,
+      Number(r.depreciationRecorded || 0).toFixed(2),
+      r.accrualsPrepaymentsReviewed,
+      r.vatTaxAccountReviewed,
+      r.trialBalancePrepared,
+      r.financialStatementsPrepared,
+      Number(r.revenue || 0).toFixed(2),
+      Number(r.grossProfit || 0).toFixed(2),
+      Number(r.netProfitLoss || 0).toFixed(2),
+      Number(r.receivablesOutstanding || 0).toFixed(2),
+      Number(r.payablesOutstanding || 0).toFixed(2),
+      Number(r.workingCapital || 0).toFixed(2),
+      Number(r.cashFlowPosition || 0).toFixed(2),
+      r.financialPosition,
+      String(r.openAdjustments ?? 0),
+      r.closingDate || '',
+      r.preparedBy,
+      r.reviewedBy,
+      r.status,
+      r.notes || '',
+      r.id,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+
+  return [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+}
+
+export function buildSourceDocumentsCSV(records: SourceDocumentRecord[]): string {
+  const headers = [
+    'Document Reference',
+    'Document Type',
+    'Document Number',
+    'Document Date',
+    'Party Name',
+    'Party PAN/VAT',
+    'Amount',
+    'Currency',
+    'Tax Amount',
+    'TDS Amount',
+    'Source Department',
+    'Index Key',
+    'Storage Location',
+    'Retention Period',
+    'Linked Voucher',
+    'Linked Transaction',
+    'Document Availability',
+    'Verification Status',
+    'Verified By',
+    'Verified Date',
+    'Notes',
+    'Document Filing ID',
+  ];
+
+  const rows = records.map((d) =>
+    [
+      d.documentReference,
+      d.documentType,
+      d.documentNumber,
+      d.documentDate,
+      d.partyName,
+      d.partyTaxId || '',
+      Number(d.amount || 0).toFixed(2),
+      d.currency || 'IDR',
+      Number(d.taxAmount || 0).toFixed(2),
+      Number(d.tdsAmount || 0).toFixed(2),
+      d.sourceDepartment,
+      d.indexKey,
+      d.storageLocation,
+      d.retentionPeriod,
+      d.linkedVoucher || '',
+      d.linkedTransactionId || '',
+      d.documentAvailability,
+      d.verificationStatus,
+      d.verifiedBy || '',
+      d.verifiedDate || '',
+      d.notes || '',
+      d.id,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+
+  return [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+}
+
+export function buildAuditPreparationCSV(
+  items: AuditPreparationItem[],
+  todayStr?: string
+): string {
+  const headers = [
+    'Audit Item',
+    'Section',
+    'Document Required',
+    'Reference/Location',
+    'Period Covered',
+    'Requested Date',
+    'Received Date',
+    'Days Pending',
+    'Prepared By',
+    'Reviewed By',
+    'Query Raised',
+    'Query Detail',
+    'Auditor Note',
+    'Adjustment Required',
+    'Adjustment Reference',
+    'Adjusted',
+    'Status',
+    'Notes',
+    'Audit File ID',
+  ];
+
+  const rows = items.map((item) =>
+    [
+      item.auditItem,
+      item.section,
+      item.documentRequired,
+      item.referenceLocation,
+      item.periodCovered,
+      item.requestedDate,
+      item.receivedDate || '',
+      String(computeAuditDaysPending(item.requestedDate, item.receivedDate, todayStr)),
+      item.preparedBy,
+      item.reviewedBy,
+      item.queryRaised,
+      item.queryDetail || '',
+      item.auditorNote || '',
+      item.adjustmentRequired,
+      item.adjustmentReference || '',
+      item.adjusted,
+      item.status,
+      item.notes || '',
+      item.id,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+
+  return [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+}
+
+export function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

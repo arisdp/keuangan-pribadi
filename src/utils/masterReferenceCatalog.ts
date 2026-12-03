@@ -62,6 +62,9 @@ export interface MasterReferenceCatalog {
   savingsGoalCategories: LabeledOption[];
   loanProviderPresets: SerializableLoanProviderPreset[];
   taxConfig: MasterTaxConfig;
+  documentTypes?: string[];
+  documentDepartments?: string[];
+  auditSections?: string[];
 }
 
 export const DEFAULT_LOAN_PROVIDER_PRESETS_DATA: SerializableLoanProviderPreset[] = [
@@ -179,6 +182,43 @@ export const DEFAULT_TAX_CONFIG: MasterTaxConfig = {
   ],
 };
 
+export const DEFAULT_DOCUMENT_TYPES: string[] = [
+  'Bank Statement',
+  'Receipt',
+  'Payment Voucher',
+  'Expense Bill',
+  'Salary Sheet',
+  'Tax Document',
+  'TDS Document',
+  'Fixed Asset Invoice',
+  'Contract/Agreement',
+  'Purchase Invoice',
+  'Sales Invoice',
+  'Other',
+];
+
+export const DEFAULT_DOCUMENT_DEPARTMENTS: string[] = [
+  'Finance',
+  'Accounts',
+  'Payroll',
+  'Purchase',
+  'Sales',
+  'Admin',
+];
+
+export const DEFAULT_AUDIT_SECTIONS: string[] = [
+  'Financial Information',
+  'Permanent Company Documents',
+  'Revenue & Receivable Documents',
+  'Purchase & Payable Documents',
+  'Banking & Financing',
+  'Payroll',
+  'Fixed Assets',
+  'Tax & Statutory Documents',
+  'Other Supporting Documents',
+  'Audit Working Papers',
+];
+
 export const DEFAULT_MASTER_REFERENCE_CATALOG: MasterReferenceCatalog = {
   debtCategories: [
     'KPR / Properti',
@@ -227,6 +267,9 @@ export const DEFAULT_MASTER_REFERENCE_CATALOG: MasterReferenceCatalog = {
   ],
   loanProviderPresets: DEFAULT_LOAN_PROVIDER_PRESETS_DATA,
   taxConfig: DEFAULT_TAX_CONFIG,
+  documentTypes: [...DEFAULT_DOCUMENT_TYPES],
+  documentDepartments: [...DEFAULT_DOCUMENT_DEPARTMENTS],
+  auditSections: [...DEFAULT_AUDIT_SECTIONS],
 };
 
 export function mergeMasterReferenceCatalog(
@@ -250,6 +293,9 @@ export function mergeMasterReferenceCatalog(
         ptkpList: DEFAULT_TAX_CONFIG.ptkpList.map((p) => ({ ...p })),
         progressiveBrackets: DEFAULT_TAX_CONFIG.progressiveBrackets.map((b) => ({ ...b })),
       },
+      documentTypes: [...DEFAULT_DOCUMENT_TYPES],
+      documentDepartments: [...DEFAULT_DOCUMENT_DEPARTMENTS],
+      auditSections: [...DEFAULT_AUDIT_SECTIONS],
     };
   }
 
@@ -368,5 +414,17 @@ export function mergeMasterReferenceCatalog(
           ptkpList: DEFAULT_TAX_CONFIG.ptkpList.map((p) => ({ ...p })),
           progressiveBrackets: DEFAULT_TAX_CONFIG.progressiveBrackets.map((b) => ({ ...b })),
         },
+    documentTypes:
+      Array.isArray(saved.documentTypes) && saved.documentTypes.length > 0
+        ? saved.documentTypes.map((d) => String(d).trim()).filter(Boolean)
+        : [...DEFAULT_DOCUMENT_TYPES],
+    documentDepartments:
+      Array.isArray(saved.documentDepartments) && saved.documentDepartments.length > 0
+        ? saved.documentDepartments.map((d) => String(d).trim()).filter(Boolean)
+        : [...DEFAULT_DOCUMENT_DEPARTMENTS],
+    auditSections:
+      Array.isArray(saved.auditSections) && saved.auditSections.length > 0
+        ? saved.auditSections.map((s) => String(s).trim()).filter(Boolean)
+        : [...DEFAULT_AUDIT_SECTIONS],
   };
 }

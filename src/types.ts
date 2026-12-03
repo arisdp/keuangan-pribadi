@@ -418,6 +418,104 @@ export interface KprPreset {
   isDefault?: boolean;
 }
 
+export type ClosingGateStatus = 'Yes' | 'No' | 'Pending';
+export type EntriesCompletedStatus = 'Complete' | 'Incomplete' | 'Blocked';
+export type AuditWorkflowStatus = 'Not started' | 'In progress' | 'Blocked' | 'Done' | 'Cancelled';
+export type DocumentAvailabilityStatus =
+  | 'Original on file'
+  | 'Copy on file'
+  | 'Awaiting from party'
+  | 'Not available'
+  | 'Duplicate';
+
+export interface MonthlyClosingStatement {
+  id: string;
+  closingNumber: string; // e.g. CL-2026-11
+  periodKey: string; // YYYY-MM
+  periodStart: string; // YYYY-MM-01
+  periodEnd: string; // YYYY-MM-30/31
+  entriesCompleted: EntriesCompletedStatus;
+  cashReconciled: ClosingGateStatus;
+  bankReconciled: ClosingGateStatus;
+  partyLedgersReconciled: ClosingGateStatus;
+  inventoryReconciled: ClosingGateStatus;
+  tdsReconciled: ClosingGateStatus;
+  otherStatutoryLiabilitiesReconciled: ClosingGateStatus;
+  receivablesReviewed: ClosingGateStatus;
+  payablesReviewed: ClosingGateStatus;
+  depreciationRecorded: number;
+  accrualsPrepaymentsReviewed: ClosingGateStatus;
+  vatTaxAccountReviewed: ClosingGateStatus;
+  trialBalancePrepared: ClosingGateStatus;
+  financialStatementsPrepared: ClosingGateStatus;
+  revenue: number;
+  grossProfit: number;
+  netProfitLoss: number;
+  receivablesOutstanding: number;
+  payablesOutstanding: number;
+  workingCapital: number;
+  cashFlowPosition: number;
+  financialPosition: string;
+  openAdjustments: number;
+  closingDate?: string;
+  preparedBy: string;
+  reviewedBy: string;
+  status: AuditWorkflowStatus;
+  isPeriodLocked?: boolean;
+  reopenedReason?: string;
+  notes: string;
+  updatedAt?: string;
+}
+
+export interface SourceDocumentRecord {
+  id: string;
+  documentReference: string; // e.g. DOC-2026-0001
+  documentType: string;
+  documentNumber: string;
+  documentDate: string; // YYYY-MM-DD
+  partyName: string;
+  partyTaxId?: string; // NPWP / NIK / PAN-VAT
+  amount: number;
+  currency: string;
+  taxAmount?: number;
+  tdsAmount?: number;
+  sourceDepartment: string;
+  indexKey: string; // e.g. 2026/11/BANK_BCA
+  storageLocation: string;
+  retentionPeriod: string;
+  linkedVoucher?: string;
+  linkedTransactionId?: string;
+  documentAvailability: DocumentAvailabilityStatus;
+  verificationStatus: AuditWorkflowStatus;
+  verifiedBy?: string;
+  verifiedDate?: string;
+  notes?: string;
+  updatedAt?: string;
+}
+
+export interface AuditPreparationItem {
+  id: string;
+  auditItem: string;
+  section: string;
+  documentRequired: string;
+  referenceLocation: string;
+  periodCovered: string;
+  requestedDate: string; // YYYY-MM-DD
+  receivedDate?: string; // YYYY-MM-DD
+  daysPending?: number;
+  preparedBy: string;
+  reviewedBy: string;
+  queryRaised: 'Yes' | 'No';
+  queryDetail?: string;
+  auditorNote?: string;
+  adjustmentRequired: 'Yes' | 'No';
+  adjustmentReference?: string;
+  adjusted: 'Yes' | 'No' | 'Not Required';
+  status: AuditWorkflowStatus;
+  notes?: string;
+  updatedAt?: string;
+}
+
 export interface UserFinancialData {
   transactions: Transaction[];
   accounts: Account[];
@@ -430,4 +528,7 @@ export interface UserFinancialData {
   recurringTransactions?: RecurringTransaction[];
   savingsGoals?: SavingsGoal[];
   investmentGoals?: InvestmentGoal[];
+  monthlyClosings?: MonthlyClosingStatement[];
+  sourceDocuments?: SourceDocumentRecord[];
+  auditPreparationItems?: AuditPreparationItem[];
 }
