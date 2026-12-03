@@ -9,7 +9,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/server/security.test.ts src/utils/partyAndPettyCash.test.ts src/utils/accountingLedger.test.ts src/utils/monthlyClosingAudit.test.ts src/utils/dayBookAndTds.test.ts src/utils/securityFilters.test.ts src/utils/spendingAndCsv.test.ts src/utils/accelerationAndMatcher.test.ts src/utils/spendingBreakdown.test.ts src/utils/debtPayoffTrends.test.ts"
+    "test": "tsx --test src/server/security.test.ts src/utils/partyAndPettyCash.test.ts src/utils/accountingLedger.test.ts src/utils/monthlyClosingAudit.test.ts src/utils/dayBookAndTds.test.ts src/utils/securityFilters.test.ts src/utils/spendingAndCsv.test.ts src/utils/accelerationAndMatcher.test.ts src/utils/spendingBreakdown.test.ts src/utils/debtPayoffTrends.test.ts src/utils/debtAlternativeAndDti.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

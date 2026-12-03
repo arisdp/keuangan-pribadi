@@ -8,6 +8,8 @@ import { KprInterestRateWhatIfCard } from './KprInterestRateWhatIfCard';
 import { DebtAccelerationDashboard } from './DebtAccelerationDashboard';
 import { DebtPayoffCalendar } from './DebtPayoffCalendar';
 import { DebtPayoffTrendsChart } from './DebtPayoffTrendsChart';
+import { DebtToIncomeImpactGauge } from './DebtToIncomeImpactGauge';
+import { AlternativeStrategySimulator } from './AlternativeStrategySimulator';
 import {
   AccelerationDebtInput,
   simulateDebtAcceleration,
@@ -1352,6 +1354,15 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
+      {/* SECTION 0A-DTI: DEBT-TO-INCOME IMPACT GAUGE (LIVE DTI HEALTH INDICATOR & PAYOFF IMPACT) */}
+      <DebtToIncomeImpactGauge
+        allDebts={allDebts}
+        transactions={transactions}
+        effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
+        incomeSourceLabel={debtCapacitySummary.incomeSourceLabel}
+        nextTargetDebtId={accelerationSimulation.selectedResult.payoffOrder[0]?.id ?? null}
+      />
+
       {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR, INTEREST SAVINGS TIP & CUMULATIVE INTEREST SAVED) */}
       <DebtAccelerationDashboard
         activeDebts={activeAccelerationDebts}
@@ -1376,6 +1387,17 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               }
             : undefined
         }
+      />
+
+      {/* SECTION 0A-ALT: ALTERNATIVE STRATEGY SIMULATOR (TOGGLE EXTRA MONTHLY, LUMP-SUM WINDFALLS & ANNUAL STEP-UPS) */}
+      <AlternativeStrategySimulator
+        activeDebts={activeAccelerationDebts}
+        currentStrategy={strategy}
+        currentExtraMonthly={accelerationExtraPayment}
+        onApplyToCurrentPlan={(nextStrategy, nextExtra) => {
+          setStrategy(nextStrategy);
+          setAccelerationExtraPayment(nextExtra);
+        }}
       />
 
       {/* SECTION 0A-TRENDS: DEBT PAYOFF TRENDS (MONTH-OVER-MONTH INTEREST-BEARING DEBT DECREASE VS INITIAL STATE) */}
