@@ -1,4 +1,4 @@
-import { syncToPostgres, syncFromPostgres } from './apiClient';
+import { syncToPostgres, syncFromPostgres, logoutUserPostgres } from './apiClient';
 import { GlobalToastContainer } from './components/GlobalToastContainer';
 import { GlobalUserMenu } from './components/GlobalUserMenu';
 import { SyncConflictModal } from './components/SyncConflictModal';
@@ -56,6 +56,8 @@ import {
   AuditPreparationItem,
   DayBookEntry,
   TdsBookingRecord,
+  PartyLedgerReconciliationRecord,
+  PettyCashEntryRecord,
 } from './types';
 import { buildJournalLedger } from './utils/accountingLedger';
 import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
@@ -203,6 +205,8 @@ export default function App() {
   const [auditPreparationItems, setAuditPreparationItems] = useState<AuditPreparationItem[]>([]);
   const [dayBookEntries, setDayBookEntries] = useState<DayBookEntry[]>([]);
   const [tdsBookingPayments, setTdsBookingPayments] = useState<TdsBookingRecord[]>([]);
+  const [partyReconciliations, setPartyReconciliations] = useState<PartyLedgerReconciliationRecord[]>([]);
+  const [pettyCashEntries, setPettyCashEntries] = useState<PettyCashEntryRecord[]>([]);
   const journalLedger = useMemo(
     () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories),
     [transactions, accounts, coaList, debts, masterCategories]
@@ -527,6 +531,12 @@ export default function App() {
     if (Array.isArray(restoredData.tdsBookingPayments)) {
       setTdsBookingPayments(restoredData.tdsBookingPayments);
     }
+    if (Array.isArray(restoredData.partyReconciliations)) {
+      setPartyReconciliations(restoredData.partyReconciliations);
+    }
+    if (Array.isArray(restoredData.pettyCashEntries)) {
+      setPettyCashEntries(restoredData.pettyCashEntries);
+    }
   };
 
   // Onboarding Tutorial State
@@ -643,6 +653,8 @@ export default function App() {
     const nextAuditPreparationItems = Array.isArray(pkg.auditPreparationItems) ? pkg.auditPreparationItems : [];
     const nextDayBookEntries = Array.isArray(pkg.dayBookEntries) ? pkg.dayBookEntries : [];
     const nextTdsBookingPayments = Array.isArray(pkg.tdsBookingPayments) ? pkg.tdsBookingPayments : [];
+    const nextPartyReconciliations = Array.isArray(pkg.partyReconciliations) ? pkg.partyReconciliations : [];
+    const nextPettyCashEntries = Array.isArray(pkg.pettyCashEntries) ? pkg.pettyCashEntries : [];
 
     setTransactions(nextTransactions);
     setAccounts(nextAccounts);
@@ -672,6 +684,8 @@ export default function App() {
     setAuditPreparationItems(nextAuditPreparationItems);
     setDayBookEntries(nextDayBookEntries);
     setTdsBookingPayments(nextTdsBookingPayments);
+    setPartyReconciliations(nextPartyReconciliations);
+    setPettyCashEntries(nextPettyCashEntries);
 
     return {
       transactions: nextTransactions,
@@ -696,6 +710,8 @@ export default function App() {
       auditPreparationItems: nextAuditPreparationItems,
       dayBookEntries: nextDayBookEntries,
       tdsBookingPayments: nextTdsBookingPayments,
+      partyReconciliations: nextPartyReconciliations,
+      pettyCashEntries: nextPettyCashEntries,
       journalEntries: nextJournalLedger.entries,
       journalLines: nextJournalLedger.lines,
     };
@@ -707,6 +723,7 @@ export default function App() {
   }, [currentUser]);
 
   const lastPgSyncSignatureRef = useRef<string>('');
+  const syncRevisionRef = useRef<number | null>(null);
   const lastSheetsSyncSignatureRef = useRef<string>('');
   const transactionsRef = useRef<Transaction[]>(transactions);
   transactionsRef.current = transactions;
@@ -732,11 +749,27 @@ export default function App() {
         if (cancelled) return;
 
         if (!pgData || pgData._syncError) {
+          if (pgData?._unauthorized) {
+            syncRevisionRef.current = null;
+            lastPgSyncSignatureRef.current = '';
+            secureStorage.removeItem('fin_current_user');
+            setCurrentUser(null);
+            showToast({
+              type: 'warning',
+              title: 'Sesi Login Berakhir',
+              message: 'Sesi aman Anda telah berakhir atau belum terverifikasi. Silakan login kembali.',
+              duration: 5000,
+            });
+            return;
+          }
           setPgHydrationError(
             pgData?._syncErrorMessage || 'Gagal terhubung ke database PostgreSQL untuk memuat data keuangan Anda.'
           );
           return;
         }
+
+        syncRevisionRef.current =
+          typeof pgData.syncRevision === 'number' ? pgData.syncRevision : null;
 
         const pendingSeed = pendingInitialSeedRef.current;
         pendingInitialSeedRef.current = null;
@@ -813,7 +846,16 @@ export default function App() {
             username: currentUser.username,
           };
           lastPgSyncSignatureRef.current = `${activeUserId}:${JSON.stringify(payloadToSave)}`;
-          await syncToPostgres(payloadToSave, activeUserId);
+          const seedRes = await syncToPostgres(
+            {
+              ...payloadToSave,
+              ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+            },
+            activeUserId
+          );
+          if (typeof seedRes?.syncRevision === 'number') {
+            syncRevisionRef.current = seedRes.syncRevision;
+          }
           if (!cancelled) {
             setIsPgHydrated(true);
           }
@@ -877,6 +919,8 @@ export default function App() {
         auditPreparationItems,
         dayBookEntries,
         tdsBookingPayments,
+        partyReconciliations,
+        pettyCashEntries,
         journalEntries: journalLedger.entries,
         journalLines: journalLedger.lines,
         userFullName: currentUser.fullName,
@@ -886,9 +930,31 @@ export default function App() {
       if (signature === lastPgSyncSignatureRef.current) return;
       lastPgSyncSignatureRef.current = signature;
 
-      syncToPostgres(payload, activeUserId).then((res) => {
-        if (!res?.success) {
-          lastPgSyncSignatureRef.current = '';
+      const syncBody = {
+        ...payload,
+        ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+      };
+
+      syncToPostgres(syncBody, activeUserId).then((res) => {
+        if (res?.success) {
+          if (typeof res.syncRevision === 'number') {
+            syncRevisionRef.current = res.syncRevision;
+          }
+          return;
+        }
+        lastPgSyncSignatureRef.current = '';
+        if (res?.isUnauthorized) {
+          syncRevisionRef.current = null;
+          secureStorage.removeItem('fin_current_user');
+          setCurrentUser(null);
+          showToast({
+            type: 'warning',
+            title: 'Sesi Login Berakhir',
+            message: 'Sesi Anda telah kedaluwarsa. Silakan login kembali untuk melanjutkan.',
+            duration: 5000,
+          });
+        } else if (res?.isConflict) {
+          setPgReloadCounter((prev) => prev + 1);
         }
       }).catch(() => {
         lastPgSyncSignatureRef.current = '';
@@ -919,6 +985,8 @@ export default function App() {
     auditPreparationItems,
     dayBookEntries,
     tdsBookingPayments,
+    partyReconciliations,
+    pettyCashEntries,
     journalLedger,
     currentUser,
     loadingPg,
@@ -3066,6 +3134,8 @@ export default function App() {
       setAuditPreparationItems([]);
       setDayBookEntries([]);
       setTdsBookingPayments([]);
+      setPartyReconciliations([]);
+      setPettyCashEntries([]);
       setActiveTab('dashboard');
 
       // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
@@ -3104,12 +3174,23 @@ export default function App() {
           auditPreparationItems: [],
           dayBookEntries: [],
           tdsBookingPayments: [],
+          partyReconciliations: [],
+          pettyCashEntries: [],
           userFullName: currentUser.fullName,
           username: currentUser.username
         };
 
         lastPgSyncSignatureRef.current = `${activeUserId}:${JSON.stringify(cleanPayload)}`;
-        await syncToPostgres(cleanPayload, activeUserId);
+        const resetRes = await syncToPostgres(
+          {
+            ...cleanPayload,
+            ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+          },
+          activeUserId
+        );
+        if (typeof resetRes?.syncRevision === 'number') {
+          syncRevisionRef.current = resetRes.syncRevision;
+        }
 
         if (cloudSync) {
           uploadFinancesToSheets({
@@ -3146,6 +3227,7 @@ export default function App() {
   ) => {
     pendingInitialSeedRef.current = isNewRegistration ? dataChoice : null;
     lastPgSyncSignatureRef.current = '';
+    syncRevisionRef.current = null;
     startupIntegrityCheckedUserRef.current = null;
     setIsPgHydrated(false);
     setPgHydrationError(null);
@@ -3159,6 +3241,7 @@ export default function App() {
   };
 
   const executeLogout = () => {
+    logoutUserPostgres().catch(() => {});
     if (cloudSync) {
       try {
         logoutGoogleSheets();
@@ -3167,6 +3250,7 @@ export default function App() {
     startupIntegrityCheckedUserRef.current = null;
     pendingInitialSeedRef.current = null;
     lastPgSyncSignatureRef.current = '';
+    syncRevisionRef.current = null;
     setIsPgHydrated(false);
     setPgHydrationError(null);
     setCurrentUser(null);
@@ -3191,6 +3275,8 @@ export default function App() {
     setAuditPreparationItems([]);
     setDayBookEntries([]);
     setTdsBookingPayments([]);
+    setPartyReconciliations([]);
+    setPettyCashEntries([]);
     hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
     setCoaList([...DEFAULT_COA_LIST]);
     setMasterChangeLogs([]);
@@ -3879,11 +3965,15 @@ export default function App() {
                     auditPreparationItems={auditPreparationItems}
                     dayBookEntries={dayBookEntries}
                     tdsBookingPayments={tdsBookingPayments}
+                    partyReconciliations={partyReconciliations}
+                    pettyCashEntries={pettyCashEntries}
                     onUpdateMonthlyClosings={setMonthlyClosings}
                     onUpdateSourceDocuments={setSourceDocuments}
                     onUpdateAuditPreparationItems={setAuditPreparationItems}
                     onUpdateDayBookEntries={setDayBookEntries}
                     onUpdateTdsBookingPayments={setTdsBookingPayments}
+                    onUpdatePartyReconciliations={setPartyReconciliations}
+                    onUpdatePettyCashEntries={setPettyCashEntries}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
                     onResetMasterCategories={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
@@ -4065,6 +4155,8 @@ export default function App() {
             auditPreparationItems,
             dayBookEntries,
             tdsBookingPayments,
+            partyReconciliations,
+            pettyCashEntries,
           }}
           onRestoreData={handleRestoreData}
           onOpenResetModal={handleResetData}
@@ -4162,11 +4254,18 @@ export default function App() {
                 auditPreparationItems,
                 dayBookEntries,
                 tdsBookingPayments,
+                partyReconciliations,
+                pettyCashEntries,
                 journalEntries: journalLedger.entries,
                 journalLines: journalLedger.lines,
                 userFullName: currentUser.fullName,
-                username: currentUser.username
-              }, activeUserId);
+                username: currentUser.username,
+                ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+              }, activeUserId).then((res) => {
+                if (typeof res?.syncRevision === 'number') {
+                  syncRevisionRef.current = res.syncRevision;
+                }
+              });
             }
             showToast({
               type: 'info',
@@ -4191,6 +4290,8 @@ export default function App() {
               auditPreparationItems,
               dayBookEntries,
               tdsBookingPayments,
+              partyReconciliations,
+              pettyCashEntries,
               ...conflictState.cloudData,
             });
             showToast({
@@ -4216,6 +4317,8 @@ export default function App() {
               auditPreparationItems,
               dayBookEntries,
               tdsBookingPayments,
+              partyReconciliations,
+              pettyCashEntries,
               ...mergedPkg,
             });
             if (currentUser) {
@@ -4223,8 +4326,13 @@ export default function App() {
               syncToPostgres({
                 ...fullMerged,
                 userFullName: currentUser.fullName,
-                username: currentUser.username
-              }, activeUserId);
+                username: currentUser.username,
+                ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+              }, activeUserId).then((res) => {
+                if (typeof res?.syncRevision === 'number') {
+                  syncRevisionRef.current = res.syncRevision;
+                }
+              });
             }
             showToast({
               type: 'success',

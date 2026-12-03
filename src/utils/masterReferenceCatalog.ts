@@ -67,6 +67,8 @@ export interface MasterReferenceCatalog {
   auditSections?: string[];
   tdsPaymentNatures?: string[];
   dayBookModes?: string[];
+  partyTypes?: string[];
+  pettyCashSupportingDocs?: string[];
 }
 
 export const DEFAULT_LOAN_PROVIDER_PRESETS_DATA: SerializableLoanProviderPreset[] = [
@@ -243,6 +245,23 @@ export const DEFAULT_DAY_BOOK_MODES: string[] = [
   'Mixed',
 ];
 
+export const DEFAULT_PARTY_TYPES: string[] = [
+  'Customer/Debtor',
+  'Supplier/Creditor',
+  'Employee',
+  'Bank',
+  'Other',
+];
+
+export const DEFAULT_PETTY_CASH_SUPPORTING_DOCS: string[] = [
+  'Bill/Invoice',
+  'Receipt Note',
+  'Wage Sheet',
+  'Rent Record',
+  'Payment Voucher',
+  'Other',
+];
+
 export const DEFAULT_MASTER_REFERENCE_CATALOG: MasterReferenceCatalog = {
   debtCategories: [
     'KPR / Properti',
@@ -296,6 +315,8 @@ export const DEFAULT_MASTER_REFERENCE_CATALOG: MasterReferenceCatalog = {
   auditSections: [...DEFAULT_AUDIT_SECTIONS],
   tdsPaymentNatures: [...DEFAULT_TDS_PAYMENT_NATURES],
   dayBookModes: [...DEFAULT_DAY_BOOK_MODES],
+  partyTypes: [...DEFAULT_PARTY_TYPES],
+  pettyCashSupportingDocs: [...DEFAULT_PETTY_CASH_SUPPORTING_DOCS],
 };
 
 export function mergeMasterReferenceCatalog(
@@ -324,6 +345,8 @@ export function mergeMasterReferenceCatalog(
       auditSections: [...DEFAULT_AUDIT_SECTIONS],
       tdsPaymentNatures: [...DEFAULT_TDS_PAYMENT_NATURES],
       dayBookModes: [...DEFAULT_DAY_BOOK_MODES],
+      partyTypes: [...DEFAULT_PARTY_TYPES],
+      pettyCashSupportingDocs: [...DEFAULT_PETTY_CASH_SUPPORTING_DOCS],
     };
   }
 
@@ -462,5 +485,13 @@ export function mergeMasterReferenceCatalog(
       Array.isArray(saved.dayBookModes) && saved.dayBookModes.length > 0
         ? saved.dayBookModes.map((s) => String(s).trim()).filter(Boolean)
         : [...DEFAULT_DAY_BOOK_MODES],
+    partyTypes:
+      Array.isArray(saved.partyTypes) && saved.partyTypes.length > 0
+        ? saved.partyTypes.map((s) => String(s).trim()).filter(Boolean)
+        : [...DEFAULT_PARTY_TYPES],
+    pettyCashSupportingDocs:
+      Array.isArray(saved.pettyCashSupportingDocs) && saved.pettyCashSupportingDocs.length > 0
+        ? saved.pettyCashSupportingDocs.map((s) => String(s).trim()).filter(Boolean)
+        : [...DEFAULT_PETTY_CASH_SUPPORTING_DOCS],
   };
 }

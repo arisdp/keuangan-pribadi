@@ -210,6 +210,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [naturalLanguageInput, setNaturalLanguageInput] = useState<string>('');
   const [isParsingNaturalTx, setIsParsingNaturalTx] = useState<boolean>(false);
   const [naturalTxParseNotice, setNaturalTxParseNotice] = useState<string | null>(null);
+  const [naturalTxParseIsFallback, setNaturalTxParseIsFallback] = useState<boolean>(false);
 
   const handleParseNaturalLanguageTx = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -217,6 +218,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
     setIsParsingNaturalTx(true);
     setNaturalTxParseNotice(null);
+    setNaturalTxParseIsFallback(false);
 
     try {
       const budgetCategories = budgets.map(b => b.category);
@@ -226,6 +228,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
       const res = await fetch('/api/parse-natural-transaction', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           promptText: naturalLanguageInput,
@@ -235,16 +238,27 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       });
 
       if (!res.ok) {
+        if (res.status === 401) {
+          throw new Error('Sesi login telah berakhir. Silakan login kembali untuk menggunakan asisten AI.');
+        }
+        if (res.status === 429) {
+          throw new Error('Terlalu banyak permintaan AI dalam waktu singkat. Coba lagi beberapa menit lagi.');
+        }
         throw new Error(`Gagal memproses AI (${res.status})`);
       }
 
       const data = await res.json();
+      const parsedAmount = Number(data.amount);
+      const isFallback = Boolean(data.isFallback);
+      const needsManualAmount = Boolean(data.needsManualAmount) || !Number.isFinite(parsedAmount) || parsedAmount <= 0;
 
       if (data.type && ['expense', 'income', 'saving', 'investment'].includes(data.type)) {
         setType(data.type as TransactionType);
       }
-      if (data.amount) {
-        setAmount(data.amount.toString());
+      if (Number.isFinite(parsedAmount) && parsedAmount > 0) {
+        setAmount(parsedAmount.toString());
+      } else {
+        setAmount('');
       }
       if (data.description) {
         setDescription(data.description);
@@ -260,10 +274,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         setDate(data.date);
       }
 
-      setNaturalTxParseNotice(data.explanation || 'Form transaksi berhasil diisi secara otomatis oleh AI Gemini! Silakan periksa atau langsung simpan.');
+      setNaturalTxParseIsFallback(isFallback || needsManualAmount);
+      setNaturalTxParseNotice(
+        data.explanation ||
+          (needsManualAmount
+            ? 'Nominal belum terdeteksi dari teks. Harap masukkan nominal transaksi secara manual sebelum menyimpan.'
+            : 'Form transaksi berhasil diisi secara otomatis oleh AI Gemini! Silakan periksa atau langsung simpan.')
+      );
     } catch (err: any) {
       logger.error('Natural language parse failed');
-      // Fallback local regex parsing
+      // Fallback local regex parsing (tanpa mengarang nominal fiktif)
       const text = naturalLanguageInput.toLowerCase();
       let extractedAmt = 0;
 
@@ -281,6 +301,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
       if (extractedAmt > 0) {
         setAmount(extractedAmt.toString());
+      } else {
+        setAmount('');
       }
 
       if (text.includes('gaji') || text.includes('dapat') || text.includes('masuk') || text.includes('terima')) {
@@ -288,7 +310,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       }
 
       setDescription(naturalLanguageInput);
-      setNaturalTxParseNotice('Data terisi secara lokal. Silakan periksa rincian sebelum menyimpan.');
+      setNaturalTxParseIsFallback(true);
+      setNaturalTxParseNotice(
+        extractedAmt > 0
+          ? 'Mode parser lokal aktif (AI sedang tidak aktif/terbatas). Silakan periksa nominal, kategori, dan rekening sebelum menyimpan.'
+          : 'Mode parser lokal aktif dan nominal tidak ditemukan pada teks. Harap isi nominal secara manual sebelum menyimpan.'
+      );
     } finally {
       setIsParsingNaturalTx(false);
     }
@@ -1642,8 +1669,18 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             </form>
 
             {naturalTxParseNotice && (
-              <div className="p-2.5 bg-blue-950/60 border border-blue-500/40 rounded-lg text-[11px] text-blue-200 flex items-start gap-2 animate-fade-in">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div
+                className={`p-2.5 rounded-lg text-[11px] flex items-start gap-2 animate-fade-in border ${
+                  naturalTxParseIsFallback
+                    ? 'bg-amber-950/60 border-amber-500/50 text-amber-200'
+                    : 'bg-blue-950/60 border-blue-500/40 text-blue-200'
+                }`}
+              >
+                {naturalTxParseIsFallback ? (
+                  <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                )}
                 <p className="leading-snug">{naturalTxParseNotice}</p>
               </div>
             )}

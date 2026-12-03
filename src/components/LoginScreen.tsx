@@ -159,8 +159,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       setLoading(false);
       return;
     }
-    if (password.length < 4) {
-      setError('Password minimal terdiri dari 4 karakter.');
+    if (password.length < 6) {
+      setError('Password minimal terdiri dari 6 karakter.');
       setLoading(false);
       return;
     }

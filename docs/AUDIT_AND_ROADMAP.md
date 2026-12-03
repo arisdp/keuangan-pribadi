@@ -11,11 +11,11 @@ Fondasi akuntansi aplikasi (jurnal double-entry, neraca saldo COA, rekonsiliasi 
 
 | Area | Status | Catatan singkat |
 | :--- | :---: | :--- |
-| Integritas akuntansi (ledger) | 🟢 Baik | 24/24 unit test lulus; celah proses minor di §4 |
-| Keamanan & multi-tenant | 🔴 Kritis | Tanpa autentikasi sesi; bug `LIKE` lintas-tenant |
-| Biaya & penyalahgunaan AI | 🟠 Tinggi | 21 endpoint tanpa auth/rate-limit; data penuh dikirim ke Gemini |
-| Kualitas data AI | 🟠 Tinggi | Fallback berisi angka rekayasa, flag `isFallback` tidak dibaca UI |
-| Performa & maintainability web | 🟡 Sedang | Bundle 3,5 MB tanpa code-split; file 3,5–5,6 rb baris |
+| Integritas akuntansi (ledger & 7-pilar audit) | 🟢 Baik | 66/66 unit test lulus (9 suite); validasi jurnal server-side (A2) & Period Lock aktif |
+| Keamanan & multi-tenant | 🟢 Membaik (S1/S2/S3/S4/S6/S7 Selesai) | Cookie `nw_session` `HttpOnly` HMAC-SHA256, hapus `LIKE` lintas-tenant, `sync_revision` (`409`), rate limiter aktif; tersisa S5 (`npm audit fix`) & S8/S9/S10 lanjutan |
+| Biaya & penyalahgunaan AI | 🟡 Membaik (S4 Auth & Rate Limit Aktif) | 21 endpoint AI kini wajib sesi & berbatas 60 req/15 mnt; minimisasi payload & kuota paket masih di backlog |
+| Kualitas data AI | 🟡 Membaik (D1 Parsing Selesai) | `/api/parse-natural-transaction` tidak lagi mengisi Rp 50.000 fiktif dan menampilkan peringatan `isFallback` jujur; validasi Zod penuh di backlog (D2) |
+| Performa & maintainability web | 🟡 Sedang | Bundle ~4,1 MB tanpa code-split; file 3,5–5,6 rb baris |
 | Analitik produk | 🔴 Broken | Measurement Readiness Index ≈ **10/100** |
 | Monetisasi | 🔴 Belum ada | Tidak ada paywall/pembayaran/kuota |
 
@@ -148,6 +148,16 @@ Sesuai aturan skill (verdict *Broken* → remediasi dulu), audit ini menghasilka
 
 ## 9. Verifikasi yang Dijalankan
 
+- **Hardening Keamanan Server/Klien & Modul Pembukuan 7-Pilar (3 Desember 2026 — Lanjutan Prosedural)**:
+  - **Keamanan & Kepatuhan Prosedural (S1, S2, S3, S4, S6, S7, A2, D1)**:
+    - Migrasi ke autentikasi sesi server-side berbasis cookie **`nw_session`** (`HttpOnly; SameSite=Lax; Secure` di produksi) tertandatangani HMAC-SHA256 (`src/server/security.ts`), endpoint `/auth/me`, `/auth/logout`, `/auth/google-session` (verifikasi token Google server-side), `/auth/change-password`, ID `user-${crypto.randomUUID()}`, dan penghapusan auto-provisioning user di `/sync`.
+    - Penghapusan seluruh klausa wildcard `LIKE` / `NOT EXISTS` lintas-tenant di `POST /api/db/sync` serta `ensureStrictUserScopedId` (`${userId}_`) untuk menutup celah *prefix aliasing* `user-1` vs `user-10`.
+    - Pembatasan seeding akun demo `ariesD` hanya pada non-produksi / `SEED_DEMO_USER=true`, migrasi hashing ke `crypto.scrypt` asinkron non-blocking, *sliding-window rate limiter* pada `/auth/*` dan seluruh 21 endpoint AI `/api/*`, header HSTS & `process.env.PORT`, dan penyamaan minimal password 6 karakter di klien/server.
+    - Validasi keseimbangan jurnal double-entry di server (`validateBalancedJournalPayload` → HTTP `422`), kontrol konkurensi optimistik `sync_revision` (`expectedRevision` → HTTP `409 Conflict`), dan penghapusan nominal fiktif `Rp 50.000` pada fallback `/api/parse-natural-transaction`.
+  - **Ekspansi Modul Pembukuan Siap Audit 5-Pilar → 7-Pilar (23 Tabel PostgreSQL)**:
+    - Penambahan **Kas Kecil / Petty Cash Management (24 kolom standar imprest)** (`petty_cash_entries`) dengan jaminan `physicalCount = null` → `Not counted` (tidak pernah mengarang `0`), saldo berjalan kronologis, dan gerbang verifikasi ketat.
+    - Penambahan **Rekonsiliasi Buku Besar Pihak / Party Ledger Reconciliation (27 kolom standar)** (`party_ledger_reconciliations`) dengan *auto-populate* 1-klik dari Bank, Kartu Kredit & Kreditur, gerbang `Done` anti-sengketa (`Disputed`) / selisih tanpa penjelasan, integrasi ke **PDF Paket Tutup Buku (A4 vektor)** & **Paket Audit JSON**, serta katalog master `partyTypes` & `pettyCashSupportingDocs` di PostgreSQL.
+  - **Verifikasi Penuh**: `npm test` kini menjalankan seluruh **9 suite unit test** — **66 lulus, 0 gagal**, `npx tsc --noEmit` (**0 error**), dan `npm run build` (**exit 0**).
 - **Audit Perhitungan Menyeluruh & Modul Pembukuan Lanjutan (3 Desember 2026)**:
   - **18 kelas bug perhitungan** di seluruh aplikasi telah diaudit dan diperbaiki (kontra-aset `1590`/`1690` di Neraca jurnal, double-deduction pokok KPR pada Kekayaan Bersih, konversi ganda bunga KPR Flat, klasifikasi transaksi DP KPR / bayar kartu kredit / mutasi / jual investasi / tarik dana darurat, rasio CFP nol-pendapatan & likuiditas nol-kas, batas min-payment kartu kredit, pembulatan PKP PPh ke bawah Rp 1.000 & batas Rp 4,8M, bug mode `targetPrice` saat memilih `Semua Portofolio` & bunga majemuk bulanan geometris, bug freeze input nominal unit transaksi, status anggaran tabungan/investasi di Mode Fokus, forecast hari-1 & filter adjustment di Dashboard, kalkulasi limit tersedia & edit kartu kredit, serta total baris pivot & penyusutan berulang).
   - **Modul Tutup Buku Bulanan & Paket Siap Audit 5-Pilar** selesai dibangun dengan persistensi **21 tabel PostgreSQL**: (1) Tutup Buku Bulanan + Period Lock + **Ekspor PDF Paket Tutup Buku (A4 vektor)**, (2) **Day Book Kas/Bank/Digital (31 kolom)**, (3) **Bukti Potong Pajak / TDS & PPh (25 kolom)**, (4) Arsip Dokumen Sumber (`YYYY/MM/PARTY`), dan (5) Checklist Kesiapan Audit 10 Seksi.

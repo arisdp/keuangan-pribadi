@@ -1,0 +1,391 @@
+import crypto from 'crypto';
+import { promisify } from 'util';
+import type { Request } from 'express';
+
+const scryptAsync = promisify(crypto.scrypt);
+
+export const SESSION_COOKIE_NAME = 'nw_session';
+export const SCRYPT_PREFIX = 'scrypt$';
+const DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+
+// Ephemeral fallback secret for local development only if SESSION_SECRET env var is unset
+const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString('hex');
+let warnedMissingSecret = false;
+
+function getSessionSecret(): string {
+  const configured = (process.env.SESSION_SECRET || '').trim();
+  if (configured.length >= 16) {
+    return configured;
+  }
+  if (!warnedMissingSecret) {
+    warnedMissingSecret = true;
+    if (process.env.NODE_ENV === 'production') {
+      console.warn(
+        '[Security Warning] SESSION_SECRET is not configured in production; using ephemeral process secret.'
+      );
+    }
+  }
+  return EPHEMERAL_DEV_SECRET;
+}
+
+export interface SessionPayload {
+  userId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  iat: number;
+  exp: number;
+}
+
+export function constantTimeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Non-blocking async scrypt password hash (`scrypt$<saltHex>$<derivedHex>`).
+ */
+export async function hashPasswordAsync(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${SCRYPT_PREFIX}${salt}$${derived.toString('hex')}`;
+}
+
+/**
+ * Non-blocking async password verification with constant-time comparison and
+ * legacy plaintext auto-upgrade detection (`needsRehash: true`).
+ */
+export async function verifyPasswordAsync(
+  candidate: string,
+  storedHash?: string | null,
+  legacyPlaintext?: string | null
+): Promise<{ valid: boolean; needsRehash: boolean }> {
+  if (storedHash && storedHash.startsWith(SCRYPT_PREFIX)) {
+    const parts = storedHash.slice(SCRYPT_PREFIX.length).split('$');
+    if (parts.length === 2) {
+      const [salt, expectedHex] = parts;
+      const derived = (await scryptAsync(candidate, salt, 64)) as Buffer;
+      const expected = Buffer.from(expectedHex, 'hex');
+      if (derived.length === expected.length && crypto.timingSafeEqual(derived, expected)) {
+        return { valid: true, needsRehash: false };
+      }
+      return { valid: false, needsRehash: false };
+    }
+  }
+  if (storedHash && constantTimeEquals(storedHash, candidate)) {
+    return { valid: true, needsRehash: true };
+  }
+  if (legacyPlaintext && legacyPlaintext !== '***' && constantTimeEquals(legacyPlaintext, candidate)) {
+    return { valid: true, needsRehash: true };
+  }
+  return { valid: false, needsRehash: false };
+}
+
+/**
+ * Signs an authenticated session payload with HMAC-SHA256 (`base64url(payload).base64url(sig)`).
+ */
+export function signSessionToken(
+  user: { userId: string; username: string; fullName: string; email?: string },
+  ttlSeconds: number = DEFAULT_SESSION_TTL_SECONDS
+): string {
+  const now = Date.now();
+  const payload: SessionPayload = {
+    userId: user.userId,
+    username: user.username,
+    fullName: user.fullName,
+    email: user.email || '',
+    iat: now,
+    exp: now + Math.max(60, ttlSeconds) * 1000,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(encodedPayload)
+    .digest('base64url');
+  return `${encodedPayload}.${sig}`;
+}
+
+/**
+ * Verifies a signed session token (constant-time HMAC verification + expiry check).
+ */
+export function verifySessionToken(token?: string | null): SessionPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, providedSig] = parts;
+  if (!encodedPayload || !providedSig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(encodedPayload)
+    .digest('base64url');
+
+  if (!constantTimeEquals(providedSig, expectedSig)) {
+    return null;
+  }
+
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8')
+    ) as SessionPayload;
+    if (
+      !decoded ||
+      typeof decoded.userId !== 'string' ||
+      !isValidUserId(decoded.userId) ||
+      typeof decoded.exp !== 'number' ||
+      decoded.exp <= Date.now()
+    ) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+export function parseCookieHeader(cookieHeader?: string | null): Record<string, string> {
+  const cookies: Record<string, string> = {};
+  if (!cookieHeader || typeof cookieHeader !== 'string') return cookies;
+  cookieHeader.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx <= 0) return;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        cookies[key] = decodeURIComponent(val);
+      } catch {
+        cookies[key] = val;
+      }
+    }
+  });
+  return cookies;
+}
+
+export function buildSessionCookieHeader(
+  token: string,
+  opts?: { isProduction?: boolean; maxAgeSeconds?: number }
+): string {
+  const isProd = opts?.isProduction ?? process.env.NODE_ENV === 'production';
+  const maxAge = opts?.maxAgeSeconds ?? DEFAULT_SESSION_TTL_SECONDS;
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    'Path=/',
+    `Max-Age=${maxAge}`,
+  ];
+  if (isProd) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}
+
+export function buildClearSessionCookieHeader(isProduction?: boolean): string {
+  const isProd = isProduction ?? process.env.NODE_ENV === 'production';
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'HttpOnly',
+    'SameSite=Lax',
+    'Path=/',
+    'Max-Age=0',
+  ];
+  if (isProd) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}
+
+export function extractSessionFromRequest(req: Pick<Request, 'headers'>): SessionPayload | null {
+  const cookies = parseCookieHeader(req.headers?.cookie);
+  const rawToken = cookies[SESSION_COOKIE_NAME];
+  return verifySessionToken(rawToken);
+}
+
+/**
+ * Validates tenant userId format so SQL/prefix aliasing cannot occur.
+ */
+const SAFE_USER_ID_REGEX = /^[A-Za-z0-9._:@-]{3,128}$/;
+
+export function isValidUserId(userId: unknown): userId is string {
+  if (typeof userId !== 'string') return false;
+  const clean = userId.trim();
+  return clean.length >= 3 && clean.length <= 128 && SAFE_USER_ID_REGEX.test(clean);
+}
+
+/**
+ * Strict tenant-scoped ID generator (fixes S2 prefix aliasing bug where
+ * `user-1` previously matched `user-10` under `startsWith(userId)`).
+ */
+export function ensureStrictUserScopedId(
+  id: string | undefined | null,
+  userId: string,
+  prefix = 'item',
+  idx = 0
+): string {
+  const exactPrefix = `${userId}_`;
+  if (!id || typeof id !== 'string' || !id.trim()) {
+    return `${exactPrefix}${prefix}_${idx}_${crypto.randomBytes(4).toString('hex')}`;
+  }
+  const cleanId = id.trim();
+  return cleanId.startsWith(exactPrefix) ? cleanId : `${exactPrefix}${cleanId}`;
+}
+
+/**
+ * Sliding-window in-memory rate limiter (zero external dependencies).
+ */
+export interface RateLimitDecision {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
+export function createSlidingWindowRateLimiter(params: {
+  windowMs: number;
+  maxRequests: number;
+}) {
+  const { windowMs, maxRequests } = params;
+  const buckets = new Map<string, number[]>();
+
+  return {
+    check(key: string, nowMs: number = Date.now()): RateLimitDecision {
+      const cutoff = nowMs - windowMs;
+      const existing = (buckets.get(key) || []).filter((ts) => ts > cutoff);
+
+      if (existing.length >= maxRequests) {
+        const oldest = existing[0] ?? nowMs;
+        const retryAfterMs = Math.max(1000, oldest + windowMs - nowMs);
+        buckets.set(key, existing);
+        return {
+          allowed: false,
+          remaining: 0,
+          retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
+        };
+      }
+
+      existing.push(nowMs);
+      buckets.set(key, existing);
+
+      // Periodic lightweight pruning when map grows large
+      if (buckets.size > 2000) {
+        for (const [k, list] of buckets.entries()) {
+          const fresh = list.filter((ts) => ts > cutoff);
+          if (fresh.length === 0) buckets.delete(k);
+          else buckets.set(k, fresh);
+        }
+      }
+
+      return {
+        allowed: true,
+        remaining: Math.max(0, maxRequests - existing.length),
+        retryAfterSeconds: 0,
+      };
+    },
+    reset() {
+      buckets.clear();
+    },
+  };
+}
+
+export function getClientIp(req: Pick<Request, 'headers' | 'socket'>): string {
+  const fwd = req.headers?.['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+/**
+ * Server-side Double-Entry Journal Validation (Audit Finding A2):
+ * Rejects imbalanced entries, negative amounts, or orphaned journal lines
+ * before PostgreSQL writes occur.
+ */
+export interface JournalValidationResult {
+  valid: boolean;
+  errors: string[];
+  checkedEntries: number;
+  checkedLines: number;
+}
+
+export function validateBalancedJournalPayload(
+  entries: any[],
+  lines: any[]
+): JournalValidationResult {
+  const errors: string[] = [];
+  const safeEntries = Array.isArray(entries) ? entries : [];
+  const safeLines = Array.isArray(lines) ? lines : [];
+
+  if (safeEntries.length === 0 && safeLines.length === 0) {
+    return { valid: true, errors: [], checkedEntries: 0, checkedLines: 0 };
+  }
+
+  const entryIds = new Set<string>();
+  safeEntries.forEach((e, idx) => {
+    const id = String(e?.id || '').trim();
+    if (!id) {
+      errors.push(`Entri jurnal #${idx + 1} tidak memiliki ID valid.`);
+      return;
+    }
+    entryIds.add(id);
+  });
+
+  const totalsByEntry = new Map<string, { debit: number; credit: number; count: number }>();
+
+  for (let i = 0; i < safeLines.length; i++) {
+    const line = safeLines[i];
+    const entryId = String(line?.journalEntryId || '').trim();
+    const coaCode = String(line?.coaCode || '').trim();
+    const debit = Number(line?.debit ?? 0);
+    const credit = Number(line?.credit ?? 0);
+
+    if (!entryId || !entryIds.has(entryId)) {
+      errors.push(`Baris jurnal #${i + 1} merujuk ke journalEntryId tidak valid (${entryId || 'kosong'}).`);
+      if (errors.length >= 10) break;
+      continue;
+    }
+    if (!coaCode) {
+      errors.push(`Baris jurnal #${i + 1} pada entri ${entryId} tidak memiliki kode COA.`);
+      if (errors.length >= 10) break;
+      continue;
+    }
+    if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0) {
+      errors.push(`Baris jurnal #${i + 1} pada entri ${entryId} memiliki nilai debit/kredit negatif atau tidak valid.`);
+      if (errors.length >= 10) break;
+      continue;
+    }
+    if (debit > 0 && credit > 0) {
+      errors.push(`Baris jurnal #${i + 1} pada entri ${entryId} mengisi debit dan kredit bersamaan.`);
+      if (errors.length >= 10) break;
+      continue;
+    }
+
+    const agg = totalsByEntry.get(entryId) || { debit: 0, credit: 0, count: 0 };
+    agg.debit += debit;
+    agg.credit += credit;
+    agg.count += 1;
+    totalsByEntry.set(entryId, agg);
+  }
+
+  if (errors.length < 10) {
+    for (const entryId of entryIds) {
+      const agg = totalsByEntry.get(entryId);
+      if (!agg || agg.count < 2) {
+        errors.push(`Entri jurnal ${entryId} memiliki kurang dari 2 baris debit/kredit.`);
+      } else if (Math.abs(agg.debit - agg.credit) >= 0.005) {
+        errors.push(
+          `Entri jurnal ${entryId} tidak seimbang (Debet=${agg.debit.toFixed(2)}, Kredit=${agg.credit.toFixed(2)}).`
+        );
+      }
+      if (errors.length >= 10) break;
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    checkedEntries: entryIds.size,
+    checkedLines: safeLines.length,
+  };
+}

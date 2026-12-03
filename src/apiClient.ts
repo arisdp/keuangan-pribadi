@@ -190,7 +190,10 @@ async function apiFetchJson<T = any>(
 ): Promise<InterceptedFetchResult<T>> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await fetch(url, {
+      credentials: 'same-origin',
+      ...init,
+    });
   } catch (networkError) {
     return {
       ok: false,
@@ -375,13 +378,8 @@ export const clearClientInteractionLogs = () => {
   } catch {}
 };
 
-export const fetchServerDbLogs = async (limit = 5, userId?: string) => {
-  if (!userId || !userId.trim()) {
-    return [];
-  }
-  const result = await apiFetchJson<{ logs?: any[] }>(`/api/db/logs?limit=${limit}`, {
-    headers: { 'X-User-Id': userId.trim() },
-  });
+export const fetchServerDbLogs = async (limit = 5, _userId?: string) => {
+  const result = await apiFetchJson<{ logs?: any[] }>(`/api/db/logs?limit=${limit}`);
   if (!result.ok || !result.data) {
     return [];
   }
@@ -687,7 +685,120 @@ export const requestForgotPasswordPostgres = async (identifier: string) => {
   return result.data;
 };
 
-export const syncToPostgres = async (data: any, userId: string) => {
+export const fetchCurrentSessionUser = async (): Promise<{
+  authenticated: boolean;
+  user?: { id: string; username: string; email?: string; fullName: string };
+}> => {
+  const result = await apiFetchJson<any>('/api/db/auth/me', {
+    method: 'GET',
+    cache: 'no-store',
+  });
+  if (!result.ok || !result.data?.authenticated || !result.data?.user) {
+    return { authenticated: false };
+  }
+  return {
+    authenticated: true,
+    user: result.data.user,
+  };
+};
+
+export const logoutUserPostgres = async (): Promise<{ success: boolean }> => {
+  const result = await apiFetchJson<any>('/api/db/auth/logout', {
+    method: 'POST',
+    headers: buildSecureDbHeaders(),
+  });
+  logClientInteraction({
+    action: 'POST /api/db/auth/logout',
+    status: result.ok ? 'SUCCESS' : 'WARNING',
+    statusCode: result.status || undefined,
+    message: result.ok ? 'Sesi server berhasil ditutup' : 'Gagal menutup sesi server',
+  });
+  return { success: result.ok };
+};
+
+export const exchangeGoogleSessionPostgres = async (accessToken: string) => {
+  const result = await apiFetchJson<any>(
+    '/api/db/auth/google-session',
+    {
+      method: 'POST',
+      headers: buildSecureDbHeaders({
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ accessToken }),
+    },
+    'Gagal memverifikasi sesi Google pada server.'
+  );
+
+  if (!result.ok || !result.data?.user) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
+    logClientInteraction({
+      action: 'POST /api/db/auth/google-session',
+      status: 'FAILURE',
+      statusCode: result.status || undefined,
+      message: intercepted.userMessage,
+      errorCode: intercepted.errorCode,
+    });
+    throw new Error(intercepted.userMessage);
+  }
+
+  logClientInteraction({
+    action: 'POST /api/db/auth/google-session',
+    status: 'SUCCESS',
+    statusCode: result.status,
+    message: 'Sesi Google berhasil diverifikasi di server',
+  });
+
+  return result.data;
+};
+
+export const changePasswordPostgres = async (currentPassword: string, newPassword: string) => {
+  const result = await apiFetchJson<any>(
+    '/api/db/auth/change-password',
+    {
+      method: 'POST',
+      headers: buildSecureDbHeaders({
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    },
+    'Gagal mengubah password akun.'
+  );
+
+  if (!result.ok) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
+    logClientInteraction({
+      action: 'POST /api/db/auth/change-password',
+      status: 'FAILURE',
+      statusCode: result.status || undefined,
+      message: intercepted.userMessage,
+      errorCode: intercepted.errorCode,
+    });
+    throw new Error(intercepted.userMessage);
+  }
+
+  logClientInteraction({
+    action: 'POST /api/db/auth/change-password',
+    status: 'SUCCESS',
+    statusCode: result.status,
+    message: 'Password berhasil diperbarui',
+  });
+
+  return result.data;
+};
+
+export interface SyncToPostgresResult {
+  success: boolean;
+  fallback: boolean;
+  syncRevision?: number;
+  error?: string;
+  isSchemaError?: boolean;
+  isConflict?: boolean;
+  currentRevision?: number;
+  isUnauthorized?: boolean;
+  isValidationError?: boolean;
+}
+
+export const syncToPostgres = async (data: any, userId: string): Promise<SyncToPostgresResult> => {
   if (!userId || typeof userId !== 'string' || !userId.trim()) {
     return { success: false, fallback: false, error: 'Sesi pengguna tidak valid.' };
   }
@@ -724,7 +835,6 @@ export const syncToPostgres = async (data: any, userId: string) => {
       method: 'POST',
       headers: buildSecureDbHeaders({
         'Content-Type': 'application/json',
-        'X-User-Id': cleanUserId
       }),
       body: JSON.stringify(sanitizedData)
     });
@@ -732,6 +842,70 @@ export const syncToPostgres = async (data: any, userId: string) => {
     if (!result.ok) {
       const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
       lastErrorMsg = intercepted.userMessage;
+
+      if (result.status === 401) {
+        logClientInteraction({
+          action: 'POST /api/db/sync',
+          status: 'FAILURE',
+          statusCode: 401,
+          message: 'Sesi login telah berakhir atau tidak valid.',
+          errorCode: 'UNAUTHORIZED',
+        });
+        return {
+          success: false,
+          fallback: false,
+          isUnauthorized: true,
+          error: 'Sesi login telah berakhir. Silakan login kembali.',
+        };
+      }
+
+      if (result.status === 409) {
+        const currentRevision = typeof result.data?.currentRevision === 'number'
+          ? result.data.currentRevision
+          : undefined;
+        logClientInteraction({
+          action: 'POST /api/db/sync',
+          status: 'WARNING',
+          statusCode: 409,
+          message: 'Konflik versi sinkronisasi terdeteksi — memuat ulang data terbaru.',
+          errorCode: 'SYNC_REVISION_CONFLICT',
+        });
+        showToast({
+          type: 'warning',
+          title: 'Data Diperbarui di Sesi Lain',
+          message: 'Versi terbaru ditemukan di server. Memuat ulang data agar tidak saling menimpa...',
+          duration: 5000,
+        });
+        return {
+          success: false,
+          fallback: false,
+          isConflict: true,
+          currentRevision,
+          error: intercepted.userMessage,
+        };
+      }
+
+      if (result.status === 422) {
+        logClientInteraction({
+          action: 'POST /api/db/sync',
+          status: 'FAILURE',
+          statusCode: 422,
+          message: intercepted.userMessage,
+          errorCode: 'JOURNAL_VALIDATION_FAILED',
+        });
+        showToast({
+          type: 'error',
+          title: 'Validasi Jurnal Ditolak Server',
+          message: intercepted.userMessage,
+          duration: 6000,
+        });
+        return {
+          success: false,
+          fallback: false,
+          isValidationError: true,
+          error: intercepted.userMessage,
+        };
+      }
 
       if (intercepted.isSchemaError) {
         logClientInteraction({
@@ -802,17 +976,19 @@ export const syncToPostgres = async (data: any, userId: string) => {
       });
     }
 
-    return { success: true, fallback: false };
+    return {
+      success: true,
+      fallback: false,
+      syncRevision: typeof result.data?.syncRevision === 'number' ? result.data.syncRevision : undefined,
+    };
   }
 
   return { success: false, fallback: false, error: lastErrorMsg };
 };
 
-export const syncFromPostgres = async (userId: string) => {
+export const syncFromPostgres = async (_userId?: string) => {
   const result = await apiFetchJson<any>('/api/db/sync', {
-    headers: buildSecureDbHeaders({
-      'X-User-Id': userId
-    })
+    headers: buildSecureDbHeaders()
   });
 
   if (!result.ok || !result.data) {
@@ -828,6 +1004,7 @@ export const syncFromPostgres = async (userId: string) => {
 
     return {
       _syncError: true,
+      _unauthorized: result.status === 401,
       _syncErrorMessage: intercepted.userMessage
     };
   }

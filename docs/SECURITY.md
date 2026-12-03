@@ -8,13 +8,17 @@ Dokumen ini mendokumentasikan kontrol keamanan yang sudah aktif, kebijakan penge
 
 | Area | Implementasi Saat Ini | Lokasi Kode |
 | :--- | :--- | :--- |
-| **Password Hashing** | `crypto.scryptSync` dengan salt acak 16-byte (`scrypt$<salt>$<hash>`) + `crypto.timingSafeEqual`; migrasi otomatis hash untuk akun legacy saat login sukses. | `src/server/api.ts:17-56` |
-| **HTTP Security Headers** | `app.disable("x-powered-by")`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, batas payload `express.json({ limit: "5mb" })`. | `server.ts:16-25` |
+| **Autentikasi Sesi Cookie `HttpOnly` (S1)** | Login, registrasi (`user-${crypto.randomUUID()}`), dan Google OAuth (`/auth/google-session`) menerbitkan cookie `nw_session` tertandatangani **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Secure` di produksi). Seluruh `/api/db/*` privat & 21 endpoint AI menurunkan `userId` eksklusif dari sesi terverifikasi; auto-provisioning user di `/sync` telah dihapus. | `src/server/security.ts`, `src/server/api.ts`, `server.ts`, `src/apiClient.ts`, `src/googleSheets.ts` |
+| **Isolasi Multi-Tenant Ketat (S2)** | Seluruh klausa wildcard `LIKE` / `NOT EXISTS` lintas-tenant di `POST /api/db/sync` telah dihapus dan diganti filter `WHERE user_id = ${userId}` (serta subquery kepemilikan `debt_id`/`asset_id`). `ensureStrictUserScopedId` mewajibkan prefix persis `${userId}_` sehingga `user-1` tidak dapat bertabrakan dengan `user-10`. | `src/server/security.ts`, `src/server/api.ts` |
+| **Password Hashing Asinkron & Rate-Limit (S4/S7)** | `crypto.scrypt` non-blocking (`hashPasswordAsync` / `verifyPasswordAsync`, salt 16-byte + `timingSafeEqual`), validasi min. 6 karakter konsisten di klien & server, endpoint `POST /api/db/auth/change-password`, serta *sliding-window rate limiter* pada `/auth/*` (12 req/15 mnt) dan 21 endpoint AI (60 req/15 mnt). | `src/server/security.ts`, `src/server/api.ts`, `server.ts`, `src/components/LoginScreen.tsx` |
+| **Guard Akun Demo Produksi (S3)** | Seeding akun demo `ariesD` dibatasi hanya saat `NODE_ENV !== 'production'` atau `SEED_DEMO_USER=true` (mendukung `DEMO_USER_PASSWORD`). | `src/server/api.ts` |
+| **Validasi Jurnal & Konkurensi Optimistik (A2/S6)** | `POST /api/db/sync` memvalidasi keseimbangan double-entry (`validateBalancedJournalPayload`, HTTP `422`) dan `expectedRevision` terhadap `user_master_configs.sync_revision` (HTTP `409 Conflict`) sebelum menulis ke DB. | `src/server/security.ts`, `src/server/api.ts`, `src/App.tsx` |
+| **HTTP Security Headers** | `app.disable("x-powered-by")`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (produksi), `process.env.PORT`, dan batas payload `express.json({ limit: "5mb" })`. | `server.ts` |
 | **Redaksi Log & Error** | Masking terpusat untuk `FIREBASE_*`, `DATABASE_URL`, token Bearer, JWT, API key, dan error koneksi/sintaks SQL PostgreSQL agar tidak bocor ke respons API maupun konsol produksi. | `src/utils/dbLogger.ts`, `src/utils/logger.ts`, `src/utils/securityFilters.test.ts` |
-| **Isolasi Secret Klien** | `firebase-applet-config.json` telah dikeluarkan dari tracking Git (`.gitignore:9`). Konfigurasi Firebase Web SDK dimuat dinamis melalui `GET /api/firebase-config` dari environment server. | `.gitignore`, `src/googleSheets.ts`, `server.ts:41-58` |
-| **Proteksi Endpoint Destruktif** | `POST /api/db/rebuild-schema` dinonaktifkan secara default (`403 Forbidden`) kecuali `ALLOW_DESTRUCTIVE_DB_REBUILD=true`. `GET /api/db/schema` memakai whitelist 16 tabel (`ALLOWED_SCHEMA_TABLES`). `GET /api/db/inspect-users` dibatasi hanya mengembalikan baris milik `X-User-Id` terkait dengan kolom password teredaksi. | `src/server/api.ts:583-736` |
+| **Isolasi Secret Klien** | `firebase-applet-config.json` telah dikeluarkan dari tracking Git (`.gitignore:9`). Konfigurasi Firebase Web SDK dimuat dinamis melalui `GET /api/firebase-config` dari environment server. | `.gitignore`, `src/googleSheets.ts`, `server.ts` |
+| **Proteksi Endpoint Destruktif** | `POST /api/db/rebuild-schema` dinonaktifkan secara default (`403 Forbidden`) kecuali `ALLOW_DESTRUCTIVE_DB_REBUILD=true`. `GET /api/db/schema` memakai whitelist **23 tabel** (`ALLOWED_SCHEMA_TABLES`). `GET /api/db/inspect-users` dibatasi hanya mengembalikan baris milik `session.userId` dengan kolom password teredaksi. | `src/server/api.ts` |
 | **Cadangan Terenkripsi** | Ekspor/impor backup JSON memakai enkripsi klien **PBKDF2 (100.000 iterasi, SHA-256) + AES-GCM-256** dengan passphrase pengguna. | `src/utils/cryptoBackup.ts` |
-| **Koneksi Database SSL** | Pool `pg` ke Neon PostgreSQL mengaktifkan SSL (`DATABASE_SSL_MODE=require`, mendukung `verify-ca`/`verify-full` & `DATABASE_SSL_CA`), dan metadata publik menyembunyikan hostname/kredensial (`publicDbConnectionMetadata`). | `src/db/index.ts:23-155` |
+| **Koneksi Database SSL** | Pool `pg` ke Neon PostgreSQL mengaktifkan SSL (`DATABASE_SSL_MODE=require`, mendukung `verify-ca`/`verify-full` & `DATABASE_SSL_CA`), dan metadata publik menyembunyikan hostname/kredensial (`publicDbConnectionMetadata`). | `src/db/index.ts` |
 
 ---
 
@@ -28,25 +32,19 @@ Dokumen ini mendokumentasikan kontrol keamanan yang sudah aktif, kebijakan penge
 
 ---
 
-## 3. Batasan Saat Ini & Backlog Hardening Wajib Sebelum Go-Live
+## 3. Status Remediasi & Sisa Backlog Sebelum Peluncuran Publik
 
-Merujuk pada [AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md), item berikut **wajib ditangani** sebelum membuka pendaftaran publik:
+### Sudah Diselesaikan (3 Desember 2026)
+- ✅ **[S1]** Cookie sesi `nw_session` tertandatangani HMAC-SHA256 (`HttpOnly; SameSite=Lax; Secure` di produksi), `/auth/me`, `/auth/logout`, `/auth/google-session`, `/auth/change-password`, ID `user-${crypto.randomUUID()}`, penghapusan auto-provisioning user di `/sync`.
+- ✅ **[S2]** Penghapusan seluruh klausa `LIKE` / `NOT EXISTS` lintas-tenant di `POST /api/db/sync` dan penerapan `ensureStrictUserScopedId` (prefix persis `${userId}_`).
+- ✅ **[S3]** Pembatasan seeding akun demo `ariesD` hanya pada lingkungan non-produksi atau `SEED_DEMO_USER=true`.
+- ✅ **[S4]** Middleware autentikasi sesi + *sliding-window rate limiter* pada seluruh 21 endpoint AI `/api/*`.
+- ✅ **[S6]** Kontrol konkurensi optimistik `sync_revision` (`expectedRevision` → HTTP `409 Conflict` + muat ulang otomatis di klien).
+- ✅ **[S7]** Migrasi hashing kata sandi ke `crypto.scrypt` asinkron non-blocking + *rate limiter* endpoint `/auth/*`.
+- ✅ **[A2]** Validasi double-entry jurnal server-side (`validateBalancedJournalPayload` → HTTP `422` untuk jurnal tidak seimbang/yatim/negatif).
+- ✅ **[D1]** Fallback `/api/parse-natural-transaction` tidak lagi mengarang `Rp 50.000`, mengembalikan `amount: 0`, `needsManualAmount: true`, `isFallback: true`, dan menampilkan peringatan kuning transparan di UI.
 
-1. **[Kritis — S1] Autentikasi Sesi/Token Server-Side**:
-   - Saat ini otorisasi `/api/db/*` hanya memeriksa header `X-User-Id` dari klien tanpa verifikasi token.
-   - **Target**: Terbitkan sesi atau JWT dalam cookie `HttpOnly; Secure; SameSite=Lax` saat login; turunkan `userId` eksklusif dari sesi terverifikasi; gunakan `crypto.randomUUID()` untuk ID user; hapus auto-provisioning user pada `ensureUserExists`.
-2. **[Kritis — S2] Hapus Klausa Wildcard `LIKE` pada `POST /api/db/sync`**:
-   - Klausa `LIKE ${userId + '_%'}` rentan terhadap wildcard `_` di SQL dan prefix-aliasing.
-   - **Target**: Hapus seluruh klausa `LIKE` / `NOT EXISTS` lintas-tabel; tambahkan kolom `user_id` di tabel anak (`debt_payments`, `investment_price_history`) dan hapus eksklusif dengan `WHERE user_id = $1`. Tambahkan uji integrasi isolasi dua-tenant.
-3. **[Tinggi — S3] Batasi Seeding Akun Demo**:
-   - Akun `ariesD` / `123456` saat ini di-seed setiap startup (`src/server/api.ts:349-355`).
-   - **Target**: Jalankan seeding hanya saat `NODE_ENV !== 'production'` atau `SEED_DEMO_USER=true`.
-4. **[Tinggi — S4] Autentikasi, Rate-Limit & Minimisasi Data pada 21 Endpoint AI**:
-   - Seluruh endpoint `/api/*` AI di `server.ts` belum memerlukan sesi/token, belum memiliki `express-rate-limit`/kuota harian, dan mengirimkan array transaksi penuh ke Gemini.
-   - **Target**: Pasang middleware auth + rate-limit + kuota per paket, kirimkan agregat ringkas (tanpa deskripsi mentah/PII), dan tampilkan persetujuan privasi AI.
-5. **[Tinggi — S5] Patch Dependensi (`npm audit fix`)**:
-   - Per 2 Desember 2026, `npm audit --omit=dev` melaporkan 10 kerentanan (1 critical `proxy-addr`, 7 high, 2 moderate). Jalankan `npm audit fix`, pindahkan `vite` ke `devDependencies`, dan aktifkan Dependabot/CI audit.
-6. **[Sedang — S7/S8/S9/S10] Hardening Tambahan & Kepatuhan UU PDP**:
-   - Ubah `crypto.scryptSync` → `crypto.scrypt` asinkron + lockout login.
-   - Hapus ketergantungan pada `secureStorage` (obfuscation XOR) untuk menyimpan identitas sesi setelah migrasi ke cookie `HttpOnly`.
-   - Tambahkan `Content-Security-Policy` (CSP), `Strict-Transport-Security` (HSTS), `process.env.PORT`, alur reset password berbasis email + token sekali-pakai, fitur **ganti kata sandi**, **hapus akun (`DELETE /api/db/me`)**, serta halaman Kebijakan Privasi.
+### Sisa Backlog Pra-Go-Live Publik
+1. **[Tinggi — S5] Patch Dependensi (`npm audit fix`)**: Perbarui dependensi rentan, pindahkan `vite` ke `devDependencies`, dan aktifkan CI audit.
+2. **[Sedang — S8/S9/S10]** Minimisasi payload transaksi ke Gemini + persetujuan privasi AI (UU PDP), pengiriman email reset password nyata dengan token sekali-pakai, endpoint **hapus akun (`DELETE /api/db/me`)**, kebijakan `Content-Security-Policy` (CSP), serta halaman Kebijakan Privasi.
+3. **[Operasional]** Set `SESSION_SECRET` acak ≥ 32 karakter di environment produksi, dan rotasi key Firebase lama bila repositori pernah publik.

@@ -6,12 +6,17 @@ import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 import { apiRouter, ensureTablesExist } from "./src/server/api";
 import { formatSafeServerError } from "./src/utils/dbLogger";
+import {
+  createSlidingWindowRateLimiter,
+  extractSessionFromRequest,
+  getClientIp,
+} from "./src/server/security";
 
 dotenv.config();
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.disable("x-powered-by");
   app.use((req, res, next) => {
@@ -19,6 +24,9 @@ async function startServer() {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (process.env.NODE_ENV === "production") {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     next();
   });
 
@@ -26,6 +34,39 @@ async function startServer() {
 
   // Mount API router
   app.use("/api/db", apiRouter);
+
+  // S4 Hardening: Protect all AI /api/* endpoints (except public health & firebase config) with session auth & rate limit
+  const aiRateLimiter = createSlidingWindowRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 60,
+  });
+  app.use("/api", (req, res, next) => {
+    if (
+      req.path === "/health" ||
+      req.path === "/firebase-config" ||
+      req.path.startsWith("/db/") ||
+      req.path === "/db"
+    ) {
+      return next();
+    }
+    const session = extractSessionFromRequest(req);
+    if (!session) {
+      return res.status(401).json({
+        error: "Sesi login diperlukan untuk menggunakan layanan analisis AI.",
+        code: "AUTH_SESSION_REQUIRED",
+      });
+    }
+    const decision = aiRateLimiter.check(`ai:${session.userId}:${getClientIp(req)}`);
+    if (!decision.allowed) {
+      res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+      return res.status(429).json({
+        error: "Batas permintaan AI sementara tercapai. Silakan coba lagi beberapa menit lagi.",
+        retryAfterSeconds: decision.retryAfterSeconds,
+      });
+    }
+    (req as any).userId = session.userId;
+    return next();
+  });
 
   // Auto-synchronize PostgreSQL schema and missing columns on server startup
   ensureTablesExist().catch(err => {
@@ -286,14 +327,19 @@ async function startServer() {
       type = "investment";
     }
 
+    // D1 Hardening: Never fabricate a Rp 50.000 amount when regex cannot detect nominal
     return {
       type,
-      amount: amount || 50000,
+      amount: amount > 0 ? amount : 0,
+      needsManualAmount: amount <= 0,
       category: type === "income" ? "Gaji" : "Makanan & Minuman",
       description: promptText,
       accountId: null,
       date: new Date().toISOString().split('T')[0],
-      explanation: `Berhasil mengekstrak data transaksi dari input "${promptText}".`,
+      explanation:
+        amount > 0
+          ? `Estimasi aturan sederhana (AI tidak aktif): mengekstrak nominal dari "${promptText}".`
+          : `Estimasi aturan sederhana (AI tidak aktif): nominal tidak terdeteksi di "${promptText}" — mohon isi nominal secara manual.`,
       isFallback: true
     };
   }

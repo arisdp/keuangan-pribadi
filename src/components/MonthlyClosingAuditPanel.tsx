@@ -11,6 +11,8 @@ import {
   FixedAsset,
   InvestmentAsset,
   MonthlyClosingStatement,
+  PartyLedgerReconciliationRecord,
+  PettyCashEntryRecord,
   SourceDocumentRecord,
   TdsBookingRecord,
   Transaction,
@@ -22,6 +24,8 @@ import {
   DEFAULT_DAY_BOOK_MODES,
   DEFAULT_DOCUMENT_DEPARTMENTS,
   DEFAULT_DOCUMENT_TYPES,
+  DEFAULT_PARTY_TYPES,
+  DEFAULT_PETTY_CASH_SUPPORTING_DOCS,
   DEFAULT_TDS_PAYMENT_NATURES,
   MasterReferenceCatalog,
 } from '../utils/masterReferenceCatalog';
@@ -29,9 +33,15 @@ import {
   buildMonthlyDayBookSummary,
   computeTdsPeriodSummary,
 } from '../utils/dayBookAndTds';
+import {
+  computePartyReconSummary,
+  computePettyCashSummary,
+} from '../utils/partyAndPettyCash';
 import { exportMonthlyClosingPackPDF } from '../utils/exportFinancialReports';
 import { DayBookRegisterPanel } from './DayBookRegisterPanel';
 import { TdsRegisterPanel } from './TdsRegisterPanel';
+import { PartyLedgerReconPanel } from './PartyLedgerReconPanel';
+import { PettyCashRegisterPanel } from './PettyCashRegisterPanel';
 import {
   CLOSING_GATE_FIELDS,
   buildAuditPreparationCSV,
@@ -62,6 +72,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Coins,
   Download,
   Edit2,
   FileCheck2,
@@ -77,6 +88,7 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
+  Users,
   X,
 } from 'lucide-react';
 
@@ -95,14 +107,25 @@ interface MonthlyClosingAuditPanelProps {
   auditPreparationItems: AuditPreparationItem[];
   dayBookEntries?: DayBookEntry[];
   tdsBookingPayments?: TdsBookingRecord[];
+  partyReconciliations?: PartyLedgerReconciliationRecord[];
+  pettyCashEntries?: PettyCashEntryRecord[];
   onUpdateMonthlyClosings: (next: MonthlyClosingStatement[]) => void;
   onUpdateSourceDocuments: (next: SourceDocumentRecord[]) => void;
   onUpdateAuditPreparationItems: (next: AuditPreparationItem[]) => void;
   onUpdateDayBookEntries?: (next: DayBookEntry[]) => void;
   onUpdateTdsBookingPayments?: (next: TdsBookingRecord[]) => void;
+  onUpdatePartyReconciliations?: (next: PartyLedgerReconciliationRecord[]) => void;
+  onUpdatePettyCashEntries?: (next: PettyCashEntryRecord[]) => void;
 }
 
-type AuditSubTab = 'closing' | 'day-book' | 'tds' | 'documents' | 'audit-prep';
+type AuditSubTab =
+  | 'closing'
+  | 'day-book'
+  | 'petty-cash'
+  | 'party-recon'
+  | 'tds'
+  | 'documents'
+  | 'audit-prep';
 
 export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> = ({
   transactions,
@@ -119,11 +142,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
   auditPreparationItems,
   dayBookEntries = [],
   tdsBookingPayments = [],
+  partyReconciliations = [],
+  pettyCashEntries = [],
   onUpdateMonthlyClosings,
   onUpdateSourceDocuments,
   onUpdateAuditPreparationItems,
   onUpdateDayBookEntries,
   onUpdateTdsBookingPayments,
+  onUpdatePartyReconciliations,
+  onUpdatePettyCashEntries,
 }) => {
   const todayStr = toLocalYYYYMMDD();
   const defaultPeriodKey = todayStr.slice(0, 7);
@@ -809,6 +836,16 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     [tdsBookingPayments, liveSnapshot.periodKey]
   );
 
+  const periodPartyReconSummary = useMemo(
+    () => computePartyReconSummary(partyReconciliations, liveSnapshot.periodKey),
+    [partyReconciliations, liveSnapshot.periodKey]
+  );
+
+  const periodPettyCashSummary = useMemo(
+    () => computePettyCashSummary(pettyCashEntries, liveSnapshot.periodKey, 0),
+    [pettyCashEntries, liveSnapshot.periodKey]
+  );
+
   const handleExportFullAuditPackJson = () => {
     const pack = {
       exportedAt: new Date().toISOString(),
@@ -820,6 +857,14 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         periodSummary: periodDayBookSummary,
         savedEntries: dayBookEntries,
       },
+      pettyCash: {
+        periodSummary: periodPettyCashSummary,
+        entries: pettyCashEntries,
+      },
+      partyReconciliations: {
+        periodSummary: periodPartyReconSummary,
+        records: partyReconciliations,
+      },
       tdsRegister: {
         periodSummary: periodTdsSummary,
         records: tdsBookingPayments,
@@ -830,7 +875,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         items: auditPreparationItems,
       },
       disclaimer:
-        'Paket ini mengompilasi register tutup buku, day book, bukti potong pajak (TDS/PPh), arsip dokumen sumber, dan kertas kerja kesiapan audit pribadi. Bukan merupakan opini audit independen atau pelaporan SPT resmi.',
+        'Paket ini mengompilasi 7 pilar pembukuan siap audit (Tutup Buku, Day Book, Kas Kecil, Rekonsiliasi Pihak, Bukti Potong TDS/PPh, Arsip Dokumen Sumber, dan Paket Audit 10 Seksi). Bukan merupakan opini audit independen atau pelaporan SPT resmi.',
     };
     downloadTextFile(
       `paket-siap-audit-${liveSnapshot.periodKey}.json`,
@@ -855,6 +900,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         gateEval,
         dayBookSummary: periodDayBookSummary,
         tdsSummary: periodTdsSummary,
+        partyReconSummary: periodPartyReconSummary,
+        pettyCashSummary: periodPettyCashSummary,
         periodDocuments: periodDocs,
         auditItems: auditPreparationItems,
       });
@@ -935,12 +982,12 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           </div>
         </div>
 
-        {/* 5-PILLAR SUB-TAB BAR */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 pt-2">
+        {/* 7-PILLAR SUB-TAB BAR */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2 pt-2">
           <button
             type="button"
             onClick={() => setActiveSubTab('closing')}
-            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'closing'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
@@ -949,13 +996,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             <div className="flex items-center gap-2 min-w-0">
               <Lock className={`h-4 w-4 shrink-0 ${activeSubTab === 'closing' ? 'text-emerald-600' : 'text-emerald-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">1. Tutup Buku</div>
-                <div className={`text-[10px] truncate ${activeSubTab === 'closing' ? 'text-slate-500' : 'text-slate-400'}`}>
+                <div className="text-[11px] font-black truncate">1. Tutup Buku</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'closing' ? 'text-slate-500' : 'text-slate-400'}`}>
                   12 Gerbang &amp; Lock
                 </div>
               </div>
             </div>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
               activeSubTab === 'closing' ? 'bg-emerald-100 text-emerald-800' : 'bg-white/10 text-emerald-300'
             }`}>
               {closedPeriodsCount}
@@ -965,7 +1012,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           <button
             type="button"
             onClick={() => setActiveSubTab('day-book')}
-            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'day-book'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
@@ -974,13 +1021,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             <div className="flex items-center gap-2 min-w-0">
               <BookOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'day-book' ? 'text-sky-600' : 'text-sky-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">2. Day Book</div>
-                <div className={`text-[10px] truncate ${activeSubTab === 'day-book' ? 'text-slate-500' : 'text-slate-400'}`}>
+                <div className="text-[11px] font-black truncate">2. Day Book</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'day-book' ? 'text-slate-500' : 'text-slate-400'}`}>
                   Kas, Bank &amp; Digital
                 </div>
               </div>
             </div>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
               activeSubTab === 'day-book' ? 'bg-sky-100 text-sky-800' : 'bg-white/10 text-sky-300'
             }`}>
               {periodDayBookSummary.reconciledDaysCount}/{periodDayBookSummary.activeDaysCount}
@@ -989,24 +1036,74 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
           <button
             type="button"
+            onClick={() => setActiveSubTab('petty-cash')}
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
+              activeSubTab === 'petty-cash'
+                ? 'bg-white text-slate-900 border-white shadow-md'
+                : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Coins className={`h-4 w-4 shrink-0 ${activeSubTab === 'petty-cash' ? 'text-amber-600' : 'text-amber-400'}`} />
+              <div className="min-w-0">
+                <div className="text-[11px] font-black truncate">3. Kas Kecil</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'petty-cash' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Imprest &amp; Opname
+                </div>
+              </div>
+            </div>
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
+              activeSubTab === 'petty-cash' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
+            }`}>
+              {periodPettyCashSummary.totalEntries}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('party-recon')}
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
+              activeSubTab === 'party-recon'
+                ? 'bg-white text-slate-900 border-white shadow-md'
+                : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Users className={`h-4 w-4 shrink-0 ${activeSubTab === 'party-recon' ? 'text-violet-600' : 'text-violet-400'}`} />
+              <div className="min-w-0">
+                <div className="text-[11px] font-black truncate">4. Rekonsiliasi</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'party-recon' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Bank &amp; Kreditur
+                </div>
+              </div>
+            </div>
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
+              activeSubTab === 'party-recon' ? 'bg-violet-100 text-violet-800' : 'bg-white/10 text-violet-300'
+            }`}>
+              {periodPartyReconSummary.doneCount}/{periodPartyReconSummary.totalParties}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveSubTab('tds')}
-            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'tds'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Receipt className={`h-4 w-4 shrink-0 ${activeSubTab === 'tds' ? 'text-amber-600' : 'text-amber-400'}`} />
+              <Receipt className={`h-4 w-4 shrink-0 ${activeSubTab === 'tds' ? 'text-orange-600' : 'text-orange-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">3. Bukti Potong (TDS)</div>
-                <div className={`text-[10px] truncate ${activeSubTab === 'tds' ? 'text-slate-500' : 'text-slate-400'}`}>
-                  PPh, NTPN &amp; Variance
+                <div className="text-[11px] font-black truncate">5. Pajak (TDS)</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'tds' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  PPh &amp; NTPN
                 </div>
               </div>
             </div>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
-              activeSubTab === 'tds' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
+              activeSubTab === 'tds' ? 'bg-orange-100 text-orange-800' : 'bg-white/10 text-orange-300'
             }`}>
               {periodTdsSummary.recordCount}
             </span>
@@ -1015,7 +1112,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           <button
             type="button"
             onClick={() => setActiveSubTab('documents')}
-            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'documents'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
@@ -1024,13 +1121,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             <div className="flex items-center gap-2 min-w-0">
               <FolderOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'documents' ? 'text-blue-600' : 'text-blue-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">4. Arsip Dokumen</div>
-                <div className={`text-[10px] truncate ${activeSubTab === 'documents' ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Indeks YYYY/MM/PARTY
+                <div className="text-[11px] font-black truncate">6. Arsip Dok</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'documents' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  YYYY/MM/PARTY
                 </div>
               </div>
             </div>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
               activeSubTab === 'documents' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
             }`}>
               {verifiedDocsCount}/{sourceDocuments.length}
@@ -1040,7 +1137,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           <button
             type="button"
             onClick={() => setActiveSubTab('audit-prep')}
-            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'audit-prep'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
@@ -1049,13 +1146,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             <div className="flex items-center gap-2 min-w-0">
               <FileCheck2 className={`h-4 w-4 shrink-0 ${activeSubTab === 'audit-prep' ? 'text-indigo-600' : 'text-indigo-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">5. Paket Audit</div>
-                <div className={`text-[10px] truncate ${activeSubTab === 'audit-prep' ? 'text-slate-500' : 'text-slate-400'}`}>
+                <div className="text-[11px] font-black truncate">7. Paket Audit</div>
+                <div className={`text-[9px] truncate ${activeSubTab === 'audit-prep' ? 'text-slate-500' : 'text-slate-400'}`}>
                   10 Seksi &amp; Query
                 </div>
               </div>
             </div>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
               activeSubTab === 'audit-prep' ? 'bg-indigo-100 text-indigo-800' : 'bg-white/10 text-indigo-300'
             }`}>
               {auditSummary.readinessPct}%
@@ -2659,7 +2756,37 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       )}
 
       {/* ===================================================================== */}
-      {/* SUB-TAB 3: TDS BOOKING & PAYMENT (BUKTI POTONG PAJAK / PPh)           */}
+      {/* SUB-TAB 3: PETTY CASH REGISTER (IMPREST & PHYSICAL COUNT)             */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'petty-cash' && (
+        <PettyCashRegisterPanel
+          selectedPeriodKey={liveSnapshot.periodKey}
+          pettyCashEntries={pettyCashEntries}
+          onUpdatePettyCashEntries={(next) => onUpdatePettyCashEntries?.(next)}
+          supportingDocOptions={
+            referenceCatalog?.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS
+          }
+          currentUserName={currentUserName}
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* SUB-TAB 4: PARTY LEDGER RECONCILIATION (BANK, CARDS & CREDITORS)      */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'party-recon' && (
+        <PartyLedgerReconPanel
+          selectedPeriodKey={liveSnapshot.periodKey}
+          accounts={accounts}
+          debts={debts}
+          partyReconciliations={partyReconciliations}
+          onUpdatePartyReconciliations={(next) => onUpdatePartyReconciliations?.(next)}
+          partyTypes={referenceCatalog?.partyTypes || DEFAULT_PARTY_TYPES}
+          currentUserName={currentUserName}
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* SUB-TAB 5: TDS BOOKING & PAYMENT (BUKTI POTONG PAJAK / PPh)           */}
       {/* ===================================================================== */}
       {activeSubTab === 'tds' && (
         <TdsRegisterPanel

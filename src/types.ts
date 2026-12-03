@@ -418,6 +418,7 @@ export interface KprPreset {
   isDefault?: boolean;
 }
 
+export type YesNoFlag = 'Yes' | 'No';
 export type ClosingGateStatus = 'Yes' | 'No' | 'Pending';
 export type EntriesCompletedStatus = 'Complete' | 'Incomplete' | 'Blocked';
 export type AuditWorkflowStatus = 'Not started' | 'In progress' | 'Blocked' | 'Done' | 'Cancelled';
@@ -601,6 +602,76 @@ export interface TdsBookingRecord {
   updatedAt?: string;
 }
 
+export type PartyConfirmationStatus = 'Not Sent' | 'Pending' | 'Confirmed' | 'Disputed';
+export type PartyReconciliationFrequency = 'Monthly' | 'Quarterly' | 'Yearly' | 'On Demand';
+
+export interface PartyLedgerReconciliationRecord {
+  id: string;
+  reconciliationNumber: string; // e.g., PLR-2026-03-001
+  periodStart: string; // YYYY-MM-DD
+  periodEnd: string; // YYYY-MM-DD
+  partyType: string; // Customer/Debtor, Supplier/Creditor, Employee, Bank, Other (from master catalog)
+  partyName: string;
+  partyPanVat?: string;
+  ledgerBalance: number;
+  statementBalance: number;
+  difference: number; // ledgerBalance - statementBalance
+  missingInvoices?: string;
+  missingReceiptsPayments?: string;
+  duplicateEntries?: string;
+  creditDebitNotes?: string;
+  unadjustedAdvances?: string;
+  confirmationSent: YesNoFlag;
+  confirmationDate?: string; // YYYY-MM-DD
+  confirmationStatus: PartyConfirmationStatus;
+  differenceReason?: string;
+  adjustmentRequired: YesNoFlag;
+  adjustmentEntry?: string;
+  adjustmentDate?: string; // YYYY-MM-DD
+  adjustedBy?: string;
+  reconciliationFrequency: PartyReconciliationFrequency;
+  reviewedBy?: string;
+  status: AuditWorkflowStatus;
+  notes?: string;
+  updatedAt?: string;
+}
+
+export type PettyCashEntryType = 'Payment' | 'Replenishment' | 'Receipt' | 'Count';
+export type PettyCashVarianceStatus =
+  | 'Not counted'
+  | 'Matched'
+  | 'Short'
+  | 'Over'
+  | 'Under Investigation';
+
+export interface PettyCashEntryRecord {
+  id: string;
+  entryNumber: string; // e.g., PC-2026-03-001
+  entryDate: string; // YYYY-MM-DD
+  entryType: PettyCashEntryType;
+  payee: string;
+  purpose: string;
+  cashOut: number;
+  cashIn: number;
+  runningCashBalance: number;
+  cashLimit: number;
+  withinLimit: YesNoFlag;
+  custodian: string;
+  supportingDocument?: string; // Bill/Invoice, Receipt Note, Wage Sheet, Rent Record, Payment Voucher, Other
+  documentReference?: string;
+  voucherNumber?: string;
+  approvedBy?: string;
+  physicalCountDate?: string; // YYYY-MM-DD
+  physicalCount: number | null; // null = Not counted (NEVER invent 0)
+  countVariance: number | null; // runningCashBalance - physicalCount, null when not counted
+  varianceStatus: PettyCashVarianceStatus;
+  investigationNotes?: string;
+  ledgerAccount: string; // e.g., '1001 - Kas Kecil'
+  entryVerified: YesNoFlag;
+  notes?: string;
+  updatedAt?: string;
+}
+
 export interface UserFinancialData {
   transactions: Transaction[];
   accounts: Account[];
@@ -618,4 +689,6 @@ export interface UserFinancialData {
   auditPreparationItems?: AuditPreparationItem[];
   dayBookEntries?: DayBookEntry[];
   tdsBookingPayments?: TdsBookingRecord[];
+  partyReconciliations?: PartyLedgerReconciliationRecord[];
+  pettyCashEntries?: PettyCashEntryRecord[];
 }

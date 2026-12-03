@@ -20,6 +20,7 @@ import {
   MonthlyClosingLiveSnapshot,
 } from './monthlyClosingAudit';
 import { MonthlyDayBookSummary, TdsPeriodSummary } from './dayBookAndTds';
+import { PartyReconSummary, PettyCashSummary } from './partyAndPettyCash';
 import {
   isOperatingIncome,
   isOperatingExpense,
@@ -959,6 +960,8 @@ export function exportMonthlyClosingPackPDF(params: {
   gateEval: MonthlyClosingGateEvaluation;
   dayBookSummary: MonthlyDayBookSummary;
   tdsSummary: TdsPeriodSummary;
+  partyReconSummary?: PartyReconSummary;
+  pettyCashSummary?: PettyCashSummary;
   periodDocuments: SourceDocumentRecord[];
   auditItems: AuditPreparationItem[];
 }): string {
@@ -968,6 +971,8 @@ export function exportMonthlyClosingPackPDF(params: {
     gateEval,
     dayBookSummary,
     tdsSummary,
+    partyReconSummary,
+    pettyCashSummary,
     periodDocuments,
     auditItems,
   } = params;
@@ -1262,6 +1267,40 @@ export function exportMonthlyClosingPackPDF(params: {
       valueColor: tdsSummary.allReconciled ? [6, 95, 70] : [180, 83, 9],
     }
   );
+  if (pettyCashSummary) {
+    const countLabel =
+      pettyCashSummary.latestVarianceStatus === 'Not counted'
+        ? 'Belum Dihitung Fisik (Not counted)'
+        : `${pettyCashSummary.latestVarianceStatus}${
+            pettyCashSummary.latestCountVariance !== null
+              ? ` · Var ${formatRp(pettyCashSummary.latestCountVariance)}`
+              : ''
+          }`;
+    drawKeyValueRow(
+      'Kas Kecil (Petty Cash) — Saldo Berjalan & Batas Imprest',
+      `${formatRp(pettyCashSummary.closingBalance)} (${pettyCashSummary.withinLimit ? 'Within Limit' : 'Melebihi Limit'} · ${pettyCashSummary.verifiedCount}/${pettyCashSummary.totalEntries} verified)`
+    );
+    drawKeyValueRow('Kas Kecil — Status Hitung Fisik Terakhir', countLabel, {
+      valueColor:
+        pettyCashSummary.latestVarianceStatus === 'Matched'
+          ? [6, 95, 70]
+          : pettyCashSummary.latestVarianceStatus === 'Not counted'
+          ? [71, 85, 105]
+          : [190, 18, 60],
+    });
+  }
+  if (partyReconSummary) {
+    drawKeyValueRow(
+      'Rekonsiliasi Pihak (Bank, Kartu & Kreditur)',
+      `${partyReconSummary.doneCount}/${partyReconSummary.totalParties} Done · ${partyReconSummary.confirmedCount} Confirmed · ${partyReconSummary.disputedCount} Disputed · Selisih ${formatRp(partyReconSummary.totalAbsDifference)}`,
+      {
+        valueColor:
+          partyReconSummary.disputedCount === 0 && partyReconSummary.totalAbsDifference < 0.01
+            ? [6, 95, 70]
+            : [180, 83, 9],
+      }
+    );
+  }
   y += 5;
 
   // --- SECTION IV: DOKUMEN SUMBER & CHECKLIST AUDIT 10 SEKSI ---
@@ -1310,7 +1349,7 @@ export function exportMonthlyClosingPackPDF(params: {
   doc.setFontSize(7.2);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'Paket Tutup Buku, Day Book, Bukti Potong Pajak (TDS/PPh), dan Kesiapan Audit ini disusun untuk mengorganisasi catatan pembukuan pribadi.',
+    'Paket Tutup Buku, Day Book, Kas Kecil, Rekonsiliasi Pihak, Bukti Potong Pajak (TDS/PPh) & Audit ini disusun untuk pembukuan pribadi.',
     marginX + 3,
     y + 9
   );

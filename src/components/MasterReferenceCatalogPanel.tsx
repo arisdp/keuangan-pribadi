@@ -4,6 +4,8 @@ import {
   DEFAULT_DAY_BOOK_MODES,
   DEFAULT_DOCUMENT_TYPES,
   DEFAULT_MASTER_REFERENCE_CATALOG,
+  DEFAULT_PARTY_TYPES,
+  DEFAULT_PETTY_CASH_SUPPORTING_DOCS,
   DEFAULT_TDS_PAYMENT_NATURES,
   MasterReferenceCatalog,
   SerializableLoanProviderPreset,
@@ -59,6 +61,8 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
   const [newAuditSection, setNewAuditSection] = useState('');
   const [newTdsNature, setNewTdsNature] = useState('');
   const [newDayBookMode, setNewDayBookMode] = useState('');
+  const [newPartyType, setNewPartyType] = useState('');
+  const [newPettyCashDoc, setNewPettyCashDoc] = useState('');
 
   // Loan provider preset inputs
   const [newProviderLabel, setNewProviderLabel] = useState('');
@@ -1078,6 +1082,124 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           dayBookModes: (
                             catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES
                           ).filter((x) => x !== m),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Party Types (Rekonsiliasi Pihak) */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Jenis Pihak Rekonsiliasi ({(catalog.partyTypes || DEFAULT_PARTY_TYPES).length})
+            </h4>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = newPartyType.trim();
+                const list = catalog.partyTypes || DEFAULT_PARTY_TYPES;
+                if (!val || list.some((x) => x.toLowerCase() === val.toLowerCase())) return;
+                onUpdateCatalog({ ...catalog, partyTypes: [...list, val] });
+                setNewPartyType('');
+                notifySaved(`Jenis pihak "${val}" ditambahkan.`);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newPartyType}
+                onChange={(e) => setNewPartyType(e.target.value)}
+                placeholder="Tambah jenis pihak (mis. Leasing / Fintech)"
+                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {(catalog.partyTypes || DEFAULT_PARTY_TYPES).map((pt) => (
+                <span
+                  key={pt}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  <span>{pt}</span>
+                  {(catalog.partyTypes || DEFAULT_PARTY_TYPES).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCatalog({
+                          ...catalog,
+                          partyTypes: (catalog.partyTypes || DEFAULT_PARTY_TYPES).filter(
+                            (x) => x !== pt
+                          ),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Petty Cash Supporting Docs */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Dokumen Pendukung Kas Kecil ({(catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS).length})
+            </h4>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = newPettyCashDoc.trim();
+                const list = catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS;
+                if (!val || list.some((x) => x.toLowerCase() === val.toLowerCase())) return;
+                onUpdateCatalog({ ...catalog, pettyCashSupportingDocs: [...list, val] });
+                setNewPettyCashDoc('');
+                notifySaved(`Dokumen pendukung kas kecil "${val}" ditambahkan.`);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newPettyCashDoc}
+                onChange={(e) => setNewPettyCashDoc(e.target.value)}
+                placeholder="Tambah dokumen pendukung (mis. Struk Parkir / E-Receipt)"
+                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {(catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS).map((doc) => (
+                <span
+                  key={doc}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  <span>{doc}</span>
+                  {(catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCatalog({
+                          ...catalog,
+                          pettyCashSupportingDocs: (
+                            catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS
+                          ).filter((x) => x !== doc),
                         })
                       }
                       className="text-slate-400 hover:text-rose-600 cursor-pointer"

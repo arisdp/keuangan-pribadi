@@ -2,6 +2,7 @@ import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, Auth } from 'firebase/auth';
 import { UserFinancialData, User } from './types';
 import { logger } from './utils/logger';
+import { exchangeGoogleSessionPostgres } from './apiClient';
 
 let firebaseApp: FirebaseApp | null = null;
 let firebaseAuth: Auth | null = null;
@@ -65,9 +66,14 @@ export async function loginWithGoogleSheets(): Promise<User> {
     }
     accessToken = credential.accessToken;
 
+    // Exchange verified Google OAuth access token for a signed HttpOnly server session cookie
+    const sessionRes = await exchangeGoogleSessionPostgres(credential.accessToken);
+    const verifiedUser = sessionRes.user;
+
     return {
-      username: result.user.email || 'user@example.com',
-      fullName: result.user.displayName || 'Pengguna Google',
+      uid: verifiedUser.id,
+      username: verifiedUser.username || result.user.email || 'user@example.com',
+      fullName: verifiedUser.fullName || result.user.displayName || 'Pengguna Google',
       isPremium: true
     };
   } catch (error: any) {

@@ -150,6 +150,8 @@ export const SchemaDebugModal: React.FC<SchemaDebugModalProps> = ({
               <option value="audit_preparation_items">audit_preparation_items (Checklist 10 Seksi Paket Audit)</option>
               <option value="day_book_entries">day_book_entries (Buku Harian Kas, Bank &amp; Digital)</option>
               <option value="tds_booking_payments">tds_booking_payments (Register Bukti Potong Pajak / TDS)</option>
+              <option value="party_ledger_reconciliations">party_ledger_reconciliations (Rekonsiliasi Saldo Pihak / Bank / Kreditur)</option>
+              <option value="petty_cash_entries">petty_cash_entries (Register Kas Kecil &amp; Hitung Fisik Imprest)</option>
             </select>
 
             <button

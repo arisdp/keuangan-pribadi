@@ -8,52 +8,43 @@ import {
   emergencyFundConfigs, emergencyFundTransactions, investmentPriceHistory, debtPayments,
   userMasterConfigs, journalEntries, journalLines,
   monthlyClosingStatements, sourceDocumentFilings, auditPreparationItems,
-  dayBookEntries, tdsBookingPayments
+  dayBookEntries, tdsBookingPayments,
+  partyLedgerReconciliations, pettyCashEntries
 } from '../db/schema';
 import { dbLogger, formatSafeServerError } from '../utils/dbLogger';
+import {
+  buildClearSessionCookieHeader,
+  buildSessionCookieHeader,
+  createSlidingWindowRateLimiter,
+  ensureStrictUserScopedId,
+  extractSessionFromRequest,
+  getClientIp,
+  hashPasswordAsync,
+  isValidUserId,
+  signSessionToken,
+  validateBalancedJournalPayload,
+  verifyPasswordAsync,
+} from './security';
 
 export const apiRouter = express.Router();
 
-const MOCK_USER_ID = 'user-1';
-const SCRYPT_PREFIX = 'scrypt$';
+const authRateLimiter = createSlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 12,
+});
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${SCRYPT_PREFIX}${salt}$${derived}`;
-}
-
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function verifyPassword(
-  candidate: string,
-  storedHash?: string | null,
-  legacyPlaintext?: string | null
-): { valid: boolean; needsRehash: boolean } {
-  if (storedHash && storedHash.startsWith(SCRYPT_PREFIX)) {
-    const parts = storedHash.slice(SCRYPT_PREFIX.length).split('$');
-    if (parts.length === 2) {
-      const [salt, expectedHex] = parts;
-      const derived = crypto.scryptSync(candidate, salt, 64);
-      const expected = Buffer.from(expectedHex, 'hex');
-      if (derived.length === expected.length && crypto.timingSafeEqual(derived, expected)) {
-        return { valid: true, needsRehash: false };
-      }
-      return { valid: false, needsRehash: false };
-    }
+function enforceAuthRateLimit(req: express.Request, res: express.Response, scope: string): boolean {
+  const key = `${scope}:${getClientIp(req)}`;
+  const decision = authRateLimiter.check(key);
+  if (!decision.allowed) {
+    res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+    res.status(429).json({
+      error: 'Terlalu banyak percobaan autentikasi. Silakan tunggu beberapa menit lalu coba lagi.',
+      retryAfterSeconds: decision.retryAfterSeconds,
+    });
+    return false;
   }
-  if (storedHash && constantTimeEquals(storedHash, candidate)) {
-    return { valid: true, needsRehash: true };
-  }
-  if (legacyPlaintext && legacyPlaintext !== '***' && constantTimeEquals(legacyPlaintext, candidate)) {
-    return { valid: true, needsRehash: true };
-  }
-  return { valid: false, needsRehash: false };
+  return true;
 }
 
 let ensureTablesPromise: Promise<boolean> | null = null;
@@ -333,8 +324,10 @@ export async function ensureTablesExist(): Promise<boolean> {
           master_change_logs jsonb,
           investment_goals jsonb,
           reference_catalog jsonb,
+          sync_revision integer NOT NULL DEFAULT 1,
           updated_at timestamp DEFAULT NOW() NOT NULL
         )`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS sync_revision integer NOT NULL DEFAULT 1`,
         `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS reference_catalog jsonb`,
         `CREATE TABLE IF NOT EXISTS monthly_closing_statements (
           id text PRIMARY KEY,
@@ -496,7 +489,68 @@ export async function ensureTablesExist(): Promise<boolean> {
           notes text,
           updated_at text
         )`,
-        `CREATE INDEX IF NOT EXISTS tds_booking_user_period_idx ON tds_booking_payments(user_id, tax_period)`
+        `CREATE INDEX IF NOT EXISTS tds_booking_user_period_idx ON tds_booking_payments(user_id, tax_period)`,
+        `CREATE TABLE IF NOT EXISTS party_ledger_reconciliations (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          reconciliation_number text NOT NULL,
+          period_start text NOT NULL,
+          period_end text NOT NULL,
+          party_type text NOT NULL DEFAULT 'Bank',
+          party_name text NOT NULL,
+          party_pan_vat text,
+          ledger_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          statement_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          difference numeric(15, 2) NOT NULL DEFAULT 0,
+          missing_invoices text,
+          missing_receipts_payments text,
+          duplicate_entries text,
+          credit_debit_notes text,
+          unadjusted_advances text,
+          confirmation_sent text NOT NULL DEFAULT 'No',
+          confirmation_date text,
+          confirmation_status text NOT NULL DEFAULT 'Not Sent',
+          difference_reason text,
+          adjustment_required text NOT NULL DEFAULT 'No',
+          adjustment_entry text,
+          adjustment_date text,
+          adjusted_by text,
+          reconciliation_frequency text NOT NULL DEFAULT 'Monthly',
+          reviewed_by text,
+          status text NOT NULL DEFAULT 'Not started',
+          notes text,
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS party_recon_user_period_idx ON party_ledger_reconciliations(user_id, period_end)`,
+        `CREATE TABLE IF NOT EXISTS petty_cash_entries (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          entry_number text NOT NULL,
+          entry_date text NOT NULL,
+          entry_type text NOT NULL DEFAULT 'Payment',
+          payee text NOT NULL DEFAULT '',
+          purpose text NOT NULL DEFAULT '',
+          cash_out numeric(15, 2) NOT NULL DEFAULT 0,
+          cash_in numeric(15, 2) NOT NULL DEFAULT 0,
+          running_cash_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          cash_limit numeric(15, 2) NOT NULL DEFAULT 0,
+          within_limit text NOT NULL DEFAULT 'Yes',
+          custodian text NOT NULL DEFAULT '',
+          supporting_document text,
+          document_reference text,
+          voucher_number text,
+          approved_by text,
+          physical_count_date text,
+          physical_count numeric(15, 2),
+          count_variance numeric(15, 2),
+          variance_status text NOT NULL DEFAULT 'Not counted',
+          investigation_notes text,
+          ledger_account text NOT NULL DEFAULT '1001 - Kas Kecil',
+          entry_verified text NOT NULL DEFAULT 'No',
+          notes text,
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS petty_cash_user_date_idx ON petty_cash_entries(user_id, entry_date)`
       ];
 
       for (const q of tableQueries) {
@@ -510,16 +564,20 @@ export async function ensureTablesExist(): Promise<boolean> {
         }
       }
 
-      try {
-        const defaultDemoHash = hashPassword('123456');
-        await pool.query(
-          `INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-           VALUES ($1, $2, '***', $3, $4, $5, true)
-           ON CONFLICT DO NOTHING`,
-          ['user-ariesd', 'ariesD', defaultDemoHash, 'ariesd@nusantara.app', 'Aries D']
-        );
-      } catch {
-        // Ignore if seed user already exists
+      // S3 Hardening: seed demo user ONLY in non-production or when explicitly enabled via SEED_DEMO_USER=true
+      if (process.env.NODE_ENV !== 'production' || process.env.SEED_DEMO_USER === 'true') {
+        try {
+          const demoPassword = (process.env.DEMO_USER_PASSWORD || '123456').trim();
+          const defaultDemoHash = await hashPasswordAsync(demoPassword);
+          await pool.query(
+            `INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
+             VALUES ($1, $2, '***', $3, $4, $5, true)
+             ON CONFLICT DO NOTHING`,
+            ['user-ariesd', 'ariesD', defaultDemoHash, 'ariesd@nusantara.app', 'Aries D']
+          );
+        } catch {
+          // Ignore if seed user already exists
+        }
       }
 
       await fixFkConstraints();
@@ -729,11 +787,11 @@ apiRouter.get('/health', async (req, res) => {
   }
 });
 
-// Endpoint to fetch sanitized recent DB operational logs (requires authenticated X-User-Id)
+// Endpoint to fetch sanitized recent DB operational logs (requires signed HttpOnly session)
 apiRouter.get('/logs', async (req, res) => {
-  const authUserId = req.headers['x-user-id'] as string;
-  if (!authUserId) {
-    return res.status(401).json({ success: false, error: 'Unauthorized: autentikasi diperlukan' });
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: sesi autentikasi diperlukan' });
   }
   try {
     const limit = Math.min(Number(req.query.limit) || 5, 20);
@@ -767,13 +825,15 @@ const ALLOWED_SCHEMA_TABLES = new Set([
   'audit_preparation_items',
   'day_book_entries',
   'tds_booking_payments',
+  'party_ledger_reconciliations',
+  'petty_cash_entries',
 ]);
 
-// Endpoint to inspect table schema (requires authenticated X-User-Id)
+// Endpoint to inspect table schema (requires signed HttpOnly session)
 apiRouter.get('/schema', async (req, res) => {
-  const authUserId = req.headers['x-user-id'] as string;
-  if (!authUserId) {
-    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: sesi autentikasi diperlukan' });
   }
   try {
     const tableName = String(req.query.tableName || req.query.table || 'users').trim().toLowerCase();
@@ -803,10 +863,11 @@ apiRouter.get('/schema', async (req, res) => {
 
 // Endpoint to inspect authenticated user record for DatabaseDiagnostics (password fields redacted)
 apiRouter.get('/inspect-users', async (req, res) => {
-  const authUserId = req.headers['x-user-id'] as string;
-  if (!authUserId) {
-    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: sesi autentikasi diperlukan' });
   }
+  const authUserId = session.userId;
   try {
     const result = await pool.query(`
       SELECT 
@@ -838,11 +899,11 @@ apiRouter.get('/inspect-users', async (req, res) => {
   }
 });
 
-// Endpoint to auto-fix missing columns in users table if needed (requires X-User-Id)
+// Endpoint to auto-fix missing columns in users table if needed (requires signed HttpOnly session)
 apiRouter.post('/fix-users-schema', async (req, res) => {
-  const authUserId = req.headers['x-user-id'] as string;
-  if (!authUserId) {
-    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: sesi autentikasi diperlukan' });
   }
   try {
     await pool.query(`
@@ -873,9 +934,9 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
       error: 'Forbidden: Destructive schema rebuild dinonaktifkan demi keamanan database.'
     });
   }
-  const authUserId = req.headers['x-user-id'] as string;
-  if (!authUserId) {
-    return res.status(401).json({ success: false, error: 'Unauthorized: X-User-Id wajib disertakan' });
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: sesi autentikasi diperlukan' });
   }
   try {
     dbLogger.info('Rebuilding database schema for users table', { action: 'rebuild-schema' });
@@ -907,6 +968,7 @@ apiRouter.post('/rebuild-schema', async (req, res) => {
 });
 
 apiRouter.post('/auth/register', async (req, res) => {
+  if (!enforceAuthRateLimit(req, res, 'register')) return;
   dbLogger.info('Registration request received', { action: 'auth_register' });
 
   try {
@@ -945,11 +1007,11 @@ apiRouter.post('/auth/register', async (req, res) => {
       });
     }
 
-    const id = `user-${Date.now()}`;
+    const id = `user-${crypto.randomUUID()}`;
     const userEmail = cleanEmail || `${cleanUsername}@nusantara.app`;
 
     try {
-      const hashedPassword = hashPassword(cleanPassword);
+      const hashedPassword = await hashPasswordAsync(cleanPassword);
       await db.insert(users).values({
         id,
         username: cleanUsername,
@@ -973,6 +1035,13 @@ apiRouter.post('/auth/register', async (req, res) => {
       throw insertErr;
     }
 
+    const sessionToken = signSessionToken({
+      userId: id,
+      username: cleanUsername,
+      fullName: cleanFullName,
+      email: userEmail,
+    });
+    res.setHeader('Set-Cookie', buildSessionCookieHeader(sessionToken));
     res.json({ success: true, user: { id, username: cleanUsername, fullName: cleanFullName, email: userEmail } });
   } catch (error: any) {
     dbLogger.error('Database registration error', error, { action: 'auth_register' });
@@ -991,6 +1060,7 @@ apiRouter.post('/auth/register', async (req, res) => {
 });
 
 apiRouter.post('/auth/login', async (req, res) => {
+  if (!enforceAuthRateLimit(req, res, 'login')) return;
   try {
     const { username, email, password } = req.body || {};
     const cleanIdentifier = String(username || email || '').trim();
@@ -1036,7 +1106,7 @@ apiRouter.post('/auth/login', async (req, res) => {
     }
 
     const u = foundUsers[0];
-    const { valid: passwordValid, needsRehash } = verifyPassword(cleanPassword, u.passwordHash, u.password);
+    const { valid: passwordValid, needsRehash } = await verifyPasswordAsync(cleanPassword, u.passwordHash, u.password);
     if (!passwordValid) {
       dbLogger.warn('Login failed: invalid credentials', { action: 'auth_login' });
       return res.status(401).json({ error: 'Username/Email atau Password tidak cocok' });
@@ -1044,15 +1114,23 @@ apiRouter.post('/auth/login', async (req, res) => {
 
     if (needsRehash) {
       try {
+        const nextHash = await hashPasswordAsync(cleanPassword);
         await db.update(users).set({
           password: '***',
-          passwordHash: hashPassword(cleanPassword),
+          passwordHash: nextHash,
         }).where(eq(users.id, u.id));
       } catch (rehashErr) {
         dbLogger.error('Failed to upgrade legacy password hash on login', rehashErr, { action: 'auth_login' });
       }
     }
 
+    const sessionToken = signSessionToken({
+      userId: u.id,
+      username: u.username,
+      fullName: u.fullName,
+      email: u.email || '',
+    });
+    res.setHeader('Set-Cookie', buildSessionCookieHeader(sessionToken));
     dbLogger.info('Login successful', { action: 'auth_login' });
     res.json({ success: true, user: { id: u.id, username: u.username, fullName: u.fullName, email: u.email } });
   } catch (error: any) {
@@ -1065,6 +1143,7 @@ apiRouter.post('/auth/login', async (req, res) => {
 });
 
 apiRouter.post('/auth/forgot-password', async (req, res) => {
+  if (!enforceAuthRateLimit(req, res, 'forgot')) return;
   try {
     const { identifier } = req.body || {};
     const cleanIdentifier = String(identifier || '').trim();
@@ -1110,37 +1189,161 @@ apiRouter.post('/auth/forgot-password', async (req, res) => {
   }
 });
 
+// Verify Google OAuth access token server-side and issue signed HttpOnly session cookie
+apiRouter.post('/auth/google-session', async (req, res) => {
+  if (!enforceAuthRateLimit(req, res, 'google_oauth')) return;
+  try {
+    const accessToken = String(req.body?.accessToken || '').trim();
+    if (!accessToken) {
+      return res.status(400).json({ error: 'Token akses Google wajib disertakan.' });
+    }
+    const gRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!gRes.ok) {
+      return res.status(401).json({ error: 'Token Google tidak valid atau telah kedaluwarsa.' });
+    }
+    const profile = (await gRes.json()) as { email?: string; name?: string; sub?: string };
+    const verifiedEmail = String(profile?.email || '').trim().toLowerCase();
+    if (!verifiedEmail) {
+      return res.status(401).json({ error: 'Profil Google tidak menyediakan email terverifikasi.' });
+    }
+    const verifiedName = String(profile?.name || verifiedEmail.split('@')[0] || 'Pengguna Google').trim();
+
+    await ensureTablesExist();
+    const existing = await db
+      .select()
+      .from(users)
+      .where(or(eq(users.email, verifiedEmail), eq(users.username, verifiedEmail)));
+
+    let userRecord = existing[0];
+    if (!userRecord) {
+      const newId = `user-${crypto.randomUUID()}`;
+      const randomPassHash = await hashPasswordAsync(crypto.randomBytes(24).toString('hex'));
+      await db.insert(users).values({
+        id: newId,
+        username: verifiedEmail,
+        password: '***',
+        passwordHash: randomPassHash,
+        email: verifiedEmail,
+        fullName: verifiedName,
+      });
+      userRecord = {
+        id: newId,
+        username: verifiedEmail,
+        fullName: verifiedName,
+        email: verifiedEmail,
+      } as any;
+    }
+
+    const sessionToken = signSessionToken({
+      userId: userRecord.id,
+      username: userRecord.username,
+      fullName: userRecord.fullName,
+      email: userRecord.email || verifiedEmail,
+    });
+    res.setHeader('Set-Cookie', buildSessionCookieHeader(sessionToken));
+    res.json({
+      success: true,
+      user: {
+        id: userRecord.id,
+        username: userRecord.username,
+        fullName: userRecord.fullName,
+        email: userRecord.email || verifiedEmail,
+      },
+    });
+  } catch (error: any) {
+    dbLogger.error('Google OAuth session exchange error', error, { action: 'auth_google_session' });
+    res.status(500).json({ error: 'Gagal memverifikasi sesi Google saat ini.' });
+  }
+});
+
+// Return current authenticated user from verified HttpOnly cookie
+apiRouter.get('/auth/me', async (req, res) => {
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ authenticated: false, error: 'Sesi belum aktif atau telah kedaluwarsa.' });
+  }
+  try {
+    await ensureTablesExist();
+    const rows = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        fullName: users.fullName,
+        email: users.email,
+      })
+      .from(users)
+      .where(eq(users.id, session.userId))
+      .limit(1);
+    if (rows.length === 0) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      return res.status(401).json({ authenticated: false, error: 'Akun sesi tidak lagi ditemukan.' });
+    }
+    res.json({ authenticated: true, user: rows[0] });
+  } catch (error: any) {
+    dbLogger.error('GET /auth/me error', error, { action: 'auth_me' });
+    res.status(500).json({ error: 'Gagal memeriksa sesi aktif.' });
+  }
+});
+
+// Clear HttpOnly session cookie on logout
+apiRouter.post('/auth/logout', (_req, res) => {
+  res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+  res.json({ success: true });
+});
+
+// Authenticated password change endpoint (UU PDP / account security)
+apiRouter.post('/auth/change-password', async (req, res) => {
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
+  }
+  try {
+    const currentPassword = String(req.body?.currentPassword || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+    if (!currentPassword || newPassword.length < 6) {
+      return res.status(400).json({
+        error: 'Password saat ini wajib diisi dan password baru minimal 6 karakter.',
+      });
+    }
+    const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+    if (found.length === 0) {
+      return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    }
+    const { valid } = await verifyPasswordAsync(currentPassword, found[0].passwordHash, found[0].password);
+    if (!valid) {
+      return res.status(401).json({ error: 'Password saat ini tidak cocok.' });
+    }
+    const nextHash = await hashPasswordAsync(newPassword);
+    await db
+      .update(users)
+      .set({ password: '***', passwordHash: nextHash })
+      .where(eq(users.id, session.userId));
+    res.json({ success: true, message: 'Password berhasil diperbarui.' });
+  } catch (error: any) {
+    dbLogger.error('Change password error', error, { action: 'auth_change_password' });
+    res.status(500).json({ error: 'Gagal memperbarui password.' });
+  }
+});
+
+// Strict authentication middleware: derives userId ONLY from verified HttpOnly session cookie (fixes S1)
 apiRouter.use(async (req, res, next) => {
   if (req.path.startsWith('/auth/') || req.path === '/health') {
     return next();
   }
 
-  const userId = req.headers['x-user-id'] as string;
-  if (!userId && req.path !== '/init-user') {
-    return res.status(401).json({ error: 'Unauthorized, missing X-User-Id header' });
+  const session = extractSessionFromRequest(req);
+  if (!session || !isValidUserId(session.userId)) {
+    return res.status(401).json({
+      error: 'Sesi login Anda telah berakhir atau tidak valid. Silakan login kembali.',
+      code: 'AUTH_SESSION_REQUIRED',
+    });
   }
 
-  (req as any).userId = userId || MOCK_USER_ID;
+  (req as any).userId = session.userId;
+  (req as any).sessionUser = session;
   next();
-});
-
-apiRouter.post('/init-user', async (req, res) => {
-  try {
-    const existing = await db.select().from(users).where(eq(users.id, MOCK_USER_ID));
-    if (existing.length === 0) {
-      await db.insert(users).values({
-        id: MOCK_USER_ID,
-        username: 'default_user',
-        password: '***',
-        passwordHash: null,
-        fullName: 'Default User',
-      });
-    }
-    res.json({ success: true });
-  } catch (error) {
-    console.error('POST /init-user Error:', formatSafeServerError(error));
-    res.status(500).json({ error: 'Failed to initialize user' });
-  }
 });
 
 // Full state sync GET
@@ -1149,8 +1352,13 @@ apiRouter.get('/sync', async (req, res) => {
     const userId = (req as any).userId;
     await withDbRetry(async () => {
       await ensureTablesExist();
-      await ensureUserExists(userId);
     });
+
+    const ownerCheck = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+    if (ownerCheck.length === 0) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      return res.status(401).json({ error: 'Akun sesi tidak valid. Silakan login ulang.' });
+    }
 
     // Fetch all related entities scoped to userId
     const [
@@ -1171,7 +1379,9 @@ apiRouter.get('/sync', async (req, res) => {
       allSourceDocuments,
       allAuditPrepItems,
       allDayBookEntries,
-      allTdsBookingPayments
+      allTdsBookingPayments,
+      allPartyReconciliations,
+      allPettyCashEntries
     ] = await Promise.all([
       db.select().from(accounts).where(eq(accounts.userId, userId)),
       db.select().from(transactions).where(eq(transactions.userId, userId)),
@@ -1190,7 +1400,9 @@ apiRouter.get('/sync', async (req, res) => {
       db.select().from(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId)),
       db.select().from(auditPreparationItems).where(eq(auditPreparationItems.userId, userId)),
       db.select().from(dayBookEntries).where(eq(dayBookEntries.userId, userId)),
-      db.select().from(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId))
+      db.select().from(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId)),
+      db.select().from(partyLedgerReconciliations).where(eq(partyLedgerReconciliations.userId, userId)),
+      db.select().from(pettyCashEntries).where(eq(pettyCashEntries.userId, userId))
     ]);
 
     const userInvestmentIds = allInvestments.map(i => i.id);
@@ -1219,7 +1431,9 @@ apiRouter.get('/sync', async (req, res) => {
       'bankIn', 'bankOut', 'openingBankBalance', 'bankClosingBalance',
       'digitalIn', 'digitalOut', 'openingDigitalBalance', 'digitalClosingBalance',
       'countedCashBalance', 'countedBankBalance', 'countedDigitalBalance', 'balanceDifference',
-      'grossPaymentBase', 'tdsRatePct', 'tdsDeducted', 'amountDeposited', 'varianceAmount'
+      'grossPaymentBase', 'tdsRatePct', 'tdsDeducted', 'amountDeposited', 'varianceAmount',
+      'ledgerBalance', 'statementBalance', 'difference',
+      'runningCashBalance', 'cashLimit', 'physicalCount', 'countVariance'
     ]);
 
     const mapToNum = (obj: any) => {
@@ -1268,10 +1482,13 @@ apiRouter.get('/sync', async (req, res) => {
       allAuditPrepItems.length > 0 ||
       allDayBookEntries.length > 0 ||
       allTdsBookingPayments.length > 0 ||
+      allPartyReconciliations.length > 0 ||
+      allPettyCashEntries.length > 0 ||
       Boolean(masterCfg);
 
     res.json({
       hasSavedState,
+      syncRevision: Number(masterCfg?.syncRevision ?? 1),
       accounts: allAccounts.map(mapToNum),
       transactions: allTransactions.map(mapToNum),
       budgets: allBudgets.map((b: any) => {
@@ -1294,6 +1511,15 @@ apiRouter.get('/sync', async (req, res) => {
       auditPreparationItems: allAuditPrepItems.map(mapToNum),
       dayBookEntries: allDayBookEntries.map(mapToNum),
       tdsBookingPayments: allTdsBookingPayments.map(mapToNum),
+      partyReconciliations: allPartyReconciliations.map(mapToNum),
+      pettyCashEntries: allPettyCashEntries.map((row) => {
+        const mapped = mapToNum(row);
+        return {
+          ...mapped,
+          physicalCount: mapped.physicalCount !== undefined ? mapped.physicalCount : null,
+          countVariance: mapped.countVariance !== undefined ? mapped.countVariance : null,
+        };
+      }),
       coaList: Array.isArray(masterCfg?.coaList) ? masterCfg.coaList : null,
       masterCategories: Array.isArray(masterCfg?.masterCategories) ? masterCfg.masterCategories : null,
       kprPresets: Array.isArray(masterCfg?.kprPresets) ? masterCfg.kprPresets : null,
@@ -1359,65 +1585,76 @@ async function withDbRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> 
 // Full state sync POST
 apiRouter.post('/sync', async (req, res) => {
   try {
-    const userId = (req as any).userId;
+    const userId = (req as any).userId as string;
     const body = req.body || {};
+
+    // A2 Hardening: Validate double-entry journal integrity server-side BEFORE touching database
+    const hasJournalPayload = Array.isArray(body.journalEntries) && Array.isArray(body.journalLines);
+    if (hasJournalPayload) {
+      const validation = validateBalancedJournalPayload(body.journalEntries, body.journalLines);
+      if (!validation.valid) {
+        return res.status(422).json({
+          error: 'Validasi jurnal double-entry gagal: entri tidak seimbang atau baris jurnal yatim.',
+          code: 'JOURNAL_VALIDATION_FAILED',
+          details: validation.errors.slice(0, 5).join(' | '),
+          validationErrors: validation.errors,
+        });
+      }
+    }
+
+    let nextRevision = 1;
+    let revisionConflict: { currentRevision: number } | null = null;
+    let missingOwner = false;
 
     await withDbRetry(async () => {
       await ensureTablesExist();
-      await ensureUserExists(userId, body.userFullName || body.fullName, body.username);
 
-      // Use transaction to delete and insert
+      const ownerCheck = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+      if (ownerCheck.length === 0) {
+        missingOwner = true;
+        return;
+      }
+
+      // Use transaction to delete and insert (strictly tenant-isolated, zero LIKE / NOT EXISTS cross-tenant clauses — fixes S2)
       await db.transaction(async (tx) => {
-        // 0. Ensure user record exists in users table inside transaction
-        const userDisplayName = String(body.userFullName || body.fullName || 'Pengguna');
-        const userEmail = `${userId}@nusantara.app`;
-        await tx.execute(sql`
-        INSERT INTO users (id, username, password, password_hash, email, full_name, is_premium)
-        VALUES (${userId}, ${userId}, '***', NULL, ${userEmail}, ${userDisplayName}, true)
-        ON CONFLICT (id) DO UPDATE SET 
-          full_name = EXCLUDED.full_name,
-          password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash),
-          password = COALESCE(users.password, EXCLUDED.password);
-      `);
+        // S6 Hardening: Optimistic concurrency revision check
+        const existingCfg = await tx
+          .select({ syncRevision: userMasterConfigs.syncRevision })
+          .from(userMasterConfigs)
+          .where(eq(userMasterConfigs.userId, userId))
+          .limit(1);
+        const currentRev = Number(existingCfg[0]?.syncRevision ?? 0);
+        const expectedRev =
+          typeof body.expectedRevision === 'number' && Number.isFinite(body.expectedRevision)
+            ? body.expectedRevision
+            : null;
+        if (expectedRev !== null && currentRev > 0 && expectedRev < currentRev) {
+          revisionConflict = { currentRevision: currentRev };
+          return;
+        }
+        nextRevision = currentRev + 1;
 
-        // 1. Delete transactions referencing user's accounts or created by user or orphaned
-        await tx.execute(sql`
-        DELETE FROM transactions 
-        WHERE user_id = ${userId} 
-           OR account_id IN (SELECT id FROM accounts WHERE user_id = ${userId})
-           OR account_id LIKE ${userId + '_%'}
-           OR (account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.account_id));
-      `);
+        // 1. Delete user's own transactions strictly scoped by user_id
+        await tx.execute(sql`DELETE FROM transactions WHERE user_id = ${userId};`);
 
-        const hasJournalPayload = Array.isArray(body.journalEntries) && Array.isArray(body.journalLines);
         if (hasJournalPayload) {
           await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
         }
 
-        // 2. Delete recurring transactions
-        await tx.execute(sql`
-        DELETE FROM recurring_transactions 
-        WHERE user_id = ${userId} 
-           OR account_id IN (SELECT id FROM accounts WHERE user_id = ${userId})
-           OR account_id LIKE ${userId + '_%'}
-           OR (account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = recurring_transactions.account_id));
-      `);
+        // 2. Delete user's own recurring transactions
+        await tx.execute(sql`DELETE FROM recurring_transactions WHERE user_id = ${userId};`);
 
-        // 3. Delete debt payments
+        // 3. Delete debt payments strictly owned by user's debts
         await tx.execute(sql`
-        DELETE FROM debt_payments 
-        WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId})
-           OR debt_id LIKE ${userId + '_%'}
-           OR (debt_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM debts WHERE debts.id = debt_payments.debt_id));
-      `);
+          DELETE FROM debt_payments
+          WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId});
+        `);
 
-        // 4. Delete investment price history
+        // 4. Delete investment price history strictly owned by user's investments
         await tx.execute(sql`
-        DELETE FROM investment_price_history 
-        WHERE asset_id IN (SELECT id FROM investments WHERE user_id = ${userId})
-           OR asset_id LIKE ${userId + '_%'}
-           OR (asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM investments WHERE investments.id = investment_price_history.asset_id));
-      `);
+          DELETE FROM investment_price_history
+          WHERE asset_id IN (SELECT id FROM investments WHERE user_id = ${userId});
+        `);
 
         // 5. Delete simple user-scoped tables
         await tx.execute(sql`DELETE FROM emergency_fund_transactions WHERE user_id = ${userId};`);
@@ -1439,27 +1676,24 @@ apiRouter.post('/sync', async (req, res) => {
         if (Array.isArray(body.tdsBookingPayments)) {
           await tx.delete(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId));
         }
+        if (Array.isArray(body.partyReconciliations)) {
+          await tx.delete(partyLedgerReconciliations).where(eq(partyLedgerReconciliations.userId, userId));
+        }
+        if (Array.isArray(body.pettyCashEntries)) {
+          await tx.delete(pettyCashEntries).where(eq(pettyCashEntries.userId, userId));
+        }
 
         // 6. Delete investments, fixed_assets & debts
         await tx.execute(sql`DELETE FROM fixed_assets WHERE user_id = ${userId};`);
         await tx.execute(sql`DELETE FROM investments WHERE user_id = ${userId};`);
         await tx.execute(sql`DELETE FROM debts WHERE user_id = ${userId};`);
 
-        // 7. Ensure no remaining transactions or recurring_transactions reference accounts of userId before deleting accounts
-        await tx.execute(sql`DELETE FROM transactions WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ${userId});`);
-        await tx.execute(sql`DELETE FROM recurring_transactions WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ${userId});`);
-
-        // 8. Delete accounts for user
+        // 7. Delete accounts strictly for userId
         await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId};`);
 
-        // 2. Insert new records safely with mapped IDs and strict deduplication
-        const ensureUserScopedId = (id: string | undefined | null, prefix = 'item', idx = 0) => {
-          if (!id || typeof id !== 'string' || !id.trim()) {
-            return `${userId}_${prefix}_${idx}_${Math.random().toString(36).substring(2, 7)}`;
-          }
-          const cleanId = id.trim();
-          return cleanId.startsWith(userId) ? cleanId : `${userId}_${cleanId}`;
-        };
+        // 2. Insert new records safely with strict `${userId}_` prefix scoping and deduplication
+        const ensureUserScopedId = (id: string | undefined | null, prefix = 'item', idx = 0) =>
+          ensureStrictUserScopedId(id, userId, prefix, idx);
 
         const deduplicateById = <T extends { id: string }>(arr: T[]): T[] => {
           return Array.from(new Map(arr.map(item => [item.id, item])).values());
@@ -1992,6 +2226,89 @@ apiRouter.post('/sync', async (req, res) => {
           }
         }
 
+        // 2i-7. PARTY LEDGER RECONCILIATION REGISTER
+        if (Array.isArray(body.partyReconciliations) && body.partyReconciliations.length > 0) {
+          const mappedPartyRecon = deduplicateById(
+            body.partyReconciliations.map((rec: any, idx: number) => ({
+              id: ensureUserScopedId(rec.id, 'plr', idx),
+              userId,
+              reconciliationNumber: String(rec.reconciliationNumber || `PLR-${idx + 1}`),
+              periodStart: String(rec.periodStart || new Date().toISOString().split('T')[0]),
+              periodEnd: String(rec.periodEnd || new Date().toISOString().split('T')[0]),
+              partyType: String(rec.partyType || 'Bank'),
+              partyName: String(rec.partyName || 'Tanpa Nama Pihak'),
+              partyPanVat: rec.partyPanVat ? String(rec.partyPanVat) : null,
+              ledgerBalance: safeNumberString(rec.ledgerBalance, '0'),
+              statementBalance: safeNumberString(rec.statementBalance, '0'),
+              difference: safeNumberString(rec.difference, '0'),
+              missingInvoices: rec.missingInvoices ? String(rec.missingInvoices) : null,
+              missingReceiptsPayments: rec.missingReceiptsPayments ? String(rec.missingReceiptsPayments) : null,
+              duplicateEntries: rec.duplicateEntries ? String(rec.duplicateEntries) : null,
+              creditDebitNotes: rec.creditDebitNotes ? String(rec.creditDebitNotes) : null,
+              unadjustedAdvances: rec.unadjustedAdvances ? String(rec.unadjustedAdvances) : null,
+              confirmationSent: String(rec.confirmationSent || 'No'),
+              confirmationDate: rec.confirmationDate ? String(rec.confirmationDate) : null,
+              confirmationStatus: String(rec.confirmationStatus || 'Not Sent'),
+              differenceReason: rec.differenceReason ? String(rec.differenceReason) : null,
+              adjustmentRequired: String(rec.adjustmentRequired || 'No'),
+              adjustmentEntry: rec.adjustmentEntry ? String(rec.adjustmentEntry) : null,
+              adjustmentDate: rec.adjustmentDate ? String(rec.adjustmentDate) : null,
+              adjustedBy: rec.adjustedBy ? String(rec.adjustedBy) : null,
+              reconciliationFrequency: String(rec.reconciliationFrequency || 'Monthly'),
+              reviewedBy: rec.reviewedBy ? String(rec.reviewedBy) : null,
+              status: String(rec.status || 'Not started'),
+              notes: rec.notes ? String(rec.notes) : null,
+              updatedAt: rec.updatedAt ? String(rec.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedPartyRecon.length > 0) {
+            await tx.insert(partyLedgerReconciliations).values(mappedPartyRecon as any).onConflictDoNothing();
+          }
+        }
+
+        // 2i-8. PETTY CASH MANAGEMENT REGISTER
+        if (Array.isArray(body.pettyCashEntries) && body.pettyCashEntries.length > 0) {
+          const mappedPettyCash = deduplicateById(
+            body.pettyCashEntries.map((entry: any, idx: number) => ({
+              id: ensureUserScopedId(entry.id, 'pc', idx),
+              userId,
+              entryNumber: String(entry.entryNumber || `PC-${idx + 1}`),
+              entryDate: String(entry.entryDate || new Date().toISOString().split('T')[0]),
+              entryType: String(entry.entryType || 'Payment'),
+              payee: String(entry.payee || ''),
+              purpose: String(entry.purpose || ''),
+              cashOut: safeNumberString(entry.cashOut, '0'),
+              cashIn: safeNumberString(entry.cashIn, '0'),
+              runningCashBalance: safeNumberString(entry.runningCashBalance, '0'),
+              cashLimit: safeNumberString(entry.cashLimit, '0'),
+              withinLimit: String(entry.withinLimit || 'Yes'),
+              custodian: String(entry.custodian || ''),
+              supportingDocument: entry.supportingDocument ? String(entry.supportingDocument) : null,
+              documentReference: entry.documentReference ? String(entry.documentReference) : null,
+              voucherNumber: entry.voucherNumber ? String(entry.voucherNumber) : null,
+              approvedBy: entry.approvedBy ? String(entry.approvedBy) : null,
+              physicalCountDate: entry.physicalCountDate ? String(entry.physicalCountDate) : null,
+              physicalCount:
+                entry.physicalCount === null || entry.physicalCount === undefined || entry.physicalCount === ''
+                  ? null
+                  : safeNumberString(entry.physicalCount, '0'),
+              countVariance:
+                entry.countVariance === null || entry.countVariance === undefined || entry.countVariance === ''
+                  ? null
+                  : safeNumberString(entry.countVariance, '0'),
+              varianceStatus: String(entry.varianceStatus || 'Not counted'),
+              investigationNotes: entry.investigationNotes ? String(entry.investigationNotes) : null,
+              ledgerAccount: String(entry.ledgerAccount || '1001 - Kas Kecil'),
+              entryVerified: String(entry.entryVerified || 'No'),
+              notes: entry.notes ? String(entry.notes) : null,
+              updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedPettyCash.length > 0) {
+            await tx.insert(pettyCashEntries).values(mappedPettyCash as any).onConflictDoNothing();
+          }
+        }
+
         // 2j. USER MASTER CONFIGS (COA List, Master Categories, KPR Presets, KPR COA Mapping, Change Logs, Investment Goals)
         const scopedInvestmentGoals = Array.isArray(body.investmentGoals)
           ? body.investmentGoals.map((g: any) => ({
@@ -2011,6 +2328,7 @@ apiRouter.post('/sync', async (req, res) => {
             masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : null,
             investmentGoals: scopedInvestmentGoals,
             referenceCatalog: body.referenceCatalog && typeof body.referenceCatalog === 'object' ? body.referenceCatalog : null,
+            syncRevision: nextRevision,
             updatedAt: new Date(),
           })
           .onConflictDoUpdate({
@@ -2023,13 +2341,26 @@ apiRouter.post('/sync', async (req, res) => {
               masterChangeLogs: Array.isArray(body.masterChangeLogs) ? body.masterChangeLogs.slice(0, 100) : sql`${userMasterConfigs.masterChangeLogs}`,
               investmentGoals: Array.isArray(body.investmentGoals) ? scopedInvestmentGoals : sql`${userMasterConfigs.investmentGoals}`,
               referenceCatalog: body.referenceCatalog && typeof body.referenceCatalog === 'object' ? body.referenceCatalog : sql`${userMasterConfigs.referenceCatalog}`,
+              syncRevision: nextRevision,
               updatedAt: new Date(),
             },
           });
       });
     });
 
-    res.json({ success: true });
+    if (missingOwner) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      return res.status(401).json({ error: 'Akun sesi tidak ditemukan. Silakan login kembali.' });
+    }
+    if (revisionConflict) {
+      return res.status(409).json({
+        error: 'Data telah diperbarui dari sesi/tab lain. Muat ulang data terbaru agar tidak menimpa perubahan.',
+        code: 'SYNC_REVISION_CONFLICT',
+        currentRevision: (revisionConflict as { currentRevision: number }).currentRevision,
+      });
+    }
+
+    res.json({ success: true, syncRevision: nextRevision });
   } catch (error: any) {
     const safeErr = formatSafeServerError(error);
     console.error("POST /sync Error:", safeErr);

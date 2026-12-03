@@ -29,6 +29,8 @@ export interface SyncDataPackage {
   auditPreparationItems?: any[];
   dayBookEntries?: any[];
   tdsBookingPayments?: any[];
+  partyReconciliations?: any[];
+  pettyCashEntries?: any[];
   _lastUpdated?: string;
 }
 
@@ -110,6 +112,8 @@ export function mergeSyncData(localData: SyncDataPackage, cloudData: SyncDataPac
     auditPreparationItems: deduplicateById(localData.auditPreparationItems, cloudData.auditPreparationItems),
     dayBookEntries: deduplicateById(localData.dayBookEntries, cloudData.dayBookEntries),
     tdsBookingPayments: deduplicateById(localData.tdsBookingPayments, cloudData.tdsBookingPayments),
+    partyReconciliations: deduplicateById(localData.partyReconciliations, cloudData.partyReconciliations),
+    pettyCashEntries: deduplicateById(localData.pettyCashEntries, cloudData.pettyCashEntries),
     _lastUpdated: new Date().toISOString()
   };
 }

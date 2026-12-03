@@ -15,6 +15,8 @@ import {
   AuditPreparationItem,
   DayBookEntry,
   TdsBookingRecord,
+  PartyLedgerReconciliationRecord,
+  PettyCashEntryRecord,
 } from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import { AccountCOA, CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
@@ -140,11 +142,15 @@ interface ReportsTabProps {
   auditPreparationItems?: AuditPreparationItem[];
   dayBookEntries?: DayBookEntry[];
   tdsBookingPayments?: TdsBookingRecord[];
+  partyReconciliations?: PartyLedgerReconciliationRecord[];
+  pettyCashEntries?: PettyCashEntryRecord[];
   onUpdateMonthlyClosings?: (next: MonthlyClosingStatement[]) => void;
   onUpdateSourceDocuments?: (next: SourceDocumentRecord[]) => void;
   onUpdateAuditPreparationItems?: (next: AuditPreparationItem[]) => void;
   onUpdateDayBookEntries?: (next: DayBookEntry[]) => void;
   onUpdateTdsBookingPayments?: (next: TdsBookingRecord[]) => void;
+  onUpdatePartyReconciliations?: (next: PartyLedgerReconciliationRecord[]) => void;
+  onUpdatePettyCashEntries?: (next: PettyCashEntryRecord[]) => void;
   onUpdateMasterCategories?: (newCats: CategoryNode[]) => void;
   onResetMasterCategories?: () => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
@@ -178,11 +184,15 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   auditPreparationItems = [],
   dayBookEntries = [],
   tdsBookingPayments = [],
+  partyReconciliations = [],
+  pettyCashEntries = [],
   onUpdateMonthlyClosings,
   onUpdateSourceDocuments,
   onUpdateAuditPreparationItems,
   onUpdateDayBookEntries,
   onUpdateTdsBookingPayments,
+  onUpdatePartyReconciliations,
+  onUpdatePettyCashEntries,
   onUpdateMasterCategories,
   onResetMasterCategories,
   onUpdateAccounts,
@@ -1321,11 +1331,15 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           auditPreparationItems={auditPreparationItems}
           dayBookEntries={dayBookEntries}
           tdsBookingPayments={tdsBookingPayments}
+          partyReconciliations={partyReconciliations}
+          pettyCashEntries={pettyCashEntries}
           onUpdateMonthlyClosings={(next) => onUpdateMonthlyClosings?.(next)}
           onUpdateSourceDocuments={(next) => onUpdateSourceDocuments?.(next)}
           onUpdateAuditPreparationItems={(next) => onUpdateAuditPreparationItems?.(next)}
           onUpdateDayBookEntries={(next) => onUpdateDayBookEntries?.(next)}
           onUpdateTdsBookingPayments={(next) => onUpdateTdsBookingPayments?.(next)}
+          onUpdatePartyReconciliations={(next) => onUpdatePartyReconciliations?.(next)}
+          onUpdatePettyCashEntries={(next) => onUpdatePettyCashEntries?.(next)}
         />
       )}
 

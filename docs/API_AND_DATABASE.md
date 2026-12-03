@@ -1,6 +1,6 @@
 # Spesifikasi Backend API, Gemini AI, & Database PostgreSQL
 
-Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), skema Drizzle ORM **21 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna, seluruh endpoint REST `/api/db/*`, dan seluruh **21 endpoint analitik Gemini AI** di `/api/*`.
+Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`, `src/server/security.ts`), skema Drizzle ORM **23 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna berbasis sesi cookie `HttpOnly`, seluruh endpoint REST `/api/db/*`, dan seluruh **21 endpoint analitik Gemini AI** terautentikasi & berbatas laju di `/api/*`.
 
 > Untuk detail celah keamanan yang ditemukan pada audit Desember 2026 serta rencana remediasi, lihat **[SECURITY.md](./SECURITY.md)** dan **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)**.
 
@@ -12,9 +12,9 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), s
 - Fungsi `resolveNeonConnectionUrl()` mencari string koneksi berurutan dari `NEON_DATABASE_URL`, `DATABASE_URL`, `POSTGRES_URL`, dan `POSTGRES_PRISMA_URL`.
 - Fungsi `buildNeonPoolConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`), opsi `DATABASE_SSL_STRICT`, serta sertifikat CA opsional (`DATABASE_SSL_CA` / `PGSSLROOTCERT`). Metadata publik (`publicDbConnectionMetadata`) menyembunyikan hostname, port, nama database, dan kredensial.
 - Pool `pg.Pool` (`max: 10`, `idleTimeoutMillis: 20000`, `connectionTimeoutMillis: 15000`, `keepAlive: true`) diekspor bersama instance Drizzle ORM (`db`).
-- Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **21 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, membuat indeks jurnal, tutup buku, day book & TDS, dan menjalankan **`fixFkConstraints()`**.
+- Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **23 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (termasuk `sync_revision`), membuat indeks jurnal, tutup buku, day book, kas kecil, rekonsiliasi pihak & TDS, dan menjalankan **`fixFkConstraints()`**.
 
-### 1.2 Skema 21 Tabel PostgreSQL (`src/db/schema.ts`)
+### 1.2 Skema 23 Tabel PostgreSQL (`src/db/schema.ts`)
 
 | # | Nama Tabel SQL | Kolom Kunci & Relasi Utama |
 | :--- | :--- | :--- |
@@ -33,12 +33,14 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), s
 | 13 | `emergency_fund_configs` | `user_id` (PK & FK → `users.id`), `job_stability`, `dependents`, `monthly_expense` |
 | 14 | `emergency_fund_transactions` | `id` (PK), `user_id`, `date`, `type`, `amount`, `location`, `description` |
 | 15 | `savings_goals` | `id` (PK), `user_id`, `title`, `target_amount`, `current_amount`, `target_date`, `category`, `notes` |
-| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals`, `reference_catalog` (kategori utang/investasi/satuan/aset tetap/target tabungan, preset penyedia pinjaman, parameter pajak PPh/PTKP, jenis dokumen, seksi audit, objek pajak TDS/PPh, mode Day Book — semua `jsonb`), `updated_at` |
+| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `sync_revision` (integer, kontrol konkurensi optimistik HTTP `409`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals`, `reference_catalog` (kategori utang/investasi/satuan/aset tetap/target tabungan, preset penyedia pinjaman, parameter pajak PPh/PTKP, jenis dokumen, seksi audit, objek pajak TDS/PPh, mode Day Book, jenis pihak rekonsiliasi, dokumen pendukung kas kecil — semua `jsonb`), `updated_at` |
 | 17 | `monthly_closing_statements` | `id` (PK), `user_id` (FK → `users.id`), `closing_number` (`CL-YYYY-MM`), `period_key`, `period_start`, `period_end`, 12 gerbang rekonsiliasi (`cash_reconciled`, `bank_reconciled`, `party_ledgers_reconciled`, `inventory_reconciled`, `tds_reconciled`, `other_statutory_liabilities_reconciled`, `receivables_reviewed`, `payables_reviewed`, `accruals_prepayments_reviewed`, `vat_tax_account_reviewed`, `trial_balance_prepared`, `financial_statements_prepared`), snapshot angka (`revenue`, `gross_profit`, `net_profit_loss`, `depreciation_recorded`, `payables_outstanding`, `working_capital`, `cash_flow_position`), `financial_position`, `open_adjustments`, `status`, `is_period_locked`, `reopened_reason` |
 | 18 | `source_document_filings` | `id` (PK), `user_id` (FK → `users.id`), `document_reference` (`DOC-YYYY-XXXX`), `document_type`, `document_number`, `document_date`, `party_name`, `party_tax_id`, `amount`, `currency`, `tax_amount`, `tds_amount`, `source_department`, `index_key` (`YYYY/MM/PARTY`), `storage_location`, `retention_period`, `linked_voucher`, `linked_transaction_id`, `document_availability`, `verification_status`, `verified_by`, `verified_date` |
 | 19 | `audit_preparation_items` | `id` (PK), `user_id` (FK → `users.id`), `audit_item`, `section` (10 seksi audit), `document_required`, `reference_location`, `period_covered`, `requested_date`, `received_date`, `days_pending`, `prepared_by`, `reviewed_by`, `query_raised`, `query_detail`, `auditor_note`, `adjustment_required`, `adjustment_reference`, `adjusted`, `status`, `notes` |
 | 20 | `day_book_entries` | `id` (PK), `user_id` (FK → `users.id`), `entry_number` (`DB-YYYYMMDD-SUM`), `entry_date`, `row_type` (`Movement` \| `Day Summary`), `book_section` (`Cash Book` \| `Bank Book` \| `Digital Payments Book` \| `All Books`), `cash_in/out`, `opening/closing_cash_balance`, `bank_in/out`, `opening/closing_bank_balance`, `digital_in/out`, `opening/closing_digital_balance`, `counted_cash/bank/digital_balance`, `debit_credit_presentation`, `duplicate_check`, `balance_difference`, `reconciliation_status`, `entry_verified`, `notes` |
 | 21 | `tds_booking_payments` | `id` (PK), `user_id` (FK → `users.id`), `tds_record_number` (`TDS-YYYY-XXXX`), `tax_period`, `nature_of_payment`, `payee_name`, `payee_pan`, `transaction_reference`, `linked_transaction_id`, `payment_date`, `gross_payment_base`, `tds_rate_pct`, `tds_deducted`, `deducted_on`, `tds_payable_ledger`, `deposit_date`, `challan_bank_reference`, `amount_deposited`, `return_filed_date`, `return_reference`, `ledger_reconciliation`, `variance_amount`, `reconciliation_frequency`, `status`, `notes` |
+| 22 | `party_ledger_reconciliations` | `id` (PK), `user_id` (FK → `users.id`), `reconciliation_number` (`PLR-YYYY-MM-XXX`), `period_start`, `period_end`, `party_type`, `party_name`, `party_pan_vat`, `ledger_balance`, `statement_balance`, `difference`, `missing_invoices`, `missing_receipts_payments`, `duplicate_entries`, `credit_debit_notes`, `unadjusted_advances`, `confirmation_sent/date/status`, `difference_reason`, `adjustment_required/entry/date/adjusted_by`, `reconciliation_frequency`, `reviewed_by`, `status`, `notes` (27 kolom standar) |
+| 23 | `petty_cash_entries` | `id` (PK), `user_id` (FK → `users.id`), `entry_number` (`PC-YYYY-MM-XXX`), `entry_date`, `entry_type` (`Payment` \| `Replenishment` \| `Receipt` \| `Count`), `payee`, `purpose`, `cash_out`, `cash_in`, `running_cash_balance`, `cash_limit`, `within_limit`, `custodian`, `supporting_document`, `document_reference`, `voucher_number`, `approved_by`, `physical_count_date`, `physical_count` (nullable — `NULL` berarti `Not counted`, tidak pernah diisi `0`), `count_variance` (nullable), `variance_status`, `investigation_notes`, `ledger_account`, `entry_verified`, `notes` (24 kolom standar) |
 
 > **Drizzle Kit (`src/db/drizzle.config.ts`)**: Mengarahkan `schema` ke `./src/db/schema.ts` dengan dialect `postgresql`.
 
@@ -48,42 +50,51 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), s
 
 Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 
-### 2.1 Utilitas Keamanan & Ketahanan
-- **Password Hashing**: `crypto.scryptSync` dengan salt acak 16-byte (`format: scrypt$<salt>$<hash>`) dan verifikasi `crypto.timingSafeEqual`, termasuk migrasi otomatis ke format `scrypt$` saat akun legacy berhasil login.
+### 2.1 Utilitas Keamanan & Ketahanan (`src/server/security.ts` & `src/server/api.ts`)
+- **Password Hashing Asinkron (S7)**: `hashPasswordAsync` / `verifyPasswordAsync` memakai `crypto.scrypt` non-blocking (`util.promisify`) dengan salt acak 16-byte (`format: scrypt$<salt>$<hash>`) dan `crypto.timingSafeEqual`, termasuk migrasi otomatis ke format `scrypt$` saat akun legacy berhasil login.
+- **Sesi Cookie `HttpOnly` Tertandatangani (S1)**: Login/registrasi/OAuth Google menerbitkan cookie **`nw_session`** bertanda tangan **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Path=/; Secure` di produksi) menggunakan `SESSION_SECRET`. Seluruh endpoint `/api/db/*` privat dan 21 endpoint AI `/api/*` menurunkan `userId` eksklusif dari `extractSessionFromRequest(req)` — header `X-User-Id` buatan klien tidak lagi dipercaya.
+- **Isolasi Multi-Tenant Ketat (S2)**: Seluruh klausa wildcard `LIKE` / `NOT EXISTS` lintas-tenant telah dihapus dari `POST /api/db/sync`. Penghapusan dibatasi ketat `WHERE user_id = ${userId}` (dan subquery `WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId})` / `asset_id IN (...)`). `ensureStrictUserScopedId` mewajibkan prefix persis `${userId}_` untuk mencegah *prefix aliasing* (`user-1` vs `user-10`).
+- **Validasi Jurnal Double-Entry Server-Side (A2)**: `validateBalancedJournalPayload` dijalankan di `POST /api/db/sync` sebelum transaksi DB; menolak jurnal tidak seimbang (Debet ≠ Kredit), bernilai negatif, atau baris jurnal yatim dengan **HTTP `422` (`JOURNAL_VALIDATION_FAILED`)**.
+- **Kontrol Konkurensi Optimistik (S6)**: Kolom `user_master_configs.sync_revision` mengembalikan nomor revisi di `GET/POST /api/db/sync`. Bila klien mengirim `expectedRevision` yang basi, server membalas **HTTP `409 Conflict` (`SYNC_REVISION_CONFLICT`)** dan klien otomatis memuat ulang versi terbaru.
+- **Rate Limiter Sliding-Window (S4/S7)**: Pembatasan laju terpasang pada `/api/db/auth/*` (12 req / 15 menit per IP) dan seluruh 21 endpoint AI `/api/*` (60 req / 15 menit per sesi/IP).
 - **Redaksi Error & Log (`src/utils/dbLogger.ts`)**: `formatSafeServerError` dan `sanitizeSensitiveText` menyamarkan token, API key, URL database, dan pesan error SQL mentah sebelum dicatat atau dikembalikan ke klien.
 - **Retry Koneksi (`withDbRetry`)**: Menjalankan operasi query/transaksi hingga 3 percobaan ulang dengan jeda backoff apabila Neon PostgreSQL mengalami *timeout* atau *cold start*.
-- **Isolasi ID per User (`ensureUserScopedId` & `deduplicateById`)**: Memastikan baris memiliki prefix ID per pengguna agar tidak bentrok antar pengguna. *(Catatan audit S1/S2: lihat [SECURITY.md](./SECURITY.md) untuk rencana migrasi ke autentikasi cookie `HttpOnly` dan penghapusan klausa `LIKE` lintas-tenant.)*
 
 ### 2.2 Daftar Endpoint `/api/db/*`
 
-**A. Kesehatan & Autentikasi (tanpa `X-User-Id`):**
+**A. Kesehatan & Autentikasi:**
 
 | Method & Path | Fungsi |
 | :--- | :--- |
 | `GET /api/db/health` | Memeriksa koneksi pool Neon PostgreSQL, kesiapan tabel `users`, dan latensi (metadata host/kredensial teredaksi). |
-| `POST /api/db/auth/register` | Mendaftarkan pengguna baru (validasi password minimal 6 karakter di server, hash `scrypt$`, cek duplikasi username/email). |
-| `POST /api/db/auth/login` | Autentikasi `username`/`email` + `password` via `verifyPassword` (`timingSafeEqual`) + upgrade hash otomatis untuk akun lama. |
-| `POST /api/db/auth/forgot-password` | Memproses permintaan pemulihan kata sandi tanpa membocorkan token/resetLink pada respons JSON maupun log. |
+| `POST /api/db/auth/register` | Mendaftarkan pengguna baru dengan ID `user-${crypto.randomUUID()}` (password minimal 6 karakter, hash asinkron `scrypt$`, rate-limited) dan menerbitkan cookie `nw_session`. |
+| `POST /api/db/auth/login` | Autentikasi `username`/`email` + `password` via `verifyPasswordAsync` (`timingSafeEqual`, rate-limited) + upgrade hash otomatis + penerbitan cookie `nw_session`. |
+| `POST /api/db/auth/google-session` | Memverifikasi Google OAuth `accessToken` secara server-side (`googleapis.com/oauth2/v3/userinfo`), memetakan/membuat akun terverifikasi, dan menerbitkan cookie `nw_session`. |
+| `GET /api/db/auth/me` | Mengembalikan identitas sesi aktif dari cookie `nw_session` terverifikasi (`401` bila sesi tidak valid/kedaluwarsa). |
+| `POST /api/db/auth/logout` | Menghapus cookie sesi `nw_session` (`Max-Age=0`). |
+| `POST /api/db/auth/change-password` | Mengganti kata sandi pengguna terautentikasi (memverifikasi `currentPassword` dan menyimpan hash `scrypt$` baru). |
+| `POST /api/db/auth/forgot-password` | Memproses permintaan pemulihan kata sandi secara seragam tanpa membocorkan token/resetLink pada respons JSON maupun log (rate-limited). |
 
-**B. Diagnostik, Inisialisasi & Sinkronisasi (memerlukan header `X-User-Id`):**
+**B. Diagnostik & Sinkronisasi (memerlukan cookie sesi `nw_session` terverifikasi):**
 
 | Method & Path | Fungsi & Proteksi |
 | :--- | :--- |
-| `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi (`?limit=`, maks 20). Memerlukan `X-User-Id`. |
-| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **21 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan `X-User-Id`. |
-| `GET /api/db/inspect-users` | Menginspeksi ringkasan **1 baris milik pengguna terautentikasi** (`WHERE id = $1`) dengan kolom password teredaksi. Memerlukan `X-User-Id`. |
-| `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan `X-User-Id`. |
-| `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan header `X-User-Id` disertakan. |
-| `POST /api/db/init-user` | Inisialisasi akun default internal bila belum tersedia. |
-| `GET /api/db/sync` | Mengambil seluruh entitas milik `userId` (termasuk `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, `dayBookEntries`, `tdsBookingPayments`, serta `user_master_configs`: `coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`, `investmentGoals`, `referenceCatalog`) dalam satu respons JSON. |
-| `POST /api/db/sync` | Menyimpan state finansial penuh milik `userId` dalam `db.transaction` dengan `withDbRetry`, membersihkan baris lama dalam urutan FK-safe, lalu menyisipkan ulang entitas dan buku besar jurnal secara atomik. |
+| `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi (`?limit=`, maks 20). Memerlukan sesi valid. |
+| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **23 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan sesi valid. |
+| `GET /api/db/inspect-users` | Menginspeksi ringkasan **1 baris milik pengguna terautentikasi** (`WHERE id = $1`) dengan kolom password teredaksi. Memerlukan sesi valid. |
+| `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan sesi valid. |
+| `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan sesi valid. |
+| `GET /api/db/sync` | Mengambil seluruh entitas milik `session.userId` (termasuk `syncRevision`, `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, `dayBookEntries`, `tdsBookingPayments`, `partyReconciliations`, `pettyCashEntries`, serta `user_master_configs`) dalam satu respons JSON. Tanpa auto-provisioning user. |
+| `POST /api/db/sync` | Memvalidasi `expectedRevision` (`409` jika basi) dan keseimbangan jurnal (`422` jika tak seimbang/yatim), lalu menyimpan state finansial penuh milik `session.userId` dalam `db.transaction` dengan `withDbRetry` pada **23 tabel** PostgreSQL secara atomik dan ketat per tenant. |
 
 ---
 
 ## 3. Endpoint Utama Server & 21 Endpoint Gemini AI (`server.ts`)
 
 ### 3.1 Utilitas & Hardening HTTP (`server.ts`)
-- Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, dan batas payload `express.json({ limit: "5mb" })`.
+- Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
+- Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh **21 endpoint AI** (mengecualikan `/api/health`, `/api/firebase-config`, dan `/api/db/*`).
+- Pada `/api/parse-natural-transaction`, fallback rules-based jujur (`isFallback: true`, `needsManualAmount: true` bila nominal tidak terdeteksi — tidak lagi mengisi `50000` fiktif).
 
 | Method & Path | Fungsi |
 | :--- | :--- |
@@ -133,13 +144,13 @@ Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single So
   [Login Pengguna]
          │
          ▼
-  GET /api/db/sync (Header: X-User-Id) ──► Hidrasi Penuh State + Master Configs + Journal Ledger
-         │                                  (isPgHydrated = true; tanpa fallback cache localStorage)
+  GET /api/db/sync (Cookie: nw_session HttpOnly) ──► Hidrasi Penuh State + syncRevision + Master Configs + Journal Ledger
+         │                                           (isPgHydrated = true; 401 -> auto logout ke LoginScreen)
          ▼
   [Mutasi State React di App.tsx]
-         ├──► [1] Neon PostgreSQL Sync (debounce 450ms + payload signature deduplication)
-         │          └── syncToPostgres() (retry eksponensial 3x) -> POST /api/db/sync
-         │                └── withDbRetry(3x) -> db.transaction() -> 21 tabel PostgreSQL
+         ├──► [1] Neon PostgreSQL Sync (debounce 450ms + payload signature dedup + expectedRevision)
+         │          └── syncToPostgres() (retry 3x untuk error jaringan; tanpa retry untuk 401/409/422) -> POST /api/db/sync
+         │                └── validateBalancedJournalPayload() -> expectedRevision check -> withDbRetry(3x) -> db.transaction() -> 23 tabel PostgreSQL
          │
          └──► [2] Google Sheets Cloud Sync (opsional, debounce 650ms + signature dedup)
                     └── Hanya aktif pasca-hidrasi PostgreSQL jika cloudSync === true
