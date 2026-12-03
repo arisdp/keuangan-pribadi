@@ -320,7 +320,9 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
   const totalAccumulatedValue = goals.reduce((sum, g) => sum + resolveGoalCurrentAmount(g), 0);
   const overallCompletionPct =
     totalTargetValue > 0 ? Math.min(100, (totalAccumulatedValue / totalTargetValue) * 100) : 0;
-  const completedGoalsCount = goals.filter((g) => resolveGoalCurrentAmount(g) >= g.targetAmount).length;
+  const completedGoalsCount = goals.filter(
+    (g) => g.targetAmount > 0 && resolveGoalCurrentAmount(g) >= g.targetAmount
+  ).length;
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
@@ -429,8 +431,11 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
               ? investments.find((i) => i.id === goal.linkedAssetId)?.balance ?? goal.currentAmount
               : goal.currentAmount;
 
-            const progressPct = Math.min(100, Math.max(0, (currentVal / goal.targetAmount) * 100));
-            const isCompleted = progressPct >= 100;
+            const progressPct =
+              goal.targetAmount > 0
+                ? Math.min(100, Math.max(0, (currentVal / goal.targetAmount) * 100))
+                : 0;
+            const isCompleted = goal.targetAmount > 0 && progressPct >= 100;
             const remainingVal = Math.max(0, goal.targetAmount - currentVal);
             const dueInfo = getGoalDaysRemaining(goal.targetDate);
 
@@ -506,8 +511,8 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                           const dur = calculateInvestmentDuration(
                             currentVal,
                             goal.targetAmount,
-                            goal.monthlyContribution || 1000000,
-                            goal.annualReturnRate || 10
+                            goal.monthlyContribution ?? 1000000,
+                            goal.annualReturnRate ?? 10
                           );
                           return (
                             <span className="bg-indigo-600 text-white font-mono px-2 py-0.5 rounded text-[10px]">
@@ -527,8 +532,8 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                         const dur = calculateInvestmentDuration(
                           currentVal,
                           goal.targetAmount,
-                          goal.monthlyContribution || 1000000,
-                          goal.annualReturnRate || 10
+                          goal.monthlyContribution ?? 1000000,
+                          goal.annualReturnRate ?? 10
                         );
                         return (
                           <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300 space-y-0.5">
@@ -537,8 +542,8 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                               <strong className="text-indigo-700 dark:text-indigo-300 font-bold">{dur.targetReachedDateStr}</strong>
                             </div>
                             <div className="flex justify-between text-[10px] text-slate-500 pt-0.5 border-t border-indigo-100 dark:border-indigo-900/60">
-                              <span>Top-up: {formatterIDR.format(goal.monthlyContribution || 1000000)}/bln</span>
-                              <span>Return: {goal.annualReturnRate || 10}%/thn</span>
+                              <span>Top-up: {formatterIDR.format(goal.monthlyContribution ?? 1000000)}/bln</span>
+                              <span>Return: {goal.annualReturnRate ?? 10}%/thn</span>
                             </div>
                           </div>
                         );

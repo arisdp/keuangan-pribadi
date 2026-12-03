@@ -7,7 +7,8 @@ import {
   budgets, debts, fixedAssets, recurringTransactions, savingsGoals,
   emergencyFundConfigs, emergencyFundTransactions, investmentPriceHistory, debtPayments,
   userMasterConfigs, journalEntries, journalLines,
-  monthlyClosingStatements, sourceDocumentFilings, auditPreparationItems
+  monthlyClosingStatements, sourceDocumentFilings, auditPreparationItems,
+  dayBookEntries, tdsBookingPayments
 } from '../db/schema';
 import { dbLogger, formatSafeServerError } from '../utils/dbLogger';
 
@@ -425,7 +426,77 @@ export async function ensureTablesExist(): Promise<boolean> {
           notes text,
           updated_at text
         )`,
-        `CREATE INDEX IF NOT EXISTS audit_prep_user_status_idx ON audit_preparation_items(user_id, status)`
+        `CREATE INDEX IF NOT EXISTS audit_prep_user_status_idx ON audit_preparation_items(user_id, status)`,
+        `CREATE TABLE IF NOT EXISTS day_book_entries (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          entry_number text NOT NULL,
+          entry_date text NOT NULL,
+          row_type text NOT NULL DEFAULT 'Day Summary',
+          book_section text NOT NULL DEFAULT 'All Books',
+          transaction_reference text,
+          voucher_number text,
+          party text,
+          narration text,
+          mode text,
+          cash_in numeric(15, 2) NOT NULL DEFAULT 0,
+          cash_out numeric(15, 2) NOT NULL DEFAULT 0,
+          opening_cash_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          cash_closing_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          bank_in numeric(15, 2) NOT NULL DEFAULT 0,
+          bank_out numeric(15, 2) NOT NULL DEFAULT 0,
+          opening_bank_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          bank_closing_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          digital_in numeric(15, 2) NOT NULL DEFAULT 0,
+          digital_out numeric(15, 2) NOT NULL DEFAULT 0,
+          opening_digital_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          digital_closing_balance numeric(15, 2) NOT NULL DEFAULT 0,
+          counted_cash_balance numeric(15, 2),
+          counted_bank_balance numeric(15, 2),
+          counted_digital_balance numeric(15, 2),
+          debit_credit_presentation text NOT NULL DEFAULT '',
+          source_documents text,
+          duplicate_check text NOT NULL DEFAULT 'Not Checked',
+          balance_difference numeric(15, 2),
+          reconciliation_status text NOT NULL DEFAULT 'Unknown',
+          prepared_by text,
+          reviewed_by text,
+          entry_verified text NOT NULL DEFAULT 'Not started',
+          notes text,
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS day_book_user_date_idx ON day_book_entries(user_id, entry_date)`,
+        `CREATE TABLE IF NOT EXISTS tds_booking_payments (
+          id text PRIMARY KEY,
+          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          tds_record_number text NOT NULL,
+          tax_period text NOT NULL,
+          nature_of_payment text NOT NULL,
+          payee_name text NOT NULL DEFAULT '',
+          payee_pan text,
+          transaction_reference text,
+          linked_transaction_id text,
+          payment_date text NOT NULL,
+          gross_payment_base numeric(15, 2) NOT NULL DEFAULT 0,
+          tds_rate_pct numeric(8, 4) NOT NULL DEFAULT 0,
+          tds_deducted numeric(15, 2) NOT NULL DEFAULT 0,
+          deducted_on text,
+          tds_payable_ledger text NOT NULL DEFAULT 'Utang Pajak / PPh',
+          deposit_date text,
+          challan_bank_reference text,
+          amount_deposited numeric(15, 2) NOT NULL DEFAULT 0,
+          return_filed_date text,
+          return_reference text,
+          ledger_reconciliation text NOT NULL DEFAULT 'Pending',
+          variance_amount numeric(15, 2) NOT NULL DEFAULT 0,
+          reconciliation_frequency text NOT NULL DEFAULT 'Monthly',
+          prepared_by text,
+          reviewed_by text,
+          status text NOT NULL DEFAULT 'Not started',
+          notes text,
+          updated_at text
+        )`,
+        `CREATE INDEX IF NOT EXISTS tds_booking_user_period_idx ON tds_booking_payments(user_id, tax_period)`
       ];
 
       for (const q of tableQueries) {
@@ -694,6 +765,8 @@ const ALLOWED_SCHEMA_TABLES = new Set([
   'monthly_closing_statements',
   'source_document_filings',
   'audit_preparation_items',
+  'day_book_entries',
+  'tds_booking_payments',
 ]);
 
 // Endpoint to inspect table schema (requires authenticated X-User-Id)
@@ -1096,7 +1169,9 @@ apiRouter.get('/sync', async (req, res) => {
       allJournalLines,
       allMonthlyClosings,
       allSourceDocuments,
-      allAuditPrepItems
+      allAuditPrepItems,
+      allDayBookEntries,
+      allTdsBookingPayments
     ] = await Promise.all([
       db.select().from(accounts).where(eq(accounts.userId, userId)),
       db.select().from(transactions).where(eq(transactions.userId, userId)),
@@ -1113,7 +1188,9 @@ apiRouter.get('/sync', async (req, res) => {
       db.select().from(journalLines).where(eq(journalLines.userId, userId)),
       db.select().from(monthlyClosingStatements).where(eq(monthlyClosingStatements.userId, userId)),
       db.select().from(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId)),
-      db.select().from(auditPreparationItems).where(eq(auditPreparationItems.userId, userId))
+      db.select().from(auditPreparationItems).where(eq(auditPreparationItems.userId, userId)),
+      db.select().from(dayBookEntries).where(eq(dayBookEntries.userId, userId)),
+      db.select().from(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId))
     ]);
 
     const userInvestmentIds = allInvestments.map(i => i.id);
@@ -1137,7 +1214,12 @@ apiRouter.get('/sync', async (req, res) => {
       'targetAmount', 'currentAmount', 'debit', 'credit',
       'depreciationRecorded', 'revenue', 'grossProfit', 'netProfitLoss',
       'receivablesOutstanding', 'payablesOutstanding', 'workingCapital', 'cashFlowPosition',
-      'openAdjustments', 'taxAmount', 'tdsAmount', 'daysPending'
+      'openAdjustments', 'taxAmount', 'tdsAmount', 'daysPending',
+      'cashIn', 'cashOut', 'openingCashBalance', 'cashClosingBalance',
+      'bankIn', 'bankOut', 'openingBankBalance', 'bankClosingBalance',
+      'digitalIn', 'digitalOut', 'openingDigitalBalance', 'digitalClosingBalance',
+      'countedCashBalance', 'countedBankBalance', 'countedDigitalBalance', 'balanceDifference',
+      'grossPaymentBase', 'tdsRatePct', 'tdsDeducted', 'amountDeposited', 'varianceAmount'
     ]);
 
     const mapToNum = (obj: any) => {
@@ -1184,6 +1266,8 @@ apiRouter.get('/sync', async (req, res) => {
       allMonthlyClosings.length > 0 ||
       allSourceDocuments.length > 0 ||
       allAuditPrepItems.length > 0 ||
+      allDayBookEntries.length > 0 ||
+      allTdsBookingPayments.length > 0 ||
       Boolean(masterCfg);
 
     res.json({
@@ -1208,6 +1292,8 @@ apiRouter.get('/sync', async (req, res) => {
       monthlyClosings: allMonthlyClosings.map(mapToNum),
       sourceDocuments: allSourceDocuments.map(mapToNum),
       auditPreparationItems: allAuditPrepItems.map(mapToNum),
+      dayBookEntries: allDayBookEntries.map(mapToNum),
+      tdsBookingPayments: allTdsBookingPayments.map(mapToNum),
       coaList: Array.isArray(masterCfg?.coaList) ? masterCfg.coaList : null,
       masterCategories: Array.isArray(masterCfg?.masterCategories) ? masterCfg.masterCategories : null,
       kprPresets: Array.isArray(masterCfg?.kprPresets) ? masterCfg.kprPresets : null,
@@ -1346,6 +1432,12 @@ apiRouter.post('/sync', async (req, res) => {
         }
         if (Array.isArray(body.auditPreparationItems)) {
           await tx.delete(auditPreparationItems).where(eq(auditPreparationItems.userId, userId));
+        }
+        if (Array.isArray(body.dayBookEntries)) {
+          await tx.delete(dayBookEntries).where(eq(dayBookEntries.userId, userId));
+        }
+        if (Array.isArray(body.tdsBookingPayments)) {
+          await tx.delete(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId));
         }
 
         // 6. Delete investments, fixed_assets & debts
@@ -1809,6 +1901,94 @@ apiRouter.post('/sync', async (req, res) => {
           );
           if (mappedAuditItems.length > 0) {
             await tx.insert(auditPreparationItems).values(mappedAuditItems as any).onConflictDoNothing();
+          }
+        }
+
+        // 2i-5. DAY BOOK ENTRIES
+        if (Array.isArray(body.dayBookEntries) && body.dayBookEntries.length > 0) {
+          const mappedDayBook = deduplicateById(
+            body.dayBookEntries.map((entry: any, idx: number) => ({
+              id: ensureUserScopedId(entry.id, 'db', idx),
+              userId,
+              entryNumber: String(entry.entryNumber || `DB-${idx + 1}`),
+              entryDate: String(entry.entryDate || new Date().toISOString().split('T')[0]),
+              rowType: String(entry.rowType || 'Day Summary'),
+              bookSection: String(entry.bookSection || 'All Books'),
+              transactionReference: entry.transactionReference ? String(entry.transactionReference) : null,
+              voucherNumber: entry.voucherNumber ? String(entry.voucherNumber) : null,
+              party: entry.party ? String(entry.party) : null,
+              narration: entry.narration ? String(entry.narration) : null,
+              mode: entry.mode ? String(entry.mode) : null,
+              cashIn: safeNumberString(entry.cashIn, '0'),
+              cashOut: safeNumberString(entry.cashOut, '0'),
+              openingCashBalance: safeNumberString(entry.openingCashBalance, '0'),
+              cashClosingBalance: safeNumberString(entry.cashClosingBalance, '0'),
+              bankIn: safeNumberString(entry.bankIn, '0'),
+              bankOut: safeNumberString(entry.bankOut, '0'),
+              openingBankBalance: safeNumberString(entry.openingBankBalance, '0'),
+              bankClosingBalance: safeNumberString(entry.bankClosingBalance, '0'),
+              digitalIn: safeNumberString(entry.digitalIn, '0'),
+              digitalOut: safeNumberString(entry.digitalOut, '0'),
+              openingDigitalBalance: safeNumberString(entry.openingDigitalBalance, '0'),
+              digitalClosingBalance: safeNumberString(entry.digitalClosingBalance, '0'),
+              countedCashBalance: safeNullableNumberString(entry.countedCashBalance),
+              countedBankBalance: safeNullableNumberString(entry.countedBankBalance),
+              countedDigitalBalance: safeNullableNumberString(entry.countedDigitalBalance),
+              debitCreditPresentation: String(entry.debitCreditPresentation || ''),
+              sourceDocuments: entry.sourceDocuments ? String(entry.sourceDocuments) : null,
+              duplicateCheck: String(entry.duplicateCheck || 'Not Checked'),
+              balanceDifference: safeNullableNumberString(entry.balanceDifference),
+              reconciliationStatus: String(entry.reconciliationStatus || 'Unknown'),
+              preparedBy: entry.preparedBy ? String(entry.preparedBy) : null,
+              reviewedBy: entry.reviewedBy ? String(entry.reviewedBy) : null,
+              entryVerified: String(entry.entryVerified || 'Not started'),
+              notes: entry.notes ? String(entry.notes) : null,
+              updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedDayBook.length > 0) {
+            await tx.insert(dayBookEntries).values(mappedDayBook as any).onConflictDoNothing();
+          }
+        }
+
+        // 2i-6. TDS BOOKING & PAYMENT REGISTER
+        if (Array.isArray(body.tdsBookingPayments) && body.tdsBookingPayments.length > 0) {
+          const mappedTds = deduplicateById(
+            body.tdsBookingPayments.map((rec: any, idx: number) => ({
+              id: ensureUserScopedId(rec.id, 'tds', idx),
+              userId,
+              tdsRecordNumber: String(rec.tdsRecordNumber || `TDS-${idx + 1}`),
+              taxPeriod: String(rec.taxPeriod || ''),
+              natureOfPayment: String(rec.natureOfPayment || 'Lainnya'),
+              payeeName: String(rec.payeeName || ''),
+              payeePan: rec.payeePan ? String(rec.payeePan) : null,
+              transactionReference: rec.transactionReference ? String(rec.transactionReference) : null,
+              linkedTransactionId: rec.linkedTransactionId
+                ? ensureUserScopedId(rec.linkedTransactionId, 'tx', 0)
+                : null,
+              paymentDate: String(rec.paymentDate || new Date().toISOString().split('T')[0]),
+              grossPaymentBase: safeNumberString(rec.grossPaymentBase, '0'),
+              tdsRatePct: safeNumberString(rec.tdsRatePct, '0'),
+              tdsDeducted: safeNumberString(rec.tdsDeducted, '0'),
+              deductedOn: rec.deductedOn ? String(rec.deductedOn) : null,
+              tdsPayableLedger: String(rec.tdsPayableLedger || 'Utang Pajak / PPh'),
+              depositDate: rec.depositDate ? String(rec.depositDate) : null,
+              challanBankReference: rec.challanBankReference ? String(rec.challanBankReference) : null,
+              amountDeposited: safeNumberString(rec.amountDeposited, '0'),
+              returnFiledDate: rec.returnFiledDate ? String(rec.returnFiledDate) : null,
+              returnReference: rec.returnReference ? String(rec.returnReference) : null,
+              ledgerReconciliation: String(rec.ledgerReconciliation || 'Pending'),
+              varianceAmount: safeNumberString(rec.varianceAmount, '0'),
+              reconciliationFrequency: String(rec.reconciliationFrequency || 'Monthly'),
+              preparedBy: rec.preparedBy ? String(rec.preparedBy) : null,
+              reviewedBy: rec.reviewedBy ? String(rec.reviewedBy) : null,
+              status: String(rec.status || 'Not started'),
+              notes: rec.notes ? String(rec.notes) : null,
+              updatedAt: rec.updatedAt ? String(rec.updatedAt) : new Date().toISOString(),
+            }))
+          );
+          if (mappedTds.length > 0) {
+            await tx.insert(tdsBookingPayments).values(mappedTds as any).onConflictDoNothing();
           }
         }
 

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction } from '../types';
-import { isOperatingIncome, parseLocalDate } from '../utils/accountingEngine';
+import { isOperatingIncome, normalizeAbsAmount, parseLocalDate } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { DEFAULT_TAX_CONFIG, MasterTaxConfig } from '../utils/masterReferenceCatalog';
 import { CalculatorIcon, FileText, Info } from 'lucide-react';
@@ -66,11 +66,11 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
     return transactions
       .filter((t) => {
         if (!isOperatingIncome(t)) return false;
-        if (!t.date) return true;
+        if (!t.date) return false;
         const y = parseLocalDate(t.date)?.getFullYear();
         return y === selectedYear;
       })
-      .reduce((sum, t) => sum + t.amount, 0);
+      .reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
   }, [transactions, selectedYear]);
 
   // Actual Gross Annual Income used in calculation
@@ -129,7 +129,8 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
       const jabatanMax = Math.max(0, effectiveTaxConfig.jabatanMaxAnnual);
       jabatanDeduction = Math.min(grossAnnualIncome * jabatanRate, jabatanMax);
       netAnnualIncome = Math.max(0, grossAnnualIncome - jabatanDeduction - extraDeductionValue);
-      pkp = Math.max(0, netAnnualIncome - ptkpValue);
+      // Pasal 17 ayat (4) UU PPh: PKP dibulatkan ke bawah dalam ribuan rupiah penuh
+      pkp = Math.floor(Math.max(0, netAnnualIncome - ptkpValue) / 1000) * 1000;
       applyProgressiveBrackets(pkp);
     } else if (taxProfile === 'umkm') {
       const taxExemptThreshold = Math.max(0, effectiveTaxConfig.umkmNonTaxableThreshold);
@@ -159,13 +160,16 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
     } else if (taxProfile === 'freelance') {
       const normaRate = Math.min(1, Math.max(0, effectiveTaxConfig.freelanceNormPct / 100));
       netAnnualIncome = Math.max(0, grossAnnualIncome * normaRate - extraDeductionValue);
-      pkp = Math.max(0, netAnnualIncome - ptkpValue);
+      // Pasal 17 ayat (4) UU PPh: PKP dibulatkan ke bawah dalam ribuan rupiah penuh
+      pkp = Math.floor(Math.max(0, netAnnualIncome - ptkpValue) / 1000) * 1000;
       jabatanDeduction = grossAnnualIncome * (1 - normaRate);
       applyProgressiveBrackets(pkp);
     }
 
     const effectiveTaxRate = grossAnnualIncome > 0 ? (totalTaxAnnual / grossAnnualIncome) * 100 : 0;
     const monthlyTaxEstimate = totalTaxAnnual / 12;
+    const exceeds48BillionCeiling =
+      (taxProfile === 'umkm' || taxProfile === 'freelance') && grossAnnualIncome > 4_800_000_000;
 
     return {
       jabatanDeduction,
@@ -175,6 +179,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
       monthlyTaxEstimate,
       effectiveTaxRate,
       layerBreakdown,
+      exceeds48BillionCeiling,
     };
   }, [grossAnnualIncome, taxProfile, ptkpValue, extraDeductionValue, effectiveTaxConfig, effectiveBrackets]);
 
@@ -348,14 +353,24 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
           </span>
           <p className="text-xl font-black font-mono text-slate-800">
             {taxProfile === 'umkm'
-              ? formatterIDR.format(500000000)
-              : formatterIDR.format(ptkpValue + taxCalculation.jabatanDeduction)}
+              ? formatterIDR.format(effectiveTaxConfig.umkmNonTaxableThreshold)
+              : formatterIDR.format(ptkpValue + taxCalculation.jabatanDeduction + extraDeductionValue)}
           </p>
           <p className="text-[10px] text-slate-500 font-medium">
             Penghasilan bebas potongan pajak
           </p>
         </div>
       </div>
+
+      {taxCalculation.exceeds48BillionCeiling && (
+        <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 flex items-start gap-2.5">
+          <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <strong>Peringatan Batas Omzet Rp 4,8 Miliar/Tahun:</strong> Skema{' '}
+            {taxProfile === 'umkm' ? 'PPh Final UMKM (PP 55)' : 'Norma Penghitungan (NPPN)'} hanya berlaku untuk peredaran bruto sampai dengan Rp 4,8 Miliar per tahun pajak. Di atas batas tersebut, Wajib Pajak Orang Pribadi wajib menyelenggarakan pembukuan penuh dan menghitung PPh dengan tarif progresif Pasal 17.
+          </p>
+        </div>
+      )}
 
       {/* Detailed Layer Breakdown Table */}
       <div className="space-y-3 bg-slate-50/70 p-4 rounded-xl border border-slate-200">
@@ -367,7 +382,12 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             </h4>
           </div>
           <span className="text-[11px] font-bold text-slate-500">
-            Metode: {taxProfile === 'karyawan' ? 'PPh 21 Progresif' : taxProfile === 'umkm' ? 'PPh Final 0.5%' : 'NPPN Norma 50%'}
+            Metode:{' '}
+            {taxProfile === 'karyawan'
+              ? 'PPh 21 Progresif'
+              : taxProfile === 'umkm'
+              ? `PPh Final ${effectiveTaxConfig.umkmFinalRatePct}%`
+              : `NPPN Norma ${effectiveTaxConfig.freelanceNormPct}%`}
           </span>
         </div>
 
@@ -399,7 +419,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
                   Total Kewajiban Pajak Tahunan
                 </td>
                 <td className="py-2.5 px-3 text-right font-mono text-slate-500">
-                  {formatterIDR.format(grossAnnualIncome)}
+                  {formatterIDR.format(taxProfile === 'umkm' ? grossAnnualIncome : taxCalculation.pkp)}
                 </td>
                 <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-600 text-sm">
                   {formatterIDR.format(taxCalculation.totalTaxAnnual)}

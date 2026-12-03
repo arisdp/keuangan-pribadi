@@ -328,11 +328,17 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
       return;
     }
 
+    const nextAcqDate = editDate || editingAsset.acquisitionDate;
+    const shouldSyncEffectiveDate =
+      !editingAsset.rateEffectiveDate ||
+      editingAsset.rateEffectiveDate === editingAsset.acquisitionDate;
+
     onUpdateFixedAsset(editingAsset.id, {
       name: editName.trim(),
       category: editCategory,
       ...(editingAsset.isKprLinked ? {} : { purchasePrice: editPrice }),
-      acquisitionDate: editDate || editingAsset.acquisitionDate,
+      acquisitionDate: nextAcqDate,
+      ...(shouldSyncEffectiveDate ? { rateEffectiveDate: nextAcqDate } : {}),
       annualRatePct: Number.isFinite(editRatePct) ? editRatePct : 0,
       notes: editNotes.trim() || undefined,
     });
@@ -728,7 +734,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                           Progres Kepemilikan Pokok Properti KPR
                         </span>
                         <span className="font-mono tabular-nums font-black text-emerald-700 dark:text-emerald-400">
-                          {val.ownershipPct.toFixed(1)}% Lunas ({formatterIDR.format(val.basisValue)} /{' '}
+                          {val.ownershipPct.toFixed(1)}% Lunas ({formatterIDR.format(val.kprPaidPrincipal)} /{' '}
                           {formatterIDR.format(val.fullAcquisitionValue)})
                         </span>
                       </div>
@@ -741,9 +747,12 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                         />
                       </div>
                       {val.remainingKprPrincipal > 0 && (
-                        <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                          Sisa pokok pinjaman KPR belum lunas: {formatterIDR.format(val.remainingKprPrincipal)}
-                        </p>
+                        <div className="flex flex-wrap justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          <span>Sisa pokok KPR (di Liabilitas): {formatterIDR.format(val.remainingKprPrincipal)}</span>
+                          <span className="font-bold text-blue-700 dark:text-blue-400">
+                            Ekuitas Bersih Properti: {formatterIDR.format(val.homeEquityValue)}
+                          </span>
+                        </div>
                       )}
                     </div>
                   )}

@@ -153,7 +153,7 @@ export function calculateKprInstallmentBreakdown(params: {
       phaseLabel = 'Floating';
     }
   } else if (scheme === 'flat') {
-    activeAnnualRate = Math.max(0, Number(debt.interestRate ?? debt.fixedRate) || 0);
+    activeAnnualRate = Math.max(0, Number(debt.fixedRate ?? debt.interestRate) || 0);
     phaseLabel = 'Flat';
   } else {
     activeAnnualRate = Math.max(0, Number(debt.interestRate ?? debt.fixedRate) || 0);
@@ -298,7 +298,21 @@ const DEBT_PAY_CATEGORIES = new Set([
   'pelunasan utang',
   'pembayaran utang',
   'bayar cicilan',
+  'bayar hutang',
   'pembayaran kpr',
+  'pembayaran pokok kpr',
+  'pembayaran kartu kredit',
+  'pelunasan kartu kredit',
+  'pembayaran paylater',
+  'pelunasan paylater',
+  'pelunasan pokok pinjaman / kta',
+]);
+
+const FIXED_ASSET_BUY_CATEGORIES = new Set([
+  'pembelian aset tetap',
+  'uang muka (dp) kpr',
+  'perolehan properti & kpr',
+  'dp kpr',
 ]);
 
 const DEBT_PROCEEDS_CATEGORIES = new Set([
@@ -481,7 +495,9 @@ export function syncKprDebtsToFixedAssets(
 export interface FixedAssetValuationResult {
   assetId: string;
   fullAcquisitionValue: number;
-  basisValue: number; // Harga perolehan (aset biasa) atau porsi pokok lunas (KPR)
+  basisValue: number; // Nilai perolehan bruto aset (KPR dinilai bruto; sisa pokok KPR dicatat di Liabilitas agar tidak double-deduction)
+  kprPaidPrincipal: number; // Porsi pokok properti KPR yang sudah dibayar (DP + cicilan pokok)
+  homeEquityValue: number; // Ekuitas bersih aset setelah dikurangi sisa pokok KPR terkait
   remainingKprPrincipal: number;
   ownershipRatio: number; // 0..1
   ownershipPct: number; // 0..100
@@ -489,7 +505,7 @@ export interface FixedAssetValuationResult {
   isPaidOff: boolean;
   elapsedDays: number;
   annualRatePct: number;
-  autoAdjustment: number; // + apresiasi otomatis, - penyusutan otomatis
+  autoAdjustment: number; // + apresiasi otomatis, - penyusutan otomatis (terbatas s.d. nilai buku Rp 0)
   manualAppreciation: number;
   manualDepreciation: number;
   manualNetAdjustment: number;
@@ -510,7 +526,7 @@ export function calculateFixedAssetValuation(
 
   let fullAcquisitionValue = normalizeAbsAmount(asset.purchasePrice);
   let remainingKprPrincipal = 0;
-  let basisValue = fullAcquisitionValue;
+  let kprPaidPrincipal = fullAcquisitionValue;
   let isPaidOff = true;
   let isKprActive = false;
 
@@ -520,21 +536,25 @@ export function calculateFixedAssetValuation(
       remainingKprPrincipal = Math.max(0, normalizeAbsAmount(linkedDebt.balance));
       isPaidOff = remainingKprPrincipal <= 0;
       isKprActive = !isPaidOff;
-      basisValue = isPaidOff
+      kprPaidPrincipal = isPaidOff
         ? fullAcquisitionValue
         : Math.max(0, fullAcquisitionValue - remainingKprPrincipal);
     } else {
       isPaidOff = true;
       isKprActive = false;
-      basisValue =
+      kprPaidPrincipal =
         asset.kprPaidPrincipalLock !== undefined
           ? Math.max(0, normalizeAbsAmount(asset.kprPaidPrincipalLock))
           : fullAcquisitionValue;
     }
   }
 
+  // Sesuai standar Neraca (Balance Sheet): properti KPR dicatat pada nilai perolehan bruto di sisi Aset,
+  // sedangkan sisa pokok KPR dicatat penuh di sisi Liabilitas sehingga Kekayaan Bersih = Aset - Liabilitas tidak memotong KPR dua kali.
+  const basisValue = fullAcquisitionValue;
+
   const ownershipRatio =
-    fullAcquisitionValue > 0 ? Math.min(1, Math.max(0, basisValue / fullAcquisitionValue)) : 1;
+    fullAcquisitionValue > 0 ? Math.min(1, Math.max(0, kprPaidPrincipal / fullAcquisitionValue)) : 1;
   const ownershipPct = ownershipRatio * 100;
 
   const effectiveStartStr =
@@ -544,13 +564,6 @@ export function calculateFixedAssetValuation(
   const elapsedDays =
     Number.isFinite(asOfMs) && Number.isFinite(startMs)
       ? Math.max(0, Math.floor((asOfMs - startMs) / 86400000))
-      : 0;
-
-  const rawRate = Number(asset.annualRatePct);
-  const annualRatePct = Number.isFinite(rawRate) ? rawRate : 0;
-  const autoAdjustment =
-    basisValue > 0 && annualRatePct !== 0 && elapsedDays > 0
-      ? Math.round(basisValue * (annualRatePct / 100) * (elapsedDays / 365))
       : 0;
 
   let manualAppreciation = 0;
@@ -563,13 +576,30 @@ export function calculateFixedAssetValuation(
   });
 
   const manualNetAdjustment = manualAppreciation - manualDepreciation;
+
+  const rawRate = Number(asset.annualRatePct);
+  const annualRatePct = Number.isFinite(rawRate) ? rawRate : 0;
+  const rawAutoAdjustment =
+    basisValue > 0 && annualRatePct !== 0 && elapsedDays > 0
+      ? Math.round(basisValue * (annualRatePct / 100) * (elapsedDays / 365))
+      : 0;
+  // Batasi penyusutan otomatis agar tidak melampaui sisa nilai buku (mencegah distorsi totalFixedAssetNetChange)
+  const maxAllowableNegativeAuto = Math.max(0, basisValue + manualNetAdjustment);
+  const autoAdjustment =
+    rawAutoAdjustment < 0
+      ? -Math.min(Math.abs(rawAutoAdjustment), maxAllowableNegativeAuto)
+      : rawAutoAdjustment;
+
   const totalNetValueChange = autoAdjustment + manualNetAdjustment;
   const currentBookValue = Math.max(0, Math.round(basisValue + totalNetValueChange));
+  const homeEquityValue = Math.max(0, Math.round(currentBookValue - remainingKprPrincipal));
 
   return {
     assetId: asset.id,
     fullAcquisitionValue,
     basisValue,
+    kprPaidPrincipal,
+    homeEquityValue,
     remainingKprPrincipal,
     ownershipRatio,
     ownershipPct,
@@ -1302,9 +1332,9 @@ export function calculateMonthlyDebtService(accounts: Account[], debts: Debt[]):
     const bill = getAccountCreditBill(acc);
     if (bill <= 0) return sum;
     if (typeof acc.minPayment === 'number' && acc.minPayment >= 0) {
-      return sum + acc.minPayment;
+      return sum + Math.min(bill, acc.minPayment);
     }
-    return sum + Math.max(bill * 0.1, 50000);
+    return sum + Math.min(bill, Math.max(bill * 0.1, 50000));
   }, 0);
 
   return loanMin + creditMin;
@@ -2098,6 +2128,7 @@ export function classifyTransaction(
   if (
     catLower === 'mutasi masuk' ||
     catLower === 'mutasi keluar' ||
+    catLower === 'transfer antar akun' ||
     catLower.startsWith('mutasi ')
   ) {
     return 'internal_transfer';
@@ -2122,17 +2153,17 @@ export function classifyTransaction(
   if (
     tx.linkedFixedAssetAction === 'buy' ||
     Boolean(tx.linkedFixedAssetId) ||
-    catLower === 'pembelian aset tetap'
+    FIXED_ASSET_BUY_CATEGORIES.has(catLower)
   ) {
     return 'fixed_asset_buy';
   }
 
-  if (tx.linkedInvestmentAction === 'buy' || tx.type === 'investment') {
-    return 'investment_buy';
-  }
-
   if (tx.linkedInvestmentAction === 'sell' || catLower === 'penjualan investasi') {
     return 'investment_sell';
+  }
+
+  if (tx.linkedInvestmentAction === 'buy' || tx.type === 'investment') {
+    return 'investment_buy';
   }
 
   return tx.type === 'income' ? 'operating_income' : 'operating_expense';
@@ -2232,7 +2263,11 @@ export function calculateIncomeStatementSummary(
         else emergencyAdditions += amt;
         break;
       case 'non_cash_adjustment':
-        if (tx.adjustmentType === 'reconciliation') {
+        if (
+          tx.adjustmentType === 'reconciliation' &&
+          Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+          Boolean(tx.reconciliationEvidenceConfirmedAt)
+        ) {
           if (tx.type === 'income') operatingIncome += amt;
           else operatingExpense += amt;
         } else {
@@ -2296,6 +2331,7 @@ export function calculateCashFlowStatement(
   let savingInflows = 0;
   let savingOutflows = 0;
   let debtProceedsInflows = 0;
+  let equityInflows = 0;
   let debtPaymentOutflows = 0;
   let nonCashCreditOutflows = 0;
 
@@ -2303,6 +2339,7 @@ export function calculateCashFlowStatement(
     const amt = normalizeAbsAmount(tx.amount);
     const nature = classifyTransaction(tx);
     const isCreditCharge = Boolean(tx.accountId && creditAccountIds.has(tx.accountId));
+    const catLower = (tx.category || '').trim().toLowerCase();
 
     switch (nature) {
       case 'operating_income':
@@ -2311,6 +2348,21 @@ export function calculateCashFlowStatement(
       case 'operating_expense':
         if (isCreditCharge) nonCashCreditOutflows += amt;
         else operatingOutflows += amt;
+        break;
+      case 'internal_transfer':
+        // Mutasi antara rekening kas likuid dan kartu kredit/paylater memengaruhi kas riil (pembayaran/penarikan tagihan kredit)
+        if (!isCreditCharge && tx.linkedAccountId && creditAccountIds.has(tx.linkedAccountId)) {
+          if (tx.type === 'expense' || catLower === 'mutasi keluar') {
+            debtPaymentOutflows += amt;
+          } else if (tx.type === 'income' || catLower === 'mutasi masuk') {
+            debtProceedsInflows += amt;
+          }
+        }
+        break;
+      case 'equity_injection':
+        if (!isCreditCharge && tx.type === 'income') {
+          equityInflows += amt;
+        }
         break;
       case 'debt_principal_pay':
         if (tx.linkedKprBreakdown) {
@@ -2331,7 +2383,7 @@ export function calculateCashFlowStatement(
           break;
         }
         if (tx.type === 'income') {
-          debtProceedsInflows += amt;
+          if (!isCreditCharge) debtProceedsInflows += amt;
         } else if (!isCreditCharge) debtPaymentOutflows += amt;
         break;
       case 'investment_buy':
@@ -2361,7 +2413,7 @@ export function calculateCashFlowStatement(
   const netOperating = operatingInflows - operatingOutflows;
   const netInvesting =
     investmentInflows + savingInflows - (investmentOutflows + fixedAssetOutflows + savingOutflows);
-  const financingInflows = debtProceedsInflows;
+  const financingInflows = debtProceedsInflows + equityInflows;
   const financingOutflows = debtPaymentOutflows;
   const netFinancing = financingInflows - financingOutflows;
   const netCashChange = netOperating + netInvesting + netFinancing;
@@ -2414,6 +2466,7 @@ export function calculateBalanceSheet(
   coaList?: Array<{ code: string; category: string; normalBalance: string }>
 ): BalanceSheetSummary {
   if (journalLines && coaList) {
+    const coaByCode = new Map(coaList.map((coa) => [coa.code, coa]));
     const balances = new Map<string, number>();
     let totalDebits = 0;
     let totalCredits = 0;
@@ -2422,25 +2475,47 @@ export function calculateBalanceSheet(
       const credit = normalizeAbsAmount(line.credit);
       totalDebits += debit;
       totalCredits += credit;
-      balances.set(line.coaCode, (balances.get(line.coaCode) || 0) +
-        (coaList.find((coa) => coa.code === line.coaCode)?.normalBalance === 'Kredit'
-          ? credit - debit
-          : debit - credit));
+      balances.set(
+        line.coaCode,
+        (balances.get(line.coaCode) || 0) +
+          (coaByCode.get(line.coaCode)?.normalBalance === 'Kredit'
+            ? credit - debit
+            : debit - credit)
+      );
     });
 
+    // Kontribusi bertanda sesuai sisi natural kategori:
+    // Asset & Expense (sisi natural Debet): akun kontra bersaldo normal Kredit (mis. 1590, 1690) dikurangkan (-bal).
+    // Liability, Equity & Income (sisi natural Kredit): akun kontra bersaldo normal Debet dikurangkan (-bal).
+    const signedContribution = (coa: (typeof coaList)[number]): number => {
+      const bal = balances.get(coa.code) || 0;
+      const isNaturalDebitCategory = coa.category === 'Asset' || coa.category === 'Expense';
+      const isContra = isNaturalDebitCategory
+        ? coa.normalBalance === 'Kredit'
+        : coa.normalBalance === 'Debet';
+      return isContra ? -bal : bal;
+    };
+
+    const signedByCode = (code: string): number => {
+      const coa = coaByCode.get(code);
+      return coa ? signedContribution(coa) : balances.get(code) || 0;
+    };
+
     const amountFor = (predicate: (coa: (typeof coaList)[number]) => boolean) =>
-      coaList.reduce((sum, coa) => sum + (predicate(coa) ? balances.get(coa.code) || 0 : 0), 0);
+      coaList.reduce((sum, coa) => sum + (predicate(coa) ? signedContribution(coa) : 0), 0);
     const assets = amountFor((coa) => coa.category === 'Asset');
     const liabilities = amountFor((coa) => coa.category === 'Liability');
     const equityAccounts = amountFor((coa) => coa.category === 'Equity');
     const income = amountFor((coa) => coa.category === 'Income');
     const expenses = amountFor((coa) => coa.category === 'Expense');
-    const emergencyAssets = balances.get('1400') || 0;
-    const investmentAssets = (balances.get('1500') || 0) + (balances.get('1590') || 0);
-    const fixedAssetsBasis = (balances.get('1600') || 0) + (balances.get('1610') || 0);
-    const fixedAssetsNetAdjustment = balances.get('1690') || 0;
+    const emergencyAssets = signedByCode('1400');
+    const investmentAssets = signedByCode('1500') + signedByCode('1590');
+    const fixedAssetsBasis = signedByCode('1600') + signedByCode('1610');
+    const fixedAssetsNetAdjustment = signedByCode('1690');
     const fixedAssetsValue = fixedAssetsBasis + fixedAssetsNetAdjustment;
-    const liquidAssets = amountFor((coa) => coa.category === 'Asset' && ['1100', '1200', '1300'].includes(coa.code));
+    const liquidAssets = amountFor(
+      (coa) => coa.category === 'Asset' && ['1100', '1190', '1200', '1300'].includes(coa.code)
+    );
     const creditCardPaylaterBills = amountFor((coa) => ['2100', '2200'].includes(coa.code));
     const activeDebtsBalance = liabilities - creditCardPaylaterBills;
     const totalLiabilities = liabilities;
@@ -3026,14 +3101,45 @@ export function calculateCFPFinancialHealthRatios(
   const now = new Date();
   const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-  const monthTxs = (transactions || []).filter(
-    (tx) => tx.date && tx.date.startsWith(currentYM)
-  );
+  const monthTxs = (transactions || []).filter((tx) => {
+    const normalized = normalizeLedgerDateYYYYMMDD(tx.date);
+    return Boolean(normalized && normalized.startsWith(currentYM));
+  });
   const incSummary = calculateIncomeStatementSummary(monthTxs);
 
   const monthlyIncome = incSummary.operatingIncome;
   const monthlyExpense = incSummary.operatingExpense;
-  const monthlySavingsAndInvest = incSummary.emergencyAdditions + incSummary.investmentPurchases;
+  // Hitung tabungan & investasi BERSIH (kurangi penarikan dana darurat & pencairan investasi)
+  const monthlySavingsAndInvest = Math.max(
+    0,
+    incSummary.emergencyAdditions -
+      incSummary.emergencyWithdrawals +
+      incSummary.investmentPurchases -
+      incSummary.investmentSales
+  );
+
+  // Fallback beban bulanan rata-rata 3 bulan terakhir bila bulan berjalan baru dimulai (monthlyExpense === 0)
+  let effectiveMonthlyExpense = monthlyExpense;
+  if (effectiveMonthlyExpense <= 0) {
+    const prev3YMs: string[] = [];
+    for (let i = 1; i <= 3; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      prev3YMs.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    const prevMonthExpenses = prev3YMs
+      .map((ym) => {
+        const txs = (transactions || []).filter((tx) => {
+          const normalized = normalizeLedgerDateYYYYMMDD(tx.date);
+          return Boolean(normalized && normalized.startsWith(ym));
+        });
+        return calculateIncomeStatementSummary(txs).operatingExpense;
+      })
+      .filter((v) => v > 0);
+    if (prevMonthExpenses.length > 0) {
+      effectiveMonthlyExpense =
+        prevMonthExpenses.reduce((s, v) => s + v, 0) / prevMonthExpenses.length;
+    }
+  }
 
   const monthlyDebtService = calculateMonthlyDebtService(accounts, debts);
 
@@ -3050,7 +3156,13 @@ export function calculateCFPFinancialHealthRatios(
 
   const netWorth = totalAssets - totalLiabilities;
 
-  const dtiRatio = monthlyIncome > 0 ? (monthlyDebtService / monthlyIncome) * 100 : 0;
+  // Jika ada kewajiban cicilan bulanan namun pendapatan 0, DTI berada pada zona bahaya (100%), bukan 0% ideal
+  const dtiRatio =
+    monthlyIncome > 0
+      ? (monthlyDebtService / monthlyIncome) * 100
+      : monthlyDebtService > 0
+      ? 100
+      : 0;
   let dtiStatus: 'ideal' | 'warning' | 'danger' = 'ideal';
   if (dtiRatio > 40) dtiStatus = 'danger';
   else if (dtiRatio > 30) dtiStatus = 'warning';
@@ -3061,18 +3173,39 @@ export function calculateCFPFinancialHealthRatios(
   else if (savingsRatio < 20) savingsStatus = 'warning';
 
   const totalLiquidReserve = liquidCash + emergencyBalance;
-  const emergencyMonths = monthlyExpense > 0 ? totalLiquidReserve / monthlyExpense : 0;
+  const emergencyMonths =
+    effectiveMonthlyExpense > 0
+      ? totalLiquidReserve / effectiveMonthlyExpense
+      : totalLiquidReserve > 0
+      ? 12
+      : 0;
   let emergencyStatus: 'ideal' | 'warning' | 'danger' = 'ideal';
   if (emergencyMonths < 3) emergencyStatus = 'danger';
   else if (emergencyMonths < 6) emergencyStatus = 'warning';
 
+  // Jika tidak ada utang lancar DAN kas likuid 0, rasio likuiditas adalah 0 (waspada), bukan 99/ideal
   const liquidityRatio =
-    currentLiabilities > 0 ? totalLiquidReserve / currentLiabilities : 99;
+    currentLiabilities > 0
+      ? totalLiquidReserve / currentLiabilities
+      : totalLiquidReserve > 0
+      ? 99
+      : 0;
   let liquidityStatus: 'ideal' | 'warning' | 'danger' = 'ideal';
-  if (liquidityRatio < 1.0) liquidityStatus = 'danger';
-  else if (liquidityRatio < 1.5) liquidityStatus = 'warning';
+  if (currentLiabilities <= 0 && totalLiquidReserve <= 0) {
+    liquidityStatus = 'warning';
+  } else if (liquidityRatio < 1.0) {
+    liquidityStatus = 'danger';
+  } else if (liquidityRatio < 1.5) {
+    liquidityStatus = 'warning';
+  }
 
-  const solvencyRatio = totalAssets > 0 ? (netWorth / totalAssets) * 100 : 100;
+  // Jika total aset 0 sementara utang masih ada, solvabilitas adalah -100% (insolven), bukan +100%
+  const solvencyRatio =
+    totalAssets > 0
+      ? (netWorth / totalAssets) * 100
+      : totalLiabilities > 0
+      ? -100
+      : 100;
 
   let score = 100;
   if (dtiStatus === 'danger') score -= 25;

@@ -4,6 +4,7 @@ import {
   AuditPreparationItem,
   AuditWorkflowStatus,
   ClosingGateStatus,
+  DayBookEntry,
   Debt,
   DocumentAvailabilityStatus,
   EntriesCompletedStatus,
@@ -11,16 +12,26 @@ import {
   InvestmentAsset,
   MonthlyClosingStatement,
   SourceDocumentRecord,
+  TdsBookingRecord,
   Transaction,
 } from '../types';
 import { AccountCOA } from '../coaUtils';
 import { CategoryNode } from '../categoryHierarchy';
 import {
   DEFAULT_AUDIT_SECTIONS,
+  DEFAULT_DAY_BOOK_MODES,
   DEFAULT_DOCUMENT_DEPARTMENTS,
   DEFAULT_DOCUMENT_TYPES,
+  DEFAULT_TDS_PAYMENT_NATURES,
   MasterReferenceCatalog,
 } from '../utils/masterReferenceCatalog';
+import {
+  buildMonthlyDayBookSummary,
+  computeTdsPeriodSummary,
+} from '../utils/dayBookAndTds';
+import { exportMonthlyClosingPackPDF } from '../utils/exportFinancialReports';
+import { DayBookRegisterPanel } from './DayBookRegisterPanel';
+import { TdsRegisterPanel } from './TdsRegisterPanel';
 import {
   CLOSING_GATE_FIELDS,
   buildAuditPreparationCSV,
@@ -59,6 +70,7 @@ import {
   FolderOpen,
   Lock,
   Plus,
+  Receipt,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -81,12 +93,16 @@ interface MonthlyClosingAuditPanelProps {
   monthlyClosings: MonthlyClosingStatement[];
   sourceDocuments: SourceDocumentRecord[];
   auditPreparationItems: AuditPreparationItem[];
+  dayBookEntries?: DayBookEntry[];
+  tdsBookingPayments?: TdsBookingRecord[];
   onUpdateMonthlyClosings: (next: MonthlyClosingStatement[]) => void;
   onUpdateSourceDocuments: (next: SourceDocumentRecord[]) => void;
   onUpdateAuditPreparationItems: (next: AuditPreparationItem[]) => void;
+  onUpdateDayBookEntries?: (next: DayBookEntry[]) => void;
+  onUpdateTdsBookingPayments?: (next: TdsBookingRecord[]) => void;
 }
 
-type AuditSubTab = 'closing' | 'documents' | 'audit-prep';
+type AuditSubTab = 'closing' | 'day-book' | 'tds' | 'documents' | 'audit-prep';
 
 export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> = ({
   transactions,
@@ -101,9 +117,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
   monthlyClosings,
   sourceDocuments,
   auditPreparationItems,
+  dayBookEntries = [],
+  tdsBookingPayments = [],
   onUpdateMonthlyClosings,
   onUpdateSourceDocuments,
   onUpdateAuditPreparationItems,
+  onUpdateDayBookEntries,
+  onUpdateTdsBookingPayments,
 }) => {
   const todayStr = toLocalYYYYMMDD();
   const defaultPeriodKey = todayStr.slice(0, 7);
@@ -772,6 +792,23 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     downloadTextFile(`audit-preparation-checklist-${todayStr}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8;');
   };
 
+  const periodDayBookSummary = useMemo(
+    () =>
+      buildMonthlyDayBookSummary({
+        periodKey: liveSnapshot.periodKey,
+        transactions,
+        accounts,
+        savedEntries: dayBookEntries,
+        sourceDocuments,
+      }),
+    [liveSnapshot.periodKey, transactions, accounts, dayBookEntries, sourceDocuments]
+  );
+
+  const periodTdsSummary = useMemo(
+    () => computeTdsPeriodSummary(tdsBookingPayments, liveSnapshot.periodKey),
+    [tdsBookingPayments, liveSnapshot.periodKey]
+  );
+
   const handleExportFullAuditPackJson = () => {
     const pack = {
       exportedAt: new Date().toISOString(),
@@ -779,13 +816,21 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       preparedBy: currentUserName,
       livePeriodSnapshot: liveSnapshot,
       monthlyClosings,
+      dayBook: {
+        periodSummary: periodDayBookSummary,
+        savedEntries: dayBookEntries,
+      },
+      tdsRegister: {
+        periodSummary: periodTdsSummary,
+        records: tdsBookingPayments,
+      },
       sourceDocuments,
       auditPreparation: {
         summary: auditSummary,
         items: auditPreparationItems,
       },
       disclaimer:
-        'Paket ini mengompilasi register tutup buku, arsip dokumen sumber, dan kertas kerja kesiapan audit pribadi. Bukan merupakan opini audit independen.',
+        'Paket ini mengompilasi register tutup buku, day book, bukti potong pajak (TDS/PPh), arsip dokumen sumber, dan kertas kerja kesiapan audit pribadi. Bukan merupakan opini audit independen atau pelaporan SPT resmi.',
     };
     downloadTextFile(
       `paket-siap-audit-${liveSnapshot.periodKey}.json`,
@@ -797,6 +842,34 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       title: 'Paket Audit JSON Diunduh',
       message: `Paket audit periode ${liveSnapshot.periodKey} berhasil diekspor.`,
     });
+  };
+
+  const handleExportClosingPackPdf = () => {
+    try {
+      const periodDocs = sourceDocuments.filter((d) =>
+        d.documentDate?.startsWith(liveSnapshot.periodKey)
+      );
+      const filename = exportMonthlyClosingPackPDF({
+        closing: closingForm,
+        snapshot: liveSnapshot,
+        gateEval,
+        dayBookSummary: periodDayBookSummary,
+        tdsSummary: periodTdsSummary,
+        periodDocuments: periodDocs,
+        auditItems: auditPreparationItems,
+      });
+      showToast({
+        type: 'success',
+        title: 'PDF Paket Tutup Buku Diunduh',
+        message: `Dokumen vektor A4 (${filename}) berhasil dibuat.`,
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Gagal Membuat PDF',
+        message: 'Terjadi kendala saat menyusun dokumen PDF Paket Tutup Buku.',
+      });
+    }
   };
 
   const closedPeriodsCount = monthlyClosings.filter((m) => m.status === 'Done').length;
@@ -845,57 +918,115 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={handleExportClosingPackPdf}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-black transition cursor-pointer shadow-md"
+            >
+              <FileText className="h-4 w-4 text-rose-600" />
+              <span>Unduh PDF Tutup Buku</span>
+            </button>
+            <button
+              type="button"
               onClick={handleExportFullAuditPackJson}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-black transition cursor-pointer shadow-md"
             >
               <Download className="h-4 w-4" />
-              <span>Unduh Paket Audit (JSON)</span>
+              <span>Paket Audit (JSON)</span>
             </button>
           </div>
         </div>
 
-        {/* 3-PILLAR SUB-TAB BAR */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+        {/* 5-PILLAR SUB-TAB BAR */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 pt-2">
           <button
             type="button"
             onClick={() => setActiveSubTab('closing')}
-            className={`flex items-center justify-between px-4 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'closing'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
             }`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <Lock className={`h-4 w-4 shrink-0 ${activeSubTab === 'closing' ? 'text-emerald-600' : 'text-emerald-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">1. Tutup Buku Bulanan</div>
+                <div className="text-xs font-black truncate">1. Tutup Buku</div>
                 <div className={`text-[10px] truncate ${activeSubTab === 'closing' ? 'text-slate-500' : 'text-slate-400'}`}>
-                  12 Gerbang &amp; Kunci Periode
+                  12 Gerbang &amp; Lock
                 </div>
               </div>
             </div>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
               activeSubTab === 'closing' ? 'bg-emerald-100 text-emerald-800' : 'bg-white/10 text-emerald-300'
             }`}>
-              {closedPeriodsCount} Tutup
+              {closedPeriodsCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('day-book')}
+            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+              activeSubTab === 'day-book'
+                ? 'bg-white text-slate-900 border-white shadow-md'
+                : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'day-book' ? 'text-sky-600' : 'text-sky-400'}`} />
+              <div className="min-w-0">
+                <div className="text-xs font-black truncate">2. Day Book</div>
+                <div className={`text-[10px] truncate ${activeSubTab === 'day-book' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Kas, Bank &amp; Digital
+                </div>
+              </div>
+            </div>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
+              activeSubTab === 'day-book' ? 'bg-sky-100 text-sky-800' : 'bg-white/10 text-sky-300'
+            }`}>
+              {periodDayBookSummary.reconciledDaysCount}/{periodDayBookSummary.activeDaysCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('tds')}
+            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
+              activeSubTab === 'tds'
+                ? 'bg-white text-slate-900 border-white shadow-md'
+                : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Receipt className={`h-4 w-4 shrink-0 ${activeSubTab === 'tds' ? 'text-amber-600' : 'text-amber-400'}`} />
+              <div className="min-w-0">
+                <div className="text-xs font-black truncate">3. Bukti Potong (TDS)</div>
+                <div className={`text-[10px] truncate ${activeSubTab === 'tds' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  PPh, NTPN &amp; Variance
+                </div>
+              </div>
+            </div>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
+              activeSubTab === 'tds' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
+            }`}>
+              {periodTdsSummary.recordCount}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab('documents')}
-            className={`flex items-center justify-between px-4 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'documents'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
             }`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <FolderOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'documents' ? 'text-blue-600' : 'text-blue-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">2. Arsip Dokumen Sumber</div>
+                <div className="text-xs font-black truncate">4. Arsip Dokumen</div>
                 <div className={`text-[10px] truncate ${activeSubTab === 'documents' ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Indeks YYYY/MM/PARTY &amp; Bukti
+                  Indeks YYYY/MM/PARTY
                 </div>
               </div>
             </div>
@@ -909,25 +1040,25 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           <button
             type="button"
             onClick={() => setActiveSubTab('audit-prep')}
-            className={`flex items-center justify-between px-4 py-3 rounded-xl text-left border transition cursor-pointer ${
+            className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-left border transition cursor-pointer ${
               activeSubTab === 'audit-prep'
                 ? 'bg-white text-slate-900 border-white shadow-md'
                 : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
             }`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <FileCheck2 className={`h-4 w-4 shrink-0 ${activeSubTab === 'audit-prep' ? 'text-indigo-600' : 'text-indigo-400'}`} />
               <div className="min-w-0">
-                <div className="text-xs font-black truncate">3. Kesiapan &amp; Paket Audit</div>
+                <div className="text-xs font-black truncate">5. Paket Audit</div>
                 <div className={`text-[10px] truncate ${activeSubTab === 'audit-prep' ? 'text-slate-500' : 'text-slate-400'}`}>
-                  10 Seksi Kertas Kerja &amp; Query
+                  10 Seksi &amp; Query
                 </div>
               </div>
             </div>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono shrink-0 ${
               activeSubTab === 'audit-prep' ? 'bg-indigo-100 text-indigo-800' : 'bg-white/10 text-indigo-300'
             }`}>
-              {auditSummary.readinessPct}% Siap
+              {auditSummary.readinessPct}%
             </span>
           </button>
         </div>
@@ -981,6 +1112,14 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   <span>Sinkronkan Angka</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={handleExportClosingPackPdf}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold cursor-pointer"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Ekspor PDF Paket</span>
+              </button>
               <button
                 type="button"
                 onClick={handleExportClosingCsv}
@@ -2502,6 +2641,35 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             </div>
           </div>
         </div>
+      )}
+      {/* ===================================================================== */}
+      {/* SUB-TAB 2: DAY BOOK (DAILY CASH, BANK & DIGITAL BOOK)                 */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'day-book' && (
+        <DayBookRegisterPanel
+          selectedPeriodKey={liveSnapshot.periodKey}
+          transactions={transactions}
+          accounts={accounts}
+          sourceDocuments={sourceDocuments}
+          dayBookEntries={dayBookEntries}
+          onUpdateDayBookEntries={(next) => onUpdateDayBookEntries?.(next)}
+          currentUserName={currentUserName}
+          dayBookModes={referenceCatalog?.dayBookModes || DEFAULT_DAY_BOOK_MODES}
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* SUB-TAB 3: TDS BOOKING & PAYMENT (BUKTI POTONG PAJAK / PPh)           */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'tds' && (
+        <TdsRegisterPanel
+          selectedPeriodKey={liveSnapshot.periodKey}
+          transactions={transactions}
+          tdsBookingPayments={tdsBookingPayments}
+          onUpdateTdsBookingPayments={(next) => onUpdateTdsBookingPayments?.(next)}
+          tdsPaymentNatures={referenceCatalog?.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES}
+          currentUserName={currentUserName}
+        />
       )}
     </div>
   );

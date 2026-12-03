@@ -35,7 +35,9 @@ import {
   getCreditOverlimitAmount,
   getTransactionAccountDelta,
   isCreditAccount,
+  isOperatingIncome,
   normalizeAbsAmount,
+  normalizeLedgerDateYYYYMMDD,
   parseLocalDate,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
@@ -96,9 +98,12 @@ export function getDaysUntilDue(dueDate?: string, dueDay?: number) {
     const currentMonth = today.getMonth();
     const currentDay = today.getDate();
 
-    let targetDate = new Date(currentYear, currentMonth, dueDay);
-    if (dueDay < currentDay) {
-      targetDate = new Date(currentYear, currentMonth + 1, dueDay);
+    const lastDayThisMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const clampedThisMonthDay = Math.min(dueDay, lastDayThisMonth);
+    let targetDate = new Date(currentYear, currentMonth, clampedThisMonthDay);
+    if (clampedThisMonthDay < currentDay) {
+      const lastDayNextMonth = new Date(currentYear, currentMonth + 2, 0).getDate();
+      targetDate = new Date(currentYear, currentMonth + 1, Math.min(dueDay, lastDayNextMonth));
     }
     targetDate.setHours(0, 0, 0, 0);
 
@@ -385,8 +390,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       const limit = normalizeAbsAmount(acc.creditLimit ?? acc.startingBalance);
       const availableLimit = limit > 0 ? Math.max(0, limit - bill) : Math.max(0, acc.currentBalance);
       const overlimitAmount = getCreditOverlimitAmount(acc);
-      const calculatedMin = Math.max(bill * 0.1, bill > 0 ? 50000 : 0);
-      const min = acc.minPayment !== undefined ? acc.minPayment : calculatedMin;
+      const calculatedMin = bill > 0 ? Math.min(bill, Math.max(bill * 0.1, 50000)) : 0;
+      const min =
+        bill <= 0
+          ? 0
+          : acc.minPayment !== undefined
+          ? Math.min(bill, Math.max(0, acc.minPayment))
+          : calculatedMin;
 
       return {
         id: acc.id,
@@ -516,17 +526,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     const now = new Date();
     const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-    const incomeTxs = transactions.filter(
-      (tx) =>
-        tx.type === 'income' &&
-        tx.category !== 'Mutasi Masuk' &&
-        tx.category !== 'Mutasi Keluar' &&
-        tx.linkedDebtAction !== 'create'
-    );
+    const incomeTxs = transactions.filter((tx) => isOperatingIncome(tx));
 
     const currentMonthIncome = incomeTxs
-      .filter((tx) => tx.date.startsWith(currentYM))
-      .reduce((sum, tx) => sum + tx.amount, 0);
+      .filter((tx) => {
+        const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+        return Boolean(normDate && normDate.startsWith(currentYM));
+      })
+      .reduce((sum, tx) => sum + normalizeAbsAmount(tx.amount), 0);
 
     let detectedMonthlyIncome = currentMonthIncome;
     let incomeSourceLabel = `Bulan Berjalan (${currentYM})`;
@@ -534,8 +541,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     if (detectedMonthlyIncome <= 0 && incomeTxs.length > 0) {
       const monthTotals = new Map<string, number>();
       incomeTxs.forEach((tx) => {
-        const ym = tx.date.slice(0, 7);
-        monthTotals.set(ym, (monthTotals.get(ym) || 0) + tx.amount);
+        const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+        if (!normDate) return;
+        const ym = normDate.slice(0, 7);
+        monthTotals.set(ym, (monthTotals.get(ym) || 0) + normalizeAbsAmount(tx.amount));
       });
       const sortedMonths = Array.from(monthTotals.keys()).sort((a, b) => b.localeCompare(a));
       if (sortedMonths.length > 0) {

@@ -44,11 +44,12 @@ export function computeEffectiveAprForDebt(debt: Debt): {
   const isKpr = debt.category === 'KPR / Properti' || Boolean(debt.kprScheme) || /\bkpr\b/i.test(debt.name || '');
 
   if (debt.kprScheme === 'flat') {
+    const flatNominal = Math.max(0, Number(debt.fixedRate ?? debt.interestRate) || 0);
     const n = Math.max(12, Math.round(debt.tenorMonths || 12));
-    const effective = nominal > 0 ? Number(((2 * n * nominal) / (n + 1)).toFixed(2)) : 0;
+    const effective = flatNominal > 0 ? Number(((2 * n * flatNominal) / (n + 1)).toFixed(2)) : 0;
     return {
       effectiveApr: effective,
-      aprMethodNote: `Konversi bunga flat ${nominal.toFixed(1)}% (${Math.round(n / 12)} thn) → ~${effective.toFixed(1)}% efektif`,
+      aprMethodNote: `Konversi bunga flat ${flatNominal.toFixed(1)}% (${Math.round(n / 12)} thn) → ~${effective.toFixed(1)}% efektif`,
     };
   }
 
@@ -297,12 +298,21 @@ export function buildActiveLoansBalanceTimeline(params: {
     let debtEarliestOffset = 0;
     let foundTx = false;
 
+    const isCreditDebt =
+      debt.id.startsWith('acc-debt-') ||
+      debt.category === 'Kartu Kredit' ||
+      debt.category === 'PayLater' ||
+      debt.category === 'PayLater / Fintech';
+    const rawAccId = debt.id.startsWith('acc-debt-') ? debt.id.slice('acc-debt-'.length) : debt.id;
+    const creditPayLinkedId = debt.id.startsWith('acc-debt-') ? debt.id : `acc-debt-${debt.id}`;
+
     const matchingTxs = transactions.filter((tx) => {
       if (!tx || !tx.date) return false;
-      if (tx.linkedDebtId === debt.id) return true;
-      if (debt.id.startsWith('acc-debt-')) {
-        const rawAccId = debt.id.slice('acc-debt-'.length);
-        if (tx.accountId === rawAccId && !tx.isAdjustment) return true;
+      if (tx.linkedDebtId === debt.id || (isCreditDebt && tx.linkedDebtId === creditPayLinkedId)) {
+        return true;
+      }
+      if (isCreditDebt && tx.accountId === rawAccId && !tx.isAdjustment) {
+        return true;
       }
       return false;
     });
@@ -318,7 +328,7 @@ export function buildActiveLoansBalanceTimeline(params: {
       if (clampedOffset < debtEarliestOffset) debtEarliestOffset = clampedOffset;
 
       let delta = 0;
-      if (debt.id.startsWith('acc-debt-') && tx.accountId === debt.id.slice('acc-debt-'.length)) {
+      if (isCreditDebt && tx.accountId === rawAccId) {
         // Expense on credit card increases debt; payment decreases debt
         delta = tx.type === 'expense' ? normalizeAbsAmount(tx.amount) : -normalizeAbsAmount(tx.amount);
       } else if (tx.linkedDebtAction === 'pay') {
@@ -363,7 +373,8 @@ export function buildActiveLoansBalanceTimeline(params: {
     hasHistoryByDebt.set(debt.id, foundTx || debtEarliestOffset < 0);
   });
 
-  // Backfill earlier offsets for debts that started later (so all series cover earliestOffset..0 cleanly)
+  // Backfill earlier offsets for debts that started later:
+  // Jika debt memiliki startDate setelah earliestOffset, bulan sebelum pencairan bernilai 0 (belum ada utang).
   filteredDebts.forEach((debt) => {
     const map = historyMapByDebt.get(debt.id)!;
     let firstDefined = 0;
@@ -373,9 +384,16 @@ export function buildActiveLoansBalanceTimeline(params: {
         break;
       }
     }
+    let startOffset: number | null = null;
+    if (debt.startDate) {
+      const sp = parseLocalDate(debt.startDate);
+      if (sp) {
+        startOffset = getMonthIndexDiff(toLocalYYYYMMDD(sp).slice(0, 7), curYear, curMonth);
+      }
+    }
     const firstVal = map.get(firstDefined) ?? normalizeAbsAmount(debt.balance);
     for (let m = earliestOffset; m < firstDefined; m++) {
-      map.set(m, firstVal);
+      map.set(m, startOffset !== null && m < startOffset ? 0 : firstVal);
     }
   });
 
@@ -485,9 +503,9 @@ export function buildActiveLoansBalanceTimeline(params: {
     }
   });
 
-  const maxPayoffMonth = Math.max(...simStates.map((s) => s.payoffMonth), 1);
+  const maxPayoffMonth = Math.max(...simStates.map((s) => s.payoffMonth), 0);
   const futureMonthsToPlot =
-    horizonMode === 'payoff' ? Math.min(360, maxPayoffMonth) : maxProjectionCap;
+    horizonMode === 'payoff' ? Math.min(360, Math.max(1, maxPayoffMonth)) : maxProjectionCap;
 
   // Build full offset sequence, sampling future points evenly if horizon is long (> 36 months)
   const offsetsToInclude: number[] = [];

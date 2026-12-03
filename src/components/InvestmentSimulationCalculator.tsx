@@ -58,18 +58,22 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
 
   const currentPricePerUnit = currentQty > 0 ? currentBalance / currentQty : 0;
 
-  // Calculate projected growth rate if in target price mode
+  // Calculate projected growth rate if in target price mode (only valid for single asset)
   let effectiveGrowthRate = annualGrowthRate;
-  if (calcMode === 'targetPrice' && currentPricePerUnit > 0) {
+  if (calcMode === 'targetPrice' && !isAll && currentPricePerUnit > 0) {
     const totalGrowth = targetUnitPrice / currentPricePerUnit;
     if (totalGrowth > 0 && yearsHorizon > 0) {
       effectiveGrowthRate = (Math.pow(totalGrowth, 1 / yearsHorizon) - 1) * 100;
+    } else if (targetUnitPrice <= 0) {
+      effectiveGrowthRate = -100;
     }
   }
 
-  // Calculate year by year simulation
-  const monthlyRate = effectiveGrowthRate / 100 / 12;
-  const totalMonths = yearsHorizon * 12;
+  // Konversi CAGR tahunan efektif ke laju bulanan geometris: (1 + r)^(1/12) - 1
+  const annualDecimal = effectiveGrowthRate / 100;
+  const monthlyRate =
+    annualDecimal <= -1 ? -1 : Math.pow(1 + annualDecimal, 1 / 12) - 1;
+  const totalMonths = Math.max(0, Math.round(yearsHorizon * 12));
 
   let projectedBalance = currentBalance;
   let totalDcaInvested = 0;
@@ -107,10 +111,10 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
   const finalNetProfit = finalValuation - finalTotalCapital;
   const finalRoiPct = finalTotalCapital > 0 ? (finalNetProfit / finalTotalCapital) * 100 : 0;
 
-  // Benchmark Comparisons (simulasi DCA bulanan agar setara/apple-to-apple dengan skenario target)
+  // Benchmark Comparisons (simulasi DCA bulanan dengan bunga majemuk geometris setara)
   const simulateBenchmarkDca = (annualRate: number) => {
     let bal = currentBalance;
-    const mRate = annualRate / 12;
+    const mRate = Math.pow(1 + annualRate, 1 / 12) - 1;
     for (let m = 1; m <= totalMonths; m++) {
       bal = bal * (1 + mRate) + monthlyDca;
     }
@@ -157,8 +161,13 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
                 <select
                   value={selectedAssetId}
                   onChange={(e) => {
-                    setSelectedAssetId(e.target.value);
-                    const inv = investments.find((i) => i.id === e.target.value);
+                    const nextId = e.target.value;
+                    setSelectedAssetId(nextId);
+                    if (nextId === 'all') {
+                      setCalcMode('growthRate');
+                      return;
+                    }
+                    const inv = investments.find((i) => i.id === nextId);
                     if (inv) {
                       const qty = inv.quantity ?? inv.units ?? 1;
                       const p = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);

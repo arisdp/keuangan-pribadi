@@ -75,13 +75,15 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
     const yearlyData = [];
     let currentNominal = initialCapital;
     let totalDeposited = initialCapital;
+    const monthlyRetRate =
+      retDecimal <= -1 ? -1 : Math.pow(1 + retDecimal, 1 / 12) - 1;
 
     for (let yr = 1; yr <= timeHorizonYears; yr++) {
-      const annualTopUp = monthlyTopUp * 12;
-      totalDeposited += annualTopUp;
-
-      // Compound growth for capital & topup
-      currentNominal = (currentNominal + annualTopUp) * (1 + retDecimal);
+      // Simulasi DCA bulanan yang akurat (bunga majemuk bulanan per setoran bulanan)
+      for (let m = 1; m <= 12; m++) {
+        currentNominal = currentNominal * (1 + monthlyRetRate) + monthlyTopUp;
+        totalDeposited += monthlyTopUp;
+      }
 
       // Real Purchasing Power = Nominal / (1 + inflation)^yr
       const realPurchasingPower = currentNominal / Math.pow(1 + infDecimal, yr);

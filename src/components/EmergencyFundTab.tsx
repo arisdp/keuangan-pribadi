@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { EmergencyFundConfig, EmergencyFundTransaction } from '../types';
-import { toLocalYYYYMMDD } from '../utils/accountingEngine';
+import { normalizeAbsAmount, toLocalYYYYMMDD } from '../utils/accountingEngine';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { PiggyBank, Calculator, History, AlertTriangle, ShieldCheck, TrendingUp, Info, BarChart2, LineChart as LineChartIcon } from 'lucide-react';
 import {
@@ -54,17 +54,19 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
   };
 
   const multiplier = getMultiplier(jobStability);
-  const totalMonthsMultiplier = multiplier + dependents;
-  const parsedMonthlyExpense = parseFloat(monthlyExpense) || 0;
+  const safeDependents = Math.max(0, Math.min(10, Math.round(Number(dependents) || 0)));
+  const totalMonthsMultiplier = multiplier + safeDependents;
+  const parsedMonthlyExpense = Math.max(0, parseFloat(monthlyExpense) || 0);
   const recommendedTarget = parsedMonthlyExpense * totalMonthsMultiplier;
 
   // Current balance
   const currentBalance = transactions.reduce((sum, tx) => {
-    return tx.type === 'addition' ? sum + tx.amount : sum - tx.amount;
+    const amt = normalizeAbsAmount(tx.amount);
+    return tx.type === 'addition' ? sum + amt : sum - amt;
   }, 0);
 
   const progressPercentage = recommendedTarget > 0 ? (currentBalance / recommendedTarget) * 100 : 0;
-  const progressClamped = Math.min(progressPercentage, 100);
+  const progressClamped = Math.max(0, Math.min(progressPercentage, 100));
   const gapAmount = Math.max(recommendedTarget - currentBalance, 0);
 
   const formatterIDR = new Intl.NumberFormat('id-ID', {
@@ -93,7 +95,8 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
   const sortedTransactions = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
   let runningTotal = 0;
   const timelineData = sortedTransactions.map((tx) => {
-    runningTotal += tx.type === 'addition' ? tx.amount : -tx.amount;
+    const amt = normalizeAbsAmount(tx.amount);
+    runningTotal += tx.type === 'addition' ? amt : -amt;
     return {
       date: tx.date,
       balance: runningTotal,
@@ -170,7 +173,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                 min="0"
                 max="10"
                 value={dependents}
-                onChange={(e) => setDependents(parseInt(e.target.value) || 0)}
+                onChange={(e) => setDependents(Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)))}
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
                 required
               />
@@ -302,7 +305,14 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                 </div>
               </div>
 
-              {gapAmount > 0 ? (
+              {recommendedTarget <= 0 ? (
+                <div className="p-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-lg text-xs flex items-center gap-2.5">
+                  <Info className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>
+                    Masukkan <strong>Pengeluaran Bulanan Esensial</strong> di panel sebelah kiri agar target ideal dana darurat Anda dapat dihitung secara akurat.
+                  </span>
+                </div>
+              ) : gapAmount > 0 ? (
                 <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-xs flex items-center gap-2.5">
                   <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
                   <span>

@@ -211,13 +211,17 @@ export function buildTransactionJournal(
 
   let debitCode: string;
   let creditCode: string;
-  if (transaction.linkedFixedAssetAction === 'buy') {
-    debitCode = transaction.coaDebitCode || '1610';
+  if (
+    transaction.linkedFixedAssetAction === 'buy' ||
+    catLower === 'uang muka (dp) kpr' ||
+    catLower === 'perolehan properti & kpr' ||
+    catLower === 'dp kpr'
+  ) {
+    debitCode =
+      transaction.coaDebitCode ||
+      (catLower.includes('kpr') || catLower.includes('properti') ? '1600' : '1610');
     creditCode = sourceCode;
-  } else if (transaction.linkedInvestmentAction === 'buy' || transaction.type === 'investment') {
-    debitCode = transaction.coaDebitCode || '1500';
-    creditCode = sourceCode;
-  } else if (transaction.linkedInvestmentAction === 'sell') {
+  } else if (transaction.linkedInvestmentAction === 'sell' || catLower === 'penjualan investasi') {
     if (transaction.investmentCostBasis !== undefined) {
       const costBasis = getAmount(transaction.investmentCostBasis);
       const proceeds = amount;
@@ -251,12 +255,18 @@ export function buildTransactionJournal(
     }
     debitCode = sourceCode;
     creditCode = transaction.coaCreditCode || '1500';
-  } else if (transaction.category === 'Tabungan Darurat' || transaction.type === 'saving') {
+  } else if (transaction.linkedInvestmentAction === 'buy' || transaction.type === 'investment') {
+    debitCode = transaction.coaDebitCode || '1500';
+    creditCode = sourceCode;
+  } else if (catLower === 'tabungan darurat' || transaction.type === 'saving') {
     debitCode = transaction.coaDebitCode || '1400';
     creditCode = sourceCode;
-  } else if (transaction.category === 'Pencairan Dana Darurat') {
+  } else if (catLower === 'pencairan dana darurat' || catLower === 'penarikan dana darurat') {
     debitCode = sourceCode;
     creditCode = transaction.coaCreditCode || '1400';
+  } else if (catLower === 'modal awal keuangan' || catLower === 'modal awal') {
+    debitCode = sourceCode;
+    creditCode = transaction.coaCreditCode || '3100';
   } else if (transaction.coaDebitCode && transaction.coaCreditCode) {
     debitCode = transaction.coaDebitCode;
     creditCode = transaction.coaCreditCode;

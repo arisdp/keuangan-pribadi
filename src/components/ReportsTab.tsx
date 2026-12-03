@@ -13,6 +13,8 @@ import {
   MonthlyClosingStatement,
   SourceDocumentRecord,
   AuditPreparationItem,
+  DayBookEntry,
+  TdsBookingRecord,
 } from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import { AccountCOA, CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
@@ -136,9 +138,13 @@ interface ReportsTabProps {
   monthlyClosings?: MonthlyClosingStatement[];
   sourceDocuments?: SourceDocumentRecord[];
   auditPreparationItems?: AuditPreparationItem[];
+  dayBookEntries?: DayBookEntry[];
+  tdsBookingPayments?: TdsBookingRecord[];
   onUpdateMonthlyClosings?: (next: MonthlyClosingStatement[]) => void;
   onUpdateSourceDocuments?: (next: SourceDocumentRecord[]) => void;
   onUpdateAuditPreparationItems?: (next: AuditPreparationItem[]) => void;
+  onUpdateDayBookEntries?: (next: DayBookEntry[]) => void;
+  onUpdateTdsBookingPayments?: (next: TdsBookingRecord[]) => void;
   onUpdateMasterCategories?: (newCats: CategoryNode[]) => void;
   onResetMasterCategories?: () => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
@@ -170,9 +176,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   monthlyClosings = [],
   sourceDocuments = [],
   auditPreparationItems = [],
+  dayBookEntries = [],
+  tdsBookingPayments = [],
   onUpdateMonthlyClosings,
   onUpdateSourceDocuments,
   onUpdateAuditPreparationItems,
+  onUpdateDayBookEntries,
+  onUpdateTdsBookingPayments,
   onUpdateMasterCategories,
   onResetMasterCategories,
   onUpdateAccounts,
@@ -369,6 +379,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         emergencyTransactions,
         fixedAssets,
         kprCoaMapping,
+        journalLines,
+        coaList,
       });
       showToast({
         type: 'success',
@@ -485,15 +497,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
     for (let i = 0; i < currentMonthEntries.length; i += 1) {
       const { tx, nature } = currentMonthEntries[i];
-      if (nature === 'internal_transfer' || nature === 'debt_proceeds') continue;
+      if (tx.isAdjustment || nature === 'internal_transfer' || nature === 'debt_proceeds') continue;
 
+      const amt = Math.abs(Number(tx.amount) || 0);
       const catKey = (tx.category || '').toLowerCase();
       if (nature === 'operating_expense') {
-        expenseByCatLower.set(catKey, (expenseByCatLower.get(catKey) || 0) + tx.amount);
-        expenseByRawCategory[tx.category] = (expenseByRawCategory[tx.category] || 0) + tx.amount;
+        expenseByCatLower.set(catKey, (expenseByCatLower.get(catKey) || 0) + amt);
+        expenseByRawCategory[tx.category] = (expenseByRawCategory[tx.category] || 0) + amt;
       }
       const typeCatKey = `${tx.type}:${catKey}`;
-      otherByTypeAndCat.set(typeCatKey, (otherByTypeAndCat.get(typeCatKey) || 0) + tx.amount);
+      otherByTypeAndCat.set(typeCatKey, (otherByTypeAndCat.get(typeCatKey) || 0) + amt);
     }
 
     const budgetedCatKeys = new Set<string>();
@@ -540,6 +553,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       return {
         id: (b as any).id || b.category,
         category: b.category,
+        isGoalBudget,
         budgetLimit: limit,
         actualSpending: actual,
         variance,
@@ -556,6 +570,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         result.push({
           id: `unbudgeted-${cat}`,
           category: cat,
+          isGoalBudget: false,
           budgetLimit: 0,
           actualSpending: actual,
           variance: -actual,
@@ -575,10 +590,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     return baseBudgetVsRealization.filter((item) => item.category.toLowerCase().includes(q));
   }, [baseBudgetVsRealization, searchQuery]);
 
-  // Overall Budget Savings & Efficiency Summary (consistent with search filter)
+  // Overall Budget Savings & Efficiency Summary (khusus anggaran beban operasional agar tidak tercampur target tabungan/investasi)
   const overallBudgetSummary = useMemo(() => {
-    const totalBudget = budgetVsRealization.reduce((sum, b) => sum + b.budgetLimit, 0);
-    const totalActual = budgetVsRealization.reduce((sum, b) => sum + b.actualSpending, 0);
+    const expenseScoped = budgetVsRealization.filter((b) => !b.isGoalBudget);
+    const scoped = expenseScoped.length > 0 ? expenseScoped : budgetVsRealization;
+    const totalBudget = scoped.reduce((sum, b) => sum + b.budgetLimit, 0);
+    const totalActual = scoped.reduce((sum, b) => sum + b.actualSpending, 0);
     const totalVariance = totalBudget - totalActual;
     const overallUsage = totalBudget > 0 ? (totalActual / totalBudget) * 100 : 0;
 
@@ -1302,9 +1319,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           monthlyClosings={monthlyClosings}
           sourceDocuments={sourceDocuments}
           auditPreparationItems={auditPreparationItems}
+          dayBookEntries={dayBookEntries}
+          tdsBookingPayments={tdsBookingPayments}
           onUpdateMonthlyClosings={(next) => onUpdateMonthlyClosings?.(next)}
           onUpdateSourceDocuments={(next) => onUpdateSourceDocuments?.(next)}
           onUpdateAuditPreparationItems={(next) => onUpdateAuditPreparationItems?.(next)}
+          onUpdateDayBookEntries={(next) => onUpdateDayBookEntries?.(next)}
+          onUpdateTdsBookingPayments={(next) => onUpdateTdsBookingPayments?.(next)}
         />
       )}
 
@@ -2389,7 +2410,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
                             <div
                               className={`h-full rounded-full transition-all duration-300 ${
-                                item.usagePercent > 100
+                                item.isGoalBudget
+                                  ? item.usagePercent >= 100
+                                    ? 'bg-emerald-500'
+                                    : item.usagePercent >= 75
+                                    ? 'bg-blue-500'
+                                    : 'bg-amber-500'
+                                  : item.usagePercent > 100
                                   ? 'bg-rose-600'
                                   : item.usagePercent >= 90
                                   ? 'bg-amber-500'

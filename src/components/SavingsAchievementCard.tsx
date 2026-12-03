@@ -154,13 +154,20 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
       (sum, g) => sum + Math.max(0, g.currentAmount || 0),
       0
     );
+    const totalGoalEffectiveSaved = activeGoals.reduce(
+      (sum, g) => sum + Math.min(Math.max(0, g.targetAmount || 0), Math.max(0, g.currentAmount || 0)),
+      0
+    );
     const completedGoalsCount = activeGoals.filter(
       (g) => (g.currentAmount || 0) >= (g.targetAmount || 0)
     ).length;
     const goalRawPct =
-      totalGoalTarget > 0 ? (totalGoalSaved / totalGoalTarget) * 100 : 0;
+      totalGoalTarget > 0 ? (totalGoalEffectiveSaved / totalGoalTarget) * 100 : 0;
     const goalCappedPct = Math.min(100, Math.max(0, goalRawPct));
-    const goalRemainingGap = Math.max(0, totalGoalTarget - totalGoalSaved);
+    const goalRemainingGap = activeGoals.reduce(
+      (sum, g) => sum + Math.max(0, (g.targetAmount || 0) - Math.max(0, g.currentAmount || 0)),
+      0
+    );
     const hasGoalTarget = totalGoalTarget > 0;
 
     const goalHighlights = [...activeGoals]
@@ -231,7 +238,10 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
       const directSavingAmount = mTxs
         .filter((tx) => tx.type === 'saving')
         .reduce((sum, tx) => sum + Math.abs(tx.amount || 0), 0);
-      const netCashSurplus = operatingIncome - operatingExpense;
+      const debtServiceOutflow = mTxs
+        .filter((tx) => classifyTransaction(tx) === 'debt_principal_pay')
+        .reduce((sum, tx) => sum + Math.abs(tx.amount || 0), 0);
+      const netCashSurplus = operatingIncome - operatingExpense - debtServiceOutflow;
 
       return {
         monthKey,

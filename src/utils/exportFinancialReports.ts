@@ -10,13 +10,24 @@ import {
   EmergencyFundTransaction,
   KprCoaMappingConfig,
   JournalLine,
+  MonthlyClosingStatement,
+  SourceDocumentRecord,
+  AuditPreparationItem,
 } from '../types';
+import {
+  CLOSING_GATE_FIELDS,
+  MonthlyClosingGateEvaluation,
+  MonthlyClosingLiveSnapshot,
+} from './monthlyClosingAudit';
+import { MonthlyDayBookSummary, TdsPeriodSummary } from './dayBookAndTds';
 import {
   isOperatingIncome,
   isOperatingExpense,
   classifyTransaction,
   calculateIncomeStatementSummary,
+  normalizeAbsAmount,
   normalizeDebtPaymentBreakdown,
+  normalizeLedgerDateYYYYMMDD,
   calculateBalanceSheet,
   calculateFixedAssetValuation,
   syncKprDebtsToFixedAssets,
@@ -82,15 +93,17 @@ export const exportIncomeStatementToCSV = (
   // Category aggregates
   const incomeCategorySums: Record<string, number> = {};
   incomeTxs.forEach((t) => {
-    incomeCategorySums[t.category] = (incomeCategorySums[t.category] || 0) + t.amount;
+    incomeCategorySums[t.category] = (incomeCategorySums[t.category] || 0) + normalizeAbsAmount(t.amount);
   });
 
   const expenseCategorySums: Record<string, number> = {};
   expenseTxs.forEach((t) => {
-    expenseCategorySums[t.category] = (expenseCategorySums[t.category] || 0) + t.amount;
+    expenseCategorySums[t.category] = (expenseCategorySums[t.category] || 0) + normalizeAbsAmount(t.amount);
   });
   transactions.forEach((t) => {
-    if (classifyTransaction(t) === 'debt_principal_pay' && t.linkedKprBreakdown) {
+    const amt = normalizeAbsAmount(t.amount);
+    const nature = classifyTransaction(t);
+    if (nature === 'debt_principal_pay' && t.linkedKprBreakdown) {
       const { interestPart } = normalizeDebtPaymentBreakdown(t.amount, t.linkedKprBreakdown);
       if (interestPart > 0) {
         const coaCode =
@@ -101,6 +114,21 @@ export const exportIncomeStatementToCSV = (
           'Beban Bunga KPR';
         const interestCat = `${baseCat} [${coaCode}]`;
         expenseCategorySums[interestCat] = (expenseCategorySums[interestCat] || 0) + interestPart;
+      }
+    } else if (nature === 'debt_proceeds' && t.debtDisbursementMode === 'direct_expense') {
+      const cat = t.category || 'Beban Dibiayai Pinjaman';
+      expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
+    } else if (
+      nature === 'non_cash_adjustment' &&
+      t.adjustmentType === 'reconciliation' &&
+      Boolean(t.reconciliationEvidenceReference?.trim()) &&
+      Boolean(t.reconciliationEvidenceConfirmedAt)
+    ) {
+      const cat = t.category || 'Penyesuaian Rekonsiliasi Terkonfirmasi';
+      if (t.type === 'income') {
+        incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) + amt;
+      } else {
+        expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
       }
     }
   });
@@ -448,19 +476,23 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     }))
     .sort((a, b) => b.bill - a.bill);
 
-  const monthTxs = transactions.filter((t) => t?.date && t.date.startsWith(ymPrefix));
+  const monthTxs = transactions.filter((t) => {
+    const normalized = normalizeLedgerDateYYYYMMDD(t?.date);
+    return Boolean(normalized && normalized.startsWith(ymPrefix));
+  });
   const incomeMap: Record<string, number> = {};
   const expenseMap: Record<string, number> = {};
 
   for (const tx of monthTxs) {
-    const amt = Math.abs(Number(tx.amount) || 0);
-    if (isOperatingIncome(tx)) {
+    const amt = normalizeAbsAmount(tx.amount);
+    const nature = classifyTransaction(tx);
+    if (nature === 'operating_income') {
       const cat = tx.category || 'Pendapatan Lainnya';
       incomeMap[cat] = (incomeMap[cat] || 0) + amt;
-    } else if (isOperatingExpense(tx)) {
+    } else if (nature === 'operating_expense') {
       const cat = tx.category || 'Pengeluaran Lainnya';
       expenseMap[cat] = (expenseMap[cat] || 0) + amt;
-    } else if (classifyTransaction(tx) === 'debt_principal_pay' && tx.linkedKprBreakdown) {
+    } else if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
       const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
       if (interestPart > 0) {
         const coaCode =
@@ -471,6 +503,21 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
           'Beban Bunga KPR';
         const interestCat = `${baseCat} [${coaCode}]`;
         expenseMap[interestCat] = (expenseMap[interestCat] || 0) + interestPart;
+      }
+    } else if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
+      const cat = tx.category || 'Beban Dibiayai Pinjaman';
+      expenseMap[cat] = (expenseMap[cat] || 0) + amt;
+    } else if (
+      nature === 'non_cash_adjustment' &&
+      tx.adjustmentType === 'reconciliation' &&
+      Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+      Boolean(tx.reconciliationEvidenceConfirmedAt)
+    ) {
+      const cat = tx.category || 'Penyesuaian Rekonsiliasi Terkonfirmasi';
+      if (tx.type === 'income') {
+        incomeMap[cat] = (incomeMap[cat] || 0) + amt;
+      } else {
+        expenseMap[cat] = (expenseMap[cat] || 0) + amt;
       }
     }
   }
@@ -533,6 +580,8 @@ export function exportMonthlyBalanceAndIncomePDF(params: {
   emergencyTransactions: EmergencyFundTransaction[];
   fixedAssets?: FixedAsset[];
   kprCoaMapping?: KprCoaMappingConfig;
+  journalLines?: JournalLine[];
+  coaList?: Array<{ code: string; category: string; normalBalance: string }>;
 }): string {
   const summary = buildMonthlyBalanceAndIncomeSummary(params);
   const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
@@ -895,6 +944,403 @@ export function exportMonthlyBalanceAndIncomePDF(params: {
   }
 
   const filename = `Laporan_Neraca_LabaRugi_${summary.ymPrefix}.pdf`;
+  doc.save(filename);
+  return filename;
+}
+
+/**
+ * Menghasilkan dokumen PDF vektor A4 Paket Tutup Buku Bulanan & Kesiapan Audit:
+ * Ringkasan Kinerja & MoM, Matriks Gerbang Rekonsiliasi, Neraca Saldo, Day Book,
+ * Bukti Potong Pajak (TDS/PPh), Cakupan Dokumen Sumber, dan Checklist Audit 10 Seksi.
+ */
+export function exportMonthlyClosingPackPDF(params: {
+  closing: MonthlyClosingStatement;
+  snapshot: MonthlyClosingLiveSnapshot;
+  gateEval: MonthlyClosingGateEvaluation;
+  dayBookSummary: MonthlyDayBookSummary;
+  tdsSummary: TdsPeriodSummary;
+  periodDocuments: SourceDocumentRecord[];
+  auditItems: AuditPreparationItem[];
+}): string {
+  const {
+    closing,
+    snapshot,
+    gateEval,
+    dayBookSummary,
+    tdsSummary,
+    periodDocuments,
+    auditItems,
+  } = params;
+
+  const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 14;
+  const contentWidth = pageWidth - marginX * 2;
+  const bottomLimit = pageHeight - 18;
+  let y = 14;
+
+  const formatRp = (val: number) => formatterIDR.format(Math.round(val || 0));
+  const truncate = (text: string, maxChars: number) => {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    return clean.length > maxChars ? `${clean.slice(0, maxChars - 1)}…` : clean;
+  };
+
+  const drawContinuationHeader = () => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    doc.text('NUSANTARA WEALTH · PAKET TUTUP BUKU BULANAN & AUDIT', marginX, 12);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(`${closing.closingNumber} · Periode ${closing.periodKey}`, pageWidth - marginX, 12, {
+      align: 'right',
+    });
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, 15, pageWidth - marginX, 15);
+    y = 21;
+  };
+
+  const ensureSpace = (neededMm: number) => {
+    if (y + neededMm > bottomLimit) {
+      doc.addPage();
+      drawContinuationHeader();
+    }
+  };
+
+  const drawSectionHeading = (title: string, subtitle: string) => {
+    ensureSpace(15);
+    doc.setFillColor(15, 23, 42);
+    doc.roundedRect(marginX, y, contentWidth, 9.5, 1.5, 1.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.text(title, marginX + 4, y + 6);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(203, 213, 225);
+    doc.text(subtitle, pageWidth - marginX - 4, y + 6, { align: 'right' });
+    y += 12;
+  };
+
+  const drawKeyValueRow = (
+    label: string,
+    value: string,
+    opts?: {
+      bold?: boolean;
+      fill?: [number, number, number];
+      valueColor?: [number, number, number];
+      indent?: boolean;
+    }
+  ) => {
+    ensureSpace(6.2);
+    const rowH = 5.8;
+    if (opts?.fill) {
+      doc.setFillColor(opts.fill[0], opts.fill[1], opts.fill[2]);
+      doc.rect(marginX, y, contentWidth, rowH, 'F');
+    }
+    doc.setDrawColor(241, 245, 249);
+    doc.setLineWidth(0.2);
+    doc.line(marginX, y + rowH, pageWidth - marginX, y + rowH);
+    doc.setFont('helvetica', opts?.bold ? 'bold' : 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(truncate(label, 72), marginX + (opts?.indent ? 6 : 3), y + 4);
+    const vc = opts?.valueColor || [15, 23, 42];
+    doc.setTextColor(vc[0], vc[1], vc[2]);
+    doc.text(truncate(value, 42), pageWidth - marginX - 3, y + 4, { align: 'right' });
+    y += rowH;
+  };
+
+  // --- COVER BANNER ---
+  doc.setFillColor(15, 23, 42);
+  doc.roundedRect(marginX, y, contentWidth, 28, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(255, 255, 255);
+  doc.text('PAKET TUTUP BUKU BULANAN & KESIAPAN AUDIT', marginX + 5, y + 8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text(
+    `Nomor Closing: ${closing.closingNumber}  |  Periode: ${closing.periodStart} s.d. ${closing.periodEnd}`,
+    marginX + 5,
+    y + 14.5
+  );
+  doc.setTextColor(226, 232, 240);
+  doc.text(
+    `Status: ${closing.status.toUpperCase()} · Periode Terkunci: ${closing.isPeriodLocked ? 'YA (LOCKED)' : 'TIDAK (OPEN)'}`,
+    marginX + 5,
+    y + 20.5
+  );
+  doc.text(
+    `Disiapkan: ${closing.preparedBy || '-'} · Diperiksa: ${closing.reviewedBy || '-'}`,
+    marginX + 5,
+    y + 25.5
+  );
+  const printDate = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  doc.setFontSize(7.8);
+  doc.text(`Dicetak: ${printDate}`, pageWidth - marginX - 5, y + 8.5, { align: 'right' });
+  doc.text(
+    `Gerbang Lolos: ${gateEval.passedGates}/${gateEval.totalGates}`,
+    pageWidth - marginX - 5,
+    y + 14.5,
+    { align: 'right' }
+  );
+  doc.text(
+    `Neraca Saldo: ${snapshot.trialBalanceBalanced ? 'SEIMBANG' : 'TIDAK SEIMBANG'}`,
+    pageWidth - marginX - 5,
+    y + 20.5,
+    { align: 'right' }
+  );
+  y += 32;
+
+  // --- 4-CARD EXECUTIVE KPI STRIP ---
+  const boxGap = 3;
+  const boxW = (contentWidth - boxGap * 3) / 4;
+  const kpis = [
+    {
+      label: 'LABA / RUGI BERSIH',
+      val: formatRp(snapshot.netProfitLoss),
+      sub: `MoM: ${snapshot.momNetProfitDelta >= 0 ? '+' : ''}${formatRp(snapshot.momNetProfitDelta)}`,
+      color: snapshot.netProfitLoss >= 0 ? ([6, 95, 70] as [number, number, number]) : ([190, 18, 60] as [number, number, number]),
+    },
+    {
+      label: 'KAS & BANK LIKUID',
+      val: formatRp(snapshot.liquidCash),
+      sub: `${snapshot.periodTxCount} transaksi periode`,
+      color: [15, 23, 42] as [number, number, number],
+    },
+    {
+      label: 'MODAL KERJA BERSIH',
+      val: formatRp(snapshot.workingCapital),
+      sub: `Utang lancar: ${formatRp(snapshot.shortTermPayables)}`,
+      color: snapshot.workingCapital >= 0 ? ([30, 64, 175] as [number, number, number]) : ([190, 18, 60] as [number, number, number]),
+    },
+    {
+      label: 'CAKUPAN DOKUMEN',
+      val: `${snapshot.documentCoveragePct.toFixed(0)}%`,
+      sub: `${snapshot.verifiedDocumentCount}/${snapshot.periodDocumentCount} terverifikasi`,
+      color: [15, 23, 42] as [number, number, number],
+    },
+  ];
+  kpis.forEach((card, idx) => {
+    const x = marginX + idx * (boxW + boxGap);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(x, y, boxW, 18, 1.5, 1.5, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(card.label, x + 2.5, y + 4.8);
+    doc.setFontSize(8.5);
+    doc.setTextColor(card.color[0], card.color[1], card.color[2]);
+    doc.text(truncate(card.val, 22), x + 2.5, y + 10.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(truncate(card.sub, 26), x + 2.5, y + 15.2);
+  });
+  y += 22;
+
+  // --- SECTION I: RINGKASAN KINERJA & NERACA SALDO ---
+  drawSectionHeading('BAGIAN I · RINGKASAN LABA-RUGI, ARUS KAS & NERACA SALDO', closing.periodKey);
+  drawKeyValueRow('Pendapatan Operasional Periode', formatRp(snapshot.revenue), {
+    valueColor: [5, 150, 105],
+  });
+  drawKeyValueRow('Beban Operasional Kas', `-${formatRp(snapshot.cashOperatingExpenses)}`, {
+    valueColor: [190, 18, 60],
+  });
+  drawKeyValueRow('Penyusutan Aset Tercatat (Non-Kas)', `-${formatRp(snapshot.depreciationRecorded)}`);
+  drawKeyValueRow('Akrual Bunga Tercatat', `-${formatRp(snapshot.accruedInterestRecorded)}`);
+  drawKeyValueRow('Laba / Rugi Bersih Operasional', formatRp(snapshot.netProfitLoss), {
+    bold: true,
+    fill: snapshot.netProfitLoss >= 0 ? [236, 253, 245] : [255, 241, 242],
+    valueColor: snapshot.netProfitLoss >= 0 ? [6, 95, 70] : [159, 18, 57],
+  });
+  drawKeyValueRow(
+    `Perbandingan Laba Bersih vs Bulan Lalu (${snapshot.previousPeriodKey})`,
+    `${snapshot.momNetProfitDelta >= 0 ? '+' : ''}${formatRp(snapshot.momNetProfitDelta)}`
+  );
+  drawKeyValueRow('Posisi Arus Kas Bersih Periode', formatRp(snapshot.cashFlowPosition));
+  drawKeyValueRow('Total Liabilitas / Utang Berjalan', formatRp(snapshot.payablesOutstanding));
+  drawKeyValueRow(
+    'Neraca Saldo (Total Debet vs Kredit)',
+    `${formatRp(snapshot.trialBalanceDebitTotal)} / ${formatRp(snapshot.trialBalanceCreditTotal)} (${snapshot.trialBalanceBalanced ? 'SEIMBANG' : 'SELISIH'})`,
+    {
+      bold: true,
+      fill: snapshot.trialBalanceBalanced ? [236, 253, 245] : [255, 241, 242],
+      valueColor: snapshot.trialBalanceBalanced ? [6, 95, 70] : [190, 18, 60],
+    }
+  );
+  y += 5;
+
+  // --- SECTION II: MATRIKS GERBANG REKONSILIASI TUTUP BUKU ---
+  drawSectionHeading(
+    'BAGIAN II · MATRIKS GERBANG REKONSILIASI TUTUP BUKU',
+    `${gateEval.passedGates} dari ${gateEval.totalGates} Gerbang Terpenuhi`
+  );
+  drawKeyValueRow('Kelengkapan Entri Transaksi (Entries Completed)', closing.entriesCompleted, {
+    valueColor: closing.entriesCompleted === 'Complete' ? [6, 95, 70] : [180, 83, 9],
+  });
+  CLOSING_GATE_FIELDS.forEach((gate) => {
+    const val = closing[gate.key];
+    drawKeyValueRow(gate.label, val, {
+      indent: true,
+      valueColor:
+        val === 'Yes'
+          ? [6, 95, 70]
+          : val === 'No'
+          ? [190, 18, 60]
+          : [180, 83, 9],
+    });
+  });
+  drawKeyValueRow('Penyesuaian Terbuka (Open Adjustments)', String(closing.openAdjustments || 0), {
+    bold: true,
+    valueColor: (closing.openAdjustments || 0) === 0 ? [6, 95, 70] : [190, 18, 60],
+  });
+  if (gateEval.blockers.length > 0) {
+    gateEval.blockers.slice(0, 6).forEach((b) => {
+      drawKeyValueRow(`Penghambat Closing: ${b}`, 'BLOKIR', {
+        indent: true,
+        fill: [255, 241, 242],
+        valueColor: [190, 18, 60],
+      });
+    });
+  }
+  y += 5;
+
+  // --- SECTION III: RINGKASAN DAY BOOK & BUKTI POTONG PAJAK (TDS/PPh) ---
+  drawSectionHeading(
+    'BAGIAN III · BUKU HARIAN KAS/BANK (DAY BOOK) & BUKTI POTONG PAJAK (TDS)',
+    `Periode ${closing.periodKey}`
+  );
+  drawKeyValueRow(
+    'Day Book — Hari Aktif / Terekonsiliasi / Verified Done',
+    `${dayBookSummary.activeDaysCount} hari / ${dayBookSummary.reconciledDaysCount} recon / ${dayBookSummary.verifiedDoneDaysCount} done`
+  );
+  drawKeyValueRow(
+    'Day Book — Total Kas Masuk / Keluar',
+    `+${formatRp(dayBookSummary.totalCashIn)} / -${formatRp(dayBookSummary.totalCashOut)}`,
+    { indent: true }
+  );
+  drawKeyValueRow(
+    'Day Book — Total Bank Masuk / Keluar',
+    `+${formatRp(dayBookSummary.totalBankIn)} / -${formatRp(dayBookSummary.totalBankOut)}`,
+    { indent: true }
+  );
+  drawKeyValueRow(
+    'Day Book — Total Digital Masuk / Keluar',
+    `+${formatRp(dayBookSummary.totalDigitalIn)} / -${formatRp(dayBookSummary.totalDigitalOut)}`,
+    { indent: true }
+  );
+  drawKeyValueRow(
+    'Day Book — Indikasi Duplikat / Hari Berselisih',
+    `${dayBookSummary.daysWithDuplicatesCount} hari duplikat · ${dayBookSummary.daysWithVarianceCount} hari selisih`,
+    {
+      valueColor:
+        dayBookSummary.daysWithDuplicatesCount === 0 && dayBookSummary.daysWithVarianceCount === 0
+          ? [6, 95, 70]
+          : [190, 18, 60],
+    }
+  );
+  drawKeyValueRow(
+    'TDS / PPh — Total Potongan vs Setoran (NTPN)',
+    `${formatRp(tdsSummary.totalDeducted)} dipotong / ${formatRp(tdsSummary.totalDeposited)} disetor`
+  );
+  drawKeyValueRow(
+    'TDS / PPh — Selisih Buku Besar & Status Rekonsiliasi',
+    `${formatRp(tdsSummary.totalVariance)} (${tdsSummary.reconciledCount} recon, ${tdsSummary.varianceCount} variance, ${tdsSummary.pendingCount} pending)`,
+    {
+      bold: true,
+      fill: tdsSummary.allReconciled ? [236, 253, 245] : [255, 251, 235],
+      valueColor: tdsSummary.allReconciled ? [6, 95, 70] : [180, 83, 9],
+    }
+  );
+  y += 5;
+
+  // --- SECTION IV: DOKUMEN SUMBER & CHECKLIST AUDIT 10 SEKSI ---
+  const auditDone = auditItems.filter((a) => a.status === 'Done').length;
+  const openQueries = auditItems.filter((a) => a.queryRaised === 'Yes' && a.status !== 'Done').length;
+  const openAuditAdj = auditItems.filter(
+    (a) => a.adjustmentRequired === 'Yes' && a.adjusted !== 'Yes'
+  ).length;
+  drawSectionHeading(
+    'BAGIAN IV · ARSIP DOKUMEN SUMBER & CHECKLIST AUDIT (10 SEKSI)',
+    `${auditDone}/${auditItems.length} Item Audit Selesai`
+  );
+  drawKeyValueRow(
+    'Dokumen Sumber Periode (Tersedia / Terverifikasi)',
+    `${periodDocuments.length} dokumen · ${snapshot.verifiedDocumentCount} Verified Done`
+  );
+  drawKeyValueRow(
+    'Kesiapan Audit 10 Seksi',
+    `${auditDone} dari ${auditItems.length} selesai (${auditItems.length > 0 ? Math.round((auditDone / auditItems.length) * 100) : 0}%)`
+  );
+  drawKeyValueRow('Query Auditor Terbuka / Penyesuaian Audit Tertunda', `${openQueries} query · ${openAuditAdj} adjustment`, {
+    valueColor: openQueries === 0 && openAuditAdj === 0 ? [6, 95, 70] : [180, 83, 9],
+  });
+  auditItems.slice(0, 12).forEach((item) => {
+    drawKeyValueRow(
+      `[${item.section}] ${item.auditItem}`,
+      `${item.status}${item.queryRaised === 'Yes' ? ' · QUERY' : ''}`,
+      {
+        indent: true,
+        valueColor: item.status === 'Done' ? [6, 95, 70] : [71, 85, 105],
+      }
+    );
+  });
+
+  // --- DISCLAIMER BOX ---
+  ensureSpace(18);
+  y += 4;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(marginX, y, contentWidth, 14, 1.5, 1.5, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text('CATATAN & BATASAN PROFESIONAL:', marginX + 3, y + 4.8);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    'Paket Tutup Buku, Day Book, Bukti Potong Pajak (TDS/PPh), dan Kesiapan Audit ini disusun untuk mengorganisasi catatan pembukuan pribadi.',
+    marginX + 3,
+    y + 9
+  );
+  doc.text(
+    'Dokumen ini bukan merupakan opini audit independen (KAP), bukan nasihat hukum, dan bukan bukti pelaporan SPT resmi kepada DJP.',
+    marginX + 3,
+    y + 12.5
+  );
+
+  // --- FOOTER ACROSS ALL PAGES ---
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.25);
+    doc.line(marginX, pageHeight - 13, pageWidth - marginX, pageHeight - 13);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `Nusantara Wealth · Paket Tutup Buku & Audit ${closing.closingNumber} (${closing.periodKey})`,
+      marginX,
+      pageHeight - 8.5
+    );
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - marginX, pageHeight - 8.5, {
+      align: 'right',
+    });
+  }
+
+  const filename = `Paket_Tutup_Buku_${closing.periodKey}.pdf`;
   doc.save(filename);
   return filename;
 }

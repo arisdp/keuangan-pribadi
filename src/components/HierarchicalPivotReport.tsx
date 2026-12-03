@@ -351,11 +351,11 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     masterCategories.forEach((node) => {
       const { monthValues } = getNodeValues(node);
       monthColumns.forEach((m) => {
-        // Net effect: Income / Equity (+) vs Expense (-)
-        if (node.transactionType === 'expense') {
-          monthTotals[m.key] -= monthValues[m.key] || 0;
-        } else {
+        // Net cash effect: Income / Equity (+) vs Expense / Asset / Saving / Investment / Liability (-)
+        if (node.transactionType === 'income' || node.transactionType === 'equity') {
           monthTotals[m.key] += monthValues[m.key] || 0;
+        } else {
+          monthTotals[m.key] -= monthValues[m.key] || 0;
         }
       });
     });

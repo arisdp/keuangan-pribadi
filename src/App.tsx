@@ -54,6 +54,8 @@ import {
   MonthlyClosingStatement,
   SourceDocumentRecord,
   AuditPreparationItem,
+  DayBookEntry,
+  TdsBookingRecord,
 } from './types';
 import { buildJournalLedger } from './utils/accountingLedger';
 import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
@@ -199,6 +201,8 @@ export default function App() {
   const [monthlyClosings, setMonthlyClosings] = useState<MonthlyClosingStatement[]>([]);
   const [sourceDocuments, setSourceDocuments] = useState<SourceDocumentRecord[]>([]);
   const [auditPreparationItems, setAuditPreparationItems] = useState<AuditPreparationItem[]>([]);
+  const [dayBookEntries, setDayBookEntries] = useState<DayBookEntry[]>([]);
+  const [tdsBookingPayments, setTdsBookingPayments] = useState<TdsBookingRecord[]>([]);
   const journalLedger = useMemo(
     () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories),
     [transactions, accounts, coaList, debts, masterCategories]
@@ -517,6 +521,12 @@ export default function App() {
     if (Array.isArray(restoredData.auditPreparationItems)) {
       setAuditPreparationItems(restoredData.auditPreparationItems);
     }
+    if (Array.isArray(restoredData.dayBookEntries)) {
+      setDayBookEntries(restoredData.dayBookEntries);
+    }
+    if (Array.isArray(restoredData.tdsBookingPayments)) {
+      setTdsBookingPayments(restoredData.tdsBookingPayments);
+    }
   };
 
   // Onboarding Tutorial State
@@ -631,6 +641,8 @@ export default function App() {
     const nextMonthlyClosings = Array.isArray(pkg.monthlyClosings) ? pkg.monthlyClosings : [];
     const nextSourceDocuments = Array.isArray(pkg.sourceDocuments) ? pkg.sourceDocuments : [];
     const nextAuditPreparationItems = Array.isArray(pkg.auditPreparationItems) ? pkg.auditPreparationItems : [];
+    const nextDayBookEntries = Array.isArray(pkg.dayBookEntries) ? pkg.dayBookEntries : [];
+    const nextTdsBookingPayments = Array.isArray(pkg.tdsBookingPayments) ? pkg.tdsBookingPayments : [];
 
     setTransactions(nextTransactions);
     setAccounts(nextAccounts);
@@ -658,6 +670,8 @@ export default function App() {
     setMonthlyClosings(nextMonthlyClosings);
     setSourceDocuments(nextSourceDocuments);
     setAuditPreparationItems(nextAuditPreparationItems);
+    setDayBookEntries(nextDayBookEntries);
+    setTdsBookingPayments(nextTdsBookingPayments);
 
     return {
       transactions: nextTransactions,
@@ -680,6 +694,8 @@ export default function App() {
       monthlyClosings: nextMonthlyClosings,
       sourceDocuments: nextSourceDocuments,
       auditPreparationItems: nextAuditPreparationItems,
+      dayBookEntries: nextDayBookEntries,
+      tdsBookingPayments: nextTdsBookingPayments,
       journalEntries: nextJournalLedger.entries,
       journalLines: nextJournalLedger.lines,
     };
@@ -859,6 +875,8 @@ export default function App() {
         monthlyClosings,
         sourceDocuments,
         auditPreparationItems,
+        dayBookEntries,
+        tdsBookingPayments,
         journalEntries: journalLedger.entries,
         journalLines: journalLedger.lines,
         userFullName: currentUser.fullName,
@@ -899,6 +917,8 @@ export default function App() {
     monthlyClosings,
     sourceDocuments,
     auditPreparationItems,
+    dayBookEntries,
+    tdsBookingPayments,
     journalLedger,
     currentUser,
     loadingPg,
@@ -2278,12 +2298,25 @@ export default function App() {
         const safeDate = updates.openingDate !== undefined ? updates.openingDate : acc.openingDate;
         const safeName = updates.name !== undefined ? updates.name : acc.name;
         const creditAccount = isCreditAccount(acc);
+        const prevStart = normalizeAbsAmount(acc.creditLimit ?? acc.startingBalance);
+        const prevInitDebt = normalizeAbsAmount(acc.initialDebt ?? 0);
+        const nextInitDebt = creditAccount ? normalizeAbsAmount(safeDebt ?? prevInitDebt) : 0;
+        const deltaStart = safeStart - prevStart;
+        const deltaInitDebt = nextInitDebt - prevInitDebt;
+        const nextUsedLimit = creditAccount
+          ? Math.max(0, (acc.usedLimit ?? prevInitDebt) + deltaInitDebt)
+          : acc.usedLimit;
+        const nextCurrentBalance = creditAccount
+          ? safeStart - (nextUsedLimit ?? 0)
+          : acc.currentBalance + deltaStart;
         return {
           ...acc,
           name: safeName,
           startingBalance: safeStart,
+          currentBalance: nextCurrentBalance,
           creditLimit: creditAccount ? safeStart : acc.creditLimit,
-          initialDebt: creditAccount ? safeDebt : acc.initialDebt,
+          initialDebt: creditAccount ? nextInitDebt : acc.initialDebt,
+          usedLimit: nextUsedLimit,
           openingDate: safeDate,
           openingBalanceEntryId: acc.openingBalanceEntryId || `opening-${acc.id}`,
         };
@@ -3031,6 +3064,8 @@ export default function App() {
       setMonthlyClosings([]);
       setSourceDocuments([]);
       setAuditPreparationItems([]);
+      setDayBookEntries([]);
+      setTdsBookingPayments([]);
       setActiveTab('dashboard');
 
       // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
@@ -3067,6 +3102,8 @@ export default function App() {
           monthlyClosings: [],
           sourceDocuments: [],
           auditPreparationItems: [],
+          dayBookEntries: [],
+          tdsBookingPayments: [],
           userFullName: currentUser.fullName,
           username: currentUser.username
         };
@@ -3152,6 +3189,8 @@ export default function App() {
     setMonthlyClosings([]);
     setSourceDocuments([]);
     setAuditPreparationItems([]);
+    setDayBookEntries([]);
+    setTdsBookingPayments([]);
     hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
     setCoaList([...DEFAULT_COA_LIST]);
     setMasterChangeLogs([]);
@@ -3838,9 +3877,13 @@ export default function App() {
                     monthlyClosings={monthlyClosings}
                     sourceDocuments={sourceDocuments}
                     auditPreparationItems={auditPreparationItems}
+                    dayBookEntries={dayBookEntries}
+                    tdsBookingPayments={tdsBookingPayments}
                     onUpdateMonthlyClosings={setMonthlyClosings}
                     onUpdateSourceDocuments={setSourceDocuments}
                     onUpdateAuditPreparationItems={setAuditPreparationItems}
+                    onUpdateDayBookEntries={setDayBookEntries}
+                    onUpdateTdsBookingPayments={setTdsBookingPayments}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
                     onResetMasterCategories={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
@@ -4020,6 +4063,8 @@ export default function App() {
             monthlyClosings,
             sourceDocuments,
             auditPreparationItems,
+            dayBookEntries,
+            tdsBookingPayments,
           }}
           onRestoreData={handleRestoreData}
           onOpenResetModal={handleResetData}
@@ -4115,6 +4160,8 @@ export default function App() {
                 monthlyClosings,
                 sourceDocuments,
                 auditPreparationItems,
+                dayBookEntries,
+                tdsBookingPayments,
                 journalEntries: journalLedger.entries,
                 journalLines: journalLedger.lines,
                 userFullName: currentUser.fullName,
@@ -4142,6 +4189,8 @@ export default function App() {
               monthlyClosings,
               sourceDocuments,
               auditPreparationItems,
+              dayBookEntries,
+              tdsBookingPayments,
               ...conflictState.cloudData,
             });
             showToast({
@@ -4165,6 +4214,8 @@ export default function App() {
               monthlyClosings,
               sourceDocuments,
               auditPreparationItems,
+              dayBookEntries,
+              tdsBookingPayments,
               ...mergedPkg,
             });
             if (currentUser) {

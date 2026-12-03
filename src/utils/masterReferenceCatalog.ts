@@ -65,6 +65,8 @@ export interface MasterReferenceCatalog {
   documentTypes?: string[];
   documentDepartments?: string[];
   auditSections?: string[];
+  tdsPaymentNatures?: string[];
+  dayBookModes?: string[];
 }
 
 export const DEFAULT_LOAN_PROVIDER_PRESETS_DATA: SerializableLoanProviderPreset[] = [
@@ -219,6 +221,28 @@ export const DEFAULT_AUDIT_SECTIONS: string[] = [
   'Audit Working Papers',
 ];
 
+export const DEFAULT_TDS_PAYMENT_NATURES: string[] = [
+  'Gaji / PPh 21 (1721-A1)',
+  'Jasa Profesional / Freelance (PPh 21/23)',
+  'Sewa Tanah / Bangunan (PPh Final 4(2))',
+  'Bunga Deposito / Obligasi / SBN (PPh 4(2))',
+  'Dividen Saham / Reksadana',
+  'Komisi / Honorarium',
+  'Kontraktor / Jasa Konstruksi',
+  'PPh Final UMKM (0.5%)',
+  'Lainnya',
+];
+
+export const DEFAULT_DAY_BOOK_MODES: string[] = [
+  'Cash',
+  'Bank Transfer',
+  'QRIS / E-Wallet',
+  'Virtual Account',
+  'Debit Card',
+  'Auto-Debit',
+  'Mixed',
+];
+
 export const DEFAULT_MASTER_REFERENCE_CATALOG: MasterReferenceCatalog = {
   debtCategories: [
     'KPR / Properti',
@@ -270,6 +294,8 @@ export const DEFAULT_MASTER_REFERENCE_CATALOG: MasterReferenceCatalog = {
   documentTypes: [...DEFAULT_DOCUMENT_TYPES],
   documentDepartments: [...DEFAULT_DOCUMENT_DEPARTMENTS],
   auditSections: [...DEFAULT_AUDIT_SECTIONS],
+  tdsPaymentNatures: [...DEFAULT_TDS_PAYMENT_NATURES],
+  dayBookModes: [...DEFAULT_DAY_BOOK_MODES],
 };
 
 export function mergeMasterReferenceCatalog(
@@ -296,6 +322,8 @@ export function mergeMasterReferenceCatalog(
       documentTypes: [...DEFAULT_DOCUMENT_TYPES],
       documentDepartments: [...DEFAULT_DOCUMENT_DEPARTMENTS],
       auditSections: [...DEFAULT_AUDIT_SECTIONS],
+      tdsPaymentNatures: [...DEFAULT_TDS_PAYMENT_NATURES],
+      dayBookModes: [...DEFAULT_DAY_BOOK_MODES],
     };
   }
 
@@ -426,5 +454,13 @@ export function mergeMasterReferenceCatalog(
       Array.isArray(saved.auditSections) && saved.auditSections.length > 0
         ? saved.auditSections.map((s) => String(s).trim()).filter(Boolean)
         : [...DEFAULT_AUDIT_SECTIONS],
+    tdsPaymentNatures:
+      Array.isArray(saved.tdsPaymentNatures) && saved.tdsPaymentNatures.length > 0
+        ? saved.tdsPaymentNatures.map((s) => String(s).trim()).filter(Boolean)
+        : [...DEFAULT_TDS_PAYMENT_NATURES],
+    dayBookModes:
+      Array.isArray(saved.dayBookModes) && saved.dayBookModes.length > 0
+        ? saved.dayBookModes.map((s) => String(s).trim()).filter(Boolean)
+        : [...DEFAULT_DAY_BOOK_MODES],
   };
 }

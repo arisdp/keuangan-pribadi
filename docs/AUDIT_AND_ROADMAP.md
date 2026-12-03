@@ -148,7 +148,10 @@ Sesuai aturan skill (verdict *Broken* → remediasi dulu), audit ini menghasilka
 
 ## 9. Verifikasi yang Dijalankan
 
-- `npx tsx --test src/utils/accountingLedger.test.ts src/utils/securityFilters.test.ts` → **24 lulus, 0 gagal**.
+- **Audit Perhitungan Menyeluruh & Modul Pembukuan Lanjutan (3 Desember 2026)**:
+  - **18 kelas bug perhitungan** di seluruh aplikasi telah diaudit dan diperbaiki (kontra-aset `1590`/`1690` di Neraca jurnal, double-deduction pokok KPR pada Kekayaan Bersih, konversi ganda bunga KPR Flat, klasifikasi transaksi DP KPR / bayar kartu kredit / mutasi / jual investasi / tarik dana darurat, rasio CFP nol-pendapatan & likuiditas nol-kas, batas min-payment kartu kredit, pembulatan PKP PPh ke bawah Rp 1.000 & batas Rp 4,8M, bug mode `targetPrice` saat memilih `Semua Portofolio` & bunga majemuk bulanan geometris, bug freeze input nominal unit transaksi, status anggaran tabungan/investasi di Mode Fokus, forecast hari-1 & filter adjustment di Dashboard, kalkulasi limit tersedia & edit kartu kredit, serta total baris pivot & penyusutan berulang).
+  - **Modul Tutup Buku Bulanan & Paket Siap Audit 5-Pilar** selesai dibangun dengan persistensi **21 tabel PostgreSQL**: (1) Tutup Buku Bulanan + Period Lock + **Ekspor PDF Paket Tutup Buku (A4 vektor)**, (2) **Day Book Kas/Bank/Digital (31 kolom)**, (3) **Bukti Potong Pajak / TDS & PPh (25 kolom)**, (4) Arsip Dokumen Sumber (`YYYY/MM/PARTY`), dan (5) Checklist Kesiapan Audit 10 Seksi.
+  - Eksekusi 7 berkas unit test (`npx tsx --test`): **54 lulus, 0 gagal**, `npx tsc --noEmit` (0 error), dan `npm run build` sukses.
 - `npm audit --omit=dev` → **10 kerentanan** (1 critical, 7 high, 2 moderate); `npm audit fix` tersedia.
 - `git ls-files firebase-applet-config.json` → kosong (file sudah tidak ter-track); `.gitignore:9` aktif.
 - Pemindaian kode: tidak ditemukan `dangerouslySetInnerHTML`; tidak ada SDK analitik; tidak ada `React.lazy`; tidak ada alur hapus-akun/ganti-sandi/persetujuan privasi.

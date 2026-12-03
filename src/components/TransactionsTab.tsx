@@ -752,7 +752,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   }, [type, category, newInvestmentCategory]);
 
-  // Sync unit price if an existing investment asset is selected
+  // Sync unit price and unit name if an existing investment asset is selected
   React.useEffect(() => {
     if (linkedInvestmentId) {
       const asset = investments.find(inv => inv.id === linkedInvestmentId);
@@ -760,15 +760,21 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         if (asset.unitPrice || asset.currentUnitPrice) {
           setInvUnitPrice((asset.unitPrice || asset.currentUnitPrice || 0).toString());
         }
-        if (asset.unitName) {
-          setInvUnitName(asset.unitName);
-        }
+        setInvUnitName(asset.unitName || getDefaultUnitForCategory(asset.category || ''));
       }
     }
   }, [linkedInvestmentId, investments]);
 
+  // Track which investment field user last edited manually so typing Total Nominal digit-by-digit never freezes
+  const lastManualInvFieldRef = React.useRef<'price' | 'qty' | null>(null);
+
   // Handle unit price or quantity change and calculate total nominal amount
   const handleUnitPriceOrQtyChange = (newPriceStr: string, newQtyStr: string, unitNameStr: string) => {
+    if (newPriceStr !== invUnitPrice) {
+      lastManualInvFieldRef.current = 'price';
+    } else if (newQtyStr !== invQuantity) {
+      lastManualInvFieldRef.current = 'qty';
+    }
     setInvUnitPrice(newPriceStr);
     setInvQuantity(newQtyStr);
     setInvUnitName(unitNameStr);
@@ -783,7 +789,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   };
 
-  // Handle total amount change and sync missing unit price or quantity
+  // Handle total amount change and sync derived quantity or unit price across every keystroke
   const handleAmountChangeWithUnitSync = (newAmountVal: string) => {
     setAmount(newAmountVal);
     const tot = parseFloat(newAmountVal);
@@ -792,12 +798,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     const multiplier = invUnitName === 'Lot' ? 100 : 1;
 
     if (!isNaN(tot) && tot > 0) {
-      if (!isNaN(q) && q > 0 && (isNaN(p) || p <= 0)) {
-        const calcP = tot / (q * multiplier);
-        setInvUnitPrice(calcP.toString());
-      } else if (!isNaN(p) && p > 0 && (isNaN(q) || q <= 0)) {
+      if (!isNaN(p) && p > 0 && lastManualInvFieldRef.current !== 'qty') {
         const calcQ = tot / (p * multiplier);
-        setInvQuantity(calcQ % 1 === 0 ? calcQ.toString() : calcQ.toFixed(2));
+        setInvQuantity(Number.isInteger(calcQ) ? calcQ.toString() : Number(calcQ.toFixed(6)).toString());
+      } else if (!isNaN(q) && q > 0) {
+        const calcP = tot / (q * multiplier);
+        setInvUnitPrice(Number.isInteger(calcP) ? calcP.toString() : Number(calcP.toFixed(2)).toString());
       }
     }
   };
@@ -2557,7 +2563,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               const selectedAcc = accounts.find((a) => a.id === accountId);
               const parsedAmt = Math.abs(parseFloat(amount) || 0);
               if (!selectedAcc || parsedAmt <= 0) return null;
-              const delta = getTransactionAccountDelta({ type, amount: parsedAmt });
+              const isNewDebtCreate = type === 'income' && category === 'Penerimaan Utang Baru';
+              const delta = getTransactionAccountDelta({
+                type,
+                amount: parsedAmt,
+                linkedDebtAction: isNewDebtCreate ? 'create' : undefined,
+                debtDisbursementMode: isNewDebtCreate ? newDebtDisbursementMode : undefined,
+              });
               const projectedAcc = applyAccountBalanceChange(selectedAcc, delta);
               const isCredit = isCreditAccount(selectedAcc);
               const currentBill = isCredit ? getAccountCreditBill(selectedAcc) : 0;

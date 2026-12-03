@@ -90,9 +90,17 @@ function buildCreditGroupRows(
       statusLabel: status === 'active' ? 'Aktif' : 'Lunas / Nihil',
       isKpr: false,
       apr: Number(acc.interestRate ?? (groupKey === 'credit-card' ? 21 : 24)),
-      monthlyInstallment: Math.round(
-        acc.minPayment ?? (bill > 0 ? Math.max(bill * 0.1, 50000) : 0)
-      ),
+      monthlyInstallment:
+        bill <= 0
+          ? 0
+          : Math.round(
+              Math.min(
+                bill,
+                typeof acc.minPayment === 'number' && acc.minPayment >= 0
+                  ? acc.minPayment
+                  : Math.max(bill * 0.1, 50000)
+              )
+            ),
       originalPlafon: limit > 0 ? Math.round(limit) : null,
     };
   });

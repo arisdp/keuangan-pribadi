@@ -9,6 +9,8 @@ import {
   getAccountCreditBill,
   isInternalTransfer,
   classifyTransaction,
+  normalizeAbsAmount,
+  normalizeLedgerDateYYYYMMDD,
 } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
@@ -90,21 +92,31 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     return filteredBudgets.map((b) => {
       const actualSpent = transactions
         .filter((t) => {
-          if (isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') return false;
+          if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') {
+            return false;
+          }
           const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
           const isTypeMatch = t.type === b.type;
-          const isMonthMatch = selectedMonth ? t.date.startsWith(selectedMonth) : true;
+          const normDate = normalizeLedgerDateYYYYMMDD(t.date);
+          const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;
           return isCategoryMatch && isTypeMatch && isMonthMatch;
         })
-        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+        .reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
 
+      const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const percentage = b.limit > 0 ? Math.round((actualSpent / b.limit) * 100) : 0;
       const remaining = b.limit - actualSpent;
-      const isOver = actualSpent > b.limit;
+      const isOver = !isGoalBudget && b.limit > 0 && actualSpent > b.limit;
 
       let status: 'safe' | 'warning' | 'danger' = 'safe';
-      if (percentage >= 100) status = 'danger';
-      else if (percentage >= 80) status = 'warning';
+      if (isGoalBudget) {
+        if (percentage >= 100) status = 'safe';
+        else if (percentage >= 50) status = 'warning';
+        else status = 'danger';
+      } else {
+        if (percentage >= 100) status = 'danger';
+        else if (percentage >= 80) status = 'warning';
+      }
 
       return {
         category: b.category,
@@ -137,24 +149,34 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     budgets.forEach((b) => {
       const actualSpent = transactions
         .filter((t) => {
-          if (isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') return false;
+          if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') {
+            return false;
+          }
           const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
           const isTypeMatch = t.type === b.type;
-          const isMonthMatch = selectedMonth ? t.date.startsWith(selectedMonth) : true;
+          const normDate = normalizeLedgerDateYYYYMMDD(t.date);
+          const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;
           return isCategoryMatch && isTypeMatch && isMonthMatch;
         })
-        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+        .reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
 
+      const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const limit = Math.max(0, Number(b.limit) || 0);
       const percentage = limit > 0 ? Math.round((actualSpent / limit) * 100) : 0;
       const clampedWidth = limit > 0 ? Math.min(100, Math.max(0, percentage)) : 0;
       const remaining = limit - actualSpent;
-      const isOver = limit > 0 && actualSpent > limit;
+      const isOver = !isGoalBudget && limit > 0 && actualSpent > limit;
 
       let status: 'safe' | 'warning' | 'danger' | 'unset' = 'safe';
       if (limit <= 0) status = 'unset';
-      else if (percentage >= 100) status = 'danger';
-      else if (percentage >= 80) status = 'warning';
+      else if (isGoalBudget) {
+        if (percentage >= 100) status = 'safe';
+        else if (percentage >= 50) status = 'warning';
+        else status = 'danger';
+      } else {
+        if (percentage >= 100) status = 'danger';
+        else if (percentage >= 80) status = 'warning';
+      }
 
       map.set(b.category.toLowerCase(), {
         actualSpent,
@@ -187,9 +209,11 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     };
   }, [budgetComparisonList]);
 
-  // MODE FOKUS: Categories that reached or exceeded 90% limit
+  // MODE FOKUS: Hanya kategori pengeluaran (expense) yang mencapai atau melampaui 90% batas limit
   const focusAlertCategories = useMemo(() => {
-    return budgetComparisonList.filter((item) => item.percentage >= 90 && item.limit > 0);
+    return budgetComparisonList.filter(
+      (item) => item.type === 'expense' && item.percentage >= 90 && item.limit > 0
+    );
   }, [budgetComparisonList]);
 
   // Prepare chart dataset for Recharts

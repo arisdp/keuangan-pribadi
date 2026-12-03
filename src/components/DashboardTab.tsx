@@ -1836,12 +1836,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       const outflow = dayTxs
         .filter(
           (tx) =>
+            !tx.isAdjustment &&
             !isInternalTransfer(tx) &&
             tx.type !== 'income' &&
             classifyTransaction(tx) !== 'debt_proceeds' &&
             !(tx.accountId && creditAccountIds.has(tx.accountId))
         )
-        .reduce((sum, tx) => sum + tx.amount, 0);
+        .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
         
       let formattedDate = dateStr;
       try {
@@ -2506,12 +2507,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const calMonthlyCashOutflow = calMonthlyTxs
     .filter(
       (tx) =>
+        !tx.isAdjustment &&
         !isInternalTransfer(tx) &&
         tx.type !== 'income' &&
         classifyTransaction(tx) !== 'debt_proceeds' &&
         !(tx.accountId && creditAccountIds.has(tx.accountId))
     )
-    .reduce((sum, tx) => sum + tx.amount, 0);
+    .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
 
   const calMonthlyOutflow = calMonthlyCashOutflow;
   const calMonthlyNetFlow = calMonthlyIncome - calMonthlyOutflow;
@@ -2677,12 +2679,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     const totalHistExpense = transactions
       .filter(
         (tx) =>
+          !tx.isAdjustment &&
           !isInternalTransfer(tx) &&
           tx.type !== 'income' &&
           classifyTransaction(tx) !== 'debt_proceeds' &&
           !(tx.accountId && creditAccountIds.has(tx.accountId))
       )
-      .reduce((sum, tx) => sum + tx.amount, 0);
+      .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
 
     const avgMonthlyIncomeHist = totalHistIncome > 0 ? (totalHistIncome / historyMonthsCount) : (monthlyIncome || 0);
     const avgMonthlyExpenseHist = totalHistExpense > 0 ? (totalHistExpense / historyMonthsCount) : (monthlyExpense || 0);
@@ -2701,12 +2704,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     // Current liquid cash & bank
     const currentLiquidCash = totalLiquidAssets;
 
-    // Remaining days in current month
+    // Remaining days in current month (0 pada hari terakhir bulan, bukan dipaksa 1)
     const daysInCurrentMonth = new Date(actualYear, actualMonth, 0).getDate();
-    const remainingDaysInCurrentMonth = Math.max(1, daysInCurrentMonth - actualDay);
+    const remainingDaysInCurrentMonth = Math.max(0, daysInCurrentMonth - actualDay);
 
-    // Projected additional expense for rest of current month
-    const dailyAvgExpenseThisMonth = (monthlyExpense || avgMonthlyExpenseHist) / Math.max(1, actualDay);
+    // Proyeksi sisa pengeluaran bulan berjalan:
+    // Jika bulan ini belum ada pengeluaran (mis. tgl 1), gunakan rata-rata harian historis (/ daysInCurrentMonth),
+    // bukan membagi rata-rata bulanan dengan actualDay=1 (yang membengkak 30x).
+    const dailyAvgExpenseThisMonth =
+      monthlyExpense > 0
+        ? monthlyExpense / Math.max(1, actualDay)
+        : avgMonthlyExpenseHist / Math.max(1, daysInCurrentMonth);
     const projectedRemainingExpenseThisMonth = dailyAvgExpenseThisMonth * remainingDaysInCurrentMonth;
 
     // Expected ending liquid balance for CURRENT month
@@ -2770,14 +2778,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           monthlyMap[monthKey] = { income: 0, expense: 0 };
         }
         if (isOperatingIncome(tx)) {
-          monthlyMap[monthKey].income += tx.amount;
+          monthlyMap[monthKey].income += Math.abs(Number(tx.amount) || 0);
         } else if (
+          !tx.isAdjustment &&
           !isInternalTransfer(tx) &&
           tx.type !== 'income' &&
           classifyTransaction(tx) !== 'debt_proceeds' &&
           !(tx.accountId && creditAccountIds.has(tx.accountId))
         ) {
-          monthlyMap[monthKey].expense += tx.amount;
+          monthlyMap[monthKey].expense += Math.abs(Number(tx.amount) || 0);
         }
       }
     });
@@ -3525,7 +3534,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
             </div>
             <div className="text-lg font-mono font-black text-slate-900">
-              {(totalCurrentAssets / Math.max(1, monthlyExpense)).toFixed(1)} <span className="text-xs font-sans font-bold text-slate-500">Bulan Kas</span>
+              {monthlyExpense > 0
+                ? ((totalLiquidAssets + totalEmergency) / monthlyExpense).toFixed(1)
+                : '—'}{' '}
+              <span className="text-xs font-sans font-bold text-slate-500">Bulan Kas</span>
             </div>
             <div className="space-y-1 text-[11px] pt-1 border-t border-slate-200/60">
               <div className="flex justify-between text-slate-600">

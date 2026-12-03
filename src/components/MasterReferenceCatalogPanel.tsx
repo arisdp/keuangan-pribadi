@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
   DEFAULT_AUDIT_SECTIONS,
+  DEFAULT_DAY_BOOK_MODES,
   DEFAULT_DOCUMENT_TYPES,
   DEFAULT_MASTER_REFERENCE_CATALOG,
+  DEFAULT_TDS_PAYMENT_NATURES,
   MasterReferenceCatalog,
   SerializableLoanProviderPreset,
 } from '../utils/masterReferenceCatalog';
@@ -55,6 +57,8 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
   const [newGoalLabel, setNewGoalLabel] = useState('');
   const [newDocType, setNewDocType] = useState('');
   const [newAuditSection, setNewAuditSection] = useState('');
+  const [newTdsNature, setNewTdsNature] = useState('');
+  const [newDayBookMode, setNewDayBookMode] = useState('');
 
   // Loan provider preset inputs
   const [newProviderLabel, setNewProviderLabel] = useState('');
@@ -956,6 +960,124 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           auditSections: (catalog.auditSections || DEFAULT_AUDIT_SECTIONS).filter(
                             (x) => x !== sec
                           ),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* TDS / PPh Payment Natures */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Objek Bukti Potong Pajak / TDS ({(catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES).length})
+            </h4>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = newTdsNature.trim();
+                const list = catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES;
+                if (!val || list.some((x) => x.toLowerCase() === val.toLowerCase())) return;
+                onUpdateCatalog({ ...catalog, tdsPaymentNatures: [...list, val] });
+                setNewTdsNature('');
+                notifySaved(`Objek TDS/PPh "${val}" ditambahkan.`);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newTdsNature}
+                onChange={(e) => setNewTdsNature(e.target.value)}
+                placeholder="Tambah objek PPh (mis. Royalti / PPh 23)"
+                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {(catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES).map((nat) => (
+                <span
+                  key={nat}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  <span>{nat}</span>
+                  {(catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCatalog({
+                          ...catalog,
+                          tdsPaymentNatures: (
+                            catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES
+                          ).filter((x) => x !== nat),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Day Book Modes */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Mode Pembayaran Day Book ({(catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES).length})
+            </h4>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = newDayBookMode.trim();
+                const list = catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES;
+                if (!val || list.some((x) => x.toLowerCase() === val.toLowerCase())) return;
+                onUpdateCatalog({ ...catalog, dayBookModes: [...list, val] });
+                setNewDayBookMode('');
+                notifySaved(`Mode Day Book "${val}" ditambahkan.`);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={newDayBookMode}
+                onChange={(e) => setNewDayBookMode(e.target.value)}
+                placeholder="Tambah mode pembayaran (mis. BI-FAST)"
+                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {(catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES).map((m) => (
+                <span
+                  key={m}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  <span>{m}</span>
+                  {(catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCatalog({
+                          ...catalog,
+                          dayBookModes: (
+                            catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES
+                          ).filter((x) => x !== m),
                         })
                       }
                       className="text-slate-400 hover:text-rose-600 cursor-pointer"

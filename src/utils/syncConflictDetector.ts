@@ -27,6 +27,8 @@ export interface SyncDataPackage {
   monthlyClosings?: any[];
   sourceDocuments?: any[];
   auditPreparationItems?: any[];
+  dayBookEntries?: any[];
+  tdsBookingPayments?: any[];
   _lastUpdated?: string;
 }
 
@@ -103,6 +105,11 @@ export function mergeSyncData(localData: SyncDataPackage, cloudData: SyncDataPac
     savingsGoals: deduplicateById(localData.savingsGoals, cloudData.savingsGoals),
     emergencyConfig: localData.emergencyConfig || cloudData.emergencyConfig,
     emergencyTransactions: deduplicateById(localData.emergencyTransactions, cloudData.emergencyTransactions),
+    monthlyClosings: deduplicateById(localData.monthlyClosings, cloudData.monthlyClosings),
+    sourceDocuments: deduplicateById(localData.sourceDocuments, cloudData.sourceDocuments),
+    auditPreparationItems: deduplicateById(localData.auditPreparationItems, cloudData.auditPreparationItems),
+    dayBookEntries: deduplicateById(localData.dayBookEntries, cloudData.dayBookEntries),
+    tdsBookingPayments: deduplicateById(localData.tdsBookingPayments, cloudData.tdsBookingPayments),
     _lastUpdated: new Date().toISOString()
   };
 }

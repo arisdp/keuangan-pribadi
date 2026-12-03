@@ -1,6 +1,6 @@
 # Spesifikasi Backend API, Gemini AI, & Database PostgreSQL
 
-Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), skema Drizzle ORM **19 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna, seluruh endpoint REST `/api/db/*`, dan seluruh **21 endpoint analitik Gemini AI** di `/api/*`.
+Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), skema Drizzle ORM **21 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna, seluruh endpoint REST `/api/db/*`, dan seluruh **21 endpoint analitik Gemini AI** di `/api/*`.
 
 > Untuk detail celah keamanan yang ditemukan pada audit Desember 2026 serta rencana remediasi, lihat **[SECURITY.md](./SECURITY.md)** dan **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)**.
 
@@ -12,9 +12,9 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), s
 - Fungsi `resolveNeonConnectionUrl()` mencari string koneksi berurutan dari `NEON_DATABASE_URL`, `DATABASE_URL`, `POSTGRES_URL`, dan `POSTGRES_PRISMA_URL`.
 - Fungsi `buildNeonPoolConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`), opsi `DATABASE_SSL_STRICT`, serta sertifikat CA opsional (`DATABASE_SSL_CA` / `PGSSLROOTCERT`). Metadata publik (`publicDbConnectionMetadata`) menyembunyikan hostname, port, nama database, dan kredensial.
 - Pool `pg.Pool` (`max: 10`, `idleTimeoutMillis: 20000`, `connectionTimeoutMillis: 15000`, `keepAlive: true`) diekspor bersama instance Drizzle ORM (`db`).
-- Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **19 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, membuat indeks jurnal & tutup buku, dan menjalankan **`fixFkConstraints()`**.
+- Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **21 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, membuat indeks jurnal, tutup buku, day book & TDS, dan menjalankan **`fixFkConstraints()`**.
 
-### 1.2 Skema 19 Tabel PostgreSQL (`src/db/schema.ts`)
+### 1.2 Skema 21 Tabel PostgreSQL (`src/db/schema.ts`)
 
 | # | Nama Tabel SQL | Kolom Kunci & Relasi Utama |
 | :--- | :--- | :--- |
@@ -33,10 +33,12 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`), s
 | 13 | `emergency_fund_configs` | `user_id` (PK & FK → `users.id`), `job_stability`, `dependents`, `monthly_expense` |
 | 14 | `emergency_fund_transactions` | `id` (PK), `user_id`, `date`, `type`, `amount`, `location`, `description` |
 | 15 | `savings_goals` | `id` (PK), `user_id`, `title`, `target_amount`, `current_amount`, `target_date`, `category`, `notes` |
-| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals`, `reference_catalog` (kategori utang/investasi/satuan/aset tetap/target tabungan, preset penyedia pinjaman, parameter pajak PPh/PTKP, jenis dokumen & seksi audit — semua `jsonb`), `updated_at` |
+| 16 | `user_master_configs` | `user_id` (PK & FK → `users.id`), `coa_list`, `master_categories`, `kpr_presets`, `kpr_coa_mapping`, `master_change_logs`, `investment_goals`, `reference_catalog` (kategori utang/investasi/satuan/aset tetap/target tabungan, preset penyedia pinjaman, parameter pajak PPh/PTKP, jenis dokumen, seksi audit, objek pajak TDS/PPh, mode Day Book — semua `jsonb`), `updated_at` |
 | 17 | `monthly_closing_statements` | `id` (PK), `user_id` (FK → `users.id`), `closing_number` (`CL-YYYY-MM`), `period_key`, `period_start`, `period_end`, 12 gerbang rekonsiliasi (`cash_reconciled`, `bank_reconciled`, `party_ledgers_reconciled`, `inventory_reconciled`, `tds_reconciled`, `other_statutory_liabilities_reconciled`, `receivables_reviewed`, `payables_reviewed`, `accruals_prepayments_reviewed`, `vat_tax_account_reviewed`, `trial_balance_prepared`, `financial_statements_prepared`), snapshot angka (`revenue`, `gross_profit`, `net_profit_loss`, `depreciation_recorded`, `payables_outstanding`, `working_capital`, `cash_flow_position`), `financial_position`, `open_adjustments`, `status`, `is_period_locked`, `reopened_reason` |
 | 18 | `source_document_filings` | `id` (PK), `user_id` (FK → `users.id`), `document_reference` (`DOC-YYYY-XXXX`), `document_type`, `document_number`, `document_date`, `party_name`, `party_tax_id`, `amount`, `currency`, `tax_amount`, `tds_amount`, `source_department`, `index_key` (`YYYY/MM/PARTY`), `storage_location`, `retention_period`, `linked_voucher`, `linked_transaction_id`, `document_availability`, `verification_status`, `verified_by`, `verified_date` |
 | 19 | `audit_preparation_items` | `id` (PK), `user_id` (FK → `users.id`), `audit_item`, `section` (10 seksi audit), `document_required`, `reference_location`, `period_covered`, `requested_date`, `received_date`, `days_pending`, `prepared_by`, `reviewed_by`, `query_raised`, `query_detail`, `auditor_note`, `adjustment_required`, `adjustment_reference`, `adjusted`, `status`, `notes` |
+| 20 | `day_book_entries` | `id` (PK), `user_id` (FK → `users.id`), `entry_number` (`DB-YYYYMMDD-SUM`), `entry_date`, `row_type` (`Movement` \| `Day Summary`), `book_section` (`Cash Book` \| `Bank Book` \| `Digital Payments Book` \| `All Books`), `cash_in/out`, `opening/closing_cash_balance`, `bank_in/out`, `opening/closing_bank_balance`, `digital_in/out`, `opening/closing_digital_balance`, `counted_cash/bank/digital_balance`, `debit_credit_presentation`, `duplicate_check`, `balance_difference`, `reconciliation_status`, `entry_verified`, `notes` |
+| 21 | `tds_booking_payments` | `id` (PK), `user_id` (FK → `users.id`), `tds_record_number` (`TDS-YYYY-XXXX`), `tax_period`, `nature_of_payment`, `payee_name`, `payee_pan`, `transaction_reference`, `linked_transaction_id`, `payment_date`, `gross_payment_base`, `tds_rate_pct`, `tds_deducted`, `deducted_on`, `tds_payable_ledger`, `deposit_date`, `challan_bank_reference`, `amount_deposited`, `return_filed_date`, `return_reference`, `ledger_reconciliation`, `variance_amount`, `reconciliation_frequency`, `status`, `notes` |
 
 > **Drizzle Kit (`src/db/drizzle.config.ts`)**: Mengarahkan `schema` ke `./src/db/schema.ts` dengan dialect `postgresql`.
 
@@ -68,12 +70,12 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 | Method & Path | Fungsi & Proteksi |
 | :--- | :--- |
 | `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi (`?limit=`, maks 20). Memerlukan `X-User-Id`. |
-| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **19 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan `X-User-Id`. |
+| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **21 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan `X-User-Id`. |
 | `GET /api/db/inspect-users` | Menginspeksi ringkasan **1 baris milik pengguna terautentikasi** (`WHERE id = $1`) dengan kolom password teredaksi. Memerlukan `X-User-Id`. |
 | `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan `X-User-Id`. |
 | `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan header `X-User-Id` disertakan. |
 | `POST /api/db/init-user` | Inisialisasi akun default internal bila belum tersedia. |
-| `GET /api/db/sync` | Mengambil seluruh entitas milik `userId` (termasuk `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, serta `user_master_configs`: `coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`, `investmentGoals`, `referenceCatalog`) dalam satu respons JSON. |
+| `GET /api/db/sync` | Mengambil seluruh entitas milik `userId` (termasuk `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, `dayBookEntries`, `tdsBookingPayments`, serta `user_master_configs`: `coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`, `investmentGoals`, `referenceCatalog`) dalam satu respons JSON. |
 | `POST /api/db/sync` | Menyimpan state finansial penuh milik `userId` dalam `db.transaction` dengan `withDbRetry`, membersihkan baris lama dalam urutan FK-safe, lalu menyisipkan ulang entitas dan buku besar jurnal secara atomik. |
 
 ---
@@ -137,7 +139,7 @@ Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single So
   [Mutasi State React di App.tsx]
          ├──► [1] Neon PostgreSQL Sync (debounce 450ms + payload signature deduplication)
          │          └── syncToPostgres() (retry eksponensial 3x) -> POST /api/db/sync
-         │                └── withDbRetry(3x) -> db.transaction() -> 16 tabel PostgreSQL
+         │                └── withDbRetry(3x) -> db.transaction() -> 21 tabel PostgreSQL
          │
          └──► [2] Google Sheets Cloud Sync (opsional, debounce 650ms + signature dedup)
                     └── Hanya aktif pasca-hidrasi PostgreSQL jika cloudSync === true

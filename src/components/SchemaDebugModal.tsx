@@ -148,6 +148,8 @@ export const SchemaDebugModal: React.FC<SchemaDebugModalProps> = ({
               <option value="monthly_closing_statements">monthly_closing_statements (Register Tutup Buku Bulanan)</option>
               <option value="source_document_filings">source_document_filings (Register Arsip Dokumen Sumber)</option>
               <option value="audit_preparation_items">audit_preparation_items (Checklist 10 Seksi Paket Audit)</option>
+              <option value="day_book_entries">day_book_entries (Buku Harian Kas, Bank &amp; Digital)</option>
+              <option value="tds_booking_payments">tds_booking_payments (Register Bukti Potong Pajak / TDS)</option>
             </select>
 
             <button

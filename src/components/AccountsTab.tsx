@@ -137,20 +137,47 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   const creditCardAndPaylaterAccounts = getCreditAccounts(accounts);
 
   const totalLiquidBalance = calculateTotalLiquidCash(accounts);
-  const totalCreditLimit = creditCardAndPaylaterAccounts.reduce((sum, a) => sum + (a.creditLimit || 0), 0);
+  const totalAvailableCreditLimit = creditCardAndPaylaterAccounts.reduce(
+    (sum, a) => sum + Math.max(0, a.currentBalance || 0),
+    0
+  );
   const totalCreditBill = calculateCreditPaylaterBills(accounts);
   const cashBalance = accounts.filter(a => a.type === 'cash').reduce((sum, a) => sum + a.currentBalance, 0);
 
   const isSelectedCreditOrPaylater = isCreditAccount({ type });
 
-  // Filtered transactions for the selected account
+  // Filtered transactions for the selected account (termasuk pembayaran tagihan CC/PayLater dari rekening bank)
   const selectedAccount = selectedAccountId ? accounts.find(acc => acc.id === selectedAccountId) : null;
-  const filteredTxs = selectedAccount ? (transactions || []).filter(tx => tx.accountId === selectedAccount.id) : [];
+  const filteredTxs = selectedAccount
+    ? (transactions || []).filter(
+        (tx) =>
+          tx.accountId === selectedAccount.id ||
+          (isCreditAccount(selectedAccount) &&
+            tx.linkedDebtAction === 'pay' &&
+            tx.linkedDebtId === `acc-debt-${selectedAccount.id}`)
+      )
+    : [];
   const selectedAccountIncome = filteredTxs
-    .filter(tx => tx.type === 'income')
+    .filter(
+      (tx) =>
+        tx.type === 'income' ||
+        (selectedAccount &&
+          isCreditAccount(selectedAccount) &&
+          tx.linkedDebtAction === 'pay' &&
+          tx.linkedDebtId === `acc-debt-${selectedAccount.id}`)
+    )
     .reduce((sum, tx) => sum + normalizeAbsAmount(tx.amount), 0);
   const selectedAccountExpense = filteredTxs
-    .filter(tx => tx.type === 'expense' || tx.type === 'saving' || tx.type === 'investment')
+    .filter(
+      (tx) =>
+        !(
+          selectedAccount &&
+          isCreditAccount(selectedAccount) &&
+          tx.linkedDebtAction === 'pay' &&
+          tx.linkedDebtId === `acc-debt-${selectedAccount.id}`
+        ) &&
+        (tx.type === 'expense' || tx.type === 'saving' || tx.type === 'investment')
+    )
     .reduce((sum, tx) => sum + normalizeAbsAmount(tx.amount), 0);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -364,7 +391,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Total Limit Tersedia</p>
-            <h3 className="text-lg font-black text-slate-800 mt-1 truncate">{formatterIDR.format(totalCreditLimit)}</h3>
+            <h3 className="text-lg font-black text-slate-800 mt-1 truncate">{formatterIDR.format(totalAvailableCreditLimit)}</h3>
           </div>
         </div>
 

@@ -516,6 +516,91 @@ export interface AuditPreparationItem {
   updatedAt?: string;
 }
 
+export type DayBookRowType = 'Movement' | 'Day Summary';
+export type DayBookSection = 'Cash Book' | 'Bank Book' | 'Digital Payments Book' | 'All Books';
+export type DayBookDuplicateCheck =
+  | 'Not Checked'
+  | 'Checked - Clear'
+  | 'Checked - Duplicate Found';
+export type DayBookReconciliationStatus =
+  | 'Reconciled'
+  | 'Needs Review'
+  | 'Unreconciled'
+  | 'Unknown';
+
+export interface DayBookEntry {
+  id: string;
+  entryNumber: string; // e.g. DB-20261115-SUM
+  entryDate: string; // YYYY-MM-DD
+  rowType: DayBookRowType;
+  bookSection: DayBookSection;
+  transactionReference?: string;
+  voucherNumber?: string;
+  party?: string;
+  narration?: string;
+  mode?: string;
+  cashIn: number;
+  cashOut: number;
+  openingCashBalance: number;
+  cashClosingBalance: number;
+  bankIn: number;
+  bankOut: number;
+  openingBankBalance: number;
+  bankClosingBalance: number;
+  digitalIn: number;
+  digitalOut: number;
+  openingDigitalBalance: number;
+  digitalClosingBalance: number;
+  /** Physical/statement counted closing figures (null/undefined = not counted -> Unknown, NEVER 0) */
+  countedCashBalance?: number | null;
+  countedBankBalance?: number | null;
+  countedDigitalBalance?: number | null;
+  debitCreditPresentation: string;
+  sourceDocuments?: string;
+  duplicateCheck: DayBookDuplicateCheck;
+  /** Signed total unexplained difference across counted books; null when uncounted */
+  balanceDifference?: number | null;
+  reconciliationStatus: DayBookReconciliationStatus;
+  preparedBy?: string;
+  reviewedBy?: string;
+  entryVerified: AuditWorkflowStatus;
+  notes?: string;
+  updatedAt?: string;
+}
+
+export type TdsReconciliationStatus = 'Reconciled' | 'Variance' | 'Pending';
+export type TdsReconciliationFrequency = 'Monthly' | 'Quarterly';
+
+export interface TdsBookingRecord {
+  id: string;
+  tdsRecordNumber: string; // e.g. TDS-2026-0001
+  taxPeriod: string; // YYYY-MM
+  natureOfPayment: string;
+  payeeName: string;
+  payeePan?: string; // NPWP / NIK / PAN
+  transactionReference?: string;
+  linkedTransactionId?: string;
+  paymentDate: string; // YYYY-MM-DD
+  grossPaymentBase: number;
+  tdsRatePct: number;
+  tdsDeducted: number;
+  deductedOn?: string; // YYYY-MM-DD
+  tdsPayableLedger: string;
+  depositDate?: string; // YYYY-MM-DD
+  challanBankReference?: string; // NTPN / Kode Billing / Bank Ref
+  amountDeposited: number;
+  returnFiledDate?: string; // YYYY-MM-DD
+  returnReference?: string; // Nomor BPE / SPT Masa
+  ledgerReconciliation: TdsReconciliationStatus;
+  varianceAmount: number;
+  reconciliationFrequency: TdsReconciliationFrequency;
+  preparedBy?: string;
+  reviewedBy?: string;
+  status: AuditWorkflowStatus;
+  notes?: string;
+  updatedAt?: string;
+}
+
 export interface UserFinancialData {
   transactions: Transaction[];
   accounts: Account[];
@@ -531,4 +616,6 @@ export interface UserFinancialData {
   monthlyClosings?: MonthlyClosingStatement[];
   sourceDocuments?: SourceDocumentRecord[];
   auditPreparationItems?: AuditPreparationItem[];
+  dayBookEntries?: DayBookEntry[];
+  tdsBookingPayments?: TdsBookingRecord[];
 }

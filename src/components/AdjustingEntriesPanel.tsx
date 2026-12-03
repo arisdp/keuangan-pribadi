@@ -546,14 +546,19 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          disabled={item.adjustmentAmount <= 0}
+                          disabled={item.adjustmentAmount <= 0 || item.alreadyPostedThisPeriod}
+                          title={
+                            item.alreadyPostedThisPeriod
+                              ? 'Sudah diposting pada periode ini — hapus jurnal terkait terlebih dahulu jika ingin memposting ulang.'
+                              : undefined
+                          }
                           onChange={(e) =>
                             setSelectedIds((prev) => ({
                               ...prev,
                               [item.id]: e.target.checked,
                             }))
                           }
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         />
                       </td>
                       <td className="py-2.5 px-3 min-w-[240px]">
