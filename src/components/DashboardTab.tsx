@@ -29,7 +29,7 @@ import {
   calculateCreditPaylaterBills,
   calculateTotalEmergencyFund,
   calculateTotalDebts,
-  calculateMonthlyDebtService,
+  calculateCFPFinancialHealthRatios,
   calculateIncomeStatementSummary,
   calculateNetWorthTrendWithProjection,
   calculateWeeklyFinancialPriorities,
@@ -37,12 +37,10 @@ import {
   getCreditAccounts,
   getCreditOverlimitAmount,
   getLiquidAccounts,
-  isCreditAccount,
   isOperatingIncome,
   isOperatingExpense,
   isInternalTransfer,
   classifyTransaction,
-  getTransactionAccountDelta,
   parseLocalDate,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
@@ -1947,7 +1945,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 }) => {
   const [dashboardSubTab, setDashboardSubTab] = React.useState<'overview' | 'trends' | 'health'>('overview');
   const [categoryChartMode, setCategoryChartMode] = React.useState<'pie' | 'bar'>('pie');
-  const [healthViewMode, setHealthViewMode] = React.useState<'score' | 'cfp'>('score');
 
   const navigateToReport = React.useCallback(
     (reportId: string) => {
@@ -2392,227 +2389,71 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
   };
 
-  // --- WEEKLY EXPENSE COMPARISON MEMO ---
-  const weeklyExpenseComparison = React.useMemo(() => {
-    const nowEnd = new Date(actualYear, actualMonth - 1, actualDay, 23, 59, 59, 999);
-    const sevenDaysAgo = new Date(actualYear, actualMonth - 1, actualDay - 7, 0, 0, 0, 0);
-    const fourteenDaysAgo = new Date(actualYear, actualMonth - 1, actualDay - 14, 0, 0, 0, 0);
-
-    const thisWeekTxs = transactions.filter((tx) => {
-      if (!isOperatingExpense(tx) || !tx.date) return false;
-      const d = parseLocalDate(tx.date);
-      return d !== null && d >= sevenDaysAgo && d <= nowEnd;
-    });
-
-    const lastWeekTxs = transactions.filter((tx) => {
-      if (!isOperatingExpense(tx) || !tx.date) return false;
-      const d = parseLocalDate(tx.date);
-      return d !== null && d >= fourteenDaysAgo && d < sevenDaysAgo;
-    });
-
-    const thisWeekTotal = thisWeekTxs.reduce((sum, tx) => sum + tx.amount, 0);
-    const lastWeekTotal = lastWeekTxs.reduce((sum, tx) => sum + tx.amount, 0);
-
-    const diff = thisWeekTotal - lastWeekTotal;
-    const pctChange = lastWeekTotal > 0
-      ? ((diff / lastWeekTotal) * 100)
-      : (thisWeekTotal > 0 ? 100 : 0);
-
-    return {
-      thisWeekTotal,
-      lastWeekTotal,
-      diff,
-      pctChange,
-      isIncrease: diff > 0,
-      isEqual: diff === 0,
-    };
-  }, [transactions, actualYear, actualMonth, actualDay]);
-
-  // --- EMERGENCY FUND VS IDEAL TARGET (6-12 MONTHS) MEMO ---
+  // --- EMERGENCY FUND VS CONFIGURED PROFILE TARGET MEMO (UNIFIED WITH EMERGENCY TAB & HEALTH SCANNER) ---
   const emergencyFundIdealMetrics = React.useMemo(() => {
-    const monthlyExpenseBasis = monthlyExpense > 0 ? monthlyExpense : 3000000;
-    const idealTargetMin = monthlyExpenseBasis * 6;  // Standard 6 Months
-    const idealTargetMax = monthlyExpenseBasis * 12; // Standard 12 Months
-    const coverageMonths = monthlyExpenseBasis > 0 ? (totalEmergency / monthlyExpenseBasis) : 0;
+    const stabilityMultiplier =
+      emergencyConfig.jobStability === 'high'
+        ? 3
+        : emergencyConfig.jobStability === 'low'
+        ? 9
+        : 6;
+    const dependentsBonus = Math.max(0, Number(emergencyConfig.dependents) || 0);
+    const targetMonths = stabilityMultiplier + dependentsBonus;
+    const stretchMonths = Math.max(12, targetMonths + 3);
+    const configuredMonthly = Number(emergencyConfig.monthlyExpense) || 0;
+    const monthlyExpenseBasis = configuredMonthly > 0 ? configuredMonthly : monthlyExpense;
+    const idealTargetMin = monthlyExpenseBasis * targetMonths;
+    const idealTargetMax = monthlyExpenseBasis * stretchMonths;
+    const coverageMonths = monthlyExpenseBasis > 0 ? totalEmergency / monthlyExpenseBasis : 0;
     const pctMin = idealTargetMin > 0 ? Math.min(100, (totalEmergency / idealTargetMin) * 100) : 0;
     const shortfall = Math.max(0, idealTargetMin - totalEmergency);
 
     return {
       monthlyExpenseBasis,
+      targetMonths,
+      stretchMonths,
+      usingConfiguredBasis: configuredMonthly > 0,
       idealTargetMin,
       idealTargetMax,
       coverageMonths,
       pctMin,
       shortfall,
-      isTargetReached: totalEmergency >= idealTargetMin,
+      isTargetReached: idealTargetMin > 0 && totalEmergency >= idealTargetMin,
     };
-  }, [monthlyExpense, totalEmergency]);
+  }, [emergencyConfig, monthlyExpense, totalEmergency]);
 
-  // --- FINANCIAL HEALTH SCORE CALCULATOR MEMO ---
-  const financialHealthScore = React.useMemo(() => {
-    // 1. SAVINGS RATIO SCORE (Weight: 35%)
-    // Surplus operasional (monthlyIncome - monthlyExpense) sudah mencakup dana yang dialokasikan
-    // ke pos tabungan, investasi, maupun sisa kas bersih karena monthlyExpense hanya memuat beban operasional.
-    const netMonthlySavings = monthlyIncome - monthlyExpense;
-    const savingsRatioPct = monthlyIncome > 0 ? (netMonthlySavings / monthlyIncome) * 100 : 0;
+  // --- CANONICAL CFP FINANCIAL HEALTH METRICS (SINGLE SOURCE OF TRUTH) ---
+  const cfpHealthMetrics = React.useMemo(
+    () =>
+      calculateCFPFinancialHealthRatios(
+        transactions,
+        accounts,
+        debts,
+        investments,
+        emergencyTransactions,
+        syncedFixedAssetsList
+      ),
+    [transactions, accounts, debts, investments, emergencyTransactions, syncedFixedAssetsList]
+  );
 
-    let savingsScore = 0;
-    let savingsGrade = 'Buruk';
-    if (savingsRatioPct >= 20) {
-      savingsScore = 100;
-      savingsGrade = 'Sangat Baik (≥20%)';
-    } else if (savingsRatioPct >= 10) {
-      savingsScore = 50 + ((savingsRatioPct - 10) / 10) * 50;
-      savingsGrade = 'Cukup Baik (10-20%)';
-    } else if (savingsRatioPct > 0) {
-      savingsScore = (savingsRatioPct / 10) * 50;
-      savingsGrade = 'Perlu Ditingkatkan (<10%)';
-    } else {
-      savingsScore = 0;
-      savingsGrade = 'Defisit (<0%)';
-    }
-
-    // 2. DEBT BURDEN SCORE / DTI (Weight: 35%)
-    const totalMonthlyDebtPayments = calculateMonthlyDebtService(accounts, debts);
-
-    const dtiRatioPct = monthlyIncome > 0 ? (totalMonthlyDebtPayments / monthlyIncome) * 100 : (totalDebts > 0 ? 80 : 0);
-
-    let debtScore = 100;
-    let debtGrade = 'Aman Sempurna (0%)';
-    if (totalDebts === 0) {
-      debtScore = 100;
-      debtGrade = 'Bebas Utang (100)';
-    } else if (dtiRatioPct <= 15) {
-      debtScore = 90 + ((15 - dtiRatioPct) / 15) * 10;
-      debtGrade = 'Sangat Rendah (≤15%)';
-    } else if (dtiRatioPct <= 30) {
-      debtScore = 70 + ((30 - dtiRatioPct) / 15) * 20;
-      debtGrade = 'Wajar (15-30%)';
-    } else if (dtiRatioPct <= 50) {
-      debtScore = 40 + ((50 - dtiRatioPct) / 20) * 30;
-      debtGrade = 'Tinggi (30-50%)';
-    } else {
-      debtScore = Math.max(0, 40 - (dtiRatioPct - 50));
-      debtGrade = 'Kritis (>50%)';
-    }
-
-    // 3. BUDGET DISCIPLINE SCORE (Weight: 30%)
-    let budgetScore = 100;
-    let budgetGrade = 'Disiplin Sempurna';
-    let overBudgetCount = 0;
-    let totalBudgetsEvaluated = budgets.length;
-
-    if (budgets.length > 0) {
-      let totalUsageRatioSum = 0;
-      budgets.forEach(b => {
-        const actual = monthlyTxs
-          .filter(
-            (tx) =>
-              !isInternalTransfer(tx) &&
-              classifyTransaction(tx) !== 'debt_proceeds' &&
-              tx.type === b.type &&
-              tx.category.toLowerCase() === b.category.toLowerCase()
-          )
-          .reduce((sum, tx) => sum + tx.amount, 0);
-
-        if (b.type === 'saving' || b.type === 'investment') {
-          const achievementPct = b.limit > 0 ? actual / b.limit : 1;
-          const equivalentRatio =
-            achievementPct >= 1 ? 0.8 : 0.8 + Math.max(0, 1 - achievementPct) * 0.7;
-          totalUsageRatioSum += Math.min(2, equivalentRatio);
-        } else {
-          const ratio = b.limit > 0 ? actual / b.limit : 0;
-          if (ratio > 1) overBudgetCount++;
-          totalUsageRatioSum += Math.min(2, ratio);
-        }
-      });
-
-      const avgRatio = totalUsageRatioSum / budgets.length;
-      if (avgRatio <= 0.8) {
-        budgetScore = 100;
-        budgetGrade = 'Sangat Terkendali (<80%)';
-      } else if (avgRatio <= 1.0) {
-        budgetScore = 75 + ((1.0 - avgRatio) / 0.2) * 25;
-        budgetGrade = 'Sesuai Target (80-100%)';
-      } else if (avgRatio <= 1.3) {
-        budgetScore = 40 + ((1.3 - avgRatio) / 0.3) * 35;
-        budgetGrade = 'Sedikit Overbudget (100-130%)';
-      } else {
-        budgetScore = Math.max(0, 40 - (avgRatio - 1.3) * 50);
-        budgetGrade = 'Sangat Overbudget (>130%)';
-      }
-    } else {
-      const expenseToIncomeRatio = monthlyIncome > 0 ? (monthlyExpense / monthlyIncome) : (monthlyExpense > 0 ? 1.2 : 0.5);
-      if (expenseToIncomeRatio <= 0.7) {
-        budgetScore = 90;
-        budgetGrade = 'Pengeluaran Terkendali';
-      } else if (expenseToIncomeRatio <= 0.9) {
-        budgetScore = 70;
-        budgetGrade = 'Cukup Hemat';
-      } else {
-        budgetScore = 40;
-        budgetGrade = 'Tinggi';
-      }
-    }
-
-    // COMPOSITE FINAL SCORE (0 - 100)
-    const totalScore = Math.round((savingsScore * 0.35) + (debtScore * 0.35) + (budgetScore * 0.30));
-
-    let statusLabel = 'Sehat';
-    let statusBadgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30';
-    let ringColor = '#10b981';
-    let summaryText = 'Kondisi finansial Anda sangat sehat! Rasio tabungan, beban utang, dan disiplin anggaran berjalan sangat seimbang.';
-
-    if (totalScore >= 80) {
-      statusLabel = 'Sangat Sehat';
-      statusBadgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30';
-      ringColor = '#10b981';
-      summaryText = 'Performa keuangan luar biasa! Anda berhasil menjaga rasio tabungan tinggi dan utang di tingkat aman.';
-    } else if (totalScore >= 65) {
-      statusLabel = 'Sehat';
-      statusBadgeColor = 'bg-blue-500/20 text-blue-300 border-blue-400/30';
-      ringColor = '#3b82f6';
-      summaryText = 'Kondisi keuangan sehat dan stabil. Pertahankan konsistensi tabungan dan anggaran bulanan Anda.';
-    } else if (totalScore >= 50) {
-      statusLabel = 'Waspada';
-      statusBadgeColor = 'bg-amber-500/20 text-amber-300 border-amber-400/30';
-      ringColor = '#f59e0b';
-      summaryText = 'Kondisi finansial memerlukan perhatian. Evaluasi pengeluaran non-primer dan alokasikan lebih banyak untuk tabungan.';
-    } else {
-      statusLabel = 'Kritis';
-      statusBadgeColor = 'bg-rose-500/20 text-rose-300 border-rose-400/30';
-      ringColor = '#f43f5e';
-      summaryText = 'Perhatian khusus dibutuhkan! Beban utang atau pengeluaran melebihi batas aman. Segera lakukan efisiensi pengeluaran.';
-    }
-
-    let keyRecommendation = '';
-    if (savingsScore <= debtScore && savingsScore <= budgetScore) {
-      keyRecommendation = `Tingkatkan rasio tabungan dari ${savingsRatioPct.toFixed(1)}% ke minimal 20% dengan menyisihkan dana di awal bulan.`;
-    } else if (debtScore <= savingsScore && debtScore <= budgetScore) {
-      keyRecommendation = `Fokus lunasi utang berbiaya tinggi untuk menekan rasio beban utang bulanan Anda.`;
-    } else {
-      keyRecommendation = `Perketat kontrol anggaran pada kategori yang melebihi batas agar pengeluaran bulanan tetap terjaga.`;
-    }
-
+  // Compact Budget Discipline Status (complements CFP ratios without duplicating a conflicting /100 score)
+  const budgetDisciplineSummary = React.useMemo(() => {
+    const expenseBudgets = budgetProgress.filter((b) => b.type === 'expense');
+    const overBudgetCount = expenseBudgets.filter((b) => b.isOver).length;
+    const totalBudgetsEvaluated = expenseBudgets.length;
+    const label =
+      totalBudgetsEvaluated === 0
+        ? 'Belum ada limit pengeluaran'
+        : overBudgetCount === 0
+        ? `Semua ${totalBudgetsEvaluated} pos anggaran terkendali`
+        : `${overBudgetCount}/${totalBudgetsEvaluated} pos anggaran melebihi limit`;
     return {
-      totalScore,
-      statusLabel,
-      statusBadgeColor,
-      ringColor,
-      summaryText,
-      keyRecommendation,
-      savingsScore: Math.round(savingsScore),
-      savingsRatioPct: savingsRatioPct.toFixed(1),
-      savingsGrade,
-      debtScore: Math.round(debtScore),
-      dtiRatioPct: dtiRatioPct.toFixed(1),
-      debtGrade,
-      budgetScore: Math.round(budgetScore),
-      budgetGrade,
       overBudgetCount,
       totalBudgetsEvaluated,
+      label,
+      isHealthy: overBudgetCount === 0,
     };
-  }, [monthlyIncome, monthlyExpense, monthlySaving, monthlyInvestment, debts, accounts, totalDebts, budgets, monthlyTxs]);
+  }, [budgetProgress]);
 
   const INDONESIAN_MONTHS = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -2653,116 +2494,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       })
   ].filter(p => p.daysLeft >= -5 && p.daysLeft <= 3) // Sesuai permintaan 3 hari ke depan, plus overdue maks 5 hari lalu agar tidak terlewat
    .sort((a, b) => a.daysLeft - b.daysLeft);
-
-  // Reconstruct chronological liquid cash balance trend from transaction history
-  const lineChartData = React.useMemo(() => {
-    const accountMap = new Map<string, Account>();
-    accounts.forEach(a => accountMap.set(a.id, a));
-
-    // Only track cash transactions on liquid accounts (Cash / Bank / E-Wallet), excluding non-cash adjusting entries
-    const sortedTxs = [...transactions]
-      .filter(t => !t.isAdjustment && !isCreditAccount(accountMap.get(t.accountId)))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    
-    // Find all unique dates
-    const uniqueDates = Array.from(new Set(sortedTxs.map(t => t.date))).sort();
-    
-    if (uniqueDates.length === 0) {
-      return [{ date: 'Hari Ini', 'Saldo Total': totalLiquidAssets }];
-    }
-
-    const startingTotalBalance = liquidAccounts.reduce((sum, a) => sum + (a.startingBalance || 0), 0);
-    
-    // Map transactions per date
-    const txsByDate = uniqueDates.reduce((acc, date) => {
-      acc[date] = sortedTxs.filter(t => t.date === date);
-      return acc;
-    }, {} as Record<string, Transaction[]>);
-
-    let runningBalance = startingTotalBalance;
-    const data = [];
-
-    // Prepend starting balance as a point
-    if (uniqueDates.length > 0) {
-      try {
-        const firstDate = parseLocalDate(uniqueDates[0]);
-        if (firstDate) {
-          firstDate.setDate(firstDate.getDate() - 1);
-          const prependedDateStr = toLocalYYYYMMDD(firstDate);
-          const formattedPrepended = firstDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-          data.push({
-            rawDate: prependedDateStr,
-            date: formattedPrepended,
-            'Saldo Total': startingTotalBalance,
-          });
-        }
-      } catch (e) {
-        // fallback
-      }
-    }
-    
-    uniqueDates.forEach((date) => {
-      const dayTxs = txsByDate[date] || [];
-      let dayNetChange = 0;
-      dayTxs.forEach((tx) => {
-        dayNetChange += getTransactionAccountDelta(tx);
-      });
-      runningBalance += dayNetChange;
-      
-      let formattedDate = date;
-      try {
-        const d = parseLocalDate(date);
-        if (d) {
-          formattedDate = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-        }
-      } catch (e) {
-        // fallback
-      }
-      
-      data.push({
-        rawDate: date,
-        date: formattedDate,
-        'Saldo Total': runningBalance,
-      });
-    });
-    
-    return data;
-  }, [accounts, transactions, totalLiquidAssets, liquidAccounts]);
-
-  // 6-Month Monthly Spending Trend Data (Operating Income & Expense)
-  const monthlySpendingTrend6Months = React.useMemo(() => {
-    const monthsData: { monthKey: string; monthLabel: string; Pengeluaran: number; Pemasukan: number }[] = [];
-    
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(actualYear, actualMonth - 1 - i, 1);
-      const year = d.getFullYear();
-      const monthIdx = d.getMonth();
-      const monthKey = `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
-      const monthLabel = `${INDONESIAN_MONTHS[monthIdx]} ${year.toString().substring(2)}`;
-
-      monthsData.push({
-        monthKey,
-        monthLabel,
-        Pengeluaran: 0,
-        Pemasukan: 0,
-      });
-    }
-
-    transactions.forEach((tx) => {
-      if (!tx.date) return;
-      const txMonthKey = tx.date.substring(0, 7);
-      const target = monthsData.find((m) => m.monthKey === txMonthKey);
-      if (target) {
-        if (isOperatingExpense(tx)) {
-          target.Pengeluaran += tx.amount || 0;
-        } else if (isOperatingIncome(tx)) {
-          target.Pemasukan += tx.amount || 0;
-        }
-      }
-    });
-
-    return monthsData;
-  }, [transactions, actualYear, actualMonth, INDONESIAN_MONTHS]);
 
   // Kalkulasi data Kalender
   const firstDayIndex = new Date(calYear, calMonth - 1, 1).getDay(); // 0: Minggu, 1: Senin, ..., 6: Sabtu
@@ -2833,26 +2564,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return formatCompactIDR(num);
   };
 
-  // --- INFLATION CALCULATOR STATES & MEMO (Requirement 3) ---
-  const [calcAmount, setCalcAmount] = React.useState<number>(10000000);
-  const [calcInflation, setCalcInflation] = React.useState<number>(4.0);
-  const [calcYears, setCalcYears] = React.useState<number>(5);
-
-  const inflationResults = React.useMemo(() => {
-    const rateDecimal = calcInflation / 100;
-    // Future purchasing power: PV / (1 + i)^n
-    const realPurchasingPower = calcAmount / Math.pow(1 + rateDecimal, calcYears);
-    // Future nominal cost needed to match current PV: PV * (1 + i)^n
-    const futureNominalCost = calcAmount * Math.pow(1 + rateDecimal, calcYears);
-    const lossPercentage = calcAmount > 0 ? ((calcAmount - realPurchasingPower) / calcAmount) * 100 : 0;
-
-    return {
-      realPurchasingPower,
-      futureNominalCost,
-      lossPercentage
-    };
-  }, [calcAmount, calcInflation, calcYears]);
-
   // --- UNIFIED WAWASAN AI: 3 PRIORITAS KEUANGAN MINGGU INI ---
   const weeklyPrioritiesResult = React.useMemo(() => {
     return calculateWeeklyFinancialPriorities({
@@ -2876,64 +2587,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     isFocusMode,
     analysisTriggerCount,
   ]);
-
-  // --- WEEKLY EXPENSE SUMMARY PER CATEGORY MEMO (Requirement 1) ---
-  const weeklyCategorySummary = React.useMemo(() => {
-    const targetMonthPrefix = `${calYear}-${String(calMonth).padStart(2, '0')}`;
-    const monthlyExpenses = transactions.filter(tx => 
-      isOperatingExpense(tx) && tx.date.startsWith(targetMonthPrefix)
-    );
-
-    const categoriesSet = new Set(monthlyExpenses.map(tx => tx.category));
-    const categories = Array.from(categoriesSet).sort();
-
-    const summary = categories.map(category => {
-      let w1 = 0, w2 = 0, w3 = 0, w4 = 0;
-      monthlyExpenses.filter(tx => tx.category === category).forEach(tx => {
-        const day = parseInt(tx.date.split('-')[2], 10);
-        if (day <= 7) w1 += tx.amount;
-        else if (day <= 14) w2 += tx.amount;
-        else if (day <= 21) w3 += tx.amount;
-        else w4 += tx.amount;
-      });
-
-      const total = w1 + w2 + w3 + w4;
-
-      return {
-        category,
-        w1,
-        w2,
-        w3,
-        w4,
-        total
-      };
-    });
-
-    let totalW1 = 0;
-    let totalW2 = 0;
-    let totalW3 = 0;
-    let totalW4 = 0;
-    let grandTotal = 0;
-
-    summary.forEach(row => {
-      totalW1 += row.w1;
-      totalW2 += row.w2;
-      totalW3 += row.w3;
-      totalW4 += row.w4;
-      grandTotal += row.total;
-    });
-
-    return {
-      rows: summary,
-      totals: {
-        w1: totalW1,
-        w2: totalW2,
-        w3: totalW3,
-        w4: totalW4,
-        total: grandTotal
-      }
-    };
-  }, [transactions, calMonth, calYear]);
 
   // --- CASH FLOW FORECAST COMPUTATION MEMO ---
   const cashFlowForecast = React.useMemo(() => {
@@ -3444,7 +3097,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         {([
           { id: 'overview', label: 'Ringkasan Utama', icon: Wallet },
           { id: 'trends', label: 'Tren & Arus Kas', icon: TrendingUp },
-          { id: 'health', label: `Kesehatan & Target (${Math.round(financialHealthScore.totalScore)}/100)`, icon: Activity },
+          { id: 'health', label: `Kesehatan & Target (${Math.round(cfpHealthMetrics.healthScore)}/100)`, icon: Activity },
         ] as const).map((tab) => {
           const Icon = tab.icon;
           const isActive = dashboardSubTab === tab.id;
@@ -3927,144 +3580,36 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* ================================================================= */}
       {dashboardSubTab === 'health' && (
         <div className="space-y-6">
-          {/* Evaluasi Kesehatan Keuangan Terpadu (Skor Utama <-> Rasio CFP) */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">
-                  Evaluasi Kesehatan Keuangan
-                </h2>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Skor indeks terpadu: <strong className="font-mono tabular-nums text-slate-900">{Math.round(financialHealthScore.totalScore)}/100</strong> · {financialHealthScore.statusLabel}
-                </p>
+          {/* Evaluasi Kesehatan Keuangan Terpadu (Single Source of Truth CFP + Status Disiplin Anggaran) */}
+          <div className="space-y-4">
+            <DashboardFinancialHealthPanel
+              transactions={transactions}
+              accounts={accounts}
+              debts={debts}
+              investments={investments}
+              emergencyTransactions={emergencyTransactions}
+              fixedAssets={syncedFixedAssetsList}
+              isFocusMode={isFocusMode}
+              onOpenReports={() => navigateToReport('financial-ratios')}
+              onAddTransaction={() => onQuickAction('transactions')}
+            />
+            <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2.5">
+                <Target className={`h-4 w-4 shrink-0 ${budgetDisciplineSummary.isHealthy ? 'text-emerald-600' : 'text-amber-600'}`} />
+                <span className="font-bold text-slate-800">Disiplin Anggaran Bulan Ini:</span>
+                <span className={`font-semibold ${budgetDisciplineSummary.isHealthy ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {budgetDisciplineSummary.label}
+                </span>
               </div>
-              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-center">
-                <button
-                  type="button"
-                  onClick={() => setHealthViewMode('score')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    healthViewMode === 'score'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Skor Utama
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHealthViewMode('cfp')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    healthViewMode === 'cfp'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Rasio Standar CFP
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onQuickAction('budget')}
+                className="inline-flex items-center gap-1 font-bold text-blue-600 hover:text-blue-800 transition cursor-pointer shrink-0 self-start sm:self-auto"
+              >
+                <span>Kelola Batas Anggaran</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-
-            {healthViewMode === 'score' ? (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                <div className="md:col-span-4 bg-slate-900 p-5 rounded-2xl text-white flex flex-col items-center justify-center text-center space-y-3">
-                  <div className="relative flex items-center justify-center">
-                    <svg className="w-36 h-36 transform -rotate-90">
-                      <circle cx="72" cy="72" r="58" stroke="currentColor" strokeWidth="10" className="text-slate-800" fill="transparent" />
-                      <motion.circle
-                        cx="72"
-                        cy="72"
-                        r="58"
-                        stroke={financialHealthScore.ringColor}
-                        strokeWidth="10"
-                        strokeDasharray={364.4}
-                        initial={{ strokeDashoffset: 364.4 }}
-                        animate={{ strokeDashoffset: 364.4 - (364.4 * financialHealthScore.totalScore) / 100 }}
-                        transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                        strokeLinecap="round"
-                        fill="transparent"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-3xl font-black tracking-tight font-mono tabular-nums">
-                        <AnimatedKpiNumber value={financialHealthScore.totalScore} duration={0.9} format={(v) => `${Math.round(v)}`} />
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Indeks / 100</span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-snug px-2">{financialHealthScore.summaryText}</p>
-                </div>
-
-                <div className="md:col-span-8 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-600">
-                        <span className="flex items-center gap-1.5 text-emerald-700"><PiggyBank className="h-4 w-4" /> Tabungan</span>
-                        <span className="font-mono tabular-nums text-slate-900">{Math.round(financialHealthScore.savingsScore)}/100</span>
-                      </div>
-                      <div className="text-lg font-extrabold text-slate-900 font-mono tabular-nums">
-                        {(Number(financialHealthScore.savingsRatioPct) || 0).toFixed(1)}%
-                      </div>
-                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${Math.min(100, financialHealthScore.savingsScore)}%` }} />
-                      </div>
-                      <span className="text-[11px] text-slate-500 block">{financialHealthScore.savingsGrade}</span>
-                    </div>
-
-                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-600">
-                        <span className="flex items-center gap-1.5 text-amber-700"><CreditCard className="h-4 w-4" /> Beban Utang</span>
-                        <span className="font-mono tabular-nums text-slate-900">{Math.round(financialHealthScore.debtScore)}/100</span>
-                      </div>
-                      <div className="text-lg font-extrabold text-slate-900 font-mono tabular-nums">
-                        {(Number(financialHealthScore.dtiRatioPct) || 0).toFixed(1)}%
-                      </div>
-                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-amber-500 h-full rounded-full" style={{ width: `${Math.min(100, financialHealthScore.debtScore)}%` }} />
-                      </div>
-                      <span className="text-[11px] text-slate-500 block">{financialHealthScore.debtGrade}</span>
-                    </div>
-
-                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-600">
-                        <span className="flex items-center gap-1.5 text-blue-700"><Target className="h-4 w-4" /> Anggaran</span>
-                        <span className="font-mono tabular-nums text-slate-900">{Math.round(financialHealthScore.budgetScore)}/100</span>
-                      </div>
-                      <div className="text-lg font-extrabold text-slate-900">
-                        {financialHealthScore.budgetScore >= 80 ? 'Terkendali' : 'Perlu Kontrol'}
-                      </div>
-                      <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-blue-500 h-full rounded-full" style={{ width: `${Math.min(100, financialHealthScore.budgetScore)}%` }} />
-                      </div>
-                      <span className="text-[11px] text-slate-500 block">
-                        {financialHealthScore.totalBudgetsEvaluated > 0
-                          ? `${financialHealthScore.overBudgetCount}/${financialHealthScore.totalBudgetsEvaluated} overbudget`
-                          : financialHealthScore.budgetGrade}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
-                    <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="text-slate-900 font-bold">Rekomendasi Utama: </strong>
-                      <span>{financialHealthScore.keyRecommendation}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <DashboardFinancialHealthPanel
-                transactions={transactions}
-                accounts={accounts}
-                debts={debts}
-                investments={investments}
-                emergencyTransactions={emergencyTransactions}
-                fixedAssets={fixedAssets}
-                isFocusMode={isFocusMode}
-                onOpenReports={() => navigateToReport('financial-ratios')}
-                onAddTransaction={() => onQuickAction('transactions')}
-              />
-            )}
           </div>
 
           {/* Pemeriksaan Kesehatan Otomatis (Scanner Kategori, Akun Nonaktif & Dana Darurat) */}
@@ -4315,7 +3860,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">
                     Indikator Target Dana Darurat
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Standar Keamanan 6 - 12 Bulan Pengeluaran</p>
+                  <p className="text-[11px] text-slate-400 font-medium">
+                    Target Profil Anda: {emergencyFundIdealMetrics.targetMonths} Bulan ({emergencyFundIdealMetrics.usingConfiguredBasis ? 'Basis Profil Dana Darurat' : 'Basis Pengeluaran Bulan Ini'})
+                  </p>
                 </div>
               </div>
               <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
@@ -4330,7 +3877,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div className="space-y-2 bg-slate-50/80 p-3.5 rounded-xl border border-slate-150">
               <div className="flex justify-between items-baseline text-xs font-bold">
                 <span className="text-slate-600">Saldo Darurat: <strong className="text-slate-900 font-mono">{formatValue(totalEmergency)}</strong></span>
-                <span className="text-slate-400 text-[10px]">Target 6 Bln: <strong className="text-slate-700 font-mono">{formatValue(emergencyFundIdealMetrics.idealTargetMin)}</strong></span>
+                <span className="text-slate-400 text-[10px]">
+                  Target {emergencyFundIdealMetrics.targetMonths} Bln: <strong className="text-slate-700 font-mono">{formatValue(emergencyFundIdealMetrics.idealTargetMin)}</strong>
+                </span>
               </div>
 
               {/* Progress Bar */}
@@ -4346,8 +3895,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </div>
 
               <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-400">
-                <span>Progres: {emergencyFundIdealMetrics.pctMin.toFixed(1)}% dari Minimum 6 Bulan</span>
-                <span>Target 12 Bln: {formatValue(emergencyFundIdealMetrics.idealTargetMax)}</span>
+                <span>Progres: {emergencyFundIdealMetrics.pctMin.toFixed(1)}% dari Target {emergencyFundIdealMetrics.targetMonths} Bulan</span>
+                <span>Cadangan Ekstra ({emergencyFundIdealMetrics.stretchMonths} Bln): {formatValue(emergencyFundIdealMetrics.idealTargetMax)}</span>
               </div>
             </div>
 
@@ -4356,10 +3905,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 ? 'bg-emerald-50 border-emerald-100 text-emerald-900'
                 : 'bg-amber-50 border-amber-200 text-amber-900'
             }`}>
-              {emergencyFundIdealMetrics.isTargetReached ? (
-                <>🎉 <strong>Sangat Aman!</strong> Saldo Dana Darurat Anda telah mencukupi <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> biaya hidup. Pertahankan bantalan dana ini untuk perlindungan masa depan.</>
+              {emergencyFundIdealMetrics.monthlyExpenseBasis <= 0 ? (
+                <>ℹ️ <strong>Lengkapi Profil Dana Darurat:</strong> Atur estimasi pengeluaran bulanan di menu <strong>Dana Darurat</strong> atau catat transaksi pengeluaran bulan ini agar target dana darurat dihitung otomatis.</>
+              ) : emergencyFundIdealMetrics.isTargetReached ? (
+                <>🎉 <strong>Sangat Aman!</strong> Saldo Dana Darurat Anda telah mencukupi <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> biaya hidup (memenuhi target profil {emergencyFundIdealMetrics.targetMonths} bulan). Pertahankan bantalan dana ini untuk perlindungan masa depan.</>
               ) : (
-                <>💡 <strong>Saran Finansial:</strong> Dana Darurat Anda baru mencakup <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> pengeluaran (di bawah batas aman ideal 6 bulan). Disarankan menambah sekitar <strong>{formatValue(emergencyFundIdealMetrics.shortfall)}</strong> lagi agar posisi keuangan Anda benar-benar terlindungi dari situasi darurat.</>
+                <>💡 <strong>Saran Finansial:</strong> Dana Darurat Anda baru mencakup <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> pengeluaran (target profil Anda {emergencyFundIdealMetrics.targetMonths} bulan). Disarankan menambah sekitar <strong>{formatValue(emergencyFundIdealMetrics.shortfall)}</strong> lagi agar posisi keuangan Anda terlindungi.</>
               )}
             </div>
           </div>

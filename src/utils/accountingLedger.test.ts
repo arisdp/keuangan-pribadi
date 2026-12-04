@@ -1309,6 +1309,140 @@ test('AC6 (SOP Trap #1): non-income Receipt Types are excluded from operating in
   assert.ok(capLines.some((l) => l.coaCode === '3100' && l.credit === 5_000_000));
 });
 
+test('Paket A: Investment opening balance (1500/3100) and Mark-to-Market fair value (1580/3300 OCI) keep Balance Sheet 100% synced & balanced without polluting P&L', () => {
+  const bankAcc: Account = {
+    id: 'bank-mtm',
+    name: 'Bank Utama',
+    type: 'bank',
+    startingBalance: 20_000_000,
+    currentBalance: 20_000_000,
+    coaCode: '1200',
+  };
+  const gold: import('../types').InvestmentAsset = {
+    id: 'inv-gold',
+    name: 'Emas Antam',
+    category: 'Logam Mulia (Emas)',
+    balance: 18_000_000, // Market value went up +3M
+    initialCapital: 15_000_000, // Cost basis (no buy tx -> opening investment)
+    dateAdded: '2026-01-01',
+    quantity: 10,
+    units: 10,
+    purchaseUnitPrice: 1_500_000,
+    unitPrice: 1_800_000,
+    currentUnitPrice: 1_800_000,
+    unitName: 'Gram',
+  };
+  const crypto: import('../types').InvestmentAsset = {
+    id: 'inv-btc',
+    name: 'Bitcoin',
+    category: 'Cryptocurrency',
+    balance: 4_000_000, // Unrealized loss -1M
+    initialCapital: 5_000_000,
+    dateAdded: '2026-01-05',
+    quantity: 0.005,
+    units: 0.005,
+    purchaseUnitPrice: 1_000_000_000,
+    unitPrice: 800_000_000,
+    currentUnitPrice: 800_000_000,
+    unitName: 'Koin',
+  };
+
+  const ledger = buildJournalLedger([], [bankAcc], DEFAULT_COA_LIST, [], undefined, [gold, crypto]);
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+
+  const bs = calculateBalanceSheet([bankAcc], [], [gold, crypto], [], [], ledger.lines, DEFAULT_COA_LIST);
+  assert.equal(bs.isBalanced, true);
+  // Balance Sheet investmentAssets MUST match sum(inv.balance) = 22M
+  assert.equal(bs.investmentAssets, 22_000_000);
+  assert.equal(bs.investmentHistoricalCost, 20_000_000);
+  assert.equal(bs.investmentFairValueAdjustment, 2_000_000);
+  assert.equal(bs.investmentUnrealizedOci, 2_000_000);
+  assert.equal(bs.totalAssets, 42_000_000);
+  assert.equal(bs.equity, 42_000_000);
+
+  // Unrealized MTM MUST NOT touch 4xxx Income or 5xxx Expense
+  const coaBals = calculateCoaLedgerBalances(ledger.lines, DEFAULT_COA_LIST);
+  assert.equal(coaBals.filter((c) => c.coaCode.startsWith('4') || c.coaCode.startsWith('5')).length, 0);
+});
+
+test('Paket A: Investment sell with broker fee & PPh Final posts balanced 4-line journal and matches Income Statement', () => {
+  const buyTx = transaction({
+    id: 'inv-buy-1',
+    date: '2026-02-01',
+    accountId: bank.id,
+    type: 'investment',
+    category: 'Investasi',
+    description: 'Beli BBCA',
+    amount: 8_000_000,
+    linkedInvestmentId: 'inv-bbca',
+    linkedInvestmentAction: 'buy',
+    units: 1000,
+    unitPrice: 8_000,
+  });
+  const sellTx = transaction({
+    id: 'inv-sell-1',
+    date: '2026-03-10',
+    accountId: bank.id,
+    type: 'income',
+    category: 'Penjualan Investasi',
+    description: 'Jual BBCA',
+    amount: 9_965_000, // Net proceeds after Rp 35.000 broker fee & PPh Final 0.1%
+    linkedInvestmentId: 'inv-bbca',
+    linkedInvestmentAction: 'sell',
+    investmentCostBasis: 8_000_000,
+    investmentFeeOrTax: 35_000,
+    units: 1000,
+    unitPrice: 10_000,
+  });
+
+  const ledger = buildJournalLedger([buyTx, sellTx], [bank], DEFAULT_COA_LIST);
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+
+  const sellLines = ledger.lines.filter((l) => l.transactionId === 'inv-sell-1');
+  assert.ok(sellLines.some((l) => l.coaCode === '1200' && l.debit === 9_965_000));
+  assert.ok(sellLines.some((l) => l.coaCode === '5910' && l.debit === 35_000));
+  assert.ok(sellLines.some((l) => l.coaCode === '1500' && l.credit === 8_000_000));
+  assert.ok(sellLines.some((l) => l.coaCode === '4320' && l.credit === 2_000_000));
+
+  const pnl = calculateIncomeStatementSummary([buyTx, sellTx]);
+  assert.equal(pnl.investmentDisposalGain, 2_000_000);
+  assert.equal(pnl.investmentSellFees, 35_000);
+  assert.equal(pnl.operatingExpense, 35_000);
+});
+
+test('Paket A: Legacy investment depreciation (1590) is cleanly offset by MTM when asset is fully sold', () => {
+  const soldOut: import('../types').InvestmentAsset = {
+    id: 'inv-old',
+    name: 'Saham Lama',
+    category: 'Saham',
+    balance: 0,
+    initialCapital: 0,
+    dateAdded: '2026-01-01',
+    quantity: 0,
+    units: 0,
+  };
+  const legacyDep = transaction({
+    id: 'adj-legacy-dep',
+    date: '2026-01-31',
+    accountId: '',
+    type: 'expense',
+    category: 'Depresiasi Aset Investasi',
+    description: 'Legacy Dep',
+    amount: 500_000,
+    isAdjustment: true,
+    adjustmentType: 'investment_depreciation',
+    linkedInvestmentId: 'inv-old',
+    coaDebitCode: '5950',
+    coaCreditCode: '1590',
+  });
+  const ledger = buildJournalLedger([legacyDep], [bank], DEFAULT_COA_LIST, [], undefined, [soldOut]);
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+  const bs = calculateBalanceSheet([bank], [], [soldOut], [], [], ledger.lines, DEFAULT_COA_LIST);
+  assert.equal(bs.isBalanced, true);
+  assert.equal(bs.investmentAssets, 0);
+});
+
+
 
 
 

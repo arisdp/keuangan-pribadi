@@ -91,9 +91,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   const [isDripModalOpen, setIsDripModalOpen] = React.useState(false);
   const [dripInitialAssetId, setDripInitialAssetId] = React.useState<string | null>(null);
 
-  // Scope & Pie Chart Allocation View Mode
+  // Scope, Pie Chart & Tabbed Analytics View Mode
   const [portfolioScope, setPortfolioScope] = React.useState<'all' | 'financial' | 'fixed'>('all');
   const [pieViewMode, setPieViewMode] = React.useState<'category' | 'asset' | 'combined'>('category');
+  const [activeChartView, setActiveChartView] = React.useState<'accumulation' | 'roi' | 'category' | 'unit-price'>('accumulation');
 
   // Edit State
   const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
@@ -139,16 +140,26 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     }
   };
 
-  // 1. Calculate Total Invested Portfolio & Total Modal Awal (Cost Basis)
-  const totalPortfolioValue = investments.reduce((sum, inv) => sum + inv.balance, 0);
-  const totalInitialCapital = investments.reduce((sum, inv) => sum + (inv.initialCapital !== undefined ? inv.initialCapital : inv.balance), 0);
-  
-  // Total Growth Calculation
+  // 1. Calculate Active Portfolio Value & Cost Basis (isolate sold-out assets so yield % is never distorted)
+  const activeInvestments = React.useMemo(
+    () => investments.filter((inv) => (inv.balance || 0) > 0 || (inv.quantity ?? inv.units ?? 0) > 0),
+    [investments]
+  );
+  const totalPortfolioValue = activeInvestments.reduce((sum, inv) => sum + inv.balance, 0);
+  const totalInitialCapital = activeInvestments.reduce(
+    (sum, inv) => sum + (inv.initialCapital !== undefined ? inv.initialCapital : inv.balance),
+    0
+  );
+
+  // Total Growth Calculation (Unrealized Capital Gain/Loss on Active Holdings)
   const totalGrowthAmount = totalPortfolioValue - totalInitialCapital;
   const growthPercentage = totalInitialCapital > 0 ? (totalGrowthAmount / totalInitialCapital) * 100 : 0;
 
-  // 1b. Total Dividends / Interest & True Yield Calculation
-  const totalDividendsOrInterest = investments.reduce((sum, inv) => sum + (inv.dividendsOrInterest || 0), 0);
+  // 1b. Active Dividends / Interest & Capital-Weighted True Yield Calculation
+  const totalDividendsOrInterest = activeInvestments.reduce((sum, inv) => sum + (inv.dividendsOrInterest || 0), 0);
+  const soldOutDividends = investments
+    .filter((inv) => (inv.balance || 0) <= 0 && (inv.quantity ?? inv.units ?? 0) <= 0)
+    .reduce((sum, inv) => sum + (inv.dividendsOrInterest || 0), 0);
   const trueTotalReturnAmount = totalGrowthAmount + totalDividendsOrInterest;
   const totalDividendYieldPct = totalInitialCapital > 0 ? (totalDividendsOrInterest / totalInitialCapital) * 100 : 0;
   const totalTrueYieldPct = totalInitialCapital > 0 ? (trueTotalReturnAmount / totalInitialCapital) * 100 : 0;
@@ -216,12 +227,17 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#0d9488'];
 
-  // 3. Filter Investment Transactions from Jurnal
+  // 3. Filter Investment Transactions from Jurnal (supports renamed categories via linkedInvestmentAction)
   const investmentTxs = transactions.filter(
-    (tx) => tx.type === 'investment' || tx.category === 'Penjualan Investasi'
+    (tx) =>
+      !tx.isAdjustment &&
+      (tx.type === 'investment' ||
+        tx.linkedInvestmentAction === 'buy' ||
+        tx.linkedInvestmentAction === 'sell' ||
+        (tx.category || '').toLowerCase() === 'penjualan investasi')
   );
 
-  // --- Calculate Portfolio Growth Trend ---
+  // --- Calculate Chronological Forward Portfolio Growth Trend (cost basis & priceHistory accurate) ---
   const formatCompactIDR = (value: number) => {
     if (value >= 1000000000) {
       return `Rp ${(value / 1000000000).toFixed(1)} M`;
@@ -235,27 +251,15 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     return `Rp ${value}`;
   };
 
-  const uniqueDates = Array.from(new Set([
-    ...investments.map(inv => inv.dateAdded),
-    ...investmentTxs.map(tx => tx.date)
-  ])).sort();
-
   const todayStr = toLocalYYYYMMDD();
-  if (uniqueDates.length === 0) {
-    uniqueDates.push(todayStr);
-  } else if (!uniqueDates.includes(todayStr)) {
-    uniqueDates.push(todayStr);
-  }
-  uniqueDates.sort();
-
-  interface RunningAsset {
-    id: string;
-    name: string;
-    category: string;
-    balance: number;
-    initialCapital: number;
-    dateAdded: string;
-  }
+  const uniqueDates = Array.from(
+    new Set([
+      ...investments.map((inv) => inv.dateAdded).filter(Boolean),
+      ...investments.flatMap((inv) => (inv.priceHistory || []).map((ph) => ph.date).filter(Boolean)),
+      ...investmentTxs.map((tx) => tx.date).filter(Boolean),
+      todayStr,
+    ])
+  ).sort();
 
   interface AssetSnapshot {
     name: string;
@@ -263,59 +267,126 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     balance: number;
   }
 
-  const runningAssets: RunningAsset[] = investments.map(inv => ({
-    id: inv.id,
-    name: inv.name,
-    category: inv.category,
-    balance: inv.balance,
-    initialCapital: inv.initialCapital !== undefined ? inv.initialCapital : inv.balance,
-    dateAdded: inv.dateAdded
-  }));
+  // Forward chronological reconstruction per asset (respects opening cost, buy DCA, sell costBasis, and recorded priceHistory)
+  const trendDataMap: {
+    [date: string]: { totalValue: number; totalCapital: number; assetsSnapshot: AssetSnapshot[] };
+  } = {};
 
-  const trendDataMap: { [date: string]: { totalValue: number; totalCapital: number; assetsSnapshot: AssetSnapshot[] } } = {};
+  const assetTimelineMeta = investments.map((inv) => {
+    const nameLower = (inv.name || '').trim().toLowerCase();
+    const matchedTxs = investmentTxs
+      .filter((tx) => {
+        if (tx.linkedInvestmentId) return tx.linkedInvestmentId === inv.id;
+        return Boolean(nameLower && (tx.description || '').toLowerCase().includes(nameLower));
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
 
-  for (let i = uniqueDates.length - 1; i >= 0; i--) {
-    const date = uniqueDates[i];
-    
-    const totalValue = runningAssets.reduce((sum, asset) => {
-      return date >= asset.dateAdded ? sum + asset.balance : sum;
-    }, 0);
+    let txBuyCost = 0;
+    let txSellCost = 0;
+    let txBuyUnits = 0;
+    let txSellUnits = 0;
+    matchedTxs.forEach((tx) => {
+      const isSell =
+        tx.linkedInvestmentAction === 'sell' ||
+        (tx.category || '').toLowerCase() === 'penjualan investasi';
+      if (isSell) {
+        txSellCost += tx.investmentCostBasis !== undefined ? Math.abs(tx.investmentCostBasis) : Math.abs(tx.amount);
+        txSellUnits += tx.units && tx.units > 0 ? tx.units : 0;
+      } else {
+        txBuyCost += Math.abs(tx.amount);
+        txBuyUnits += tx.units && tx.units > 0 ? tx.units : 0;
+      }
+    });
 
-    const totalCapital = runningAssets.reduce((sum, asset) => {
-      return date >= asset.dateAdded ? sum + asset.initialCapital : sum;
-    }, 0);
+    const currentCapital = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
+    const currentQty = inv.quantity ?? inv.units ?? 0;
+    const openingCapital = Math.max(0, currentCapital - (txBuyCost - txSellCost));
+    const openingUnits = Math.max(0, currentQty - (txBuyUnits - txSellUnits));
+    const sortedPrices = (inv.priceHistory || [])
+      .filter((ph) => Boolean(ph.date) && ph.unitPrice > 0)
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date));
 
-    const assetsSnapshot = runningAssets
-      .filter(asset => date >= asset.dateAdded && asset.balance > 0)
-      .map(asset => ({
-        name: asset.name,
-        category: asset.category,
-        balance: asset.balance,
-      }))
-      .sort((a, b) => b.balance - a.balance);
+    return {
+      inv,
+      matchedTxs,
+      openingCapital,
+      openingUnits,
+      sortedPrices,
+      addedDate: inv.dateAdded || matchedTxs[0]?.date || todayStr,
+    };
+  });
 
-    trendDataMap[date] = { totalValue, totalCapital, assetsSnapshot };
+  uniqueDates.forEach((date) => {
+    let totalValue = 0;
+    let totalCapital = 0;
+    const assetsSnapshot: AssetSnapshot[] = [];
 
-    const txsOnDate = investmentTxs.filter(tx => tx.date === date);
-    for (const tx of txsOnDate) {
-      const assetIndex = runningAssets.findIndex(asset => 
-        asset.id === tx.linkedInvestmentId || 
-        tx.description.toLowerCase().includes(asset.name.toLowerCase()) ||
-        asset.name.toLowerCase().includes(tx.description.toLowerCase())
-      );
+    assetTimelineMeta.forEach(({ inv, matchedTxs, openingCapital, openingUnits, sortedPrices, addedDate }) => {
+      if (date < addedDate) return;
 
-      if (assetIndex > -1) {
-        const asset = runningAssets[assetIndex];
-        if (tx.type === 'investment') {
-          asset.balance = Math.max(0, asset.balance - tx.amount);
-          asset.initialCapital = Math.max(0, asset.initialCapital - tx.amount);
+      let capAsOf = openingCapital;
+      let qtyAsOf = openingUnits;
+      let lastTxPrice = inv.purchaseUnitPrice || 0;
+
+      matchedTxs.forEach((tx) => {
+        if (tx.date > date) return;
+        const isSell =
+          tx.linkedInvestmentAction === 'sell' ||
+          (tx.category || '').toLowerCase() === 'penjualan investasi';
+        if (tx.unitPrice && tx.unitPrice > 0) lastTxPrice = tx.unitPrice;
+        if (isSell) {
+          const removedCap =
+            tx.investmentCostBasis !== undefined ? Math.abs(tx.investmentCostBasis) : Math.abs(tx.amount);
+          capAsOf = Math.max(0, capAsOf - removedCap);
+          if (tx.units && tx.units > 0) {
+            qtyAsOf = Math.max(0, qtyAsOf - tx.units);
+          }
         } else {
-          asset.balance = asset.balance + tx.amount;
-          asset.initialCapital = asset.initialCapital + tx.amount;
+          capAsOf += Math.abs(tx.amount);
+          if (tx.units && tx.units > 0) {
+            qtyAsOf += tx.units;
+          }
+        }
+      });
+
+      let valAsOf: number;
+      if (date === todayStr) {
+        valAsOf = inv.balance;
+        capAsOf = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
+      } else {
+        const knownPriceLogs = sortedPrices.filter((ph) => ph.date <= date);
+        const latestPrice =
+          knownPriceLogs.length > 0
+            ? knownPriceLogs[knownPriceLogs.length - 1].unitPrice
+            : lastTxPrice;
+        if (qtyAsOf > 0 && latestPrice > 0) {
+          valAsOf = qtyAsOf * latestPrice;
+        } else {
+          valAsOf = capAsOf;
         }
       }
-    }
-  }
+
+      if (valAsOf > 0 || capAsOf > 0) {
+        totalValue += valAsOf;
+        totalCapital += capAsOf;
+        if (valAsOf > 0) {
+          assetsSnapshot.push({
+            name: inv.name,
+            category: inv.category,
+            balance: Math.round(valAsOf),
+          });
+        }
+      }
+    });
+
+    assetsSnapshot.sort((a, b) => b.balance - a.balance);
+    trendDataMap[date] = {
+      totalValue: Math.round(totalValue),
+      totalCapital: Math.round(totalCapital),
+      assetsSnapshot,
+    };
+  });
 
   const trendChartData = uniqueDates.map(date => {
     const { totalValue, totalCapital, assetsSnapshot } = trendDataMap[date];
@@ -932,6 +1003,12 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                   <span>True Total Return (ROI):</span>
                   <span className="font-mono font-black">{totalTrueYieldPct.toFixed(2)}%</span>
                 </div>
+                {soldOutDividends > 0 && (
+                  <div className="flex justify-between items-center text-[10px] font-medium text-blue-700/80 pt-1">
+                    <span>Dividen Historis Aset Terjual:</span>
+                    <span className="font-mono font-bold">+{formatterIDR.format(soldOutDividends)}</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1061,23 +1138,50 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
       </div>
 
-      {/* D3.js Historical Monthly ROI Performance Comparison Chart */}
-      <InvestmentRoiD3Chart investments={investments} transactions={transactions} />
-
-      {/* Middle Section: AreaChart Portfolio Growth Trend */}
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+      {/* Consolidated Tabbed Portfolio Analytics Card (eliminates 5-chart vertical stack) */}
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-blue-600" />
-            <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
-              Grafik Tren Akumulasi Portofolio Investasi Bulanan
-            </h3>
+            <div>
+              <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
+                Analitik &amp; Tren Performa Portofolio
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Pilih satu tampilan analitik untuk memantau akumulasi modal, ROI bulanan, kategori, atau harga per unit.
+              </p>
+            </div>
           </div>
-          <span className="text-[10px] text-blue-600 font-bold bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100 uppercase tracking-wider">
-            AreaChart Accumulation Trend
-          </span>
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            {(
+              [
+                { id: 'accumulation', label: 'Akumulasi & Modal' },
+                { id: 'roi', label: 'ROI Bulanan' },
+                { id: 'category', label: 'Modal vs Valuasi' },
+                { id: 'unit-price', label: 'Harga per Unit' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveChartView(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  activeChartView === tab.id
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
+        {activeChartView === 'roi' && (
+          <InvestmentRoiD3Chart investments={investments} transactions={transactions} />
+        )}
+
+        {activeChartView === 'accumulation' && (
         <div className="h-72 w-full mt-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
@@ -1139,9 +1243,11 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             </AreaChart>
           </ResponsiveContainer>
         </div>
+        )}
 
         {/* Visualisasi Bar Chart: Distribusi & Valuasi Aset Berdasarkan Kategori */}
-        <div className="border-t border-slate-100 pt-5 mt-5 space-y-3">
+        {activeChartView === 'category' && (
+        <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
             <div className="flex items-center gap-2">
               <BarChart2 className="h-4 w-4 text-blue-600" />
@@ -1191,9 +1297,11 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* Visualisasi Line Chart: Tren Kenaikan / Penurunan Harga Satuan & Valuasi Investasi */}
-        <div className="border-t border-slate-100 pt-5 mt-5 space-y-3">
+        {activeChartView === 'unit-price' && (
+        <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-emerald-600" />
@@ -1433,6 +1541,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             );
           })()}
         </div>
+        )}
       </div>
 
       {/* Main Portfolio Asset Table & Detailed Unit Calculation Ledger */}

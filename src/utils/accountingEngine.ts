@@ -2198,6 +2198,7 @@ export interface IncomeStatementSummary {
   netOperatingProfit: number;
   investmentDisposalGain: number;
   investmentDisposalLoss: number;
+  investmentSellFees: number;
   debtPrincipalPayments: number;
   debtProceedsIn: number;
   debtProceedsOut: number;
@@ -2207,6 +2208,8 @@ export interface IncomeStatementSummary {
   emergencyAdditions: number;
   emergencyWithdrawals: number;
   nonCashAdjustments: number;
+  nonCashDepreciation: number;
+  nonCashAccruedInterest: number;
   kprInterestExpense: number;
 }
 
@@ -2217,6 +2220,7 @@ export function calculateIncomeStatementSummary(
   let operatingExpense = 0;
   let investmentDisposalGain = 0;
   let investmentDisposalLoss = 0;
+  let investmentSellFees = 0;
   let debtPrincipalPayments = 0;
   let debtProceedsIn = 0;
   let debtProceedsOut = 0;
@@ -2226,6 +2230,8 @@ export function calculateIncomeStatementSummary(
   let emergencyAdditions = 0;
   let emergencyWithdrawals = 0;
   let nonCashAdjustments = 0;
+  let nonCashDepreciation = 0;
+  let nonCashAccruedInterest = 0;
   let kprInterestExpense = 0;
 
   (transactions || []).forEach((tx) => {
@@ -2259,13 +2265,20 @@ export function calculateIncomeStatementSummary(
       case 'investment_buy':
         investmentPurchases += amt;
         break;
-      case 'investment_sell':
+      case 'investment_sell': {
         investmentSales += amt;
+        const sellFee = normalizeAbsAmount(tx.investmentFeeOrTax);
+        if (sellFee > 0) {
+          investmentSellFees += sellFee;
+          operatingExpense += sellFee;
+        }
         if (tx.investmentCostBasis !== undefined) {
-          investmentDisposalGain += Math.max(0, amt - normalizeAbsAmount(tx.investmentCostBasis));
-          investmentDisposalLoss += Math.max(0, normalizeAbsAmount(tx.investmentCostBasis) - amt);
+          const grossProceeds = amt + sellFee;
+          investmentDisposalGain += Math.max(0, grossProceeds - normalizeAbsAmount(tx.investmentCostBasis));
+          investmentDisposalLoss += Math.max(0, normalizeAbsAmount(tx.investmentCostBasis) - grossProceeds);
         }
         break;
+      }
       case 'fixed_asset_buy':
         fixedAssetPurchases += amt;
         break;
@@ -2281,7 +2294,23 @@ export function calculateIncomeStatementSummary(
         ) {
           if (tx.type === 'income') operatingIncome += amt;
           else operatingExpense += amt;
-        } else {
+        } else if (
+          tx.adjustmentType === 'fixed_asset_depreciation' ||
+          tx.adjustmentType === 'investment_depreciation'
+        ) {
+          nonCashDepreciation += amt;
+          nonCashAdjustments += amt;
+        } else if (tx.adjustmentType === 'debt_interest_accrual') {
+          nonCashAccruedInterest += amt;
+          nonCashAdjustments += amt;
+        } else if (tx.adjustmentType === 'reversal') {
+          if (tx.coaCreditCode === '5950' || tx.coaCreditCode === '5960') {
+            nonCashDepreciation -= amt;
+          } else if (tx.coaCreditCode === '5810') {
+            nonCashAccruedInterest -= amt;
+          }
+          nonCashAdjustments -= amt;
+        } else if (tx.adjustmentType !== 'year_end_closing') {
           nonCashAdjustments += amt;
         }
         break;
@@ -2296,6 +2325,7 @@ export function calculateIncomeStatementSummary(
     netOperatingProfit: operatingIncome - operatingExpense,
     investmentDisposalGain,
     investmentDisposalLoss,
+    investmentSellFees,
     debtPrincipalPayments,
     debtProceedsIn,
     debtProceedsOut,
@@ -2305,6 +2335,8 @@ export function calculateIncomeStatementSummary(
     emergencyAdditions,
     emergencyWithdrawals,
     nonCashAdjustments,
+    nonCashDepreciation,
+    nonCashAccruedInterest,
     kprInterestExpense,
   };
 }
@@ -2453,6 +2485,9 @@ export interface BalanceSheetSummary {
   liquidAssets: number;
   emergencyAssets: number;
   investmentAssets: number;
+  investmentHistoricalCost?: number;
+  investmentFairValueAdjustment?: number;
+  investmentUnrealizedOci?: number;
   fixedAssetsBasis: number;
   fixedAssetsNetAdjustment: number;
   fixedAssetsValue: number;
@@ -2477,7 +2512,15 @@ export function calculateBalanceSheet(
   coaList?: Array<{ code: string; category: string; normalBalance: string }>
 ): BalanceSheetSummary {
   if (journalLines && coaList) {
-    const coaByCode = new Map(coaList.map((coa) => [coa.code, coa]));
+    const effectiveCoaList = [...coaList];
+    const existingCodes = new Set(effectiveCoaList.map((c) => c.code));
+    if (!existingCodes.has('1580')) {
+      effectiveCoaList.push({ code: '1580', category: 'Asset', normalBalance: 'Debet' });
+    }
+    if (!existingCodes.has('3300')) {
+      effectiveCoaList.push({ code: '3300', category: 'Equity', normalBalance: 'Kredit' });
+    }
+    const coaByCode = new Map(effectiveCoaList.map((coa) => [coa.code, coa]));
     const balances = new Map<string, number>();
     let totalDebits = 0;
     let totalCredits = 0;
@@ -2498,7 +2541,7 @@ export function calculateBalanceSheet(
     // Kontribusi bertanda sesuai sisi natural kategori:
     // Asset & Expense (sisi natural Debet): akun kontra bersaldo normal Kredit (mis. 1590, 1690) dikurangkan (-bal).
     // Liability, Equity & Income (sisi natural Kredit): akun kontra bersaldo normal Debet dikurangkan (-bal).
-    const signedContribution = (coa: (typeof coaList)[number]): number => {
+    const signedContribution = (coa: (typeof effectiveCoaList)[number]): number => {
       const bal = balances.get(coa.code) || 0;
       const isNaturalDebitCategory = coa.category === 'Asset' || coa.category === 'Expense';
       const isContra = isNaturalDebitCategory
@@ -2512,20 +2555,23 @@ export function calculateBalanceSheet(
       return coa ? signedContribution(coa) : balances.get(code) || 0;
     };
 
-    const amountFor = (predicate: (coa: (typeof coaList)[number]) => boolean) =>
-      coaList.reduce((sum, coa) => sum + (predicate(coa) ? signedContribution(coa) : 0), 0);
+    const amountFor = (predicate: (coa: (typeof effectiveCoaList)[number]) => boolean) =>
+      effectiveCoaList.reduce((sum, coa) => sum + (predicate(coa) ? signedContribution(coa) : 0), 0);
     const assets = amountFor((coa) => coa.category === 'Asset');
     const liabilities = amountFor((coa) => coa.category === 'Liability');
     const equityAccounts = amountFor((coa) => coa.category === 'Equity');
     const income = amountFor((coa) => coa.category === 'Income');
     const expenses = amountFor((coa) => coa.category === 'Expense');
     const emergencyAssets = signedByCode('1400');
-    const investmentAssets = signedByCode('1500') + signedByCode('1590');
+    const investmentHistoricalCost = signedByCode('1500') + signedByCode('1590');
+    const investmentFairValueAdjustment = signedByCode('1580');
+    const investmentUnrealizedOci = signedByCode('3300');
+    const investmentAssets = investmentHistoricalCost + investmentFairValueAdjustment;
     const fixedAssetsBasis = signedByCode('1600') + signedByCode('1610');
     const fixedAssetsNetAdjustment = signedByCode('1690');
     const fixedAssetsValue = fixedAssetsBasis + fixedAssetsNetAdjustment;
     const liquidAssets = amountFor(
-      (coa) => coa.category === 'Asset' && ['1100', '1190', '1200', '1300'].includes(coa.code)
+      (coa) => coa.category === 'Asset' && ['1100', '1110', '1190', '1200', '1300'].includes(coa.code)
     );
     const creditCardPaylaterBills = amountFor((coa) => ['2100', '2200'].includes(coa.code));
     const activeDebtsBalance = liabilities - creditCardPaylaterBills;
@@ -2549,6 +2595,9 @@ export function calculateBalanceSheet(
       liquidAssets,
       emergencyAssets,
       investmentAssets,
+      investmentHistoricalCost,
+      investmentFairValueAdjustment,
+      investmentUnrealizedOci,
       fixedAssetsBasis,
       fixedAssetsNetAdjustment,
       fixedAssetsValue,
@@ -3975,16 +4024,34 @@ export function calculateMonthlyIncomeStatementSeries(
       }
     }
 
+    const netNonCashDep = Math.max(0, summary.nonCashDepreciation);
+    const netNonCashAccruedInt = Math.max(0, summary.nonCashAccruedInterest);
     const totalIncome = summary.operatingIncome + summary.investmentDisposalGain;
-    const totalExpense = summary.operatingExpense + summary.investmentDisposalLoss;
+    const totalExpense =
+      summary.operatingExpense +
+      summary.investmentDisposalLoss +
+      netNonCashDep +
+      netNonCashAccruedInt;
 
     if (summary.investmentDisposalGain > 0) {
-      incomeMap['Keuntungan Pelepasan Investasi'] =
-        (incomeMap['Keuntungan Pelepasan Investasi'] || 0) + summary.investmentDisposalGain;
+      incomeMap['Keuntungan Pelepasan Investasi [4320]'] =
+        (incomeMap['Keuntungan Pelepasan Investasi [4320]'] || 0) + summary.investmentDisposalGain;
     }
     if (summary.investmentDisposalLoss > 0) {
-      expenseMap['Kerugian Pelepasan Investasi'] =
-        (expenseMap['Kerugian Pelepasan Investasi'] || 0) + summary.investmentDisposalLoss;
+      expenseMap['Kerugian Pelepasan Investasi [5970]'] =
+        (expenseMap['Kerugian Pelepasan Investasi [5970]'] || 0) + summary.investmentDisposalLoss;
+    }
+    if (summary.investmentSellFees > 0) {
+      expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
+        (expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + summary.investmentSellFees;
+    }
+    if (netNonCashDep > 0) {
+      expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
+        (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDep;
+    }
+    if (netNonCashAccruedInt > 0) {
+      expenseMap['Akrual Bunga Pinjaman [5810]'] =
+        (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedInt;
     }
     const netProfitLoss = totalIncome - totalExpense;
     const marginPct = totalIncome > 0 ? (netProfitLoss / totalIncome) * 100 : 0;

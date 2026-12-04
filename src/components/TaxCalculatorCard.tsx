@@ -61,16 +61,49 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
     return Array.from(years).sort((a, b) => b - a);
   }, [transactions, currentYear]);
 
-  // Total recorded operating income for the selected year (excluding loans, transfers, asset swaps)
-  const recordedAnnualIncome = useMemo(() => {
-    return transactions
-      .filter((t) => {
-        if (!isOperatingIncome(t)) return false;
-        if (!t.date) return false;
-        const y = parseLocalDate(t.date)?.getFullYear();
-        return y === selectedYear;
-      })
-      .reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
+  // Detect Final-Tax / Tax-Exempt Indonesian personal investment income so it is NOT double-taxed under PPh 21 progressive brackets
+  const isFinalOrExemptInvestmentIncome = (t: Transaction): boolean => {
+    if (t.investmentTaxTreatment === 'final' || t.investmentTaxTreatment === 'exempt') return true;
+    if (t.linkedInvestmentId && t.type === 'income') return true;
+    if (t.coaCreditCode === '4300' || t.coaCreditCode === '4320') return true;
+    const cat = (t.category || '').toLowerCase();
+    return (
+      cat.includes('dividen') ||
+      cat.includes('hasil investasi') ||
+      cat.includes('kupon') ||
+      cat.includes('bunga deposito') ||
+      cat.includes('bunga bank') ||
+      cat.includes('bunga tabungan') ||
+      cat.includes('penjualan investasi') ||
+      cat.includes('reksadana') ||
+      cat.includes('obligasi') ||
+      cat.includes('sbn')
+    );
+  };
+
+  // Total recorded operating income for the selected year (excluding Final/Exempt Investment Yields from progressive PPh 21)
+  const { recordedAnnualIncome, excludedInvestmentIncome, excludedInvestmentCount } = useMemo(() => {
+    let progressiveTotal = 0;
+    let finalInvTotal = 0;
+    let finalInvCount = 0;
+    transactions.forEach((t) => {
+      if (!isOperatingIncome(t)) return;
+      if (!t.date) return;
+      const y = parseLocalDate(t.date)?.getFullYear();
+      if (y !== selectedYear) return;
+      const amt = normalizeAbsAmount(t.amount);
+      if (isFinalOrExemptInvestmentIncome(t)) {
+        finalInvTotal += amt;
+        finalInvCount += 1;
+      } else {
+        progressiveTotal += amt;
+      }
+    });
+    return {
+      recordedAnnualIncome: progressiveTotal,
+      excludedInvestmentIncome: finalInvTotal,
+      excludedInvestmentCount: finalInvCount,
+    };
   }, [transactions, selectedYear]);
 
   // Actual Gross Annual Income used in calculation
@@ -276,7 +309,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             />
           </div>
           <p className="text-[10px] text-emerald-600 font-medium">
-            💡 Terdeteksi otomatis dari histori pemasukan: <span className="font-bold">{formatterIDR.format(recordedAnnualIncome)}</span>
+            💡 Terdeteksi otomatis dari gaji/usaha (objek PPh 21/UMKM): <span className="font-bold">{formatterIDR.format(recordedAnnualIncome)}</span>
           </p>
         </div>
 
@@ -360,6 +393,22 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             Penghasilan bebas potongan pajak
           </p>
         </div>
+      </div>
+
+      {/* Pemisahan Penghasilan Investasi PPh Final / Non-Objek PPh 21 (Khusus WP OP Indonesia) */}
+      <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-extrabold text-indigo-900">
+            <Info className="h-4 w-4 text-indigo-600 shrink-0" />
+            <span>Penghasilan Investasi &amp; PPh Final {selectedYear} (Dipisahkan dari PPh 21 Progresif)</span>
+          </div>
+          <span className="font-mono font-black text-indigo-800 bg-white px-2.5 py-0.5 rounded-lg border border-indigo-200">
+            {formatterIDR.format(excludedInvestmentIncome)} ({excludedInvestmentCount} transaksi)
+          </span>
+        </div>
+        <p className="text-[11px] text-indigo-800/90 leading-relaxed">
+          Agar estimasi PPh 21 tidak terhitung ganda, hasil investasi telah dikeluarkan dari basis tarif progresif di atas. Acuan tarif WP Orang Pribadi Indonesia: <strong>Jual Saham BEI</strong> 0,1% PPh Final bruto (dipotong sekuritas), <strong>Kupon SBN/Obligasi</strong> 10% PPh Final, <strong>Bunga Deposito/Tabungan</strong> 20% PPh Final, <strong>Reksadana</strong> bukan objek PPh, dan <strong>Dividen Saham DN</strong> 0% bebas pajak jika diinvestasikan kembali di Indonesia ≥ 3 tahun (UU HPP / PMK-18/2021).
+        </p>
       </div>
 
       {taxCalculation.exceeds48BillionCeiling && (

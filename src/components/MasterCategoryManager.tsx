@@ -22,7 +22,7 @@ import {
   resolveCategoryCoaInfo,
   getCategoriesLinkedToCoa,
 } from '../categoryHierarchy';
-import { Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
+import { Account, AppUiMode, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { DEFAULT_KPR_PRESETS, DEFAULT_KPR_COA_MAPPING } from '../utils/kprPresets';
 import { D3CoaInteractiveTree } from './D3CoaInteractiveTree';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -131,6 +131,8 @@ interface MasterCategoryManagerProps {
   onOpenBackupModal?: () => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
   onFactoryReset?: () => void;
+  uiMode?: AppUiMode;
+  onChangeUiMode?: (mode: AppUiMode) => void;
 }
 
 // Helper to collect all category names in a node subtree
@@ -431,7 +433,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   onOpenBackupModal,
   onUpdateAccounts,
   onFactoryReset,
+  uiMode = 'advanced',
+  onChangeUiMode,
 }) => {
+  const isPersonalMode = uiMode === 'personal';
   type MasterSubTabKey =
     | 'audit-optimizer'
     | 'hierarchy'
@@ -450,6 +455,19 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [quickJumpQuery, setQuickJumpQuery] = useState<string>('');
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState<boolean>(false);
   const [showSchemaDebugModal, setShowSchemaDebugModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (
+      isPersonalMode &&
+      (activeSubTab === 'coa' ||
+        activeSubTab === 'tree-view' ||
+        activeSubTab === 'd3-tree' ||
+        activeSubTab === 'db-diagnostics' ||
+        activeSubTab === 'setup-reference')
+    ) {
+      setActiveSubTab('hierarchy');
+    }
+  }, [isPersonalMode, activeSubTab]);
 
   // Bulk Accounts Selection state
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
@@ -541,21 +559,24 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       id: MasterSubTabKey;
       label: string;
       keywords: string;
+      advancedOnly?: boolean;
     }> = [
       { id: 'hierarchy', label: 'Kategori Bertingkat', keywords: 'kategori hierarki tree tambah' },
-      { id: 'coa', label: 'COA & Pembersihan Massal', keywords: 'coa akun chart of accounts massal' },
-      { id: 'tree-view', label: 'Pohon Relasi COA & Akun', keywords: 'relasi pohon akun' },
-      { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram' },
+      { id: 'coa', label: 'COA & Pembersihan Massal', keywords: 'coa akun chart of accounts massal', advancedOnly: true },
+      { id: 'tree-view', label: 'Pohon Relasi COA & Akun', keywords: 'relasi pohon akun', advancedOnly: true },
+      { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram', advancedOnly: true },
       { id: 'audit-optimizer', label: 'Audit & Optimasi Master', keywords: 'audit optimasi orphan perbaikan duplikat' },
       { id: 'logs', label: 'Log Master', keywords: 'riwayat log perubahan audit trail' },
-      { id: 'db-diagnostics', label: 'Diagnostik & Skema DB', keywords: 'database postgresql skema diagnostik' },
-      { id: 'setup-reference', label: 'Referensi Sheet Setup', keywords: 'sheet setup csv google sheets impor' },
+      { id: 'db-diagnostics', label: 'Diagnostik & Skema DB', keywords: 'database postgresql skema diagnostik', advancedOnly: true },
+      { id: 'setup-reference', label: 'Referensi Sheet Setup', keywords: 'sheet setup csv google sheets impor', advancedOnly: true },
       { id: 'reference-catalog', label: 'Katalog Referensi', keywords: 'katalog dropdown utang investasi ptkp' },
       { id: 'kpr-master', label: 'Master Data KPR', keywords: 'kpr preset properti bunga' },
     ];
 
     const matchedTabs = tabCatalog.filter(
-      (t) => t.label.toLowerCase().includes(q) || t.keywords.includes(q)
+      (t) =>
+        (!isPersonalMode || !t.advancedOnly) &&
+        (t.label.toLowerCase().includes(q) || t.keywords.includes(q))
     );
     const flatCats = flattenCategoryHierarchy(categories);
     const matchedCats = flatCats
@@ -566,7 +587,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             (c.coaCode || '').toLowerCase().includes(q))
       )
       .slice(0, 6);
-    const matchedCoas = coaList
+    const matchedCoas = isPersonalMode
+      ? []
+      : coaList
       .filter(
         (c) =>
           c.code.toLowerCase().includes(q) ||
@@ -1702,7 +1725,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (activeWorkflowGroup !== 'reference') setActiveSubTab('setup-reference');
+                if (activeWorkflowGroup !== 'reference') {
+                  setActiveSubTab(isPersonalMode ? 'reference-catalog' : 'setup-reference');
+                }
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                 activeWorkflowGroup === 'reference'
@@ -1852,44 +1877,48 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <span>Kategori Bertingkat</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('coa')}
-                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'coa'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5 shrink-0" />
-                <span>COA &amp; Pembersihan Massal</span>
-              </button>
+              {!isPersonalMode && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('coa')}
+                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      activeSubTab === 'coa'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5 shrink-0" />
+                    <span>COA &amp; Pembersihan Massal</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('tree-view')}
-                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'tree-view'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-                }`}
-              >
-                <FolderTree className="h-3.5 w-3.5 shrink-0" />
-                <span>Pohon Relasi COA &amp; Akun</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('tree-view')}
+                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      activeSubTab === 'tree-view'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                    }`}
+                  >
+                    <FolderTree className="h-3.5 w-3.5 shrink-0" />
+                    <span>Pohon Relasi COA &amp; Akun</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('d3-tree')}
-                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'd3-tree'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span>Interactive D3 Tree</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('d3-tree')}
+                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      activeSubTab === 'd3-tree'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span>Interactive D3 Tree</span>
+                  </button>
+                </>
+              )}
             </>
           )}
 
@@ -1924,35 +1953,39 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <span>Log Master ({changeLogs.length})</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('db-diagnostics')}
-                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'db-diagnostics'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-                }`}
-              >
-                <Database className="h-3.5 w-3.5 shrink-0" />
-                <span>Diagnostik &amp; Skema DB</span>
-              </button>
+              {!isPersonalMode && (
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('db-diagnostics')}
+                  className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    activeSubTab === 'db-diagnostics'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  <Database className="h-3.5 w-3.5 shrink-0" />
+                  <span>Diagnostik &amp; Skema DB</span>
+                </button>
+              )}
             </>
           )}
 
           {activeWorkflowGroup === 'reference' && (
             <>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('setup-reference')}
-                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'setup-reference'
-                    ? 'bg-teal-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-                }`}
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-                <span>Referensi Sheet Setup</span>
-              </button>
+              {!isPersonalMode && (
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('setup-reference')}
+                  className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    activeSubTab === 'setup-reference'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                  <span>Referensi Sheet Setup</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1980,6 +2013,17 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <span>Master Data KPR</span>
               </button>
             </>
+          )}
+
+          {isPersonalMode && onChangeUiMode && (
+            <button
+              type="button"
+              onClick={() => onChangeUiMode('advanced')}
+              className="ml-auto inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-100 transition cursor-pointer whitespace-nowrap"
+            >
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span>Buka Master COA, D3 Tree &amp; Diagnostik DB (Mode Usaha/Audit)</span>
+            </button>
           )}
 
           {/* Contextual Audit Quick-Shortcut when viewing another group and issues exist */}

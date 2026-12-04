@@ -414,3 +414,59 @@ test('AC5: buildYearEndClosingDraft computes annual 4xxx vs 5xxx net surplus and
   assert.equal(draft.closingEntryTransaction.coaCreditCode, '3200');
   assert.equal(draft.closingEntryTransaction.amount, 65_000_000);
 });
+
+test('Paket C: evaluateMonthlyClosingGates in personal mode validates 6 personal gates without corporate sub-ledger blockers', () => {
+  const snapshot = computeMonthlyClosingSnapshot({
+    periodKey: '2026-11',
+    transactions: [],
+    accounts: [sampleBank],
+    debts: [],
+  });
+  const personalReady = createDraftMonthlyClosing({
+    periodKey: '2026-11',
+    snapshot,
+    preparedBy: 'Andi',
+  });
+  personalReady.entriesCompleted = 'Complete';
+  personalReady.cashReconciled = 'Yes';
+  personalReady.bankReconciled = 'Yes';
+  personalReady.inventoryReconciled = 'Yes';
+  personalReady.payablesReviewed = 'Yes';
+  personalReady.trialBalancePrepared = 'Yes';
+  personalReady.financialStatementsPrepared = 'Yes';
+  personalReady.openAdjustments = 0;
+  personalReady.financialPosition = 'Kas dan investasi pribadi sudah cocok.';
+
+  const pendingTdsSummary = {
+    recordCount: 1,
+    totalGrossBase: 10_000_000,
+    totalDeducted: 500_000,
+    totalDeposited: 0,
+    totalVariance: 500_000,
+    reconciledCount: 0,
+    varianceCount: 1,
+    pendingCount: 1,
+    doneCount: 0,
+    filedCount: 0,
+    allReconciled: false,
+  };
+
+  // Corporate-only gates remain Pending (tdsReconciled, partyLedgersReconciled, etc.)
+  const personalEval = evaluateMonthlyClosingGates(personalReady, {
+    mode: 'personal',
+    trialBalanceBalanced: true,
+    tdsSummary: pendingTdsSummary,
+  });
+  assert.equal(personalEval.canClose, true);
+  assert.equal(personalEval.totalGates, 10);
+  assert.equal(personalEval.passedGates, 10);
+
+  // Advanced mode MUST still block when corporate gates or TDS are incomplete
+  const advancedEval = evaluateMonthlyClosingGates(personalReady, {
+    mode: 'advanced',
+    trialBalanceBalanced: true,
+    tdsSummary: pendingTdsSummary,
+  });
+  assert.equal(advancedEval.canClose, false);
+  assert.ok(advancedEval.blockers.some((b) => b.includes('TDS')));
+});

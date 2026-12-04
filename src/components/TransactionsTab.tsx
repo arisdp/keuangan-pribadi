@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { motion, AnimatePresence } from 'motion/react';
-import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
+import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig, AppUiMode } from '../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
@@ -39,6 +39,7 @@ interface TransactionsTabProps {
   kprCoaMapping?: KprCoaMappingConfig;
   preselectedPayDebtId?: string | null;
   onClearPreselectedPayDebt?: () => void;
+  uiMode?: AppUiMode;
   onAddTransaction: (tx: Omit<Transaction, 'id'> & {
     linkedDebtId?: string;
     linkedDebtAction?: 'create' | 'pay';
@@ -87,6 +88,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   preselectedPayDebtId = null,
   onClearPreselectedPayDebt,
+  uiMode = 'advanced',
   onAddTransaction,
   onDeleteTransaction,
   onTransferFunds,
@@ -752,6 +754,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [invUnitPrice, setInvUnitPrice] = useState<string>('');
   const [invQuantity, setInvQuantity] = useState<string>('');
   const [invUnitName, setInvUnitName] = useState<string>('Lot');
+  const [invSellFeeOrTax, setInvSellFeeOrTax] = useState<string>('');
   const [stockValidationError, setStockValidationError] = useState<string | null>(null);
 
   const getDefaultUnitForCategory = (cat: string) => {
@@ -1186,6 +1189,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       unitPrice: isInvestmentContext ? effectiveUnitPrice : undefined,
       units: isInvestmentContext ? effectiveUnits : undefined,
       unitName: isInvestmentContext ? effectiveUnitName : undefined,
+      investmentFeeOrTax: isInvSell ? normalizeAbsAmount(parseFloat(invSellFeeOrTax) || 0) || undefined : undefined,
       linkedDebtId: isDebtPay ? linkedDebtId : undefined,
       linkedDebtAction: isDebtPay ? 'pay' : (isDebtCreate ? 'create' : undefined),
       debtDisbursementMode: isDebtCreate ? newDebtDisbursementMode : undefined,
@@ -1227,6 +1231,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setLinkedInvestmentId('');
     setInvUnitPrice('');
     setInvQuantity('');
+    setInvSellFeeOrTax('');
   };
 
   const handleTransferSubmit = (e: React.FormEvent) => {
@@ -1730,29 +1735,52 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             </div>
 
             {/* Jenis Penerimaan (AC6 — SOP Trap #1: Pisahkan Penerimaan Kas Non-Pendapatan) */}
-            {type === 'income' && (
-              <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
-                <label className="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
-                  Sifat Penerimaan Kas (Receipt Type)
-                </label>
-                <select
-                  value={receiptType}
-                  onChange={(e) => setReceiptType(e.target.value as ReceiptType)}
-                  className="w-full bg-white border border-emerald-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  <option value="operating_income">Penghasilan / Gaji / Usaha (Masuk Laba-Rugi 4xxx)</option>
-                  <option value="receivable_collection">Pelunasan Piutang (Kredit 1150 — Bukan Laba)</option>
-                  <option value="customer_advance">Uang Muka / Dana Titipan (Kredit 2190 — Bukan Laba)</option>
-                  <option value="loan_proceeds">Pencairan Pinjaman / Utang (Kredit 2300 — Bukan Laba)</option>
-                  <option value="capital_injection">Setoran Modal Pribadi (Kredit 3100 — Bukan Laba)</option>
-                </select>
-                {receiptType !== 'operating_income' && (
-                  <p className="text-[10px] text-emerald-800 leading-snug">
-                    Kas bertambah di rekening, tetapi <strong>tidak menggelembungkan Laba-Rugi maupun estimasi PPh 21</strong>.
-                  </p>
-                )}
-              </div>
-            )}
+            {type === 'income' &&
+              (uiMode === 'advanced' || receiptType !== 'operating_income' ? (
+                <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
+                  <label className="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
+                    Sifat Penerimaan Kas (Receipt Type)
+                  </label>
+                  <select
+                    value={receiptType}
+                    onChange={(e) => setReceiptType(e.target.value as ReceiptType)}
+                    className="w-full bg-white border border-emerald-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="operating_income">Penghasilan / Gaji / Usaha (Masuk Laba-Rugi 4xxx)</option>
+                    <option value="receivable_collection">Pelunasan Piutang (Kredit 1150 — Bukan Laba)</option>
+                    <option value="customer_advance">Uang Muka / Dana Titipan (Kredit 2190 — Bukan Laba)</option>
+                    <option value="loan_proceeds">Pencairan Pinjaman / Utang (Kredit 2300 — Bukan Laba)</option>
+                    <option value="capital_injection">Setoran Modal Pribadi (Kredit 3100 — Bukan Laba)</option>
+                  </select>
+                  {receiptType !== 'operating_income' && (
+                    <p className="text-[10px] text-emerald-800 leading-snug">
+                      Kas bertambah di rekening, tetapi <strong>tidak menggelembungkan Laba-Rugi maupun estimasi PPh 21</strong>.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <details className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                  <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900 select-none">
+                    Opsi Akuntansi: Penerimaan Non-Penghasilan (Piutang / Titipan / Modal)
+                  </summary>
+                  <div className="mt-2 space-y-1.5">
+                    <select
+                      value={receiptType}
+                      onChange={(e) => setReceiptType(e.target.value as ReceiptType)}
+                      className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="operating_income">Penghasilan / Gaji (Default — Masuk Pemasukan)</option>
+                      <option value="receivable_collection">Pelunasan Piutang Teman/Klien (Bukan Penghasilan)</option>
+                      <option value="customer_advance">Uang Muka / Dana Titipan (Bukan Penghasilan)</option>
+                      <option value="loan_proceeds">Pencairan Pinjaman / Utang (Bukan Penghasilan)</option>
+                      <option value="capital_injection">Setoran Modal Pribadi (Bukan Penghasilan)</option>
+                    </select>
+                    <p className="text-[10px] text-slate-500 leading-snug">
+                      Biarkan default untuk gaji/bonus/hasil usaha. Ubah hanya jika kas masuk berasal dari pelunasan piutang, titipan, atau pinjaman.
+                    </p>
+                  </div>
+                </details>
+              ))}
 
             {/* Tanggal */}
             <div>
@@ -2409,6 +2437,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       ))}
                     </select>
                   )}
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Biaya Broker &amp; PPh Final Penjualan — Opsional (Rp)
+                  </label>
+                  <FormattedNumberInput
+                    placeholder="Contoh: 35.000 (0,25% fee + 0,1% PPh Final saham)"
+                    value={invSellFeeOrTax}
+                    onChange={(val) => setInvSellFeeOrTax(val)}
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-700 font-semibold"
+                  />
+                  <p className="text-[10px] text-amber-800/80 mt-1">
+                    Masukkan <strong>dana bersih yang masuk ke rekening</strong> pada kolom Nominal di atas; biaya/pajak ini otomatis dicatat ke COA 5910 agar perhitungan untung/rugi dan sisa unit tetap presisi.
+                  </p>
                 </div>
               </div>
             )}

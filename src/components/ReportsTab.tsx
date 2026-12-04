@@ -3,6 +3,7 @@ import { logger } from '../utils/logger';
 import {
   Transaction,
   Account,
+  AppUiMode,
   CategoryBudget,
   Debt,
   FixedAsset,
@@ -27,9 +28,8 @@ import {
 } from '../utils/masterReferenceCatalog';
 import { MonthlyClosingAuditPanel } from './MonthlyClosingAuditPanel';
 import { HierarchicalPivotReport } from './HierarchicalPivotReport';
-import { MasterCategoryManager } from './MasterCategoryManager';
-import { CategoryTreeDiagram } from './CategoryTreeDiagram';
 import { TaxCalculatorCard } from './TaxCalculatorCard';
+import { ZakatCalculatorCard } from './ZakatCalculatorCard';
 import { SankeyFlowChart } from './SankeyFlowChart';
 import { SankeyCashFlowSummary } from './SankeyCashFlowSummary';
 import { TransactionDrillDownTable } from './TransactionDrillDownTable';
@@ -120,7 +120,7 @@ import {
   LineChart as LineChartIcon,
   X,
 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, PieChart, Pie, LineChart, Line } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 interface ReportsTabProps {
   transactions: Transaction[];
@@ -164,6 +164,8 @@ interface ReportsTabProps {
   onRescanCoa?: () => CoaScanResult | void;
   initialReport?: string | null;
   onConsumeInitialReport?: () => void;
+  uiMode?: AppUiMode;
+  onChangeUiMode?: (mode: AppUiMode) => void;
 }
 
 
@@ -209,12 +211,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onRescanCoa,
   initialReport = null,
   onConsumeInitialReport,
+  uiMode = 'advanced',
+  onChangeUiMode,
 }) => {
+  const isPersonalMode = uiMode === 'personal';
+  const [showTrialBalanceInPersonal, setShowTrialBalanceInPersonal] = useState(false);
   type ReportId =
     | 'pivot-tree'
     | 'income-statement'
-    | 'category-tree'
-    | 'master-categories'
     | 'cashflow'
     | 'balance-sheet'
     | 'adjusting-entries'
@@ -244,15 +248,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     { id: 'monthly-closing', label: 'Tutup Buku & Audit Pack', icon: ClipboardCheck, category: 'audit' },
     { id: 'ai-reconciliation', label: 'Rekonsiliasi & AI COA', icon: FileCheck, category: 'audit' },
     { id: 'integrity-report', label: 'Integritas Dataset', icon: ShieldCheck, category: 'audit' },
-    // Analisis Visual (3)
+    // Analisis Visual (2)
     { id: 'advanced-analytics', label: 'Analisis, Tren & Distribusi', icon: TrendingUp, category: 'analytics' },
     { id: 'sankey-flow', label: 'Diagram Sankey', icon: GitCommit, category: 'analytics' },
-    { id: 'category-tree', label: 'Pohon Kategori', icon: GitFork, category: 'analytics' },
     // Rasio & Pajak (3)
     { id: 'financial-ratios', label: 'Rasio Kesehatan CFP', icon: Activity, category: 'planning' },
     { id: 'budget-realization', label: 'Budget vs Realisasi', icon: Sliders, category: 'planning' },
-    { id: 'tax-calculator', label: 'Estimasi Pajak Tahunan', icon: Calculator, category: 'planning' },
+    { id: 'tax-calculator', label: 'Estimasi Pajak & Zakat', icon: Calculator, category: 'planning' },
   ];
+
+  const visibleReportItems = useMemo(() => {
+    if (!isPersonalMode) return reportItems;
+    return reportItems
+      .filter((item) => item.id !== 'adjusting-entries' && item.id !== 'ai-reconciliation')
+      .map((item) => {
+        if (item.id === 'monthly-closing') return { ...item, label: 'Tutup Buku Pribadi' };
+        if (item.id === 'integrity-report') return { ...item, label: 'Cek Kesehatan Data' };
+        return item;
+      });
+  }, [isPersonalMode]);
 
   // Sub-tab selection with non-blocking React transition
   const [isReportPending, startReportTransition] = useTransition();
@@ -260,9 +274,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<ReportCategoryId>('statements');
 
   useEffect(() => {
+    if (isPersonalMode && (activeReport === 'adjusting-entries' || activeReport === 'ai-reconciliation')) {
+      setActiveReport('monthly-closing');
+    }
+  }, [isPersonalMode, activeReport]);
+
+  useEffect(() => {
     if (!initialReport) return;
     const matched = reportItems.find((item) => item.id === initialReport);
     if (matched) {
+      if (isPersonalMode && (matched.id === 'adjusting-entries' || matched.id === 'ai-reconciliation')) {
+        onChangeUiMode?.('advanced');
+      }
       setSelectedCategoryFilter(matched.category);
       setActiveReport(matched.id);
     }
@@ -687,41 +710,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   }, [budgetVsRealization]);
 
   // --- 4. ADVANCED ANALYTICS CALCULATIONS (O(1) Month Map Bucket Lookups) ---
-  // A. 3-Month Cash Balance Projection
-  const projectionData = useMemo(() => {
-    const now = new Date();
-    const last3Entries = lookupReportsPeriodEntries(sankeyPeriodIndex, 'last-3-months');
-    let totalIncome = 0;
-    let totalExpense = 0;
-    for (let i = 0; i < last3Entries.length; i += 1) {
-      const { tx, nature } = last3Entries[i];
-      if (nature === 'operating_income') totalIncome += tx.amount;
-      else if (nature === 'operating_expense') totalExpense += tx.amount;
-    }
-
-    const avgNetFlow = (totalIncome - totalExpense) / 3;
-    const liquidAssets = calculateTotalLiquidCash(accounts);
-
-    const data = [];
-    data.push({
-      month: now.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }),
-      Saldo: liquidAssets
-    });
-
-    let projectedBalance = liquidAssets;
-    for (let i = 1; i <= 3; i++) {
-      projectedBalance += avgNetFlow;
-      const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      data.push({
-        month: nextMonthDate.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }),
-        Saldo: Math.max(0, projectedBalance)
-      });
-    }
-
-    return data;
-  }, [sankeyPeriodIndex, accounts]);
-
-  // B. YoY Comparison (Current Month vs Same Month Last Year via Map O(1) lookup)
+  // A. YoY Comparison (Current Month vs Same Month Last Year via Map O(1) lookup)
   const yoyComparisonData = useMemo(() => {
     const now = new Date();
     const currentYM = sankeyPeriodIndex.currentLocalMonth;
@@ -795,63 +784,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
     return { data, maxExpense };
   }, [sankeyPeriodIndex]);
-
-  // --- 4. VISUALIZATION DATA FOR RECHARTS ---
-  // Monthly spending trend (last 6 months via Map O(1) lookup per month)
-  const monthlySpendingTrend = useMemo(() => {
-    const now = new Date();
-    const rows: Array<{ monthLabel: string; Pengeluaran: number; Pemasukan: number }> = [];
-
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const key = `${y}-${m}`;
-      const monthLabel = d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
-      let pengeluaran = 0;
-      let pemasukan = 0;
-
-      const bucket = sankeyPeriodIndex.byMonth.get(key);
-      if (bucket) {
-        for (let j = 0; j < bucket.length; j += 1) {
-          const { tx, nature } = bucket[j];
-          if (nature === 'operating_expense') pengeluaran += tx.amount;
-          else if (nature === 'operating_income') pemasukan += tx.amount;
-        }
-      }
-
-      rows.push({ monthLabel, Pengeluaran: pengeluaran, Pemasukan: pemasukan });
-    }
-
-    return rows;
-  }, [sankeyPeriodIndex]);
-
-  // Expense category composition for Pie Chart
-  const categoryColors = [
-    '#e11d48', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-    '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#64748b'
-  ];
-
-  const categoryCompositionData = useMemo(() => {
-    const map: Record<string, number> = {};
-    filteredTxs
-      .filter(isOperatingExpense)
-      .forEach((tx) => {
-        const cat = tx.category || 'Lainnya';
-        map[cat] = (map[cat] || 0) + tx.amount;
-      });
-
-    const total = Object.values(map).reduce((sum, val) => sum + val, 0);
-
-    return Object.entries(map)
-      .map(([name, value], index) => ({
-        name,
-        value,
-        percentage: total > 0 ? ((value / total) * 100).toFixed(1) : '0',
-        color: categoryColors[index % categoryColors.length],
-      }))
-      .sort((a, b) => b.value - a.value);
-  }, [filteredTxs]);
 
   return (
     <div className="space-y-6 animate-fadeIn pb-12" ref={reportRef}>
@@ -1148,7 +1080,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 onClick={() => {
                   startReportTransition(() => {
                     setSelectedCategoryFilter(cat.id);
-                    const matchingReports = reportItems.filter((item) => item.category === cat.id);
+                    const matchingReports = visibleReportItems.filter((item) => item.category === cat.id);
                     if (matchingReports.length > 0 && !matchingReports.some((item) => item.id === activeReport)) {
                       setActiveReport(matchingReports[0].id);
                       setSearchQuery('');
@@ -1167,9 +1099,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           </div>
         </div>
 
-        {/* Sub-Report Switcher Bar (hanya 3–4 laporan sesuai kategori terpilih) */}
+        {/* Sub-Report Switcher Bar (hanya 2–4 laporan sesuai kategori terpilih & UI Mode) */}
         <div className="flex flex-wrap items-center gap-2">
-          {reportItems
+          {visibleReportItems
             .filter((item) => item.category === selectedCategoryFilter)
             .map((item) => {
               const Icon = item.icon;
@@ -1195,6 +1127,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </button>
               );
             })}
+          {isPersonalMode && selectedCategoryFilter === 'audit' && onChangeUiMode && (
+            <button
+              type="button"
+              onClick={() => onChangeUiMode('advanced')}
+              className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Buka Adjusting Entries &amp; AI COA (Mode Usaha / Audit)</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1280,14 +1222,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           onUpdatePartyReconciliations={(next) => onUpdatePartyReconciliations?.(next)}
           onUpdatePettyCashEntries={(next) => onUpdatePettyCashEntries?.(next)}
           onPostAuditJournalTransaction={onPostAuditJournalTransaction}
-        />
-      )}
-
-      {/* VIEW 0B: POHON KATEGORI VISUAL (TREE DIAGRAM) */}
-      {activeReport === 'category-tree' && (
-        <CategoryTreeDiagram
-          categories={masterCategories}
-          transactions={transactions}
+          uiMode={uiMode}
+          onChangeUiMode={onChangeUiMode}
         />
       )}
 
@@ -1448,10 +1384,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         </div>
       )}
 
-      {/* VIEW 0C: KALKULATOR ESTIMASI PAJAK TAHUNAN */}
+      {/* VIEW 0C: KALKULATOR ESTIMASI PAJAK TAHUNAN & ZAKAT */}
       {activeReport === 'tax-calculator' && (
-        <div className="animate-fadeIn">
+        <div className="space-y-6 animate-fadeIn">
           <TaxCalculatorCard transactions={transactions} taxConfig={taxConfig} />
+          <ZakatCalculatorCard
+            accounts={accounts}
+            investments={investments}
+            emergencyTransactions={emergencyTransactions}
+            transactions={transactions}
+          />
         </div>
       )}
 
@@ -1529,132 +1471,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 {cashflowData.netCashChange >= 0 ? '+' : ''}{formatterIDR.format(cashflowData.netCashChange)}
               </p>
               <p className="text-[10px] text-blue-100">Surplus / Defisit Kas Periode Ini</p>
-            </div>
-          </div>
-
-          {/* VISUALIZATION SECTION: TREN PENGELUARAN (BAR CHART) & KOMPOSISI KATEGORI (PIE CHART) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* DIAGRAM BATANG: TREN PENGELUARAN BULANAN */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
-                    <BarChart3 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
-                      Tren Pengeluaran Bulanan (Diagram Batang)
-                    </h3>
-                    <p className="text-[11px] text-slate-400 font-medium">
-                      Perbandingan pengeluaran & pemasukan 6 bulan terakhir
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full font-extrabold uppercase">
-                  Recharts Bar
-                </span>
-              </div>
-
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlySpendingTrend} margin={{ top: 15, right: 15, left: -10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis 
-                      dataKey="monthLabel" 
-                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 'bold' }} 
-                      axisLine={{ stroke: '#e2e8f0' }}
-                      tickLine={false}
-                    />
-                    <YAxis 
-                      tickFormatter={(val) => val >= 1000000 ? `${(val / 1000000).toFixed(1)}M` : `${(val / 1000).toFixed(0)}K`}
-                      tick={{ fill: '#64748b', fontSize: 10 }}
-                      axisLine={{ stroke: '#e2e8f0' }}
-                      tickLine={false}
-                    />
-                    <Tooltip 
-                      formatter={(val: number, name: string) => [formatterIDR.format(Number(val)), name]}
-                      contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', color: '#1e293b', fontSize: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', fontWeight: 'bold' }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', paddingTop: '8px' }} />
-                    <Bar dataKey="Pengeluaran" name="Total Pengeluaran" fill="#e11d48" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="Pemasukan" name="Total Pemasukan" fill="#10b981" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* DIAGRAM LINGKARAN: KOMPOSISI KATEGORI PENGELUARAN */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-purple-50 text-purple-600 rounded-xl">
-                    <PieChartIcon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
-                      Komposisi Kategori Pengeluaran (Diagram Lingkaran)
-                    </h3>
-                    <p className="text-[11px] text-slate-400 font-medium">
-                      Proporsi pengeluaran berdasarkan kategori (Periode Dipilih)
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] bg-purple-50 text-purple-600 px-2.5 py-1 rounded-full font-extrabold uppercase">
-                  Recharts Pie
-                </span>
-              </div>
-
-              {categoryCompositionData.length === 0 ? (
-                <div className="h-72 flex flex-col items-center justify-center text-center p-6 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-                  <PieChartIcon className="h-10 w-10 text-slate-300 mb-2" />
-                  <p className="text-xs font-bold text-slate-500">Belum Ada Data Pengeluaran</p>
-                  <p className="text-[11px] text-slate-400 max-w-xs mt-1">
-                    Tidak ditemukan transaksi pengeluaran pada periode yang Anda pilih saat ini.
-                  </p>
-                </div>
-              ) : (
-                <div className="h-72 w-full flex flex-col sm:flex-row items-center justify-center gap-2">
-                  <div className="h-full w-full sm:w-3/5">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={categoryCompositionData}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={45}
-                          outerRadius={75}
-                          paddingAngle={3}
-                        >
-                          {categoryCompositionData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          formatter={(val: number) => [formatterIDR.format(Number(val)), 'Total']}
-                          contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', color: '#1e293b', fontSize: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', fontWeight: 'bold' }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {/* Legend list on the side for clean readability */}
-                  <div className="w-full sm:w-2/5 max-h-64 overflow-y-auto space-y-1.5 pr-1 text-xs">
-                    {categoryCompositionData.map((item, idx) => (
-                      <div key={`pie-leg-${idx}`} className="flex items-center justify-between text-[11px] p-1.5 rounded-lg hover:bg-slate-50 transition">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                          <span className="font-bold text-slate-700 truncate">{item.name}</span>
-                        </div>
-                        <span className="font-mono font-black text-slate-800 shrink-0 ml-1">
-                          {item.percentage}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1884,8 +1700,24 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         <span className="font-mono font-semibold">{formatterIDR.format(inv.balance)}</span>
                       </div>
                     ))}
+                    {balanceSheetData.investmentFairValueAdjustment !== undefined &&
+                      Math.abs(balanceSheetData.investmentFairValueAdjustment) >= 1 && (
+                        <div className="pt-1.5 mt-1 border-t border-dashed border-slate-200 space-y-1 text-[11px] text-slate-500">
+                          <div className="flex justify-between">
+                            <span>Harga Perolehan / Cost Basis (COA 1500)</span>
+                            <span className="font-mono">{formatterIDR.format(balanceSheetData.investmentHistoricalCost || 0)}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Penyesuaian Nilai Pasar / MTM (COA 1580)</span>
+                            <span className={`font-mono font-semibold ${balanceSheetData.investmentFairValueAdjustment >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                              {balanceSheetData.investmentFairValueAdjustment >= 0 ? '+' : ''}
+                              {formatterIDR.format(balanceSheetData.investmentFairValueAdjustment)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     <div className="flex justify-between font-bold text-slate-800 border-t pt-1 mt-1">
-                      <span>Total Aset Investasi</span>
+                      <span>Total Aset Investasi (Nilai Pasar)</span>
                       <span className="font-mono text-blue-600">{formatterIDR.format(balanceSheetData.investmentAssets)}</span>
                     </div>
                   </div>
@@ -1978,6 +1810,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <div className="p-4 space-y-3 text-xs">
                   <div className="space-y-1.5 text-slate-600">
                     <div className="flex justify-between">
+                      <span>Modal &amp; Akumulasi Surplus Terealisasi</span>
+                      <span className="font-mono font-semibold text-slate-700">
+                        {formatterIDR.format(balanceSheetData.equity - (balanceSheetData.investmentUnrealizedOci || 0))}
+                      </span>
+                    </div>
+                    {balanceSheetData.investmentUnrealizedOci !== undefined &&
+                      Math.abs(balanceSheetData.investmentUnrealizedOci) >= 1 && (
+                        <div className="flex justify-between">
+                          <span>Laba/Rugi Belum Terealisasi Investasi (COA 3300 OCI)</span>
+                          <span className={`font-mono font-semibold ${balanceSheetData.investmentUnrealizedOci >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            {balanceSheetData.investmentUnrealizedOci >= 0 ? '+' : ''}
+                            {formatterIDR.format(balanceSheetData.investmentUnrealizedOci)}
+                          </span>
+                        </div>
+                      )}
+                    <div className="flex justify-between border-t border-slate-100 pt-1.5">
                       <span>Kekayaan Bersih Terakumulasi (Net Worth)</span>
                       <span className="font-mono font-bold text-blue-600">
                         {formatterIDR.format(balanceSheetData.equity)}
@@ -2004,8 +1852,27 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* COA TRIAL BALANCE — Neraca Saldo Buku Besar per Akun COA */}
           {journalLines.length > 0 && (
+            isPersonalMode && !showTrialBalanceInPersonal ? (
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className={`px-2 py-0.5 text-[10px] font-black rounded-lg uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                    {balanceSheetData.isBalanced ? 'Trial Balance Seimbang ✓' : 'Trial Balance Perlu Cek'}
+                  </span>
+                  <span className="text-xs text-slate-600 font-medium">
+                    Tabel Debit/Kredit Buku Besar COA diringkas pada Mode Personal.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTrialBalanceInPersonal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  <span>Lihat Neraca Saldo COA (Buku Besar)</span>
+                </button>
+              </div>
+            ) : (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-extrabold text-xs uppercase tracking-wider text-amber-300">
                     Neraca Saldo COA — Buku Besar per Akun (Trial Balance)
@@ -2014,7 +1881,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     Total Debit harus sama dengan Total Kredit sesuai prinsip double-entry.
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="flex items-center gap-2 text-right">
+                  {isPersonalMode && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTrialBalanceInPersonal(false)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold transition cursor-pointer"
+                    >
+                      Sembunyikan
+                    </button>
+                  )}
                   <span className={`px-2 py-0.5 text-[10px] font-black rounded-lg uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>
                     {balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
                   </span>
@@ -2107,6 +1983,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </table>
               </div>
             </div>
+            )
           )}
         </div>
       )}
@@ -2164,10 +2041,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
 
-          {/* RECHARTS VISUALIZATION CHARTS */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* CHART 1: PERBANDINGAN KATEGORI ANGGARAN (TARGET VS REALISASI) */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          {/* RECHARTS VISUALIZATION CHART (FULL WIDTH — TANPA DUPLIKASI TREN 6 BULAN) */}
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
@@ -2231,80 +2106,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </ResponsiveContainer>
                 </div>
               )}
-            </div>
-
-            {/* CHART 2: TREN PENGELUARAN BULANAN (6 BULAN TERAKHIR) */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
-                    <TrendingUp className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
-                      Grafik Tren Pengeluaran Bulanan (6 Bulan)
-                    </h3>
-                    <p className="text-[11px] text-slate-400 font-medium">
-                      Tren historis pengeluaran dan pemasukan dari waktu ke waktu
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full font-extrabold uppercase">
-                  Recharts Line
-                </span>
-              </div>
-
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={monthlySpendingTrend} margin={{ top: 15, right: 15, left: -10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis
-                      dataKey="monthLabel"
-                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 'bold' }}
-                      axisLine={{ stroke: '#e2e8f0' }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tickFormatter={(val) => (val >= 1000000 ? `${(val / 1000000).toFixed(1)}M` : `${(val / 1000).toFixed(0)}K`)}
-                      tick={{ fill: '#64748b', fontSize: 10 }}
-                      axisLine={{ stroke: '#e2e8f0' }}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      formatter={(val: number, name: string) => [formatterIDR.format(Number(val)), name]}
-                      contentStyle={{
-                        backgroundColor: '#ffffff',
-                        borderRadius: '12px',
-                        border: '1px solid #e2e8f0',
-                        color: '#1e293b',
-                        fontSize: '12px',
-                        boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                        fontWeight: 'bold',
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', paddingTop: '8px' }} />
-                    <Line
-                      type="monotone"
-                      dataKey="Pengeluaran"
-                      name="Pengeluaran"
-                      stroke="#e11d48"
-                      strokeWidth={3}
-                      dot={{ r: 4, fill: '#e11d48' }}
-                      activeDot={{ r: 6 }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="Pemasukan"
-                      name="Pemasukan"
-                      stroke="#10b981"
-                      strokeWidth={3}
-                      dot={{ r: 4, fill: '#10b981' }}
-                      activeDot={{ r: 6 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
           </div>
 
           {/* Search bar */}
@@ -2408,31 +2209,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <MonthlyExpenseD3TrendChart transactions={transactions} />
 
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-            <h3 className="font-black text-slate-800 text-lg mb-1">Analisis & Prediksi Lanjutan</h3>
-            <p className="text-xs font-medium text-slate-500 mb-6">Wawasan berbasis data historis untuk proyeksi kas, tren, dan intensitas pengeluaran harian.</p>
+            <h3 className="font-black text-slate-800 text-lg mb-1">Analisis Perbandingan &amp; Intensitas Harian</h3>
+            <p className="text-xs font-medium text-slate-500 mb-6">
+              Perbandingan pengeluaran Tahun-ke-Tahun (YoY) dan peta intensitas belanja 30 hari terakhir. Proyeksi kas terpadu dapat dipantau di <strong>Dashboard → Tren &amp; Arus Kas</strong> serta <strong>Rasio Kesehatan CFP</strong>.
+            </p>
             
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              
-              {/* Proyeksi Saldo 3 Bulan */}
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner">
-                <div className="flex items-center gap-2 mb-4">
-                  <TrendingUp className="h-5 w-5 text-blue-600" />
-                  <h4 className="font-bold text-slate-700 text-sm">Proyeksi Saldo Kas Likuid (3 Bulan)</h4>
-                </div>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={projectionData} margin={{ top: 10, right: 10, left: 20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                      <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#64748b', fontWeight: 'bold' }} axisLine={false} tickLine={false} />
-                      <YAxis tickFormatter={(val) => `Rp${(val / 1000000).toFixed(1)}Jt`} tick={{ fontSize: 10, fill: '#64748b', fontWeight: 'bold' }} axisLine={false} tickLine={false} width={70} />
-                      <Tooltip formatter={(val: number) => formatterIDR.format(val)} cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
-                      <Line type="monotone" dataKey="Saldo" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, fill: '#2563eb' }} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-                <p className="text-[10px] text-slate-500 mt-3 text-center">Berdasarkan rata-rata Arus Kas Bersih 3 bulan terakhir.</p>
-              </div>
-
               {/* YoY Comparison */}
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner">
                 <div className="flex items-center gap-2 mb-4">
@@ -2454,50 +2236,52 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </div>
                 <p className="text-[10px] text-slate-500 mt-3 text-center">Top 5 kategori pengeluaran bulan ini vs bulan yang sama tahun lalu.</p>
               </div>
-            </div>
 
-            {/* Heatmap Calendar */}
-            <div className="mt-6 bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner">
-              <div className="flex items-center gap-2 mb-4">
-                <Calendar className="h-5 w-5 text-rose-500" />
-                <h4 className="font-bold text-slate-700 text-sm">Intensitas Pengeluaran Harian (30 Hari Terakhir)</h4>
-              </div>
-              
-              <div className="bg-white p-4 rounded-xl border border-slate-200">
-                <div className="flex flex-wrap gap-1.5 justify-center md:justify-start">
-                  {heatmapData.data.map((day, i) => {
-                    let bgClass = "bg-slate-100"; // default empty
-                    if (day.amount > 0) {
-                      const ratio = day.amount / (heatmapData.maxExpense || 1);
-                      if (ratio > 0.75) bgClass = "bg-rose-600";
-                      else if (ratio > 0.5) bgClass = "bg-rose-500";
-                      else if (ratio > 0.25) bgClass = "bg-rose-400";
-                      else bgClass = "bg-rose-300";
-                    }
-                    return (
-                      <div 
-                        key={i} 
-                        className={`w-6 h-6 md:w-8 md:h-8 rounded-sm ${bgClass} cursor-help transition-all hover:ring-2 ring-slate-400 ring-offset-2`}
-                        title={`${day.label}: ${formatterIDR.format(day.amount)}`}
-                      ></div>
-                    );
-                  })}
-                </div>
-                
-                <div className="mt-6 flex items-center justify-end gap-2 text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                  <span>Tidak Ada / Sedikit</span>
-                  <div className="flex gap-1 mx-2">
-                    <div className="w-4 h-4 rounded-sm bg-slate-100"></div>
-                    <div className="w-4 h-4 rounded-sm bg-rose-300"></div>
-                    <div className="w-4 h-4 rounded-sm bg-rose-400"></div>
-                    <div className="w-4 h-4 rounded-sm bg-rose-500"></div>
-                    <div className="w-4 h-4 rounded-sm bg-rose-600"></div>
+              {/* Heatmap Calendar */}
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-2 mb-4">
+                    <Calendar className="h-5 w-5 text-rose-500" />
+                    <h4 className="font-bold text-slate-700 text-sm">Intensitas Pengeluaran Harian (30 Hari Terakhir)</h4>
                   </div>
-                  <span>Banyak</span>
+                  
+                  <div className="bg-white p-4 rounded-xl border border-slate-200">
+                    <div className="flex flex-wrap gap-1.5 justify-center md:justify-start">
+                      {heatmapData.data.map((day, i) => {
+                        let bgClass = "bg-slate-100"; // default empty
+                        if (day.amount > 0) {
+                          const ratio = day.amount / (heatmapData.maxExpense || 1);
+                          if (ratio > 0.75) bgClass = "bg-rose-600";
+                          else if (ratio > 0.5) bgClass = "bg-rose-500";
+                          else if (ratio > 0.25) bgClass = "bg-rose-400";
+                          else bgClass = "bg-rose-300";
+                        }
+                        return (
+                          <div 
+                            key={i} 
+                            className={`w-6 h-6 md:w-8 md:h-8 rounded-sm ${bgClass} cursor-help transition-all hover:ring-2 ring-slate-400 ring-offset-2`}
+                            title={`${day.label}: ${formatterIDR.format(day.amount)}`}
+                          ></div>
+                        );
+                      })}
+                    </div>
+                    
+                    <div className="mt-6 flex items-center justify-end gap-2 text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                      <span>Tidak Ada / Sedikit</span>
+                      <div className="flex gap-1 mx-2">
+                        <div className="w-4 h-4 rounded-sm bg-slate-100"></div>
+                        <div className="w-4 h-4 rounded-sm bg-rose-300"></div>
+                        <div className="w-4 h-4 rounded-sm bg-rose-400"></div>
+                        <div className="w-4 h-4 rounded-sm bg-rose-500"></div>
+                        <div className="w-4 h-4 rounded-sm bg-rose-600"></div>
+                      </div>
+                      <span>Banyak</span>
+                    </div>
+                  </div>
                 </div>
+                <p className="text-[10px] text-slate-500 mt-3 text-center">Arahkan kursor pada kotak tanggal untuk melihat nominal pengeluaran harian.</p>
               </div>
             </div>
-            
           </div>
         </div>
       )}

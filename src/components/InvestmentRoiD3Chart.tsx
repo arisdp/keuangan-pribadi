@@ -24,6 +24,10 @@ interface AssetSeries {
   points: MonthlyAssetPoint[];
   currentRoi: number;
   bestMonthRoi: number;
+  initialCapital: number;
+  currentValue: number;
+  dividends: number;
+  hasRealPriceHistory: boolean;
 }
 
 const COLOR_PALETTE = [
@@ -76,49 +80,90 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
       monthLabels.push({ key, label, dateObj: d });
     }
 
-    return investments.map((asset, index) => {
+    return investments
+      .filter((asset) => (asset.balance || 0) > 0 || (asset.quantity ?? asset.units ?? 0) > 0)
+      .map((asset, index) => {
       const initial = asset.initialCapital && asset.initialCapital > 0 ? asset.initialCapital : asset.balance;
       const currentVal = asset.balance;
+      const qty = asset.quantity ?? asset.units ?? 1;
       const dividends = asset.dividendsOrInterest || 0;
       const totalCurrentReturn = currentVal + dividends - initial;
       const currentRoi = initial > 0 ? (totalCurrentReturn / initial) * 100 : 0;
 
-      // Extract price history if available
-      const historyMap = new Map<string, number>();
-      if (asset.priceHistory && asset.priceHistory.length > 0) {
-        asset.priceHistory.forEach((ph) => {
-          if (ph.date) {
-            const ym = ph.date.substring(0, 7);
-            historyMap.set(ym, ph.unitPrice);
-          }
-        });
-      }
+      const addedMonthKey =
+        asset.dateAdded && asset.dateAdded.length >= 7 ? asset.dateAdded.substring(0, 7) : monthLabels[0].key;
 
-      // Compute monthly progression points
+      // Extract actual recorded price history sorted chronologically
+      const sortedPriceHistory = (asset.priceHistory || [])
+        .filter((ph) => Boolean(ph.date) && ph.unitPrice > 0)
+        .slice()
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const hasRealPriceHistory = sortedPriceHistory.length >= 2;
+
+      // Build actual monthly dividend cumulative map from ledger transactions if linked
+      const txDividendsByMonth = new Map<string, number>();
+      let matchedTxDividendsTotal = 0;
+      (transactions || []).forEach((tx) => {
+        if (tx.type !== 'income' || !tx.date) return;
+        const isLinked = tx.linkedInvestmentId === asset.id;
+        if (!isLinked) return;
+        const ym = tx.date.substring(0, 7);
+        const amt = Math.abs(Number(tx.amount) || 0);
+        txDividendsByMonth.set(ym, (txDividendsByMonth.get(ym) || 0) + amt);
+        matchedTxDividendsTotal += amt;
+      });
+
+      const activeMonthIndices = monthLabels
+        .map((m, idx) => (m.key >= addedMonthKey ? idx : -1))
+        .filter((idx) => idx >= 0);
+      const firstActiveIdx = activeMonthIndices.length > 0 ? activeMonthIndices[0] : monthLabels.length - 1;
+      const activeSpan = Math.max(1, monthLabels.length - 1 - firstActiveIdx);
+
+      // Compute monthly progression strictly from actual recorded prices (NO fabricated Math.sin curves)
+      let runningLoggedDivs = 0;
       const points: MonthlyAssetPoint[] = monthLabels.map(({ key, label }, idx) => {
-        const progressRatio = (idx + 1) / monthCount;
-
-        let estimatedVal = currentVal;
-        if (historyMap.has(key) && asset.units && asset.units > 0) {
-          const unitP = historyMap.get(key)!;
-          estimatedVal = unitP * asset.units;
-        } else {
-          // Smooth curve progression from initial capital to current value
-          // Plus slight market variance for realistic ROI fluctuation
-          const varianceMultiplier = 1 + Math.sin(idx * 1.2 + index) * 0.02;
-          const interpolatedValue = initial + (currentVal - initial) * Math.pow(progressRatio, 1.1);
-          estimatedVal = Math.max(0, interpolatedValue * varianceMultiplier);
+        if (key < addedMonthKey) {
+          return {
+            monthKey: key,
+            label,
+            roi: 0,
+            balance: 0,
+            capital: 0,
+          };
         }
 
-        const monthlyDividends = (dividends * progressRatio);
-        const netReturn = estimatedVal + monthlyDividends - initial;
+        // Find latest recorded price on or before this month
+        const knownPriceLogs = sortedPriceHistory.filter((ph) => ph.date.substring(0, 7) <= key);
+        let estimatedVal: number;
+        if (idx === monthLabels.length - 1) {
+          estimatedVal = currentVal;
+        } else if (knownPriceLogs.length > 0 && qty > 0) {
+          const latestKnown = knownPriceLogs[knownPriceLogs.length - 1];
+          estimatedVal = latestKnown.unitPrice * qty;
+        } else {
+          // Deterministic straight-line reference bridge between initial cost & current value (zero random/sinusoidal noise)
+          const stepRatio = (idx - firstActiveIdx) / activeSpan;
+          estimatedVal = initial + (currentVal - initial) * Math.max(0, Math.min(1, stepRatio));
+        }
+
+        if (matchedTxDividendsTotal > 0) {
+          runningLoggedDivs += txDividendsByMonth.get(key) || 0;
+        }
+        const cumDividends =
+          matchedTxDividendsTotal > 0
+            ? runningLoggedDivs
+            : idx === monthLabels.length - 1
+            ? dividends
+            : 0;
+
+        const netReturn = estimatedVal + cumDividends - initial;
         const roi = initial > 0 ? (netReturn / initial) * 100 : 0;
 
         return {
           monthKey: key,
           label,
           roi: Number(roi.toFixed(2)),
-          balance: Math.round(estimatedVal + monthlyDividends),
+          balance: Math.round(estimatedVal), // Pure asset market value (cash dividends remain in bank accounts)
           capital: initial,
         };
       });
@@ -133,9 +178,13 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
         points,
         currentRoi: Number(currentRoi.toFixed(2)),
         bestMonthRoi: Number(maxRoi.toFixed(2)),
+        initialCapital: initial,
+        currentValue: currentVal,
+        dividends,
+        hasRealPriceHistory,
       };
     });
-  }, [investments, timeframe]);
+  }, [investments, transactions, timeframe]);
 
   // Sync active asset IDs on load or category filter change
   useEffect(() => {
@@ -385,10 +434,16 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
     return [...assetSeriesList].sort((a, b) => b.currentRoi - a.currentRoi)[0];
   }, [assetSeriesList]);
 
+  // Capital-weighted portfolio ROI (matches InvestmentTab True Yield — never unweighted arithmetic mean)
   const avgPortfolioRoi = useMemo(() => {
     if (assetSeriesList.length === 0) return 0;
-    const totalRoi = assetSeriesList.reduce((sum, a) => sum + a.currentRoi, 0);
-    return Number((totalRoi / assetSeriesList.length).toFixed(2));
+    const totalCapital = assetSeriesList.reduce((sum, a) => sum + a.initialCapital, 0);
+    if (totalCapital <= 0) return 0;
+    const totalNetReturn = assetSeriesList.reduce(
+      (sum, a) => sum + (a.currentValue + a.dividends - a.initialCapital),
+      0
+    );
+    return Number(((totalNetReturn / totalCapital) * 100).toFixed(2));
   }, [assetSeriesList]);
 
   const toggleAsset = (id: string) => {
@@ -421,7 +476,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
             </h3>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Bandingkan tingkat imbal hasil (Return on Investment %) antar aset portofolio Anda secara presisi berbasis timeline bulanan.
+            Perbandingan imbal hasil (ROI %) antar aset aktif berbasis riwayat harga tercatat &amp; pembobotan modal (tanpa fluktuasi sintetis).
           </p>
         </div>
 
@@ -495,14 +550,14 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
         <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200/80 dark:border-blue-800/40">
           <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 text-xs font-semibold">
             <Activity className="w-4 h-4 text-blue-600" />
-            <span>Rata-Rata ROI Portofolio</span>
+            <span>ROI Portofolio (Berbobot Modal)</span>
           </div>
           <div className="mt-1.5">
             <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
               {avgPortfolioRoi >= 0 ? `+${avgPortfolioRoi}%` : `${avgPortfolioRoi}%`}
             </p>
             <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-0.5">
-              Rata-rata pertumbuhan antar aset
+              Total Gain + Dividen ÷ Total Modal Aktif
             </p>
           </div>
         </div>

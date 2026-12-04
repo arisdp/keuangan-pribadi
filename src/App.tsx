@@ -37,6 +37,7 @@ import {
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { 
+  AppUiMode,
   Transaction, 
   Account, 
   AccountType,
@@ -217,8 +218,8 @@ export default function App() {
   const [partyReconciliations, setPartyReconciliations] = useState<PartyLedgerReconciliationRecord[]>([]);
   const [pettyCashEntries, setPettyCashEntries] = useState<PettyCashEntryRecord[]>([]);
   const journalLedger = useMemo(
-    () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories),
-    [transactions, accounts, coaList, debts, masterCategories]
+    () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments),
+    [transactions, accounts, coaList, debts, masterCategories, investments]
   );
 
   useEffect(() => {
@@ -430,6 +431,18 @@ export default function App() {
   };
 
   // Modals for Logout, Reset Data, and Encrypted Backup
+  const [appUiMode, setAppUiMode] = useState<AppUiMode>(() => {
+    if (typeof window === 'undefined') return 'personal';
+    const saved = window.localStorage.getItem('fin_ui_mode');
+    return saved === 'advanced' ? 'advanced' : 'personal';
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('fin_ui_mode', appUiMode);
+    }
+  }, [appUiMode]);
+
   const [showLogoutModal, setShowLogoutModal] = useState<boolean>(false);
   const [showResetDataModal, setShowResetDataModal] = useState<boolean>(false);
   const [resetConfirmText, setResetConfirmText] = useState<string>('');
@@ -490,11 +503,12 @@ export default function App() {
 
     const result = validateMasterIntegrityOnLoad(accounts, coaList, transactions);
 
-    // If orphaned accounts, unlinked COAs, orphaned transactions, or duplicate ledger entries exist, prompt user
-    if (!result.isValid || result.totalIssuesCount > 0) {
+    // Only auto-open the heavy accounting integrity modal on login in Advanced / Audit mode;
+    // in Personal mode it remains quietly accessible via the sidebar Integrity badge.
+    if (appUiMode === 'advanced' && (!result.isValid || result.totalIssuesCount > 0)) {
       setShowIntegrityModal(true);
     }
-  }, [currentUser, isPgHydrated, accounts, transactions, coaList]);
+  }, [currentUser, isPgHydrated, accounts, transactions, coaList, appUiMode]);
 
   const handleRestoreData = (restoredData: any) => {
     if (!currentUser) return;
@@ -683,7 +697,8 @@ export default function App() {
       nextAccounts,
       nextCoaList,
       nextDebts,
-      nextMasterCategories
+      nextMasterCategories,
+      nextInvestments
     );
     const nextChangeLogs = Array.isArray(pkg.masterChangeLogs) ? pkg.masterChangeLogs : [];
     const nextInvestmentGoals = Array.isArray(pkg.investmentGoals) ? pkg.investmentGoals : [];
@@ -1356,6 +1371,8 @@ export default function App() {
       ? investments.find((investment) => investment.id === resolvedInvestmentId)
       : undefined;
     const soldInvestmentQuantity = soldInvestment?.quantity ?? soldInvestment?.units ?? 0;
+    const sellFeeOrTax =
+      newTx.linkedInvestmentAction === 'sell' ? normalizeAbsAmount(newTx.investmentFeeOrTax) : 0;
     const soldInvestmentPrice =
       txUnitPrice ||
       soldInvestment?.unitPrice ||
@@ -1364,15 +1381,18 @@ export default function App() {
     const soldQuantity = txUnits && txUnits > 0
       ? txUnits
       : soldInvestmentPrice > 0
-      ? normalizedAmount / soldInvestmentPrice
+      ? (normalizedAmount + sellFeeOrTax) / soldInvestmentPrice
       : 0;
+    const avgCostPerUnit =
+      soldInvestment && soldInvestment.purchaseUnitPrice !== undefined && soldInvestment.purchaseUnitPrice > 0
+        ? normalizeAbsAmount(soldInvestment.purchaseUnitPrice)
+        : soldInvestment && soldInvestmentQuantity > 0
+        ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance) / soldInvestmentQuantity
+        : 0;
     const investmentCostBasis = soldInvestment && soldQuantity > 0
       ? Math.min(
           normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
-          soldQuantity * normalizeAbsAmount(
-            soldInvestment.purchaseUnitPrice ??
-            ((soldInvestment.initialCapital ?? soldInvestment.balance) / Math.max(soldInvestmentQuantity, 1))
-          )
+          soldQuantity * avgCostPerUnit
         )
       : undefined;
 
@@ -1399,6 +1419,8 @@ export default function App() {
       unitPrice: txUnitPrice,
       units: txUnits,
       unitName: txUnitName,
+      ...(sellFeeOrTax > 0 ? { investmentFeeOrTax: sellFeeOrTax } : {}),
+      ...(newTx.investmentTaxTreatment ? { investmentTaxTreatment: newTx.investmentTaxTreatment } : {}),
       ...(investmentCostBasis !== undefined ? { investmentCostBasis } : {}),
     };
 
@@ -1524,6 +1546,22 @@ export default function App() {
               const effectivePricePerUnit =
                 buyUnitPrice || inv.unitPrice || inv.currentUnitPrice || oldAvgBuy;
               const newBalance = newQty * effectivePricePerUnit;
+              const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? oldAvgBuy;
+              const changePct = prevPrice > 0 ? ((effectivePricePerUnit - prevPrice) / prevPrice) * 100 : 0;
+              const existingHist = inv.priceHistory || [];
+              const nextHist = [
+                ...existingHist.filter((ph) => ph.date !== tx.date),
+                {
+                  id: `ph-buy-${tx.id}`,
+                  assetId: inv.id,
+                  assetName: inv.name,
+                  date: tx.date,
+                  unitPrice: effectivePricePerUnit,
+                  previousUnitPrice: prevPrice,
+                  changePercentage: Number(changePct.toFixed(2)),
+                  note: `Top Up DCA (+${addedQty} ${txUnitName || inv.unitName || 'Unit'})`,
+                },
+              ].sort((a, b) => a.date.localeCompare(b.date));
 
               return {
                 ...inv,
@@ -1535,13 +1573,15 @@ export default function App() {
                 currentUnitPrice: effectivePricePerUnit,
                 balance: newBalance,
                 unitName: txUnitName || inv.unitName || 'Unit',
+                priceHistory: nextHist,
               };
             }
             return inv;
           });
         } else {
+          const newInvId = resolvedInvestmentId || `inv-${Date.now()}`;
           const invAsset: InvestmentAsset = {
-            id: resolvedInvestmentId || `inv-${Date.now()}`,
+            id: newInvId,
             name: newTx.newInvestmentDetails!.name,
             category: newTx.newInvestmentDetails!.category,
             balance: tx.amount,
@@ -1553,6 +1593,16 @@ export default function App() {
             currentUnitPrice: buyUnitPrice,
             purchaseUnitPrice: buyUnitPrice,
             unitName: txUnitName || 'Unit',
+            priceHistory: [
+              {
+                id: `ph-init-${tx.id}`,
+                assetId: newInvId,
+                assetName: newTx.newInvestmentDetails!.name,
+                date: tx.date,
+                unitPrice: buyUnitPrice,
+                note: 'Pembelian Awal',
+              },
+            ],
           };
           return [...prevInv, invAsset];
         }
@@ -1562,25 +1612,55 @@ export default function App() {
         prevInv.map((inv) => {
           if (inv.id === newTx.linkedInvestmentId) {
             const currentCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-            const currentQty = inv.quantity ?? inv.units ?? 1;
+            const currentQty = inv.quantity ?? inv.units ?? 0;
             const effectivePrice =
-              txUnitPrice || inv.unitPrice || inv.currentUnitPrice || inv.balance / currentQty;
-            const avgBuy = inv.purchaseUnitPrice ?? currentCap / currentQty;
+              txUnitPrice || inv.unitPrice || inv.currentUnitPrice || (currentQty > 0 ? inv.balance / currentQty : 0);
+            const avgBuy =
+              inv.purchaseUnitPrice && inv.purchaseUnitPrice > 0
+                ? inv.purchaseUnitPrice
+                : currentQty > 0
+                ? currentCap / currentQty
+                : 0;
 
             const soldQty =
-              txUnits && txUnits > 0 ? txUnits : effectivePrice > 0 ? tx.amount / effectivePrice : 0;
+              txUnits && txUnits > 0
+                ? txUnits
+                : effectivePrice > 0
+                ? (tx.amount + sellFeeOrTax) / effectivePrice
+                : 0;
             const newQty = Math.max(0, currentQty - soldQty);
-            const newCap = Math.max(0, currentCap - soldQty * avgBuy);
-            const newBalance = Math.max(0, newQty * effectivePrice);
+            const removedCap = investmentCostBasis !== undefined ? investmentCostBasis : soldQty * avgBuy;
+            const newCap = newQty <= 0.000001 ? 0 : Math.max(0, currentCap - removedCap);
+            const newBalance = newQty <= 0.000001 ? 0 : Math.max(0, newQty * effectivePrice);
+            const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? effectivePrice;
+            const changePct = prevPrice > 0 ? ((effectivePrice - prevPrice) / prevPrice) * 100 : 0;
+            const existingHist = inv.priceHistory || [];
+            const nextHist =
+              effectivePrice > 0
+                ? [
+                    ...existingHist.filter((ph) => ph.date !== tx.date),
+                    {
+                      id: `ph-sell-${tx.id}`,
+                      assetId: inv.id,
+                      assetName: inv.name,
+                      date: tx.date,
+                      unitPrice: effectivePrice,
+                      previousUnitPrice: prevPrice,
+                      changePercentage: Number(changePct.toFixed(2)),
+                      note: `Penjualan (-${Number(soldQty.toFixed(4))} ${inv.unitName || 'Unit'})`,
+                    },
+                  ].sort((a, b) => a.date.localeCompare(b.date))
+                : existingHist;
 
             return {
               ...inv,
-              quantity: newQty,
-              units: newQty,
+              quantity: newQty <= 0.000001 ? 0 : newQty,
+              units: newQty <= 0.000001 ? 0 : newQty,
               initialCapital: newCap,
               balance: newBalance,
               currentUnitPrice: effectivePrice,
               unitPrice: effectivePrice,
+              priceHistory: nextHist,
             };
           }
           return inv;
@@ -1843,14 +1923,22 @@ export default function App() {
               targetTx.units && targetTx.units > 0
                 ? targetTx.units
                 : unitPx > 0
-                ? targetTx.amount / unitPx
+                ? (targetTx.amount + normalizeAbsAmount(targetTx.investmentFeeOrTax)) / unitPx
                 : inv.balance > 0 && currentQty > 0
                 ? (currentQty * targetTx.amount) / inv.balance
                 : 0;
             const avgBuy =
-              inv.purchaseUnitPrice ?? (currentQty > 0 ? currentCap / currentQty : unitPx);
+              inv.purchaseUnitPrice && inv.purchaseUnitPrice > 0
+                ? inv.purchaseUnitPrice
+                : currentQty > 0
+                ? currentCap / currentQty
+                : unitPx;
             const capToRestore =
-              qtyToRestore > 0 && avgBuy > 0 ? qtyToRestore * avgBuy : targetTx.amount;
+              targetTx.investmentCostBasis !== undefined
+                ? normalizeAbsAmount(targetTx.investmentCostBasis)
+                : qtyToRestore > 0 && avgBuy > 0
+                ? qtyToRestore * avgBuy
+                : targetTx.amount;
             const restoredQty = currentQty + qtyToRestore;
             const effectiveCurrentPrice =
               inv.currentUnitPrice ||
@@ -1860,13 +1948,15 @@ export default function App() {
               restoredQty > 0 && effectiveCurrentPrice > 0
                 ? restoredQty * effectiveCurrentPrice
                 : inv.balance + targetTx.amount;
+            const restoredCap = currentCap + capToRestore;
 
             return {
               ...inv,
               quantity: restoredQty,
               units: restoredQty,
               balance: restoredBal,
-              initialCapital: currentCap + capToRestore,
+              initialCapital: restoredCap,
+              ...(restoredQty > 0 ? { purchaseUnitPrice: restoredCap / restoredQty } : {}),
             };
           }
           return inv;
@@ -2276,11 +2366,13 @@ export default function App() {
     });
   };
 
-  // Investment handlers
+  // Investment handlers (auto-appends priceHistory when market unit price changes)
   const handleUpdateInvestment = (id: string, updatedFields: Partial<InvestmentAsset>) => {
+    const today = toLocalYYYYMMDD();
     setInvestments((prev) =>
       prev.map((inv) => {
         if (inv.id === id) {
+          const oldPrice = inv.currentUnitPrice ?? inv.unitPrice ?? 0;
           const merged = { ...inv, ...updatedFields };
           if (updatedFields.quantity !== undefined) {
             merged.units = updatedFields.quantity;
@@ -2291,6 +2383,41 @@ export default function App() {
             merged.currentUnitPrice = updatedFields.unitPrice;
           } else if (updatedFields.currentUnitPrice !== undefined) {
             merged.unitPrice = updatedFields.currentUnitPrice;
+          }
+          const newPrice = merged.currentUnitPrice ?? merged.unitPrice ?? 0;
+          if (
+            updatedFields.priceHistory === undefined &&
+            newPrice > 0 &&
+            Math.abs(newPrice - oldPrice) >= 0.01
+          ) {
+            const existingHistory = inv.priceHistory || [];
+            const changePct = oldPrice > 0 ? ((newPrice - oldPrice) / oldPrice) * 100 : 0;
+            const seededHistory =
+              existingHistory.length === 0 && oldPrice > 0 && inv.dateAdded && inv.dateAdded < today
+                ? [
+                    {
+                      id: `ph-base-${inv.id}`,
+                      assetId: inv.id,
+                      assetName: merged.name,
+                      date: inv.dateAdded,
+                      unitPrice: inv.purchaseUnitPrice || oldPrice,
+                      note: 'Harga Awal Tercatat',
+                    },
+                  ]
+                : existingHistory;
+            merged.priceHistory = [
+              ...seededHistory.filter((ph) => ph.date !== today),
+              {
+                id: `ph-upd-${Date.now()}`,
+                assetId: inv.id,
+                assetName: merged.name,
+                date: today,
+                unitPrice: newPrice,
+                previousUnitPrice: oldPrice > 0 ? oldPrice : undefined,
+                changePercentage: oldPrice > 0 ? Number(changePct.toFixed(2)) : undefined,
+                note: 'Update Harga Pasar (Mark-to-Market)',
+              },
+            ].sort((a, b) => a.date.localeCompare(b.date));
           }
           return merged;
         }
@@ -3991,6 +4118,42 @@ export default function App() {
           </div>
         )}
 
+        {/* UI Mode Switcher (Personal Ringkas vs Usaha / Audit Lengkap) */}
+        <div className="px-3.5 pb-2 pt-1 shrink-0 space-y-1.5">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
+            <span>Mode Tampilan</span>
+            <span className={appUiMode === 'personal' ? 'text-emerald-400' : 'text-amber-400'}>
+              {appUiMode === 'personal' ? 'Ringkas' : 'Lengkap'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-800/90 border border-slate-700/60">
+            <button
+              type="button"
+              onClick={() => setAppUiMode('personal')}
+              title="Mode Personal Ringkas: fokus keuangan pribadi, sembunyikan fitur akuntansi perusahaan/COA"
+              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                appUiMode === 'personal'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Personal
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppUiMode('advanced')}
+              title="Mode Usaha & Audit Lengkap: tampilkan COA, Buku Besar, Adjusting Entries, 7-Pilar Audit Pack & Diagnostik DB"
+              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                appUiMode === 'advanced'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Usaha / Audit
+            </button>
+          </div>
+        </div>
+
         {/* Help Onboarding Trigger */}
         <div className="px-3.5 pb-2.5 pt-1 shrink-0">
           <button
@@ -4243,6 +4406,38 @@ export default function App() {
                     <Shield className="h-4 w-4 text-blue-400 shrink-0" />
                     <span>Backup</span>
                   </button>
+                  <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60 space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between px-1">
+                      <span>Mode Tampilan</span>
+                      <span className={appUiMode === 'personal' ? 'text-emerald-400' : 'text-amber-400'}>
+                        {appUiMode === 'personal' ? 'Personal' : 'Usaha / Audit'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAppUiMode('personal')}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          appUiMode === 'personal'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-900/60 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Personal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAppUiMode('advanced')}
+                        className={`py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          appUiMode === 'advanced'
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-900/60 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Usaha / Audit
+                      </button>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -4351,6 +4546,7 @@ export default function App() {
                     kprCoaMapping={kprCoaMapping}
                     preselectedPayDebtId={pendingPayDebtId}
                     onClearPreselectedPayDebt={() => setPendingPayDebtId(null)}
+                    uiMode={appUiMode}
                     onAddTransaction={handleAddTransaction}
                     onDeleteTransaction={handleDeleteTransaction}
                     onTransferFunds={handleTransferFunds}
@@ -4368,6 +4564,7 @@ export default function App() {
                     accounts={accounts}
                     transactions={transactions}
                     journalLines={journalLedger.lines}
+                    uiMode={appUiMode}
                     onUpdateAccountBalance={handleUpdateAccountBalance}
                     onUpdateCreditAccountDetails={handleUpdateCreditAccountDetails}
                     onAddAccountWithNumber={handleAddAccount}
@@ -4464,6 +4661,8 @@ export default function App() {
                       onResetToDefault={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
                       onOpenBackupModal={() => setShowBackupModal(true)}
                       onUpdateAccounts={(updated) => setAccounts(updated)}
+                      uiMode={appUiMode}
+                      onChangeUiMode={setAppUiMode}
                       onFactoryReset={() => {
                         const { resetAccounts } = factoryResetMasterData();
                         setAccounts(resetAccounts);
@@ -4533,6 +4732,8 @@ export default function App() {
                     onRescanCoa={handleRescanCoa}
                     initialReport={pendingReportId}
                     onConsumeInitialReport={() => setPendingReportId(null)}
+                    uiMode={appUiMode}
+                    onChangeUiMode={setAppUiMode}
                   />
                 )}
 

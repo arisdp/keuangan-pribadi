@@ -724,49 +724,74 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
     const totalBalance = targetDebts.reduce((sum, d) => sum + d.balance, 0);
 
-    let baseTotalInterest = 0;
-    let accTotalInterest = 0;
-    let maxBaseMonths = 0;
-    let maxAccMonths = 0;
+    // Unified Avalanche / Snowball priority rollover simulator (consistent with DebtAccelerationDashboard)
+    const runPriorityRolloverSim = (extraMonthly: number, lumpSum: number) => {
+      const state = [...targetDebts]
+        .sort((a, b) =>
+          strategy === 'snowball'
+            ? a.balance - b.balance || b.interestRate - a.interestRate
+            : b.interestRate - a.interestRate || a.balance - b.balance
+        )
+        .map((d) => {
+          const monthlyRate = d.interestRate > 0 ? d.interestRate / 100 / 12 : 0;
+          const minPay = Math.max(d.minPayment || 0, d.balance * monthlyRate + 10000);
+          return {
+            balance: d.balance,
+            monthlyRate,
+            minPay,
+          };
+        });
 
-    targetDebts.forEach(debt => {
-      const share = totalBalance > 0 ? debt.balance / totalBalance : 1 / targetDebts.length;
-      const debtLumpSum = Math.min(debt.balance, simLumpSum * share);
-      const debtExtraMonthly = simExtraMonthly * share;
-
-      const monthlyRate = debt.interestRate > 0 ? (debt.interestRate / 100) / 12 : 0;
-      const basePay = Math.max(debt.minPayment, debt.balance * monthlyRate + 10000);
-
-      // Baseline simulation (up to 480 months / 40 years for long KPR tenors)
-      let balBase = debt.balance;
-      let mBase = 0;
-      let intBaseAcc = 0;
-      while (balBase > 0 && mBase < 480) {
-        mBase++;
-        const interest = balBase * monthlyRate;
-        intBaseAcc += interest;
-        const principal = Math.min(balBase, Math.max(1, basePay - interest));
-        balBase -= principal;
+      // Apply lump sum sequentially to highest-priority debt first
+      let remainingLump = Math.max(0, lumpSum);
+      for (const item of state) {
+        if (remainingLump <= 0) break;
+        const applied = Math.min(item.balance, remainingLump);
+        item.balance -= applied;
+        remainingLump -= applied;
       }
 
-      // Accelerated simulation
-      let balAcc = Math.max(0, debt.balance - debtLumpSum);
-      let mAcc = 0;
-      let intAccAcc = 0;
-      const accPay = basePay + debtExtraMonthly;
-      while (balAcc > 0 && mAcc < 480) {
-        mAcc++;
-        const interest = balAcc * monthlyRate;
-        intAccAcc += interest;
-        const principal = Math.min(balAcc, Math.max(1, accPay - interest));
-        balAcc -= principal;
+      const baseMonthlyBudget =
+        state.reduce((s, item) => s + item.minPay, 0) + Math.max(0, extraMonthly);
+      let months = 0;
+      let totalInterest = 0;
+
+      while (state.some((item) => item.balance > 0.01) && months < 480) {
+        months += 1;
+        let monthlyBudgetRemaining = baseMonthlyBudget;
+
+        // 1. Accrue monthly interest and pay scheduled minimum on active debts
+        for (const item of state) {
+          if (item.balance <= 0.01) continue;
+          const interest = item.balance * item.monthlyRate;
+          totalInterest += interest;
+          const totalDue = item.balance + interest;
+          const scheduledPay = Math.min(totalDue, item.minPay);
+          item.balance = Math.max(0, totalDue - scheduledPay);
+          monthlyBudgetRemaining = Math.max(0, monthlyBudgetRemaining - scheduledPay);
+        }
+
+        // 2. Roll over extra + freed minimums into the top-priority active debt
+        if (monthlyBudgetRemaining > 0.01) {
+          for (const item of state) {
+            if (item.balance <= 0.01 || monthlyBudgetRemaining <= 0.01) continue;
+            const extraApplied = Math.min(item.balance, monthlyBudgetRemaining);
+            item.balance = Math.max(0, item.balance - extraApplied);
+            monthlyBudgetRemaining -= extraApplied;
+          }
+        }
       }
 
-      baseTotalInterest += intBaseAcc;
-      accTotalInterest += intAccAcc;
-      if (mBase > maxBaseMonths) maxBaseMonths = mBase;
-      if (mAcc > maxAccMonths) maxAccMonths = mAcc;
-    });
+      return { months, totalInterest };
+    };
+
+    const baseSim = runPriorityRolloverSim(0, 0);
+    const accSim = runPriorityRolloverSim(simExtraMonthly, simLumpSum);
+
+    const maxBaseMonths = baseSim.months;
+    const maxAccMonths = accSim.months;
+    const baseTotalInterest = baseSim.totalInterest;
+    const accTotalInterest = accSim.totalInterest;
 
     const monthsSaved = Math.max(0, maxBaseMonths - maxAccMonths);
     const interestSaved = Math.max(0, baseTotalInterest - accTotalInterest);
@@ -790,7 +815,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       basePayoffDateStr,
       accPayoffDateStr,
     };
-  }, [allDebts, selectedSimDebtId, simExtraMonthly, simLumpSum]);
+  }, [allDebts, selectedSimDebtId, simExtraMonthly, simLumpSum, strategy]);
 
   const executeSaveNewDebt = (
     debtPayload: Omit<Debt, 'id'>,
@@ -1479,27 +1504,16 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         })}
       </div>
 
-      {/* RINGKASAN & DAFTAR UTANG: DTI GAUGE + KOMPOSISI KATEGORI */}
+      {/* RINGKASAN & DAFTAR UTANG: KOMPOSISI KATEGORI */}
       {debtSubTab === 'overview' && (
-        <>
-          <DebtToIncomeImpactGauge
-            allDebts={allDebts}
-            transactions={transactions}
-            effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
-            incomeSourceLabel={debtCapacitySummary.incomeSourceLabel}
-            nextTargetDebtId={accelerationSimulation.selectedResult.payoffOrder[0]?.id ?? null}
-            simulatorDtiProjection={simulatorDtiProjection}
-          />
-
-          <DebtCategoryPieCard
-            activeDebts={allDebts.filter((d) => d.balance > 0)}
-            formatterIDR={formatterIDR}
-            formatCompactIDR={formatCompactIDR}
-          />
-        </>
+        <DebtCategoryPieCard
+          activeDebts={allDebts.filter((d) => d.balance > 0)}
+          formatterIDR={formatterIDR}
+          formatCompactIDR={formatCompactIDR}
+        />
       )}
 
-      {/* SIMULASI & STRATEGI: ACCELERATION, ALTERNATIVE STRATEGY, REFINANCING, UNIFIED TREND, & CALENDAR */}
+      {/* SIMULASI & STRATEGI: ACCELERATION, ALTERNATIVE STRATEGY, DTI GAUGE, REFINANCING, UNIFIED TREND, & CALENDAR */}
       {debtSubTab === 'simulator' && (
         <>
           <DebtAccelerationDashboard
@@ -1537,6 +1551,15 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               setStrategy(nextStrategy);
               setAccelerationExtraPayment(nextExtra);
             }}
+          />
+
+          <DebtToIncomeImpactGauge
+            allDebts={allDebts}
+            transactions={transactions}
+            effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
+            incomeSourceLabel={debtCapacitySummary.incomeSourceLabel}
+            nextTargetDebtId={accelerationSimulation.selectedResult.payoffOrder[0]?.id ?? null}
+            simulatorDtiProjection={simulatorDtiProjection}
           />
 
           <RefinancingEligibilityCalculator

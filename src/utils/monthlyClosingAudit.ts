@@ -1,5 +1,6 @@
 import {
   Account,
+  AppUiMode,
   AuditPreparationItem,
   ClosingGateStatus,
   Debt,
@@ -17,11 +18,10 @@ import {
   auditLedgerIntegrity,
   calculateAccountGLBalance,
   calculateCreditPaylaterBills,
+  calculateIncomeStatementSummary,
   calculateTotalDebts,
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
-  isOperatingExpense,
-  isOperatingIncome,
   normalizeAbsAmount,
   normalizeDebtPaymentBreakdown,
   parseLocalDate,
@@ -119,6 +119,7 @@ export function computeMonthlyClosingSnapshot(params: {
     transactions = [],
     accounts = [],
     debts = [],
+    investments = [],
     fixedAssets = [],
     coaList = DEFAULT_COA_LIST,
     masterCategories,
@@ -139,70 +140,58 @@ export function computeMonthlyClosingSnapshot(params: {
     return d >= prevBounds.periodStart && d <= prevBounds.periodEnd;
   });
 
-  let revenue = 0;
-  let cashOperatingExpenses = 0;
-  let depreciationRecorded = 0;
-  let accruedInterestRecorded = 0;
+  const periodSummary = calculateIncomeStatementSummary(periodTxs);
+  const prevSummary = calculateIncomeStatementSummary(prevPeriodTxs);
+
   let periodCashIn = 0;
   let periodCashOut = 0;
 
   periodTxs.forEach((tx) => {
     const amt = normalizeAbsAmount(tx.amount);
-    if (tx.isAdjustment) {
-      if (
-        tx.adjustmentType === 'fixed_asset_depreciation' ||
-        tx.adjustmentType === 'investment_depreciation'
-      ) {
-        depreciationRecorded += amt;
-      } else if (tx.adjustmentType === 'debt_interest_accrual') {
-        accruedInterestRecorded += amt;
-      }
-      return;
-    }
-
+    if (tx.isAdjustment) return;
     if (tx.type === 'income') {
       periodCashIn += amt;
     } else if (tx.type === 'expense' || tx.type === 'saving' || tx.type === 'investment') {
       periodCashOut += amt;
     }
-
-    if (isOperatingIncome(tx)) {
-      revenue += amt;
-    } else if (isOperatingExpense(tx)) {
-      cashOperatingExpenses += amt;
-    }
   });
 
-  let prevRevenue = 0;
-  let prevTotalExpense = 0;
-  prevPeriodTxs.forEach((tx) => {
-    const amt = normalizeAbsAmount(tx.amount);
-    if (tx.isAdjustment) {
-      if (
-        tx.adjustmentType === 'fixed_asset_depreciation' ||
-        tx.adjustmentType === 'investment_depreciation' ||
-        tx.adjustmentType === 'debt_interest_accrual'
-      ) {
-        prevTotalExpense += amt;
-      }
-      return;
-    }
-    if (isOperatingIncome(tx)) prevRevenue += amt;
-    else if (isOperatingExpense(tx)) prevTotalExpense += amt;
-  });
+  // Synchronized 1:1 with Laporan Laba-Rugi (includes realized investment disposal 4320/5970 & KPR interest 5810)
+  const revenue = periodSummary.operatingIncome + periodSummary.investmentDisposalGain;
+  const cashOperatingExpenses = periodSummary.operatingExpense + periodSummary.investmentDisposalLoss;
+  const depreciationRecorded = Math.max(0, periodSummary.nonCashDepreciation);
+  const accruedInterestRecorded = Math.max(0, periodSummary.nonCashAccruedInterest);
+
+  const prevRevenue = prevSummary.operatingIncome + prevSummary.investmentDisposalGain;
+  const prevTotalExpense =
+    prevSummary.operatingExpense +
+    prevSummary.investmentDisposalLoss +
+    Math.max(0, prevSummary.nonCashDepreciation) +
+    Math.max(0, prevSummary.nonCashAccruedInterest);
 
   const grossProfit = revenue - cashOperatingExpenses;
   const netProfitLoss = revenue - cashOperatingExpenses - depreciationRecorded - accruedInterestRecorded;
   const previousNetProfitLoss = prevRevenue - prevTotalExpense;
   const momNetProfitDelta = netProfitLoss - previousNetProfitLoss;
 
-  // Build double-entry trial balance up to periodEnd
+  // Build double-entry trial balance up to periodEnd (including as-of investments)
   const txsUpToPeriodEnd = transactions.filter((tx) => {
     const d = String(tx.date || '').slice(0, 10);
     return !d || d <= periodEnd;
   });
+  const investmentsAsOfPeriodEnd = (investments || []).filter((inv) => {
+    const d = String(inv.dateAdded || '').slice(0, 10);
+    return !d || d <= periodEnd;
+  });
   const effectiveCoa = coaList && coaList.length > 0 ? coaList : DEFAULT_COA_LIST;
-  const ledger = buildJournalLedger(txsUpToPeriodEnd, accounts, effectiveCoa, debts, masterCategories);
+  const ledger = buildJournalLedger(
+    txsUpToPeriodEnd,
+    accounts,
+    effectiveCoa,
+    debts,
+    masterCategories,
+    investmentsAsOfPeriodEnd
+  );
   const trialBalanceBalanced = areJournalLinesBalanced(ledger.lines);
   const coaBalances = calculateCoaLedgerBalances(ledger.lines, effectiveCoa);
   const trialBalanceDebitTotal = coaBalances.reduce((s, r) => s + r.debitTotal, 0);
@@ -454,9 +443,21 @@ export const CLOSING_GATE_FIELDS: Array<{
   { key: 'financialStatementsPrepared', label: 'Laporan Laba-Rugi, Neraca & Arus Kas Disusun', helper: 'Tinjau seluruh laporan keuangan bulanan & perbandingan MoM.' },
 ];
 
+export const PERSONAL_CLOSING_GATE_KEYS = new Set<
+  (typeof CLOSING_GATE_FIELDS)[number]['key']
+>([
+  'cashReconciled',
+  'bankReconciled',
+  'inventoryReconciled',
+  'payablesReviewed',
+  'trialBalancePrepared',
+  'financialStatementsPrepared',
+]);
+
 export function evaluateMonthlyClosingGates(
   record: MonthlyClosingStatement,
   options?: {
+    mode?: AppUiMode;
     trialBalanceBalanced?: boolean;
     dayBookSummary?: MonthlyDayBookSummary;
     pettyCashSummary?: PettyCashSummary;
@@ -466,13 +467,19 @@ export function evaluateMonthlyClosingGates(
 ): MonthlyClosingGateEvaluation {
   const blockers: string[] = [];
   let passed = 0;
-  const hasSubLedgerChecks = Boolean(
-    options?.dayBookSummary ||
-      options?.pettyCashSummary ||
-      options?.partyReconSummary ||
-      options?.tdsSummary
-  );
-  const totalGates = CLOSING_GATE_FIELDS.length + 4 + (hasSubLedgerChecks ? 1 : 0);
+  const isPersonalMode = options?.mode === 'personal';
+  const activeGateFields = isPersonalMode
+    ? CLOSING_GATE_FIELDS.filter((g) => PERSONAL_CLOSING_GATE_KEYS.has(g.key))
+    : CLOSING_GATE_FIELDS;
+  const hasSubLedgerChecks =
+    !isPersonalMode &&
+    Boolean(
+      options?.dayBookSummary ||
+        options?.pettyCashSummary ||
+        options?.partyReconSummary ||
+        options?.tdsSummary
+    );
+  const totalGates = activeGateFields.length + 4 + (hasSubLedgerChecks ? 1 : 0);
 
   if (record.entriesCompleted === 'Complete') {
     passed += 1;
@@ -480,7 +487,7 @@ export function evaluateMonthlyClosingGates(
     blockers.push(`Status entri transaksi masih "${record.entriesCompleted}" (harus Complete).`);
   }
 
-  for (const gate of CLOSING_GATE_FIELDS) {
+  for (const gate of activeGateFields) {
     const val: ClosingGateStatus = record[gate.key];
     if (val === 'Yes') {
       passed += 1;

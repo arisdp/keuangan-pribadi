@@ -89,7 +89,7 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
 
     const months = Object.keys(monthlyData);
     if (months.length === 0) {
-      return { avgIncome: 5000000, avgExpense: 3500000, avgNet: 1500000 };
+      return { avgIncome: 0, avgExpense: 0, avgNet: 0, monthCount: 0 };
     }
 
     const totalInc = Object.values(monthlyData).reduce((sum, m) => sum + m.income, 0);
@@ -264,6 +264,21 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
           </span>
         </div>
       </div>
+
+      {/* Empty-State Notice when no cashflow transactions exist */}
+      {historicalAverages.monthCount === 0 && (
+        <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300">
+          <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h4 className="font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+              Belum Ada Riwayat Arus Kas Bulanan
+            </h4>
+            <p className="leading-relaxed">
+              Proyeksi arus kas bernilai <strong>Rp 0/bulan</strong> (tanpa angka simulasi dummy) karena belum ada transaksi pemasukan atau pengeluaran yang tercatat. Catat transaksi terlebih dahulu agar rata-rata historis dan proyeksi solvabilitas 6 bulan ke depan dapat dihitung secara akurat.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Advisory Banner */}
       <div

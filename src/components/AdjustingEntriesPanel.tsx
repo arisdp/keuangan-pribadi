@@ -72,8 +72,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
   const activeCoas = useMemo(() => (coaList && coaList.length > 0 ? coaList : getStoredCoaList()), [coaList]);
   const todayStr = useMemo(() => toLocalYYYYMMDD(), []);
   const [cutoffDate, setCutoffDate] = useState<string>(todayStr);
-  const [filterType, setFilterType] = useState<'all' | 'investment_depreciation' | 'debt_interest_accrual'>('all');
-  const [defaultDepreciationRate, setDefaultDepreciationRate] = useState<number>(5);
+  const [filterType, setFilterType] = useState<'all' | 'debt_interest_accrual'>('all');
 
   // Per-item overrides (ratePct & durationDays)
   const [rateOverrides, setRateOverrides] = useState<Record<string, number>>({});
@@ -114,69 +113,34 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
     return toLocalYYYYMMDD(d);
   }, [cutoffDate, todayStr]);
 
-  // Build candidate adjusting entries
+  // Mark-to-Market summary for Financial Investments (PSAK 71 / Personal Fair Value: 1580 <-> 3300 OCI)
+  // Financial investments (stocks, gold, mutual funds, bonds, crypto) are NEVER linearly depreciated by 5%/yr.
+  const investmentMtmSummary = useMemo(() => {
+    let totalCostBasis = 0;
+    let totalMarketValue = 0;
+    let activeCount = 0;
+    (investments || []).forEach((inv) => {
+      const bal = Math.max(0, Number(inv.balance) || 0);
+      const qty = Number(inv.quantity ?? inv.units ?? 0);
+      if (bal <= 0 && qty <= 0) return;
+      activeCount += 1;
+      totalMarketValue += bal;
+      totalCostBasis +=
+        inv.initialCapital !== undefined ? Math.max(0, Number(inv.initialCapital) || 0) : bal;
+    });
+    return {
+      activeCount,
+      totalCostBasis,
+      totalMarketValue,
+      unrealizedDelta: totalMarketValue - totalCostBasis,
+    };
+  }, [investments]);
+
+  // Build candidate adjusting entries (Debt Interest Accrual only; fixed-asset depreciation is handled in Fixed Assets)
   const drafts = useMemo<AdjustingEntryDraft[]>(() => {
     const list: AdjustingEntryDraft[] = [];
 
-    // 1. Investment Asset Depreciation / Value Correction
-    (investments || [])
-      .filter((inv) => (inv.balance || 0) > 0)
-      .forEach((inv) => {
-        const draftId = `adj-inv-${inv.id}`;
-        const prevInvAdjustmentDates = postedAdjustments
-          .filter(
-            (tx) =>
-              tx.adjustmentType === 'investment_depreciation' &&
-              tx.linkedInvestmentId === inv.id &&
-              Boolean(tx.date)
-          )
-          .map((tx) => tx.date);
-        const accrualWindow = computeAdjustmentAccrualWindow({
-          assetStartDate: inv.dateAdded || thirtyDaysAgoFromCutoff,
-          cutoffDate,
-          periodKey,
-          previousPostedDates: prevInvAdjustmentDates,
-        });
-        const startDate = accrualWindow.effectiveStartDate;
-        const computedDays = accrualWindow.durationDays;
-        const durationDays =
-          durationOverrides[draftId] !== undefined ? Math.max(0, durationOverrides[draftId]) : computedDays;
-        const annualRatePct =
-          rateOverrides[draftId] !== undefined ? Math.max(0, rateOverrides[draftId]) : defaultDepreciationRate;
-
-        const rawAmount = Math.round(inv.balance * (annualRatePct / 100) * (durationDays / 365));
-        const adjustmentAmount = Math.min(inv.balance, Math.max(0, rawAmount));
-        const projectedBalance = Math.max(0, inv.balance - adjustmentAmount);
-
-        const alreadyPostedThisPeriod = postedAdjustments.some(
-          (tx) =>
-            tx.adjustmentType === 'investment_depreciation' &&
-            tx.linkedInvestmentId === inv.id &&
-            tx.adjustmentPeriodKey === periodKey
-        );
-
-        list.push({
-          id: draftId,
-          type: 'investment_depreciation',
-          targetId: inv.id,
-          targetName: inv.name,
-          startDate,
-          cutoffDate,
-          periodKey,
-          durationDays,
-          annualRatePct,
-          baseBalance: inv.balance,
-          adjustmentAmount,
-          projectedBalance,
-          coaDebitCode: '5950',
-          coaDebitName: 'Beban Depresiasi & Penurunan Nilai Investasi',
-          coaCreditCode: '1590',
-          coaCreditName: 'Akumulasi Penyesuaian Nilai Investasi',
-          alreadyPostedThisPeriod,
-        });
-      });
-
-    // 2. Debt Interest Accrual (computed on pure principal balance for the non-overlapping period window)
+    // Debt Interest Accrual (computed on pure principal balance for the non-overlapping period window)
     (debts || [])
       .filter((debt) => (debt.balance || 0) > 0 && (debt.interestRate || 0) > 0)
       .forEach((debt) => {
@@ -250,11 +214,9 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
     return list;
   }, [
-    investments,
     debts,
     cutoffDate,
     periodKey,
-    defaultDepreciationRate,
     rateOverrides,
     durationOverrides,
     postedAdjustments,
@@ -354,7 +316,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
-                Menghitung penyusutan aset investasi dan akrual bunga utang berdasarkan durasi kepemilikan tanpa mengubah saldo rekening kas/bank, sekaligus menyinkronkan nilai aset & kewajiban pada Neraca.
+                Menghitung akrual bunga utang berjalan berdasarkan durasi tanpa mengubah saldo kas/bank. Portofolio investasi finansial dinilai otomatis secara Mark-to-Market (COA 1580 ↔ 3300 OCI), bukan depresiasi garis lurus.
               </p>
             </div>
           </div>
@@ -389,16 +351,17 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
         {/* 3 SUMMARY METRICS */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              <span>Depresiasi Investasi Terpilih</span>
-              <TrendingDown className="h-4 w-4 text-amber-600" />
+          <div className="p-4 rounded-xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider">
+              <span>Nilai Wajar Investasi (MTM Otomatis)</span>
+              <Scale className="h-4 w-4 text-blue-600" />
             </div>
-            <p className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
-              {formatterIDR.format(summaryTotals.depTotal)}
+            <p className={`text-xl font-black font-mono tabular-nums ${investmentMtmSummary.unrealizedDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+              {investmentMtmSummary.unrealizedDelta >= 0 ? '+' : ''}
+              {formatterIDR.format(investmentMtmSummary.unrealizedDelta)}
             </p>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Dr 5950 Beban Depresiasi · Cr 1590 Akumulasi Nilai
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
+              COA 1580 ↔ 3300 OCI · {investmentMtmSummary.activeCount} aset aktif (bukan depresiasi 5%/thn)
             </p>
           </div>
 
@@ -429,15 +392,24 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           </div>
         </div>
 
-        {/* FILTER & GLOBAL RATE CONTROLS */}
+        {/* PERSONAL INVESTMENT ACCOUNTING POLICY BANNER */}
+        <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60 flex items-start gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+          <Info className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="font-bold">
+              Standar Akuntansi Investasi Pribadi Aktif: Mark-to-Market (1580 ↔ 3300 OCI)
+            </p>
+            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+              Aset investasi finansial tidak disusutkan garis lurus. Cukup perbarui harga pasar di tab <strong>Investasi &amp; Portofolio</strong> — selisih nilai wajar otomatis tercatat ke COA <code>1580</code> &amp; <code>3300</code> sehingga Neraca selalu seimbang tanpa mencemari Laba-Rugi. Jika masih ada entri depresiasi investasi lama di riwayat bawah, Anda tetap dapat membaliknya (Reverse).
+            </p>
+          </div>
+        </div>
+
+        {/* FILTER CONTROLS */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-fit">
             {[
-              { id: 'all', label: `Semua Item (${drafts.length})` },
-              {
-                id: 'investment_depreciation',
-                label: `Depresiasi Investasi (${drafts.filter((d) => d.type === 'investment_depreciation').length})`,
-              },
+              { id: 'all', label: `Semua Akrual Utang (${drafts.length})` },
               {
                 id: 'debt_interest_accrual',
                 label: `Akrual Bunga Utang (${drafts.filter((d) => d.type === 'debt_interest_accrual').length})`,
@@ -457,35 +429,6 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
               </button>
             ))}
           </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-bold text-slate-500 dark:text-slate-400">Tarif Depresiasi Default (%/thn):</span>
-            <div className="flex items-center gap-1">
-              {[3, 5, 10].map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setDefaultDepreciationRate(r)}
-                  className={`px-2 py-1 rounded-lg font-mono text-xs font-bold border cursor-pointer transition ${
-                    defaultDepreciationRate === r
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                  }`}
-                >
-                  {r}%
-                </button>
-              ))}
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step={0.5}
-                value={defaultDepreciationRate}
-                onChange={(e) => setDefaultDepreciationRate(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
-                className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono font-bold text-xs text-right text-slate-800 dark:text-slate-100"
-              />
-            </div>
-          </div>
         </div>
 
         {/* PREVIEW TABLE OR EMPTY STATE */}
@@ -493,10 +436,10 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           <div className="py-10 px-4 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
             <Info className="h-8 w-8 text-slate-400 mx-auto" />
             <h4 className="text-sm font-extrabold text-slate-700 dark:text-slate-200">
-              Belum Ada Aset Investasi atau Utang Berbunga Aktif
+              Belum Ada Utang Berbunga Aktif untuk Akrual Bunga
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Tambahkan portofolio investasi atau kewajiban pinjaman/KPR berbunga agar sistem dapat menghitung jurnal penyesuaian depresiasi dan akrual bunga secara otomatis.
+              Tambahkan pinjaman atau KPR berbunga untuk menghitung akrual bunga berjalan secara otomatis. Penyusutan Aset Tetap dikelola di tab Investasi &amp; Aset Tetap.
             </p>
           </div>
         ) : (

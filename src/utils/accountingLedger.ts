@@ -1,6 +1,6 @@
 import { getAccountCoaMapping, AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
-import { Account, Debt, JournalEntry, JournalLine, Transaction } from '../types';
+import { Account, Debt, InvestmentAsset, JournalEntry, JournalLine, Transaction } from '../types';
 import { DEFAULT_KPR_COA_MAPPING, resolveTransactionCoaCodes } from './kprPresets';
 import {
   isCreditAccount,
@@ -32,6 +32,9 @@ export interface AdjustmentAccrualWindow {
 export const TRANSFER_CLEARING_CODE = '1190';
 const LIABILITY_CODE = '2300';
 const OPENING_EQUITY_CODE = '3100';
+export const INVESTMENT_MTM_ASSET_CODE = '1580';
+export const INVESTMENT_OCI_EQUITY_CODE = '3300';
+const INVESTMENT_FEE_EXPENSE_CODE = '5910';
 
 const getAmount = (value: unknown): number => {
   const amount = Number(value);
@@ -224,14 +227,27 @@ export function buildTransactionJournal(
   } else if (transaction.linkedInvestmentAction === 'sell' || catLower === 'penjualan investasi') {
     if (transaction.investmentCostBasis !== undefined) {
       const costBasis = getAmount(transaction.investmentCostBasis);
-      const proceeds = amount;
+      const netProceeds = amount;
+      const feeOrTax = getAmount(transaction.investmentFeeOrTax);
+      const grossProceeds = netProceeds + feeOrTax;
       const assetCode = transaction.coaCreditCode || '1500';
-      const gain = Math.max(0, proceeds - costBasis);
-      const loss = Math.max(0, costBasis - proceeds);
+      const gain = Math.max(0, grossProceeds - costBasis);
+      const loss = Math.max(0, costBasis - grossProceeds);
       const id = `journal-${transactionId}`;
       const lines: JournalLine[] = [
-        { id: `${id}-cash`, journalEntryId: id, lineNumber: 1, coaCode: sourceCode, debit: proceeds, credit: 0, transactionId },
+        { id: `${id}-cash`, journalEntryId: id, lineNumber: 1, coaCode: sourceCode, debit: netProceeds, credit: 0, transactionId },
       ];
+      if (feeOrTax > 0) {
+        lines.push({
+          id: `${id}-fee`,
+          journalEntryId: id,
+          lineNumber: lines.length + 1,
+          coaCode: INVESTMENT_FEE_EXPENSE_CODE,
+          debit: feeOrTax,
+          credit: 0,
+          transactionId,
+        });
+      }
       if (costBasis > 0) {
         lines.push({
           id: `${id}-asset`,
@@ -318,7 +334,8 @@ export function buildJournalLedger(
   accounts: Account[],
   coaList: AccountCOA[] = DEFAULT_COA_LIST,
   debts: Debt[] = [],
-  masterCategories: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
+  masterCategories: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY,
+  investments: InvestmentAsset[] = []
 ): JournalLedger {
   const safeTransactions = transactions || [];
 
@@ -422,7 +439,102 @@ export function buildJournalLedger(
     ];
   });
 
-  return combineLedgers([...openingLedgers, ...openingDebtLedgers, ...transactionLedgers]);
+  // Personal Investment Opening Cost Basis (Dr 1500 / Cr 3100) + Mark-to-Market Fair Value (1510 <-> 3300 OCI)
+  // Ensures Balance Sheet (COA 1500 + 1510 + 1590) reconciles 100% with Portfolio Market Value & Dashboard Net Worth
+  // while keeping P&L (4xxx/5xxx) strictly pure realized income/expense.
+  const investmentLedgers = (investments || []).flatMap((inv) => {
+    if (!inv) return [];
+    const entries: JournalLedger[] = [];
+    const nameLower = (inv.name || '').trim().toLowerCase();
+
+    const matchesInvestment = (tx: Transaction): boolean => {
+      if (tx.linkedInvestmentId) return tx.linkedInvestmentId === inv.id;
+      return Boolean(nameLower && (tx.description || '').toLowerCase().includes(nameLower));
+    };
+
+    let buyCostFromTxs = 0;
+    let sellCostFromTxs = 0;
+    let legacyDep1590Net = 0;
+
+    safeTransactions.forEach((tx) => {
+      if (!matchesInvestment(tx)) return;
+      const amt = getAmount(tx.amount);
+      if (tx.isAdjustment) {
+        if (tx.adjustmentType === 'investment_depreciation') {
+          legacyDep1590Net += amt;
+        } else if (tx.adjustmentType === 'reversal') {
+          if (tx.coaDebitCode === '1590') legacyDep1590Net -= amt;
+          else if (tx.coaCreditCode === '1590') legacyDep1590Net += amt;
+        }
+        return;
+      }
+      const txCatLower = (tx.category || '').trim().toLowerCase();
+      if (tx.linkedInvestmentAction === 'sell' || txCatLower === 'penjualan investasi') {
+        sellCostFromTxs += tx.investmentCostBasis !== undefined ? getAmount(tx.investmentCostBasis) : amt;
+      } else if (tx.linkedInvestmentAction === 'buy' || tx.type === 'investment') {
+        buyCostFromTxs += amt;
+      }
+    });
+
+    const currentCostBasis =
+      inv.initialCapital !== undefined ? getAmount(inv.initialCapital) : getAmount(inv.balance);
+    const netCostFromTxs = buyCostFromTxs - sellCostFromTxs;
+    const openingCostBasis = Math.round((currentCostBasis - netCostFromTxs) * 100) / 100;
+
+    if (openingCostBasis > 0.005) {
+      entries.push(
+        makeEntry(
+          `opening-inv-${inv.id}`,
+          inv.dateAdded || '',
+          `Saldo awal investasi — ${inv.name}`,
+          '1500',
+          OPENING_EQUITY_CODE,
+          openingCostBasis,
+          'opening_balance'
+        )
+      );
+    }
+
+    const glCarryingBeforeMtm =
+      netCostFromTxs + Math.max(0, openingCostBasis) - legacyDep1590Net;
+    const targetMarketValue = getAmount(inv.balance);
+    const fairValueDelta = Math.round((targetMarketValue - glCarryingBeforeMtm) * 100) / 100;
+
+    if (fairValueDelta > 0.005) {
+      entries.push(
+        makeEntry(
+          `mtm-inv-${inv.id}`,
+          '',
+          `Penyesuaian nilai pasar (MTM) — ${inv.name}`,
+          INVESTMENT_MTM_ASSET_CODE,
+          INVESTMENT_OCI_EQUITY_CODE,
+          fairValueDelta,
+          'adjustment'
+        )
+      );
+    } else if (fairValueDelta < -0.005) {
+      entries.push(
+        makeEntry(
+          `mtm-inv-${inv.id}`,
+          '',
+          `Penyesuaian nilai pasar (MTM) — ${inv.name}`,
+          INVESTMENT_OCI_EQUITY_CODE,
+          INVESTMENT_MTM_ASSET_CODE,
+          Math.abs(fairValueDelta),
+          'adjustment'
+        )
+      );
+    }
+
+    return entries;
+  });
+
+  return combineLedgers([
+    ...openingLedgers,
+    ...openingDebtLedgers,
+    ...investmentLedgers,
+    ...transactionLedgers,
+  ]);
 }
 
 export function calculateCoaLedgerBalances(lines: JournalLine[], coaList: AccountCOA[] = DEFAULT_COA_LIST): CoaLedgerBalance[] {

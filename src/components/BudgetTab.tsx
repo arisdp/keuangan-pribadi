@@ -1,19 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import { Account, CategoryBudget, Transaction } from '../types';
-import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
+import { CategoryNode } from '../categoryHierarchy';
 import {
   calculateTotalLiquidCash,
   calculateCreditPaylaterBills,
   getLiquidAccounts,
   getCreditAccounts,
-  getAccountCreditBill,
   isInternalTransfer,
   classifyTransaction,
   normalizeAbsAmount,
   normalizeLedgerDateYYYYMMDD,
 } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
-import { showToast } from '../utils/toast';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { BudgetRebalancingCard } from './BudgetRebalancingCard';
 import { AddBudgetModal } from './AddBudgetModal';
@@ -41,37 +39,17 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
   onDeleteBudgetCategory,
   onNavigateToAccounts,
 }) => {
-  // Add Budget states
-  const [newBudCat, setNewBudCat] = useState('');
-  const [newBudType, setNewBudType] = useState<'expense' | 'saving' | 'investment'>('expense');
-  const [newBudLimit, setNewBudLimit] = useState('');
-
   // Filter states for Real-time Budget Comparison Chart
   const now = new Date();
   const defaultMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [selectedMonth, setSelectedMonth] = useState<string>(defaultMonthStr);
   const [filterType, setFilterType] = useState<'all' | 'expense' | 'saving' | 'investment'>('expense');
 
-  // MODE FOKUS STATES & ALERTS
+  // ALERT BATAS 90% STATES & ALERTS
   const [isFocusModeActive, setIsFocusModeActive] = useState<boolean>(true);
   const [isFocusModalOpen, setIsFocusModalOpen] = useState<boolean>(true);
   const [dismissedFocusAlerts, setDismissedFocusAlerts] = useState<string[]>([]);
   const [isAddBudgetModalOpen, setIsAddBudgetModalOpen] = useState<boolean>(false);
-
-  const handleAddBudgetSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBudCat || !newBudLimit || parseFloat(newBudLimit) < 0) {
-      showToast({
-        type: 'warning',
-        title: 'Input Belum Lengkap',
-        message: 'Mohon isi nama kategori dan batas limit anggaran dengan benar.',
-      });
-      return;
-    }
-    onAddBudgetCategory(newBudCat, newBudType, parseFloat(newBudLimit));
-    setNewBudCat('');
-    setNewBudLimit('');
-  };
 
   // Account Liquidity Summary (Single Source of Truth from AccountsTab)
   const accountLiquiditySummary = useMemo(() => {
@@ -264,7 +242,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <span>Tambah Anggaran</span>
             </button>
 
-            {/* Mode Fokus Toggle Button */}
+            {/* Alert Batas 90% Toggle Button */}
             <button
               type="button"
               onClick={() => {
@@ -277,10 +255,10 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                   ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30 shadow-xs'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
               }`}
-              title="Toggle Mode Fokus Peringatan 90% Batas Anggaran"
+              title="Toggle Alert Peringatan 90% Batas Anggaran"
             >
               <ShieldAlert className={`h-4 w-4 ${isFocusModeActive ? 'text-amber-400 animate-pulse' : 'text-slate-500'}`} />
-              <span>Mode Fokus: {isFocusModeActive ? 'AKTIF' : 'NONAKTIF'}</span>
+              <span>Alert Batas 90%: {isFocusModeActive ? 'AKTIF' : 'NONAKTIF'}</span>
             </button>
 
             {/* Peringatan Pop-up Button if active alerts exist */}
@@ -535,69 +513,6 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
             </div>
           </div>
         )}
-
-        {/* CATEGORY BREAKDOWN PROGRESS LIST */}
-        {budgetComparisonList.length > 0 && (
-          <div className="space-y-3 pt-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center justify-between">
-              <span>Detail Penyerapan Anggaran per Kategori</span>
-              <span className="text-[11px] font-normal text-slate-400">{budgetComparisonList.length} Kategori Dipantau</span>
-            </h4>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {budgetComparisonList.map((item) => (
-                <div
-                  key={item.category}
-                  className="p-3.5 bg-slate-800/80 border border-slate-700/70 rounded-xl space-y-2 hover:bg-slate-800 transition"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="min-w-0 flex-1">
-                      <h5 className="font-bold text-sm text-white truncate">{item.category}</h5>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold">
-                        Limit: {formatterIDR.format(item.limit)}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border shrink-0 ${
-                        item.status === 'danger'
-                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                          : item.status === 'warning'
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                      }`}
-                    >
-                      {item.status === 'danger' ? 'Melebihi Limit' : item.status === 'warning' ? 'Hampir Habis' : 'Aman'}
-                    </span>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        item.status === 'danger'
-                          ? 'bg-rose-500'
-                          : item.status === 'warning'
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                      }`}
-                      style={{ width: `${Math.min(100, item.percentage)}%` }}
-                    ></div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-300">
-                      Realisasi: <span className="font-extrabold text-white">{formatterIDR.format(item.actualSpent)}</span>
-                    </span>
-                    <span className={item.remaining < 0 ? 'text-rose-400 font-bold' : 'text-teal-300 font-bold'}>
-                      {item.remaining < 0 ? `Over -${formatterIDR.format(Math.abs(item.remaining))}` : `Sisa ${formatterIDR.format(item.remaining)}`}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* SARAN OTOMATIS REBALANCING ANGGARAN */}
@@ -608,115 +523,64 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         selectedMonthStr={selectedMonth}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* 1. RINGKASAN LIKUIDITAS & KEWAJIBAN AKUN (TERHUBUNG KE MENU MASTER REKENING) */}
-        <div className="space-y-6">
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-blue-600" />
-                <div>
-                  <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
-                    Ringkasan Likuiditas & Kewajiban Akun
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Saldo dikelola terpusat di menu Akun &amp; Rekening agar bebas duplikasi.
-                  </p>
-                </div>
-              </div>
-              {onNavigateToAccounts && (
-                <button
-                  type="button"
-                  onClick={onNavigateToAccounts}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg border border-blue-200 transition cursor-pointer shrink-0"
-                >
-                  <span>Kelola di Master Akun &amp; Rekening</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Totals KPI */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl">
-                <span className="text-[10px] font-extrabold uppercase text-emerald-700 block">
-                  Total Kas Likuid ({accountLiquiditySummary.liquidAccounts.length} Akun)
-                </span>
-                <p className="text-base font-black text-emerald-900 mt-1 font-mono">
-                  {formatterIDR.format(accountLiquiditySummary.totalLiquidCash)}
-                </p>
-              </div>
-              <div className="p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl">
-                <span className="text-[10px] font-extrabold uppercase text-rose-700 block">
-                  Tagihan Kartu Kredit &amp; Paylater ({accountLiquiditySummary.creditAccounts.length} Akun)
-                </span>
-                <p className="text-base font-black text-rose-900 mt-1 font-mono">
-                  {formatterIDR.format(accountLiquiditySummary.totalCreditBills)}
-                </p>
-              </div>
-            </div>
-
-            {/* Compact Read-Only Account List */}
-            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-              {accountLiquiditySummary.liquidAccounts.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-lg"
-                >
-                  <div>
-                    <h4 className="font-bold text-slate-700 text-xs">{acc.name}</h4>
-                    <span className="text-[10px] uppercase font-bold text-slate-500 px-1.5 py-0.5 bg-slate-200/80 rounded">
-                      {acc.type}
-                    </span>
-                  </div>
-                  <span className="font-mono font-bold text-xs text-slate-800">
-                    {formatterIDR.format(acc.currentBalance)}
-                  </span>
-                </div>
-              ))}
-
-              {accountLiquiditySummary.creditAccounts.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="flex items-center justify-between p-3 bg-amber-50/50 border border-amber-100 rounded-lg"
-                >
-                  <div>
-                    <h4 className="font-bold text-slate-700 text-xs">{acc.name}</h4>
-                    <span className="text-[10px] uppercase font-bold text-amber-700 px-1.5 py-0.5 bg-amber-100 rounded">
-                      {acc.type} • Sisa Limit: {formatterIDR.format(acc.currentBalance)}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-rose-600 font-bold block">Tagihan Terpakai</span>
-                    <span className="font-mono font-bold text-xs text-rose-700">
-                      {formatterIDR.format(getAccountCreditBill(acc))}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+      {/* COMPACT LIQUIDITY CONTEXT STRIP (SINGLE SOURCE OF TRUTH FROM ACCOUNTS TAB) */}
+      <div className="bg-white px-5 py-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4 text-xs">
+          <div className="flex items-center gap-2 text-slate-700 font-bold">
+            <Wallet className="h-4 w-4 text-blue-600 shrink-0" />
+            <span>Konteks Likuiditas:</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500">Kas Likuid ({accountLiquiditySummary.liquidAccounts.length} akun):</span>
+            <strong className="font-mono text-emerald-700">
+              {formatterIDR.format(accountLiquiditySummary.totalLiquidCash)}
+            </strong>
+          </div>
+          <span className="hidden sm:inline text-slate-300">|</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500">Tagihan Kredit ({accountLiquiditySummary.creditAccounts.length} akun):</span>
+            <strong className="font-mono text-rose-700">
+              {formatterIDR.format(accountLiquiditySummary.totalCreditBills)}
+            </strong>
           </div>
         </div>
+        {onNavigateToAccounts && (
+          <button
+            type="button"
+            onClick={onNavigateToAccounts}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg border border-blue-200 transition cursor-pointer shrink-0 self-start md:self-auto"
+          >
+            <span>Kelola di Master Akun &amp; Rekening</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
 
-      {/* 2. SEKTOR PENGATURAN ANGGARAN & KATEGORI */}
-      <div className="space-y-6">
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2">
-              <Settings className="h-5 w-5 text-blue-600" />
-              <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">Batas Anggaran Kategori</h3>
+      {/* PENGATURAN BATAS ANGGARAN KATEGORI (UNIFIED EDITABLE + REALISASI) */}
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5 text-blue-600" />
+            <div>
+              <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
+                Batas Anggaran &amp; Penyerapan per Kategori
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Ubah limit bulanan langsung di kartu kategori atau klik Tambah Anggaran ({budgets.length} kategori terdaftar).
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsAddBudgetModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span>Tambah Anggaran</span>
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsAddBudgetModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            <span>Tambah Anggaran</span>
+          </button>
+        </div>
 
-          <div className="space-y-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {budgets.map((b) => {
               const usage = allBudgetsUsageMap.get(b.category.toLowerCase()) || {
                 actualSpent: 0,
@@ -862,55 +726,8 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                 </div>
               );
             })}
-          </div>
-
-          {/* Form Tambah Anggaran */}
-          <form onSubmit={handleAddBudgetSubmit} className="mt-6 pt-6 border-t border-slate-100 space-y-3">
-            <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">Tambah Kategori Anggaran</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
-                placeholder="Nama Kategori (e.g. Pendidikan)"
-                value={newBudCat}
-                onChange={(e) => setNewBudCat(e.target.value)}
-                list="budget-master-categories"
-                className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
-                required
-              />
-              <datalist id="budget-master-categories">
-                {masterCategories && masterCategories.length > 0 && 
-                  flattenCategoryHierarchy(masterCategories)
-                    .filter(n => n.type !== 'type')
-                    .map(n => <option key={n.id} value={n.name} />)
-                }
-              </datalist>
-              <select
-                value={newBudType}
-                onChange={(e) => setNewBudType(e.target.value as 'expense' | 'saving' | 'investment')}
-                className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
-              >
-                <option value="expense">Pengeluaran</option>
-                <option value="saving">Tabungan</option>
-                <option value="investment">Investasi</option>
-              </select>
-              <FormattedNumberInput
-                placeholder="Limit Batas (Rp)"
-                value={newBudLimit}
-                onChange={(val) => setNewBudLimit(val)}
-                className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold py-1.5 px-3 rounded-lg text-xs transition cursor-pointer"
-            >
-              <Plus className="h-4 w-4" /> Tambah Kategori
-            </button>
-          </form>
         </div>
       </div>
-    </div>
 
       {/* ADD BUDGET MODAL */}
       <AddBudgetModal
@@ -934,7 +751,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                 </div>
                 <div>
                   <h3 className="font-black text-base uppercase tracking-wider flex items-center gap-2">
-                    PERINGATAN MODE FOKUS!
+                    PERINGATAN ALERT BATAS 90%!
                   </h3>
                   <p className="text-xs text-rose-100 font-medium">
                     {focusAlertCategories.length} Kategori telah menyerap &ge;90% dari batas anggaran!
@@ -955,7 +772,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
             {/* Modal Body */}
             <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
               <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl text-xs text-rose-800 dark:text-rose-200 font-medium leading-relaxed">
-                🚨 <strong>Perhatian Keuangan:</strong> Mode Fokus aktif dan mendeteksi bahwa pengeluaran pada kategori di bawah ini telah mendekati atau melampaui <strong>90% batas limit anggaran bulanan</strong>. Mohon batasi transaksi tambahan agar tidak membengkak!
+                🚨 <strong>Perhatian Keuangan:</strong> Alert Batas 90% aktif dan mendeteksi bahwa pengeluaran pada kategori di bawah ini telah mendekati atau melampaui <strong>90% batas limit anggaran bulanan</strong>. Mohon batasi transaksi tambahan agar tidak membengkak!
               </div>
 
               {/* List of High Alert Categories */}
@@ -1020,7 +837,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                 onClick={() => setIsFocusModeActive(false)}
                 className="text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer"
               >
-                Nonaktifkan Mode Fokus
+                Nonaktifkan Alert Batas 90%
               </button>
 
               <button

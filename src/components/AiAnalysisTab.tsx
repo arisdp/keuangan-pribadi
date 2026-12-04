@@ -2,16 +2,14 @@ import React, { useState } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal } from '../types';
-import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Coins, Percent, PiggyBank, Wallet, Calendar, Scale, Flame, Snowflake, Zap, Award, ListOrdered, Layers, ArrowRight, GitMerge } from 'lucide-react';
+import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Percent, PiggyBank, Wallet, Calendar, Scale, Zap, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { getAccountCreditBill, getCreditAccounts, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../utils/accountingEngine';
 import { buildCategoryAnomalyTimeline } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { FormattedNumberInput } from './FormattedNumberInput';
 import { WhatIfSavingsSimulator } from './WhatIfSavingsSimulator';
-import { DebtPriorityScheduler } from './DebtPriorityScheduler';
 import { OverlimitTrendChart } from './CreditOverlimitTrendAnalyzer';
 import { AiCategoryExpenseTrendChart } from './AiCategoryExpenseTrendChart';
 import { CashFlowProjectionCard } from './CashFlowProjectionCard';
@@ -261,11 +259,13 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   } | null>(null);
 
   const [aiSubTab, setAiSubTab] = useState<'insights' | 'anomalies' | 'projections' | 'strategy'>('insights');
+  const [anomalyView, setAnomalyView] = useState<'charts' | 'cleanup'>('charts');
   const [expenseVisualMode, setExpenseVisualMode] = useState<'trend' | 'treemap'>('trend');
 
   React.useEffect(() => {
     if (!externalCleanupTarget) return;
     setAiSubTab('anomalies');
+    setAnomalyView('cleanup');
     setCleanupCategoryFilter(externalCleanupTarget);
   }, [externalCleanupTarget]);
 
@@ -698,7 +698,6 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
   // --- DEBT STRUCTURE ANALYSIS & PAYOFF STRATEGY STATES ---
   const [extraDebtPayoff, setExtraDebtPayoff] = useState<number>(500000);
-  const [selectedDebtStrategy, setSelectedDebtStrategy] = useState<'avalanche' | 'snowball'>('avalanche');
 
   const debtAnalysis = React.useMemo(() => {
     const creditAccountDebts: Debt[] = getCreditAccounts(accounts)
@@ -752,61 +751,6 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       recommendedStrategy,
     };
   }, [debts, accounts, extraDebtPayoff]);
-
-  // --- KALKULATOR ZAKAT STATES & CALCULATIONS ---
-  const [zakatTab, setZakatTab] = useState<'mal' | 'profesi'>('mal');
-  const [goldPrice, setGoldPrice] = useState<number>(1100000); // Harga emas per gram (default: Rp 1.100.000)
-  const [ricePrice, setRicePrice] = useState<number>(13000); // Harga beras per kg (default: Rp 13.000)
-  
-  const [customHarta, setCustomHarta] = useState<number | null>(null);
-  const [customIncome, setCustomIncome] = useState<number | null>(null);
-
-  // Hitung total saldo riil dari akun Kas & Bank (exclude credit card & paylater)
-  const totalCashBank = React.useMemo(() => {
-    return accounts
-      .filter(a => a.type !== 'credit-card' && a.type !== 'paylater')
-      .reduce((sum, a) => sum + (a.currentBalance || 0), 0);
-  }, [accounts]);
-
-  // Hitung total nilai investasi riil
-  const totalInvestmentsVal = React.useMemo(() => {
-    return investments.reduce((sum, i) => sum + (i.balance || 0), 0);
-  }, [investments]);
-
-  const totalEmergencyVal = emergencyBalance || 0;
-
-  // Total Harta untuk Zakat Mal (Kas + Investasi + Dana Darurat)
-  const currentHarta = customHarta !== null ? customHarta : (totalCashBank + totalInvestmentsVal + totalEmergencyVal);
-
-  // Pendapatan operasional bulanan riil dari bulan aktif terbaru
-  const monthlyIncomeVal = React.useMemo(() => {
-    const monthlyTotals: Record<string, number> = {};
-    transactions.forEach((tx) => {
-      if (!isOperatingIncome(tx)) return;
-      const dt = parseLocalDate(tx.date);
-      if (!dt) return;
-      const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
-      monthlyTotals[ym] = (monthlyTotals[ym] || 0) + Math.abs(tx.amount);
-    });
-    const sortedKeys = Object.keys(monthlyTotals).sort();
-    if (sortedKeys.length > 0) {
-      return monthlyTotals[sortedKeys[sortedKeys.length - 1]];
-    }
-    return 0;
-  }, [transactions]);
-
-  const defaultMonthlyIncome = monthlyIncomeVal > 0 ? monthlyIncomeVal : 7500000;
-  const currentIncome = customIncome !== null ? customIncome : defaultMonthlyIncome;
-
-  // 1. Zakat Mal (Nisab setara 85 gram emas)
-  const nisabMal = 85 * goldPrice;
-  const isMalEligible = currentHarta >= nisabMal;
-  const zakatMalAmount = isMalEligible ? Math.round(currentHarta * 0.025) : 0;
-
-  // 2. Zakat Profesi (Nisab setara 653 kg beras per tahun, atau 54.4 kg beras per bulan)
-  const monthlyNisabProfesi = Math.round((653 * ricePrice) / 12);
-  const isProfesiEligible = currentIncome >= monthlyNisabProfesi;
-  const zakatProfesiAmount = isProfesiEligible ? Math.round(currentIncome * 0.025) : 0;
 
   const handleRunAnalysis = async () => {
     setLoading(true);
@@ -1114,19 +1058,56 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         />
       )}
 
-      {/* ANOMALI & PEMBERSIHAN: TREN ANOMALI, DISTRIBUSI, CHATBOX, SMART CLEANUP, & KONSOLIDASI */}
+      {/* ANOMALI & PEMBERSIHAN: 2-TAB INTERNAL SWITCHER AGAR RINGKAS & TERSTRUKTUR */}
       {aiSubTab === 'anomalies' && (
         <>
+          <div className="bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setAnomalyView('charts')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  anomalyView === 'charts'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                Grafik &amp; Pola Anomali
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnomalyView('cleanup')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  anomalyView === 'cleanup'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                Pembersihan &amp; Konsolidasi Kategori
+              </button>
+            </div>
+            <span className="text-[11px] font-medium text-slate-500 px-2">
+              {anomalyView === 'charts'
+                ? 'Menampilkan tren anomali, distribusi kategori & audit lonjakan'
+                : 'Menampilkan chat riwayat, Smart Cleanup & penggabungan kategori'}
+            </span>
+          </div>
+
+          {anomalyView === 'charts' && (
+            <>
           {/* TREN ANOMALI PENGELUARAN PER KATEGORI & HEATMAP KEPARAHAN */}
           <CategoryAnomalyTrendChart
             transactions={transactions}
             budgets={budgets}
             onSelectMonthForCleanup={(ym) => {
               setCleanupMonthFilter({ ym, nonce: Date.now() });
-              const targetEl = document.getElementById('anomaly-smart-cleanup-section');
-              if (targetEl) {
-                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }
+              setAnomalyView('cleanup');
+              window.setTimeout(() => {
+                const targetEl = document.getElementById('anomaly-smart-cleanup-section');
+                if (targetEl) {
+                  targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }, 80);
             }}
           />
 
@@ -1282,7 +1263,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         transactions={transactions}
         masterCategories={masterCategories}
       />
+            </>
+          )}
 
+          {anomalyView === 'cleanup' && (
+            <>
       {/* CHAT BOX MINIMALIS: TANYA RIWAYAT ANOMALI BERBASIS DATA TRANSAKSI */}
       <AnomalyHistoryChatBox
         transactions={transactions}
@@ -1593,6 +1578,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         )}
       </div>
+            </>
+          )}
         </>
       )}
 
@@ -1606,21 +1593,18 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         />
       )}
 
-      {/* SIMULASI WHAT-IF & PENJADWALAN UTANG (STRATEGI & TARGET) */}
+      {/* SIMULASI WHAT-IF TABUNGAN (STRATEGI & TARGET) */}
       {aiSubTab === 'strategy' && (
-        <>
-          <WhatIfSavingsSimulator
-            transactions={transactions}
-            accounts={accounts}
-            emergencyBalance={emergencyBalance}
-            budgets={budgets}
-          />
-          <DebtPriorityScheduler debts={debts} />
-        </>
+        <WhatIfSavingsSimulator
+          transactions={transactions}
+          accounts={accounts}
+          emergencyBalance={emergencyBalance}
+          budgets={budgets}
+        />
       )}
 
-      {/* AUTOMATIC WEEKLY & MONTHLY EXPENSE AUDIT & LONJAKAN ANOMALI CARD (ANOMALI) */}
-      {aiSubTab === 'anomalies' && (
+      {/* AUTOMATIC WEEKLY & MONTHLY EXPENSE AUDIT & LONJAKAN ANOMALI CARD (ANOMALI — CHARTS VIEW) */}
+      {aiSubTab === 'anomalies' && anomalyView === 'charts' && (
       <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -1805,7 +1789,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       </div>
       )}
 
-      {/* ANALISIS ARUS KAS BULANAN OTOMATIS & STRATEGI UTANG (STRATEGI & TARGET) */}
+      {/* ANALISIS ARUS KAS BULANAN OTOMATIS & STRATEGI UTANG AI (STRATEGI & TARGET) */}
       {aiSubTab === 'strategy' && (
         <>
       <AiCashflowDebtAllocationCard
@@ -1814,7 +1798,6 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         emergencyConfig={emergencyConfig}
         emergencyBalance={emergencyBalance}
         onApplyRecommendation={(params) => {
-          setSelectedDebtStrategy(params.strategy);
           setExtraDebtPayoff(Math.max(0, params.extraMonthly));
           if (onApplyDebtStrategy) {
             onApplyDebtStrategy(params);
@@ -1828,9 +1811,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         }}
       />
 
-      {/* ANALISIS STRUKTUR UTANG & STRATEGI PELUNASAN (SNOWBALL VS AVALANCHE) */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-6">
-        {/* Card Header */}
+      {/* PENASEHAT AI STRATEGI PELUNASAN UTANG (TERINTEGRASI DENGAN SIMULATOR TAB UTANG) */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-gradient-to-tr from-rose-600 via-amber-600 to-amber-500 text-white rounded-2xl shadow-sm">
@@ -1838,30 +1820,36 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2 flex-wrap">
-                <span>Analisis Struktur Utang & Strategi Pelunasan Interaktif</span>
+                <span>Penasehat AI Strategi Pelunasan Utang</span>
                 <span className="px-2.5 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-[10px] font-black rounded-full uppercase border border-amber-300 dark:border-amber-800">
-                  Snowball vs Avalanche
+                  Terhubung ke Simulator Utang
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Simulasi strategi pelunasan liabilitas berbasis suku bunga APR dan saldo untuk meminimalkan beban bunga total.
+                Analisis kategorisasi AI dan rekomendasi metode Avalanche vs Snowball. Untuk simulasi jadwal &amp; proyeksi DTI mendetail, gunakan Simulator di tab <strong>Utang &amp; Cicilan</strong>.
               </p>
             </div>
           </div>
 
-          {/* Quick Stats Pill */}
-          {debtAnalysis.activeDebts.length > 0 && (
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
-              <span className="text-slate-500 dark:text-slate-400">Total Utang Aktif:</span>
-              <span className="font-mono font-black text-rose-600 dark:text-rose-400">
-                {formatterIDR.format(debtAnalysis.totalDebtBalance)}
-              </span>
-            </div>
+          {debtAnalysis.activeDebts.length > 0 && onApplyDebtStrategy && (
+            <button
+              type="button"
+              onClick={() =>
+                onApplyDebtStrategy({
+                  strategy: debtAnalysis.recommendedStrategy,
+                  extraMonthly: extraDebtPayoff,
+                  navigateToDebtsTab: true,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0"
+            >
+              <span>Buka Simulator Utang Terpadu</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
 
         {debtAnalysis.activeDebts.length === 0 ? (
-          /* ZERO DEBT STATE */
           <div className="p-8 bg-gradient-to-br from-emerald-50/80 to-teal-50/40 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800/80 rounded-2xl text-center space-y-3">
             <div className="inline-flex p-3 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 rounded-full">
               <CheckCircle2 className="h-8 w-8" />
@@ -1874,335 +1862,32 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             </p>
           </div>
         ) : (
-          /* ACTIVE DEBT ANALYSIS & STRATEGY CALCULATOR */
-          <div className="space-y-6">
-            {/* Top Metric Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-1">
-                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                  Total Saldo Utang
-                </span>
-                <span className="text-base font-black text-rose-600 dark:text-rose-400 font-mono block">
-                  {formatterIDR.format(debtAnalysis.totalDebtBalance)}
-                </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  {debtAnalysis.activeDebts.length} Pinjaman Aktif
-                </span>
-              </div>
-
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-1">
-                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                  Cicilan Minimum Bulanan
-                </span>
-                <span className="text-base font-black text-slate-800 dark:text-slate-100 font-mono block">
-                  {formatterIDR.format(debtAnalysis.totalMinPayment)}
-                </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  Komitmen dasar per bulan
-                </span>
-              </div>
-
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-1">
-                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                  Rata-Rata Suku Bunga (APR)
-                </span>
-                <span className="text-base font-black text-amber-600 dark:text-amber-400 font-mono block">
-                  {debtAnalysis.avgInterestRate.toFixed(1)}% / tahun
-                </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  Rata-rata tertimbang bunga
-                </span>
-              </div>
-
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-1">
-                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
-                  Rekomendasi AI Strategi
-                </span>
-                <div className="pt-0.5">
-                  <span className="px-2.5 py-0.5 bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-xs rounded-lg uppercase inline-flex items-center gap-1 shadow-xs">
-                    {debtAnalysis.recommendedStrategy === 'avalanche' ? (
-                      <><Flame className="h-3.5 w-3.5" /> Avalanche</>
-                    ) : (
-                      <><Snowflake className="h-3.5 w-3.5" /> Snowball</>
-                    )}
-                  </span>
-                </div>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block pt-0.5">
-                  {debtAnalysis.recommendedStrategy === 'avalanche' ? 'Hemat Bunga Maksimal' : 'Dorongan Psikologis Cepat'}
-                </span>
-              </div>
-            </div>
-
-            {/* Extra Allocation Input & Strategy Selector Controls */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-2xl space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                {/* Extra Payment Input */}
-                <div className="space-y-1.5 flex-1 max-w-sm">
-                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Zap className="h-4 w-4 text-amber-500" />
-                    <span>Tambahan Alokasi Bulanan untuk Pelunasan (Rp)</span>
-                  </label>
-                  <FormattedNumberInput
-                    value={extraDebtPayoff}
-                    onChange={(_, numVal) => setExtraDebtPayoff(Math.max(0, numVal))}
-                    prefix="Rp "
-                    className="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    placeholder="Contoh: 500.000"
-                  />
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                    Dana ekstra di luar cicilan minimum yang disisihkan setiap bulan untuk mempercepat pelunasan.
-                  </p>
-                </div>
-
-                {/* Strategy Tabs */}
-                <div className="space-y-1.5">
-                  <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 block">
-                    Pilih Tampilan Simulasi Strategi:
-                  </span>
-                  <div className="flex items-center gap-2 p-1 bg-slate-200 dark:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDebtStrategy('avalanche')}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
-                        selectedDebtStrategy === 'avalanche'
-                          ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                      }`}
-                    >
-                      <Flame className="h-4 w-4" />
-                      <span>Metode Avalanche</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDebtStrategy('snowball')}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
-                        selectedDebtStrategy === 'snowball'
-                          ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                      }`}
-                    >
-                      <Snowflake className="h-4 w-4" />
-                      <span>Metode Snowball</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Side-by-Side Comparison Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Avalanche Card */}
-              <div
-                className={`p-5 rounded-2xl border transition space-y-3 relative overflow-hidden ${
-                  selectedDebtStrategy === 'avalanche'
-                    ? 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700 shadow-md ring-2 ring-amber-500/30'
-                    : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {debtAnalysis.recommendedStrategy === 'avalanche' && (
-                  <span className="absolute top-3 right-3 px-2.5 py-0.5 bg-amber-500 text-slate-950 font-black text-[10px] rounded-full uppercase flex items-center gap-1">
-                    <Award className="h-3 w-3" /> AI Best Value
-                  </span>
-                )}
-
-                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-extrabold text-sm">
-                  <Flame className="h-5 w-5 text-amber-600" />
-                  <span>Metode Avalanche (Bunga Highest First)</span>
-                </div>
-
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                  Fokus melunasi pinjaman dengan <strong>suku bunga APR tertinggi terlebih dahulu</strong>. Secara matematis paling efisien untuk menghemat total pembayaran bunga.
-                </p>
-
-                <div className="space-y-2 pt-2 border-t border-amber-200/80 dark:border-amber-800/80 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">Estimasi Waktu Bebas Utang:</span>
-                    <span className="font-mono font-extrabold text-slate-900 dark:text-slate-100">
-                      {debtAnalysis.avalancheSim.years > 0 ? `${debtAnalysis.avalancheSim.years} Thn ` : ''}
-                      {debtAnalysis.avalancheSim.remMonths} Bulan ({debtAnalysis.avalancheSim.totalMonths} Bulan Total)
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">Total Beban Bunga Dibayar:</span>
-                    <span className="font-mono font-black text-rose-600 dark:text-rose-400">
-                      {formatterIDR.format(debtAnalysis.avalancheSim.totalInterestPaid)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Snowball Card */}
-              <div
-                className={`p-5 rounded-2xl border transition space-y-3 relative overflow-hidden ${
-                  selectedDebtStrategy === 'snowball'
-                    ? 'bg-sky-50/80 dark:bg-sky-950/40 border-sky-400 dark:border-sky-700 shadow-md ring-2 ring-sky-500/30'
-                    : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {debtAnalysis.recommendedStrategy === 'snowball' && (
-                  <span className="absolute top-3 right-3 px-2.5 py-0.5 bg-sky-500 text-white font-black text-[10px] rounded-full uppercase flex items-center gap-1">
-                    <Award className="h-3 w-3" /> AI Best Value
-                  </span>
-                )}
-
-                <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300 font-extrabold text-sm">
-                  <Snowflake className="h-5 w-5 text-sky-500" />
-                  <span>Metode Snowball (Saldo Lowest First)</span>
-                </div>
-
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                  Fokus melunasi pinjaman dengan <strong>saldo terkecil terlebih dahulu</strong> tanpa melihat suku bunga. Memberikan kemenangan mental cepat dan menyederhanakan jumlah rekening tagihan.
-                </p>
-
-                <div className="space-y-2 pt-2 border-t border-sky-200/80 dark:border-sky-800/80 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">Estimasi Waktu Bebas Utang:</span>
-                    <span className="font-mono font-extrabold text-slate-900 dark:text-slate-100">
-                      {debtAnalysis.snowballSim.years > 0 ? `${debtAnalysis.snowballSim.years} Thn ` : ''}
-                      {debtAnalysis.snowballSim.remMonths} Bulan ({debtAnalysis.snowballSim.totalMonths} Bulan Total)
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">Total Beban Bunga Dibayar:</span>
-                    <span className="font-mono font-black text-rose-600 dark:text-rose-400">
-                      {formatterIDR.format(debtAnalysis.snowballSim.totalInterestPaid)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Interest Difference Banner */}
-            {debtAnalysis.interestSavedByAvalanche > 0 && (
-              <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-xs text-emerald-900 dark:text-emerald-200 font-medium">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                <div>
-                  <strong>Penghematan Bunga:</strong> Menggunakan <strong>Metode Avalanche</strong> berpotensi menghemat bunga sebesar <strong>{formatterIDR.format(debtAnalysis.interestSavedByAvalanche)}</strong> dibandingkan metode Snowball!
-                </div>
-              </div>
-            )}
-
-            {/* Priority Payoff Order List */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <ListOrdered className="h-4 w-4 text-amber-500" />
-                  Urutan Prioritas Pelunasan ({selectedDebtStrategy === 'avalanche' ? 'Metode Avalanche' : 'Metode Snowball'})
-                </span>
-                <span className="text-[11px] font-normal text-slate-400">
-                  {debtAnalysis.activeDebts.length} Item Utang
-                </span>
-              </h4>
-
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-700/80 rounded-xl">
-                <table className="w-full text-left text-xs font-medium">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3 text-center">Prioritas</th>
-                      <th className="py-2.5 px-3">Nama Pinjaman / Utang</th>
-                      <th className="py-2.5 px-3">Sifat Utang</th>
-                      <th className="py-2.5 px-3 font-mono">Saldo Sisa</th>
-                      <th className="py-2.5 px-3 font-mono">Bunga APR</th>
-                      <th className="py-2.5 px-3 font-mono">Cicilan Min</th>
-                      <th className="py-2.5 px-3 font-mono">Estimasi Lunas</th>
-                      <th className="py-2.5 px-3 font-mono text-right">Est. Bunga</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                    {(selectedDebtStrategy === 'avalanche' ? debtAnalysis.avalancheSim.debtSequence : debtAnalysis.snowballSim.debtSequence).map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                        <td className="py-2.5 px-3 text-center">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full font-black text-[10px] ${
-                              item.rank === 1
-                                ? 'bg-amber-500 text-slate-950 border border-amber-600 shadow-xs'
-                                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            #{item.rank} {item.rank === 1 ? 'UTAMA' : ''}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">
-                          {item.name}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
-                              item.purpose === 'productive'
-                                ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200'
-                                : 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200'
-                            }`}
-                          >
-                            {item.purpose === 'productive' ? 'Produktif' : 'Konsumtif'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100">
-                          {formatterIDR.format(item.balance)}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-amber-600 dark:text-amber-400">
-                          {item.interestRate}% / thn
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">
-                          {formatterIDR.format(item.minPayment)}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-extrabold text-indigo-600 dark:text-indigo-400">
-                          {item.payoffDateStr} ({item.payoffMonth} bln)
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-right text-rose-600 dark:text-rose-400">
-                          {formatterIDR.format(item.totalInterestForDebt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* AI Warning & Advice Footer */}
-            {debtAnalysis.highInterestDebts.length > 0 && (
-              <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl space-y-2">
-                <div className="flex items-center gap-2 text-rose-800 dark:text-rose-300 font-black text-xs uppercase">
-                  <AlertTriangle className="h-4 w-4 text-rose-600" />
-                  <span>Peringatan Suku Bunga Tinggi ({debtAnalysis.highInterestDebts.length} Pinjaman)</span>
-                </div>
-                <p className="text-xs text-rose-700 dark:text-rose-300 font-medium leading-relaxed">
-                  Ditemukan pinjaman dengan suku bunga APR di atas 15%/tahun. Disarankan untuk memprioritaskan alokasi dana ekstra pada pinjaman tersebut atau mempertimbangkan negosiasi restrukturisasi / pelunasan dipercepat (takeover).
-                </p>
-              </div>
-            )}
-
-            {/* Deep AI Debt Categorization & Avalanche vs Snowball Strategy Panel */}
-            <AiDebtStrategyDeepPanel
-              activeDebts={debtAnalysis.activeDebts}
-              transactions={transactions}
-              currentExtraMonthly={extraDebtPayoff}
-              avalancheSummary={{
-                totalMonths: debtAnalysis.avalancheSim.totalMonths,
-                totalInterestPaid: debtAnalysis.avalancheSim.totalInterestPaid,
-              }}
-              snowballSummary={{
-                totalMonths: debtAnalysis.snowballSim.totalMonths,
-                totalInterestPaid: debtAnalysis.snowballSim.totalInterestPaid,
-              }}
-              recommendedLocalStrategy={debtAnalysis.recommendedStrategy}
-              onApplyStrategy={(params) => {
-                setSelectedDebtStrategy(params.strategy);
-                setExtraDebtPayoff(Math.max(0, params.extraMonthly));
-                if (onApplyDebtStrategy) {
-                  onApplyDebtStrategy(params);
-                } else {
-                  showToast({
-                    type: 'success',
-                    title: `Strategi ${params.strategy === 'avalanche' ? 'Debt Avalanche' : 'Debt Snowball'} Diterapkan`,
-                    message: `Tambahan alokasi +${formatterIDR.format(params.extraMonthly)}/bln.`,
-                  });
-                }
-              }}
-            />
-          </div>
+          <AiDebtStrategyDeepPanel
+            activeDebts={debtAnalysis.activeDebts}
+            transactions={transactions}
+            currentExtraMonthly={extraDebtPayoff}
+            avalancheSummary={{
+              totalMonths: debtAnalysis.avalancheSim.totalMonths,
+              totalInterestPaid: debtAnalysis.avalancheSim.totalInterestPaid,
+            }}
+            snowballSummary={{
+              totalMonths: debtAnalysis.snowballSim.totalMonths,
+              totalInterestPaid: debtAnalysis.snowballSim.totalInterestPaid,
+            }}
+            recommendedLocalStrategy={debtAnalysis.recommendedStrategy}
+            onApplyStrategy={(params) => {
+              setExtraDebtPayoff(Math.max(0, params.extraMonthly));
+              if (onApplyDebtStrategy) {
+                onApplyDebtStrategy(params);
+              } else {
+                showToast({
+                  type: 'success',
+                  title: `Strategi ${params.strategy === 'avalanche' ? 'Debt Avalanche' : 'Debt Snowball'} Diterapkan`,
+                  message: `Tambahan alokasi +${formatterIDR.format(params.extraMonthly)}/bln.`,
+                });
+              }
+            }}
+          />
         )}
       </div>
         </>
@@ -2637,8 +2322,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </>
       )}
 
-      {/* ANOMALY DETECTION RESULTS CARD (ANOMALI) */}
-      {aiSubTab === 'anomalies' && (
+      {/* ANOMALY DETECTION RESULTS CARD (ANOMALI — CHARTS VIEW) */}
+      {aiSubTab === 'anomalies' && anomalyView === 'charts' && (
         <>
       {anomalyResult && (
         <div className="bg-white p-6 rounded-2xl border border-rose-200 shadow-md space-y-5 animate-fadeIn">
@@ -2948,273 +2633,6 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </div>
       )}
         </>
-      )}
-
-      {/* --- INTERACTIVE ZAKAT CALCULATOR (STRATEGI & TARGET) --- */}
-      {aiSubTab === 'strategy' && (
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl shrink-0">
-              <Coins className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="font-black text-slate-800 text-sm uppercase tracking-wider">Kalkulator Zakat Mal & Profesi</h3>
-              <p className="text-[11px] text-slate-400 font-bold mt-0.5">
-                Hitung potensi zakat wajib berdasarkan total saldo aset dan investasi Anda yang memenuhi nisab secara syariah.
-              </p>
-            </div>
-          </div>
-
-          {/* Toggle Tab */}
-          <div className="flex bg-slate-100 p-1 rounded-xl self-start sm:self-center shrink-0">
-            <button
-              onClick={() => setZakatTab('mal')}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
-                zakatTab === 'mal' 
-                  ? 'bg-white text-emerald-700 shadow-xs' 
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Zakat Mal (Harta)
-            </button>
-            <button
-              onClick={() => setZakatTab('profesi')}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
-                zakatTab === 'profesi' 
-                  ? 'bg-white text-emerald-700 shadow-xs' 
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Zakat Profesi
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Inputs & Configurations */}
-          <div className="lg:col-span-7 space-y-4">
-            {zakatTab === 'mal' ? (
-              <div className="space-y-4">
-                <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-150/80 space-y-3">
-                  <h4 className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Informasi Harta Terhitung (Aplikasi)</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="p-3 bg-white rounded-lg border border-slate-200">
-                      <span className="text-slate-400 block font-bold text-[10px]">Kas & Tabungan</span>
-                      <strong className="text-slate-700 font-mono mt-1 block font-black">{formatterIDR.format(totalCashBank)}</strong>
-                    </div>
-                    <div className="p-3 bg-white rounded-lg border border-slate-200">
-                      <span className="text-slate-400 block font-bold text-[10px]">Portofolio Investasi</span>
-                      <strong className="text-slate-700 font-mono mt-1 block font-black">{formatterIDR.format(totalInvestmentsVal)}</strong>
-                    </div>
-                    <div className="p-3 bg-white rounded-lg border border-slate-200">
-                      <span className="text-slate-400 block font-bold text-[10px]">Dana Darurat</span>
-                      <strong className="text-slate-700 font-mono mt-1 block font-black">{formatterIDR.format(totalEmergencyVal)}</strong>
-                    </div>
-                  </div>
-                  <div className="pt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-bold uppercase tracking-wider">
-                    <span>Total Harta Riil saat ini:</span>
-                    <span className="text-slate-700 font-mono font-black">{formatterIDR.format(totalCashBank + totalInvestmentsVal + totalEmergencyVal)}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
-                    <span>Total Harta yang Dihitung (IDR)</span>
-                    <button 
-                      onClick={() => setCustomHarta(null)} 
-                      disabled={customHarta === null}
-                      className="text-[10px] text-blue-600 hover:text-blue-800 disabled:text-slate-300 font-black uppercase tracking-wider transition cursor-pointer"
-                    >
-                      Gunakan Saldo Riil
-                    </button>
-                  </label>
-                  <input
-                    type="number"
-                    value={customHarta !== null ? customHarta : (totalCashBank + totalInvestmentsVal + totalEmergencyVal)}
-                    onChange={(e) => setCustomHarta(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-4 py-2.5 text-xs font-mono font-black text-slate-800 outline-hidden transition"
-                    placeholder="Masukkan nominal harta untuk kalkulasi"
-                  />
-                  <p className="text-[10px] text-slate-400 font-semibold leading-relaxed">
-                    * Zakat Mal dihitung dari total kekayaan mengendap selama 1 tahun (haul) meliputi kas, emas, perak, surat berharga, dan aset likuid lainnya.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
-                    <span>Harga Emas Saat Ini (IDR / Gram)</span>
-                    <span className="text-[10px] text-slate-400 font-mono font-bold">Batas Nisab: 85 Gram Emas</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={goldPrice}
-                    onChange={(e) => setGoldPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-4 py-2.5 text-xs font-mono font-black text-slate-800 outline-hidden transition"
-                    placeholder="Contoh: 1100000"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-150/80 space-y-3">
-                  <h4 className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Informasi Penghasilan (Zakat Profesi)</h4>
-                  <div className="p-3.5 bg-white rounded-lg border border-slate-200 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-slate-400 block font-bold text-[10px] uppercase tracking-wider">Pendapatan Terdeteksi (Bulan Ini)</span>
-                      <strong className="text-slate-700 font-mono text-xs block mt-0.5 font-black">{formatterIDR.format(monthlyIncomeVal)}</strong>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[10px] text-slate-400 font-bold block">NISAB BULANAN</span>
-                      <strong className="text-emerald-600 font-mono font-black block text-xs">{formatterIDR.format(monthlyNisabProfesi)}</strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
-                    <span>Penghasilan Bulanan (IDR)</span>
-                    <button 
-                      onClick={() => setCustomIncome(null)} 
-                      disabled={customIncome === null}
-                      className="text-[10px] text-blue-600 hover:text-blue-800 disabled:text-slate-300 font-black uppercase tracking-wider transition cursor-pointer"
-                    >
-                      Gunakan Nominal Riil
-                    </button>
-                  </label>
-                  <input
-                    type="number"
-                    value={currentIncome}
-                    onChange={(e) => setCustomIncome(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-4 py-2.5 text-xs font-mono font-black text-slate-800 outline-hidden transition"
-                    placeholder="Masukkan nominal penghasilan bulanan"
-                  />
-                  <p className="text-[10px] text-slate-400 font-semibold leading-relaxed">
-                    * Zakat Profesi (Penghasilan) dikeluarkan setiap bulan atau tahun jika pendapatan bersih telah melampaui nisab setara 522 kg perak atau 653 kg beras.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
-                    <span>Harga Beras Saat Ini (IDR / Kg)</span>
-                    <span className="text-[10px] text-slate-400 font-mono font-bold">Batas Nisab: 653 Kg Beras / Tahun</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={ricePrice}
-                    onChange={(e) => setRicePrice(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl px-4 py-2.5 text-xs font-mono font-black text-slate-800 outline-hidden transition"
-                    placeholder="Contoh: 13000"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Results Summary Box */}
-          <div className="lg:col-span-5 flex flex-col justify-between">
-            {zakatTab === 'mal' ? (
-              <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/50 to-teal-50/30 border border-emerald-100 flex-1 flex flex-col justify-between space-y-4">
-                <div className="space-y-3.5">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-black uppercase tracking-wider">
-                      Zakat Mal (Harta)
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-bold uppercase">Kadar: 2.5%</span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Syarat Batas Nisab Mal</span>
-                    <span className="text-xs text-slate-700 font-mono font-black block">
-                      {formatterIDR.format(nisabMal)} <span className="text-[10px] font-bold text-slate-400 uppercase font-sans">(85g Emas)</span>
-                    </span>
-                  </div>
-
-                  <div className="pt-2 border-t border-emerald-100/50 flex items-start gap-2.5">
-                    {isMalEligible ? (
-                      <div className="p-1 bg-emerald-100 text-emerald-700 rounded-lg">
-                        <ShieldCheck className="h-4.5 w-4.5" />
-                      </div>
-                    ) : (
-                      <div className="p-1 bg-slate-100 text-slate-500 rounded-lg">
-                        <HelpCircle className="h-4.5 w-4.5" />
-                      </div>
-                    )}
-                    <div>
-                      <span className="text-xs font-black text-slate-700 block">Kewajiban Zakat</span>
-                      <p className={`text-[11px] font-bold ${isMalEligible ? 'text-emerald-700' : 'text-slate-500'} leading-relaxed mt-0.5`}>
-                        {isMalEligible 
-                          ? 'Aset Anda SUDAH MELEBIHI nisab haul. Anda wajib membayar Zakat Mal sebesar 2.5%.' 
-                          : 'Aset Anda belum mencapai batas nisab emas. Anda belum wajib zakat mal, namun dianjurkan bersedekah.'
-                        }
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-emerald-100">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Potensi Zakat Mal Wajib</span>
-                  <span className="text-xl font-black text-emerald-600 font-mono mt-1 block">
-                    {formatterIDR.format(zakatMalAmount)}
-                  </span>
-                  <p className="text-[9px] text-slate-400 font-semibold mt-1 leading-relaxed">
-                    * Bersihkan harta Anda dengan menyalurkannya kepada lembaga amil zakat terpercaya.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/50 to-teal-50/30 border border-emerald-100 flex-1 flex flex-col justify-between space-y-4">
-                <div className="space-y-3.5">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-black uppercase tracking-wider">
-                      Zakat Profesi (Bulanan)
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-bold uppercase">Kadar: 2.5%</span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Syarat Batas Nisab Bulanan</span>
-                    <span className="text-xs text-slate-700 font-mono font-black block">
-                      {formatterIDR.format(monthlyNisabProfesi)} <span className="text-[10px] font-bold text-slate-400 uppercase font-sans">(54.4 Kg Beras)</span>
-                    </span>
-                  </div>
-
-                  <div className="pt-2 border-t border-emerald-100/50 flex items-start gap-2.5">
-                    {isProfesiEligible ? (
-                      <div className="p-1 bg-emerald-100 text-emerald-700 rounded-lg">
-                        <ShieldCheck className="h-4.5 w-4.5" />
-                      </div>
-                    ) : (
-                      <div className="p-1 bg-slate-100 text-slate-500 rounded-lg">
-                        <HelpCircle className="h-4.5 w-4.5" />
-                      </div>
-                    )}
-                    <div>
-                      <span className="text-xs font-black text-slate-700 block">Kewajiban Zakat</span>
-                      <p className={`text-[11px] font-bold ${isProfesiEligible ? 'text-emerald-700' : 'text-slate-500'} leading-relaxed mt-0.5`}>
-                        {isProfesiEligible 
-                          ? 'Penghasilan bulanan Anda SUDAH MELEBIHI nisab bulanan. Anda wajib berzakat profesi.' 
-                          : 'Penghasilan bulanan Anda di bawah nisab beras. Belum wajib berzakat profesi, silakan berinfaq sukarela.'
-                        }
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-emerald-100">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Potensi Zakat Profesi Wajib</span>
-                  <span className="text-xl font-black text-emerald-600 font-mono mt-1 block">
-                    {formatterIDR.format(zakatProfesiAmount)}
-                  </span>
-                  <p className="text-[9px] text-slate-400 font-semibold mt-1 leading-relaxed">
-                    * Zakat profesi dianjurkan untuk ditunaikan langsung saat menerima penghasilan bulanan.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
       )}
     </div>
   );

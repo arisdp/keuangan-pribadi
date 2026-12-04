@@ -1,3 +1,5 @@
+export type AppUiMode = 'personal' | 'advanced';
+
 export type TransactionType = 'income' | 'expense' | 'saving' | 'investment';
 
 export type ReceiptType =
@@ -32,6 +34,8 @@ export interface Transaction {
   units?: number;
   unitName?: string;
   investmentCostBasis?: number;
+  investmentFeeOrTax?: number; // Biaya broker & PPh Final saat transaksi beli/jual investasi
+  investmentTaxTreatment?: 'final' | 'exempt' | 'progressive';
   investmentCostBasisReference?: string;
   investmentCostBasisConfirmedAt?: string;
   // Non-cash Adjusting Entries properties

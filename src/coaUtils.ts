@@ -1,3 +1,4 @@
+
 import { Account, Transaction } from './types';
 import {
   auditLedgerIntegrity,
@@ -24,12 +25,13 @@ export const DEFAULT_COA_LIST: AccountCOA[] = [
   { code: '1200', name: 'Bank / Tabungan', category: 'Asset', normalBalance: 'Debet', description: 'Seluruh rekening simpanan bank (BCA, Mandiri, BRI, BNI, dll)' },
   { code: '1300', name: 'E-Wallet (GoPay, OVO, ShopeePay)', category: 'Asset', normalBalance: 'Debet', description: 'Dompet digital dan transaksi online' },
   { code: '1400', name: 'Alokasi Dana Darurat', category: 'Asset', normalBalance: 'Debet', description: 'Dana cadangan darurat likuid' },
-  { code: '1500', name: 'Portofolio Investasi (Saham/Emas/Reksadana)', category: 'Asset', normalBalance: 'Debet', description: 'Investasi pasar modal dan logam mulia' },
-  { code: '1590', name: 'Akumulasi Penyesuaian Nilai Investasi', category: 'Asset', normalBalance: 'Kredit', description: 'Akun kontra untuk koreksi/depresiasi nilai aset investasi (non-kas)' },
+  { code: '1500', name: 'Portofolio Investasi (Harga Perolehan / Cost Basis)', category: 'Asset', normalBalance: 'Debet', description: 'Nilai perolehan modal portofolio saham, emas, reksadana, SBN, dan kripto' },
+  { code: '1580', name: 'Penyesuaian Nilai Wajar Investasi (Mark-to-Market)', category: 'Asset', normalBalance: 'Debet', description: 'Selisih nilai pasar berjalan terhadap harga perolehan portofolio investasi (tidak memengaruhi Laba-Rugi sebelum dijual)' },
+  { code: '1590', name: 'Akumulasi Penyesuaian Nilai Investasi (Historis)', category: 'Asset', normalBalance: 'Kredit', description: 'Akun kontra historis untuk penyesuaian/impairment khusus aset investasi (non-kas)' },
   { code: '1600', name: 'Aset Properti & KPR', category: 'Asset', normalBalance: 'Debet', description: 'Nilai perolehan aset properti residensial atau komersial melalui KPR' },
   { code: '1610', name: 'Aset Tetap (Kendaraan, Elektronik & Lainnya)', category: 'Asset', normalBalance: 'Debet', description: 'Nilai perolehan aset tetap non-likuid yang dimiliki secara langsung' },
   { code: '1690', name: 'Akumulasi Penyusutan Aset Tetap', category: 'Asset', normalBalance: 'Kredit', description: 'Akun kontra untuk akumulasi penyusutan nilai buku aset tetap' },
-  
+
   // 2000: Kewajiban
   { code: '2100', name: 'Utang Kartu Kredit', category: 'Liability', normalBalance: 'Kredit', description: 'Tagihan penggunaan limit kartu kredit' },
   { code: '2150', name: 'Utang Pajak & Potongan PPh (TDS Payable)', category: 'Liability', normalBalance: 'Kredit', description: 'Kewajiban penyetoran potongan pajak PPh / TDS yang belum disetor ke kas negara' },
@@ -38,11 +40,12 @@ export const DEFAULT_COA_LIST: AccountCOA[] = [
   { code: '2300', name: 'Pinjaman Personal / Bank / KTA', category: 'Liability', normalBalance: 'Kredit', description: 'Kewajiban pinjaman personal dan multi-guna jangka panjang' },
   { code: '2310', name: 'Utang Pokok KPR (Kredit Pemilikan Rumah)', category: 'Liability', normalBalance: 'Kredit', description: 'Kewajiban pokok pinjaman fasilitas Kredit Pemilikan Rumah' },
   { code: '2390', name: 'Utang Bunga Akrual', category: 'Liability', normalBalance: 'Kredit', description: 'Akumulasi kewajiban bunga pinjaman berjalan hasil jurnal penyesuaian' },
-  
+
   // 3000: Ekuitas
   { code: '3100', name: 'Modal Awal Keuangan', category: 'Equity', normalBalance: 'Kredit', description: 'Setoran modal saldo awal akun' },
   { code: '3200', name: 'Saldo Laba Ditahan (Retained Surplus)', category: 'Equity', normalBalance: 'Kredit', description: 'Akumulasi surplus/defisit transaksi berjalan' },
-  
+  { code: '3300', name: 'Laba/Rugi Belum Terealisasi Investasi (OCI)', category: 'Equity', normalBalance: 'Kredit', description: 'Cadangan ekuitas dari kenaikan/penurunan nilai pasar portofolio investasi yang belum direalisasi' },
+
   // 4000: Pendapatan
   { code: '4100', name: 'Pendapatan Gaji Utama', category: 'Income', normalBalance: 'Kredit', description: 'Gaji rutin dari pekerjaan utama' },
   { code: '4200', name: 'Pendapatan Freelance & Usaha', category: 'Income', normalBalance: 'Kredit', description: 'Hasil kerja sampingan atau proyek' },
@@ -50,7 +53,7 @@ export const DEFAULT_COA_LIST: AccountCOA[] = [
   { code: '4310', name: 'Apresiasi / Penambahan Nilai Aset Tetap', category: 'Income', normalBalance: 'Kredit', description: 'Kenaikan nilai pasar/revaluasi aset tetap dan properti' },
   { code: '4320', name: 'Keuntungan Pelepasan Investasi', category: 'Income', normalBalance: 'Kredit', description: 'Keuntungan terealisasi dari pelepasan aset investasi' },
   { code: '4400', name: 'Pendapatan Lain-lain', category: 'Income', normalBalance: 'Kredit', description: 'Hadiah, refund, atau penerimaan tak terduga' },
-  
+
   // 5000: Beban / Pengeluaran
   { code: '5100', name: 'Beban Makanan & Minuman', category: 'Expense', normalBalance: 'Debet', description: 'Konsumsi harian, resto, dan groceries' },
   { code: '5200', name: 'Beban Belanja Harian & Rumah Tangga', category: 'Expense', normalBalance: 'Debet', description: 'Kebutuhan fisik rumah dan perlengkapan' },
@@ -174,8 +177,8 @@ export const getAccountCoaMapping = (acc: Account, customCoaList?: AccountCOA[])
   // 1. Bank Accounts (BCA, Mandiri, BRI, BNI, Danamon, etc.)
   if (acc.type === 'bank') {
     const found = activeCoas.find(c => c.code === '1200') ||
-                  activeCoas.find(c => c.category === 'Asset' && c.name.toLowerCase().includes('bank')) ||
-                  activeCoas.find(c => c.code.startsWith('12'));
+      activeCoas.find(c => c.category === 'Asset' && c.name.toLowerCase().includes('bank')) ||
+      activeCoas.find(c => c.code.startsWith('12'));
     if (found) {
       return { code: found.code, name: found.name, category: 'Aset', isExplicit: false, isOrphaned: acc.coaCode ? true : false };
     }
@@ -185,7 +188,7 @@ export const getAccountCoaMapping = (acc: Account, customCoaList?: AccountCOA[])
   // 2. Cash Accounts
   if (acc.type === 'cash') {
     const found = activeCoas.find(c => c.code === '1100') ||
-                  activeCoas.find(c => c.category === 'Asset' && c.name.toLowerCase().includes('kas'));
+      activeCoas.find(c => c.category === 'Asset' && c.name.toLowerCase().includes('kas'));
     if (found) {
       return { code: found.code, name: found.name, category: 'Aset', isExplicit: false, isOrphaned: acc.coaCode ? true : false };
     }
@@ -195,7 +198,7 @@ export const getAccountCoaMapping = (acc: Account, customCoaList?: AccountCOA[])
   // 3. E-Wallet Accounts
   if (acc.type === 'e-wallet') {
     const found = activeCoas.find(c => c.code === '1300') ||
-                  activeCoas.find(c => c.category === 'Asset' && (c.name.toLowerCase().includes('wallet') || c.name.toLowerCase().includes('dompet')));
+      activeCoas.find(c => c.category === 'Asset' && (c.name.toLowerCase().includes('wallet') || c.name.toLowerCase().includes('dompet')));
     if (found) {
       return { code: found.code, name: found.name, category: 'Aset', isExplicit: false, isOrphaned: acc.coaCode ? true : false };
     }
@@ -205,7 +208,7 @@ export const getAccountCoaMapping = (acc: Account, customCoaList?: AccountCOA[])
   // 4. Credit Card Accounts
   if (acc.type === 'credit-card') {
     const found = activeCoas.find(c => c.code === '2100') ||
-                  activeCoas.find(c => c.category === 'Liability' && c.name.toLowerCase().includes('kredit'));
+      activeCoas.find(c => c.category === 'Liability' && c.name.toLowerCase().includes('kredit'));
     if (found) {
       return { code: found.code, name: found.name, category: 'Kewajiban', isExplicit: false, isOrphaned: acc.coaCode ? true : false };
     }
@@ -215,7 +218,7 @@ export const getAccountCoaMapping = (acc: Account, customCoaList?: AccountCOA[])
   // 5. PayLater Accounts
   if (acc.type === 'paylater') {
     const found = activeCoas.find(c => c.code === '2200') ||
-                  activeCoas.find(c => c.category === 'Liability' && c.name.toLowerCase().includes('paylater'));
+      activeCoas.find(c => c.category === 'Liability' && c.name.toLowerCase().includes('paylater'));
     if (found) {
       return { code: found.code, name: found.name, category: 'Kewajiban', isExplicit: false, isOrphaned: acc.coaCode ? true : false };
     }
@@ -297,11 +300,11 @@ export interface MasterIntegrityReport {
   totalIssuesCount: number;
   issues: Array<{
     type:
-      | 'ORPHANED_COA_LINK'
-      | 'UNMAPPED_ACCOUNT'
-      | 'MISSING_BASE_COA'
-      | 'ORPHAN_TRANSACTION'
-      | 'DUPLICATE_TRANSACTION';
+    | 'ORPHANED_COA_LINK'
+    | 'UNMAPPED_ACCOUNT'
+    | 'MISSING_BASE_COA'
+    | 'ORPHAN_TRANSACTION'
+    | 'DUPLICATE_TRANSACTION';
     title: string;
     description: string;
     accountId?: string;
@@ -456,8 +459,8 @@ export const synchronizeAccountsAndCOA = (
   const reportItems: CoaSyncReportItem[] = accounts.map((acc) => {
     const mapping = getAccountCoaMapping(acc, coaList);
     const isBank = acc.type === 'bank';
-    const notes = isBank 
-      ? `Terkoneksi terpusat ke COA Bank [${mapping.code} - ${mapping.name}]` 
+    const notes = isBank
+      ? `Terkoneksi terpusat ke COA Bank [${mapping.code} - ${mapping.name}]`
       : `Tersinkronisasi dengan COA [${mapping.code} - ${mapping.name}]`;
 
     return {

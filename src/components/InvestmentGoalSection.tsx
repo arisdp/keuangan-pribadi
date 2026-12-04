@@ -70,7 +70,9 @@ export function calculateInvestmentDuration(
     return { months: 0, years: 0, remMonths: 0, targetReachedDateStr: 'Terpenuhi Saat Ini' };
   }
 
-  const r = (annualReturnRatePercent || 0) / 100 / 12;
+  // Konversi bunga tahunan efektif ke laju bulanan geometris: (1 + r)^(1/12) - 1
+  const annualDec = (annualReturnRatePercent || 0) / 100;
+  const r = annualDec <= -1 ? -1 : Math.pow(1 + annualDec, 1 / 12) - 1;
 
   if ((monthlyContribution || 0) <= 0 && r <= 0) {
     return { months: 999, years: 99, remMonths: 11, targetReachedDateStr: 'Atur top-up rutin bulanan' };

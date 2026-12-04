@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Account, AccountType, Transaction, JournalLine } from '../types';
+import { Account, AccountType, Transaction, JournalLine, AppUiMode } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { Plus, Trash2, CreditCard, Wallet, Banknote, ShieldCheck, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2 } from 'lucide-react';
 import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport } from '../coaUtils';
@@ -23,6 +23,7 @@ interface AccountsTabProps {
   accounts: Account[];
   transactions: Transaction[];
   journalLines?: JournalLine[];
+  uiMode?: AppUiMode;
   onUpdateAccountBalance: (accountId: string, newStartingBalance: number, newName?: string) => void;
   onUpdateCreditAccountDetails?: (
     accountId: string,
@@ -51,6 +52,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   accounts,
   transactions = [],
   journalLines = [],
+  uiMode = 'advanced',
   onUpdateAccountBalance,
   onUpdateCreditAccountDetails,
   onAddAccountWithNumber,
@@ -733,29 +735,63 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
                                 </span>
                               </div>
-                              <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-[9px]">
-                                <div>
-                                  <span className="text-slate-500 block">Hutang Awal</span>
-                                  <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
-                                </div>
-                                <div className="text-center">
-                                  <span className="text-slate-500 block">Tagihan (Used)</span>
-                                  <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
-                                </div>
-                                <div className="text-right">
-                                  <span className="text-slate-500 block">Sub-Ledger COA</span>
-                                  <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
-                                </div>
-                              </div>
-                              {hasSharedCoaControl && (
-                                <p className="text-[8px] font-mono text-slate-400">
-                                  Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
-                                </p>
-                              )}
-                              {acc.openingBalanceEntryId && (
-                                <p className="text-[8px] font-mono text-slate-500 truncate">
-                                  ID Jurnal Awal: {acc.openingBalanceEntryId}
-                                </p>
+                              {uiMode === 'advanced' ? (
+                                <>
+                                  <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-[9px]">
+                                    <div>
+                                      <span className="text-slate-500 block">Hutang Awal</span>
+                                      <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
+                                    </div>
+                                    <div className="text-center">
+                                      <span className="text-slate-500 block">Tagihan (Used)</span>
+                                      <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
+                                    </div>
+                                    <div className="text-right">
+                                      <span className="text-slate-500 block">Sub-Ledger COA</span>
+                                      <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
+                                    </div>
+                                  </div>
+                                  {hasSharedCoaControl && (
+                                    <p className="text-[8px] font-mono text-slate-400">
+                                      Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
+                                    </p>
+                                  )}
+                                  {acc.openingBalanceEntryId && (
+                                    <p className="text-[8px] font-mono text-slate-500 truncate">
+                                      ID Jurnal Awal: {acc.openingBalanceEntryId}
+                                    </p>
+                                  )}
+                                </>
+                              ) : (
+                                <details
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[9px] text-slate-400"
+                                >
+                                  <summary className="cursor-pointer hover:text-slate-200 font-semibold select-none">
+                                    Detail Akuntansi (Sub-Ledger COA)
+                                  </summary>
+                                  <div className="mt-1.5 space-y-1">
+                                    <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5">
+                                      <div>
+                                        <span className="text-slate-500 block">Hutang Awal</span>
+                                        <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
+                                      </div>
+                                      <div className="text-center">
+                                        <span className="text-slate-500 block">Tagihan</span>
+                                        <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
+                                      </div>
+                                      <div className="text-right">
+                                        <span className="text-slate-500 block">Buku Besar</span>
+                                        <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
+                                      </div>
+                                    </div>
+                                    {hasSharedCoaControl && (
+                                      <p className="text-[8px] font-mono text-slate-400">
+                                        Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
+                                      </p>
+                                    )}
+                                  </div>
+                                </details>
                               )}
                             </div>
                           );
