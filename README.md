@@ -162,8 +162,7 @@ GEMINI_API_KEY="your_gemini_api_key"
 # URL Aplikasi
 APP_URL="http://localhost:3000"
 
-# Koneksi Database Utama Neon PostgreSQL
-NEON_DATABASE_URL="postgresql://USER:PASSWORD@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require"
+# Koneksi Database Utama PostgreSQL
 DATABASE_URL="postgresql://USER:PASSWORD@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require"
 DATABASE_SSL_MODE="require"
 

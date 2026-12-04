@@ -9,8 +9,8 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`, `s
 ## 1. Konfigurasi Database & Migrasi (`src/db/`)
 
 ### 1.1 Resolusi Koneksi & SSL (`src/db/index.ts`)
-- Fungsi `resolveNeonConnectionUrl()` mencari string koneksi berurutan dari `NEON_DATABASE_URL`, `DATABASE_URL`, `POSTGRES_URL`, dan `POSTGRES_PRISMA_URL`.
-- Fungsi `buildNeonPoolConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`), opsi `DATABASE_SSL_STRICT`, serta sertifikat CA opsional (`DATABASE_SSL_CA` / `PGSSLROOTCERT`). Metadata publik (`publicDbConnectionMetadata`) menyembunyikan hostname, port, nama database, dan kredensial.
+- Fungsi `resolveDatabaseUrl()` membaca string koneksi tunggal dari variabel environment `DATABASE_URL`.
+- Fungsi `buildPostgresPoolConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`), opsi `DATABASE_SSL_STRICT`, serta sertifikat CA opsional (`DATABASE_SSL_CA` / `PGSSLROOTCERT`). Metadata publik (`publicDbConnectionMetadata`) menyembunyikan hostname, port, nama database, dan kredensial.
 - Pool `pg.Pool` (`max: 10`, `idleTimeoutMillis: 20000`, `connectionTimeoutMillis: 15000`, `keepAlive: true`) diekspor bersama instance Drizzle ORM (`db`).
 - Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **23 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (termasuk `sync_revision`), membuat indeks jurnal, tutup buku, day book, kas kecil, rekonsiliasi pihak & TDS, dan menjalankan **`fixFkConstraints()`**.
 

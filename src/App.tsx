@@ -2,6 +2,11 @@ import { syncToPostgres, syncFromPostgres, logoutUserPostgres } from './apiClien
 import { GlobalToastContainer } from './components/GlobalToastContainer';
 import { GlobalUserMenu } from './components/GlobalUserMenu';
 import { showToast } from './utils/toast';
+import {
+  clearAuditEvents,
+  recordAuditEvent,
+  setAuditActiveUser,
+} from './utils/auditLogger';
 import { formatCurrencyIDR } from './utils/formatters';
 import {
   applyAccountBalanceChange,
@@ -103,6 +108,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { BackupDataModal } from './components/BackupDataModal';
 import { AccountingIntegrityModal } from './components/AccountingIntegrityModal';
 import { AccountSecurityModal } from './components/AccountSecurityModal';
+import { AuditLogModal } from './components/AuditLogModal';
 import { DEFAULT_INVESTMENT_GOALS } from './components/InvestmentGoalSection';
 import {
   validateMasterIntegrityOnLoad,
@@ -152,7 +158,8 @@ import {
   ChevronRight,
   FolderTree,
   Database,
-  RefreshCw
+  RefreshCw,
+  ScrollText
 } from 'lucide-react';
 
 const generateUniqueId = (prefix: string): string => {
@@ -429,6 +436,26 @@ export default function App() {
   const [showBackupModal, setShowBackupModal] = useState<boolean>(false);
   const [showIntegrityModal, setShowIntegrityModal] = useState<boolean>(false);
   const [showSecurityModal, setShowSecurityModal] = useState<boolean>(false);
+  const [showAuditLogModal, setShowAuditLogModal] = useState<boolean>(false);
+
+  // Sync centralized audit logger active tenant scope
+  useEffect(() => {
+    const activeUserId = currentUser
+      ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+      : null;
+    setAuditActiveUser(activeUserId);
+  }, [currentUser]);
+
+  // Track user workspace navigation activity after PostgreSQL hydration
+  useEffect(() => {
+    if (!currentUser || !isPgHydrated) return;
+    recordAuditEvent({
+      domain: 'navigation',
+      action: 'navigation.tab_changed',
+      summary: `Membuka halaman "${activeTab}".`,
+      metadata: { tab: activeTab },
+    });
+  }, [activeTab, currentUser, isPgHydrated]);
 
   // A1 Hardening: Continuous global GL vs Account Balance mismatch check
   const glAccountMismatchCount = useMemo(() => {
@@ -470,6 +497,18 @@ export default function App() {
 
   const handleRestoreData = (restoredData: any) => {
     if (!currentUser) return;
+
+    recordAuditEvent({
+      domain: 'backup_reset',
+      action: 'backup.restored',
+      severity: 'warning',
+      summary: 'Memulihkan dataset finansial dari berkas backup terenkripsi.',
+      metadata: {
+        transactions: Array.isArray(restoredData.transactions) ? restoredData.transactions.length : 0,
+        accounts: Array.isArray(restoredData.accounts) ? restoredData.accounts.length : 0,
+        debts: Array.isArray(restoredData.debts) ? restoredData.debts.length : 0,
+      },
+    });
 
     if (Array.isArray(restoredData.transactions)) {
       setTransactions(restoredData.transactions);
@@ -743,6 +782,12 @@ export default function App() {
 
         if (!pgData || pgData._syncError) {
           if (pgData?._unauthorized) {
+            recordAuditEvent({
+              domain: 'auth',
+              action: 'auth.session_expired',
+              severity: 'warning',
+              summary: 'Sesi PostgreSQL berakhir (401) saat hidrasi awal.',
+            });
             syncRevisionRef.current = null;
             lastPgSyncSignatureRef.current = '';
             secureStorage.removeItem('fin_current_user');
@@ -755,6 +800,12 @@ export default function App() {
             });
             return;
           }
+          recordAuditEvent({
+            domain: 'sync',
+            action: 'sync.hydration_failed',
+            severity: 'critical',
+            summary: pgData?._syncErrorMessage || 'Gagal memuat data awal dari PostgreSQL.',
+          });
           setPgHydrationError(
             pgData?._syncErrorMessage || 'Gagal terhubung ke database PostgreSQL untuk memuat data keuangan Anda.'
           );
@@ -867,8 +918,25 @@ export default function App() {
             ? `${activeUserId}:${JSON.stringify(hydratedPayload)}`
             : '';
         setIsPgHydrated(true);
+        recordAuditEvent({
+          domain: 'sync',
+          action: 'sync.hydrated',
+          summary: 'Data finansial dan konfigurasi master berhasil dimuat dari PostgreSQL.',
+          metadata: {
+            syncRevision: syncRevisionRef.current,
+            transactions: applied.transactions.length,
+            accounts: applied.accounts.length,
+            debts: applied.debts.length,
+          },
+        });
       } catch (err: any) {
         if (!cancelled) {
+          recordAuditEvent({
+            domain: 'sync',
+            action: 'sync.hydration_error',
+            severity: 'critical',
+            summary: err?.message || 'Kesalahan tak terduga saat memuat data PostgreSQL.',
+          });
           setPgHydrationError(err?.message || 'Terjadi kesalahan saat memuat data dari PostgreSQL.');
         }
       } finally {
@@ -933,10 +1001,27 @@ export default function App() {
           if (typeof res.syncRevision === 'number') {
             syncRevisionRef.current = res.syncRevision;
           }
+          recordAuditEvent({
+            domain: 'sync',
+            action: 'sync.saved',
+            summary: `Sinkronisasi atomik ke PostgreSQL berhasil (rev #${syncRevisionRef.current ?? '-'}).`,
+            metadata: {
+              syncRevision: syncRevisionRef.current,
+              transactions: transactions.length,
+              accounts: accounts.length,
+              journalEntries: journalLedger.entries.length,
+            },
+          });
           return;
         }
         lastPgSyncSignatureRef.current = '';
         if (res?.isUnauthorized) {
+          recordAuditEvent({
+            domain: 'auth',
+            action: 'auth.session_expired_on_sync',
+            severity: 'warning',
+            summary: 'Sesi kedaluwarsa (401) saat menyimpan ke PostgreSQL.',
+          });
           syncRevisionRef.current = null;
           secureStorage.removeItem('fin_current_user');
           setCurrentUser(null);
@@ -947,10 +1032,30 @@ export default function App() {
             duration: 5000,
           });
         } else if (res?.isConflict) {
+          recordAuditEvent({
+            domain: 'sync',
+            action: 'sync.conflict_409',
+            severity: 'warning',
+            summary: 'Konflik revisi sinkronisasi (409); memuat ulang versi terbaru dari PostgreSQL.',
+            metadata: { expectedRevision: syncRevisionRef.current },
+          });
           setPgReloadCounter((prev) => prev + 1);
+        } else {
+          recordAuditEvent({
+            domain: 'sync',
+            action: 'sync.save_failed',
+            severity: 'critical',
+            summary: 'Sinkronisasi ke PostgreSQL gagal diproses.',
+          });
         }
       }).catch(() => {
         lastPgSyncSignatureRef.current = '';
+        recordAuditEvent({
+          domain: 'sync',
+          action: 'sync.network_error',
+          severity: 'critical',
+          summary: 'Kegagalan jaringan saat mengirim pembaruan ke PostgreSQL.',
+        });
       });
     }, 450);
 
@@ -1058,6 +1163,13 @@ export default function App() {
     // Period Lock Guard: block creating entries inside a closed & locked monthly period
     const lockedPeriod = findLockedClosingForDate(newTx.date, monthlyClosings);
     if (lockedPeriod) {
+      recordAuditEvent({
+        domain: 'closing_audit',
+        action: 'period_lock.blocked_create',
+        severity: 'warning',
+        summary: `Penambahan transaksi ${newTx.date} diblokir oleh periode terkunci ${lockedPeriod.closingNumber}.`,
+        metadata: { date: newTx.date, closingNumber: lockedPeriod.closingNumber },
+      });
       showToast({
         type: 'warning',
         title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
@@ -1483,6 +1595,20 @@ export default function App() {
       );
     }
 
+    recordAuditEvent({
+      domain: 'transaction',
+      action: 'transaction.created',
+      summary: `Mencatat transaksi ${tx.type} (${tx.category}) sebesar ${formatCurrencyIDR(tx.amount)}.`,
+      entityId: tx.id,
+      metadata: {
+        type: tx.type,
+        category: tx.category,
+        amount: tx.amount,
+        date: tx.date,
+        accountId: tx.accountId,
+      },
+    });
+
     return true;
   };
 
@@ -1493,6 +1619,14 @@ export default function App() {
 
     const lockedPeriod = findLockedClosingForDate(targetTx.date, monthlyClosings);
     if (lockedPeriod) {
+      recordAuditEvent({
+        domain: 'closing_audit',
+        action: 'period_lock.blocked_delete',
+        severity: 'warning',
+        summary: `Penghapusan transaksi ${targetTx.date} diblokir oleh periode terkunci ${lockedPeriod.closingNumber}.`,
+        entityId: id,
+        metadata: { date: targetTx.date, closingNumber: lockedPeriod.closingNumber },
+      });
       showToast({
         type: 'warning',
         title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
@@ -1504,6 +1638,19 @@ export default function App() {
 
     const safeTxAmount = normalizeAbsAmount(targetTx.amount);
     setTransactions((prev) => prev.filter((t) => t.id !== id));
+    recordAuditEvent({
+      domain: 'transaction',
+      action: 'transaction.deleted',
+      severity: 'warning',
+      summary: `Menghapus transaksi ${targetTx.type} (${targetTx.category}) sebesar ${formatCurrencyIDR(safeTxAmount)}.`,
+      entityId: id,
+      metadata: {
+        type: targetTx.type,
+        category: targetTx.category,
+        amount: safeTxAmount,
+        date: targetTx.date,
+      },
+    });
 
     // If Non-Cash Adjusting Entry, reverse asset depreciation or debt interest accrual without touching cash accounts
     if (targetTx.isAdjustment) {
@@ -1933,6 +2080,16 @@ export default function App() {
           : acc
       )
     );
+    recordAuditEvent({
+      domain: 'account',
+      action: 'account.updated',
+      summary: `Memperbarui akun "${newName || existing?.name || accountId}" dengan saldo awal ${formatCurrencyIDR(newStartingBalance)}.`,
+      entityId: accountId,
+      metadata: {
+        previousStartingBalance: existing?.startingBalance,
+        newStartingBalance,
+      },
+    });
   };
 
   const handleAddAccount = (
@@ -1959,11 +2116,26 @@ export default function App() {
       openingDate,
     });
     setAccounts((prev) => [...prev, newAcc]);
+    recordAuditEvent({
+      domain: 'account',
+      action: 'account.created',
+      summary: `Menambahkan akun ${type} "${name}" dengan saldo awal ${formatCurrencyIDR(startingBalance)}.`,
+      entityId: newAcc.id,
+      metadata: { type, startingBalance, initialDebt },
+    });
   };
 
   const handleDeleteAccount = (id: string) => {
+    const targetAcc = accounts.find((acc) => acc.id === id);
     setAccounts((prev) => prev.filter((acc) => acc.id !== id));
     setTransactions((prev) => prev.filter((tx) => tx.accountId !== id));
+    recordAuditEvent({
+      domain: 'account',
+      action: 'account.deleted',
+      severity: 'warning',
+      summary: `Menghapus akun "${targetAcc?.name || id}" beserta transaksi terkait.`,
+      entityId: id,
+    });
   };
 
   // Update category budget ceilings
@@ -1971,6 +2143,12 @@ export default function App() {
     setBudgets((prev) =>
       prev.map((b) => (b.category === category ? { ...b, limit: newLimit } : b))
     );
+    recordAuditEvent({
+      domain: 'budget',
+      action: 'budget.limit_updated',
+      summary: `Batas anggaran "${category}" diperbarui menjadi ${formatCurrencyIDR(newLimit)}.`,
+      metadata: { category, newLimit },
+    });
   };
 
   const handleAddBudgetCategory = (
@@ -1988,15 +2166,38 @@ export default function App() {
       return;
     }
     setBudgets((prev) => [...prev, { category, type, limit }]);
+    recordAuditEvent({
+      domain: 'budget',
+      action: 'budget.created',
+      summary: `Menambahkan anggaran ${type} "${category}" (${formatCurrencyIDR(limit)}).`,
+      metadata: { category, type, limit },
+    });
   };
 
   const handleDeleteBudgetCategory = (category: string) => {
     setBudgets((prev) => prev.filter((b) => b.category !== category));
+    recordAuditEvent({
+      domain: 'budget',
+      action: 'budget.deleted',
+      severity: 'warning',
+      summary: `Menghapus kategori anggaran "${category}".`,
+      metadata: { category },
+    });
   };
 
   // Emergency Fund configs
   const handleUpdateEmergencyConfig = (config: EmergencyFundConfig) => {
     setEmergencyConfig(config);
+    recordAuditEvent({
+      domain: 'emergency_fund',
+      action: 'emergency_fund.config_updated',
+      summary: `Target dana darurat diperbarui (stabilitas: ${config.jobStability}, tanggungan: ${config.dependents}).`,
+      metadata: {
+        jobStability: config.jobStability,
+        dependents: config.dependents,
+        monthlyExpense: config.monthlyExpense,
+      },
+    });
     showToast({
       type: 'success',
       title: 'Target Dana Darurat Diperbarui',
@@ -2441,6 +2642,17 @@ export default function App() {
       return;
     }
     const debtId = generateUniqueId('debt');
+    recordAuditEvent({
+      domain: 'debt',
+      action: 'debt.created',
+      summary: `Mencatat fasilitas utang "${newDebt.name}" sebesar ${formatCurrencyIDR(normalizedDebtBalance)}.`,
+      entityId: debtId,
+      metadata: {
+        category: newDebt.category,
+        balance: normalizedDebtBalance,
+        interestRate: newDebt.interestRate,
+      },
+    });
     const d: Debt = {
       ...newDebt,
       balance: normalizedDebtBalance,
@@ -2628,7 +2840,15 @@ export default function App() {
   };
 
   const handleDeleteDebt = (id: string) => {
+    const targetDebt = debts.find((d) => d.id === id);
     setDebts((prev) => prev.filter((d) => d.id !== id));
+    recordAuditEvent({
+      domain: 'debt',
+      action: 'debt.deleted',
+      severity: 'warning',
+      summary: `Menghapus data utang "${targetDebt?.name || id}".`,
+      entityId: id,
+    });
   };
 
   // --- ADJUSTING ENTRIES HANDLERS (NON-CASH JOURNAL + BALANCE SYNC — AC3 Period Lock & Immutable Reversal) ---
@@ -3355,6 +3575,12 @@ export default function App() {
 
       setShowResetDataModal(false);
       setResetConfirmText('');
+      recordAuditEvent({
+        domain: 'backup_reset',
+        action: 'backup_reset.factory_reset',
+        severity: 'critical',
+        summary: 'Melakukan reset seluruh data finansial ke kondisi awal Rp 0 di PostgreSQL.',
+      });
       showToast({
         type: 'success',
         title: 'Data Berhasil Direset ke Awal',
@@ -3371,6 +3597,17 @@ export default function App() {
     dataChoice: 'empty' | 'sample',
     isNewRegistration = false
   ) => {
+    const activeUserId = user.uid || (user as any).id || `user-${user.username}`;
+    setAuditActiveUser(activeUserId);
+    recordAuditEvent({
+      domain: 'auth',
+      action: isNewRegistration ? 'auth.registered' : 'auth.login',
+      userId: activeUserId,
+      summary: isNewRegistration
+        ? `Pendaftaran akun baru berhasil (mode awal: ${dataChoice}).`
+        : 'Login sesi PostgreSQL berhasil.',
+      metadata: { dataChoice, isNewRegistration },
+    });
     pendingInitialSeedRef.current = isNewRegistration ? dataChoice : null;
     lastPgSyncSignatureRef.current = '';
     syncRevisionRef.current = null;
@@ -3387,6 +3624,13 @@ export default function App() {
   };
 
   const executeLogout = () => {
+    const exitingUserId = currentUser
+      ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+      : undefined;
+    if (exitingUserId) {
+      clearAuditEvents(exitingUserId);
+    }
+    setAuditActiveUser(null);
     logoutUserPostgres().catch(() => {});
     startupIntegrityCheckedUserRef.current = null;
     pendingInitialSeedRef.current = null;
@@ -3525,10 +3769,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 dark:bg-slate-950 flex font-sans text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 dark:bg-slate-950 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900 dark:text-slate-100 transition-colors duration-200">
       
       {/* SIDEBAR FOR DESKTOP */}
-      <aside className="hidden lg:flex lg:h-full w-64 bg-slate-900 text-white flex-col shrink-0 border-r border-slate-800/80">
+      <aside className="hidden lg:flex lg:h-full w-full min-w-0 bg-slate-900 text-white flex-col border-r border-slate-800/80 overflow-hidden">
         <div className="p-6 flex items-center gap-3 border-b border-slate-800 shrink-0">
           <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center font-bold text-white shadow-sm">N</div>
           <span className="text-xl font-bold tracking-tight text-white">Nusantara Wealth</span>
@@ -3691,8 +3935,8 @@ export default function App() {
         </div>
       </aside>
 
-      {/* MAIN CONTAINER */}
-      <div className="flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-full min-w-0">
+      {/* MAIN CONTAINER (FLUID CSS GRID SHELL) */}
+      <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-screen lg:min-h-0 lg:h-full min-w-0 w-full">
         
         {/* Header */}
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 sticky top-0 z-20 transition-colors duration-200 gap-3">
@@ -3781,6 +4025,15 @@ export default function App() {
                 </button>
               );
             })()}
+
+            <button
+              onClick={() => setShowAuditLogModal(true)}
+              className="text-[10px] uppercase font-extrabold text-slate-700 dark:text-slate-300 hover:text-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer bg-slate-50/90 dark:bg-slate-800/70 flex items-center gap-1.5 shadow-2xs"
+              title="Buka Log Audit Aktivitas & Perubahan State Finansial (Ekspor JSON/CSV)"
+            >
+              <ScrollText className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+              <span className="hidden xl:inline">Log Audit</span>
+            </button>
 
             <button
               onClick={() => setShowSecurityModal(true)}
@@ -3900,12 +4153,12 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW BODY CONTENT */}
-        <div
+        {/* VIEW BODY CONTENT (FLUID 12-COLUMN RESPONSIVE CSS GRID) */}
+        <main
           ref={mainScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50 dark:bg-slate-950 transition-colors duration-200"
+          className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50 dark:bg-slate-950 transition-colors duration-200"
         >
-          <div className="max-w-7xl mx-auto">
+          <div className="w-full max-w-[1440px] mx-auto grid grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
             {/* Render Active Tab with Smooth Fade-in Transition */}
             <AnimatePresence mode="wait">
               <motion.div
@@ -3914,6 +4167,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.22, ease: 'easeInOut' }}
+                className="col-span-12 min-w-0 w-full"
               >
                 {activeTab === 'dashboard' && (
                   <DashboardTab
@@ -4171,7 +4425,7 @@ export default function App() {
               </motion.div>
             </AnimatePresence>
           </div>
-        </div>
+        </main>
 
         {/* MODERN FOOTER */}
         <footer className="bg-white border-t border-slate-200 py-4 text-center text-[10px] text-slate-400 font-bold uppercase tracking-widest shrink-0">
@@ -4291,6 +4545,18 @@ export default function App() {
           onAccountDeleted={executeLogout}
         />
 
+        {/* CENTRALIZED AUDIT LOG MODAL (ON-DEMAND) */}
+        <AuditLogModal
+          isOpen={showAuditLogModal}
+          onClose={() => setShowAuditLogModal(false)}
+          userId={
+            currentUser
+              ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+              : 'anonymous'
+          }
+          userDisplayName={currentUser?.fullName || currentUser?.username}
+        />
+
         {/* BACKUP & RESTORE DATA MODAL */}
         <BackupDataModal
           isOpen={showBackupModal}
@@ -4361,6 +4627,12 @@ export default function App() {
               }
             }
             handleRescanCoa();
+            recordAuditEvent({
+              domain: 'master_data',
+              action: 'master_data.harmonized',
+              summary: `Harmonisasi COA & kategori selesai (${missingCategories.length} kategori baru ditambahkan).`,
+              metadata: { addedCategories: missingCategories.length },
+            });
             setShowIntegrityModal(false);
             showToast({
               type: 'success',

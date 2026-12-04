@@ -112,7 +112,7 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 Salin `.env.example` menjadi `.env` saat menjalankan secara lokal:
 - `GEMINI_API_KEY`: API key Gemini untuk **21 endpoint analitik AI** di `server.ts`.
 - `APP_URL`: URL publik applet/server.
-- `NEON_DATABASE_URL` / `DATABASE_URL`, `DATABASE_SSL_MODE="require"`, `DATABASE_SSL_STRICT`, `DATABASE_SSL_CA`: Koneksi utama Neon PostgreSQL.
+- `DATABASE_URL`, `DATABASE_SSL_MODE="require"`, `DATABASE_SSL_STRICT`, `DATABASE_SSL_CA`: Koneksi utama PostgreSQL.
 - `ALLOW_DESTRUCTIVE_DB_REBUILD="false"`: Pengaman endpoint destruktif `/api/db/rebuild-schema` (wajib `false` di produksi).
 - `SESSION_SECRET`: Kunci penandatangan HMAC-SHA256 (≥ 32 karakter acak) untuk cookie sesi `nw_session`.
 

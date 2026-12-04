@@ -33,23 +33,11 @@ function resolveOptionalCaCert(): string | undefined {
   return undefined;
 }
 
-export function resolveNeonConnectionUrl(): string {
-  const candidates = [
-    process.env.NEON_DATABASE_URL,
-    process.env.DATABASE_URL,
-    process.env.POSTGRES_URL,
-    process.env.POSTGRES_PRISMA_URL,
-  ];
-
-  for (const candidate of candidates) {
-    if (candidate && candidate.trim()) {
-      return candidate.trim();
-    }
-  }
-  return '';
+export function resolveDatabaseUrl(): string {
+  return (process.env.DATABASE_URL || '').trim();
 }
 
-export function buildNeonPoolConfig(connectionUrl: string): {
+export function buildPostgresPoolConfig(connectionUrl: string): {
   poolConfig: pg.PoolConfig;
   metadata: DbConnectionMetadata;
 } {
@@ -141,8 +129,8 @@ export interface PublicDbConnectionMetadata {
   isPooled: boolean;
 }
 
-const activeConnectionUrl = resolveNeonConnectionUrl();
-const { poolConfig, metadata: dbConnectionMetadata } = buildNeonPoolConfig(activeConnectionUrl);
+const activeConnectionUrl = resolveDatabaseUrl();
+const { poolConfig, metadata: dbConnectionMetadata } = buildPostgresPoolConfig(activeConnectionUrl);
 
 export const isDatabaseConfigured = dbConnectionMetadata.configured;
 
@@ -159,7 +147,7 @@ if (isDatabaseConfigured) {
     `[DB] ${dbConnectionMetadata.provider} pool initialized (pooled=${dbConnectionMetadata.isPooled}, ssl=${dbConnectionMetadata.sslEnabled})`
   );
 } else {
-  console.warn('[DB] Database connection is not configured in server environment.');
+  console.warn('[DB] DATABASE_URL is not configured in server environment.');
 }
 
 const pool = new Pool(poolConfig);

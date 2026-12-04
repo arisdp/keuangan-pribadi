@@ -26,7 +26,7 @@ Dokumen ini mendokumentasikan kontrol keamanan yang sudah aktif, kebijakan penge
 ## 2. Kebijakan Secrets & Tindakan Rotasi Pasca-Kebocoran
 
 1. **Dilarang keras** melakukan commit terhadap berkas `.env`, `*.pem`, atau `*.key`.
-2. Seluruh kunci layanan (`GEMINI_API_KEY`, `NEON_DATABASE_URL`, `DATABASE_URL`, `SESSION_SECRET`) wajib disimpan di environment server (`.env` lokal atau Secrets Manager platform hosting).
+2. Seluruh kunci layanan (`GEMINI_API_KEY`, `DATABASE_URL`, `SESSION_SECRET`) wajib disimpan di environment server (`.env` lokal atau Secrets Manager platform hosting).
 
 ---
 

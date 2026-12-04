@@ -1,14 +1,10 @@
 import 'dotenv/config';
 import { defineConfig } from 'drizzle-kit';
 
-const connectionUrl =
-  process.env.NEON_DATABASE_URL ||
-  process.env.DATABASE_URL ||
-  process.env.POSTGRES_URL ||
-  '';
+const connectionUrl = (process.env.DATABASE_URL || '').trim();
 
 if (!connectionUrl) {
-  throw new Error('NEON_DATABASE_URL or DATABASE_URL environment variable is required for Drizzle Kit.');
+  throw new Error('DATABASE_URL environment variable is required for Drizzle Kit.');
 }
 
 const parsed = new URL(connectionUrl);
