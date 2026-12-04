@@ -325,6 +325,7 @@ export interface NeracaKekayaanBersihProps {
   healthStatus: 'Sehat' | 'Waspada' | 'Kritis';
   healthColor: string;
   healthRatioText: string;
+  asOfDate?: string;
   isFocusMode?: boolean;
   formatValue: (amount: number, isSensitive?: boolean) => string;
   onSyncFixedAssetDepreciation?: (assetId: string) => void;
@@ -355,6 +356,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
   healthStatus,
   healthColor,
   healthRatioText,
+  asOfDate,
   isFocusMode = false,
   formatValue,
   onSyncFixedAssetDepreciation,
@@ -384,10 +386,15 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
   const liquidPct = assetSum > 0 ? (totalLiquidWithEmergency / assetSum) * 100 : 0;
   const investPct = assetSum > 0 ? (totalInvestments / assetSum) * 100 : 0;
   const fixedPct = assetSum > 0 ? (totalFixedAssets / assetSum) * 100 : 0;
+  const debtToAssetPct =
+    assetSum > 0 ? (totalDebts / assetSum) * 100 : totalDebts > 0 ? 100 : 0;
+  const equityRatioPct =
+    assetSum > 0 ? Math.max(0, Math.min(100, (netWorth / assetSum) * 100)) : 0;
 
   return (
-    <motion.div
+    <motion.section
       variants={cardVariants}
+      aria-label="Snapshot Keuangan dan Neraca Kekayaan Bersih"
       className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -397,10 +404,12 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           </div>
           <div>
             <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
-              Neraca Kekayaan Bersih
+              Snapshot Keuangan &amp; Neraca Bersih
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Real-time · Kas Likuid · Investasi · Aset Tetap Setelah Penyusutan − Liabilitas
+              {asOfDate ? `Posisi per ${asOfDate}` : 'Real-time'}
+              <span aria-hidden="true"> · </span>
+              Kas Likuid, Investasi &amp; Aset Tetap − Kewajiban
             </p>
           </div>
         </div>
@@ -430,16 +439,17 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
         </div>
       </div>
 
-      {/* Hero Net Worth Figure & Asset Composition Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      {/* Unified 3-Column Executive Snapshot Strip: Total Saldo Bersih, Total Aset & Total Kewajiban */}
+      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 border-b border-slate-100 pb-5">
+        {/* 1. Total Saldo Bersih (Net Worth) */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="lg:col-span-5 space-y-1.5"
+          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+          className="pb-4 md:pb-0 md:pr-5 space-y-1"
         >
           <span className="text-xs font-bold text-slate-500 block">
-            Total Kekayaan Bersih (Net Worth)
+            Total Saldo Bersih (Net Worth)
           </span>
           <div
             className={`text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight ${
@@ -453,76 +463,92 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               duration={0.85}
             />
           </div>
-          <p className="text-xs text-slate-500 font-medium font-mono tabular-nums">
-            Total Aset{' '}
+          <p className="text-[11px] text-slate-500 font-medium">
+            {netWorth >= 0 ? (
+              <>
+                Aset − Kewajiban · Ekuitas bersih{' '}
+                <span className="font-mono tabular-nums font-bold text-slate-700">
+                  {equityRatioPct.toFixed(1)}%
+                </span>
+              </>
+            ) : (
+              <span className="text-rose-700 font-semibold">
+                Defisit bersih · Kewajiban melebihi total aset
+              </span>
+            )}
+          </p>
+        </motion.div>
+
+        {/* 2. Total Aset */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+          className="py-4 md:py-0 md:px-5 space-y-1"
+        >
+          <span className="text-xs font-bold text-slate-500 block">Total Aset</span>
+          <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight text-blue-700">
             <AnimatedKpiNumber
               value={totalCurrentAssets}
               format={formatValue}
               isMasked={isFocusMode}
-              duration={0.75}
-              delay={0.05}
-            />{' '}
-            − Kewajiban{' '}
+              duration={0.8}
+              delay={0.06}
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 font-medium">
+            Kas &amp; bank, dana darurat, investasi, dan aset tetap bersih
+          </p>
+        </motion.div>
+
+        {/* 3. Total Kewajiban */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+          className="pt-4 md:pt-0 md:pl-5 space-y-1"
+        >
+          <span className="text-xs font-bold text-slate-500 block">Total Kewajiban</span>
+          <div
+            className={`text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight ${
+              totalDebts > 0 ? 'text-rose-600' : 'text-emerald-700'
+            }`}
+          >
             <AnimatedKpiNumber
               value={totalDebts}
               format={formatValue}
               isMasked={isFocusMode}
-              duration={0.75}
-              delay={0.08}
+              duration={0.8}
+              delay={0.12}
             />
+          </div>
+          <p className="text-[11px] text-slate-500 font-medium">
+            {totalDebts > 0 ? (
+              <>
+                Pinjaman, KPR &amp; tagihan kredit ·{' '}
+                <span className="font-mono tabular-nums font-bold text-rose-700">
+                  {debtToAssetPct.toFixed(1)}%
+                </span>{' '}
+                dari aset
+              </>
+            ) : (
+              <span className="text-emerald-700 font-semibold">
+                Bebas kewajiban · Tidak ada utang aktif
+              </span>
+            )}
           </p>
         </motion.div>
+      </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="lg:col-span-7 space-y-2.5"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
-            <span>Komposisi Bruto Aset Aktif</span>
-            <span className="font-mono tabular-nums font-bold text-slate-900">
-              <AnimatedKpiNumber
-                value={totalCurrentAssets}
-                format={formatValue}
-                isMasked={isFocusMode}
-                duration={0.8}
-                delay={0.08}
-              />
-            </span>
-          </div>
-          <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
-            {liquidPct > 0 && (
-              <motion.div
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-blue-600 h-full origin-left"
-                style={{ width: `${liquidPct}%` }}
-                title={`Kas Likuid: ${liquidPct.toFixed(1)}%`}
-              />
-            )}
-            {investPct > 0 && (
-              <motion.div
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-indigo-600 h-full origin-left"
-                style={{ width: `${investPct}%` }}
-                title={`Investasi: ${investPct.toFixed(1)}%`}
-              />
-            )}
-            {fixedPct > 0 && (
-              <motion.div
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ duration: 0.65, delay: 0.26, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-amber-500 h-full origin-left"
-                style={{ width: `${fixedPct}%` }}
-                title={`Aset Tetap Net: ${fixedPct.toFixed(1)}%`}
-              />
-            )}
-          </div>
+      {/* Komposisi Bruto Aset Aktif */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+        className="space-y-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 font-medium">
+          <span>Komposisi Bruto Aset Aktif</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-slate-600 font-medium">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block shrink-0" />
@@ -561,8 +587,40 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               </span>
             </span>
           </div>
-        </motion.div>
-      </div>
+        </div>
+        <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+          {liquidPct > 0 && (
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-blue-600 h-full origin-left"
+              style={{ width: `${liquidPct}%` }}
+              title={`Kas Likuid: ${liquidPct.toFixed(1)}%`}
+            />
+          )}
+          {investPct > 0 && (
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-indigo-600 h-full origin-left"
+              style={{ width: `${investPct}%` }}
+              title={`Investasi: ${investPct.toFixed(1)}%`}
+            />
+          )}
+          {fixedPct > 0 && (
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.65, delay: 0.26, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-amber-500 h-full origin-left"
+              style={{ width: `${fixedPct}%` }}
+              title={`Aset Tetap Net: ${fixedPct.toFixed(1)}%`}
+            />
+          )}
+        </div>
+      </motion.div>
 
       {/* 4-Column Interactive Balance Sheet Summary KPI Cards */}
       <motion.div
@@ -1272,7 +1330,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           </div>
         </div>
       )}
-    </motion.div>
+    </motion.section>
   );
 };
 
@@ -3262,7 +3320,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </motion.div>
       )}
 
-      {/* PANEL RINGKASAN UTAMA: NERACA KEKAYAAN BERSIH REAL-TIME */}
+      {/* PANEL RINGKASAN UTAMA TERPADU: SNAPSHOT KEUANGAN & NERACA BERSIH REAL-TIME */}
       <NeracaKekayaanBersih
         netWorth={netWorth}
         totalCurrentAssets={totalCurrentAssets}
@@ -3286,6 +3344,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         healthStatus={healthStatus}
         healthColor={healthColor}
         healthRatioText={healthRatioText}
+        asOfDate={`${actualDay} ${INDONESIAN_MONTHS[actualMonth - 1]} ${actualYear}`}
         isFocusMode={isFocusMode}
         formatValue={formatValue}
         onSyncFixedAssetDepreciation={onSyncFixedAssetDepreciation}
