@@ -8,6 +8,8 @@ import {
   ensureStrictUserScopedId,
   extractSessionFromRequest,
   hashPasswordAsync,
+  isCsrfRequestValid,
+  isSecureRequest,
   isValidUserId,
   parseCookieHeader,
   signSessionToken,
@@ -60,7 +62,7 @@ test('signSessionToken & verifySessionToken accept valid tokens and reject tampe
   assert.equal(verifySessionToken(null), null);
 });
 
-test('cookie builders and extractSessionFromRequest enforce HttpOnly, SameSite=Lax, Secure in prod', () => {
+test('cookie builders, Bearer extraction, and CSRF guard support HTTPS iframes securely', () => {
   const token = signSessionToken({ userId: 'user-abc', username: 'sari', fullName: 'Sari Dewi' }, 600);
   const devHeader = buildSessionCookieHeader(token, { isProduction: false });
   assert.ok(devHeader.includes(`${SESSION_COOKIE_NAME}=`));
@@ -69,20 +71,64 @@ test('cookie builders and extractSessionFromRequest enforce HttpOnly, SameSite=L
   assert.ok(!devHeader.includes('; Secure'));
 
   const prodHeader = buildSessionCookieHeader(token, { isProduction: true });
+  assert.ok(prodHeader.includes('HttpOnly'));
+  assert.ok(prodHeader.includes('SameSite=None'));
   assert.ok(prodHeader.includes('; Secure'));
+  assert.ok(prodHeader.includes('; Partitioned'));
 
   const clearHeader = buildClearSessionCookieHeader(true);
   assert.ok(clearHeader.includes('Max-Age=0'));
+  assert.ok(clearHeader.includes('SameSite=None'));
   assert.ok(clearHeader.includes('; Secure'));
+  assert.ok(clearHeader.includes('; Partitioned'));
+
+  assert.equal(isSecureRequest({ headers: { 'x-forwarded-proto': 'https' } }), true);
+  assert.equal(isSecureRequest({ headers: { origin: 'https://preview.example.com' } }), true);
 
   const parsed = parseCookieHeader(`other=1; ${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; theme=dark`);
   assert.equal(parsed[SESSION_COOKIE_NAME], token);
 
-  const session = extractSessionFromRequest({
+  const fromCookie = extractSessionFromRequest({
     headers: { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
   });
-  assert.ok(session);
-  assert.equal(session.userId, 'user-abc');
+  assert.ok(fromCookie);
+  assert.equal(fromCookie.userId, 'user-abc');
+
+  const fromBearer = extractSessionFromRequest({
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.ok(fromBearer);
+  assert.equal(fromBearer.userId, 'user-abc');
+
+  // CSRF checks on cookie-authenticated mutations
+  assert.equal(
+    isCsrfRequestValid({
+      method: 'POST',
+      headers: { origin: 'https://evil.example', host: 'app.example.com' },
+    }),
+    false
+  );
+  assert.equal(
+    isCsrfRequestValid({
+      method: 'POST',
+      headers: { origin: 'https://app.example.com', host: 'app.example.com' },
+    }),
+    true
+  );
+  assert.equal(
+    isCsrfRequestValid({
+      method: 'POST',
+      headers: { origin: 'https://evil.example', host: 'app.example.com', 'x-requested-with': 'XMLHttpRequest' },
+    }),
+    true
+  );
+  assert.equal(
+    isCsrfRequestValid({
+      method: 'POST',
+      headers: { origin: 'https://evil.example', host: 'app.example.com', authorization: `Bearer ${token}` },
+    }),
+    true
+  );
 });
 
 test('ensureStrictUserScopedId prevents prefix aliasing between user-1 and user-10 (S2)', () => {

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nusantara-wealth-v3';
-const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v3';
+const CACHE_NAME = 'nusantara-wealth-v4';
+const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v4';
 
 const STATIC_ASSETS = [
   '/',
@@ -38,6 +38,18 @@ self.addEventListener('fetch', (event) => {
 
   // Skip non-GET requests or browser extension requests
   if (event.request.method !== 'GET' || !url.protocol.startsWith('http')) {
+    return;
+  }
+
+  // Never intercept or cache Vite dev server source/HMR modules
+  if (
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@vite') ||
+    url.pathname.startsWith('/@fs/') ||
+    url.pathname.startsWith('/@id/') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
     return;
   }
 

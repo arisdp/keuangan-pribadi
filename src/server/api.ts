@@ -20,6 +20,8 @@ import {
   extractSessionFromRequest,
   getClientIp,
   hashPasswordAsync,
+  isCsrfRequestValid,
+  isSecureRequest,
   isValidUserId,
   signSessionToken,
   validateBalancedJournalPayload,
@@ -1044,8 +1046,15 @@ apiRouter.post('/auth/register', async (req, res) => {
       fullName: cleanFullName,
       email: userEmail,
     });
-    res.setHeader('Set-Cookie', buildSessionCookieHeader(sessionToken));
-    res.json({ success: true, user: { id, username: cleanUsername, fullName: cleanFullName, email: userEmail } });
+    res.setHeader(
+      'Set-Cookie',
+      buildSessionCookieHeader(sessionToken, { isSecureContext: isSecureRequest(req) })
+    );
+    res.json({
+      success: true,
+      user: { id, username: cleanUsername, fullName: cleanFullName, email: userEmail },
+      sessionToken,
+    });
   } catch (error: any) {
     dbLogger.error('Database registration error', error, { action: 'auth_register' });
     const errMsg = error?.message || '';
@@ -1133,9 +1142,16 @@ apiRouter.post('/auth/login', async (req, res) => {
       fullName: u.fullName,
       email: u.email || '',
     });
-    res.setHeader('Set-Cookie', buildSessionCookieHeader(sessionToken));
+    res.setHeader(
+      'Set-Cookie',
+      buildSessionCookieHeader(sessionToken, { isSecureContext: isSecureRequest(req) })
+    );
     dbLogger.info('Login successful', { action: 'auth_login' });
-    res.json({ success: true, user: { id: u.id, username: u.username, fullName: u.fullName, email: u.email } });
+    res.json({
+      success: true,
+      user: { id: u.id, username: u.username, fullName: u.fullName, email: u.email },
+      sessionToken,
+    });
   } catch (error: any) {
     dbLogger.error('Login authentication error', error, { action: 'auth_login' });
     res.status(500).json({
@@ -1211,10 +1227,16 @@ apiRouter.get('/auth/me', async (req, res) => {
       .where(eq(users.id, session.userId))
       .limit(1);
     if (rows.length === 0) {
-      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
       return res.status(401).json({ authenticated: false, error: 'Akun sesi tidak lagi ditemukan.' });
     }
-    res.json({ authenticated: true, user: rows[0] });
+    const refreshedToken = signSessionToken({
+      userId: rows[0].id,
+      username: rows[0].username,
+      fullName: rows[0].fullName,
+      email: rows[0].email || '',
+    });
+    res.json({ authenticated: true, user: rows[0], sessionToken: refreshedToken });
   } catch (error: any) {
     dbLogger.error('GET /auth/me error', error, { action: 'auth_me' });
     res.status(500).json({ error: 'Gagal memeriksa sesi aktif.' });
@@ -1222,13 +1244,16 @@ apiRouter.get('/auth/me', async (req, res) => {
 });
 
 // Clear HttpOnly session cookie on logout
-apiRouter.post('/auth/logout', (_req, res) => {
-  res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+apiRouter.post('/auth/logout', (req, res) => {
+  res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
   res.json({ success: true });
 });
 
 // Authenticated password change endpoint (UU PDP / account security)
 apiRouter.post('/auth/change-password', async (req, res) => {
+  if (!isCsrfRequestValid(req)) {
+    return res.status(403).json({ error: 'Permintaan tidak valid (CSRF check gagal).' });
+  }
   const session = extractSessionFromRequest(req);
   if (!session) {
     return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
@@ -1263,6 +1288,9 @@ apiRouter.post('/auth/change-password', async (req, res) => {
 
 // UU PDP Right to Erasure: permanently delete authenticated user & cascade all 23 tables (S10)
 apiRouter.delete('/me', async (req, res) => {
+  if (!isCsrfRequestValid(req)) {
+    return res.status(403).json({ error: 'Permintaan tidak valid (CSRF check gagal).' });
+  }
   const session = extractSessionFromRequest(req);
   if (!session || !isValidUserId(session.userId)) {
     return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
@@ -1278,7 +1306,7 @@ apiRouter.delete('/me', async (req, res) => {
 
     const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
     if (found.length === 0) {
-      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
       return res.status(404).json({ error: 'Akun tidak ditemukan.' });
     }
 
@@ -1296,7 +1324,7 @@ apiRouter.delete('/me', async (req, res) => {
     }
 
     await db.delete(users).where(eq(users.id, session.userId));
-    res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+    res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
     dbLogger.info('Account permanently deleted by owner (UU PDP)', {
       action: 'delete_account',
       ownerUserId: session.userId,
@@ -1308,10 +1336,17 @@ apiRouter.delete('/me', async (req, res) => {
   }
 });
 
-// Strict authentication middleware: derives userId ONLY from verified HttpOnly session cookie (fixes S1)
+// Strict authentication middleware: derives userId ONLY from verified session token (Bearer or HttpOnly cookie)
 apiRouter.use(async (req, res, next) => {
   if (req.path.startsWith('/auth/') || req.path === '/health') {
     return next();
+  }
+
+  if (!isCsrfRequestValid(req)) {
+    return res.status(403).json({
+      error: 'Permintaan lintas-asal tidak diizinkan.',
+      code: 'CSRF_CHECK_FAILED',
+    });
   }
 
   const session = extractSessionFromRequest(req);
@@ -1337,7 +1372,7 @@ apiRouter.get('/sync', async (req, res) => {
 
     const ownerCheck = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
     if (ownerCheck.length === 0) {
-      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
       return res.status(401).json({ error: 'Akun sesi tidak valid. Silakan login ulang.' });
     }
 
@@ -2352,7 +2387,7 @@ apiRouter.post('/sync', async (req, res) => {
     });
 
     if (missingOwner) {
-      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
       return res.status(401).json({ error: 'Akun sesi tidak ditemukan. Silakan login kembali.' });
     }
     if (revisionConflict) {

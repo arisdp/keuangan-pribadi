@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useTransition } from 'react';
+import { apiFetch } from '../apiClient';
 import { Transaction, Account, KprCoaMappingConfig } from '../types';
 import {
   CategoryNode,
@@ -614,7 +615,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     const timerId = window.setTimeout(async () => {
       try {
         lastForcedNonceRef.current = aiRefreshNonce;
-        const res = await fetch('/api/income-statement-summary', {
+        const res = await apiFetch('/api/income-statement-summary', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(aiSummaryPayload),

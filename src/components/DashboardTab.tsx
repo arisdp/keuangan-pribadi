@@ -9,6 +9,8 @@ import { DashboardAnomalyAlertBanner } from './DashboardAnomalyAlertBanner';
 import { Dashboard7DayVelocityAlertBanner } from './Dashboard7DayVelocityAlertBanner';
 import { SavingsAchievementCard } from './SavingsAchievementCard';
 import { SpendingTrendsSection } from './SpendingTrendsSection';
+import { CashBankTrend6MonthsCard } from './CashBankTrend6MonthsCard';
+import { AnimatedKpiNumber } from './AnimatedKpiNumber';
 import { CategoryAnomalyDetectionResult, SevenDayVelocityAlertResult } from '../utils/anomalyDetection';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
 import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Sparkles, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
@@ -71,8 +73,32 @@ const cardVariants = {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.4,
-      ease: 'easeOut' as const,
+      duration: 0.42,
+      ease: [0.16, 1, 0.3, 1] as const,
+    },
+  },
+};
+
+const kpiGridVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.08,
+      delayChildren: 0.06,
+    },
+  },
+};
+
+const kpiCardVariants = {
+  hidden: { opacity: 0, y: 16, scale: 0.985 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.42,
+      ease: [0.16, 1, 0.3, 1] as const,
     },
   },
 };
@@ -299,6 +325,7 @@ export interface NeracaKekayaanBersihProps {
   healthStatus: 'Sehat' | 'Waspada' | 'Kritis';
   healthColor: string;
   healthRatioText: string;
+  isFocusMode?: boolean;
   formatValue: (amount: number, isSensitive?: boolean) => string;
   onSyncFixedAssetDepreciation?: (assetId: string) => void;
   onSyncAllFixedAssetDepreciations?: () => void;
@@ -328,6 +355,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
   healthStatus,
   healthColor,
   healthRatioText,
+  isFocusMode = false,
   formatValue,
   onSyncFixedAssetDepreciation,
   onSyncAllFixedAssetDepreciations,
@@ -404,7 +432,12 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
 
       {/* Hero Net Worth Figure & Asset Composition Bar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-5 space-y-1.5">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-5 space-y-1.5"
+        >
           <span className="text-xs font-bold text-slate-500 block">
             Total Kekayaan Bersih (Net Worth)
           </span>
@@ -413,38 +446,78 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               netWorth >= 0 ? 'text-slate-900' : 'text-rose-600'
             }`}
           >
-            {formatValue(netWorth)}
+            <AnimatedKpiNumber
+              value={netWorth}
+              format={formatValue}
+              isMasked={isFocusMode}
+              duration={0.85}
+            />
           </div>
           <p className="text-xs text-slate-500 font-medium font-mono tabular-nums">
-            Total Aset {formatValue(totalCurrentAssets)} − Kewajiban {formatValue(totalDebts)}
+            Total Aset{' '}
+            <AnimatedKpiNumber
+              value={totalCurrentAssets}
+              format={formatValue}
+              isMasked={isFocusMode}
+              duration={0.75}
+              delay={0.05}
+            />{' '}
+            − Kewajiban{' '}
+            <AnimatedKpiNumber
+              value={totalDebts}
+              format={formatValue}
+              isMasked={isFocusMode}
+              duration={0.75}
+              delay={0.08}
+            />
           </p>
-        </div>
+        </motion.div>
 
-        <div className="lg:col-span-7 space-y-2.5">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-7 space-y-2.5"
+        >
           <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
             <span>Komposisi Bruto Aset Aktif</span>
             <span className="font-mono tabular-nums font-bold text-slate-900">
-              {formatValue(totalCurrentAssets)}
+              <AnimatedKpiNumber
+                value={totalCurrentAssets}
+                format={formatValue}
+                isMasked={isFocusMode}
+                duration={0.8}
+                delay={0.08}
+              />
             </span>
           </div>
           <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
             {liquidPct > 0 && (
-              <div
-                className="bg-blue-600 h-full transition-all duration-300"
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-blue-600 h-full origin-left"
                 style={{ width: `${liquidPct}%` }}
                 title={`Kas Likuid: ${liquidPct.toFixed(1)}%`}
               />
             )}
             {investPct > 0 && (
-              <div
-                className="bg-indigo-600 h-full transition-all duration-300"
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-indigo-600 h-full origin-left"
                 style={{ width: `${investPct}%` }}
                 title={`Investasi: ${investPct.toFixed(1)}%`}
               />
             )}
             {fixedPct > 0 && (
-              <div
-                className="bg-amber-500 h-full transition-all duration-300"
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.65, delay: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-amber-500 h-full origin-left"
                 style={{ width: `${fixedPct}%` }}
                 title={`Aset Tetap Net: ${fixedPct.toFixed(1)}%`}
               />
@@ -455,34 +528,58 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block shrink-0" />
               Kas Likuid{' '}
               <span className="font-mono tabular-nums font-bold text-slate-800">
-                {liquidPct.toFixed(1)}%
+                <AnimatedKpiNumber
+                  value={liquidPct}
+                  precision={1}
+                  delay={0.1}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600 inline-block shrink-0" />
               Investasi{' '}
               <span className="font-mono tabular-nums font-bold text-slate-800">
-                {investPct.toFixed(1)}%
+                <AnimatedKpiNumber
+                  value={investPct}
+                  precision={1}
+                  delay={0.16}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block shrink-0" />
               Aset Tetap Net{' '}
               <span className="font-mono tabular-nums font-bold text-slate-800">
-                {fixedPct.toFixed(1)}%
+                <AnimatedKpiNumber
+                  value={fixedPct}
+                  precision={1}
+                  delay={0.22}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </span>
           </div>
-        </div>
+        </motion.div>
       </div>
 
-      {/* 4-Column Interactive Balance Sheet Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+      {/* 4-Column Interactive Balance Sheet Summary KPI Cards */}
+      <motion.div
+        variants={kpiGridVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px bg-slate-200 border border-slate-200 rounded-xl overflow-hidden"
+      >
         {/* 1. Kas Likuid */}
-        <button
+        <motion.button
           type="button"
+          variants={kpiCardVariants}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.99 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => setActiveNetWorthModal('liquid')}
-          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
@@ -491,23 +588,46 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 Kas Likuid
               </span>
               <span className="font-mono tabular-nums text-[11px] text-slate-400">
-                {liquidPct.toFixed(1)}%
+                <AnimatedKpiNumber
+                  value={liquidPct}
+                  precision={1}
+                  delay={0.08}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </div>
             <div className="text-lg font-black font-mono tabular-nums text-slate-900">
-              {formatValue(totalLiquidWithEmergency)}
+              <AnimatedKpiNumber
+                value={totalLiquidWithEmergency}
+                format={formatValue}
+                isMasked={isFocusMode}
+                delay={0.08}
+                duration={0.8}
+              />
             </div>
             <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Kas &amp; Bank ({liquidAccounts.length})</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
-                  {formatValue(totalLiquidAssets)}
+                  <AnimatedKpiNumber
+                    value={totalLiquidAssets}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.12}
+                    duration={0.7}
+                  />
                 </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span>Dana Darurat</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
-                  {formatValue(totalEmergency)}
+                  <AnimatedKpiNumber
+                    value={totalEmergency}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.14}
+                    duration={0.7}
+                  />
                 </span>
               </div>
             </div>
@@ -516,13 +636,17 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
             <span>Lihat rincian item</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
-        </button>
+        </motion.button>
 
         {/* 2. Aset Investasi */}
-        <button
+        <motion.button
           type="button"
+          variants={kpiCardVariants}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.99 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => setActiveNetWorthModal('investment')}
-          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
         >
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
@@ -531,11 +655,22 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 Aset Investasi
               </span>
               <span className="font-mono tabular-nums text-[11px] text-slate-400">
-                {investPct.toFixed(1)}%
+                <AnimatedKpiNumber
+                  value={investPct}
+                  precision={1}
+                  delay={0.16}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </div>
             <div className="text-lg font-black font-mono tabular-nums text-slate-900">
-              {formatValue(totalInvestments)}
+              <AnimatedKpiNumber
+                value={totalInvestments}
+                format={formatValue}
+                isMasked={isFocusMode}
+                delay={0.16}
+                duration={0.8}
+              />
             </div>
             <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
@@ -551,8 +686,13 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                     totalInvestmentGain >= 0 ? 'text-emerald-600' : 'text-rose-600'
                   }`}
                 >
-                  {totalInvestmentGain >= 0 ? '+' : ''}
-                  {formatValue(totalInvestmentGain)}
+                  <AnimatedKpiNumber
+                    value={totalInvestmentGain}
+                    isMasked={isFocusMode}
+                    delay={0.2}
+                    duration={0.7}
+                    format={(v) => `${v >= 0 ? '+' : ''}${formatValue(v)}`}
+                  />
                 </span>
               </div>
             </div>
@@ -561,13 +701,17 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
             <span>Lihat rincian item</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
-        </button>
+        </motion.button>
 
         {/* 3. Aset Tetap (Net Penyusutan) */}
-        <button
+        <motion.button
           type="button"
+          variants={kpiCardVariants}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.99 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => setActiveNetWorthModal('fixed')}
-          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
         >
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
@@ -576,17 +720,34 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 Aset Tetap (Net)
               </span>
               <span className="font-mono tabular-nums text-[11px] text-slate-400">
-                {fixedPct.toFixed(1)}%
+                <AnimatedKpiNumber
+                  value={fixedPct}
+                  precision={1}
+                  delay={0.24}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </div>
             <div className="text-lg font-black font-mono tabular-nums text-slate-900">
-              {formatValue(totalFixedAssets)}
+              <AnimatedKpiNumber
+                value={totalFixedAssets}
+                format={formatValue}
+                isMasked={isFocusMode}
+                delay={0.24}
+                duration={0.8}
+              />
             </div>
             <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Nilai Dasar / Ekuitas</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
-                  {formatValue(totalFixedAssetBasis)}
+                  <AnimatedKpiNumber
+                    value={totalFixedAssetBasis}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.28}
+                    duration={0.7}
+                  />
                 </span>
               </div>
               <div className="flex justify-between gap-2">
@@ -596,8 +757,13 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                     totalFixedAssetNetChange >= 0 ? 'text-emerald-600' : 'text-amber-700'
                   }`}
                 >
-                  {totalFixedAssetNetChange >= 0 ? '+' : '-'}
-                  {formatValue(Math.abs(totalFixedAssetNetChange))}
+                  <AnimatedKpiNumber
+                    value={totalFixedAssetNetChange}
+                    isMasked={isFocusMode}
+                    delay={0.3}
+                    duration={0.7}
+                    format={(v) => `${v >= 0 ? '+' : '-'}${formatValue(Math.abs(v))}`}
+                  />
                 </span>
               </div>
             </div>
@@ -612,13 +778,17 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
             </span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
-        </button>
+        </motion.button>
 
         {/* 4. Total Liabilitas / Utang */}
-        <button
+        <motion.button
           type="button"
+          variants={kpiCardVariants}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.99 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => setActiveNetWorthModal('debt')}
-          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+          className="p-4 flex flex-col justify-between space-y-3 text-left bg-white hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
         >
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
@@ -627,27 +797,52 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 Total Kewajiban
               </span>
               <span className="font-mono tabular-nums text-[11px] text-rose-600 font-bold">
-                {totalCurrentAssets > 0
-                  ? `${((totalDebts / totalCurrentAssets) * 100).toFixed(1)}%`
-                  : totalDebts > 0
-                  ? '100.0%'
-                  : '0.0%'}
+                <AnimatedKpiNumber
+                  value={
+                    totalCurrentAssets > 0
+                      ? (totalDebts / totalCurrentAssets) * 100
+                      : totalDebts > 0
+                      ? 100
+                      : 0
+                  }
+                  precision={1}
+                  delay={0.32}
+                  format={(v) => `${v.toFixed(1)}%`}
+                />
               </span>
             </div>
             <div className="text-lg font-black font-mono tabular-nums text-rose-600">
-              {totalDebts > 0 ? `-${formatValue(totalDebts)}` : formatValue(0)}
+              <AnimatedKpiNumber
+                value={totalDebts}
+                isMasked={isFocusMode}
+                delay={0.32}
+                duration={0.8}
+                format={(v) => (v > 0 ? `-${formatValue(v)}` : formatValue(0))}
+              />
             </div>
             <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Pinjaman &amp; KPR</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
-                  {formatValue(loanDebtsOnly)}
+                  <AnimatedKpiNumber
+                    value={loanDebtsOnly}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.35}
+                    duration={0.7}
+                  />
                 </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span>Kartu Kredit &amp; PayLater</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
-                  {formatValue(totalCreditCardBills)}
+                  <AnimatedKpiNumber
+                    value={totalCreditCardBills}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.38}
+                    duration={0.7}
+                  />
                 </span>
               </div>
             </div>
@@ -656,8 +851,8 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
             <span>Lihat rincian item</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
-        </button>
-      </div>
+        </motion.button>
+      </motion.div>
 
       {/* Centered Modal Rincian Item & Navigasi Cepat */}
       {activeNetWorthModal && (
@@ -1436,6 +1631,7 @@ export interface WawasanAIProps {
   result: WeeklyFinancialPrioritiesResult;
   lastAnalyzedAt: string;
   isRefreshing: boolean;
+  isFocusMode?: boolean;
   onTriggerAnalysis: () => void;
   onQuickAction: (tab: string) => void;
   formatValue: (amount: number, isSensitive?: boolean) => string;
@@ -1445,6 +1641,7 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
   result,
   lastAnalyzedAt,
   isRefreshing,
+  isFocusMode = false,
   onTriggerAnalysis,
   onQuickAction,
   formatValue,
@@ -1503,7 +1700,12 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
                 Pengeluaran 7 Hari
               </span>
               <span className="font-mono tabular-nums font-bold text-slate-900">
-                {formatValue(result.thisWeekExpense)}
+                <AnimatedKpiNumber
+                  value={result.thisWeekExpense}
+                  format={formatValue}
+                  isMasked={isFocusMode}
+                  duration={0.75}
+                />
               </span>
             </div>
             <div className="border-l border-slate-200 pl-4">
@@ -3084,6 +3286,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         healthStatus={healthStatus}
         healthColor={healthColor}
         healthRatioText={healthRatioText}
+        isFocusMode={isFocusMode}
         formatValue={formatValue}
         onSyncFixedAssetDepreciation={onSyncFixedAssetDepreciation}
         onSyncAllFixedAssetDepreciations={onSyncAllFixedAssetDepreciations}
@@ -3091,22 +3294,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       />
 
       {/* KARTU RINGKASAN PENCAPAIAN TABUNGAN GABUNGAN (RENCANA ANGGARAN + TARGET TABUNGAN) */}
-      <SavingsAchievementCard
-        budgets={budgets}
-        transactions={transactions}
-        savingsGoals={savingsGoals}
-        activeMonthStr={activeMonthStr}
-        activeMonthLabel={`${INDONESIAN_MONTHS[actualMonth - 1]} ${actualYear}`}
-        formatValue={formatValue}
-        onOpenBudgetTab={() => onQuickAction('budget')}
-        onOpenAddGoal={handleOpenAddGoal}
-        onScrollToGoals={() => {
-          savingsGoalsSectionRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start',
-          });
-        }}
-      />
+      <motion.div variants={cardVariants}>
+        <SavingsAchievementCard
+          budgets={budgets}
+          transactions={transactions}
+          savingsGoals={savingsGoals}
+          activeMonthStr={activeMonthStr}
+          activeMonthLabel={`${INDONESIAN_MONTHS[actualMonth - 1]} ${actualYear}`}
+          formatValue={formatValue}
+          onOpenBudgetTab={() => onQuickAction('budget')}
+          onOpenAddGoal={handleOpenAddGoal}
+          onScrollToGoals={() => {
+            savingsGoalsSectionRef.current?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
+          }}
+        />
+      </motion.div>
 
       {/* GRAFIK TREND NET WORTH 6 BULAN TERAKHIR + PROYEKSI 3 BULAN */}
       <TrendNetWorthChart
@@ -3115,6 +3320,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         isFocusMode={isFocusMode}
         formatValue={formatValue}
         formatCompactValue={formatCompactValue}
+      />
+
+      {/* GRAFIK TREN SALDO KAS & BANK 6 BULAN TERAKHIR (RECHARTS) */}
+      <CashBankTrend6MonthsCard
+        accounts={accounts}
+        transactions={transactions}
+        systemTodayStr={systemTodayStr}
+        isFocusMode={isFocusMode}
+        formatValue={formatValue}
+        formatCompactValue={formatCompactValue}
+        onOpenAccountsTab={() => onQuickAction('accounts')}
       />
 
       {/* SPENDING TRENDS: PENGELUARAN BULANAN VS ANGGARAN (6 BULAN TERAKHIR) */}
@@ -3133,6 +3349,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         result={weeklyPrioritiesResult}
         lastAnalyzedAt={lastAnalyzedAt}
         isRefreshing={isRefreshingInsights}
+        isFocusMode={isFocusMode}
         onTriggerAnalysis={handleTriggerWawasanAi}
         onQuickAction={onQuickAction}
         formatValue={formatValue}
@@ -3163,7 +3380,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-slate-400 font-semibold">Skor Utama:</span>
             <div className="px-3 py-1 bg-slate-900 border border-slate-700 rounded-xl font-mono font-black text-lg text-emerald-400 shadow-inner">
-              {financialHealthScore.totalScore} / 100
+              <AnimatedKpiNumber
+                value={financialHealthScore.totalScore}
+                duration={0.9}
+                format={(v) => `${Math.round(v)}`}
+              />{' '}
+              / 100
             </div>
           </div>
         </div>
@@ -3171,7 +3393,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         {/* MAIN SCORE & BREAKDOWN GRID */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           {/* SCORE GAUGE DISPLAY (md:col-span-4) */}
-          <div className="md:col-span-4 bg-slate-950/80 p-5 rounded-2xl border border-slate-800 flex flex-col items-center justify-center text-center space-y-3 relative overflow-hidden">
+          <motion.div
+            variants={kpiCardVariants}
+            className="md:col-span-4 bg-slate-950/80 p-5 rounded-2xl border border-slate-800 flex flex-col items-center justify-center text-center space-y-3 relative overflow-hidden"
+          >
             <div className="relative flex items-center justify-center">
               {/* Outer SVG Ring Gauge */}
               <svg className="w-36 h-36 transform -rotate-90">
@@ -3184,22 +3409,29 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   className="text-slate-800"
                   fill="transparent"
                 />
-                <circle
+                <motion.circle
                   cx="72"
                   cy="72"
                   r="58"
                   stroke={financialHealthScore.ringColor}
                   strokeWidth="10"
                   strokeDasharray={364.4}
-                  strokeDashoffset={364.4 - (364.4 * financialHealthScore.totalScore) / 100}
+                  initial={{ strokeDashoffset: 364.4 }}
+                  animate={{
+                    strokeDashoffset: 364.4 - (364.4 * financialHealthScore.totalScore) / 100,
+                  }}
+                  transition={{ duration: 0.95, ease: [0.16, 1, 0.3, 1] }}
                   strokeLinecap="round"
-                  className="transition-all duration-1000 ease-out"
                   fill="transparent"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-3xl font-black tracking-tight text-white font-mono">
-                  {financialHealthScore.totalScore}
+                  <AnimatedKpiNumber
+                    value={financialHealthScore.totalScore}
+                    duration={0.95}
+                    format={(v) => `${Math.round(v)}`}
+                  />
                 </span>
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
                   Indeks / 100
@@ -3215,79 +3447,138 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 {financialHealthScore.summaryText}
               </p>
             </div>
-          </div>
+          </motion.div>
 
-          {/* SUB-METRICS BREAKDOWN CARDS (md:col-span-8) */}
+          {/* SUB-METRICS BREAKDOWN KPI CARDS (md:col-span-8) */}
           <div className="md:col-span-8 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <motion.div
+              variants={kpiGridVariants}
+              initial="hidden"
+              animate="show"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+            >
               {/* 1. Rasio Tabungan */}
-              <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+              <motion.div
+                variants={kpiCardVariants}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2"
+              >
                 <div className="flex items-center justify-between text-xs font-bold text-slate-300">
                   <span className="flex items-center gap-1.5 text-emerald-400">
                     <PiggyBank className="h-4 w-4" /> Rasio Tabungan
                   </span>
-                  <span className="font-mono text-white text-xs">{financialHealthScore.savingsScore}/100</span>
+                  <span className="font-mono text-white text-xs">
+                    <AnimatedKpiNumber
+                      value={financialHealthScore.savingsScore}
+                      delay={0.08}
+                      format={(v) => `${Math.round(v)}/100`}
+                    />
+                  </span>
                 </div>
                 <div className="text-lg font-extrabold text-white">
-                  {financialHealthScore.savingsRatioPct}% <span className="text-[10px] font-normal text-slate-400">dari pemasukan</span>
+                  <AnimatedKpiNumber
+                    value={Number(financialHealthScore.savingsRatioPct) || 0}
+                    precision={1}
+                    delay={0.08}
+                    format={(v) => `${v.toFixed(1)}%`}
+                  />{' '}
+                  <span className="text-[10px] font-normal text-slate-400">dari pemasukan</span>
                 </div>
                 <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-emerald-400 h-full rounded-full transition-all duration-500"
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+                    className="bg-emerald-400 h-full rounded-full origin-left"
                     style={{ width: `${Math.min(100, financialHealthScore.savingsScore)}%` }}
-                  ></div>
+                  />
                 </div>
                 <span className="text-[10px] text-slate-400 font-medium block">
                   {financialHealthScore.savingsGrade}
                 </span>
-              </div>
+              </motion.div>
 
               {/* 2. Beban Utang (DTI) */}
-              <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+              <motion.div
+                variants={kpiCardVariants}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2"
+              >
                 <div className="flex items-center justify-between text-xs font-bold text-slate-300">
                   <span className="flex items-center gap-1.5 text-amber-400">
                     <CreditCard className="h-4 w-4" /> Beban Utang (DTI)
                   </span>
-                  <span className="font-mono text-white text-xs">{financialHealthScore.debtScore}/100</span>
+                  <span className="font-mono text-white text-xs">
+                    <AnimatedKpiNumber
+                      value={financialHealthScore.debtScore}
+                      delay={0.16}
+                      format={(v) => `${Math.round(v)}/100`}
+                    />
+                  </span>
                 </div>
                 <div className="text-lg font-extrabold text-white">
-                  {financialHealthScore.dtiRatioPct}% <span className="text-[10px] font-normal text-slate-400">dari pemasukan</span>
+                  <AnimatedKpiNumber
+                    value={Number(financialHealthScore.dtiRatioPct) || 0}
+                    precision={1}
+                    delay={0.16}
+                    format={(v) => `${v.toFixed(1)}%`}
+                  />{' '}
+                  <span className="text-[10px] font-normal text-slate-400">dari pemasukan</span>
                 </div>
                 <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-amber-400 h-full rounded-full transition-all duration-500"
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="bg-amber-400 h-full rounded-full origin-left"
                     style={{ width: `${Math.min(100, financialHealthScore.debtScore)}%` }}
-                  ></div>
+                  />
                 </div>
                 <span className="text-[10px] text-slate-400 font-medium block">
                   {financialHealthScore.debtGrade}
                 </span>
-              </div>
+              </motion.div>
 
               {/* 3. Disiplin Anggaran */}
-              <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+              <motion.div
+                variants={kpiCardVariants}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2"
+              >
                 <div className="flex items-center justify-between text-xs font-bold text-slate-300">
                   <span className="flex items-center gap-1.5 text-blue-400">
                     <Target className="h-4 w-4" /> Disiplin Anggaran
                   </span>
-                  <span className="font-mono text-white text-xs">{financialHealthScore.budgetScore}/100</span>
+                  <span className="font-mono text-white text-xs">
+                    <AnimatedKpiNumber
+                      value={financialHealthScore.budgetScore}
+                      delay={0.24}
+                      format={(v) => `${Math.round(v)}/100`}
+                    />
+                  </span>
                 </div>
                 <div className="text-lg font-extrabold text-white">
                   {financialHealthScore.budgetScore >= 80 ? 'Terkendali' : 'Perlu Kontrol'}
                 </div>
                 <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-blue-400 h-full rounded-full transition-all duration-500"
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    className="bg-blue-400 h-full rounded-full origin-left"
                     style={{ width: `${Math.min(100, financialHealthScore.budgetScore)}%` }}
-                  ></div>
+                  />
                 </div>
                 <span className="text-[10px] text-slate-400 font-medium block">
                   {financialHealthScore.totalBudgetsEvaluated > 0
                     ? `${financialHealthScore.overBudgetCount} dari ${financialHealthScore.totalBudgetsEvaluated} anggaran overbudget`
                     : financialHealthScore.budgetGrade}
                 </span>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
 
             {/* KEY ACTIONABLE RECOMMENDATION */}
             <div className="p-3 bg-indigo-950/60 border border-indigo-800/60 rounded-xl text-xs text-indigo-200 flex items-start gap-2.5">
@@ -3498,10 +3789,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </button>
         </div>
 
-        {/* 4 CONSOLIDATED METRIC BLOCKS */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 4 CONSOLIDATED METRIC KPI BLOCKS */}
+        <motion.div
+          variants={kpiGridVariants}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
+        >
           {/* 1. Laba Rugi & Net Surplus Kas */}
-          <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2">
+          <motion.div
+            variants={kpiCardVariants}
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Laba Rugi & Net Kas</span>
               <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
@@ -3511,22 +3812,49 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
             </div>
             <div className="text-lg font-mono font-black text-slate-900">
-              {formatValue(monthlyIncome - monthlyExpense)}
+              <AnimatedKpiNumber
+                value={monthlyIncome - monthlyExpense}
+                format={formatValue}
+                isMasked={isFocusMode}
+                delay={0.08}
+                duration={0.8}
+              />
             </div>
             <div className="space-y-1 text-[11px] pt-1 border-t border-slate-200/60">
               <div className="flex justify-between text-slate-600">
                 <span>Pemasukan:</span>
-                <span className="font-mono font-bold text-emerald-600">{formatValue(monthlyIncome)}</span>
+                <span className="font-mono font-bold text-emerald-600">
+                  <AnimatedKpiNumber
+                    value={monthlyIncome}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.12}
+                    duration={0.7}
+                  />
+                </span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Pengeluaran:</span>
-                <span className="font-mono font-bold text-rose-600">{formatValue(monthlyExpense)}</span>
+                <span className="font-mono font-bold text-rose-600">
+                  <AnimatedKpiNumber
+                    value={monthlyExpense}
+                    format={formatValue}
+                    isMasked={isFocusMode}
+                    delay={0.14}
+                    duration={0.7}
+                  />
+                </span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* 2. Rasio Likuiditas & CFP */}
-          <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2">
+          <motion.div
+            variants={kpiCardVariants}
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Ketahanan Kas & Rasio CFP</span>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
@@ -3534,25 +3862,52 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
             </div>
             <div className="text-lg font-mono font-black text-slate-900">
-              {monthlyExpense > 0
-                ? ((totalLiquidAssets + totalEmergency) / monthlyExpense).toFixed(1)
-                : '—'}{' '}
+              {monthlyExpense > 0 ? (
+                <AnimatedKpiNumber
+                  value={(totalLiquidAssets + totalEmergency) / monthlyExpense}
+                  precision={1}
+                  delay={0.16}
+                  duration={0.8}
+                  format={(v) => v.toFixed(1)}
+                />
+              ) : (
+                '—'
+              )}{' '}
               <span className="text-xs font-sans font-bold text-slate-500">Bulan Kas</span>
             </div>
             <div className="space-y-1 text-[11px] pt-1 border-t border-slate-200/60">
               <div className="flex justify-between text-slate-600">
                 <span>Rasio Utang (DTI):</span>
-                <span className="font-mono font-bold text-amber-600">{financialHealthScore.dtiRatioPct}%</span>
+                <span className="font-mono font-bold text-amber-600">
+                  <AnimatedKpiNumber
+                    value={Number(financialHealthScore.dtiRatioPct) || 0}
+                    precision={1}
+                    delay={0.2}
+                    format={(v) => `${v.toFixed(1)}%`}
+                  />
+                </span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Rasio Tabungan:</span>
-                <span className="font-mono font-bold text-emerald-600">{financialHealthScore.savingsRatioPct}%</span>
+                <span className="font-mono font-bold text-emerald-600">
+                  <AnimatedKpiNumber
+                    value={Number(financialHealthScore.savingsRatioPct) || 0}
+                    precision={1}
+                    delay={0.22}
+                    format={(v) => `${v.toFixed(1)}%`}
+                  />
+                </span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* 3. Pohon Anggaran & Kebocoran */}
-          <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2">
+          <motion.div
+            variants={kpiCardVariants}
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Anggaran & Kebocoran</span>
               <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
@@ -3562,22 +3917,50 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
             </div>
             <div className="text-lg font-mono font-black text-slate-900">
-              {budgets.length > 0 ? `${financialHealthScore.overBudgetCount} / ${budgets.length}` : '0 Alert'}
+              {budgets.length > 0 ? (
+                <>
+                  <AnimatedKpiNumber
+                    value={financialHealthScore.overBudgetCount}
+                    delay={0.24}
+                    format={(v) => `${Math.round(v)}`}
+                  />{' '}
+                  / {budgets.length}
+                </>
+              ) : (
+                '0 Alert'
+              )}
             </div>
             <div className="space-y-1 text-[11px] pt-1 border-t border-slate-200/60">
               <div className="flex justify-between text-slate-600">
                 <span>Disiplin Anggaran:</span>
-                <span className="font-mono font-bold text-slate-800">{financialHealthScore.budgetScore}/100</span>
+                <span className="font-mono font-bold text-slate-800">
+                  <AnimatedKpiNumber
+                    value={financialHealthScore.budgetScore}
+                    delay={0.28}
+                    format={(v) => `${Math.round(v)}/100`}
+                  />
+                </span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Anomali Kebocoran:</span>
-                <span className="font-mono font-bold text-slate-800">{weeklyPrioritiesResult.anomalyCount}</span>
+                <span className="font-mono font-bold text-slate-800">
+                  <AnimatedKpiNumber
+                    value={weeklyPrioritiesResult.anomalyCount}
+                    delay={0.3}
+                    format={(v) => `${Math.round(v)}`}
+                  />
+                </span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* 4. Audit Ledger Dual-Entry & COA */}
-          <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2">
+          <motion.div
+            variants={kpiCardVariants}
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/80 space-y-2"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Audit Ledger Dual-Entry</span>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1">
@@ -3586,20 +3969,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
             </div>
             <div className="text-lg font-mono font-black text-emerald-600">
-              100% Verified
+              <AnimatedKpiNumber
+                value={100}
+                delay={0.32}
+                duration={0.85}
+                format={(v) => `${Math.round(v)}% Verified`}
+              />
             </div>
             <div className="space-y-1 text-[11px] pt-1 border-t border-slate-200/60">
               <div className="flex justify-between text-slate-600">
                 <span>Master Akun Kas & Bank:</span>
-                <span className="font-mono font-bold text-slate-800">{accounts.length} Akun</span>
+                <span className="font-mono font-bold text-slate-800">
+                  <AnimatedKpiNumber
+                    value={accounts.length}
+                    delay={0.35}
+                    format={(v) => `${Math.round(v)} Akun`}
+                  />
+                </span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Integritas Jurnal:</span>
                 <span className="font-mono font-bold text-emerald-600">Terverifikasi</span>
               </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
         {/* QUICK NAVIGATION SHORTCUT BUTTONS TO DETAILED REPORTS */}
         <div className="pt-2 border-t border-slate-100">

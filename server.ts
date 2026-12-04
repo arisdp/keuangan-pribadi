@@ -10,6 +10,7 @@ import {
   createSlidingWindowRateLimiter,
   extractSessionFromRequest,
   getClientIp,
+  isCsrfRequestValid,
 } from "./src/server/security";
 import {
   classifyDebtMarketBucket,
@@ -26,16 +27,16 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
 
   app.disable("x-powered-by");
+  app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (process.env.NODE_ENV === "production") {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
       res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'"
       );
     }
     next();
@@ -58,6 +59,12 @@ async function startServer() {
       req.path === "/db"
     ) {
       return next();
+    }
+    if (!isCsrfRequestValid(req)) {
+      return res.status(403).json({
+        error: "Permintaan lintas-asal tidak diizinkan.",
+        code: "CSRF_CHECK_FAILED",
+      });
     }
     const session = extractSessionFromRequest(req);
     if (!session) {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { logger } from '../utils/logger';
+import { apiFetch } from '../apiClient';
 import { motion, AnimatePresence } from 'motion/react';
 import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
@@ -227,7 +228,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       const masterCatNames = masterCategories ? flattenCategoryHierarchy(masterCategories).map(c => c.name) : [];
       const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames, 'Makanan', 'Transportasi', 'Hiburan', 'Utilitas & Tagihan', 'Belanja Bulanan', 'Gaji Utama']));
 
-      const res = await fetch('/api/parse-natural-transaction', {
+      const res = await apiFetch('/api/parse-natural-transaction', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
@@ -354,7 +355,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       const masterCatNames = masterCategories ? flattenCategoryHierarchy(masterCategories).map(c => c.name) : [];
       const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames, 'Makanan & Minuman', 'Transportasi', 'Hiburan', 'Utilitas & Tagihan', 'Belanja Bulanan', 'Gaji Utama', 'Operasional Usaha', 'Kesehatan']));
 
-      const res = await fetch('/api/suggest-category-cleanup', {
+      const res = await apiFetch('/api/suggest-category-cleanup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -642,7 +643,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       const masterCatNames = masterCategories ? flattenCategoryHierarchy(masterCategories).map(c => c.name) : [];
       const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames]));
 
-      const res = await fetch('/api/suggest-category', {
+      const res = await apiFetch('/api/suggest-category', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

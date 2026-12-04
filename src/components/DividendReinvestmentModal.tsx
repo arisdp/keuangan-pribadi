@@ -3,6 +3,7 @@ import { InvestmentAsset, Transaction } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { parseLocalDate } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
+import { apiFetch } from '../apiClient';
 import {
   X,
   RefreshCw,
@@ -461,7 +462,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
     setAiYieldError(null);
 
     try {
-      const response = await fetch('/api/estimate-asset-yield', {
+      const response = await apiFetch('/api/estimate-asset-yield', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

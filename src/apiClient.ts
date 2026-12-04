@@ -179,6 +179,64 @@ interface InterceptedFetchResult<T = any> {
   error?: InterceptedApiError;
 }
 
+// Strictly in-memory session token (NEVER persisted to localStorage or sessionStorage).
+// Guarantees reliable authentication inside cross-site iframes even if third-party cookies are blocked.
+let inMemorySessionToken: string | null = null;
+
+export function setInMemorySessionToken(token?: string | null): void {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  inMemorySessionToken = clean.length > 0 ? clean : null;
+}
+
+export function clearInMemorySessionToken(): void {
+  inMemorySessionToken = null;
+}
+
+export function getAuthHeaders(extraHeaders?: HeadersInit): Headers {
+  const headers = new Headers(extraHeaders);
+  if (!headers.has('X-Requested-With')) {
+    headers.set('X-Requested-With', 'XMLHttpRequest');
+  }
+  if (inMemorySessionToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${inMemorySessionToken}`);
+  }
+  return headers;
+}
+
+/**
+ * Authenticated fetch helper for same-origin `/api/*` calls.
+ * Never mutates `window.fetch` (which may be getter-only in sandboxed iframes).
+ */
+export function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const rawUrl =
+    typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input instanceof Request
+          ? input.url
+          : '';
+
+  const isSameOriginApi =
+    typeof rawUrl === 'string' &&
+    (rawUrl.startsWith('/api/') ||
+      rawUrl === '/api' ||
+      (typeof window !== 'undefined' &&
+        typeof window.location?.origin === 'string' &&
+        (rawUrl.startsWith(`${window.location.origin}/api/`) ||
+          rawUrl === `${window.location.origin}/api`)));
+
+  if (!isSameOriginApi) {
+    return fetch(input, init);
+  }
+
+  return fetch(input, {
+    credentials: 'same-origin',
+    ...init,
+    headers: getAuthHeaders(init?.headers ?? (input instanceof Request ? input.headers : undefined)),
+  });
+}
+
 /**
  * Pembungkus fetch terpusat untuk seluruh panggilan di apiClient.ts
  * agar setiap respons error melewati interceptor penyensor database secara konsisten.
@@ -190,10 +248,7 @@ async function apiFetchJson<T = any>(
 ): Promise<InterceptedFetchResult<T>> {
   let res: Response;
   try {
-    res = await fetch(url, {
-      credentials: 'same-origin',
-      ...init,
-    });
+    res = await apiFetch(url, init);
   } catch (networkError) {
     return {
       ok: false,
@@ -601,6 +656,10 @@ export const loginUserPostgres = async (credentials: PostgresUserCredentials) =>
     throw errObj;
   }
 
+  if (typeof result.data?.sessionToken === 'string') {
+    setInMemorySessionToken(result.data.sessionToken);
+  }
+
   logClientInteraction({
     action: 'POST /api/db/auth/login',
     status: 'SUCCESS',
@@ -638,6 +697,10 @@ export const registerUserPostgres = async (userData: { username: string; passwor
     errObj.details = intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '';
     errObj.isSystemError = intercepted.isSystemError;
     throw errObj;
+  }
+
+  if (typeof result.data?.sessionToken === 'string') {
+    setInMemorySessionToken(result.data.sessionToken);
   }
 
   logClientInteraction({
@@ -694,7 +757,13 @@ export const fetchCurrentSessionUser = async (): Promise<{
     cache: 'no-store',
   });
   if (!result.ok || !result.data?.authenticated || !result.data?.user) {
+    if (result.status === 401) {
+      clearInMemorySessionToken();
+    }
     return { authenticated: false };
+  }
+  if (typeof result.data?.sessionToken === 'string') {
+    setInMemorySessionToken(result.data.sessionToken);
   }
   return {
     authenticated: true,
@@ -707,6 +776,7 @@ export const logoutUserPostgres = async (): Promise<{ success: boolean }> => {
     method: 'POST',
     headers: buildSecureDbHeaders(),
   });
+  clearInMemorySessionToken();
   logClientInteraction({
     action: 'POST /api/db/auth/logout',
     status: result.ok ? 'SUCCESS' : 'WARNING',
@@ -776,6 +846,7 @@ export const deleteAccountPostgres = async (confirmText: string, password?: stri
     throw new Error(intercepted.userMessage);
   }
 
+  clearInMemorySessionToken();
   logClientInteraction({
     action: 'DELETE /api/db/me',
     status: 'SUCCESS',
@@ -844,6 +915,7 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
       lastErrorMsg = intercepted.userMessage;
 
       if (result.status === 401) {
+        clearInMemorySessionToken();
         logClientInteraction({
           action: 'POST /api/db/sync',
           status: 'FAILURE',
@@ -1002,6 +1074,9 @@ export const syncFromPostgres = async (_userId?: string) => {
       errorCode: intercepted.errorCode,
     });
 
+    if (result.status === 401) {
+      clearInMemorySessionToken();
+    }
     return {
       _syncError: true,
       _unauthorized: result.status === 401,

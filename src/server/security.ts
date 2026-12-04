@@ -164,41 +164,110 @@ export function parseCookieHeader(cookieHeader?: string | null): Record<string, 
   return cookies;
 }
 
+export function isSecureRequest(
+  req?: Pick<Request, 'headers'> & { secure?: boolean }
+): boolean {
+  if (process.env.NODE_ENV === 'production') return true;
+  if (!req) return false;
+  if (req.secure === true) return true;
+  const fwdProto = req.headers?.['x-forwarded-proto'];
+  if (typeof fwdProto === 'string' && fwdProto.toLowerCase().includes('https')) {
+    return true;
+  }
+  const origin = req.headers?.origin;
+  if (typeof origin === 'string' && origin.toLowerCase().startsWith('https://')) {
+    return true;
+  }
+  const referer = req.headers?.referer;
+  if (typeof referer === 'string' && referer.toLowerCase().startsWith('https://')) {
+    return true;
+  }
+  return false;
+}
+
 export function buildSessionCookieHeader(
   token: string,
-  opts?: { isProduction?: boolean; maxAgeSeconds?: number }
+  opts?: { isProduction?: boolean; isSecureContext?: boolean; maxAgeSeconds?: number }
 ): string {
-  const isProd = opts?.isProduction ?? process.env.NODE_ENV === 'production';
+  const isSecure =
+    opts?.isSecureContext ?? opts?.isProduction ?? process.env.NODE_ENV === 'production';
   const maxAge = opts?.maxAgeSeconds ?? DEFAULT_SESSION_TTL_SECONDS;
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'HttpOnly',
-    'SameSite=Lax',
+    isSecure ? 'SameSite=None' : 'SameSite=Lax',
     'Path=/',
     `Max-Age=${maxAge}`,
   ];
-  if (isProd) {
-    parts.push('Secure');
+  if (isSecure) {
+    parts.push('Secure', 'Partitioned');
   }
   return parts.join('; ');
 }
 
-export function buildClearSessionCookieHeader(isProduction?: boolean): string {
-  const isProd = isProduction ?? process.env.NODE_ENV === 'production';
+export function buildClearSessionCookieHeader(isSecureOrProduction?: boolean): string {
+  const isSecure = isSecureOrProduction ?? process.env.NODE_ENV === 'production';
   const parts = [
     `${SESSION_COOKIE_NAME}=`,
     'HttpOnly',
-    'SameSite=Lax',
+    isSecure ? 'SameSite=None' : 'SameSite=Lax',
     'Path=/',
     'Max-Age=0',
   ];
-  if (isProd) {
-    parts.push('Secure');
+  if (isSecure) {
+    parts.push('Secure', 'Partitioned');
   }
   return parts.join('; ');
 }
 
+export function extractBearerTokenFromHeader(authHeader?: string | string[] | null): string | null {
+  if (!authHeader) return null;
+  const raw = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+  if (typeof raw !== 'string') return null;
+  const match = raw.match(/^\s*Bearer\s+([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\s*$/i);
+  return match ? match[1] : null;
+}
+
+export function isCsrfRequestValid(
+  req: Pick<Request, 'headers'> & { method?: string }
+): boolean {
+  const method = String(req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return true;
+  }
+  // Bearer-authenticated requests are inherently CSRF-resistant (not sent automatically by browser)
+  if (extractBearerTokenFromHeader(req.headers?.authorization)) {
+    return true;
+  }
+  // Custom header check (cannot be sent cross-origin without CORS preflight approval)
+  const xRequestedWith = req.headers?.['x-requested-with'];
+  if (typeof xRequestedWith === 'string' && xRequestedWith.trim().length > 0) {
+    return true;
+  }
+  // Verify Origin matches X-Forwarded-Host or Host
+  const originHeader = req.headers?.origin;
+  if (typeof originHeader !== 'string' || !originHeader.trim()) {
+    return true;
+  }
+  const hostHeader =
+    (typeof req.headers?.['x-forwarded-host'] === 'string' && req.headers['x-forwarded-host'].split(',')[0].trim()) ||
+    (typeof req.headers?.host === 'string' && req.headers.host.trim()) ||
+    '';
+  if (!hostHeader) return false;
+  try {
+    const parsedOrigin = new URL(originHeader);
+    return parsedOrigin.host.toLowerCase() === hostHeader.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export function extractSessionFromRequest(req: Pick<Request, 'headers'>): SessionPayload | null {
+  const bearerToken = extractBearerTokenFromHeader(req.headers?.authorization);
+  if (bearerToken) {
+    const fromBearer = verifySessionToken(bearerToken);
+    if (fromBearer) return fromBearer;
+  }
   const cookies = parseCookieHeader(req.headers?.cookie);
   const rawToken = cookies[SESSION_COOKIE_NAME];
   return verifySessionToken(rawToken);

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { apiFetch } from '../apiClient';
 import { CategoryBudget, SavingsGoal, Transaction } from '../types';
 import {
   classifyTransaction,
@@ -352,7 +353,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
     const timerId = window.setTimeout(async () => {
       try {
         lastForcedNonceRef.current = aiRefreshNonce;
-        const res = await fetch('/api/savings-projection', {
+        const res = await apiFetch('/api/savings-projection', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(aiRequestPayload),

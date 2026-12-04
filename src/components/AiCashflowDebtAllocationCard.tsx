@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { apiFetch } from '../apiClient';
 import {
   Sparkles,
   Loader2,
@@ -91,7 +92,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const response = await fetch('/api/ai-cashflow-debt-allocation', {
+      const response = await apiFetch('/api/ai-cashflow-debt-allocation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

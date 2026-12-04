@@ -7,6 +7,7 @@ import {
 } from '../utils/debtStrategyAnalytics';
 import { isOperatingExpense, isOperatingIncome } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
+import { apiFetch } from '../apiClient';
 
 interface AiDebtStrategyResult {
   recommendedStrategy: 'avalanche' | 'snowball';
@@ -82,7 +83,7 @@ export const AiDebtStrategyDeepPanel: React.FC<AiDebtStrategyDeepPanelProps> = (
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const response = await fetch('/api/ai-debt-strategy', {
+      const response = await apiFetch('/api/ai-debt-strategy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

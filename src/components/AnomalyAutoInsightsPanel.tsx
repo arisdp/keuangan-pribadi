@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, RefreshCw, Sparkles } from 'lucide-react';
 import { AnomalyDistributionSlice } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
+import { apiFetch } from '../apiClient';
 
 export interface AnomalyCategoryActionInsight {
   mainCategory: string;
@@ -96,7 +97,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
       setError(null);
 
       try {
-        const res = await fetch('/api/anomaly-auto-insights', {
+        const res = await apiFetch('/api/anomaly-auto-insights', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,

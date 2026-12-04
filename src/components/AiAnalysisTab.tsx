@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { logger } from '../utils/logger';
+import { apiFetch } from '../apiClient';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal } from '../types';
 import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Coins, Percent, PiggyBank, Wallet, Calendar, Scale, Flame, Snowflake, Zap, Award, ListOrdered, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
@@ -463,7 +464,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     setConsolidationError(null);
     setAppliedGroupIds([]);
     try {
-      const response = await fetch('/api/analyze-category-consolidation', {
+      const response = await apiFetch('/api/analyze-category-consolidation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -526,7 +527,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     setTrendLoading(true);
     setTrendError(null);
     try {
-      const response = await fetch('/api/analyze-3month-trend', {
+      const response = await apiFetch('/api/analyze-3month-trend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transactions, budgets }),
@@ -549,7 +550,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     setCompareLoading(true);
     setCompareError(null);
     try {
-      const response = await fetch('/api/compare-monthly-expenses', {
+      const response = await apiFetch('/api/compare-monthly-expenses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transactions, budgets }),
@@ -572,7 +573,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     setAnomalyLoading(true);
     setAnomalyError(null);
     try {
-      const response = await fetch('/api/detect-anomalies', {
+      const response = await apiFetch('/api/detect-anomalies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transactions, budgets }),
@@ -807,7 +808,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/analyze', {
+      const response = await apiFetch('/api/analyze', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

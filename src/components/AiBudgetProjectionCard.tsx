@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { apiFetch } from '../apiClient';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -96,7 +97,7 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
       setError(null);
 
       try {
-        const response = await fetch('/api/ai-budget-projection', {
+        const response = await apiFetch('/api/ai-budget-projection', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,

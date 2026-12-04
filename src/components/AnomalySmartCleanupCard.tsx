@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { apiFetch } from '../apiClient';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -511,7 +512,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
           };
         });
 
-      const response = await fetch('/api/smart-cleanup-suggest-categories', {
+      const response = await apiFetch('/api/smart-cleanup-suggest-categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../apiClient';
 import { InvestmentAsset, RiskProfile, AIDiversificationResult } from '../types';
 import { X, Sparkles, ShieldCheck, TrendingUp, AlertTriangle, CheckCircle, BarChart3, RefreshCw, ArrowRight, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
@@ -123,7 +124,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
     setError(null);
 
     try {
-      const response = await fetch('/api/analyze-diversification', {
+      const response = await apiFetch('/api/analyze-diversification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

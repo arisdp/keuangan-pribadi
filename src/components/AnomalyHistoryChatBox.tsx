@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { apiFetch } from '../apiClient';
 import {
   AlertTriangle,
   Loader2,
@@ -101,7 +102,7 @@ export const AnomalyHistoryChatBox: React.FC<AnomalyHistoryChatBoxProps> = ({
     setLastFailedPrompt(null);
 
     try {
-      const res = await fetch('/api/anomaly-history-chat', {
+      const res = await apiFetch('/api/anomaly-history-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

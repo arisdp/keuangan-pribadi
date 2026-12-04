@@ -1,6 +1,5 @@
 import { syncToPostgres, syncFromPostgres, logoutUserPostgres } from './apiClient';
 import { GlobalToastContainer } from './components/GlobalToastContainer';
-import { GlobalUserMenu } from './components/GlobalUserMenu';
 import { showToast } from './utils/toast';
 import {
   clearAuditEvents,
@@ -419,6 +418,7 @@ export default function App() {
     'Perencanaan & Anggaran': true,
     'Portofolio & Utang': true,
     'Master Data & Konfigurasi Keuangan': true,
+    'Audit, Keamanan & Sistem': true,
   });
 
   const toggleNavGroup = (groupName: string) => {
@@ -3890,6 +3890,95 @@ export default function App() {
               </div>
             );
           })}
+          {/* Utility & System Group (Moved from Top Navbar) */}
+          {(() => {
+            const systemGroupName = 'Audit, Keamanan & Sistem';
+            const isSystemOpen = openNavGroups[systemGroupName] ?? true;
+            const totalSyncedIssues =
+              coaScanResult.totalLedgerAnomalies +
+              coaScanResult.totalDuplicates +
+              glAccountMismatchCount;
+
+            return (
+              <div className="space-y-1 pt-2 border-t border-slate-800/80">
+                <button
+                  type="button"
+                  onClick={() => toggleNavGroup(systemGroupName)}
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-200 transition cursor-pointer group"
+                >
+                  <span className="truncate">{systemGroupName}</span>
+                  {isSystemOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 shrink-0" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 shrink-0" />
+                  )}
+                </button>
+
+                {isSystemOpen && (
+                  <div className="space-y-0.5 pl-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowIntegrityModal(true)}
+                      title={
+                        glAccountMismatchCount > 0
+                          ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
+                          : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                      }
+                      className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        {totalSyncedIssues > 0 ? (
+                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                        ) : (
+                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                        )}
+                        <span className="truncate">Audit Akuntansi</span>
+                      </span>
+                      {totalSyncedIssues > 0 ? (
+                        <span className="text-[11px] font-mono tabular-nums font-bold text-rose-400 shrink-0">
+                          {totalSyncedIssues}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-emerald-400/90 shrink-0">
+                          OK
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAuditLogModal(true)}
+                      title="Buka Log Audit Aktivitas & Perubahan State Finansial (Ekspor JSON/CSV)"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
+                      <span className="truncate">Log Audit</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowSecurityModal(true)}
+                      title="Keamanan Akun: Ganti Kata Sandi, Kebijakan Privasi & Hapus Akun (UU PDP)"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <Settings className="h-4 w-4 text-slate-400 shrink-0" />
+                      <span className="truncate">Akun</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowBackupModal(true)}
+                      title="Cadangkan Seluruh Data Aplikasi ke File JSON Terenkripsi"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <Shield className="h-4 w-4 text-blue-400 shrink-0" />
+                      <span className="truncate">Backup</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </nav>
 
         {aiNavTooltipPos && anomalyDetectionResult.anomalies.length > 0 && (
@@ -3902,49 +3991,60 @@ export default function App() {
         )}
 
         {/* Help Onboarding Trigger */}
-        <div className="px-4 mb-3">
+        <div className="px-3.5 pb-2.5 pt-1 shrink-0">
           <button
+            type="button"
             onClick={() => setShowOnboarding(true)}
-            className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-slate-800 text-xs font-bold text-slate-200 hover:text-white hover:bg-slate-700/80 transition-all cursor-pointer border border-slate-700/40"
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-slate-800/90 text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-700/80 transition-colors cursor-pointer border border-slate-700/50 whitespace-nowrap"
           >
-            <HelpCircle className="h-3.5 w-3.5" />
-            Panduan Nusantara Wealth
+            <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>Panduan Nusantara Wealth</span>
           </button>
         </div>
 
-        {/* User Card Segment */}
-        <div className="p-4 border-t border-slate-800">
-          <div className="flex items-center justify-between bg-slate-800/40 p-2.5 rounded-xl border border-slate-800/60">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-sm shadow-inner shrink-0">
-                {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-100 truncate">{currentUser?.fullName || 'Pengguna'}</p>
-                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Premium Member</p>
-              </div>
+        {/* User Profile & Logout Footer */}
+        <div className="p-3.5 border-t border-slate-800 space-y-2.5 shrink-0">
+          <div
+            className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-slate-800/50 border border-slate-800/80"
+            title={`Masuk sebagai ${currentUser?.fullName || 'Pengguna'} (@${currentUser?.username || 'user'})`}
+          >
+            <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-sm shadow-inner shrink-0">
+              {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
             </div>
-            <button
-              onClick={handleLogout}
-              title="Keluar (Logout)"
-              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition shrink-0 cursor-pointer"
-            >
-              <LogOut className="h-4.5 w-4.5" />
-            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-slate-100 truncate">
+                {currentUser?.fullName || 'Pengguna'}
+              </p>
+              <p className="text-[11px] text-slate-400 font-medium truncate">
+                @{currentUser?.username || 'user'}
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Keluar (Logout)"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 hover:border-rose-500 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span>Keluar</span>
+          </button>
         </div>
       </aside>
 
       {/* MAIN CONTAINER (FLUID CSS GRID SHELL) */}
       <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-screen lg:min-h-0 lg:h-full min-w-0 w-full">
         
-        {/* Header */}
-        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 sticky top-0 z-20 transition-colors duration-200 gap-3">
+        {/* Clean Workspace Header */}
+        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 sticky top-0 z-20 transition-colors duration-200 gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="lg:hidden p-2 bg-slate-100 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer shrink-0"
               title="Buka Navigasi"
+              aria-label="Buka Navigasi"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -3983,83 +4083,24 @@ export default function App() {
                 ))}
               </select>
             </div>
-
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden md:block text-right">
-              <p className="text-[9px] text-slate-400 dark:text-slate-500 uppercase font-extrabold tracking-wider">Total Kas & Bank</p>
-              <p className="text-xs sm:text-sm font-black text-blue-600 dark:text-blue-400 font-mono">
+          {/* Right Zone: Quiet Liquid Balance Summary */}
+          <div className="flex items-center shrink-0">
+            <div className="text-right">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold leading-tight">
+                Total Kas &amp; Bank
+              </p>
+              <p className="text-xs sm:text-sm font-black text-blue-600 dark:text-blue-400 font-mono tabular-nums">
                 {formatCurrencyIDR(calculateTotalLiquidCash(accounts))}
               </p>
             </div>
-            
-            {(() => {
-              const totalSyncedIssues =
-                coaScanResult.totalLedgerAnomalies +
-                coaScanResult.totalDuplicates +
-                glAccountMismatchCount;
-              return (
-                <button
-                  onClick={() => setShowIntegrityModal(true)}
-                  className={`text-[10px] uppercase font-extrabold px-2.5 sm:px-3 py-1.5 rounded-lg border transition cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap shrink-0 ${
-                    totalSyncedIssues > 0
-                      ? 'text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700/70 bg-rose-50/90 dark:bg-rose-950/40 hover:border-rose-400'
-                      : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 border-emerald-200 dark:border-emerald-700/60 hover:border-emerald-300 bg-emerald-50/80 dark:bg-emerald-900/30'
-                  }`}
-                  title={
-                    glAccountMismatchCount > 0
-                      ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                      : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
-                  }
-                >
-                  {totalSyncedIssues > 0 ? (
-                    <AlertTriangle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                  ) : (
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  )}
-                  <span className="hidden sm:inline">Audit Akuntansi</span>
-                  {totalSyncedIssues > 0 && (
-                    <span className="font-mono tabular-nums">({totalSyncedIssues})</span>
-                  )}
-                </button>
-              );
-            })()}
-
-            <button
-              onClick={() => setShowAuditLogModal(true)}
-              className="text-[10px] uppercase font-extrabold text-slate-700 dark:text-slate-300 hover:text-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer bg-slate-50/90 dark:bg-slate-800/70 flex items-center gap-1.5 shadow-2xs"
-              title="Buka Log Audit Aktivitas & Perubahan State Finansial (Ekspor JSON/CSV)"
-            >
-              <ScrollText className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
-              <span className="hidden xl:inline">Log Audit</span>
-            </button>
-
-            <button
-              onClick={() => setShowSecurityModal(true)}
-              className="text-[10px] uppercase font-extrabold text-slate-700 dark:text-slate-300 hover:text-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer bg-slate-50/90 dark:bg-slate-800/70 flex items-center gap-1.5 shadow-2xs"
-              title="Keamanan Akun: Ganti Kata Sandi, Kebijakan Privasi & Hapus Akun (UU PDP)"
-            >
-              <Settings className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
-              <span className="hidden md:inline">Akun</span>
-            </button>
-
-            <button
-              onClick={() => setShowBackupModal(true)}
-              className="text-[10px] uppercase font-extrabold text-blue-700 dark:text-blue-400 hover:text-blue-800 border border-blue-200 dark:border-blue-700/60 hover:border-blue-300 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer bg-blue-50/80 dark:bg-blue-900/30 flex items-center gap-1.5 shadow-2xs"
-              title="Cadangkan Seluruh Data Aplikasi ke File JSON Terenkripsi"
-            >
-              <Shield className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="hidden sm:inline">Backup</span>
-            </button>
-
-            <GlobalUserMenu currentUser={currentUser} onLogout={handleLogout} />
           </div>
         </header>
 
         {/* MOBILE DRAWER NAVIGATION */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 sticky top-16 z-20 shadow-xl max-h-[80vh] overflow-y-auto">
+          <div className="lg:hidden bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 sticky top-16 z-20 shadow-xl max-h-[82vh] overflow-y-auto">
             {NAV_GROUPS.map((group) => (
               <div key={group.groupName} className="space-y-1">
                 <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
@@ -4071,6 +4112,7 @@ export default function App() {
                   return (
                     <div key={tab.id} className="relative">
                       <button
+                        type="button"
                         onClick={() => {
                           setActiveTab(tab.id);
                           setShowMobileAiTooltip(false);
@@ -4132,6 +4174,89 @@ export default function App() {
               </div>
             ))}
 
+            {/* Utility & System Menu in Mobile Drawer */}
+            {(() => {
+              const totalSyncedIssues =
+                coaScanResult.totalLedgerAnomalies +
+                coaScanResult.totalDuplicates +
+                glAccountMismatchCount;
+              return (
+                <div className="space-y-1">
+                  <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
+                    Audit, Keamanan &amp; Sistem
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowIntegrityModal(true);
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      {totalSyncedIssues > 0 ? (
+                        <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                      ) : (
+                        <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                      )}
+                      <span>Audit Akuntansi</span>
+                    </span>
+                    {totalSyncedIssues > 0 ? (
+                      <span className="font-mono tabular-nums text-rose-400">
+                        {totalSyncedIssues}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-emerald-400">OK</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowAuditLogModal(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  >
+                    <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
+                    <span>Log Audit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowSecurityModal(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  >
+                    <Settings className="h-4 w-4 text-slate-400 shrink-0" />
+                    <span>Akun</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBackupModal(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  >
+                    <Shield className="h-4 w-4 text-blue-400 shrink-0" />
+                    <span>Backup</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowOnboarding(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  >
+                    <HelpCircle className="h-4 w-4 text-slate-400 shrink-0" />
+                    <span>Panduan Nusantara Wealth</span>
+                  </button>
+                </div>
+              );
+            })()}
+
             <div className="pt-3 border-t border-slate-800 space-y-2.5">
               <div className="flex items-center gap-3 px-3 py-2 bg-slate-800/60 rounded-xl border border-slate-800">
                 <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-xs shrink-0">
@@ -4139,15 +4264,19 @@ export default function App() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-100 truncate">{currentUser?.fullName || 'Pengguna'}</p>
-                  <p className="text-[10px] text-slate-400 truncate">@{currentUser?.username || 'user'} • Premium Member</p>
+                  <p className="text-[11px] text-slate-400 truncate">@{currentUser?.username || 'user'}</p>
                 </div>
               </div>
               <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleLogout();
+                }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 transition cursor-pointer"
               >
-                <LogOut className="h-4.5 w-4.5 shrink-0" />
-                Keluar (Logout)
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span>Keluar</span>
               </button>
             </div>
           </div>
