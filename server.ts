@@ -35,7 +35,7 @@ async function startServer() {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
       res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
       );
     }
     next();
@@ -46,7 +46,7 @@ async function startServer() {
   // Mount API router
   app.use("/api/db", apiRouter);
 
-  // S4 Hardening: Protect all AI /api/* endpoints (except public health & firebase config) with session auth & rate limit
+  // S4 Hardening: Protect all AI /api/* endpoints (except public health & /api/db routes) with session auth & rate limit
   const aiRateLimiter = createSlidingWindowRateLimiter({
     windowMs: 15 * 60 * 1000,
     maxRequests: 60,
@@ -54,7 +54,6 @@ async function startServer() {
   app.use("/api", (req, res, next) => {
     if (
       req.path === "/health" ||
-      req.path === "/firebase-config" ||
       req.path.startsWith("/db/") ||
       req.path === "/db"
     ) {
@@ -87,26 +86,6 @@ async function startServer() {
   // API Route - Health Check
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
-  });
-
-  // API Route - Get Firebase Web Configuration
-  app.get("/api/firebase-config", (req, res) => {
-    const config = {
-      apiKey: process.env.FIREBASE_API_KEY,
-      authDomain: process.env.FIREBASE_AUTH_DOMAIN,
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
-      messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
-      appId: process.env.FIREBASE_APP_ID,
-    };
-
-    // Only mark as configured if key is present
-    const isConfigured = !!config.apiKey;
-
-    res.json({
-      configured: isConfigured,
-      config: isConfigured ? config : null
-    });
   });
 
   // Helper fallback generators when Gemini API key is missing or quota/rate-limit error occurs

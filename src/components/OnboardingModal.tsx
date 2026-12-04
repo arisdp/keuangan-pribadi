@@ -21,10 +21,9 @@ interface OnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   username: string;
-  isCloudSyncActive: boolean;
 }
 
-export function OnboardingModal({ isOpen, onClose, username, isCloudSyncActive }: OnboardingModalProps) {
+export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalProps) {
   const [currentStep, setCurrentStep] = useState(0);
 
   if (!isOpen) return null;

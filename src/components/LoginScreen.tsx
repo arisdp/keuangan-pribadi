@@ -1,21 +1,26 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Lock, User as UserIcon, UserPlus, Key, Shield, ShieldAlert, 
-  Sparkles, CheckCircle2, Eye, EyeOff, Cloud, Database, Mail, 
-  Activity, RefreshCw, ArrowLeft, Send, AlertTriangle, Wifi, Server,
-  Terminal, Trash2, Info
+import React, { useState } from 'react';
+import {
+  Lock,
+  User as UserIcon,
+  UserPlus,
+  Key,
+  Shield,
+  ShieldAlert,
+  Sparkles,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Mail,
+  RefreshCw,
+  ArrowLeft,
+  Send,
 } from 'lucide-react';
 import { User } from '../types';
-import { loginWithGoogleSheets } from '../googleSheets';
-import { 
-  loginUserPostgres, 
-  registerUserPostgres, 
-  requestForgotPasswordPostgres, 
-  checkPostgresHealth, 
-  HealthCheckResult,
-  getClientInteractionLogs,
-  clearClientInteractionLogs,
-  ClientLogEntry
+import {
+  loginUserPostgres,
+  registerUserPostgres,
+  requestForgotPasswordPostgres,
+  checkPostgresHealth,
 } from '../apiClient';
 
 interface LoginScreenProps {
@@ -44,46 +49,29 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [success, setSuccess] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   
-  // Cloud Auth state
-  const [isCloudAuth, setIsCloudAuth] = useState<boolean>(false);
-  const [showDomainTroubleshoot, setShowDomainTroubleshoot] = useState<boolean>(false); 
+  const [testingConnection, setTestingConnection] = useState<boolean>(false);
 
-  // Diagnostic states
-  const [showDiagnostic, setShowDiagnostic] = useState<boolean>(false);
-  const [testingDiagnostic, setTestingDiagnostic] = useState<boolean>(false);
-  const [diagnosticResult, setDiagnosticResult] = useState<HealthCheckResult | null>(null);
-  const [serverLogs, setServerLogs] = useState<any[]>([]);
-  const [clientLogs, setClientLogs] = useState<ClientLogEntry[]>([]);
-  const [activeDiagTab, setActiveDiagTab] = useState<'status' | 'client' | 'server'>('status');
-
-  const refreshLogsAndDiagnostics = async () => {
-    setTestingDiagnostic(true);
+  const runConnectionCheck = async () => {
+    setTestingConnection(true);
     try {
       const pingRes = await checkPostgresHealth();
-      setDiagnosticResult(pingRes);
-      setServerLogs([]);
-      setClientLogs(getClientInteractionLogs());
+      if (pingRes.database === 'connected') {
+        setError('');
+        setErrorDetails('');
+        setErrorCode('');
+        setSuccess('Koneksi PostgreSQL aktif. Silakan coba masuk kembali.');
+      } else {
+        setError('Database PostgreSQL belum merespons.');
+        setErrorDetails(pingRes.details || 'Periksa koneksi jaringan atau konfigurasi database server.');
+        setErrorCode('CONNECTION_ERROR');
+      }
     } catch (err: any) {
-      setDiagnosticResult({
-        online: navigator.onLine,
-        status: 'error',
-        database: 'disconnected',
-        latencyMs: 0,
-        details: err?.message || 'Gagal menjalankan uji koneksi',
-        timestamp: new Date().toISOString()
-      });
+      setError('Gagal menjalankan uji koneksi PostgreSQL.');
+      setErrorDetails(err?.message || 'Silakan coba beberapa saat lagi.');
+      setErrorCode('CONNECTION_ERROR');
     } finally {
-      setTestingDiagnostic(false);
+      setTestingConnection(false);
     }
-  };
-
-  const runDiagnosticCheck = async () => {
-    await refreshLogsAndDiagnostics();
-  };
-
-  const handleClearLogs = () => {
-    clearClientInteractionLogs();
-    setClientLogs([]);
   };
 
   const handleLoginLocal = async (e: React.FormEvent) => {
@@ -126,16 +114,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setError('Gagal terhubung ke server. Periksa koneksi internet Anda.');
         setErrorDetails('Layanan sedang tidak dapat dijangkau atau terjadi gangguan jaringan sementara.');
         setErrorCode('CONNECTION_ERROR');
-        setShowDiagnostic(true);
-        runDiagnosticCheck();
       } else {
         setError(cleanMsg);
         setErrorDetails('Silakan periksa kembali data masukan Anda atau coba beberapa saat lagi.');
         setErrorCode('SYSTEM_ERROR');
-        setShowDiagnostic(true);
-        runDiagnosticCheck();
       }
-      refreshLogsAndDiagnostics();
     } finally {
       setLoading(false);
     }
@@ -192,14 +175,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setError('Terjadi kendala koneksi ke server. Periksa jaringan Anda.');
         setErrorDetails('Silakan coba lagi beberapa saat setelah koneksi internet stabil.');
         setErrorCode('CONNECTION_ERROR');
-        setShowDiagnostic(true);
-        runDiagnosticCheck();
       } else {
         setError(cleanMsg);
         setErrorDetails('');
         setErrorCode('SYSTEM_ERROR');
       }
-      refreshLogsAndDiagnostics();
     } finally {
       setLoading(false);
     }
@@ -237,37 +217,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       } else {
         setErrorCode('RESET_REQUEST_FAILED');
       }
-      refreshLogsAndDiagnostics();
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setError('');
-    setErrorDetails('');
-    setShowDomainTroubleshoot(false);
-    setSuccess('Menghubungkan ke Google Workspace...');
-    try {
-      const googleUser = await loginWithGoogleSheets();
-      setSuccess('Masuk berhasil! Mengunduh data dari Cloud...');
-      setTimeout(() => {
-        onLoginSuccess(googleUser, 'empty', false);
-      }, 1000);
-    } catch (err: any) {
-      setSuccess('');
-      const errMsg = err?.message || '';
-      if (
-        errMsg.includes('auth/unauthorized-domain') || 
-        errMsg.includes('unauthorized-domain') || 
-        errMsg.includes('unauthorized') ||
-        (err?.code && err.code.includes('unauthorized'))
-      ) {
-        setShowDomainTroubleshoot(true);
-        setError('Firebase Error: auth/unauthorized-domain. Domain aplikasi ini belum di-whitelist di Firebase Console Anda.');
-      } else {
-        setError(errMsg || 'Gagal login via Google Sheets API.');
-      }
     }
   };
 
@@ -312,14 +263,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowDiagnostic(true);
-                    runDiagnosticCheck();
-                  }}
-                  className="w-full py-2 px-3 bg-blue-600/30 hover:bg-blue-600/50 active:scale-[0.98] text-blue-200 font-bold text-[10.5px] rounded-lg border border-blue-500/40 transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                  disabled={testingConnection}
+                  onClick={runConnectionCheck}
+                  className="w-full py-2 px-3 bg-blue-600/30 hover:bg-blue-600/50 disabled:opacity-60 active:scale-[0.98] text-blue-200 font-bold text-[10.5px] rounded-lg border border-blue-500/40 transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Uji Koneksi PostgreSQL Sekarang</span>
+                  <RefreshCw className={`h-3.5 w-3.5 ${testingConnection ? 'animate-spin' : ''}`} />
+                  <span>{testingConnection ? 'Memeriksa Koneksi...' : 'Uji Koneksi PostgreSQL Sekarang'}</span>
                 </button>
               </div>
             </div>
@@ -333,66 +282,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           </div>
         )}
 
-        {isCloudAuth ? (
-          <div className="space-y-4">
-            <p className="text-xs text-slate-400 text-center mb-4">
-              Silakan login dengan Google untuk sinkronisasi data keuangan Anda ke Google Sheets.
-            </p>
-            <button
-              onClick={handleGoogleLogin}
-              className="w-full bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs py-3 rounded-xl shadow-lg shadow-black/10 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-3 border border-slate-200"
-            >
-              <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="h-5 w-5">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
-                <path fill="none" d="M0 0h48v48H0z"></path>
-              </svg>
-              Masuk dengan Google
-            </button>
-
-            {showDomainTroubleshoot && (
-              <div className="p-4 bg-slate-900 border border-amber-500/30 rounded-xl space-y-3 text-left">
-                <h4 className="text-[11px] font-black text-amber-400 uppercase tracking-wider">Cara Mengatasi Error Domain:</h4>
-                <p className="text-[10px] text-slate-300 font-medium leading-relaxed">
-                  Harap daftarkan domain preview Anda di Firebase Console agar Google Authentication diizinkan:
-                </p>
-                <div className="bg-slate-950 p-2.5 rounded border border-slate-800 font-mono text-[9.5px] text-slate-300 break-all space-y-1">
-                  <div>1. <code className="text-blue-400 select-all">ais-dev-gh5cgroixcfjmwwirxvptn-136312410039.asia-southeast1.run.app</code></div>
-                  <div>2. <code className="text-blue-400 select-all">ais-pre-gh5cgroixcfjmwwirxvptn-136312410039.asia-southeast1.run.app</code></div>
-                </div>
-                <p className="text-[10px] text-slate-400 leading-normal">
-                  Masukkan domain tersebut ke bagian: <br />
-                  <strong className="text-slate-300 font-bold">Firebase Console &gt; Authentication &gt; Settings &gt; Authorized Domains</strong>.
-                </p>
-                
-                <button
-                  onClick={() => {
-                    setIsCloudAuth(false);
-                    setError('');
-                  }}
-                  className="w-full text-center py-2.5 px-3 bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 font-black text-[10px] uppercase tracking-wider rounded-lg border border-blue-500/35 transition cursor-pointer"
-                >
-                  Masuk dengan Username &amp; Password
-                </button>
-              </div>
-            )}
-
-            <div className="pt-4 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsCloudAuth(false);
-                  setError('');
-                }}
-                className="text-[10px] text-blue-400 hover:text-blue-300 font-black uppercase tracking-wider cursor-pointer"
-              >
-                Gunakan Login PostgreSQL
-              </button>
-            </div>
-          </div>
-        ) : authMode === 'forgot' ? (
+        {authMode === 'forgot' ? (
           /* FORGOT PASSWORD FORM */
           <div className="space-y-4">
             <div className="text-left mb-2">
@@ -654,7 +544,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         {/* Security assurance */}
         <div className="mt-4 pt-3 flex items-center justify-center gap-2 text-[10px] text-slate-500 font-semibold uppercase tracking-wider">
           <Shield className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-          <span>Keamanan Enkripsi Sandbox Lokal</span>
+          <span>Autentikasi PostgreSQL &amp; Sesi HttpOnly Aman</span>
         </div>
       </div>
     </div>

@@ -8,8 +8,8 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
-| `LoginScreen.tsx` (677L) | `LoginScreen` (`onLoginSuccess: (user: User, dataChoice: 'empty' \| 'sample') => void`) | Layar login/registrasi PostgreSQL, akun demo `ariesD`, mode Guest lokal, & login Google Sheets. |
-| `OnboardingModal.tsx` (319L) | `OnboardingModal` (`isOpen`, `onClose`, `username`, `isCloudSyncActive`) | Panduan langkah awal untuk pengguna baru. |
+| `LoginScreen.tsx` | `LoginScreen` (`onLoginSuccess: (user: User, dataChoice: 'empty' \| 'sample', isNewRegistration?: boolean) => void`) | Layar login, registrasi, & pemulihan password berbasis PostgreSQL dengan uji koneksi langsung. |
+| `OnboardingModal.tsx` | `OnboardingModal` (`isOpen`, `onClose`, `username`) | Panduan langkah awal untuk pengguna baru. |
 | `GlobalUserMenu.tsx` (44L) | `GlobalUserMenu` (`currentUser`, `onLogout`) | Dropdown profil pengguna & pemicu modal keluar. |
 | `GlobalToastContainer.tsx` (65L) | `GlobalToastContainer` | Subscriber global yang merender tumpukan notifikasi toast dari `src/utils/toast.ts`. |
 | `FormattedNumberInput.tsx` (59L) | `FormattedNumberInputProps`, `FormattedNumberInput` | Input angka terformat pemisah ribuan Indonesia (`1.000.000`) dengan konversi numerik bersih. |
@@ -90,12 +90,12 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 
 ---
 
-## 6. Cadangan, Diagnostik Database, & Sinkronisasi (6 Komponen)
+## 6. Cadangan, Keamanan Akun, & Diagnostik Database (5 Komponen)
 
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
 | `BackupDataModal.tsx` (526L) | `BackupDataModal` (`isOpen`, `onClose`, `currentUser`, `appData`, handler restore/reset) | Ekspor & impor file cadangan JSON terenkripsi PBKDF2 + AES-GCM-256 (`src/utils/cryptoBackup.ts`). |
-| `SyncConflictModal.tsx` (182L) | `SyncConflictModal` (`isOpen`, `localData`, `cloudData`, `onSelectLocal`, `onSelectCloud`, `onMerge`, `onClose`) | Resolusi interaktif ketika data lokal berbeda dengan Neon PostgreSQL saat sinkronisasi awal. |
+| `AccountSecurityModal.tsx` | `AccountSecurityModal` (`isOpen`, `onClose`, `currentUser`, `onAccountDeleted`) | Pengaturan keamanan akun: ganti kata sandi (`POST /api/db/auth/change-password`), kebijakan privasi UU PDP, dan hapus akun permanen (`DELETE /api/db/me`). |
 | `DatabaseDiagnostics.tsx` (145L) | `DatabaseDiagnostics` | Panel uji kesehatan koneksi Neon PostgreSQL & log server (`/api/db/health`, `/api/db/logs`). |
 | `DatabaseSchemaFixer.tsx` (196L) | `DatabaseSchemaFixer` | Utilitas perbaikan skema kolom `users` & pembangunan ulang tabel (`/api/db/fix-users-schema`, `/api/db/rebuild-schema`). |
 | `SchemaDebugModal.tsx` (295L) | `SchemaDebugModal` (`isOpen`, `onClose`, `initialTableName?`) | Inspektur kolom tabel PostgreSQL langsung dari `information_schema.columns` (`/api/db/schema`). |

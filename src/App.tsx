@@ -1,8 +1,6 @@
 import { syncToPostgres, syncFromPostgres, logoutUserPostgres } from './apiClient';
 import { GlobalToastContainer } from './components/GlobalToastContainer';
 import { GlobalUserMenu } from './components/GlobalUserMenu';
-import { SyncConflictModal } from './components/SyncConflictModal';
-import { SyncDataPackage, detectDataConflict } from './utils/syncConflictDetector';
 import { showToast } from './utils/toast';
 import { formatCurrencyIDR } from './utils/formatters';
 import {
@@ -128,12 +126,6 @@ import {
 } from './utils/masterReferenceCatalog';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTheme } from './ThemeContext';
-import { 
-  isGoogleSheetsSyncActive, 
-  uploadFinancesToSheets, 
-  downloadFinancesFromSheets, 
-  logoutGoogleSheets 
-} from './googleSheets';
 
 import { 
   TrendingUp, 
@@ -302,13 +294,11 @@ export default function App() {
     );
   };
 
-  // --- Cloud & PostgreSQL Authoritative Sync State ---
-  const [cloudSync, setCloudSync] = useState<boolean>(false);
+  // --- PostgreSQL Authoritative Sync State ---
   const [loadingPg, setLoadingPg] = useState<boolean>(false);
   const [isPgHydrated, setIsPgHydrated] = useState<boolean>(false);
   const [pgHydrationError, setPgHydrationError] = useState<string | null>(null);
   const [pgReloadCounter, setPgReloadCounter] = useState<number>(0);
-  const [loadingCloudData, setLoadingCloudData] = useState<boolean>(false);
   const pendingInitialSeedRef = useRef<'empty' | 'sample' | null>(null);
 
   // Automatic scheduled transaction processing after PostgreSQL hydration
@@ -571,18 +561,7 @@ export default function App() {
     }
   }, [currentUser]);
 
-  // Sync Conflict Modal State (retained for optional Google Sheets cloud resolution)
-  const [conflictState, setConflictState] = useState<{
-    isOpen: boolean;
-    localData: SyncDataPackage;
-    cloudData: SyncDataPackage;
-  }>({
-    isOpen: false,
-    localData: {},
-    cloudData: {}
-  });
-
-  const applySyncPackage = (pkg: SyncDataPackage & Record<string, any>) => {
+  const applySyncPackage = (pkg: Record<string, any>) => {
     const nextTransactions = Array.isArray(pkg.transactions) ? pkg.transactions : [];
     const rawAccounts = Array.isArray(pkg.accounts) ? pkg.accounts : [];
     const nextBudgets = Array.isArray(pkg.budgets) ? pkg.budgets : [];
@@ -737,14 +716,8 @@ export default function App() {
     };
   };
 
-  useEffect(() => {
-    // Check if google sheets auth is active initially
-    setCloudSync(isGoogleSheetsSyncActive());
-  }, [currentUser]);
-
   const lastPgSyncSignatureRef = useRef<string>('');
   const syncRevisionRef = useRef<number | null>(null);
-  const lastSheetsSyncSignatureRef = useRef<string>('');
   const transactionsRef = useRef<Transaction[]>(transactions);
   transactionsRef.current = transactions;
 
@@ -1012,88 +985,6 @@ export default function App() {
     loadingPg,
     isPgHydrated,
     pgHydrationError
-  ]);
-
-  // Optional Google Sheets sync: download only when Postgres is already hydrated and Sheets is enabled
-  useEffect(() => {
-    if (currentUser && cloudSync && isPgHydrated) {
-      const loadCloudData = async () => {
-        setLoadingCloudData(true);
-        try {
-          const cloudData = await downloadFinancesFromSheets();
-          if (cloudData) {
-            const currentPgPkg: SyncDataPackage = {
-              transactions,
-              accounts,
-              budgets,
-              debts,
-              investments,
-              fixedAssets,
-              emergencyConfig,
-              emergencyTransactions,
-              journalEntries: journalLedger.entries,
-              journalLines: journalLedger.lines,
-            };
-            if (detectDataConflict(currentPgPkg, cloudData)) {
-              setConflictState({
-                isOpen: true,
-                localData: currentPgPkg,
-                cloudData: {
-                  ...cloudData,
-                  emergencyConfig: cloudData.emergencyFund || emergencyConfig,
-                },
-              });
-            }
-          }
-        } catch {
-          // Ignore cloud sync read errors silently
-        } finally {
-          setLoadingCloudData(false);
-        }
-      };
-      loadCloudData();
-    }
-  }, [currentUser, cloudSync, isPgHydrated]);
-
-  // Debounced upload to Google Sheets (650ms) + payload signature deduplication
-  useEffect(() => {
-    if (!currentUser || !cloudSync || loadingCloudData || !isPgHydrated) return;
-    const timer = setTimeout(() => {
-      const sheetsPayload = {
-        transactions,
-        accounts,
-        budgets,
-        debts,
-        investments,
-        fixedAssets,
-        emergencyFund: emergencyConfig,
-        emergencyTransactions,
-        investmentGoals,
-      };
-      const signature = `${currentUser.username}:${JSON.stringify(sheetsPayload)}`;
-      if (signature === lastSheetsSyncSignatureRef.current) return;
-      lastSheetsSyncSignatureRef.current = signature;
-
-      uploadFinancesToSheets(sheetsPayload).catch(() => {
-        lastSheetsSyncSignatureRef.current = '';
-      });
-    }, 650);
-
-    return () => clearTimeout(timer);
-  }, [
-    transactions,
-    accounts,
-    budgets,
-    debts,
-    investments,
-    fixedAssets,
-    emergencyConfig,
-    emergencyTransactions,
-    investmentGoals,
-    currentUser,
-    cloudSync,
-    loadingCloudData,
-    isPgHydrated
   ]);
 
   // Sinkronisasi otomatis fasilitas KPR di modul Utang ke daftar Aset Tetap
@@ -3460,20 +3351,6 @@ export default function App() {
         if (typeof resetRes?.syncRevision === 'number') {
           syncRevisionRef.current = resetRes.syncRevision;
         }
-
-        if (cloudSync) {
-          uploadFinancesToSheets({
-            transactions: [],
-            accounts: cleanAccounts,
-            budgets: cleanBudgets,
-            debts: [],
-            investments: [],
-            fixedAssets: [],
-            emergencyFund: cleanEmergencyConfig,
-            emergencyTransactions: [],
-            investmentGoals: [],
-          }).catch(() => {});
-        }
       }
 
       setShowResetDataModal(false);
@@ -3511,11 +3388,6 @@ export default function App() {
 
   const executeLogout = () => {
     logoutUserPostgres().catch(() => {});
-    if (cloudSync) {
-      try {
-        logoutGoogleSheets();
-      } catch {}
-    }
     startupIntegrityCheckedUserRef.current = null;
     pendingInitialSeedRef.current = null;
     lastPgSyncSignatureRef.current = '';
@@ -4311,7 +4183,6 @@ export default function App() {
           isOpen={showOnboarding}
           onClose={handleCloseOnboarding}
           username={currentUser ? currentUser.fullName : ''}
-          isCloudSyncActive={cloudSync}
         />
 
         {/* LOGOUT CONFIRMATION MODAL */}
@@ -4512,127 +4383,6 @@ export default function App() {
             setAccounts((prevAccounts) =>
               applyTransactionsToAccounts(prevAccounts, newTransactions, 'apply')
             );
-          }}
-        />
-
-        {/* DATA CONFLICT RESOLUTION MODAL */}
-        <SyncConflictModal
-          isOpen={conflictState.isOpen}
-          localData={conflictState.localData}
-          cloudData={conflictState.cloudData}
-          onClose={() => setConflictState((prev) => ({ ...prev, isOpen: false }))}
-          onSelectLocal={() => {
-            setConflictState((prev) => ({ ...prev, isOpen: false }));
-            if (currentUser) {
-              const activeUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
-              syncToPostgres({
-                transactions,
-                accounts,
-                budgets,
-                debts,
-                investments,
-                fixedAssets,
-                recurringTransactions,
-                savingsGoals,
-                emergencyConfig,
-                emergencyTransactions,
-                coaList,
-                masterCategories,
-                kprPresets,
-                kprCoaMapping,
-                masterChangeLogs,
-                investmentGoals,
-                referenceCatalog,
-                monthlyClosings,
-                sourceDocuments,
-                auditPreparationItems,
-                dayBookEntries,
-                tdsBookingPayments,
-                partyReconciliations,
-                pettyCashEntries,
-                journalEntries: journalLedger.entries,
-                journalLines: journalLedger.lines,
-                userFullName: currentUser.fullName,
-                username: currentUser.username,
-                ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
-              }, activeUserId).then((res) => {
-                if (typeof res?.syncRevision === 'number') {
-                  syncRevisionRef.current = res.syncRevision;
-                }
-              });
-            }
-            showToast({
-              type: 'info',
-              title: 'Pilihan Data PostgreSQL Diaktifkan',
-              message: 'Data utama dari PostgreSQL dipertahankan dan disinkronkan.'
-            });
-          }}
-          onSelectCloud={() => {
-            setConflictState((prev) => ({ ...prev, isOpen: false }));
-            applySyncPackage({
-              recurringTransactions,
-              savingsGoals,
-              coaList,
-              masterCategories,
-              kprPresets,
-              kprCoaMapping,
-              masterChangeLogs,
-              investmentGoals,
-              referenceCatalog,
-              monthlyClosings,
-              sourceDocuments,
-              auditPreparationItems,
-              dayBookEntries,
-              tdsBookingPayments,
-              partyReconciliations,
-              pettyCashEntries,
-              ...conflictState.cloudData,
-            });
-            showToast({
-              type: 'info',
-              title: 'Pilihan Versi Cloud Diaktifkan',
-              message: 'Data dari Google Sheets diterapkan dan akan disinkronkan ke PostgreSQL.'
-            });
-          }}
-          onMerge={(mergedPkg) => {
-            setConflictState((prev) => ({ ...prev, isOpen: false }));
-            const fullMerged = applySyncPackage({
-              recurringTransactions,
-              savingsGoals,
-              coaList,
-              masterCategories,
-              kprPresets,
-              kprCoaMapping,
-              masterChangeLogs,
-              investmentGoals,
-              referenceCatalog,
-              monthlyClosings,
-              sourceDocuments,
-              auditPreparationItems,
-              dayBookEntries,
-              tdsBookingPayments,
-              partyReconciliations,
-              pettyCashEntries,
-              ...mergedPkg,
-            });
-            if (currentUser) {
-              const activeUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
-              syncToPostgres({
-                ...fullMerged,
-                userFullName: currentUser.fullName,
-                username: currentUser.username,
-                ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
-              }, activeUserId).then((res) => {
-                if (typeof res?.syncRevision === 'number') {
-                  syncRevisionRef.current = res.syncRevision;
-                }
-              });
-            }
-            showToast({
-              type: 'success',
-              title: 'Data Berhasil Digabungkan (Merged)',
-              message: 'Seluruh catatan transaksi & rekening unik digabungkan dengan sukses ke PostgreSQL.'
-            });
           }}
         />
 

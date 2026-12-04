@@ -13,8 +13,8 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 | **[ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md)** | **Rencana Pengukuran & Pelacakan Analitik**: Skor *Measurement Readiness & Signal Quality Index* (`10/100 — Broken`), taksonomi event `object_action`, definisi konversi, atribusi UTM, dan aturan privasi data finansial (UU PDP). |
 | **[LedgerIntegrity.md](./LedgerIntegrity.md)** | **Panduan Validasi & Audit Ledger (Bahasa Indonesia)**: Diagram alur **Mermaid** siklus validasi integritas (*flowchart* & *sequence diagram*), **matriks perbaikan masalah** untuk anomali COA dan transaksi buku besar, serta **panduan langkah demi langkah** pengoperasian 4 tab `AccountingIntegrityModal`. |
 | **[ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md](./ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Siklus hidup lengkap 6-fase `AccountingEngine` (normalisasi tanggal cache `4096`, 11 sifat akuntansi, pemisahan KPR, anti-double-counting, penyusutan akhir tahun `5960/1690`), serta **Protokol Penuh Validasi Integritas *Ledger*** lengkap dengan diagram alur kode dan matriks perbaikan anomali (`auditLedgerIntegrity`, `calculateAccountGLBalance`, `previewSafeAnomalyCleanupImpact`). |
-| **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Mekanisme sinkronisasi data dua arah antara **Neon PostgreSQL (`450ms`, Single Source of Truth)** dan **Google Sheets (`650ms`)**, mencakup hidrasi login otoritatif dari PostgreSQL tanpa cache keuangan `localStorage`, persistensi penuh konfigurasi master (`user_master_configs`), `SyncConflictModal` & `mergeSyncData`, transaksi atomik server (`withDbRetry` + urutan DELETE aman FK), isolasi `${userId}_`, serta chunking `40.000` karakter Google Sheets API v4. |
-| **[ARCHITECTURE.md](./ARCHITECTURE.md)** | Arsitektur full-stack (React 19 + Vite + Express + Neon PostgreSQL), alur state di `src/App.tsx`, navigasi `NAV_GROUPS`, hidrasi otoritatif dari PostgreSQL (`isPgHydrated`), cadangan terenkripsi AES-GCM-256, sinkronisasi Google Sheets & deteksi konflik, Google Sheets/Firebase Auth, dan PWA Service Worker (`public/sw.js`). |
+| **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Mekanisme sinkronisasi data **Neon PostgreSQL (`450ms`, Single Source of Truth)**, mencakup hidrasi login otoritatif dari PostgreSQL tanpa cache keuangan `localStorage`, persistensi penuh konfigurasi master (`user_master_configs`), kontrol revisi optimistik (`syncRevision` HTTP `409`), transaksi atomik server (`withDbRetry` + urutan DELETE aman FK), serta isolasi `${userId}_`. |
+| **[ARCHITECTURE.md](./ARCHITECTURE.md)** | Arsitektur full-stack (React 19 + Vite + Express + Neon PostgreSQL), alur state di `src/App.tsx`, navigasi `NAV_GROUPS`, hidrasi otoritatif dari PostgreSQL (`isPgHydrated`), cadangan terenkripsi AES-GCM-256, dan PWA Service Worker (`public/sw.js`). |
 | **[ACCOUNTING_ENGINE.md](./ACCOUNTING_ENGINE.md)** | Aturan akuntansi pribadi, standar tanggal lokal bebas UTC & cache `normalizeLedgerDateYYYYMMDD`, Chart of Accounts (`1xxx–5xxx`), 11 klasifikasi transaksi, jurnal double-entry (`accountingLedger.ts`), Laba-Rugi Operasional, Arus Kas 3 pilar, Neraca & Trial Balance COA, proyeksi Net Worth 6+3 bulan, CFP 4 rasio kesehatan, skema KPR & penyusutan aset tetap otomatis, Pajak UU HPP 2026 & Zakat, strategi utang Avalanche/Snowball rollover, serta ringkasan alur kerja `AccountingEngine`. |
 | **[API_AND_DATABASE.md](./API_AND_DATABASE.md)** | Spesifikasi backend (`server.ts`, `src/server/api.ts`, `src/server/security.ts`), skema Drizzle ORM **23 tabel** Neon PostgreSQL (`src/db/schema.ts`, termasuk `journal_entries`, `journal_lines`, `user_master_configs`, serta 7 tabel Audit Hub), migrasi & perbaikan FK (`src/db/index.ts`), autentikasi cookie `HttpOnly`, kontrol akses `/api/db/*`, dan seluruh **21 endpoint AI** (`10 × gemini-2.5-flash` & `11 × gemini-4-hydrogen`). |
 | **[CORE_MODULES_AND_TYPES.md](./CORE_MODULES_AND_TYPES.md)** | Referensi detail tipe data & interface (`src/types.ts`), fungsi inti `accountingEngine.ts`, `accountingLedger.ts`, `cashFlowSankey.ts`, `anomalyDetection.ts`, `debtStrategyAnalytics.ts`, `loanProviderPresets.ts`, `coaUtils.ts`, `categoryHierarchy.ts`, `kprPresets.ts`, klien HTTP PostgreSQL (`src/apiClient.ts`), utilitas ekspor CSV/PDF, enkripsi backup, logger, dan data awal. |
@@ -29,7 +29,7 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 3. **Dashboard, Sankey Cash Flow, & Pusat Laporan Tanpa Jank**: Kartu *Ringkasan Pencapaian Tabungan* (`SavingsAchievementCard`), visualisasi aliran kas **Sankey + Ringkasan Arus Kas (`SankeyCashFlowSummary`) + `TransactionDrillDownTable`**, serta perluasan indeks periode berbasis `Map` (`SankeyPeriodIndex`) dan React `useTransition` (dengan indikator status *"Memperbarui..."*) di seluruh tab periode `ReportsTab` (`Arus Kas`, `Sankey`, `LaporanLabaRugi`, `HierarchicalPivotReport`, serta analitik tren/YoY/heatmap).
 4. **Perencanaan, Simulasi, & DRIP Investasi**: Rencana Anggaran & *Budget Rebalancing*, Dana Darurat, Target Investasi (`InvestmentGoalSection`), Simulator *What-If*, Kalkulator Reinvestasi Dividen (`DividendReinvestmentModal` dengan ekstraksi ticker otomatis & grounding pasar Gemini AI), Kalkulator Daya Beli Inflasi, serta Kalkulator Pajak PPh 21 / PPh OP (UU HPP 5 lapis + UMKM PP 55/2022 + Freelance NPPN 50%) & Zakat.
 5. **Utang, KPR & Aset**: Manajemen utang konsumtif/produktif, penjadwal prioritas **Avalanche vs Snowball** dengan *monthly freed payment rollover*, kalkulator amortisasi KPR (`annuity`, `tiered`, `flat`), penyusutan tahunan otomatis aset tetap (`Dr 5960 / Cr 1690`), dan histori harga investasi.
-6. **Sinkronisasi, Backup & Ekspor**: **Neon PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)** (`450ms` debounce + deduplikasi signature payload + persistensi penuh master COA, kategori, KPR, & target investasi di `user_master_configs`, tanpa menyimpan data keuangan di `localStorage` browser), dukungan Google Sheets (`650ms` debounce + chunking `40.000` karakter per baris + `SyncConflictModal`), ekspor CSV/PDF laporan keuangan & portofolio, serta cadangan JSON terenkripsi PBKDF2 + AES-GCM-256.
+6. **Sinkronisasi, Backup & Ekspor**: **Neon PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)** (`450ms` debounce + deduplikasi signature payload + persistensi penuh master COA, kategori, KPR, & target investasi di `user_master_configs`, tanpa menyimpan data keuangan di `localStorage` browser), ekspor CSV/PDF laporan keuangan & portofolio, impor lokal CSV/TSV referensi Setup Sheet di Master Data, serta cadangan JSON terenkripsi PBKDF2 + AES-GCM-256.
 
 ---
 
@@ -42,7 +42,7 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 | **Ekspor Dokumen** | `jspdf` `^4.2.1`, `html2canvas` `^1.4.1` |
 | **Backend & Server** | Express `^4.21.2`, Vite `^6.2.3` (middleware mode pada dev), `tsx` `^4.21.0`, `esbuild` `^0.25.0`, `dotenv` `^17.2.3` |
 | **Database & ORM** | PostgreSQL (`pg` `^8.22.0`, Neon SSL), Drizzle ORM `^0.45.2`, `drizzle-kit` `^0.31.10` |
-| **AI & Integrasi Eksternal** | `@google/genai` `^3.6.1`, Firebase `^12.16.0`, `googleapis` `^173.0.0` |
+| **AI & Integrasi Eksternal** | `@google/genai` `^3.6.1` |
 
 ---
 
@@ -50,7 +50,7 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 
 ```text
 /
-├── .env.example                 # Template variabel lingkungan (Gemini, App URL, Firebase, Neon DB)
+├── .env.example                 # Template variabel lingkungan (Gemini, App URL, Neon DB, Session Secret)
 ├── index.html                   # Entry HTML, Google Fonts, manifest PWA, meta tags
 ├── package.json                 # Skrip NPM & dependensi runtime/dev
 ├── server.ts                    # Server Express utama (port 3000), Vite dev/static, & 21 endpoint Gemini AI
@@ -68,7 +68,6 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
     ├── coaUtils.ts              # Chart of Accounts (DEFAULT_COA_LIST), log master, sinkronisasi & scan duplikat
     ├── categoryHierarchy.ts     # Pohon kategori bertingkat & pemetaan kategori -> COA
     ├── apiClient.ts             # Klien fetch ke /api/db/* & sanitasi respons error
-    ├── googleSheets.ts          # Integrasi Firebase Google Auth (via /api/firebase-config) & Sheets chunked sync
     ├── db/
     │   ├── drizzle.config.ts    # Konfigurasi Drizzle Kit (schema.ts -> PostgreSQL)
     │   ├── index.ts             # Pool PG Neon SSL, metadata publik teredaksi, & konfigurasi koneksi
@@ -76,7 +75,7 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
     ├── server/
     │   ├── security.ts          # Cookie sesi nw_session HMAC-SHA256, scrypt asinkron, rate limiter, validasi jurnal 422, & isolasi ID tenant
     │   ├── security.test.ts     # Unit test keamanan server & validasi double-entry
-    │   └── api.ts               # Router Express /api/db (auth cookie HttpOnly, Google OAuth session, schema diagnostics, /sync + syncRevision 409)
+    │   └── api.ts               # Router Express /api/db (auth cookie HttpOnly, schema diagnostics, /sync + syncRevision 409)
     ├── utils/
     │   ├── accountingEngine.ts      # Inti akuntansi, cache tanggal, KPR, penyusutan, CFP ratios, audit GL
     │   ├── accountingLedger.ts      # Mesin buku besar double-entry (2 baris debit/kredit), Trial Balance COA, & rekonsiliasi akun kredit
@@ -96,7 +95,6 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
     │   ├── loanProviderPresets.ts   # Preset kalkulasi penyedia pinjaman (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA)
     │   ├── logger.ts                # Wrapper global console logger + redaksi log produksi
     │   ├── secureStorage.ts         # Obfuscation XOR ringan di localStorage (khusus sesi & metadata non-keuangan; bukan enkripsi kriptografis)
-    │   ├── syncConflictDetector.ts  # Deteksi konflik PostgreSQL vs Google Sheets & smart merge
     │   ├── toast.ts                 # Store pub-sub notifikasi toast global
     │   ├── monthlyClosingAudit.ts   # Tutup buku bulanan (12 gerbang + Period Lock), arsip dokumen, & checklist audit 10 seksi
     │   ├── dayBookAndTds.ts         # Day Book harian (Kas/Bank/Digital 31 kol) & register bukti potong pajak TDS/PPh (25 kol)
@@ -116,7 +114,7 @@ Salin `.env.example` menjadi `.env` saat menjalankan secara lokal:
 - `APP_URL`: URL publik applet/server.
 - `NEON_DATABASE_URL` / `DATABASE_URL`, `DATABASE_SSL_MODE="require"`, `DATABASE_SSL_STRICT`, `DATABASE_SSL_CA`: Koneksi utama Neon PostgreSQL.
 - `ALLOW_DESTRUCTIVE_DB_REBUILD="false"`: Pengaman endpoint destruktif `/api/db/rebuild-schema` (wajib `false` di produksi).
-- `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`: Opsional untuk autentikasi & konfigurasi Firebase client via `/api/firebase-config`.
+- `SESSION_SECRET`: Kunci penandatangan HMAC-SHA256 (≥ 32 karakter acak) untuk cookie sesi `nw_session`.
 
 ### Skrip NPM (`package.json`)
 | Skrip | Perintah | Fungsi |

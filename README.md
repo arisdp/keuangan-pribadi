@@ -77,10 +77,9 @@ Untuk menjaga konsistensi laporan keuangan dan saldo buku besar lintas perangkat
 - **Mesin GL & Audit Integritas**: Menghitung saldo buku besar per akun (`calculateAccountGLBalance`), mendeteksi transaksi yatim maupun entri duplikat (`auditLedgerIntegrity`), menyimulasikan dampak koreksi saldo (`previewSafeAnomalyCleanupImpact`), dan membukukan penyusutan aset tetap akhir tahun secara otomatis (`Dr 5960 / Cr 1690`).
 - **Visualisasi Sankey Berperforma Tinggi**: Modul `src/utils/cashFlowSankey.ts` membangun indeks periode berbasis `Map` (`O(1)` per periode `Semua`, `Bulanan`, `Kuartal`, `Tahunan`) yang dipadukan dengan `useTransition` dan paginasi `TransactionDrillDownTable` di `ReportsTab`.
 
-### 2. Mekanisme Sinkronisasi Data (`PostgreSQL Single Source of Truth` & `Google Sheets`)
+### 2. Mekanisme Sinkronisasi Data (`PostgreSQL Single Source of Truth`)
 - **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data transaksi, rekening (termasuk `coaCode`), anggaran, utang & KPR, aset tetap, investasi & histori harga, dana darurat, transaksi berulang, target tabungan & investasi, hingga konfigurasi master (`coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`) **dimuat langsung saat login dari `/api/db/sync` dan disimpan secara atomik di PostgreSQL**—tanpa menyimpan atau memulihkan data keuangan di `localStorage` browser maupun menimpa data pengguna dengan dataset sampel saat login di komputer berbeda.
-- **Debounced Cloud Sync & Isolasi User**: Perubahan pada aplikasi memicu pembaruan terdeduplikasi (*payload signature*) ke `POST /api/db/sync` (debounce `450ms`), diproses dalam transaksi database PostgreSQL yang terisolasi per `userId` (`withDbRetry` + urutan penghapusan aman *foreign-key*).
-- **Sinkronisasi Google Sheets Opsional**: Apabila pengguna mengaktifkan integrasi Google Sheets, sinkronisasi berjalan setelah hidrasi PostgreSQL selesai (`650ms` debounce dengan *chunking* `40.000` karakter per sel) dan membandingkan perbedaan paket melalui `SyncConflictModal` sebelum menulis ke PostgreSQL.
+- **Debounced Cloud Sync & Isolasi User**: Perubahan pada aplikasi memicu pembaruan terdeduplikasi (*payload signature*) ke `POST /api/db/sync` (debounce `450ms`), diproses dalam transaksi database PostgreSQL yang terisolasi per `userId` (`withDbRetry` + urutan penghapusan aman *foreign-key* + kontrol konkurensi optimistik `syncRevision`).
 
 ```mermaid
 flowchart LR
@@ -88,7 +87,6 @@ flowchart LR
     State --> Engine[AccountingEngine<br/>Normalisasi Tanggal Lokal,<br/>11 Sifat Akuntansi & KPR]
     Engine --> UI[ReportsTab Sankey,<br/>Laporan & Audit Integritas]
     State -->|Debounce 450ms<br/>POST /api/db/sync| PG
-    State <-->|Opsional 650ms<br/>SyncConflictModal| Sheets[(Google Sheets API)]
 ```
 
 ### 3. Panduan Teknis, Audit & Roadmap (`/docs`)
@@ -98,7 +96,7 @@ Tim pengembang dan auditor dapat menelusuri dokumentasi teknis lengkap pada dire
 - **[Rencana Pengukuran & Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — *Measurement Readiness Index*, skema event `object_action`, definisi konversi, dan aturan privasi data finansial (UU PDP).
 - **[Protokol Validasi Integritas Ledger & Panduan Modal](./docs/LedgerIntegrity.md)** — Diagram alur Mermaid siklus validasi integritas, matriks perbaikan anomali COA/transaksi, serta panduan langkah demi langkah `AccountingIntegrityModal`.
 - **[Siklus Hidup AccountingEngine & Integritas Ledger](./docs/ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** — Penjabaran lengkap 6 fase siklus hidup `AccountingEngine`, rumus klasifikasi KPR/kredit, dan algoritma audit GL.
-- **[Protokol Sinkronisasi Data (PostgreSQL & Sheets)](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Arsitektur hidrasi, skema transaksi atomik `/api/db/sync`, resolusi konflik, dan chunking Google Sheets API v4.
+- **[Protokol Sinkronisasi Data (PostgreSQL)](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Arsitektur hidrasi otoritatif, skema transaksi atomik `/api/db/sync`, kontrol revisi `409`, dan mekanisme retry.
 - **[Spesifikasi API & Database 23 Tabel](./docs/API_AND_DATABASE.md)** — Rincian 23 tabel Drizzle ORM PostgreSQL, sesi cookie `HttpOnly`, endpoint `/api/db/*`, dan seluruh 21 endpoint Gemini AI.
 - **[Indeks Dokumentasi Teknis Lengkap](./docs/README.md)** — Peta seluruh dokumen arsitektur, modul inti, dan katalog 78 berkas komponen UI.
 
@@ -111,7 +109,7 @@ Tim pengembang dan auditor dapat menelusuri dokumentasi teknis lengkap pada dire
 - **Backend**: Express.js (`server.ts`), `tsx`
 - **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM
 - **Kecerdasan Buatan**: `@google/genai` (Google Gemini API via endpoint server `/api/*`)
-- **Utilitas Lain**: `jspdf` & `html2canvas` (ekspor laporan PDF), `googleapis` (integrasi Google Sheets opsional), Progressive Web App (`manifest.json` + `sw.js`)
+- **Utilitas Lain**: `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js`)
 
 ---
 
@@ -130,8 +128,7 @@ Menu samping (*sidebar*) pada layar desktop terkunci setinggi viewport penuh den
 ## Keamanan, Sinkronisasi & PWA
 
 - **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data finansial dan konfigurasi master (`Master COA`, kategori, KPR, `coaCode` rekening, dan log master) diambil dan disimpan langsung pada PostgreSQL (`/api/db/sync`) melalui query berparameter Drizzle ORM yang terisolasi per `userId`. Browser tidak lagi menyimpan salinan data keuangan di `LocalStorage`, sehingga membuka akun dari komputer yang berbeda selalu menampilkan data yang 100% identik.
-- **Sinkronisasi Google Sheets & Penanganan Konflik**: Bila integrasi Google Sheets diaktifkan, perbedaan antara dataset PostgreSQL dan Google Sheets dideteksi otomatis dan diselesaikan lewat **Sync Conflict Modal**.
-- **Autentikasi Sesi `HttpOnly` & Proteksi Log Produksi**: Autentikasi menggunakan cookie **`nw_session`** tertandatangani **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Secure` di produksi) yang diterbitkan oleh `/auth/login`, `/auth/register`, dan `/auth/google-session`, password di-hash dengan `crypto.scrypt` asinkron + `timingSafeEqual`, seluruh endpoint auth & 21 endpoint AI dilindungi *sliding-window rate limiter*, log/error sensitif disamarkan secara terpusat (`dbLogger` & `logger`), dan konfigurasi Firebase dimuat dinamis lewat `/api/firebase-config` (tidak di-commit ke Git). Rincian lengkap dan sisa backlog produksi tersedia di [docs/SECURITY.md](./docs/SECURITY.md) dan [docs/AUDIT_AND_ROADMAP.md](./docs/AUDIT_AND_ROADMAP.md).
+- **Autentikasi Sesi `HttpOnly` & Proteksi Log Produksi**: Autentikasi menggunakan cookie **`nw_session`** tertandatangani **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Secure` di produksi) yang diterbitkan oleh `/auth/login` dan `/auth/register`, password di-hash dengan `crypto.scrypt` asinkron + `timingSafeEqual`, seluruh endpoint auth & endpoint AI dilindungi *sliding-window rate limiter*, serta log/error sensitif disamarkan secara terpusat (`dbLogger` & `logger`). Rincian lengkap dan sisa backlog produksi tersedia di [docs/SECURITY.md](./docs/SECURITY.md) dan [docs/AUDIT_AND_ROADMAP.md](./docs/AUDIT_AND_ROADMAP.md).
 - **Backup & Restore**: Fitur cadangkan (*export*) dan pulihkan (*import*) seluruh data aplikasi ke dalam berkas JSON terenkripsi **PBKDF2 + AES-GCM-256** melalui tombol **Backup** di header global.
 - **Progressive Web App (PWA)**: Mendukung instalasi aplikasi ke perangkat serta pengingat transaksi berulang via Service Worker (`/sw.js`). *(Catatan: data keuangan memerlukan koneksi ke PostgreSQL untuk sinkronisasi; belum tersedia antrean outbox offline.)*
 
@@ -170,13 +167,8 @@ NEON_DATABASE_URL="postgresql://USER:PASSWORD@ep-your-endpoint.region.aws.neon.t
 DATABASE_URL="postgresql://USER:PASSWORD@ep-your-endpoint.region.aws.neon.tech/neondb?sslmode=require"
 DATABASE_SSL_MODE="require"
 
-# Opsional: Konfigurasi Firebase Web
-FIREBASE_API_KEY=""
-FIREBASE_AUTH_DOMAIN=""
-FIREBASE_PROJECT_ID=""
-FIREBASE_STORAGE_BUCKET=""
-FIREBASE_MESSAGING_SENDER_ID=""
-FIREBASE_APP_ID=""
+# Secret penandatangan cookie sesi HttpOnly (nw_session) >= 32 karakter acak
+SESSION_SECRET=""
 ```
 
 ### 4. Menjalankan Aplikasi
@@ -241,9 +233,8 @@ FIREBASE_APP_ID=""
 | Method | Endpoint | Fungsi |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Pemeriksaan status server |
-| `GET` | `/api/firebase-config` | Konfigurasi Firebase Web SDK dari environment server |
 | `GET` | `/api/db/health` | Pemeriksaan koneksi database PostgreSQL |
-| `POST` | `/api/db/auth/register`, `/login`, `/google-session` | Registrasi (`user-UUID`), login `scrypt` asinkron, & sesi Google OAuth dengan cookie `nw_session` `HttpOnly` |
+| `POST` | `/api/db/auth/register`, `/login` | Registrasi (`user-UUID`) & login `scrypt` asinkron dengan cookie `nw_session` `HttpOnly` |
 | `GET` / `POST` | `/api/db/auth/me`, `/logout`, `/change-password`, `/forgot-password` | Verifikasi sesi aktif, logout cookie, ganti kata sandi, & pemulihan akun seragam |
 | `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan **23 tabel** data keuangan, jurnal (`422` validasi double-entry), & `syncRevision` (`409` konflik) secara ketat per tenant |
 | `POST` | `/api/analyze`, `/api/detect-anomalies`, `/api/compare-monthly-expenses`, `/api/analyze-3month-trend`, `/api/weekly-insights`, `/api/suggest-category`, `/api/parse-natural-transaction`, `/api/analyze-diversification`, `/api/suggest-category-cleanup`, `/api/analyze-category-consolidation` | 10 endpoint analitik AI berbasis `gemini-2.5-flash` (dengan fallback rules-based) |

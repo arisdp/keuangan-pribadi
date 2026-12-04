@@ -716,41 +716,6 @@ export const logoutUserPostgres = async (): Promise<{ success: boolean }> => {
   return { success: result.ok };
 };
 
-export const exchangeGoogleSessionPostgres = async (accessToken: string) => {
-  const result = await apiFetchJson<any>(
-    '/api/db/auth/google-session',
-    {
-      method: 'POST',
-      headers: buildSecureDbHeaders({
-        'Content-Type': 'application/json',
-      }),
-      body: JSON.stringify({ accessToken }),
-    },
-    'Gagal memverifikasi sesi Google pada server.'
-  );
-
-  if (!result.ok || !result.data?.user) {
-    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
-    logClientInteraction({
-      action: 'POST /api/db/auth/google-session',
-      status: 'FAILURE',
-      statusCode: result.status || undefined,
-      message: intercepted.userMessage,
-      errorCode: intercepted.errorCode,
-    });
-    throw new Error(intercepted.userMessage);
-  }
-
-  logClientInteraction({
-    action: 'POST /api/db/auth/google-session',
-    status: 'SUCCESS',
-    statusCode: result.status,
-    message: 'Sesi Google berhasil diverifikasi di server',
-  });
-
-  return result.data;
-};
-
 export const changePasswordPostgres = async (currentPassword: string, newPassword: string) => {
   const result = await apiFetchJson<any>(
     '/api/db/auth/change-password',

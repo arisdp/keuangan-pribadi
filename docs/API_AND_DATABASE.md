@@ -52,7 +52,7 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 
 ### 2.1 Utilitas Keamanan & Ketahanan (`src/server/security.ts` & `src/server/api.ts`)
 - **Password Hashing Asinkron (S7)**: `hashPasswordAsync` / `verifyPasswordAsync` memakai `crypto.scrypt` non-blocking (`util.promisify`) dengan salt acak 16-byte (`format: scrypt$<salt>$<hash>`) dan `crypto.timingSafeEqual`, termasuk migrasi otomatis ke format `scrypt$` saat akun legacy berhasil login.
-- **Sesi Cookie `HttpOnly` Tertandatangani (S1)**: Login/registrasi/OAuth Google menerbitkan cookie **`nw_session`** bertanda tangan **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Path=/; Secure` di produksi) menggunakan `SESSION_SECRET`. Seluruh endpoint `/api/db/*` privat dan 21 endpoint AI `/api/*` menurunkan `userId` eksklusif dari `extractSessionFromRequest(req)` — header `X-User-Id` buatan klien tidak lagi dipercaya.
+- **Sesi Cookie `HttpOnly` Tertandatangani (S1)**: Login dan registrasi PostgreSQL menerbitkan cookie **`nw_session`** bertanda tangan **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Path=/; Secure` di produksi) menggunakan `SESSION_SECRET`. Seluruh endpoint `/api/db/*` privat dan endpoint AI `/api/*` menurunkan `userId` eksklusif dari `extractSessionFromRequest(req)` — header `X-User-Id` buatan klien tidak lagi dipercaya.
 - **Isolasi Multi-Tenant Ketat (S2)**: Seluruh klausa wildcard `LIKE` / `NOT EXISTS` lintas-tenant telah dihapus dari `POST /api/db/sync`. Penghapusan dibatasi ketat `WHERE user_id = ${userId}` (dan subquery `WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId})` / `asset_id IN (...)`). `ensureStrictUserScopedId` mewajibkan prefix persis `${userId}_` untuk mencegah *prefix aliasing* (`user-1` vs `user-10`).
 - **Validasi Jurnal Double-Entry Server-Side (A2)**: `validateBalancedJournalPayload` dijalankan di `POST /api/db/sync` sebelum transaksi DB; menolak jurnal tidak seimbang (Debet ≠ Kredit), bernilai negatif, atau baris jurnal yatim dengan **HTTP `422` (`JOURNAL_VALIDATION_FAILED`)**.
 - **Kontrol Konkurensi Optimistik (S6)**: Kolom `user_master_configs.sync_revision` mengembalikan nomor revisi di `GET/POST /api/db/sync`. Bila klien mengirim `expectedRevision` yang basi, server membalas **HTTP `409 Conflict` (`SYNC_REVISION_CONFLICT`)** dan klien otomatis memuat ulang versi terbaru.
@@ -69,7 +69,6 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 | `GET /api/db/health` | Memeriksa koneksi pool Neon PostgreSQL, kesiapan tabel `users`, dan latensi (metadata host/kredensial teredaksi). |
 | `POST /api/db/auth/register` | Mendaftarkan pengguna baru dengan ID `user-${crypto.randomUUID()}` (password minimal 6 karakter, hash asinkron `scrypt$`, rate-limited) dan menerbitkan cookie `nw_session`. |
 | `POST /api/db/auth/login` | Autentikasi `username`/`email` + `password` via `verifyPasswordAsync` (`timingSafeEqual`, rate-limited) + upgrade hash otomatis + penerbitan cookie `nw_session`. |
-| `POST /api/db/auth/google-session` | Memverifikasi Google OAuth `accessToken` secara server-side (`googleapis.com/oauth2/v3/userinfo`), memetakan/membuat akun terverifikasi, dan menerbitkan cookie `nw_session`. |
 | `GET /api/db/auth/me` | Mengembalikan identitas sesi aktif dari cookie `nw_session` terverifikasi (`401` bila sesi tidak valid/kedaluwarsa). |
 | `POST /api/db/auth/logout` | Menghapus cookie sesi `nw_session` (`Max-Age=0`). |
 | `POST /api/db/auth/change-password` | Mengganti kata sandi pengguna terautentikasi (memverifikasi `currentPassword` dan menyimpan hash `scrypt$` baru). |
@@ -94,13 +93,12 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 
 ### 3.1 Utilitas & Hardening HTTP (`server.ts`)
 - Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
-- Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh **21 endpoint AI** (mengecualikan `/api/health`, `/api/firebase-config`, dan `/api/db/*`).
+- Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh endpoint AI (mengecualikan `/api/health` dan `/api/db/*`).
 - Pada `/api/parse-natural-transaction`, fallback rules-based jujur (`isFallback: true`, `needsManualAmount: true` bila nominal tidak terdeteksi — tidak lagi mengisi `50000` fiktif).
 
 | Method & Path | Fungsi |
 | :--- | :--- |
 | `GET /api/health` | Status kesehatan server Express (`{ status: "ok" }`). |
-| `GET /api/firebase-config` | Mengembalikan konfigurasi Firebase Web SDK dari environment server (`FIREBASE_*`) agar tidak tertanam statis di repositori. |
 
 ### 3.2 10 Endpoint AI Berbasis `gemini-2.5-flash` (dengan Fallback Rules-Based)
 Jika `GEMINI_API_KEY` kosong atau panggilan API gagal, endpoint berikut mengembalikan objek fallback bertanda `isFallback: true`:
@@ -137,9 +135,9 @@ Endpoint analitik terstruktur menggunakan `gemini-4-hydrogen` dengan validasi sk
 
 ---
 
-## 4. Alur Kerja Sinkronisasi Data: Neon PostgreSQL & Google Sheets
+## 4. Alur Kerja Sinkronisasi Data: Neon PostgreSQL (Single Source of Truth)
 
-Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)** dengan dukungan sinkronisasi **Google Sheets** opsional. Data keuangan **tidak lagi disimpan di `localStorage` browser** (`secureStorage` hanya menyimpan metadata sesi login `fin_current_user`, status onboarding, dan log diagnostik ringan).
+Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**. Data keuangan **tidak lagi disimpan di `localStorage` browser** (`secureStorage` hanya menyimpan metadata sesi login `fin_current_user`, status onboarding, dan preferensi ringan non-finansial).
 
 ```text
   [Login Pengguna]
@@ -149,18 +147,13 @@ Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single So
          │                                           (isPgHydrated = true; 401 -> auto logout ke LoginScreen)
          ▼
   [Mutasi State React di App.tsx]
-         ├──► [1] Neon PostgreSQL Sync (debounce 450ms + payload signature dedup + expectedRevision)
-         │          └── syncToPostgres() (retry 3x untuk error jaringan; tanpa retry untuk 401/409/422) -> POST /api/db/sync
-         │                └── validateBalancedJournalPayload() -> expectedRevision check -> withDbRetry(3x) -> db.transaction() -> 23 tabel PostgreSQL
-         │
-         └──► [2] Google Sheets Cloud Sync (opsional, debounce 650ms + signature dedup)
-                    └── Hanya aktif pasca-hidrasi PostgreSQL jika cloudSync === true
-                          ├── Konflik? -> detectDataConflict() -> SyncConflictModal / mergeSyncData()
-                          └── Clear Sheet1!A:A -> chunk 40.000 karakter/baris -> PUT values
+         └──► Neon PostgreSQL Sync (debounce 450ms + payload signature dedup + expectedRevision)
+                └── syncToPostgres() (retry 3x untuk error jaringan; tanpa retry untuk 401/409/422) -> POST /api/db/sync
+                      └── validateBalancedJournalPayload() -> expectedRevision check -> withDbRetry(3x) -> db.transaction() -> 23 tabel PostgreSQL
 ```
 
 ### Checklist Pemeliharaan Saat Menambah Entitas Baru
 1. Tambahkan tabel/kolom pada `src/db/schema.ts`, DDL migrasi aman di `ensureTablesExist()` (`src/server/api.ts`), dan daftarkan nama tabel di `ALLOWED_SCHEMA_TABLES`.
 2. Perbarui `GET /api/db/sync` (termasuk `NUMERIC_KEYS` bila ada kolom desimal) dan `POST /api/db/sync` di `src/server/api.ts`.
-3. Perbarui payload di `src/App.tsx`, `UserFinancialData` (`src/types.ts` / `src/googleSheets.ts`), serta `SyncDataPackage` (`src/utils/syncConflictDetector.ts`).
-4. Pertahankan *signature guard* (`lastPgSyncSignatureRef` / `lastSheetsSyncSignatureRef`) agar tidak terjadi loop sinkronisasi pasca-hidrasi.
+3. Perbarui payload di `src/App.tsx` dan tipe domain pada `src/types.ts`.
+4. Pertahankan *signature guard* (`lastPgSyncSignatureRef`) agar tidak terjadi loop sinkronisasi pasca-hidrasi.
