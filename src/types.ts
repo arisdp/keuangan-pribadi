@@ -1,10 +1,18 @@
 export type TransactionType = 'income' | 'expense' | 'saving' | 'investment';
 
+export type ReceiptType =
+  | 'operating_income'
+  | 'receivable_collection'
+  | 'customer_advance'
+  | 'loan_proceeds'
+  | 'capital_injection';
+
 export interface Transaction {
   id: string;
   date: string;
   accountId: string;
   type: TransactionType;
+  receiptType?: ReceiptType;
   category: string;
   description: string;
   amount: number;
@@ -28,7 +36,15 @@ export interface Transaction {
   investmentCostBasisConfirmedAt?: string;
   // Non-cash Adjusting Entries properties
   isAdjustment?: boolean;
-  adjustmentType?: 'investment_depreciation' | 'debt_interest_accrual' | 'fixed_asset_depreciation' | 'reconciliation';
+  adjustmentType?:
+    | 'investment_depreciation'
+    | 'debt_interest_accrual'
+    | 'fixed_asset_depreciation'
+    | 'reconciliation'
+    | 'year_end_closing'
+    | 'reversal'
+    | 'subledger_posting';
+  reversalOfTxId?: string;
   reconciliationEvidenceReference?: string;
   reconciliationEvidenceConfirmedAt?: string;
   reconciliationActualBalance?: number;

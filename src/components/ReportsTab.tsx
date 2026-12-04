@@ -151,6 +151,7 @@ interface ReportsTabProps {
   onUpdateTdsBookingPayments?: (next: TdsBookingRecord[]) => void;
   onUpdatePartyReconciliations?: (next: PartyLedgerReconciliationRecord[]) => void;
   onUpdatePettyCashEntries?: (next: PettyCashEntryRecord[]) => void;
+  onPostAuditJournalTransaction?: (tx: Omit<Transaction, 'id'>) => boolean;
   onUpdateMasterCategories?: (newCats: CategoryNode[]) => void;
   onResetMasterCategories?: () => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
@@ -193,6 +194,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onUpdateTdsBookingPayments,
   onUpdatePartyReconciliations,
   onUpdatePettyCashEntries,
+  onPostAuditJournalTransaction,
   onUpdateMasterCategories,
   onResetMasterCategories,
   onUpdateAccounts,
@@ -1340,6 +1342,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           onUpdateTdsBookingPayments={(next) => onUpdateTdsBookingPayments?.(next)}
           onUpdatePartyReconciliations={(next) => onUpdatePartyReconciliations?.(next)}
           onUpdatePettyCashEntries={(next) => onUpdatePettyCashEntries?.(next)}
+          onPostAuditJournalTransaction={onPostAuditJournalTransaction}
         />
       )}
 

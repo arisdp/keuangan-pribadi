@@ -37,6 +37,10 @@ interface PettyCashRegisterPanelProps {
   onUpdatePettyCashEntries: (next: PettyCashEntryRecord[]) => void;
   supportingDocOptions: string[];
   currentUserName?: string;
+  isPeriodLocked?: boolean;
+  glPettyCashBalance?: number;
+  postedRefSet?: Set<string>;
+  onPostToJournal?: (entry: PettyCashEntryRecord) => void;
 }
 
 export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
@@ -45,6 +49,10 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
   onUpdatePettyCashEntries,
   supportingDocOptions,
   currentUserName = 'Pengguna',
+  isPeriodLocked = false,
+  glPettyCashBalance = 0,
+  postedRefSet,
+  onPostToJournal,
 }) => {
   const todayStr = toLocalYYYYMMDD();
   const defaultEntryDate = todayStr.startsWith(selectedPeriodKey)
@@ -196,6 +204,15 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPeriodLocked && (entryDate || defaultEntryDate).startsWith(selectedPeriodKey)) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Entri Kas Kecil tidak dapat ditambah/diubah pada periode tutup buku yang sudah terkunci.',
+        duration: 5000,
+      });
+      return;
+    }
     if (!purpose.trim()) {
       showToast({
         type: 'warning',
@@ -297,6 +314,15 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
   };
 
   const handleQuickVerify = (entry: PettyCashEntryRecord) => {
+    if (isPeriodLocked && entry.entryDate?.startsWith(selectedPeriodKey)) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Entri Kas Kecil pada periode terkunci tidak dapat dimodifikasi.',
+        duration: 5000,
+      });
+      return;
+    }
     const check = evaluatePettyCashCompliance(entry);
     if (!check.canVerify) {
       showToast({
@@ -324,6 +350,16 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
   };
 
   const handleDelete = (id: string) => {
+    const target = pettyCashEntries.find((e) => e.id === id);
+    if (isPeriodLocked && target?.entryDate?.startsWith(selectedPeriodKey)) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Entri Kas Kecil pada periode terkunci tidak dapat dihapus.',
+        duration: 5000,
+      });
+      return;
+    }
     const remaining = recomputePettyCashRunningBalances(
       pettyCashEntries.filter((e) => e.id !== id),
       0
@@ -355,6 +391,34 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
 
   return (
     <div className="space-y-5">
+      {isPeriodLocked && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
+          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>Periode {selectedPeriodKey} berstatus Terkunci (Done). Perubahan entri kas kecil pada bulan ini diblokir.</span>
+        </div>
+      )}
+
+      {/* SUB-LEDGER VS GL VARIANCE BANNER (AC4) */}
+      <div
+        className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+          Math.abs(summary.closingBalance - glPettyCashBalance) < 0.01
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            : 'bg-amber-50 border-amber-300 text-amber-900'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          <span>
+            <strong>Sub-Ledger Kas Kecil vs Buku Besar (COA 1110):</strong> Sub-Ledger{' '}
+            <span className="font-mono font-bold">{formatterIDR.format(summary.closingBalance)}</span> · GL COA 1110{' '}
+            <span className="font-mono font-bold">{formatterIDR.format(glPettyCashBalance)}</span>
+          </span>
+        </div>
+        <span className="font-mono font-black">
+          Selisih: {formatterIDR.format(summary.closingBalance - glPettyCashBalance)}
+        </span>
+      </div>
+
       {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
@@ -806,6 +870,25 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
                       </span>
                     </td>
                     <td className="px-3.5 py-2.5 text-right whitespace-nowrap space-x-1">
+                      {onPostToJournal && entry.entryType !== 'Count' && (
+                        <button
+                          type="button"
+                          disabled={Boolean(postedRefSet?.has(entry.entryNumber)) || isPeriodLocked}
+                          onClick={() => onPostToJournal(entry)}
+                          title={
+                            postedRefSet?.has(entry.entryNumber)
+                              ? 'Sudah diposting ke Buku Besar (GL)'
+                              : 'Posting entri ini ke Jurnal / Buku Besar (COA 1110)'
+                          }
+                          className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                            postedRefSet?.has(entry.entryNumber)
+                              ? 'bg-emerald-100 text-emerald-800 opacity-75 cursor-default'
+                              : 'bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40'
+                          }`}
+                        >
+                          {postedRefSet?.has(entry.entryNumber) ? 'GL ✓' : 'Posting GL'}
+                        </button>
+                      )}
                       {entry.entryVerified !== 'Yes' && (
                         <button
                           type="button"

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'motion/react';
-import { Transaction, Account, TransactionType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
+import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig } from '../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
@@ -207,6 +207,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const isDebtPayMode = type === 'expense' && isDebtPayCategory(category);
 
   // Natural Language AI Transaction Parsing States
+  const [receiptType, setReceiptType] = useState<ReceiptType>('operating_income');
   const [naturalLanguageInput, setNaturalLanguageInput] = useState<string>('');
   const [isParsingNaturalTx, setIsParsingNaturalTx] = useState<boolean>(false);
   const [naturalTxParseNotice, setNaturalTxParseNotice] = useState<string | null>(null);
@@ -1174,6 +1175,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       date,
       accountId,
       type,
+      receiptType: type === 'income' ? receiptType : undefined,
       category,
       description: description || category,
       amount: parsedAmount,
@@ -1213,6 +1215,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     // Reset form
     setDescription('');
     setAmount('');
+    setReceiptType('operating_income');
     setHasManuallySelectedCategory(false);
     setNewDebtName('');
     setNewDebtMinPayment('');
@@ -1697,6 +1700,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     type="button"
                     onClick={() => {
                       setType(t);
+                      if (t !== 'income') setReceiptType('operating_income');
                       setHasManuallySelectedCategory(false);
                       const typeCounts: Record<string, number> = {};
                       transactions.forEach((tx) => {
@@ -1723,6 +1727,31 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Jenis Penerimaan (AC6 — SOP Trap #1: Pisahkan Penerimaan Kas Non-Pendapatan) */}
+            {type === 'income' && (
+              <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
+                <label className="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
+                  Sifat Penerimaan Kas (Receipt Type)
+                </label>
+                <select
+                  value={receiptType}
+                  onChange={(e) => setReceiptType(e.target.value as ReceiptType)}
+                  className="w-full bg-white border border-emerald-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="operating_income">Penghasilan / Gaji / Usaha (Masuk Laba-Rugi 4xxx)</option>
+                  <option value="receivable_collection">Pelunasan Piutang (Kredit 1150 — Bukan Laba)</option>
+                  <option value="customer_advance">Uang Muka / Dana Titipan (Kredit 2190 — Bukan Laba)</option>
+                  <option value="loan_proceeds">Pencairan Pinjaman / Utang (Kredit 2300 — Bukan Laba)</option>
+                  <option value="capital_injection">Setoran Modal Pribadi (Kredit 3100 — Bukan Laba)</option>
+                </select>
+                {receiptType !== 'operating_income' && (
+                  <p className="text-[10px] text-emerald-800 leading-snug">
+                    Kas bertambah di rekening, tetapi <strong>tidak menggelembungkan Laba-Rugi maupun estimasi PPh 21</strong>.
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Tanggal */}
             <div>

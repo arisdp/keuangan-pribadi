@@ -389,3 +389,133 @@ export function validateBalancedJournalPayload(
     checkedLines: safeLines.length,
   };
 }
+
+export interface LockedPeriodValidationResult {
+  valid: boolean;
+  violations: string[];
+  lockedPeriodsChecked: number;
+}
+
+const stripUserPrefix = (rawId: unknown, userId: string): string => {
+  const s = String(rawId || '').trim();
+  const prefix = `${userId}_`;
+  return s.startsWith(prefix) ? s.slice(prefix.length) : s;
+};
+
+const buildTxAuditFingerprint = (tx: any, userId: string): string => {
+  const date = String(tx?.date || '').trim().slice(0, 10);
+  const acc = stripUserPrefix(tx?.accountId, userId);
+  const type = String(tx?.type || '').trim();
+  const receiptType = String(tx?.receiptType || '').trim();
+  const cat = String(tx?.category || '').trim();
+  const amt = (Math.round((Number(tx?.amount) || 0) * 100) / 100).toFixed(2);
+  const isAdj = Boolean(tx?.isAdjustment) ? '1' : '0';
+  const debit = String(tx?.coaDebitCode || '').trim();
+  const credit = String(tx?.coaCreditCode || '').trim();
+  return `${date}|${acc}|${type}|${receiptType}|${cat}|${amt}|${isAdj}|${debit}|${credit}`;
+};
+
+/**
+ * Server-side Period Lock Immutability Guard (Audit Finding AC3):
+ * If a monthly closing period is ALREADY locked in PostgreSQL (`status === 'Done'` and
+ * `isPeriodLocked !== false`) AND remains locked in the incoming sync payload,
+ * any added, removed, or materially altered transaction inside `[periodStart, periodEnd]`
+ * is rejected with HTTP 422 unless the period is first explicitly reopened.
+ */
+export function validateLockedPeriodIntegrity(params: {
+  userId: string;
+  existingTransactions: any[];
+  incomingTransactions: any[];
+  existingClosings: any[];
+  incomingClosings?: any[] | null;
+  allowLockedPeriodReset?: boolean;
+}): LockedPeriodValidationResult {
+  if (params.allowLockedPeriodReset) {
+    return { valid: true, violations: [], lockedPeriodsChecked: 0 };
+  }
+
+  const existingLocked = (params.existingClosings || []).filter(
+    (c) => c && c.status === 'Done' && c.isPeriodLocked !== false
+  );
+  if (existingLocked.length === 0) {
+    return { valid: true, violations: [], lockedPeriodsChecked: 0 };
+  }
+
+  // If client explicitly sent incomingClosings, only enforce periods that REMAIN locked
+  // (so reopening a closing period via UI passes cleanly).
+  const incomingClosingByKey = new Map<string, any>();
+  if (Array.isArray(params.incomingClosings)) {
+    params.incomingClosings.forEach((c) => {
+      if (c?.periodKey) incomingClosingByKey.set(String(c.periodKey), c);
+    });
+  }
+
+  const enforcedLockedPeriods = existingLocked.filter((existing) => {
+    if (!Array.isArray(params.incomingClosings)) return true;
+    const incoming = incomingClosingByKey.get(String(existing.periodKey));
+    if (!incoming) return false; // Removed/reset
+    return incoming.status === 'Done' && incoming.isPeriodLocked !== false;
+  });
+
+  if (enforcedLockedPeriods.length === 0) {
+    return { valid: true, violations: [], lockedPeriodsChecked: 0 };
+  }
+
+  const violations: string[] = [];
+
+  for (const period of enforcedLockedPeriods) {
+    const start = String(period.periodStart || '').slice(0, 10);
+    const end = String(period.periodEnd || '').slice(0, 10);
+    if (!start || !end) continue;
+
+    const existingMap = new Map<string, string>();
+    for (const tx of params.existingTransactions || []) {
+      const d = String(tx?.date || '').slice(0, 10);
+      if (d >= start && d <= end) {
+        const key = stripUserPrefix(tx.id, params.userId);
+        existingMap.set(key, buildTxAuditFingerprint(tx, params.userId));
+      }
+    }
+
+    const incomingMap = new Map<string, string>();
+    for (const tx of params.incomingTransactions || []) {
+      const d = String(tx?.date || '').slice(0, 10);
+      if (d >= start && d <= end) {
+        const key = stripUserPrefix(tx.id, params.userId);
+        incomingMap.set(key, buildTxAuditFingerprint(tx, params.userId));
+      }
+    }
+
+    for (const [id, fp] of existingMap.entries()) {
+      const nextFp = incomingMap.get(id);
+      if (nextFp === undefined) {
+        violations.push(
+          `Transaksi ${id} pada periode terkunci ${period.closingNumber || period.periodKey} (${start} s.d. ${end}) tidak boleh dihapus.`
+        );
+      } else if (nextFp !== fp) {
+        violations.push(
+          `Transaksi ${id} pada periode terkunci ${period.closingNumber || period.periodKey} (${start} s.d. ${end}) tidak boleh diubah.`
+        );
+      }
+      if (violations.length >= 5) break;
+    }
+
+    if (violations.length < 5) {
+      for (const id of incomingMap.keys()) {
+        if (!existingMap.has(id)) {
+          violations.push(
+            `Transaksi baru ${id} tidak boleh ditambahkan ke periode terkunci ${period.closingNumber || period.periodKey} (${start} s.d. ${end}).`
+          );
+          if (violations.length >= 5) break;
+        }
+      }
+    }
+    if (violations.length >= 5) break;
+  }
+
+  return {
+    valid: violations.length === 0,
+    violations,
+    lockedPeriodsChecked: enforcedLockedPeriods.length,
+  };
+}

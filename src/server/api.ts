@@ -23,6 +23,7 @@ import {
   isValidUserId,
   signSessionToken,
   validateBalancedJournalPayload,
+  validateLockedPeriodIntegrity,
   verifyPasswordAsync,
 } from './security';
 
@@ -550,7 +551,9 @@ export async function ensureTablesExist(): Promise<boolean> {
           notes text,
           updated_at text
         )`,
-        `CREATE INDEX IF NOT EXISTS petty_cash_user_date_idx ON petty_cash_entries(user_id, entry_date)`
+        `CREATE INDEX IF NOT EXISTS petty_cash_user_date_idx ON petty_cash_entries(user_id, entry_date)`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt_type text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reversal_of_tx_id text`
       ];
 
       for (const q of tableQueries) {
@@ -795,7 +798,7 @@ apiRouter.get('/logs', async (req, res) => {
   }
   try {
     const limit = Math.min(Number(req.query.limit) || 5, 20);
-    const logs = dbLogger.getRecentLogs(limit);
+    const logs = dbLogger.getRecentLogs(limit, session.userId);
     res.json({ logs });
   } catch (error: any) {
     console.error('GET /logs Error:', formatSafeServerError(error));
@@ -1322,8 +1325,55 @@ apiRouter.post('/auth/change-password', async (req, res) => {
       .where(eq(users.id, session.userId));
     res.json({ success: true, message: 'Password berhasil diperbarui.' });
   } catch (error: any) {
-    dbLogger.error('Change password error', error, { action: 'auth_change_password' });
+    dbLogger.error('Change password error', error, { action: 'auth_change_password', ownerUserId: session.userId });
     res.status(500).json({ error: 'Gagal memperbarui password.' });
+  }
+});
+
+// UU PDP Right to Erasure: permanently delete authenticated user & cascade all 23 tables (S10)
+apiRouter.delete('/me', async (req, res) => {
+  const session = extractSessionFromRequest(req);
+  if (!session || !isValidUserId(session.userId)) {
+    return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
+  }
+  try {
+    const confirmText = String(req.body?.confirmText || '').trim().toUpperCase();
+    const password = String(req.body?.password || '').trim();
+    if (confirmText !== 'HAPUS AKUN') {
+      return res.status(400).json({
+        error: 'Ketik persis "HAPUS AKUN" untuk mengonfirmasi penghapusan akun permanen.',
+      });
+    }
+
+    const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+    if (found.length === 0) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+      return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    }
+
+    const u = found[0];
+    // For local password accounts (not google-oauth random hash without password), verify password if supplied or required
+    const isGoogleAccount = String(u.id).startsWith('user-google-');
+    if (!isGoogleAccount) {
+      if (!password) {
+        return res.status(400).json({ error: 'Password saat ini wajib diisi untuk menghapus akun permanen.' });
+      }
+      const { valid } = await verifyPasswordAsync(password, u.passwordHash, u.password);
+      if (!valid) {
+        return res.status(401).json({ error: 'Password tidak cocok. Penghapusan akun dibatalkan.' });
+      }
+    }
+
+    await db.delete(users).where(eq(users.id, session.userId));
+    res.setHeader('Set-Cookie', buildClearSessionCookieHeader());
+    dbLogger.info('Account permanently deleted by owner (UU PDP)', {
+      action: 'delete_account',
+      ownerUserId: session.userId,
+    });
+    res.json({ success: true, message: 'Akun dan seluruh data terkait telah dihapus secara permanen.' });
+  } catch (error: any) {
+    dbLogger.error('DELETE /me error', error, { action: 'delete_account', ownerUserId: session.userId });
+    res.status(500).json({ error: 'Gagal menghapus akun saat ini. Silakan coba lagi.' });
   }
 });
 
@@ -1604,6 +1654,7 @@ apiRouter.post('/sync', async (req, res) => {
 
     let nextRevision = 1;
     let revisionConflict: { currentRevision: number } | null = null;
+    let periodLockViolations: string[] | null = null;
     let missingOwner = false;
 
     await withDbRetry(async () => {
@@ -1632,6 +1683,25 @@ apiRouter.post('/sync', async (req, res) => {
           revisionConflict = { currentRevision: currentRev };
           return;
         }
+
+        // AC3 Hardening: Server-side Period Lock Immutability Check BEFORE any DELETE
+        const [existingClosings, existingTxs] = await Promise.all([
+          tx.select().from(monthlyClosingStatements).where(eq(monthlyClosingStatements.userId, userId)),
+          tx.select().from(transactions).where(eq(transactions.userId, userId)),
+        ]);
+        const lockCheck = validateLockedPeriodIntegrity({
+          userId,
+          existingTransactions: existingTxs,
+          incomingTransactions: Array.isArray(body.transactions) ? body.transactions : [],
+          existingClosings,
+          incomingClosings: Array.isArray(body.monthlyClosings) ? body.monthlyClosings : null,
+          allowLockedPeriodReset: Boolean(body.allowLockedPeriodReset),
+        });
+        if (!lockCheck.valid) {
+          periodLockViolations = lockCheck.violations;
+          return;
+        }
+
         nextRevision = currentRev + 1;
 
         // 1. Delete user's own transactions strictly scoped by user_id
@@ -1746,6 +1816,7 @@ apiRouter.post('/sync', async (req, res) => {
               date: String(t.date || new Date().toISOString().split('T')[0]),
               accountId: finalAccId,
               type: String(t.type || 'expense'),
+              receiptType: t.receiptType ? String(t.receiptType) : null,
               category: String(t.category || 'Lainnya'),
               description: String(t.description || ''),
               amount: safeNumberString(t.amount, '0'),
@@ -1764,6 +1835,7 @@ apiRouter.post('/sync', async (req, res) => {
               unitName: t.unitName ? String(t.unitName) : null,
               isAdjustment: Boolean(t.isAdjustment),
               adjustmentType: t.adjustmentType ? String(t.adjustmentType) : null,
+              reversalOfTxId: t.reversalOfTxId ? ensureUserScopedId(t.reversalOfTxId, 'tx', 0) : null,
               reconciliationEvidenceReference: t.reconciliationEvidenceReference ? String(t.reconciliationEvidenceReference) : null,
               reconciliationEvidenceConfirmedAt: t.reconciliationEvidenceConfirmedAt ? String(t.reconciliationEvidenceConfirmedAt) : null,
               reconciliationActualBalance: t.reconciliationActualBalance != null ? Number(t.reconciliationActualBalance) : null,
@@ -2357,6 +2429,14 @@ apiRouter.post('/sync', async (req, res) => {
         error: 'Data telah diperbarui dari sesi/tab lain. Muat ulang data terbaru agar tidak menimpa perubahan.',
         code: 'SYNC_REVISION_CONFLICT',
         currentRevision: (revisionConflict as { currentRevision: number }).currentRevision,
+      });
+    }
+    if (periodLockViolations) {
+      return res.status(422).json({
+        error: 'Periode tutup buku terkunci tidak boleh dimodifikasi tanpa membuka kembali periode terlebih dahulu.',
+        code: 'PERIOD_LOCK_VIOLATION',
+        details: (periodLockViolations as string[]).join(' | '),
+        violations: periodLockViolations,
       });
     }
 

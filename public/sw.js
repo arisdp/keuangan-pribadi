@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
           return new Response(
             JSON.stringify({ 
               offline: true, 
-              message: 'Mode Offline: Menggunakan penyimpanan data lokal (IndexedDB / localStorage).' 
+              message: 'Koneksi internet terputus. Aplikasi membutuhkan koneksi ke server PostgreSQL Cloud untuk memuat dan menyimpan data keuangan secara aman.' 
             }),
             { 
               headers: { 'Content-Type': 'application/json' }, 

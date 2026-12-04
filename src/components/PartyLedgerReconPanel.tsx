@@ -42,6 +42,9 @@ interface PartyLedgerReconPanelProps {
   onUpdatePartyReconciliations: (next: PartyLedgerReconciliationRecord[]) => void;
   partyTypes: string[];
   currentUserName?: string;
+  isPeriodLocked?: boolean;
+  postedRefSet?: Set<string>;
+  onPostAdjustmentToJournal?: (rec: PartyLedgerReconciliationRecord) => void;
 }
 
 export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
@@ -52,6 +55,9 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
   onUpdatePartyReconciliations,
   partyTypes,
   currentUserName = 'Pengguna',
+  isPeriodLocked = false,
+  postedRefSet,
+  onPostAdjustmentToJournal,
 }) => {
   const { periodStart: defaultStart, periodEnd: defaultEnd } = useMemo(
     () => getPeriodBounds(selectedPeriodKey),
@@ -200,6 +206,15 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPeriodLocked && ((periodStart || defaultStart).startsWith(selectedPeriodKey) || (periodEnd || defaultEnd).startsWith(selectedPeriodKey))) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Rekonsiliasi pihak pada periode tutup buku yang sudah terkunci tidak dapat diubah.',
+        duration: 5000,
+      });
+      return;
+    }
     if (!partyName.trim()) {
       showToast({
         type: 'warning',
@@ -308,6 +323,15 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
   };
 
   const handleQuickMarkDone = (rec: PartyLedgerReconciliationRecord) => {
+    if (isPeriodLocked && (rec.periodStart?.startsWith(selectedPeriodKey) || rec.periodEnd?.startsWith(selectedPeriodKey))) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Status rekonsiliasi pada periode terkunci tidak dapat diubah.',
+        duration: 5000,
+      });
+      return;
+    }
     const check = evaluatePartyReconCompliance(rec);
     if (!check.canMarkDone) {
       showToast({
@@ -348,6 +372,12 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
 
   return (
     <div className="space-y-5">
+      {isPeriodLocked && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
+          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>Periode {selectedPeriodKey} berstatus Terkunci (Done). Perubahan rekonsiliasi pihak untuk bulan ini diblokir.</span>
+        </div>
+      )}
       {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
@@ -869,6 +899,25 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                         )}
                       </td>
                       <td className="px-3.5 py-2.5 text-right whitespace-nowrap space-x-1">
+                        {onPostAdjustmentToJournal && Math.abs(diff) >= 0.01 && rec.adjustmentRequired === 'Yes' && (
+                          <button
+                            type="button"
+                            disabled={Boolean(postedRefSet?.has(rec.reconciliationNumber)) || isPeriodLocked}
+                            onClick={() => onPostAdjustmentToJournal(rec)}
+                            title={
+                              postedRefSet?.has(rec.reconciliationNumber)
+                                ? 'Jurnal penyesuaian sudah diposting ke GL'
+                                : 'Posting jurnal penyesuaian selisih ini ke Buku Besar'
+                            }
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                              postedRefSet?.has(rec.reconciliationNumber)
+                                ? 'bg-emerald-100 text-emerald-800 opacity-75 cursor-default'
+                                : 'bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40'
+                            }`}
+                          >
+                            {postedRefSet?.has(rec.reconciliationNumber) ? 'GL ✓' : 'Posting ADJ'}
+                          </button>
+                        )}
                         {rec.status !== 'Done' && (
                           <button
                             type="button"
@@ -889,11 +938,19 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (isPeriodLocked && (rec.periodStart?.startsWith(selectedPeriodKey) || rec.periodEnd?.startsWith(selectedPeriodKey))) {
+                              showToast({
+                                type: 'warning',
+                                title: `Periode ${selectedPeriodKey} Terkunci`,
+                                message: 'Rekonsiliasi pada periode terkunci tidak dapat dihapus.',
+                              });
+                              return;
+                            }
                             onUpdatePartyReconciliations(
                               partyReconciliations.filter((r) => r.id !== rec.id)
-                            )
-                          }
+                            );
+                          }}
                           title="Hapus"
                           className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
                         >

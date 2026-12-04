@@ -18,6 +18,8 @@ export interface AccountCOA {
 export const DEFAULT_COA_LIST: AccountCOA[] = [
   // 1000: Aset
   { code: '1100', name: 'Kas Tunai / Cash on Hand', category: 'Asset', normalBalance: 'Debet', description: 'Uang fisik tunai di dompet' },
+  { code: '1110', name: 'Kas Kecil (Petty Cash Imprest)', category: 'Asset', normalBalance: 'Debet', description: 'Dana kas kecil operasional dengan batas imprest & opname fisik berkala' },
+  { code: '1150', name: 'Piutang Pribadi & Usaha (Accounts Receivable)', category: 'Asset', normalBalance: 'Debet', description: 'Tagihan yang belum diterima dari klien, rekan kerja, atau pihak ketiga' },
   { code: '1190', name: 'Kliring Transfer Antar Rekening', category: 'Asset', normalBalance: 'Debet', description: 'Akun perantara sementara untuk mutasi transfer antar rekening (saldo normal Rp 0 jika kedua sisi lengkap)' },
   { code: '1200', name: 'Bank / Tabungan', category: 'Asset', normalBalance: 'Debet', description: 'Seluruh rekening simpanan bank (BCA, Mandiri, BRI, BNI, dll)' },
   { code: '1300', name: 'E-Wallet (GoPay, OVO, ShopeePay)', category: 'Asset', normalBalance: 'Debet', description: 'Dompet digital dan transaksi online' },
@@ -30,6 +32,8 @@ export const DEFAULT_COA_LIST: AccountCOA[] = [
   
   // 2000: Kewajiban
   { code: '2100', name: 'Utang Kartu Kredit', category: 'Liability', normalBalance: 'Kredit', description: 'Tagihan penggunaan limit kartu kredit' },
+  { code: '2150', name: 'Utang Pajak & Potongan PPh (TDS Payable)', category: 'Liability', normalBalance: 'Kredit', description: 'Kewajiban penyetoran potongan pajak PPh / TDS yang belum disetor ke kas negara' },
+  { code: '2190', name: 'Uang Muka & Dana Titipan (Advances / Unearned)', category: 'Liability', normalBalance: 'Kredit', description: 'Penerimaan uang muka proyek atau dana titipan pihak lain (bukan pendapatan operasional)' },
   { code: '2200', name: 'Utang Paylater', category: 'Liability', normalBalance: 'Kredit', description: 'Tagihan pinjaman paylater singkat' },
   { code: '2300', name: 'Pinjaman Personal / Bank / KTA', category: 'Liability', normalBalance: 'Kredit', description: 'Kewajiban pinjaman personal dan multi-guna jangka panjang' },
   { code: '2310', name: 'Utang Pokok KPR (Kredit Pemilikan Rumah)', category: 'Liability', normalBalance: 'Kredit', description: 'Kewajiban pokok pinjaman fasilitas Kredit Pemilikan Rumah' },

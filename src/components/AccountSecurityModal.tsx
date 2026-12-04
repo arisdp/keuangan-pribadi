@@ -1,0 +1,336 @@
+import React, { useState } from 'react';
+import { User } from '../types';
+import { changePasswordPostgres, deleteAccountPostgres } from '../apiClient';
+import { showToast } from '../utils/toast';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  KeyRound,
+  Lock,
+  Shield,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+
+interface AccountSecurityModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  currentUser: User | null;
+  onAccountDeleted: () => void;
+}
+
+export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
+  isOpen,
+  onClose,
+  currentUser,
+  onAccountDeleted,
+}) => {
+  const [activeTab, setActiveTab] = useState<'password' | 'privacy' | 'delete'>('password');
+
+  // Change password states
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+
+  // Delete account states (UU PDP)
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  if (!isOpen || !currentUser) return null;
+
+  const isGoogleUser = String(currentUser.uid || '').startsWith('user-google-');
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError(null);
+    setPasswordSuccess(null);
+
+    if (!currentPassword.trim()) {
+      setPasswordError('Password saat ini wajib diisi.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('Password baru minimal terdiri dari 6 karakter.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('Konfirmasi password baru tidak cocok.');
+      return;
+    }
+
+    setIsSavingPassword(true);
+    try {
+      await changePasswordPostgres(currentPassword, newPassword);
+      setPasswordSuccess('Kata sandi akun berhasil diperbarui dengan enkripsi scrypt.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      showToast({
+        type: 'success',
+        title: 'Password Diperbarui',
+        message: 'Kata sandi akun Anda berhasil diubah secara aman di server.',
+      });
+    } catch (err: any) {
+      setPasswordError(err?.message || 'Gagal memperbarui kata sandi.');
+    } finally {
+      setIsSavingPassword(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleteError(null);
+
+    if (deleteConfirmText.trim().toUpperCase() !== 'HAPUS AKUN') {
+      setDeleteError('Ketik persis "HAPUS AKUN" untuk melanjutkan penghapusan permanen.');
+      return;
+    }
+    if (!isGoogleUser && !deletePassword.trim()) {
+      setDeleteError('Masukkan password akun Anda untuk verifikasi keamanan.');
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      await deleteAccountPostgres(deleteConfirmText.trim().toUpperCase(), deletePassword || undefined);
+      showToast({
+        type: 'info',
+        title: 'Akun Dihapus Permanen',
+        message: 'Seluruh data akun Anda pada 23 tabel PostgreSQL telah dihapus sesuai hak hapus UU PDP.',
+        duration: 6000,
+      });
+      onClose();
+      onAccountDeleted();
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Gagal menghapus akun.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-slate-900 text-white rounded-xl shadow-md">
+              <Shield className="h-5 w-5 text-emerald-400" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+                Keamanan Akun &amp; Privasi (UU PDP)
+              </h3>
+              <p className="text-xs text-slate-500">
+                {currentUser.fullName} · <span className="font-mono">{currentUser.username}</span>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('password')}
+            className={`flex-1 py-2 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'password'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Ganti Sandi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('privacy')}
+            className={`flex-1 py-2 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'privacy'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Kebijakan Privasi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('delete')}
+            className={`flex-1 py-2 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'delete'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Hapus Akun
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto space-y-4 pr-1">
+          {activeTab === 'password' && (
+            <form onSubmit={handleChangePassword} className="space-y-3.5">
+              {isGoogleUser && (
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                  Akun Anda masuk melalui <strong>Google OAuth</strong>. Pengelolaan kata sandi dilakukan langsung
+                  melalui Akun Google Anda.
+                </div>
+              )}
+              {passwordError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                  {passwordError}
+                </div>
+              )}
+              {passwordSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{passwordSuccess}</span>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Password Saat Ini</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  disabled={isGoogleUser}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:opacity-50"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Password Baru (min. 6 karakter)</label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  disabled={isGoogleUser}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:opacity-50"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Konfirmasi Password Baru</label>
+                <input
+                  type="password"
+                  value={confirmNewPassword}
+                  disabled={isGoogleUser}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:opacity-50"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isGoogleUser || isSavingPassword}
+                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-black cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                {isSavingPassword ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
+              </button>
+            </form>
+          )}
+
+          {activeTab === 'privacy' && (
+            <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+                <div className="font-black text-emerald-900">1. Penyimpanan &amp; Isolasi Data (PostgreSQL SSL)</div>
+                <p>
+                  Seluruh data pembukuan Anda (23 tabel) disimpan pada Neon PostgreSQL terenkripsi TLS/SSL dan diisolasi
+                  ketat berdasarkan sesi cookie <code className="font-mono">HttpOnly</code> tertandatangani HMAC-SHA256.
+                  Browser tidak menyimpan salinan data keuangan mentah di <code className="font-mono">localStorage</code>.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="font-black text-slate-900">2. Pemrosesan Asisten AI (Google Gemini)</div>
+                <p>
+                  Saat Anda secara sadar menekan fitur analisis AI, ringkasan data periode yang relevan dikirim ke endpoint
+                  server terautentikasi untuk diproses oleh Google Gemini AI. Bila kunci AI tidak aktif, sistem menampilkan
+                  penanda transparan <strong>Mode Estimasi Lokal (Non-AI)</strong> tanpa mengarang nominal fiktif.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="font-black text-slate-900">3. Hak Subjek Data (UU PDP No. 27 Tahun 2022)</div>
+                <p>
+                  Anda memiliki hak penuh untuk mengekspor seluruh data Anda kapan saja (melalui menu <strong>Backup
+                  Terenkripsi AES-256-GCM</strong> atau <strong>Paket Audit JSON/CSV/PDF</strong>) serta hak untuk
+                  menghapus akun beserta seluruh 23 tabel data secara permanen melalui tab <strong>Hapus Akun</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'delete' && (
+            <form onSubmit={handleDeleteAccount} className="space-y-3.5">
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-black">Tindakan Permanen — Tidak Dapat Dibatalkan</div>
+                  <p className="mt-0.5">
+                    Menghapus akun akan menghapus permanen profil pengguna dan seluruh data transaksi, buku besar,
+                    tutup buku, dokumen sumber, aset, utang, dan konfigurasi Anda di 23 tabel PostgreSQL.
+                    Disarankan mengunduh <strong>Backup Terenkripsi</strong> terlebih dahulu.
+                  </p>
+                </div>
+              </div>
+              {deleteError && (
+                <div className="p-3 rounded-xl bg-rose-100 border border-rose-300 text-xs text-rose-800 font-semibold">
+                  {deleteError}
+                </div>
+              )}
+              {!isGoogleUser && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Verifikasi Password Akun</label>
+                  <input
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="Masukkan password saat ini"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs"
+                    required
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  Ketik <span className="font-mono text-rose-700 font-black">HAPUS AKUN</span> untuk konfirmasi
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="HAPUS AKUN"
+                  className="w-full bg-slate-50 border border-rose-300 rounded-xl px-3 py-2 text-xs font-mono font-bold"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isDeleting || deleteConfirmText.trim().toUpperCase() !== 'HAPUS AKUN'}
+                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white text-xs font-black cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {isDeleting ? 'Menghapus Akun...' : 'Hapus Akun & Seluruh Data Permanen'}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

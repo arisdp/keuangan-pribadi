@@ -33,6 +33,10 @@ async function startServer() {
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (process.env.NODE_ENV === "production") {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+      );
     }
     next();
   });
@@ -170,92 +174,173 @@ async function startServer() {
     };
   }
 
-  function generateFallbackAnomalies(transactions: any[], budgets: any[]) {
+  function generateFallbackAnomalies(transactions: any[], _budgets: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense');
-    const largeExpenses = expenses.filter((t: any) => Number(t.amount) >= 300000);
+    const expenses = txList.filter((t: any) => t.type === 'expense' && !t.isAdjustment);
+    const avgExpense =
+      expenses.length > 0
+        ? expenses.reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0) / expenses.length
+        : 0;
+    const threshold = Math.max(300000, avgExpense * 1.5);
+    const largeExpenses = expenses
+      .filter((t: any) => (Number(t.amount) || 0) >= threshold)
+      .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
 
     return {
-      overallAssessment: "Audit Pengeluaran Stabil: Sebagian besar transaksi berada dalam batas wajar.",
-      anomalies: largeExpenses.slice(0, 3).map((t: any, idx: number) => ({
-        id: `ano-fb-${idx}`,
-        category: t.category || 'Umum',
-        spikePercentage: 35.0,
-        currentMonthSpend: Number(t.amount) || 0,
-        threeMonthAvgSpend: Math.round((Number(t.amount) || 0) * 0.7),
-        severity: Number(t.amount) >= 1000000 ? "high" : "medium",
-        title: `Pengeluaran ${t.category || 'Terbesar'}`,
-        description: `Transaksi '${t.description || t.category}' sebesar Rp ${Number(t.amount).toLocaleString('id-ID')} merupakan alokasi yang cukup tinggi.`,
-        recommendation: "Evaluasi kembali urgensi transaksi ini untuk perencanaan bulan depan."
-      })),
+      overallAssessment:
+        largeExpenses.length > 0
+          ? `[Mode Estimasi Lokal · Non-AI] Ditemukan ${largeExpenses.length} transaksi pengeluaran di atas 1,5x rata-rata (rata-rata Rp ${Math.round(avgExpense).toLocaleString('id-ID')}).`
+          : "[Mode Estimasi Lokal · Non-AI] Tidak terdeteksi pengeluaran ekstrem melebihi 1,5x rata-rata histori.",
+      anomalies: largeExpenses.slice(0, 3).map((t: any, idx: number) => {
+        const amt = Number(t.amount) || 0;
+        const realPct = avgExpense > 0 ? Math.round(((amt - avgExpense) / avgExpense) * 1000) / 10 : 0;
+        return {
+          id: `ano-fb-${idx}`,
+          category: t.category || 'Umum',
+          spikePercentage: Math.max(0, realPct),
+          currentMonthSpend: amt,
+          threeMonthAvgSpend: Math.round(avgExpense),
+          severity: avgExpense > 0 && amt >= avgExpense * 2.5 ? "high" : "medium",
+          title: `Pengeluaran ${t.category || 'Terbesar'}`,
+          description: `Transaksi '${t.description || t.category}' sebesar Rp ${amt.toLocaleString('id-ID')} (${realPct}% di atas rata-rata pengeluaran tercatat).`,
+          recommendation: "Evaluasi kembali urgensi transaksi ini untuk perencanaan bulan depan."
+        };
+      }),
       suspiciousTransactions: [],
       actionableAdvice: [
-        "Tetapkan limit peringatan transaksi harian pada aplikasi perbankan Anda.",
-        "Tinjau ulang pos anggaran yang sering mengalami pengeluaran tak terduga."
+        "Hasil ini dihitung secara lokal tanpa Gemini AI; aktifkan GEMINI_API_KEY untuk analisis kontekstual penuh.",
+        "Tinjau ulang pos anggaran yang melampaui rata-rata pengeluaran historis Anda."
       ],
       isFallback: true
     };
   }
 
-  function generateFallbackMonthlyComparison(transactions: any[], budgets: any[]) {
+  function generateFallbackMonthlyComparison(transactions: any[], _budgets: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense');
-    const total = expenses.reduce((a: number, b: any) => a + (Number(b.amount) || 0), 0);
+    const expenses = txList.filter((t: any) => t.type === 'expense' && !t.isAdjustment);
+    const now = new Date();
+    const curKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+    const curByCat = new Map<string, number>();
+    const prevByCat = new Map<string, number>();
+    let totalCurrent = 0;
+    let totalPrevious = 0;
+
+    for (const tx of expenses) {
+      const monthKey = String(tx.date || '').slice(0, 7);
+      const amt = Math.abs(Number(tx.amount) || 0);
+      const cat = String(tx.category || 'Lainnya');
+      if (monthKey === curKey) {
+        totalCurrent += amt;
+        curByCat.set(cat, (curByCat.get(cat) || 0) + amt);
+      } else if (monthKey === prevKey) {
+        totalPrevious += amt;
+        prevByCat.set(cat, (prevByCat.get(cat) || 0) + amt);
+      }
+    }
+
+    const diff = Math.round(totalCurrent - totalPrevious);
+    const pctChange =
+      totalPrevious > 0 ? Math.round(((totalCurrent - totalPrevious) / totalPrevious) * 1000) / 10 : 0;
+
+    const allCats = Array.from(new Set([...curByCat.keys(), ...prevByCat.keys()]));
+    const diffs = allCats.map((cat) => ({
+      category: cat,
+      delta: (curByCat.get(cat) || 0) - (prevByCat.get(cat) || 0),
+    }));
+    const topInc = [...diffs].sort((a, b) => b.delta - a.delta).find((d) => d.delta > 0);
+    const topSav = [...diffs].sort((a, b) => a.delta - b.delta).find((d) => d.delta < 0);
 
     return {
-      currentMonthName: "Bulan Ini",
-      previousMonthName: "Bulan Lalu",
-      totalCurrentMonthExpense: total,
-      totalPreviousMonthExpense: Math.round(total * 0.9),
-      differenceAmount: Math.round(total * 0.1),
-      percentageChange: 10.0,
-      trendStatus: "Meningkat",
-      overallSummary: "Pengeluaran bulan ini tercatat sedikit meningkat dibanding periode sebelumnya. Arus kas secara umum masih terkendali.",
+      currentMonthName: curKey,
+      previousMonthName: prevKey,
+      totalCurrentMonthExpense: Math.round(totalCurrent),
+      totalPreviousMonthExpense: Math.round(totalPrevious),
+      differenceAmount: diff,
+      percentageChange: pctChange,
+      trendStatus: diff > 0 ? "Meningkat" : diff < 0 ? "Menurun" : "Stabil",
+      overallSummary:
+        totalPrevious > 0
+          ? `[Mode Estimasi Lokal · Non-AI] Pengeluaran ${curKey} (Rp ${Math.round(totalCurrent).toLocaleString('id-ID')}) dibanding ${prevKey} (Rp ${Math.round(totalPrevious).toLocaleString('id-ID')}) berubah ${pctChange}%.`
+          : `[Mode Estimasi Lokal · Non-AI] Belum terdapat transaksi pengeluaran pada periode pembanding ${prevKey}, sehingga persentase perubahan dihitung 0%.`,
       categoryComparisons: [],
-      topIncreaseCategory: {
-        category: "Makanan & Minuman",
-        increaseAmount: Math.round(total * 0.05),
-        reason: "Pengeluaran harian dan konsumsi rutin."
-      },
-      topSavingsCategory: {
-        category: "Transportasi",
-        savingsAmount: Math.round(total * 0.02),
-        reason: "Penghematan ongkos perjalanan."
-      },
+      topIncreaseCategory: topInc
+        ? {
+            category: topInc.category,
+            increaseAmount: Math.round(topInc.delta),
+            reason: "Kenaikan nominal aktual berdasarkan perbandingan catatan transaksi.",
+          }
+        : { category: "-", increaseAmount: 0, reason: "Tidak ada kenaikan kategori tercatat." },
+      topSavingsCategory: topSav
+        ? {
+            category: topSav.category,
+            savingsAmount: Math.round(Math.abs(topSav.delta)),
+            reason: "Penurunan nominal aktual dibanding bulan sebelumnya.",
+          }
+        : { category: "-", savingsAmount: 0, reason: "Tidak ada penurunan kategori tercatat." },
       actionableRecommendations: [
-        "Jaga batas pengeluaran harian agar tidak melampaui rata-rata anggaran.",
-        "Evaluasi pos pengeluaran kategori Makanan dan Belanja Harian."
+        "Ringkasan ini dihitung deterministik dari data lokal tanpa Gemini AI.",
+        "Bandingkan pos dengan kenaikan terbesar terhadap batas anggaran bulanan Anda."
       ],
       isFallback: true
     };
   }
 
-  function generateFallback3MonthTrend(transactions: any[], budgets: any[]) {
+  function generateFallback3MonthTrend(transactions: any[], _budgets: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense');
-    const total = expenses.reduce((a: number, b: any) => a + (Number(b.amount) || 0), 0);
+    const expenses = txList.filter((t: any) => t.type === 'expense' && !t.isAdjustment);
+    const now = new Date();
+    const curKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const prevKeys = [1, 2, 3].map((offset) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
+    const prevSet = new Set(prevKeys);
+
+    let totalCurrent = 0;
+    const prevTotals = new Map<string, number>();
+    for (const tx of expenses) {
+      const mk = String(tx.date || '').slice(0, 7);
+      const amt = Math.abs(Number(tx.amount) || 0);
+      if (mk === curKey) totalCurrent += amt;
+      else if (prevSet.has(mk)) prevTotals.set(mk, (prevTotals.get(mk) || 0) + amt);
+    }
+
+    const activePrevMonths = prevTotals.size;
+    const prevSum = Array.from(prevTotals.values()).reduce((a, b) => a + b, 0);
+    const avg3m = activePrevMonths > 0 ? prevSum / activePrevMonths : 0;
+    const diff = Math.round(totalCurrent - avg3m);
+    const pctVsAvg = avg3m > 0 ? Math.round(((totalCurrent - avg3m) / avg3m) * 1000) / 10 : 0;
 
     return {
-      currentMonthName: "Bulan Ini",
-      threeMonthsRangeName: "3 Bulan Terakhir",
-      totalCurrentExpense: total,
-      totalThreeMonthAvg: Math.round(total * 0.95),
-      totalDifference: Math.round(total * 0.05),
-      percentageVsAvg: 5.2,
-      trendStatus: "Stabil",
-      overallTrendSummary: "Tren pengeluaran 3 bulan berada dalam kisaran stabil. Kedisiplinan anggaran terjaga dengan baik.",
+      currentMonthName: curKey,
+      threeMonthsRangeName: `${prevKeys[2]} s.d. ${prevKeys[0]}`,
+      totalCurrentExpense: Math.round(totalCurrent),
+      totalThreeMonthAvg: Math.round(avg3m),
+      totalDifference: diff,
+      percentageVsAvg: pctVsAvg,
+      trendStatus: diff > 0 ? "Meningkat" : diff < 0 ? "Menurun" : "Stabil",
+      overallTrendSummary:
+        activePrevMonths > 0
+          ? `[Mode Estimasi Lokal · Non-AI] Pengeluaran ${curKey} dibanding rata-rata ${activePrevMonths} bulan sebelumnya (Rp ${Math.round(avg3m).toLocaleString('id-ID')}) berselisih ${pctVsAvg}%.`
+          : `[Mode Estimasi Lokal · Non-AI] Belum tersedia data 3 bulan sebelumnya untuk pembanding tren.`,
       categoryAnalyses: [],
-      topSavingsRecommendations: [
-        {
-          title: "Optimasi Belanja Bulanan",
-          category: "Kebutuhan Harian",
-          potentialSavingsAmount: 150000,
-          actionPlan: "Manfaatkan promo dan daftar belanja prioritas saat berbelanja bulanan."
-        }
-      ],
+      topSavingsRecommendations:
+        diff > 0
+          ? [
+              {
+                title: "Kembalikan ke Rata-Rata 3 Bulan",
+                category: "Total Pengeluaran",
+                potentialSavingsAmount: diff,
+                actionPlan: "Pangkas selisih pengeluaran bulan ini agar kembali setara rata-rata historis.",
+              },
+            ]
+          : [],
       generalTips: [
-        "Rutin mengevaluasi pengeluaran mingguan.",
-        "Alokasikan surplus anggaran langsung ke instrumen investasi."
+        "Ringkasan tren ini dihitung lokal secara matematis tanpa mengarang estimasi.",
+        "Aktifkan GEMINI_API_KEY untuk analisis naratif mendalam per kategori."
       ],
       isFallback: true
     };
@@ -286,12 +371,21 @@ async function startServer() {
 
   function generateFallbackDiversification(investments: any[], riskProfile: string) {
     const invList = investments || [];
-    const totalVal = invList.reduce((a: number, b: any) => a + (Number(b.balance) || 0), 0);
+    const totalVal = invList.reduce((a: number, b: any) => a + Math.max(0, Number(b.balance) || 0), 0);
+    // Deterministic diversification score via Herfindahl-Hirschman concentration index (0-100, never hardcoded 80)
+    const hhi =
+      totalVal > 0
+        ? invList.reduce((sum: number, i: any) => {
+            const w = Math.max(0, Number(i.balance) || 0) / totalVal;
+            return sum + w * w;
+          }, 0)
+        : 1;
+    const computedScore = totalVal > 0 ? Math.max(0, Math.min(100, Math.round((1 - hhi) * 100))) : 0;
 
     return {
       riskProfile: riskProfile || 'moderat',
-      alignmentScore: 80,
-      overallSummary: `Portofolio memiliki ${invList.length} aset investasi dengan total valuasi Rp ${totalVal.toLocaleString('id-ID')}. Diversifikasi aset cukup baik sesuai profil risiko ${riskProfile}.`,
+      alignmentScore: computedScore,
+      overallSummary: `[Mode Estimasi Lokal · Non-AI] Portofolio memiliki ${invList.length} aset investasi dengan total valuasi Rp ${totalVal.toLocaleString('id-ID')} dan skor sebaran matematis (1 - HHI) sebesar ${computedScore}/100.`,
       currentBreakdown: invList.map((i: any) => ({
         category: i.category || i.name || 'Aset',
         value: Number(i.balance) || 0,
@@ -299,15 +393,18 @@ async function startServer() {
       })),
       recommendedBreakdown: invList.map((i: any) => ({
         category: i.category || i.name || 'Aset',
-        recommendedPercentage: Math.round(100 / (invList.length || 1)),
-        targetValue: Math.round(totalVal / (invList.length || 1)),
+        recommendedPercentage: invList.length > 0 ? Math.round(100 / invList.length) : 0,
+        targetValue: invList.length > 0 ? Math.round(totalVal / invList.length) : 0,
         action: "Pertahankan",
         adjustmentAmount: 0
       })),
-      riskAssessment: "Konsentrasi risiko relatif berimbang. Disarankan berkala melakukan rebalancing bulanan.",
+      riskAssessment:
+        computedScore >= 60
+          ? "Sebaran portofolio cukup terdiversifikasi lintas beberapa instrumen (estimasi lokal HHI)."
+          : "Konsentrasi portofolio masih tinggi pada sedikit aset — tinjau kembali sebaran instrumen sesuai profil risiko Anda.",
       tacticalSteps: [
-        "Pertahankan alokasi berkala pada instrumen berisiko rendah sebagai penyeimbang.",
-        "Lakukan evaluasi kinerja portofolio tiap kuartal."
+        "Skor ini dihitung lokal memakai indeks konsentrasi HHI tanpa Gemini AI.",
+        "Lakukan evaluasi dan rebalancing portofolio secara berkala."
       ],
       isFallback: true
     };

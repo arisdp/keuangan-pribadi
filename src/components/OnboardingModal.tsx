@@ -146,7 +146,7 @@ export function OnboardingModal({ isOpen, onClose, username, isCloudSyncActive }
     },
     {
       title: "Solusi Sinkronisasi Multi-Device (PostgreSQL Cloud)",
-      subtitle: "Penyimpanan Tersimpan Aman di Cloud & Mode Offline",
+      subtitle: "Single Source of Truth Aman & Backup Terenkripsi",
       icon: ShieldCheck,
       color: "from-amber-500 to-orange-600",
       content: (
@@ -154,17 +154,17 @@ export function OnboardingModal({ isOpen, onClose, username, isCloudSyncActive }
           <div className="bg-amber-50 border border-amber-200/50 text-amber-800 rounded-xl p-3.5 flex items-start gap-2.5 text-xs font-medium">
             <HelpCircle className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <strong className="block text-amber-900 font-bold mb-0.5">Penyimpanan Terintegrasi:</strong>
-              Data finansial Anda tersimpan di <strong className="font-extrabold text-amber-950">Database PostgreSQL Cloud</strong> secara otomatis setiap kali Anda online, serta tersimpan cadangan di perangkat lokal saat offline.
+              <strong className="block text-amber-900 font-bold mb-0.5">Penyimpanan Terpusat &amp; Aman:</strong>
+              Seluruh data finansial Anda tersimpan langsung di <strong className="font-extrabold text-amber-950">Database PostgreSQL Cloud (SSL)</strong> tanpa menyimpan salinan data mentah di penyimpanan browser, sehingga data selalu identik lintas perangkat.
             </div>
           </div>
           <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3.5">
             <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
               <CheckCircle className="h-4.5 w-4.5 text-emerald-600" />
-              Keunggulan Database PostgreSQL & Offline Mode:
+              Keunggulan Database PostgreSQL &amp; Backup AES-256:
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Anda dapat mencatat transaksi kapan saja. Saat terhubung ke internet, seluruh jurnal finansial Anda akan tersinkronisasi langsung ke Database Cloud PostgreSQL.
+              Pastikan koneksi internet aktif saat mencatat transaksi agar sinkronisasi atomik ke PostgreSQL berjalan lancar. Anda juga dapat mengunduh cadangan lokal terenkripsi AES-256-GCM kapan saja melalui tombol Backup.
             </p>
             <div className="flex justify-around items-center py-2 text-slate-500">
               <div className="flex flex-col items-center gap-1">

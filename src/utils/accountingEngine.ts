@@ -290,6 +290,8 @@ export type TransactionAccountingNature =
   | 'investment_sell'
   | 'fixed_asset_buy'
   | 'equity_injection'
+  | 'receivable_collection'
+  | 'customer_advance'
   | 'non_cash_adjustment';
 
 const DEBT_PAY_CATEGORIES = new Set([
@@ -2105,6 +2107,7 @@ export function classifyTransaction(
   tx: Pick<
     Transaction,
     | 'type'
+    | 'receiptType'
     | 'category'
     | 'linkedDebtAction'
     | 'linkedInvestmentAction'
@@ -2123,6 +2126,14 @@ export function classifyTransaction(
     catLower === 'akrual bunga utang'
   ) {
     return 'non_cash_adjustment';
+  }
+
+  // AC6 (SOP Trap #1 — receipt-accounting): A cash receipt is NOT automatically sales/operating income
+  if (tx.type === 'income' && tx.receiptType && tx.receiptType !== 'operating_income') {
+    if (tx.receiptType === 'receivable_collection') return 'receivable_collection';
+    if (tx.receiptType === 'customer_advance') return 'customer_advance';
+    if (tx.receiptType === 'loan_proceeds') return 'debt_proceeds';
+    if (tx.receiptType === 'capital_injection') return 'equity_injection';
   }
 
   if (

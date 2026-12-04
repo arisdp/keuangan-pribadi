@@ -36,6 +36,7 @@ export const transactions = pgTable('transactions', {
   date: text('date').notNull(),
   accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   type: text('type').notNull(), // 'income' | 'expense' | 'saving' | 'investment'
+  receiptType: text('receipt_type'), // 'operating_income' | 'receivable_collection' | 'customer_advance' | 'loan_proceeds' | 'capital_injection'
   category: text('category').notNull(),
   description: text('description').notNull(),
   amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
@@ -54,6 +55,7 @@ export const transactions = pgTable('transactions', {
   unitName: text('unit_name'),
   isAdjustment: boolean('is_adjustment').default(false),
   adjustmentType: text('adjustment_type'),
+  reversalOfTxId: text('reversal_of_tx_id'),
   reconciliationEvidenceReference: text('reconciliation_evidence_reference'),
   reconciliationEvidenceConfirmedAt: text('reconciliation_evidence_confirmed_at'),
   reconciliationActualBalance: decimal('reconciliation_actual_balance', { precision: 15, scale: 2 }),

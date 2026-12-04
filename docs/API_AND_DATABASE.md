@@ -20,7 +20,7 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`, `s
 | :--- | :--- | :--- |
 | 1 | `users` | `id` (PK), `username` (unique), `password` (`'***'` untuk akun ter-hash), `password_hash` (`scrypt$salt$hash`), `email` (unique), `full_name`, `is_premium`, `created_at` |
 | 2 | `accounts` | `id` (PK), `user_id` (FK → `users.id`), `name`, `type`, `starting_balance`, `current_balance`, `account_number`, `credit_limit`, `used_limit`, `initial_debt`, `opening_date`, `opening_balance_entry_id`, `due_day`, `interest_rate`, `min_payment`, `coa_code` |
-| 3 | `transactions` | `id` (PK), `user_id` (FK), `date`, `account_id` (FK → `accounts.id`), `type`, `category`, `description`, `amount`, relasi `linked_debt_*`, `linked_investment_*` + `investment_cost_basis*`, `linked_fixed_asset_*`, `linked_emergency_tx_id`, `linked_account_id`, `is_adjustment`, `adjustment_*`, `reconciliation_evidence_*`, `coa_debit_code`, `coa_credit_code`, `linked_kpr_breakdown` (jsonb), `debt_disbursement_mode`, `debt_disbursement_coa_code` |
+| 3 | `transactions` | `id` (PK), `user_id` (FK), `date`, `account_id` (FK → `accounts.id`), `type`, `receipt_type` (AC6: `operating_income` \| `receivable_collection` \| `customer_advance` \| `loan_proceeds` \| `capital_injection`), `category`, `description`, `amount`, relasi `linked_debt_*`, `linked_investment_*` + `investment_cost_basis*`, `linked_fixed_asset_*`, `linked_emergency_tx_id`, `linked_account_id`, `is_adjustment`, `adjustment_type`, `reversal_of_tx_id` (AC3 immutable reversal), `reconciliation_evidence_*`, `coa_debit_code`, `coa_credit_code`, `linked_kpr_breakdown` (jsonb), `debt_disbursement_mode`, `debt_disbursement_coa_code` |
 | 4 | `journal_entries` | `id` (PK), `user_id` (FK → `users.id`), `transaction_id`, `date`, `description`, `source_type`, `evidence_reference`, `evidence_confirmed_at`, `reconciliation_actual_balance` |
 | 5 | `journal_lines` | `id` (PK), `user_id` (FK → `users.id`), `journal_entry_id` (FK → `journal_entries.id` cascade), `line_number`, `coa_code`, `debit`, `credit` |
 | 6 | `recurring_transactions` | `id` (PK), `user_id`, `title`, `type`, `category`, `amount`, `account_id` (FK → `accounts.id`), `frequency`, `day_of_month`, `is_active`, `description`, `last_processed_date` |
@@ -79,13 +79,14 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 
 | Method & Path | Fungsi & Proteksi |
 | :--- | :--- |
-| `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi (`?limit=`, maks 20). Memerlukan sesi valid. |
+| `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi khusus milik `session.userId` (`?limit=`, maks 20 — S9). Memerlukan sesi valid. |
+| `DELETE /api/db/me` | Menghapus permanen akun terautentikasi beserta seluruh 23 tabel terkait (cascade) setelah verifikasi password & konfirmasi `HAPUS AKUN`, lalu menghapus cookie `nw_session` (hak hapus UU PDP — S10). |
 | `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **23 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan sesi valid. |
 | `GET /api/db/inspect-users` | Menginspeksi ringkasan **1 baris milik pengguna terautentikasi** (`WHERE id = $1`) dengan kolom password teredaksi. Memerlukan sesi valid. |
 | `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan sesi valid. |
 | `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan sesi valid. |
 | `GET /api/db/sync` | Mengambil seluruh entitas milik `session.userId` (termasuk `syncRevision`, `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, `dayBookEntries`, `tdsBookingPayments`, `partyReconciliations`, `pettyCashEntries`, serta `user_master_configs`) dalam satu respons JSON. Tanpa auto-provisioning user. |
-| `POST /api/db/sync` | Memvalidasi `expectedRevision` (`409` jika basi) dan keseimbangan jurnal (`422` jika tak seimbang/yatim), lalu menyimpan state finansial penuh milik `session.userId` dalam `db.transaction` dengan `withDbRetry` pada **23 tabel** PostgreSQL secara atomik dan ketat per tenant. |
+| `POST /api/db/sync` | Memvalidasi `expectedRevision` (`409` jika basi), keseimbangan jurnal (`422` jika tak seimbang/yatim), dan immutabilitas periode tutup buku terkunci (`422 PERIOD_LOCK_VIOLATION`), lalu menyimpan state finansial penuh milik `session.userId` dalam `db.transaction` dengan `withDbRetry` pada **23 tabel** PostgreSQL secara atomik dan ketat per tenant. |
 
 ---
 

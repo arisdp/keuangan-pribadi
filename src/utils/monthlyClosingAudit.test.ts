@@ -8,6 +8,7 @@ import {
   buildMonthlyClosingCSV,
   buildNextDocumentReference,
   buildSourceDocumentsCSV,
+  buildYearEndClosingDraft,
   computeAuditDaysPending,
   computeMonthlyClosingSnapshot,
   createDraftMonthlyClosing,
@@ -266,4 +267,150 @@ test('source document indexing, verification guard, 10-section audit checklist, 
 
   const auditCsv = buildAuditPreparationCSV(updatedChecklist, '2026-11-10');
   assert.equal(auditCsv.split('\r\n')[0].split(',').length, 19);
+});
+
+test('AC1: computeMonthlyClosingSnapshot reconstructs historical AS-OF periodEnd cash, debt & working capital', () => {
+  // Current account balance in March 2026 is 40M AFTER a +15M salary on 2026-02-01 and -5M expense on 2026-03-01
+  const accNow: Account = {
+    id: 'acc-1',
+    name: 'Bank BCA',
+    type: 'bank',
+    startingBalance: 10_000_000,
+    currentBalance: 40_000_000,
+    coaCode: '1200',
+  };
+  // Current KTA debt in March 2026 is 3M AFTER a 2M principal payment on 2026-02-15
+  const debtNow: Debt = {
+    id: 'd-kta',
+    name: 'KTA BCA',
+    balance: 3_000_000,
+    interestRate: 12,
+    minPayment: 1_000_000,
+    purpose: 'consumptive',
+    category: 'Pinjaman Bank / KTA',
+  };
+  const txs: Transaction[] = [
+    { id: 't-jan', date: '2026-01-10', accountId: 'acc-1', type: 'income', category: 'Gaji', description: 'Gaji Jan', amount: 20_000_000 },
+    { id: 't-feb-sal', date: '2026-02-01', accountId: 'acc-1', type: 'income', category: 'Gaji', description: 'Gaji Feb', amount: 15_000_000 },
+    { id: 't-feb-debt', date: '2026-02-15', accountId: 'acc-1', type: 'expense', category: 'Cicilan Utang', description: 'Bayar KTA', amount: 2_000_000, linkedDebtId: 'd-kta', linkedDebtAction: 'pay' },
+    { id: 't-mar-exp', date: '2026-03-01', accountId: 'acc-1', type: 'expense', category: 'Makanan', description: 'Belanja Mar', amount: 3_000_000 },
+  ];
+
+  // Snapshot for 2026-01 MUST revert all Feb & Mar transactions (+15M - 2M - 3M = +10M net after Jan)
+  // => Historical cash on 2026-01-31 = 40M - 10M = 30M; historical debt = 3M + 2M = 5M!
+  const janSnap = computeMonthlyClosingSnapshot({
+    periodKey: '2026-01',
+    transactions: txs,
+    accounts: [accNow],
+    debts: [debtNow],
+    coaList: DEFAULT_COA_LIST,
+  });
+
+  assert.equal(janSnap.liquidCash, 30_000_000);
+  assert.equal(janSnap.payablesOutstanding, 5_000_000);
+  assert.equal(janSnap.shortTermPayables, 1_000_000);
+  assert.equal(janSnap.workingCapital, 29_000_000);
+});
+
+test('AC2: evaluateMonthlyClosingGates automatically blocks Done when any of the 4 operational sub-ledgers has open issues', () => {
+  const snap = computeMonthlyClosingSnapshot({
+    periodKey: '2026-11',
+    transactions: [],
+    accounts: [sampleBank],
+    debts: [],
+    coaList: DEFAULT_COA_LIST,
+  });
+  const ready: MonthlyClosingStatement = {
+    ...createDraftMonthlyClosing({ periodKey: '2026-11', snapshot: snap, preparedBy: 'Aries' }),
+    entriesCompleted: 'Complete',
+    cashReconciled: 'Yes',
+    bankReconciled: 'Yes',
+    partyLedgersReconciled: 'Yes',
+    inventoryReconciled: 'Yes',
+    tdsReconciled: 'Yes',
+    otherStatutoryLiabilitiesReconciled: 'Yes',
+    receivablesReviewed: 'Yes',
+    payablesReviewed: 'Yes',
+    accrualsPrepaymentsReviewed: 'Yes',
+    vatTaxAccountReviewed: 'Yes',
+    trialBalancePrepared: 'Yes',
+    financialStatementsPrepared: 'Yes',
+    openAdjustments: 0,
+    financialPosition: 'Solven & rapi.',
+  };
+
+  // Disputed Party Recon MUST block closing even when all manual switches say Yes
+  const blockedByParty = evaluateMonthlyClosingGates(ready, {
+    trialBalanceBalanced: true,
+    partyReconSummary: {
+      totalParties: 2,
+      doneCount: 1,
+      confirmedCount: 1,
+      disputedCount: 1,
+      unreconciledCount: 1,
+      totalAbsDifference: 250_000,
+      allDone: false,
+    },
+  });
+  assert.equal(blockedByParty.canClose, false);
+  assert.ok(blockedByParty.blockers.some((b) => b.includes('Disputed')));
+
+  // Petty Cash Short variance MUST block closing
+  const blockedByPettyCash = evaluateMonthlyClosingGates(ready, {
+    trialBalanceBalanced: true,
+    pettyCashSummary: {
+      totalEntries: 3,
+      totalCashIn: 2_000_000,
+      totalCashOut: 500_000,
+      closingBalance: 1_500_000,
+      cashLimit: 2_000_000,
+      withinLimit: true,
+      verifiedCount: 2,
+      countedCount: 1,
+      uncountedCount: 2,
+      varianceCount: 1,
+      latestCountDate: '2026-11-30',
+      latestCountVariance: 50_000,
+      latestVarianceStatus: 'Short',
+    },
+  });
+  assert.equal(blockedByPettyCash.canClose, false);
+  assert.ok(blockedByPettyCash.blockers.some((b) => b.includes('Kas Kecil')));
+
+  // Clean sub-ledgers pass cleanly
+  const cleanEval = evaluateMonthlyClosingGates(ready, {
+    trialBalanceBalanced: true,
+    partyReconSummary: {
+      totalParties: 2,
+      doneCount: 2,
+      confirmedCount: 2,
+      disputedCount: 0,
+      unreconciledCount: 0,
+      totalAbsDifference: 0,
+      allDone: true,
+    },
+  });
+  assert.equal(cleanEval.canClose, true);
+});
+
+test('AC5: buildYearEndClosingDraft computes annual 4xxx vs 5xxx net surplus and builds balanced closing entry to COA 3200', () => {
+  const txs: Transaction[] = [
+    { id: 'y-1', date: '2026-03-01', accountId: 'acc-bank', type: 'income', category: 'Gaji Utama', description: 'Gaji', amount: 100_000_000 },
+    { id: 'y-2', date: '2026-06-01', accountId: 'acc-bank', type: 'expense', category: 'Makanan', description: 'Makan', amount: 35_000_000 },
+  ];
+  const draft = buildYearEndClosingDraft({
+    fiscalYear: '2026',
+    transactions: txs,
+    accounts: [sampleBank],
+    coaList: DEFAULT_COA_LIST,
+  });
+
+  assert.equal(draft.alreadyClosed, false);
+  assert.equal(draft.totalRevenue, 100_000_000);
+  assert.equal(draft.totalExpense, 35_000_000);
+  assert.equal(draft.netSurplus, 65_000_000);
+  assert.ok(draft.closingEntryTransaction);
+  assert.equal(draft.closingEntryTransaction.coaDebitCode, '4400');
+  assert.equal(draft.closingEntryTransaction.coaCreditCode, '3200');
+  assert.equal(draft.closingEntryTransaction.amount, 65_000_000);
 });

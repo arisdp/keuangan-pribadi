@@ -8,15 +8,15 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
 
 | Berkas | Cakupan Utama |
 | :--- | :--- |
-| **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)** | **Laporan Audit Menyeluruh & Roadmap Prioritas (Desember 2026)**: Audit keamanan & multi-tenant, kualitas data AI, proses akuntansi, performa web app, kesiapan analitik, hipotesis monetisasi SaaS, dan roadmap remediasi bertahap. |
-| **[SECURITY.md](./SECURITY.md)** | **Panduan Keamanan & Hardening**: Kontrol aktif (`scrypt`, redaksi log, HTTP security headers, isolasi Firebase config, proteksi endpoint destruktif), prosedur rotasi secret, serta backlog hardening wajib sebelum produksi publik. |
+| **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)** | **Laporan Audit Menyeluruh v2.0 & Roadmap Prioritas (3 Desember 2026)**: Audit siklus akuntansi 15 tahap & matriks 16 modul (`/accounting-audit-system-builder`), 6 temuan kontrol baru (`AC1–AC6`), status remediasi keamanan (`S1–S10`), kualitas data AI, performa web app, analitik, dan roadmap perbaikan bertahap. |
+| **[SECURITY.md](./SECURITY.md)** | **Panduan Keamanan & Hardening**: Kontrol aktif (cookie sesi `nw_session` `HttpOnly` HMAC-SHA256, `crypto.scrypt` asinkron, isolasi tenant tanpa wildcard `LIKE`, validasi jurnal `422`, `sync_revision` `409`, rate-limit auth & AI, redaksi log, HSTS), prosedur rotasi secret, serta sisa backlog sebelum produksi publik. |
 | **[ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md)** | **Rencana Pengukuran & Pelacakan Analitik**: Skor *Measurement Readiness & Signal Quality Index* (`10/100 — Broken`), taksonomi event `object_action`, definisi konversi, atribusi UTM, dan aturan privasi data finansial (UU PDP). |
 | **[LedgerIntegrity.md](./LedgerIntegrity.md)** | **Panduan Validasi & Audit Ledger (Bahasa Indonesia)**: Diagram alur **Mermaid** siklus validasi integritas (*flowchart* & *sequence diagram*), **matriks perbaikan masalah** untuk anomali COA dan transaksi buku besar, serta **panduan langkah demi langkah** pengoperasian 4 tab `AccountingIntegrityModal`. |
 | **[ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md](./ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Siklus hidup lengkap 6-fase `AccountingEngine` (normalisasi tanggal cache `4096`, 11 sifat akuntansi, pemisahan KPR, anti-double-counting, penyusutan akhir tahun `5960/1690`), serta **Protokol Penuh Validasi Integritas *Ledger*** lengkap dengan diagram alur kode dan matriks perbaikan anomali (`auditLedgerIntegrity`, `calculateAccountGLBalance`, `previewSafeAnomalyCleanupImpact`). |
 | **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)** | **Panduan Teknis Mendalam (Bahasa Indonesia)**: Mekanisme sinkronisasi data dua arah antara **Neon PostgreSQL (`450ms`, Single Source of Truth)** dan **Google Sheets (`650ms`)**, mencakup hidrasi login otoritatif dari PostgreSQL tanpa cache keuangan `localStorage`, persistensi penuh konfigurasi master (`user_master_configs`), `SyncConflictModal` & `mergeSyncData`, transaksi atomik server (`withDbRetry` + urutan DELETE aman FK), isolasi `${userId}_`, serta chunking `40.000` karakter Google Sheets API v4. |
 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | Arsitektur full-stack (React 19 + Vite + Express + Neon PostgreSQL), alur state di `src/App.tsx`, navigasi `NAV_GROUPS`, hidrasi otoritatif dari PostgreSQL (`isPgHydrated`), cadangan terenkripsi AES-GCM-256, sinkronisasi Google Sheets & deteksi konflik, Google Sheets/Firebase Auth, dan PWA Service Worker (`public/sw.js`). |
 | **[ACCOUNTING_ENGINE.md](./ACCOUNTING_ENGINE.md)** | Aturan akuntansi pribadi, standar tanggal lokal bebas UTC & cache `normalizeLedgerDateYYYYMMDD`, Chart of Accounts (`1xxx–5xxx`), 11 klasifikasi transaksi, jurnal double-entry (`accountingLedger.ts`), Laba-Rugi Operasional, Arus Kas 3 pilar, Neraca & Trial Balance COA, proyeksi Net Worth 6+3 bulan, CFP 4 rasio kesehatan, skema KPR & penyusutan aset tetap otomatis, Pajak UU HPP 2026 & Zakat, strategi utang Avalanche/Snowball rollover, serta ringkasan alur kerja `AccountingEngine`. |
-| **[API_AND_DATABASE.md](./API_AND_DATABASE.md)** | Spesifikasi backend (`server.ts`, `src/server/api.ts`), skema Drizzle ORM **16 tabel** Neon PostgreSQL (`src/db/schema.ts`, termasuk `journal_entries`, `journal_lines`, dan `user_master_configs`), migrasi & perbaikan FK (`src/db/index.ts`), kontrol akses `/api/db/*`, dan seluruh **21 endpoint AI** (`10 × gemini-2.5-flash` & `11 × gemini-4-hydrogen`). |
+| **[API_AND_DATABASE.md](./API_AND_DATABASE.md)** | Spesifikasi backend (`server.ts`, `src/server/api.ts`, `src/server/security.ts`), skema Drizzle ORM **23 tabel** Neon PostgreSQL (`src/db/schema.ts`, termasuk `journal_entries`, `journal_lines`, `user_master_configs`, serta 7 tabel Audit Hub), migrasi & perbaikan FK (`src/db/index.ts`), autentikasi cookie `HttpOnly`, kontrol akses `/api/db/*`, dan seluruh **21 endpoint AI** (`10 × gemini-2.5-flash` & `11 × gemini-4-hydrogen`). |
 | **[CORE_MODULES_AND_TYPES.md](./CORE_MODULES_AND_TYPES.md)** | Referensi detail tipe data & interface (`src/types.ts`), fungsi inti `accountingEngine.ts`, `accountingLedger.ts`, `cashFlowSankey.ts`, `anomalyDetection.ts`, `debtStrategyAnalytics.ts`, `loanProviderPresets.ts`, `coaUtils.ts`, `categoryHierarchy.ts`, `kprPresets.ts`, klien HTTP PostgreSQL (`src/apiClient.ts`), utilitas ekspor CSV/PDF, enkripsi backup, logger, dan data awal. |
 | **[COMPONENTS_AND_EXTENSION_GUIDE.md](./COMPONENTS_AND_EXTENSION_GUIDE.md)** | Katalog komponen React di `src/components/` (**78 berkas** komponen UI, visualisasi D3/Recharts, panel AI & anomali, serta modal analitik), ditambah panduan pengembangan lanjutan & pola optimasi dataset besar. |
 
@@ -72,9 +72,11 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
     ├── db/
     │   ├── drizzle.config.ts    # Konfigurasi Drizzle Kit (schema.ts -> PostgreSQL)
     │   ├── index.ts             # Pool PG Neon SSL, metadata publik teredaksi, & konfigurasi koneksi
-    │   └── schema.ts            # Skema 16 tabel Drizzle ORM PostgreSQL (termasuk journal_entries, journal_lines, user_master_configs)
+    │   └── schema.ts            # Skema 23 tabel Drizzle ORM PostgreSQL (termasuk journal_entries/lines, user_master_configs, & 7 tabel Audit Hub)
     ├── server/
-    │   └── api.ts               # Router Express /api/db (auth scrypt, schema diagnostics, init-user, /sync)
+    │   ├── security.ts          # Cookie sesi nw_session HMAC-SHA256, scrypt asinkron, rate limiter, validasi jurnal 422, & isolasi ID tenant
+    │   ├── security.test.ts     # Unit test keamanan server & validasi double-entry
+    │   └── api.ts               # Router Express /api/db (auth cookie HttpOnly, Google OAuth session, schema diagnostics, /sync + syncRevision 409)
     ├── utils/
     │   ├── accountingEngine.ts      # Inti akuntansi, cache tanggal, KPR, penyusutan, CFP ratios, audit GL
     │   ├── accountingLedger.ts      # Mesin buku besar double-entry (2 baris debit/kredit), Trial Balance COA, & rekonsiliasi akun kredit
@@ -96,7 +98,11 @@ Dokumentasi komprehensif aplikasi **Nusantara Wealth** — sistem manajemen keua
     │   ├── secureStorage.ts         # Obfuscation XOR ringan di localStorage (khusus sesi & metadata non-keuangan; bukan enkripsi kriptografis)
     │   ├── syncConflictDetector.ts  # Deteksi konflik PostgreSQL vs Google Sheets & smart merge
     │   ├── toast.ts                 # Store pub-sub notifikasi toast global
-    │   └── *.test.ts                # Unit test Node/tsx (`accountingLedger.test.ts` & `securityFilters.test.ts` — 24 test)
+    │   ├── monthlyClosingAudit.ts   # Tutup buku bulanan (12 gerbang + Period Lock), arsip dokumen, & checklist audit 10 seksi
+    │   ├── dayBookAndTds.ts         # Day Book harian (Kas/Bank/Digital 31 kol) & register bukti potong pajak TDS/PPh (25 kol)
+    │   ├── partyAndPettyCash.ts     # Rekonsiliasi buku besar pihak (27 kol) & kas kecil imprest + hitung fisik (24 kol)
+    │   ├── masterReferenceCatalog.ts # Katalog master dinamis PostgreSQL (kategori utang/investasi/aset, preset pinjaman, pajak, audit, pihak, kas kecil)
+    │   └── *.test.ts                # 9 suite unit test Node/tsx (66 test lulus: keamanan, akuntansi, tutup buku, day book, TDS, pihak, kas kecil, CSV)
     └── components/                  # 78 berkas komponen React UI, visualisasi D3/Recharts, & modal analitik
 ```
 
@@ -119,7 +125,7 @@ Salin `.env.example` menjadi `.env` saat menjalankan secara lokal:
 | `npm run build` | `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs` | Membangun frontend ke `dist/` dan membundel backend ke `dist/server.cjs`. |
 | `npm start` | `node dist/server.cjs` | Menjalankan server produksi yang telah dibundel. |
 | `npm run lint` | `tsc --noEmit` | Verifikasi tipe TypeScript penuh tanpa menghasilkan artefak build. |
-| `npm test` | `node --import tsx --test src/utils/accountingLedger.test.ts` | Menjalankan unit test inti akuntansi (`npx tsx --test src/utils/*.test.ts` untuk seluruh 24 test termasuk `securityFilters.test.ts`). |
+| `npm test` | `tsx --test src/server/security.test.ts ...` | Menjalankan seluruh **9 suite unit test (66 test)** mencakup keamanan server, akuntansi double-entry, tutup buku, Day Book, TDS, Rekonsiliasi Pihak, Kas Kecil, CSV, dan filter log. |
 | `npm run clean` | `rm -rf dist server.js` | Membersihkan hasil build. |
 
 ---

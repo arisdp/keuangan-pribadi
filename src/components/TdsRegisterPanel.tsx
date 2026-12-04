@@ -37,6 +37,10 @@ interface TdsRegisterPanelProps {
   onUpdateTdsBookingPayments: (next: TdsBookingRecord[]) => void;
   tdsPaymentNatures?: string[];
   currentUserName?: string;
+  isPeriodLocked?: boolean;
+  glTdsPayableBalance?: number;
+  postedRefSet?: Set<string>;
+  onPostTdsToJournal?: (rec: TdsBookingRecord) => void;
 }
 
 export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
@@ -46,6 +50,10 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
   onUpdateTdsBookingPayments,
   tdsPaymentNatures = DEFAULT_TDS_PAYMENT_NATURES,
   currentUserName = 'Pengguna',
+  isPeriodLocked = false,
+  glTdsPayableBalance = 0,
+  postedRefSet,
+  onPostTdsToJournal,
 }) => {
   const todayStr = toLocalYYYYMMDD();
   const effectiveNatures =
@@ -195,6 +203,15 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
 
   const handleSaveRecord = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPeriodLocked && taxPeriod === selectedPeriodKey) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Register TDS/PPh untuk periode terkunci tidak dapat diubah sebelum periode dibuka kembali.',
+        duration: 5000,
+      });
+      return;
+    }
     if (!payeeName.trim() || liveCalc.grossPaymentBase <= 0) {
       showToast({
         type: 'warning',
@@ -290,6 +307,34 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
 
   return (
     <div className="space-y-5 animate-fadeIn">
+      {isPeriodLocked && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
+          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>Periode {selectedPeriodKey} berstatus Terkunci (Done). Perubahan register TDS/PPh bulan ini diblokir.</span>
+        </div>
+      )}
+
+      {/* SUB-LEDGER VS GL VARIANCE BANNER (AC4) */}
+      <div
+        className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+          Math.abs(periodSummary.totalVariance - glTdsPayableBalance) < 0.01
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            : 'bg-amber-50 border-amber-300 text-amber-900'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <Receipt className="h-4 w-4 shrink-0" />
+          <span>
+            <strong>Sub-Ledger Utang PPh/TDS vs Buku Besar (COA 2150):</strong> Sisa Belum Disetor{' '}
+            <span className="font-mono font-bold">{formatterIDR.format(periodSummary.totalVariance)}</span> · GL COA 2150{' '}
+            <span className="font-mono font-bold">{formatterIDR.format(glTdsPayableBalance)}</span>
+          </span>
+        </div>
+        <span className="font-mono font-black">
+          Selisih GL: {formatterIDR.format(periodSummary.totalVariance - glTdsPayableBalance)}
+        </span>
+      </div>
+
       {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
@@ -725,6 +770,25 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
                         <div className="text-[10px] font-bold text-slate-500">{rec.status}</div>
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        {onPostTdsToJournal && (
+                          <button
+                            type="button"
+                            disabled={Boolean(postedRefSet?.has(rec.tdsRecordNumber)) || isPeriodLocked}
+                            onClick={() => onPostTdsToJournal(rec)}
+                            title={
+                              postedRefSet?.has(rec.tdsRecordNumber)
+                                ? 'Sudah diposting ke Buku Besar (COA 2150)'
+                                : 'Posting potongan/setoran PPh ke Buku Besar (COA 2150)'
+                            }
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black mr-1 cursor-pointer ${
+                              postedRefSet?.has(rec.tdsRecordNumber)
+                                ? 'bg-emerald-100 text-emerald-800 opacity-75 cursor-default'
+                                : 'bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40'
+                            }`}
+                          >
+                            {postedRefSet?.has(rec.tdsRecordNumber) ? 'GL ✓' : 'Posting GL'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleEditRecord(rec)}
@@ -735,11 +799,19 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (isPeriodLocked && rec.taxPeriod === selectedPeriodKey) {
+                              showToast({
+                                type: 'warning',
+                                title: `Periode ${selectedPeriodKey} Terkunci`,
+                                message: 'Baris TDS pada periode terkunci tidak dapat dihapus.',
+                              });
+                              return;
+                            }
                             onUpdateTdsBookingPayments(
                               tdsBookingPayments.filter((item) => item.id !== rec.id)
-                            )
-                          }
+                            );
+                          }}
                           className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
                           title="Hapus"
                         >

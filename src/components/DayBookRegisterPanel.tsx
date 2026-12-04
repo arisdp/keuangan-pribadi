@@ -44,6 +44,7 @@ interface DayBookRegisterPanelProps {
   onUpdateDayBookEntries: (next: DayBookEntry[]) => void;
   currentUserName?: string;
   dayBookModes?: string[];
+  isPeriodLocked?: boolean;
 }
 
 const parseOptionalCount = (raw: string): number | null => {
@@ -61,6 +62,7 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
   dayBookEntries,
   onUpdateDayBookEntries,
   currentUserName = 'Pengguna',
+  isPeriodLocked = false,
 }) => {
   const todayStr = toLocalYYYYMMDD();
   const monthlySummary = useMemo(
@@ -180,6 +182,15 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
 
   const handleSaveDayControl = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPeriodLocked && selectedDate.startsWith(selectedPeriodKey)) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Day Book tidak dapat diubah selama periode tutup buku berstatus Done & Terkunci. Buka kembali periode terlebih dahulu.',
+        duration: 5000,
+      });
+      return;
+    }
     if (entryVerified === 'Done' && !liveGatePreview.canMarkDone) {
       showToast({
         type: 'warning',
@@ -223,6 +234,16 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
   };
 
   const handleDeleteDayControl = (id: string) => {
+    const target = dayBookEntries.find((e) => e.id === id);
+    if (isPeriodLocked && target?.entryDate?.startsWith(selectedPeriodKey)) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${selectedPeriodKey} Terkunci`,
+        message: 'Catatan Day Book pada periode terkunci tidak dapat dihapus.',
+        duration: 5000,
+      });
+      return;
+    }
     onUpdateDayBookEntries(dayBookEntries.filter((e) => e.id !== id));
     showToast({
       type: 'info',

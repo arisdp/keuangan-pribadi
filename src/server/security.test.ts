@@ -12,9 +12,11 @@ import {
   parseCookieHeader,
   signSessionToken,
   validateBalancedJournalPayload,
+  validateLockedPeriodIntegrity,
   verifyPasswordAsync,
   verifySessionToken,
 } from './security';
+import { dbLogger } from '../utils/dbLogger';
 
 test('hashPasswordAsync & verifyPasswordAsync hash with scrypt and detect legacy plaintext upgrade', async () => {
   const hash = await hashPasswordAsync('Rahasia123!');
@@ -162,4 +164,84 @@ test('validateBalancedJournalPayload passes balanced entries and rejects imbalan
   );
   assert.equal(negative.valid, false);
   assert.ok(negative.errors.some((e) => e.includes('negatif')));
+});
+
+test('AC3: validateLockedPeriodIntegrity rejects altered/added/deleted transactions in locked periods and allows reopened periods', () => {
+  const lockedClosing = {
+    periodKey: '2026-01',
+    closingNumber: 'CL-2026-01',
+    periodStart: '2026-01-01',
+    periodEnd: '2026-01-31',
+    status: 'Done',
+    isPeriodLocked: true,
+  };
+  const existingTxs = [
+    { id: 'user-1_tx-1', date: '2026-01-15', accountId: 'user-1_acc-1', type: 'expense', category: 'Makanan', amount: 50000 },
+  ];
+
+  // Unchanged locked tx + new Feb tx => VALID
+  const validPass = validateLockedPeriodIntegrity({
+    userId: 'user-1',
+    existingTransactions: existingTxs,
+    incomingTransactions: [
+      { id: 'tx-1', date: '2026-01-15', accountId: 'acc-1', type: 'expense', category: 'Makanan', amount: 50000 },
+      { id: 'tx-2', date: '2026-02-01', accountId: 'acc-1', type: 'expense', category: 'Makanan', amount: 75000 },
+    ],
+    existingClosings: [lockedClosing],
+    incomingClosings: [lockedClosing],
+  });
+  assert.equal(validPass.valid, true);
+
+  // Altered amount inside locked Jan => REJECTED
+  const altered = validateLockedPeriodIntegrity({
+    userId: 'user-1',
+    existingTransactions: existingTxs,
+    incomingTransactions: [
+      { id: 'tx-1', date: '2026-01-15', accountId: 'acc-1', type: 'expense', category: 'Makanan', amount: 99999 },
+    ],
+    existingClosings: [lockedClosing],
+    incomingClosings: [lockedClosing],
+  });
+  assert.equal(altered.valid, false);
+  assert.ok(altered.violations[0].includes('tidak boleh diubah'));
+
+  // Added new tx inside locked Jan => REJECTED
+  const added = validateLockedPeriodIntegrity({
+    userId: 'user-1',
+    existingTransactions: existingTxs,
+    incomingTransactions: [
+      ...existingTxs,
+      { id: 'tx-sneaky', date: '2026-01-20', accountId: 'acc-1', type: 'income', category: 'Gaji', amount: 100000 },
+    ],
+    existingClosings: [lockedClosing],
+    incomingClosings: [lockedClosing],
+  });
+  assert.equal(added.valid, false);
+  assert.ok(added.violations[0].includes('tidak boleh ditambahkan'));
+
+  // Reopened period => ALLOWED
+  const reopened = validateLockedPeriodIntegrity({
+    userId: 'user-1',
+    existingTransactions: existingTxs,
+    incomingTransactions: [],
+    existingClosings: [lockedClosing],
+    incomingClosings: [{ ...lockedClosing, status: 'In progress', isPeriodLocked: false }],
+  });
+  assert.equal(reopened.valid, true);
+});
+
+test('S9: dbLogger isolates operational logs strictly per authenticated userId', () => {
+  dbLogger.clearForTest();
+  dbLogger.info('System ping ok', { action: 'health' });
+  dbLogger.info('User A private sync', { action: 'sync', ownerUserId: 'user-A' });
+  dbLogger.info('User B private sync', { action: 'sync', ownerUserId: 'user-B' });
+
+  const logsForA = dbLogger.getRecentLogs(10, 'user-A');
+  assert.ok(logsForA.some((l) => l.message.includes('User A private sync')));
+  assert.ok(logsForA.some((l) => l.message.includes('System ping ok')));
+  assert.ok(!logsForA.some((l) => l.message.includes('User B private sync')));
+
+  const logsNoUser = dbLogger.getRecentLogs(10);
+  assert.equal(logsNoUser.length, 1);
+  assert.ok(logsNoUser[0].message.includes('System ping ok'));
 });

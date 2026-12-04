@@ -12,6 +12,8 @@ import {
 import { AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
 import { CategoryNode } from '../categoryHierarchy';
 import {
+  applyCreditBillPayment,
+  applyTransactionsToAccounts,
   auditLedgerIntegrity,
   calculateAccountGLBalance,
   calculateCreditPaylaterBills,
@@ -21,9 +23,12 @@ import {
   isOperatingExpense,
   isOperatingIncome,
   normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
   parseLocalDate,
   toLocalYYYYMMDD,
 } from './accountingEngine';
+import type { MonthlyDayBookSummary, TdsPeriodSummary } from './dayBookAndTds';
+import type { PartyReconSummary, PettyCashSummary } from './partyAndPettyCash';
 import {
   areJournalLinesBalanced,
   buildJournalLedger,
@@ -205,13 +210,74 @@ export function computeMonthlyClosingSnapshot(params: {
 
   const receivablesOutstanding = Math.max(
     0,
-    coaBalances.find((row) => row.coaCode === '1500')?.balance ?? 0
+    coaBalances.find((row) => row.coaCode === '1150')?.balance ?? 0
   );
 
-  const liquidCash = calculateTotalLiquidCash(accounts);
-  const creditPaylaterBills = calculateCreditPaylaterBills(accounts);
-  const payablesOutstanding = calculateTotalDebts(accounts, debts);
-  const monthlyDebtMinPayments = debts
+  // AC1: Reconstruct exact historical account & debt balances AS-OF periodEnd
+  // by rolling back every transaction dated strictly after periodEnd.
+  const txsAfterPeriodEnd = transactions.filter((tx) => {
+    const d = String(tx.date || '').slice(0, 10);
+    return Boolean(d) && d > periodEnd;
+  });
+
+  let accountsAsOfPeriodEnd = accounts;
+  let debtsAsOfPeriodEnd = debts;
+
+  if (txsAfterPeriodEnd.length > 0) {
+    const nonAdjAfter = txsAfterPeriodEnd.filter((tx) => !tx.isAdjustment);
+    accountsAsOfPeriodEnd = applyTransactionsToAccounts(accounts, nonAdjAfter, 'revert');
+
+    // Also roll back credit-card / paylater bill payments paid from bank/cash after periodEnd
+    nonAdjAfter.forEach((tx) => {
+      if (tx.linkedDebtAction === 'pay' && tx.linkedDebtId?.startsWith('acc-debt-')) {
+        const targetAccId = tx.linkedDebtId.slice('acc-debt-'.length);
+        accountsAsOfPeriodEnd = accountsAsOfPeriodEnd.map((acc) =>
+          acc.id === targetAccId ? applyCreditBillPayment(acc, tx.amount, 'revert') : acc
+        );
+      }
+    });
+
+    // Roll back debt principal payments, disbursements, and post-period interest accruals
+    const debtDeltaAfter = new Map<string, number>();
+    txsAfterPeriodEnd.forEach((tx) => {
+      if (!tx.linkedDebtId || tx.linkedDebtId.startsWith('acc-debt-')) return;
+      if (tx.isAdjustment && tx.adjustmentType === 'debt_interest_accrual') {
+        // Interest accrual increased debt.balance after periodEnd -> subtract to revert
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) - normalizeAbsAmount(tx.amount)
+        );
+        return;
+      }
+      if (tx.linkedDebtAction === 'pay') {
+        const split = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
+        // Repayment decreased debt.balance after periodEnd -> add principal back to revert
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) + split.principalPart
+        );
+      } else if (tx.linkedDebtAction === 'create') {
+        // Disbursement increased debt.balance after periodEnd -> subtract to revert
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) - normalizeAbsAmount(tx.amount)
+        );
+      }
+    });
+
+    if (debtDeltaAfter.size > 0) {
+      debtsAsOfPeriodEnd = debts.map((d) => {
+        const delta = debtDeltaAfter.get(d.id);
+        if (!delta) return d;
+        return { ...d, balance: Math.max(0, (Number(d.balance) || 0) + delta) };
+      });
+    }
+  }
+
+  const liquidCash = calculateTotalLiquidCash(accountsAsOfPeriodEnd);
+  const creditPaylaterBills = calculateCreditPaylaterBills(accountsAsOfPeriodEnd);
+  const payablesOutstanding = calculateTotalDebts(accountsAsOfPeriodEnd, debtsAsOfPeriodEnd);
+  const monthlyDebtMinPayments = debtsAsOfPeriodEnd
     .filter((d) => normalizeAbsAmount(d.balance) > 0)
     .reduce((sum, d) => sum + normalizeAbsAmount(d.minPayment), 0);
   const shortTermPayables = creditPaylaterBills + monthlyDebtMinPayments;
@@ -390,11 +456,23 @@ export const CLOSING_GATE_FIELDS: Array<{
 
 export function evaluateMonthlyClosingGates(
   record: MonthlyClosingStatement,
-  options?: { trialBalanceBalanced?: boolean }
+  options?: {
+    trialBalanceBalanced?: boolean;
+    dayBookSummary?: MonthlyDayBookSummary;
+    pettyCashSummary?: PettyCashSummary;
+    partyReconSummary?: PartyReconSummary;
+    tdsSummary?: TdsPeriodSummary;
+  }
 ): MonthlyClosingGateEvaluation {
   const blockers: string[] = [];
   let passed = 0;
-  const totalGates = CLOSING_GATE_FIELDS.length + 4; // 12 Yes gates + entriesCompleted + openAdjustments + trialBalance + narrative/preparer
+  const hasSubLedgerChecks = Boolean(
+    options?.dayBookSummary ||
+      options?.pettyCashSummary ||
+      options?.partyReconSummary ||
+      options?.tdsSummary
+  );
+  const totalGates = CLOSING_GATE_FIELDS.length + 4 + (hasSubLedgerChecks ? 1 : 0);
 
   if (record.entriesCompleted === 'Complete') {
     passed += 1;
@@ -430,11 +508,167 @@ export function evaluateMonthlyClosingGates(
     if (!record.financialPosition.trim()) blockers.push('Ringkasan naratif "Financial Position" wajib diisi.');
   }
 
+  // AC2: Cross-pillar operational sub-ledger verification ("Never label a failed check Done")
+  if (hasSubLedgerChecks) {
+    const subLedgerBlockers: string[] = [];
+
+    if (options?.dayBookSummary) {
+      if (options.dayBookSummary.daysWithDuplicatesCount > 0) {
+        subLedgerBlockers.push(
+          `Day Book memiliki ${options.dayBookSummary.daysWithDuplicatesCount} hari dengan duplikat belum dibersihkan.`
+        );
+      }
+      if (options.dayBookSummary.daysWithVarianceCount > 0) {
+        subLedgerBlockers.push(
+          `Day Book memiliki ${options.dayBookSummary.daysWithVarianceCount} hari dengan selisih saldo (Variance).`
+        );
+      }
+    }
+
+    if (options?.pettyCashSummary && options.pettyCashSummary.totalEntries > 0) {
+      if (options.pettyCashSummary.closingBalance < -0.009) {
+        subLedgerBlockers.push('Kas Kecil (Petty Cash) bersaldo negatif — catat pengisian ulang / koreksi dahulu.');
+      }
+      if (options.pettyCashSummary.varianceCount > 0) {
+        subLedgerBlockers.push(
+          `Kas Kecil memiliki ${options.pettyCashSummary.varianceCount} temuan selisih hitung fisik (Short/Over) belum diselesaikan.`
+        );
+      }
+    }
+
+    if (options?.partyReconSummary && options.partyReconSummary.totalParties > 0) {
+      if (options.partyReconSummary.disputedCount > 0) {
+        subLedgerBlockers.push(
+          `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.disputedCount} pihak berstatus Disputed.`
+        );
+      }
+      if (options.partyReconSummary.unreconciledCount > 0 && !options.partyReconSummary.allDone) {
+        subLedgerBlockers.push(
+          `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.unreconciledCount} selisih saldo yang belum tuntas (Done).`
+        );
+      }
+    }
+
+    if (options?.tdsSummary && options.tdsSummary.recordCount > 0) {
+      if (options.tdsSummary.varianceCount > 0 || Math.abs(options.tdsSummary.totalVariance) >= 0.01) {
+        subLedgerBlockers.push(
+          `Register Pajak (TDS/PPh) masih memiliki selisih setor sebesar Rp ${Math.round(options.tdsSummary.totalVariance).toLocaleString('id-ID')}.`
+        );
+      }
+    }
+
+    if (subLedgerBlockers.length === 0) {
+      passed += 1;
+    } else {
+      blockers.push(...subLedgerBlockers);
+    }
+  }
+
   return {
     canClose: blockers.length === 0,
     passedGates: passed,
     totalGates,
     blockers,
+  };
+}
+
+export interface YearEndClosingSummary {
+  fiscalYear: string;
+  closingDate: string;
+  totalRevenue: number;
+  totalExpense: number;
+  netSurplus: number;
+  alreadyClosed: boolean;
+  existingClosingTxId?: string;
+  closingEntryTransaction: Omit<Transaction, 'id'> | null;
+}
+
+/**
+ * AC5 (Stage 13 — Year-End Closing Entries):
+ * Computes annual nominal Revenue (4xxx) vs Expense (5xxx) for a fiscal year
+ * and prepares a balanced Year-End Closing adjustment entry transferring
+ * Net Surplus/Deficit into COA 3200 (Saldo Laba Ditahan / Retained Surplus).
+ */
+export function buildYearEndClosingDraft(params: {
+  fiscalYear: string;
+  transactions: Transaction[];
+  accounts: Account[];
+  coaList?: AccountCOA[];
+  debts?: Debt[];
+  masterCategories?: CategoryNode[];
+}): YearEndClosingSummary {
+  const year = /^\d{4}$/.test(String(params.fiscalYear || '').trim())
+    ? String(params.fiscalYear).trim()
+    : String(new Date().getFullYear());
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  const periodKey = `YE-${year}`;
+
+  const existing = params.transactions.find(
+    (t) => t.isAdjustment && t.adjustmentType === 'year_end_closing' && t.adjustmentPeriodKey === periodKey
+  );
+
+  const yearTxs = params.transactions.filter((t) => {
+    if (t.isAdjustment && t.adjustmentType === 'year_end_closing') return false;
+    const d = String(t.date || '').slice(0, 10);
+    return d >= yearStart && d <= yearEnd;
+  });
+
+  const effectiveCoa = params.coaList && params.coaList.length > 0 ? params.coaList : DEFAULT_COA_LIST;
+  const ledger = buildJournalLedger(yearTxs, params.accounts, effectiveCoa, params.debts || [], params.masterCategories);
+  const coaBalances = calculateCoaLedgerBalances(ledger.lines, effectiveCoa);
+
+  const coaCategoryByCode = new Map(effectiveCoa.map((c) => [c.code, c.category]));
+  let totalRevenue = 0;
+  let totalExpense = 0;
+  coaBalances.forEach((row) => {
+    const cat = coaCategoryByCode.get(row.coaCode);
+    if (cat === 'Income') totalRevenue += row.balance;
+    else if (cat === 'Expense') totalExpense += row.balance;
+  });
+
+  totalRevenue = Math.round(totalRevenue * 100) / 100;
+  totalExpense = Math.round(totalExpense * 100) / 100;
+  const netSurplus = Math.round((totalRevenue - totalExpense) * 100) / 100;
+
+  if (existing || Math.abs(netSurplus) < 0.01) {
+    return {
+      fiscalYear: year,
+      closingDate: yearEnd,
+      totalRevenue,
+      totalExpense,
+      netSurplus,
+      alreadyClosed: Boolean(existing),
+      existingClosingTxId: existing?.id,
+      closingEntryTransaction: null,
+    };
+  }
+
+  const isSurplus = netSurplus >= 0;
+  const absAmount = Math.abs(netSurplus);
+
+  return {
+    fiscalYear: year,
+    closingDate: yearEnd,
+    totalRevenue,
+    totalExpense,
+    netSurplus,
+    alreadyClosed: false,
+    closingEntryTransaction: {
+      date: yearEnd,
+      accountId: '',
+      type: isSurplus ? 'expense' : 'income',
+      category: 'Jurnal Penutup Akhir Tahun',
+      description: `[Year-End Closing FY ${year}] Penutupan ${isSurplus ? 'Surplus' : 'Defisit'} Bersih Tahunan (Pendapatan Rp ${Math.round(totalRevenue).toLocaleString('id-ID')} - Beban Rp ${Math.round(totalExpense).toLocaleString('id-ID')}) ke Laba Ditahan (3200)`,
+      amount: absAmount,
+      isAdjustment: true,
+      adjustmentType: 'year_end_closing',
+      adjustmentPeriodKey: periodKey,
+      // Surplus: Dr 4400 (Ikhtisar Pendapatan/Laba-Rugi) / Cr 3200 (Laba Ditahan)
+      // Deficit: Dr 3200 (Laba Ditahan) / Cr 5900 (Ikhtisar Beban/Laba-Rugi)
+      coaDebitCode: isSurplus ? '4400' : '3200',
+      coaCreditCode: isSurplus ? '3200' : '5900',
+    },
   };
 }
 

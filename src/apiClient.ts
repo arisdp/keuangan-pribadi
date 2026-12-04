@@ -786,6 +786,41 @@ export const changePasswordPostgres = async (currentPassword: string, newPasswor
   return result.data;
 };
 
+export const deleteAccountPostgres = async (confirmText: string, password?: string) => {
+  const result = await apiFetchJson<any>(
+    '/api/db/me',
+    {
+      method: 'DELETE',
+      headers: buildSecureDbHeaders({
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ confirmText, password }),
+    },
+    'Gagal menghapus akun.'
+  );
+
+  if (!result.ok) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
+    logClientInteraction({
+      action: 'DELETE /api/db/me',
+      status: 'FAILURE',
+      statusCode: result.status || undefined,
+      message: intercepted.userMessage,
+      errorCode: intercepted.errorCode,
+    });
+    throw new Error(intercepted.userMessage);
+  }
+
+  logClientInteraction({
+    action: 'DELETE /api/db/me',
+    status: 'SUCCESS',
+    statusCode: result.status,
+    message: 'Akun dihapus secara permanen',
+  });
+
+  return result.data;
+};
+
 export interface SyncToPostgresResult {
   success: boolean;
   fallback: boolean;

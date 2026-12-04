@@ -4,6 +4,7 @@ export interface DbLogContext {
   latencyMs?: number;
   tableReady?: boolean;
   statusCode?: number;
+  ownerUserId?: string;
   [key: string]: unknown;
 }
 
@@ -16,8 +17,13 @@ export interface DbLogEntry {
   context?: Record<string, string | number | boolean>;
 }
 
-const recentServerLogs: DbLogEntry[] = [];
-const MAX_LOGS = 20;
+interface InternalDbLogRecord {
+  entry: DbLogEntry;
+  ownerUserId?: string;
+}
+
+const recentServerLogs: InternalDbLogRecord[] = [];
+const MAX_LOGS = 50;
 
 const SENSITIVE_KEY_PATTERN =
   /pass(word|phrase)?|hash|secret|token|apikey|api_key|auth|cookie|session|credential|email|user(name|id|_id)?|fullname|full_name|identifier|host|database|port|dsn|conn|url|uri|stack|detail|query|sql|param|body|payload|headers?/i;
@@ -125,8 +131,8 @@ export function formatSafeServerError(error: unknown): { code: string; summary: 
   };
 }
 
-function pushLog(entry: DbLogEntry) {
-  recentServerLogs.unshift(entry);
+function pushLog(entry: DbLogEntry, ownerUserId?: string) {
+  recentServerLogs.unshift({ entry, ownerUserId: ownerUserId ? String(ownerUserId).trim() : undefined });
   if (recentServerLogs.length > MAX_LOGS) {
     recentServerLogs.pop();
   }
@@ -144,7 +150,7 @@ export const dbLogger = {
       message: safeMessage,
       ...(safeContext ? { context: safeContext } : {}),
     };
-    pushLog(entry);
+    pushLog(entry, typeof context?.ownerUserId === 'string' ? context.ownerUserId : undefined);
     console.log(
       `[DB INFO ${timestamp}] ${safeMessage}`,
       safeContext ? JSON.stringify(safeContext) : ''
@@ -162,7 +168,7 @@ export const dbLogger = {
       message: safeMessage,
       ...(safeContext ? { context: safeContext } : {}),
     };
-    pushLog(entry);
+    pushLog(entry, typeof context?.ownerUserId === 'string' ? context.ownerUserId : undefined);
     console.warn(
       `[DB WARN ${timestamp}] ${safeMessage}`,
       safeContext ? JSON.stringify(safeContext) : ''
@@ -192,7 +198,7 @@ export const dbLogger = {
       pgErrorCode: safeErr.code,
       ...(safeContext ? { context: safeContext } : {}),
     };
-    pushLog(entry);
+    pushLog(entry, typeof context?.ownerUserId === 'string' ? context.ownerUserId : undefined);
 
     console.error(
       `[DB ERROR ${timestamp}] [${categorizedCause}] Code: ${safeErr.code} - ${safeMessage}`,
@@ -200,8 +206,21 @@ export const dbLogger = {
     );
   },
 
-  getRecentLogs: (limit = 5): DbLogEntry[] => {
-    const safeLimit = Math.max(1, Math.min(Number(limit) || 5, MAX_LOGS));
-    return recentServerLogs.slice(0, safeLimit);
+  /**
+   * S9 Hardening: Tenant-scoped operational logs.
+   * When `userId` is provided, returns ONLY entries owned by that userId
+   * (or non-tenant system health entries with no ownerUserId).
+   */
+  getRecentLogs: (limit = 5, userId?: string): DbLogEntry[] => {
+    const safeLimit = Math.max(1, Math.min(Number(limit) || 5, 20));
+    const cleanUser = userId ? String(userId).trim() : '';
+    const filtered = cleanUser
+      ? recentServerLogs.filter((rec) => !rec.ownerUserId || rec.ownerUserId === cleanUser)
+      : recentServerLogs.filter((rec) => !rec.ownerUserId);
+    return filtered.slice(0, safeLimit).map((rec) => rec.entry);
+  },
+
+  clearForTest: () => {
+    recentServerLogs.length = 0;
   },
 };

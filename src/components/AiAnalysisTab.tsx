@@ -2110,11 +2110,17 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 <Calendar className="h-6 w-6" />
               </div>
               <div>
-                <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
+                <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2 flex-wrap">
                   <span>Komparasi Pengeluaran Bulanan: {compareResult.currentMonthName || 'Bulan Ini'} vs {compareResult.previousMonthName || 'Bulan Lalu'}</span>
-                  <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 text-[10px] font-black rounded-full uppercase">
-                    Gemini AI Model
-                  </span>
+                  {(compareResult as any).isFallback ? (
+                    <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black rounded-full uppercase">
+                      Mode Estimasi Lokal (Non-AI)
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 text-[10px] font-black rounded-full uppercase">
+                      Gemini AI Model
+                    </span>
+                  )}
                 </h3>
                 <p className="text-xs text-slate-500 font-medium">
                   Analisis perbandingan otomatis dari total transaksi pengeluaran bulan ini dibanding bulan sebelumnya.
@@ -2663,6 +2669,14 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       {/* AI RESULT DISPLAY */}
       {result && !loading && (
         <div className="space-y-6">
+          {(result as any).isFallback && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Mode Estimasi Lokal (Non-AI):</strong> Kunci Gemini AI sedang tidak aktif/terbatas. Ringkasan di bawah dihitung secara deterministik dari data transaksi Anda tanpa mengarang angka fiktif.
+              </span>
+            </div>
+          )}
           {/* 1. Executive Summary */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
             <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider mb-3">Ringkasan Eksekutif Keuangan</h3>

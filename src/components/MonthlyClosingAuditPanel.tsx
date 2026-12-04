@@ -50,6 +50,7 @@ import {
   buildMonthlyClosingCSV,
   buildNextDocumentReference,
   buildSourceDocumentsCSV,
+  buildYearEndClosingDraft,
   computeAuditDaysPending,
   computeMonthlyClosingSnapshot,
   createDraftMonthlyClosing,
@@ -61,6 +62,7 @@ import {
   validateAuditItemCompletion,
   validateSourceDocumentVerification,
 } from '../utils/monthlyClosingAudit';
+import { buildJournalLedger, calculateCoaLedgerBalances } from '../utils/accountingLedger';
 import { toLocalYYYYMMDD } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
@@ -116,6 +118,7 @@ interface MonthlyClosingAuditPanelProps {
   onUpdateTdsBookingPayments?: (next: TdsBookingRecord[]) => void;
   onUpdatePartyReconciliations?: (next: PartyLedgerReconciliationRecord[]) => void;
   onUpdatePettyCashEntries?: (next: PettyCashEntryRecord[]) => void;
+  onPostAuditJournalTransaction?: (tx: Omit<Transaction, 'id'>) => boolean;
 }
 
 type AuditSubTab =
@@ -151,6 +154,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
   onUpdateTdsBookingPayments,
   onUpdatePartyReconciliations,
   onUpdatePettyCashEntries,
+  onPostAuditJournalTransaction,
 }) => {
   const todayStr = toLocalYYYYMMDD();
   const defaultPeriodKey = todayStr.slice(0, 7);
@@ -213,12 +217,185 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
   const isSelectedPeriodLocked =
     closingForm.status === 'Done' && closingForm.isPeriodLocked !== false;
 
+  // AC2: Compute operational sub-ledger summaries BEFORE gateEval so Monthly Closing
+  // automatically enforces cross-pillar reconciliation checks!
+  const periodDayBookSummary = useMemo(
+    () =>
+      buildMonthlyDayBookSummary({
+        periodKey: liveSnapshot.periodKey,
+        transactions,
+        accounts,
+        savedEntries: dayBookEntries,
+        sourceDocuments,
+      }),
+    [liveSnapshot.periodKey, transactions, accounts, dayBookEntries, sourceDocuments]
+  );
+
+  const periodTdsSummary = useMemo(
+    () => computeTdsPeriodSummary(tdsBookingPayments, liveSnapshot.periodKey),
+    [tdsBookingPayments, liveSnapshot.periodKey]
+  );
+
+  const periodPartyReconSummary = useMemo(
+    () => computePartyReconSummary(partyReconciliations, liveSnapshot.periodKey),
+    [partyReconciliations, liveSnapshot.periodKey]
+  );
+
+  const periodPettyCashSummary = useMemo(
+    () => computePettyCashSummary(pettyCashEntries, liveSnapshot.periodKey, 0),
+    [pettyCashEntries, liveSnapshot.periodKey]
+  );
+
+  // AC4: GL balances for COA 1110 (Kas Kecil) & COA 2150 (Utang PPh/TDS) + posted reference dedup set
+  const { glPettyCashBalance, glTdsPayableBalance, postedSubLedgerRefs } = useMemo(() => {
+    const ledger = buildJournalLedger(transactions, accounts, coaList, debts, masterCategories);
+    const balances = calculateCoaLedgerBalances(ledger.lines, coaList);
+    const pcBal = balances.find((b) => b.coaCode === '1110')?.balance ?? 0;
+    const tdsBal = balances.find((b) => b.coaCode === '2150')?.balance ?? 0;
+    const refs = new Set<string>();
+    transactions.forEach((t) => {
+      if (t.reconciliationEvidenceReference) refs.add(t.reconciliationEvidenceReference);
+    });
+    return { glPettyCashBalance: pcBal, glTdsPayableBalance: tdsBal, postedSubLedgerRefs: refs };
+  }, [transactions, accounts, coaList, debts, masterCategories]);
+
+  // AC5 (Stage 13): Year-End Closing Summary for selected fiscal year
+  const selectedFiscalYear = liveSnapshot.periodKey.slice(0, 4);
+  const yearEndClosing = useMemo(
+    () =>
+      buildYearEndClosingDraft({
+        fiscalYear: selectedFiscalYear,
+        transactions,
+        accounts,
+        coaList,
+        debts,
+        masterCategories,
+      }),
+    [selectedFiscalYear, transactions, accounts, coaList, debts, masterCategories]
+  );
+
+  const handlePostYearEndClosing = () => {
+    if (!onPostAuditJournalTransaction || !yearEndClosing.closingEntryTransaction) return;
+    const ok = onPostAuditJournalTransaction(yearEndClosing.closingEntryTransaction);
+    if (ok) {
+      showToast({
+        type: 'success',
+        title: `Jurnal Penutup Akhir Tahun FY ${yearEndClosing.fiscalYear} Diposting`,
+        message: `Surplus/Defisit bersih (${formatterIDR.format(yearEndClosing.netSurplus)}) telah ditutup ke COA 3200 (Laba Ditahan).`,
+        duration: 5000,
+      });
+    }
+  };
+
+  const handlePostPettyCashToGl = (entry: PettyCashEntryRecord) => {
+    if (!onPostAuditJournalTransaction) return;
+    if (postedSubLedgerRefs.has(entry.entryNumber)) return;
+    const isOut = entry.entryType === 'Payment';
+    const amt = isOut ? entry.cashOut : entry.cashIn;
+    if (amt <= 0) return;
+    const ok = onPostAuditJournalTransaction({
+      date: entry.entryDate,
+      accountId: '',
+      type: isOut ? 'expense' : 'income',
+      category: isOut ? 'Pengeluaran Kas Kecil' : 'Pengisian Kas Kecil (Imprest)',
+      description: `[Sub-Ledger Kas Kecil ${entry.entryNumber}] ${entry.payee} — ${entry.purpose}`,
+      amount: amt,
+      isAdjustment: true,
+      adjustmentType: 'subledger_posting',
+      reconciliationEvidenceReference: entry.entryNumber,
+      reconciliationEvidenceConfirmedAt: new Date().toISOString(),
+      // Payment: Dr 5900 Beban Operasional / Cr 1110 Kas Kecil
+      // Replenishment/Receipt: Dr 1110 Kas Kecil / Cr 1200 Bank
+      coaDebitCode: isOut ? '5900' : '1110',
+      coaCreditCode: isOut ? '1110' : '1200',
+    });
+    if (ok) {
+      showToast({
+        type: 'success',
+        title: 'Kas Kecil Diposting ke Buku Besar',
+        message: `${entry.entryNumber} (${formatterIDR.format(amt)}) diposting ke COA 1110.`,
+      });
+    }
+  };
+
+  const handlePostPartyAdjToGl = (rec: PartyLedgerReconciliationRecord) => {
+    if (!onPostAuditJournalTransaction) return;
+    if (postedSubLedgerRefs.has(rec.reconciliationNumber)) return;
+    const diff = (Number(rec.ledgerBalance) || 0) - (Number(rec.statementBalance) || 0);
+    const absAmt = Math.abs(diff);
+    if (absAmt < 0.01) return;
+    const isDebitExpense = diff > 0;
+    const ok = onPostAuditJournalTransaction({
+      date: rec.adjustmentDate || rec.periodEnd,
+      accountId: '',
+      type: isDebitExpense ? 'expense' : 'income',
+      category: 'Penyesuaian Rekonsiliasi Pihak',
+      description: `[Rekonsiliasi ${rec.reconciliationNumber}] ${rec.partyName} — ${rec.differenceReason || 'Penyesuaian selisih saldo'}`,
+      amount: absAmt,
+      isAdjustment: true,
+      adjustmentType: 'subledger_posting',
+      reconciliationEvidenceReference: rec.reconciliationNumber,
+      reconciliationEvidenceConfirmedAt: new Date().toISOString(),
+      coaDebitCode: isDebitExpense ? '5910' : '1200',
+      coaCreditCode: isDebitExpense ? '1200' : '4400',
+    });
+    if (ok) {
+      showToast({
+        type: 'success',
+        title: 'Penyesuaian Pihak Diposting ke GL',
+        message: `Selisih ${rec.reconciliationNumber} (${formatterIDR.format(absAmt)}) diposting ke Buku Besar.`,
+      });
+    }
+  };
+
+  const handlePostTdsToGl = (rec: TdsBookingRecord) => {
+    if (!onPostAuditJournalTransaction) return;
+    if (postedSubLedgerRefs.has(rec.tdsRecordNumber)) return;
+    const amt = Math.max(0, Number(rec.tdsDeducted) || 0);
+    if (amt <= 0) return;
+    const isDeposited = Number(rec.amountDeposited) >= amt - 0.01;
+    const ok = onPostAuditJournalTransaction({
+      date: rec.depositDate || rec.paymentDate,
+      accountId: '',
+      type: 'expense',
+      category: 'Beban & Potongan Pajak (TDS/PPh)',
+      description: `[TDS/PPh ${rec.tdsRecordNumber}] ${rec.payeeName} — ${rec.natureOfPayment}${rec.challanBankReference ? ` (NTPN: ${rec.challanBankReference})` : ''}`,
+      amount: amt,
+      isAdjustment: true,
+      adjustmentType: 'subledger_posting',
+      reconciliationEvidenceReference: rec.tdsRecordNumber,
+      reconciliationEvidenceConfirmedAt: new Date().toISOString(),
+      // If not yet deposited: Dr 5830 Beban Pajak / Cr 2150 Utang Pajak PPh
+      // If deposited: Dr 2150 Utang Pajak PPh / Cr 1200 Bank
+      coaDebitCode: isDeposited ? '2150' : '5830',
+      coaCreditCode: isDeposited ? '1200' : '2150',
+    });
+    if (ok) {
+      showToast({
+        type: 'success',
+        title: 'Bukti Potong TDS/PPh Diposting ke GL',
+        message: `${rec.tdsRecordNumber} (${formatterIDR.format(amt)}) diposting ke COA 2150.`,
+      });
+    }
+  };
+
   const gateEval = useMemo(
     () =>
       evaluateMonthlyClosingGates(closingForm, {
         trialBalanceBalanced: liveSnapshot.trialBalanceBalanced,
+        dayBookSummary: periodDayBookSummary,
+        pettyCashSummary: periodPettyCashSummary,
+        partyReconSummary: periodPartyReconSummary,
+        tdsSummary: periodTdsSummary,
       }),
-    [closingForm, liveSnapshot.trialBalanceBalanced]
+    [
+      closingForm,
+      liveSnapshot.trialBalanceBalanced,
+      periodDayBookSummary,
+      periodPettyCashSummary,
+      periodPartyReconSummary,
+      periodTdsSummary,
+    ]
   );
 
   const handleRefreshSnapshotFigures = () => {
@@ -285,6 +462,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
   const handleCloseAndLockPeriod = () => {
     const freshEval = evaluateMonthlyClosingGates(closingForm, {
       trialBalanceBalanced: liveSnapshot.trialBalanceBalanced,
+      dayBookSummary: periodDayBookSummary,
+      pettyCashSummary: periodPettyCashSummary,
+      partyReconSummary: periodPartyReconSummary,
+      tdsSummary: periodTdsSummary,
     });
     if (!freshEval.canClose) {
       showToast({
@@ -818,33 +999,6 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     const csv = buildAuditPreparationCSV(auditPreparationItems, todayStr);
     downloadTextFile(`audit-preparation-checklist-${todayStr}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8;');
   };
-
-  const periodDayBookSummary = useMemo(
-    () =>
-      buildMonthlyDayBookSummary({
-        periodKey: liveSnapshot.periodKey,
-        transactions,
-        accounts,
-        savedEntries: dayBookEntries,
-        sourceDocuments,
-      }),
-    [liveSnapshot.periodKey, transactions, accounts, dayBookEntries, sourceDocuments]
-  );
-
-  const periodTdsSummary = useMemo(
-    () => computeTdsPeriodSummary(tdsBookingPayments, liveSnapshot.periodKey),
-    [tdsBookingPayments, liveSnapshot.periodKey]
-  );
-
-  const periodPartyReconSummary = useMemo(
-    () => computePartyReconSummary(partyReconciliations, liveSnapshot.periodKey),
-    [partyReconciliations, liveSnapshot.periodKey]
-  );
-
-  const periodPettyCashSummary = useMemo(
-    () => computePettyCashSummary(pettyCashEntries, liveSnapshot.periodKey, 0),
-    [pettyCashEntries, liveSnapshot.periodKey]
-  );
 
   const handleExportFullAuditPackJson = () => {
     const pack = {
@@ -1770,6 +1924,62 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* AC5 (STAGE 13): YEAR-END CLOSING ENTRIES */}
+          <div className="bg-white rounded-2xl border border-indigo-200 shadow-sm p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-xs font-black text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                  <Archive className="h-4 w-4 text-indigo-600" />
+                  Jurnal Penutup Akhir Tahun Fiskal (Year-End Closing · FY {yearEndClosing.fiscalYear})
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Tahap 13 siklus akuntansi: menutup akumulasi nominal Pendapatan (4xxx) &amp; Beban (5xxx) tahun{' '}
+                  {yearEndClosing.fiscalYear} ke Ekuitas / Saldo Laba Ditahan (COA 3200).
+                </p>
+              </div>
+              {yearEndClosing.alreadyClosed ? (
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-black shrink-0">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  FY {yearEndClosing.fiscalYear} Sudah Ditutup
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!onPostAuditJournalTransaction || !yearEndClosing.closingEntryTransaction}
+                  onClick={handlePostYearEndClosing}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-black cursor-pointer disabled:cursor-not-allowed shrink-0"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  Posting Jurnal Penutup FY {yearEndClosing.fiscalYear}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-bold uppercase text-slate-500">Pendapatan Tahunan (4xxx)</div>
+                <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">
+                  {formatterIDR.format(yearEndClosing.totalRevenue)}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-bold uppercase text-slate-500">Beban Tahunan (5xxx)</div>
+                <div className="text-sm font-black font-mono text-rose-700 mt-0.5">
+                  {formatterIDR.format(yearEndClosing.totalExpense)}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
+                <div className="text-[10px] font-bold uppercase text-indigo-700">Transfer ke COA 3200 (Laba Ditahan)</div>
+                <div
+                  className={`text-sm font-black font-mono mt-0.5 ${
+                    yearEndClosing.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                  }`}
+                >
+                  {formatterIDR.format(yearEndClosing.netSurplus)}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2752,6 +2962,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           onUpdateDayBookEntries={(next) => onUpdateDayBookEntries?.(next)}
           currentUserName={currentUserName}
           dayBookModes={referenceCatalog?.dayBookModes || DEFAULT_DAY_BOOK_MODES}
+          isPeriodLocked={isSelectedPeriodLocked}
         />
       )}
 
@@ -2767,6 +2978,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             referenceCatalog?.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS
           }
           currentUserName={currentUserName}
+          isPeriodLocked={isSelectedPeriodLocked}
+          glPettyCashBalance={glPettyCashBalance}
+          postedRefSet={postedSubLedgerRefs}
+          onPostToJournal={onPostAuditJournalTransaction ? handlePostPettyCashToGl : undefined}
         />
       )}
 
@@ -2782,6 +2997,9 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           onUpdatePartyReconciliations={(next) => onUpdatePartyReconciliations?.(next)}
           partyTypes={referenceCatalog?.partyTypes || DEFAULT_PARTY_TYPES}
           currentUserName={currentUserName}
+          isPeriodLocked={isSelectedPeriodLocked}
+          postedRefSet={postedSubLedgerRefs}
+          onPostAdjustmentToJournal={onPostAuditJournalTransaction ? handlePostPartyAdjToGl : undefined}
         />
       )}
 
@@ -2796,6 +3014,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           onUpdateTdsBookingPayments={(next) => onUpdateTdsBookingPayments?.(next)}
           tdsPaymentNatures={referenceCatalog?.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES}
           currentUserName={currentUserName}
+          isPeriodLocked={isSelectedPeriodLocked}
+          glTdsPayableBalance={glTdsPayableBalance}
+          postedRefSet={postedSubLedgerRefs}
+          onPostTdsToJournal={onPostAuditJournalTransaction ? handlePostTdsToGl : undefined}
         />
       )}
     </div>

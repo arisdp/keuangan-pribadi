@@ -11,6 +11,7 @@ import {
   calculateBalanceSheet,
   calculateCashFlowStatement,
   calculateIncomeStatementSummary,
+  classifyTransaction,
   getTransactionAccountDelta,
   normalizeDebtPaymentBreakdown,
 } from './accountingEngine';
@@ -1256,6 +1257,56 @@ test('mergeMasterReferenceCatalog preserves DB custom master items and powers cu
   assert.equal(calc.netDisbursedAmount, 9_900_000);
   assert.equal(calc.totalInterest, 960_000);
   assert.equal(calc.totalObligation, 10_960_000);
+});
+
+test('AC6 (SOP Trap #1): non-income Receipt Types are excluded from operating income and post to Balance Sheet COAs 1150/2190/3100', () => {
+  const txReceivable = transaction({
+    id: 'rcpt-ar',
+    date: '2026-03-05',
+    accountId: bank.id,
+    type: 'income',
+    receiptType: 'receivable_collection',
+    category: 'Pelunasan Piutang',
+    description: 'Bayar piutang klien A',
+    amount: 3_000_000,
+  });
+  const txAdvance = transaction({
+    id: 'rcpt-adv',
+    date: '2026-03-06',
+    accountId: bank.id,
+    type: 'income',
+    receiptType: 'customer_advance',
+    category: 'Uang Muka Proyek',
+    description: 'DP proyek belum dikerjakan',
+    amount: 2_000_000,
+  });
+  const txCapital = transaction({
+    id: 'rcpt-cap',
+    date: '2026-03-07',
+    accountId: bank.id,
+    type: 'income',
+    receiptType: 'capital_injection',
+    category: 'Setoran Modal',
+    description: 'Setoran modal pribadi',
+    amount: 5_000_000,
+  });
+
+  assert.equal(classifyTransaction(txReceivable), 'receivable_collection');
+  assert.equal(classifyTransaction(txAdvance), 'customer_advance');
+  assert.equal(classifyTransaction(txCapital), 'equity_injection');
+
+  const ledger = buildJournalLedger([txReceivable, txAdvance, txCapital], [bank], DEFAULT_COA_LIST);
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+
+  const arLines = ledger.lines.filter((l) => l.transactionId === 'rcpt-ar');
+  assert.ok(arLines.some((l) => l.coaCode === '1200' && l.debit === 3_000_000));
+  assert.ok(arLines.some((l) => l.coaCode === '1150' && l.credit === 3_000_000));
+
+  const advLines = ledger.lines.filter((l) => l.transactionId === 'rcpt-adv');
+  assert.ok(advLines.some((l) => l.coaCode === '2190' && l.credit === 2_000_000));
+
+  const capLines = ledger.lines.filter((l) => l.transactionId === 'rcpt-cap');
+  assert.ok(capLines.some((l) => l.coaCode === '3100' && l.credit === 5_000_000));
 });
 
 

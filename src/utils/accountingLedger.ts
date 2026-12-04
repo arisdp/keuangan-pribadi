@@ -267,6 +267,22 @@ export function buildTransactionJournal(
   } else if (catLower === 'modal awal keuangan' || catLower === 'modal awal') {
     debitCode = sourceCode;
     creditCode = transaction.coaCreditCode || '3100';
+  } else if (
+    transaction.type === 'income' &&
+    transaction.receiptType &&
+    transaction.receiptType !== 'operating_income'
+  ) {
+    // AC6 (SOP Trap #1): Non-income cash receipts credit Balance Sheet accounts, not 4xxx Revenue
+    debitCode = transaction.coaDebitCode || sourceCode;
+    if (transaction.receiptType === 'receivable_collection') {
+      creditCode = transaction.coaCreditCode || '1150';
+    } else if (transaction.receiptType === 'customer_advance') {
+      creditCode = transaction.coaCreditCode || '2190';
+    } else if (transaction.receiptType === 'loan_proceeds') {
+      creditCode = transaction.coaCreditCode || '2300';
+    } else {
+      creditCode = transaction.coaCreditCode || '3100';
+    }
   } else if (transaction.coaDebitCode && transaction.coaCreditCode) {
     debitCode = transaction.coaDebitCode;
     creditCode = transaction.coaCreditCode;

@@ -11,6 +11,7 @@ import {
   applyTransactionsToAccounts,
   buildBatchSyncedFixedAssetDepreciationAdjustments,
   buildSyncedFixedAssetDepreciationAdjustment,
+  calculateAccountGLBalance,
   calculateTotalEmergencyFund,
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
@@ -103,6 +104,7 @@ import { MasterCategoryManager } from './components/MasterCategoryManager';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BackupDataModal } from './components/BackupDataModal';
 import { AccountingIntegrityModal } from './components/AccountingIntegrityModal';
+import { AccountSecurityModal } from './components/AccountSecurityModal';
 import { DEFAULT_INVESTMENT_GOALS } from './components/InvestmentGoalSection';
 import {
   validateMasterIntegrityOnLoad,
@@ -160,6 +162,15 @@ import {
   Database,
   RefreshCw
 } from 'lucide-react';
+
+const generateUniqueId = (prefix: string): string => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID()}`;
+    }
+  } catch {}
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -427,6 +438,15 @@ export default function App() {
   const [isResettingData, setIsResettingData] = useState<boolean>(false);
   const [showBackupModal, setShowBackupModal] = useState<boolean>(false);
   const [showIntegrityModal, setShowIntegrityModal] = useState<boolean>(false);
+  const [showSecurityModal, setShowSecurityModal] = useState<boolean>(false);
+
+  // A1 Hardening: Continuous global GL vs Account Balance mismatch check
+  const glAccountMismatchCount = useMemo(() => {
+    if (!accounts || accounts.length === 0) return 0;
+    return accounts.filter(
+      (acc) => Math.abs(calculateAccountGLBalance(acc, transactions).difference) >= 0.01
+    ).length;
+  }, [accounts, transactions]);
   const startupIntegrityCheckedUserRef = useRef<string | null>(null);
 
   // --- CENTRALIZED COA & LEDGER ANOMALY SCAN STATE (LIFTED) ---
@@ -1576,9 +1596,9 @@ export default function App() {
   };
 
   // Delete transaction and reverse balance & interconnected entities atomically
-  const handleDeleteTransaction = (id: string) => {
+  const handleDeleteTransaction = (id: string): boolean => {
     const targetTx = transactions.find((t) => t.id === id);
-    if (!targetTx) return;
+    if (!targetTx) return false;
 
     const lockedPeriod = findLockedClosingForDate(targetTx.date, monthlyClosings);
     if (lockedPeriod) {
@@ -1588,7 +1608,7 @@ export default function App() {
         message: `Transaksi bertanggal ${targetTx.date} tidak dapat dihapus karena periode ${lockedPeriod.periodKey} sudah ditutup (Done). Buka kembali periode di Tutup Buku & Paket Audit untuk melakukan koreksi.`,
         duration: 6000,
       });
-      return;
+      return false;
     }
 
     const safeTxAmount = normalizeAbsAmount(targetTx.amount);
@@ -1840,6 +1860,7 @@ export default function App() {
         )
       );
     }
+    return true;
   };
 
   // Perform transfer (Mutasi Dana) between two accounts
@@ -1862,8 +1883,8 @@ export default function App() {
       return;
     }
 
-    const outTxId = `tx-${Date.now()}-out`;
-    const inTxId = `tx-${Date.now()}-in`;
+    const outTxId = `${generateUniqueId('tx')}-out`;
+    const inTxId = `${generateUniqueId('tx')}-in`;
 
     const fromAcc = accounts.find((a) => a.id === fromAccountId);
     const toAcc = accounts.find((a) => a.id === toAccountId);
@@ -1903,7 +1924,7 @@ export default function App() {
   const handleAddRecurringTransaction = (recData: Omit<RecurringTransaction, 'id'>) => {
     const newRec: RecurringTransaction = {
       ...recData,
-      id: `rec-${Date.now()}`,
+      id: generateUniqueId('rec'),
     };
     setRecurringTransactions((prev) => [...prev, newRec]);
   };
@@ -1929,9 +1950,19 @@ export default function App() {
     if (!target) return;
 
     const dateStr = toLocalYYYYMMDD();
+    const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Transaksi berulang bertanggal ${dateStr} tidak dapat dijalankan karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
 
     const newTx: Transaction = {
-      id: `tx-rec-manual-${Date.now()}`,
+      id: generateUniqueId('tx-rec'),
       date: dateStr,
       accountId: target.accountId,
       type: target.type,
@@ -1956,23 +1987,54 @@ export default function App() {
     );
   };
 
-  // Batch Update Transaction Categories (AI Cleanup)
+  // Batch Update Transaction Categories (AI Cleanup — respects Period Lock AC3)
   const handleBatchUpdateCategories = (updates: { id: string; category: string }[]) => {
     if (!updates || updates.length === 0) return;
     const updateMap = new Map(updates.map(u => [u.id, u.category]));
+    let skippedLocked = 0;
     setTransactions((prev) =>
       prev.map((tx) => {
         const newCat = updateMap.get(tx.id);
         if (newCat) {
+          if (findLockedClosingForDate(tx.date, monthlyClosings)) {
+            skippedLocked += 1;
+            return tx;
+          }
           return { ...tx, category: newCat };
         }
         return tx;
       })
     );
+    if (skippedLocked > 0) {
+      showToast({
+        type: 'warning',
+        title: 'Sebagian Transaksi Dilewati (Periode Terkunci)',
+        message: `${skippedLocked} transaksi berada di bulan yang sudah ditutup (Done) sehingga kategorinya tetap dipertahankan.`,
+        duration: 5000,
+      });
+    }
   };
 
-  // Update Account details via centralized accounting engine
+  // Update Account details via centralized accounting engine (protects startingBalance if closed periods exist — AC3)
   const handleUpdateAccountBalance = (accountId: string, newStartingBalance: number, newName?: string) => {
+    const existing = accounts.find((acc) => acc.id === accountId);
+    const hasLockedClosing = monthlyClosings.some(
+      (mc) => mc.status === 'Done' && mc.isPeriodLocked !== false
+    );
+    if (
+      existing &&
+      hasLockedClosing &&
+      Math.abs((Number(existing.startingBalance) || 0) - (Number(newStartingBalance) || 0)) >= 0.01
+    ) {
+      showToast({
+        type: 'warning',
+        title: 'Saldo Awal Terkunci Oleh Tutup Buku',
+        message:
+          'Saldo awal rekening tidak dapat diubah saat masih ada periode tutup buku terkunci. Gunakan Jurnal Penyesuaian berbukti atau buka kembali periode terlebih dahulu.',
+        duration: 6000,
+      });
+      return;
+    }
     setAccounts((prev) =>
       prev.map((acc) =>
         acc.id === accountId
@@ -1994,7 +2056,7 @@ export default function App() {
     openingDate?: string
   ) => {
     const newAcc = createAccountRecord({
-      id: `acc-${Date.now()}`,
+      id: generateUniqueId('acc'),
       name,
       type,
       startingBalance,
@@ -2052,6 +2114,16 @@ export default function App() {
   };
 
   const handleAddEmergencyTx = (newEtx: Omit<EmergencyFundTransaction, 'id'>) => {
+    const lockedPeriod = findLockedClosingForDate(newEtx.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Mutasi dana darurat bertanggal ${newEtx.date} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
     const matchedAccount = getLiquidAccounts(accounts)[0] || accounts[0];
     if (matchedAccount) {
       // Single-source entry through handleAddTransaction so no duplicate emergency row is created
@@ -2066,7 +2138,7 @@ export default function App() {
     } else {
       const etx: EmergencyFundTransaction = {
         ...newEtx,
-        id: `etx-${Date.now()}`,
+        id: generateUniqueId('etx'),
       };
       setEmergencyTransactions((prev) => [...prev, etx]);
     }
@@ -2075,6 +2147,17 @@ export default function App() {
   const handleDeleteEmergencyTx = (id: string) => {
     const targetEtx = emergencyTransactions.find((et) => et.id === id);
     if (!targetEtx) return;
+
+    const lockedPeriod = findLockedClosingForDate(targetEtx.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Mutasi dana darurat bertanggal ${targetEtx.date} tidak dapat dihapus karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
 
     const linkedTx = transactions.find(
       (t) =>
@@ -2087,7 +2170,8 @@ export default function App() {
     );
 
     if (linkedTx) {
-      handleDeleteTransaction(linkedTx.id);
+      const deleted = handleDeleteTransaction(linkedTx.id);
+      if (!deleted) return;
     } else {
       setEmergencyTransactions((prev) => prev.filter((et) => et.id !== id));
     }
@@ -2136,8 +2220,18 @@ export default function App() {
     const normalizedPrice = normalizeAbsAmount(payload.purchasePrice);
     if (!payload.name.trim() || normalizedPrice <= 0) return false;
 
-    const suffix = Math.random().toString(36).slice(2, 6);
-    const fixedAssetId = `fa-${Date.now()}-${suffix}`;
+    const lockedPeriod = findLockedClosingForDate(payload.acquisitionDate, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Pembelian/pencatatan aset tetap bertanggal ${payload.acquisitionDate} diblokir karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return false;
+    }
+
+    const fixedAssetId = generateUniqueId('fa');
     let linkedTxId: string | undefined;
 
     if (payload.fundingMode === 'account_deduction') {
@@ -2159,7 +2253,7 @@ export default function App() {
         return false;
       }
 
-      const preTxId = `tx-fa-${Date.now()}-${suffix}`;
+      const preTxId = generateUniqueId('tx-fa');
       const bankCoa = getAccountCoaMapping(sourceAcc, coaList);
       const ok = handleAddTransaction({
         id: preTxId,
@@ -2225,10 +2319,20 @@ export default function App() {
     assetId: string,
     adjustment: Omit<FixedAssetAdjustment, 'id'>
   ) => {
+    const lockedPeriod = findLockedClosingForDate(adjustment.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Penyesuaian aset bertanggal ${adjustment.date} diblokir karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
     const newAdj: FixedAssetAdjustment = {
       ...adjustment,
       amount: normalizeAbsAmount(adjustment.amount),
-      id: `fa-adj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: generateUniqueId('fa-adj'),
     };
     setFixedAssets((prev) =>
       prev.map((asset) =>
@@ -2248,6 +2352,20 @@ export default function App() {
   };
 
   const handleDeleteFixedAssetAdjustment = (assetId: string, adjustmentId: string) => {
+    const targetAsset = fixedAssets.find((a) => a.id === assetId);
+    const targetAdj = targetAsset?.manualAdjustments?.find((adj) => adj.id === adjustmentId);
+    if (targetAdj) {
+      const lockedPeriod = findLockedClosingForDate(targetAdj.date, monthlyClosings);
+      if (lockedPeriod) {
+        showToast({
+          type: 'warning',
+          title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+          message: `Penyesuaian aset bertanggal ${targetAdj.date} tidak dapat dihapus karena periode sudah ditutup (Done).`,
+          duration: 5000,
+        });
+        return;
+      }
+    }
     setFixedAssets((prev) =>
       prev.map((asset) =>
         asset.id === assetId
@@ -2279,6 +2397,17 @@ export default function App() {
         type: 'info',
         title: 'Tidak Ada Penyusutan Tertunda',
         message: `Penyusutan untuk "${target.name}" sudah tersinkronisasi sampai tanggal ${todayStr}.`,
+      });
+      return;
+    }
+
+    const lockedPeriod = findLockedClosingForDate(synced.adjustingTransaction.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Posting penyusutan bertanggal ${synced.adjustingTransaction.date} diblokir karena periode sudah ditutup (Done).`,
+        duration: 5000,
       });
       return;
     }
@@ -2409,8 +2538,18 @@ export default function App() {
     const normalizedDebtBalance = normalizeAbsAmount(newDebt.balance);
     const normalizedDebtMinPayment = normalizeAbsAmount(newDebt.minPayment);
     const normalizedDownPayment = normalizeAbsAmount(newDebt.downPayment);
-    const uniqueSuffix = Math.random().toString(36).slice(2, 6);
-    const debtId = `debt-${Date.now()}-${uniqueSuffix}`;
+    const debtStartDate = newDebt.startDate || toLocalYYYYMMDD();
+    const lockedDebtPeriod = findLockedClosingForDate(debtStartDate, monthlyClosings);
+    if (lockedDebtPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedDebtPeriod.closingNumber} Terkunci`,
+        message: `Pencatatan utang baru bertanggal ${debtStartDate} diblokir karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
+    const debtId = generateUniqueId('debt');
     const d: Debt = {
       ...newDebt,
       balance: normalizedDebtBalance,
@@ -2475,7 +2614,7 @@ export default function App() {
             : normalizedDebtBalance;
 
         const primaryTx: Transaction = {
-          id: `tx-debt-${Date.now()}-${uniqueSuffix}`,
+          id: generateUniqueId('tx-debt'),
           date: todayStr,
           accountId: targetAcc.id,
           type: 'income',
@@ -2507,7 +2646,7 @@ export default function App() {
           const dpAmount = Math.round(normalizedDownPayment);
           if (dpAmount > 0) {
             generatedTxs.push({
-              id: `tx-kpr-dp-${Date.now()}-${uniqueSuffix}`,
+              id: generateUniqueId('tx-kpr-dp'),
               date: todayStr,
               accountId: targetAcc.id,
               type: 'expense',
@@ -2530,7 +2669,7 @@ export default function App() {
             );
             if (provisiLegalFee > 0) {
               generatedTxs.push({
-                id: `tx-kpr-admin-${Date.now()}-${uniqueSuffix}`,
+                id: generateUniqueId('tx-kpr-admin'),
                 date: todayStr,
                 accountId: targetAcc.id,
                 type: 'expense',
@@ -2550,7 +2689,7 @@ export default function App() {
             );
             if (taxInsuranceFee > 0) {
               generatedTxs.push({
-                id: `tx-kpr-tax-${Date.now()}-${uniqueSuffix}`,
+                id: generateUniqueId('tx-kpr-tax'),
                 date: todayStr,
                 accountId: targetAcc.id,
                 type: 'expense',
@@ -2601,21 +2740,26 @@ export default function App() {
     setDebts((prev) => prev.filter((d) => d.id !== id));
   };
 
-  // --- ADJUSTING ENTRIES HANDLERS (NON-CASH JOURNAL + BALANCE SYNC) ---
+  // --- ADJUSTING ENTRIES HANDLERS (NON-CASH JOURNAL + BALANCE SYNC — AC3 Period Lock & Immutable Reversal) ---
   const handleApplyAdjustingEntries = (entries: AdjustingEntryDraft[]) => {
     if (!entries || entries.length === 0) return;
 
     const newTxs: Transaction[] = [];
     const invDepTotals = new Map<string, number>();
     const debtInterestTotals = new Map<string, number>();
+    let blockedLockedCount = 0;
 
-    entries.forEach((entry, idx) => {
+    entries.forEach((entry) => {
       const normalizedAdjAmt = normalizeAbsAmount(entry.adjustmentAmount);
       if (normalizedAdjAmt <= 0) return;
+      if (findLockedClosingForDate(entry.cutoffDate, monthlyClosings)) {
+        blockedLockedCount += 1;
+        return;
+      }
       const isDep = entry.type === 'investment_depreciation';
 
       newTxs.push({
-        id: `tx-adj-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        id: generateUniqueId('tx-adj'),
         date: entry.cutoffDate,
         accountId: '',
         type: 'expense',
@@ -2642,6 +2786,15 @@ export default function App() {
         debtInterestTotals.set(entry.targetId, (debtInterestTotals.get(entry.targetId) || 0) + normalizedAdjAmt);
       }
     });
+
+    if (blockedLockedCount > 0) {
+      showToast({
+        type: 'warning',
+        title: 'Penyesuaian di Periode Terkunci Diblokir',
+        message: `${blockedLockedCount} entri penyesuaian jatuh pada periode yang sudah ditutup (Done). Buka kembali periode terlebih dahulu untuk mempostingnya.`,
+        duration: 6000,
+      });
+    }
 
     if (newTxs.length === 0) return;
 
@@ -2685,16 +2838,123 @@ export default function App() {
     });
   };
 
+  /**
+   * AC3 Audit-Grade Immutable Reversing Entry:
+   * Never deletes the original adjusting entry — instead posts a balanced reversing journal
+   * entry with swapped COA Debit/Credit codes and restores the linked asset/debt balance.
+   */
   const handleReverseAdjustingEntry = (txId: string) => {
     const target = transactions.find((t) => t.id === txId && t.isAdjustment);
     if (!target) return;
-    handleDeleteTransaction(txId);
+
+    if (target.adjustmentType === 'reversal') {
+      showToast({
+        type: 'warning',
+        title: 'Sudah Berupa Jurnal Pembalik',
+        message: 'Entri ini adalah jurnal pembalik yang bersifat permanen demi jejak audit.',
+      });
+      return;
+    }
+
+    const alreadyReversed = transactions.some((t) => t.reversalOfTxId === target.id);
+    if (alreadyReversed) {
+      showToast({
+        type: 'info',
+        title: 'Sudah Pernah Dibalikkan',
+        message: 'Jurnal penyesuaian ini sudah memiliki jurnal pembalik aktif di buku besar.',
+      });
+      return;
+    }
+
+    // If original period is locked, date the reversing entry in the current open period (today)
+    const todayStr = toLocalYYYYMMDD();
+    const targetIsLocked = Boolean(findLockedClosingForDate(target.date, monthlyClosings));
+    const reversalDate = targetIsLocked ? todayStr : target.date;
+    const lockedReversalPeriod = findLockedClosingForDate(reversalDate, monthlyClosings);
+    if (lockedReversalPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedReversalPeriod.closingNumber} Terkunci`,
+        message: `Tidak dapat memposting jurnal pembalik bertanggal ${reversalDate} karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return;
+    }
+
+    const safeAmt = normalizeAbsAmount(target.amount);
+    const swappedDebit = target.coaCreditCode || (target.adjustmentType === 'investment_depreciation' ? '1590' : '2390');
+    const swappedCredit = target.coaDebitCode || (target.adjustmentType === 'investment_depreciation' ? '5950' : '5810');
+
+    const reversingTx: Transaction = {
+      id: generateUniqueId('tx-rev'),
+      date: reversalDate,
+      accountId: target.accountId || '',
+      type: target.type === 'expense' ? 'income' : 'expense',
+      category: `Pembalik: ${target.category}`,
+      description: `[Jurnal Pembalik atas ${target.id}] ${target.description}`,
+      amount: safeAmt,
+      isAdjustment: true,
+      adjustmentType: 'reversal',
+      reversalOfTxId: target.id,
+      adjustmentPeriodKey: reversalDate.slice(0, 7),
+      coaDebitCode: swappedDebit,
+      coaCreditCode: swappedCredit,
+      ...(target.linkedInvestmentId ? { linkedInvestmentId: target.linkedInvestmentId } : {}),
+      ...(target.linkedDebtId ? { linkedDebtId: target.linkedDebtId } : {}),
+    };
+
+    setTransactions((prev) => [reversingTx, ...prev]);
+
+    if (target.adjustmentType === 'investment_depreciation' && target.linkedInvestmentId) {
+      setInvestments((prevInv) =>
+        prevInv.map((inv) => {
+          if (inv.id !== target.linkedInvestmentId) return inv;
+          const restoredBal = inv.balance + safeAmt;
+          const qty = inv.quantity ?? inv.units ?? 0;
+          const nextUnitPrice = qty > 0 ? restoredBal / qty : inv.currentUnitPrice ?? inv.unitPrice;
+          return {
+            ...inv,
+            balance: restoredBal,
+            ...(qty > 0 ? { unitPrice: nextUnitPrice, currentUnitPrice: nextUnitPrice } : {}),
+          };
+        })
+      );
+    } else if (target.adjustmentType === 'debt_interest_accrual' && target.linkedDebtId) {
+      setDebts((prevDebts) =>
+        prevDebts.map((d) =>
+          d.id === target.linkedDebtId
+            ? { ...d, balance: Math.max(0, d.balance - safeAmt) }
+            : d
+        )
+      );
+    }
+
     showToast({
       type: 'info',
-      title: 'Jurnal Penyesuaian Dibalikkan',
-      message: `Entri "${target.description}" dihapus dan saldo aset/utang terkait dikembalikan.`,
-      duration: 4000,
+      title: 'Jurnal Pembalik Diposting (Immutable)',
+      message: `Jurnal pembalik bertanggal ${reversalDate} (${swappedDebit} / ${swappedCredit}) diposting untuk membalikkan "${target.description}" tanpa menghapus jejak audit asli.`,
+      duration: 5000,
     });
+  };
+
+  const handlePostAuditJournalTransaction = (txData: Omit<Transaction, 'id'>): boolean => {
+    const lockedPeriod = findLockedClosingForDate(txData.date, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Jurnal bertanggal ${txData.date} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return false;
+    }
+    const newTx: Transaction = {
+      ...txData,
+      id: generateUniqueId('tx-audit'),
+      amount: normalizeAbsAmount(txData.amount),
+    };
+    setTransactions((prev) => [newTx, ...prev]);
+    return true;
   };
 
   // AI suggestion application handler
@@ -2791,13 +3051,16 @@ export default function App() {
 
     if (sourceLowerSet.size === 0) return;
 
-    const affectedTxCount = transactions.filter((t) =>
-      sourceLowerSet.has(String(t.category || '').trim().toLowerCase())
+    const affectedTxCount = transactions.filter(
+      (t) =>
+        sourceLowerSet.has(String(t.category || '').trim().toLowerCase()) &&
+        !findLockedClosingForDate(t.date, monthlyClosings)
     ).length;
 
     const changedAt = new Date().toISOString();
     setTransactions((prev) =>
       prev.map((t) => {
+        if (findLockedClosingForDate(t.date, monthlyClosings)) return t;
         const oldCat = String(t.category || '').trim();
         if (!sourceLowerSet.has(oldCat.toLowerCase())) return t;
         const nextHistory = [
@@ -2984,7 +3247,10 @@ export default function App() {
 
     const idSet = new Set(transactionIds);
     const matchedCount = transactions.filter(
-      (t) => idSet.has(t.id) && String(t.category || '').trim() !== cleanTarget
+      (t) =>
+        idSet.has(t.id) &&
+        String(t.category || '').trim() !== cleanTarget &&
+        !findLockedClosingForDate(t.date, monthlyClosings)
     ).length;
 
     if (matchedCount === 0) return;
@@ -2992,7 +3258,7 @@ export default function App() {
     const changedAt = new Date().toISOString();
     setTransactions((prev) =>
       prev.map((t) => {
-        if (!idSet.has(t.id)) return t;
+        if (!idSet.has(t.id) || findLockedClosingForDate(t.date, monthlyClosings)) return t;
         const oldCat = String(t.category || '').trim() || 'Tanpa Kategori';
         if (oldCat === cleanTarget) return t;
         const nextHistory = [
@@ -3037,6 +3303,7 @@ export default function App() {
 
     let movedCount = 0;
     transactions.forEach((t) => {
+      if (findLockedClosingForDate(t.date, monthlyClosings)) return;
       const nextTarget = txIdToTarget.get(t.id);
       if (nextTarget && String(t.category || '').trim() !== nextTarget) {
         movedCount += 1;
@@ -3049,6 +3316,7 @@ export default function App() {
     const changedAt = new Date().toISOString();
     setTransactions((prev) =>
       prev.map((t) => {
+        if (findLockedClosingForDate(t.date, monthlyClosings)) return t;
         const nextTarget = txIdToTarget.get(t.id);
         if (!nextTarget) return t;
         const oldCat = String(t.category || '').trim() || 'Tanpa Kategori';
@@ -3184,6 +3452,7 @@ export default function App() {
         const resetRes = await syncToPostgres(
           {
             ...cleanPayload,
+            allowLockedPeriodReset: true,
             ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
           },
           activeUserId
@@ -3610,7 +3879,10 @@ export default function App() {
             </div>
             
             {(() => {
-              const totalSyncedIssues = coaScanResult.totalLedgerAnomalies + coaScanResult.totalDuplicates;
+              const totalSyncedIssues =
+                coaScanResult.totalLedgerAnomalies +
+                coaScanResult.totalDuplicates +
+                glAccountMismatchCount;
               return (
                 <button
                   onClick={() => setShowIntegrityModal(true)}
@@ -3619,7 +3891,11 @@ export default function App() {
                       ? 'text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700/70 bg-rose-50/90 dark:bg-rose-950/40 hover:border-rose-400'
                       : 'text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 border-emerald-200 dark:border-emerald-700/60 hover:border-emerald-300 bg-emerald-50/80 dark:bg-emerald-900/30'
                   }`}
-                  title="Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger"
+                  title={
+                    glAccountMismatchCount > 0
+                      ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
+                      : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                  }
                 >
                   {totalSyncedIssues > 0 ? (
                     <AlertTriangle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -3633,6 +3909,15 @@ export default function App() {
                 </button>
               );
             })()}
+
+            <button
+              onClick={() => setShowSecurityModal(true)}
+              className="text-[10px] uppercase font-extrabold text-slate-700 dark:text-slate-300 hover:text-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer bg-slate-50/90 dark:bg-slate-800/70 flex items-center gap-1.5 shadow-2xs"
+              title="Keamanan Akun: Ganti Kata Sandi, Kebijakan Privasi & Hapus Akun (UU PDP)"
+            >
+              <Settings className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+              <span className="hidden md:inline">Akun</span>
+            </button>
 
             <button
               onClick={() => setShowBackupModal(true)}
@@ -3974,6 +4259,7 @@ export default function App() {
                     onUpdateTdsBookingPayments={setTdsBookingPayments}
                     onUpdatePartyReconciliations={setPartyReconciliations}
                     onUpdatePettyCashEntries={setPettyCashEntries}
+                    onPostAuditJournalTransaction={handlePostAuditJournalTransaction}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
                     onResetMasterCategories={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
@@ -4125,6 +4411,14 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* ACCOUNT SECURITY & UU PDP PRIVACY MODAL (S10) */}
+        <AccountSecurityModal
+          isOpen={showSecurityModal}
+          onClose={() => setShowSecurityModal(false)}
+          currentUser={currentUser}
+          onAccountDeleted={executeLogout}
+        />
 
         {/* BACKUP & RESTORE DATA MODAL */}
         <BackupDataModal
