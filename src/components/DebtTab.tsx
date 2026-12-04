@@ -205,6 +205,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setAlertModal({ isOpen: true, title, message });
   };
 
+  // Sub-tab navigation & unified trend toggle
+  const [debtSubTab, setDebtSubTab] = useState<'overview' | 'simulator' | 'kpr'>('overview');
+  const [debtTrendMode, setDebtTrendMode] = useState<'payoff' | 'balance'>('payoff');
+
   // Strategy toggle, shared acceleration extra payment & Obligation status filter
   const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('avalanche');
   const [accelerationExtraPayment, setAccelerationExtraPayment] = useState<number>(500000);
@@ -684,6 +688,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
   useEffect(() => {
     if (!externalStrategyConfig) return;
+    setDebtSubTab('simulator');
     setStrategy(externalStrategyConfig.strategy);
     if (
       typeof externalStrategyConfig.extraMonthly === 'number' &&
@@ -1447,124 +1452,206 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       )}
 
-      {/* SECTION 0A-DTI: DEBT-TO-INCOME IMPACT GAUGE (LIVE DTI HEALTH INDICATOR & PAYOFF IMPACT) */}
-      <DebtToIncomeImpactGauge
-        allDebts={allDebts}
-        transactions={transactions}
-        effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
-        incomeSourceLabel={debtCapacitySummary.incomeSourceLabel}
-        nextTargetDebtId={accelerationSimulation.selectedResult.payoffOrder[0]?.id ?? null}
-        simulatorDtiProjection={simulatorDtiProjection}
-      />
+      {/* NAVIGASI 3 SUB-TAB MANAJEMEN UTANG */}
+      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
+        {([
+          { id: 'overview', label: 'Ringkasan & Daftar Utang', icon: ListOrdered },
+          { id: 'simulator', label: 'Simulasi & Strategi', icon: Calculator },
+          { id: 'kpr', label: 'Kalkulator KPR', icon: Home },
+        ] as const).map((tab) => {
+          const Icon = tab.icon;
+          const isActive = debtSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setDebtSubTab(tab.id)}
+              className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                isActive
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-      {/* SECTION 0A-ACCEL: ACCELERATION DASHBOARD (AVALANCHE / SNOWBALL EXTRA PAYMENT SIMULATOR, INTEREST SAVINGS TIP & CUMULATIVE INTEREST SAVED) */}
-      <DebtAccelerationDashboard
-        activeDebts={activeAccelerationDebts}
-        simulation={accelerationSimulation}
-        strategy={strategy}
-        onChangeStrategy={setStrategy}
-        extraPayment={accelerationExtraPayment}
-        onChangeExtraPayment={setAccelerationExtraPayment}
-        onNavigateToPayDebt={
-          onNavigateToPayDebt
-            ? (debtId) => {
-                if (!debtId) {
-                  onNavigateToPayDebt();
-                  return;
-                }
-                const matched = allDebts.find((d) => d.id === debtId);
-                onNavigateToPayDebt(
-                  matched?.isAccount && !debtId.startsWith('acc-debt-')
-                    ? `acc-debt-${debtId}`
-                    : debtId
-                );
-              }
-            : undefined
-        }
-      />
+      {/* RINGKASAN & DAFTAR UTANG: DTI GAUGE + KOMPOSISI KATEGORI */}
+      {debtSubTab === 'overview' && (
+        <>
+          <DebtToIncomeImpactGauge
+            allDebts={allDebts}
+            transactions={transactions}
+            effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
+            incomeSourceLabel={debtCapacitySummary.incomeSourceLabel}
+            nextTargetDebtId={accelerationSimulation.selectedResult.payoffOrder[0]?.id ?? null}
+            simulatorDtiProjection={simulatorDtiProjection}
+          />
 
-      {/* SECTION 0A-ALT: ALTERNATIVE STRATEGY SIMULATOR (TOGGLE EXTRA MONTHLY, LUMP-SUM WINDFALLS & ANNUAL STEP-UPS) */}
-      <AlternativeStrategySimulator
-        activeDebts={activeAccelerationDebts}
-        currentStrategy={strategy}
-        currentExtraMonthly={accelerationExtraPayment}
-        effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
-        onSimulatorDtiChange={setSimulatorDtiProjection}
-        onApplyToCurrentPlan={(nextStrategy, nextExtra) => {
-          setStrategy(nextStrategy);
-          setAccelerationExtraPayment(nextExtra);
-        }}
-      />
+          <DebtCategoryPieCard
+            activeDebts={allDebts.filter((d) => d.balance > 0)}
+            formatterIDR={formatterIDR}
+            formatCompactIDR={formatCompactIDR}
+          />
+        </>
+      )}
 
-      {/* SECTION 0A-REFI: REFINANCING ELIGIBILITY CALCULATOR (SEARCH-GROUNDED MARKET RATE COMPARISON) */}
-      <RefinancingEligibilityCalculator
-        activeDebts={allDebts
-          .filter((d) => d.balance > 0)
-          .map((d) => ({
-            id: d.id,
-            name: d.name,
-            category: d.category,
-            balance: d.balance,
-            interestRate: d.interestRate,
-            minPayment: d.minPayment,
-            tenorMonths: 'tenorMonths' in d ? d.tenorMonths : undefined,
-            isAccount: d.isAccount,
-          }))}
-        onNavigateToPayDebt={
-          onNavigateToPayDebt
-            ? (debtId) => {
-                if (!debtId) {
-                  onNavigateToPayDebt();
-                  return;
-                }
-                const matched = allDebts.find((d) => d.id === debtId);
-                onNavigateToPayDebt(
-                  matched?.isAccount && !debtId.startsWith('acc-debt-')
-                    ? `acc-debt-${debtId}`
-                    : debtId
-                );
-              }
-            : undefined
-        }
-      />
+      {/* SIMULASI & STRATEGI: ACCELERATION, ALTERNATIVE STRATEGY, REFINANCING, UNIFIED TREND, & CALENDAR */}
+      {debtSubTab === 'simulator' && (
+        <>
+          <DebtAccelerationDashboard
+            activeDebts={activeAccelerationDebts}
+            simulation={accelerationSimulation}
+            strategy={strategy}
+            onChangeStrategy={setStrategy}
+            extraPayment={accelerationExtraPayment}
+            onChangeExtraPayment={setAccelerationExtraPayment}
+            onNavigateToPayDebt={
+              onNavigateToPayDebt
+                ? (debtId) => {
+                    if (!debtId) {
+                      onNavigateToPayDebt();
+                      return;
+                    }
+                    const matched = allDebts.find((d) => d.id === debtId);
+                    onNavigateToPayDebt(
+                      matched?.isAccount && !debtId.startsWith('acc-debt-')
+                        ? `acc-debt-${debtId}`
+                        : debtId
+                    );
+                  }
+                : undefined
+            }
+          />
 
-      {/* SECTION 0A-TRENDS: DEBT PAYOFF TRENDS (MONTH-OVER-MONTH INTEREST-BEARING DEBT DECREASE VS INITIAL STATE) */}
-      <DebtPayoffTrendsChart
-        debts={allDebts}
-        transactions={transactions}
-      />
+          <AlternativeStrategySimulator
+            activeDebts={activeAccelerationDebts}
+            currentStrategy={strategy}
+            currentExtraMonthly={accelerationExtraPayment}
+            effectiveMonthlyIncome={debtCapacitySummary.effectiveMonthlyIncome}
+            onSimulatorDtiChange={setSimulatorDtiProjection}
+            onApplyToCurrentPlan={(nextStrategy, nextExtra) => {
+              setStrategy(nextStrategy);
+              setAccelerationExtraPayment(nextExtra);
+            }}
+          />
 
-      {/* SECTION 0A-CAL: DEBT PAYOFF CALENDAR (LIVE-SYNCED MONTHLY SCHEDULE & PAYOFF MILESTONES) */}
-      <DebtPayoffCalendar
-        simulation={accelerationSimulation}
-        strategy={strategy}
-        onChangeStrategy={setStrategy}
-        onNavigateToPayDebt={
-          onNavigateToPayDebt
-            ? (debtId) => {
-                if (!debtId) {
-                  onNavigateToPayDebt();
-                  return;
-                }
-                const matched = allDebts.find((d) => d.id === debtId);
-                onNavigateToPayDebt(
-                  matched?.isAccount && !debtId.startsWith('acc-debt-')
-                    ? `acc-debt-${debtId}`
-                    : debtId
-                );
-              }
-            : undefined
-        }
-      />
+          <RefinancingEligibilityCalculator
+            activeDebts={allDebts
+              .filter((d) => d.balance > 0)
+              .map((d) => ({
+                id: d.id,
+                name: d.name,
+                category: d.category,
+                balance: d.balance,
+                interestRate: d.interestRate,
+                minPayment: d.minPayment,
+                tenorMonths: 'tenorMonths' in d ? d.tenorMonths : undefined,
+                isAccount: d.isAccount,
+              }))}
+            onNavigateToPayDebt={
+              onNavigateToPayDebt
+                ? (debtId) => {
+                    if (!debtId) {
+                      onNavigateToPayDebt();
+                      return;
+                    }
+                    const matched = allDebts.find((d) => d.id === debtId);
+                    onNavigateToPayDebt(
+                      matched?.isAccount && !debtId.startsWith('acc-debt-')
+                        ? `acc-debt-${debtId}`
+                        : debtId
+                    );
+                  }
+                : undefined
+            }
+          />
 
-      {/* SECTION 0B: DIAGRAM LINGKARAN KOMPOSISI PROPORSI SALDO HUTANG PER KATEGORI */}
-      <DebtCategoryPieCard
-        activeDebts={allDebts.filter((d) => d.balance > 0)}
-        formatterIDR={formatterIDR}
-        formatCompactIDR={formatCompactIDR}
-      />
+          {/* TREN PENURUNAN & PELUNASAN UTANG TERPADU (HISTORI <-> PROYEKSI SALDO) */}
+          <div className="space-y-3">
+            <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                  Grafik Tren Penurunan & Pelunasan Utang
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Beralih antara tren pelunasan aktual bulanan dan proyeksi penurunan saldo pinjaman.
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => setDebtTrendMode('payoff')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    debtTrendMode === 'payoff'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Tren Pelunasan (Aktual)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDebtTrendMode('balance')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    debtTrendMode === 'balance'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Proyeksi Saldo Pinjaman
+                </button>
+              </div>
+            </div>
+
+            {debtTrendMode === 'payoff' ? (
+              <DebtPayoffTrendsChart
+                debts={allDebts}
+                transactions={transactions}
+              />
+            ) : (
+              <LoanBalanceTrendChart
+                activeDebts={allDebts.filter((d) => d.balance > 0)}
+                transactions={transactions}
+                strategy={strategy}
+                simExtraMonthly={simExtraMonthly}
+                simLumpSum={simLumpSum}
+                formatterIDR={formatterIDR}
+                formatCompactIDR={formatCompactIDR}
+              />
+            )}
+          </div>
+
+          <DebtPayoffCalendar
+            simulation={accelerationSimulation}
+            strategy={strategy}
+            onChangeStrategy={setStrategy}
+            onNavigateToPayDebt={
+              onNavigateToPayDebt
+                ? (debtId) => {
+                    if (!debtId) {
+                      onNavigateToPayDebt();
+                      return;
+                    }
+                    const matched = allDebts.find((d) => d.id === debtId);
+                    onNavigateToPayDebt(
+                      matched?.isAccount && !debtId.startsWith('acc-debt-')
+                        ? `acc-debt-${debtId}`
+                        : debtId
+                    );
+                  }
+                : undefined
+            }
+          />
+        </>
+      )}
 
       {/* SECTION 1: KALKULATOR, VISUALISASI & MODEL PERHITUNGAN KPR */}
+      {debtSubTab === 'kpr' && (
+        <>
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -2126,8 +2213,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         formatterIDR={formatterIDR}
         formatCompactIDR={formatCompactIDR}
       />
+        </>
+      )}
 
-      {/* SECTION 2: MANAJEMEN HUTANG & PRIORITAS PELUNASAN */}
+      {/* SECTION 2: MANAJEMEN HUTANG & PRIORITAS PELUNASAN (RINGKASAN & DAFTAR UTANG) */}
+      {debtSubTab === 'overview' && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Column 1: Add New Debt Only (Payments are centralized in Jurnal Transaksi) */}
         <div className="space-y-6 lg:col-span-1">
@@ -3152,19 +3242,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           </div>
         </div>
       </div>
+      )}
 
-      {/* SECTION 2B: RECHARTS ACTIVE LOAN BALANCE DECLINE TREND */}
-      <LoanBalanceTrendChart
-        activeDebts={allDebts.filter((d) => d.balance > 0)}
-        transactions={transactions}
-        strategy={strategy}
-        simExtraMonthly={simExtraMonthly}
-        simLumpSum={simLumpSum}
-        formatterIDR={formatterIDR}
-        formatCompactIDR={formatCompactIDR}
-      />
-
-      {/* SECTION 3: WHAT-IF DEBT PAYOFF SIMULATOR */}
+      {/* SECTION 3: WHAT-IF DEBT PAYOFF SIMULATOR (SIMULASI & STRATEGI) */}
+      {debtSubTab === 'simulator' && (
       <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 rounded-2xl text-white shadow-xl border border-indigo-800/50 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-800/40 pb-5">
           <div className="flex items-center gap-3">
@@ -3364,6 +3445,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Custom Confirmation Modal */}
       {confirmModal && confirmModal.isOpen && (

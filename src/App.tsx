@@ -411,6 +411,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [pendingPayDebtId, setPendingPayDebtId] = useState<string | null>(null);
+  const [pendingReportId, setPendingReportId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
     'Ringkasan & Analisis': true,
@@ -4324,6 +4325,11 @@ export default function App() {
                     hasUndismissed7dAlerts={undismissed7dAlerts.length > 0}
                     onDismiss7dAlerts={handleDismiss7dAlerts}
                     onOpenSmartCleanup={handleOpenAiSmartCleanup}
+                    onOpenReport={(reportId) => {
+                      setPendingReportId(reportId);
+                      setActiveTab('reports');
+                      scrollWorkspaceToTop();
+                    }}
                     onQuickAction={(tab) => {
                       setActiveTab(tab);
                       scrollWorkspaceToTop();
@@ -4525,6 +4531,8 @@ export default function App() {
                     onOpenIntegrityModal={() => setShowIntegrityModal(true)}
                     coaScanResult={coaScanResult}
                     onRescanCoa={handleRescanCoa}
+                    initialReport={pendingReportId}
+                    onConsumeInitialReport={() => setPendingReportId(null)}
                   />
                 )}
 

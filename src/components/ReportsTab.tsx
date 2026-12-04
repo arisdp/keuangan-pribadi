@@ -162,6 +162,8 @@ interface ReportsTabProps {
   onOpenIntegrityModal?: () => void;
   coaScanResult?: CoaScanResult;
   onRescanCoa?: () => CoaScanResult | void;
+  initialReport?: string | null;
+  onConsumeInitialReport?: () => void;
 }
 
 
@@ -205,11 +207,67 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onOpenIntegrityModal,
   coaScanResult,
   onRescanCoa,
+  initialReport = null,
+  onConsumeInitialReport,
 }) => {
+  type ReportId =
+    | 'pivot-tree'
+    | 'income-statement'
+    | 'category-tree'
+    | 'master-categories'
+    | 'cashflow'
+    | 'balance-sheet'
+    | 'adjusting-entries'
+    | 'monthly-closing'
+    | 'budget-realization'
+    | 'tax-calculator'
+    | 'advanced-analytics'
+    | 'sankey-flow'
+    | 'financial-ratios'
+    | 'ai-reconciliation'
+    | 'integrity-report';
+  type ReportCategoryId = 'statements' | 'audit' | 'analytics' | 'planning';
+
+  const reportItems: Array<{
+    id: ReportId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    category: ReportCategoryId;
+  }> = [
+    // Laporan Keuangan (4)
+    { id: 'pivot-tree', label: 'Pivot Keuangan', icon: Table, category: 'statements' },
+    { id: 'income-statement', label: 'Laba-Rugi', icon: TrendingUp, category: 'statements' },
+    { id: 'cashflow', label: 'Arus Kas', icon: BarChart3, category: 'statements' },
+    { id: 'balance-sheet', label: 'Neraca', icon: Scale, category: 'statements' },
+    // Audit & Tutup Buku (4)
+    { id: 'adjusting-entries', label: 'Adjusting Entries', icon: BookOpen, category: 'audit' },
+    { id: 'monthly-closing', label: 'Tutup Buku & Audit Pack', icon: ClipboardCheck, category: 'audit' },
+    { id: 'ai-reconciliation', label: 'Rekonsiliasi & AI COA', icon: FileCheck, category: 'audit' },
+    { id: 'integrity-report', label: 'Integritas Dataset', icon: ShieldCheck, category: 'audit' },
+    // Analisis Visual (3)
+    { id: 'advanced-analytics', label: 'Analisis, Tren & Distribusi', icon: TrendingUp, category: 'analytics' },
+    { id: 'sankey-flow', label: 'Diagram Sankey', icon: GitCommit, category: 'analytics' },
+    { id: 'category-tree', label: 'Pohon Kategori', icon: GitFork, category: 'analytics' },
+    // Rasio & Pajak (3)
+    { id: 'financial-ratios', label: 'Rasio Kesehatan CFP', icon: Activity, category: 'planning' },
+    { id: 'budget-realization', label: 'Budget vs Realisasi', icon: Sliders, category: 'planning' },
+    { id: 'tax-calculator', label: 'Estimasi Pajak Tahunan', icon: Calculator, category: 'planning' },
+  ];
+
   // Sub-tab selection with non-blocking React transition
   const [isReportPending, startReportTransition] = useTransition();
-  const [activeReport, setActiveReport] = useState<'pivot-tree' | 'income-statement' | 'category-tree' | 'master-categories' | 'cashflow' | 'balance-sheet' | 'adjusting-entries' | 'monthly-closing' | 'budget-realization' | 'tax-calculator' | 'advanced-analytics' | 'sankey-flow' | 'financial-ratios' | 'ai-reconciliation' | 'integrity-report'>('pivot-tree');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'financial' | 'analytics' | 'planning'>('all');
+  const [activeReport, setActiveReport] = useState<ReportId>('pivot-tree');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<ReportCategoryId>('statements');
+
+  useEffect(() => {
+    if (!initialReport) return;
+    const matched = reportItems.find((item) => item.id === initialReport);
+    if (matched) {
+      setSelectedCategoryFilter(matched.category);
+      setActiveReport(matched.id);
+    }
+    onConsumeInitialReport?.();
+  }, [initialReport, onConsumeInitialReport]);
   const [selectedIncomeMonthPoint, setSelectedIncomeMonthPoint] = useState<{
     monthKey: string;
     fullMonthLabel: string;
@@ -1057,20 +1115,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         </div>
       )}
 
-      {/* SPENDING BREAKDOWN: TOP OVERVIEW SECTION VISIBLE ACROSS REPORTSTAB */}
-      <SpendingBreakdownCard
-        transactions={transactions}
-        kprCoaMapping={kprCoaMapping}
-      />
-
-      {/* REPORT SUB-TAB NAVIGATOR (CATEGORIZED GRID UI) */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-        {/* Category Filter Pills & Transition Indicator */}
+      {/* NAVIGASI LAPORAN TERSTRUKTUR (4 KATEGORI UTAMA + SUB-LAPORAN RINGKAS) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-blue-600" />
-            <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
-              Modul Laporan & Analitik Keuangan
+            <Layers className="h-4 w-4 text-blue-600 shrink-0" />
+            <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+              Modul Laporan & Analitik
             </span>
             {isReportPending && (
               <span
@@ -1084,20 +1135,30 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {[
-              { id: 'all', label: 'Semua Laporan (14)' },
-              { id: 'financial', label: 'Laporan Keuangan & Audit (8)' },
-              { id: 'analytics', label: 'Analisis, Tren & Visualisasi (3)' },
-              { id: 'planning', label: 'Perencanaan, Rasio & Pajak (3)' },
-            ].map((cat) => (
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto">
+            {([
+              { id: 'statements', label: 'Laporan Keuangan' },
+              { id: 'audit', label: 'Audit & Tutup Buku' },
+              { id: 'analytics', label: 'Analisis Visual' },
+              { id: 'planning', label: 'Rasio & Pajak' },
+            ] as const).map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => startReportTransition(() => setSelectedCategoryFilter(cat.id as any))}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                type="button"
+                onClick={() => {
+                  startReportTransition(() => {
+                    setSelectedCategoryFilter(cat.id);
+                    const matchingReports = reportItems.filter((item) => item.category === cat.id);
+                    if (matchingReports.length > 0 && !matchingReports.some((item) => item.id === activeReport)) {
+                      setActiveReport(matchingReports[0].id);
+                      setSearchQuery('');
+                    }
+                  });
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedCategoryFilter === cat.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {cat.label}
@@ -1106,155 +1167,31 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           </div>
         </div>
 
-        {/* Responsive Reports Grid (No Horizontal Scroll Needed) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-          {[
-            // Laporan Keuangan & Akuntansi
-            {
-              id: 'pivot-tree',
-              label: 'Laporan Pivot Keuangan',
-              shortDesc: 'Pivot Bertingkat',
-              icon: Table,
-              category: 'financial',
-              badge: 'Laba Rugi',
-            },
-            {
-              id: 'income-statement',
-              label: 'Laporan Laba-Rugi',
-              shortDesc: 'Filter 3–12 Bln & Grafik',
-              icon: TrendingUp,
-              category: 'financial',
-              badge: 'Laba/Rugi',
-            },
-            {
-              id: 'cashflow',
-              label: 'Laporan Arus Kas',
-              shortDesc: 'Cash Flow Standard',
-              icon: BarChart3,
-              category: 'financial',
-            },
-            {
-              id: 'balance-sheet',
-              label: 'Laporan Neraca',
-              shortDesc: 'Aset, Utang & Ekuitas',
-              icon: Scale,
-              category: 'financial',
-            },
-            {
-              id: 'adjusting-entries',
-              label: 'Adjusting Entries',
-              shortDesc: 'Depresiasi & Akrual Bunga',
-              icon: BookOpen,
-              category: 'financial',
-              badge: 'Non-Kas',
-            },
-            {
-              id: 'monthly-closing',
-              label: 'Tutup Buku & Paket Audit',
-              shortDesc: '12 Gerbang, Arsip & 10 Seksi',
-              icon: ClipboardCheck,
-              category: 'financial',
-              badge: 'Audit Pack',
-            },
-            {
-              id: 'ai-reconciliation',
-              label: 'Rekonsiliasi Jurnal & Audit',
-              shortDesc: 'Audit COA Otomatis',
-              icon: FileCheck,
-              category: 'financial',
-              badge: 'AI Audit',
-            },
-            {
-              id: 'integrity-report',
-              label: 'Laporan Integritas Dataset',
-              shortDesc: 'Audit Anomali Dataset',
-              icon: ShieldCheck,
-              category: 'financial',
-              badge: 'Laporan Anomali',
-            },
-
-            // Analisis, Tren & Visualisasi
-            {
-              id: 'advanced-analytics',
-              label: 'Analisis, Tren & Prediksi D3',
-              shortDesc: 'Grafik D3.js & Proyeksi',
-              icon: TrendingUp,
-              category: 'analytics',
-              badge: 'D3.js & AI',
-            },
-            {
-              id: 'sankey-flow',
-              label: 'Diagram Sankey & Kebocoran',
-              shortDesc: 'Alur Kas Visual',
-              icon: GitCommit,
-              category: 'analytics',
-            },
-            {
-              id: 'category-tree',
-              label: 'Pohon Kategori Visual',
-              shortDesc: 'Tree Diagram',
-              icon: GitFork,
-              category: 'analytics',
-            },
-
-            // Perencanaan, Rasio & Pajak
-            {
-              id: 'financial-ratios',
-              label: 'Rasio Kesehatan CFP',
-              shortDesc: 'Solvabilitas & Likuiditas',
-              icon: Activity,
-              category: 'planning',
-            },
-            {
-              id: 'budget-realization',
-              label: 'Budget vs Realisasi',
-              shortDesc: 'Evaluasi Anggaran',
-              icon: Sliders,
-              category: 'planning',
-            },
-            {
-              id: 'tax-calculator',
-              label: 'Estimasi Pajak Tahunan',
-              shortDesc: 'Kalkulator PPh 21',
-              icon: Calculator,
-              category: 'planning',
-            },
-          ]
-            .filter((item) => selectedCategoryFilter === 'all' || item.category === selectedCategoryFilter)
+        {/* Sub-Report Switcher Bar (hanya 3–4 laporan sesuai kategori terpilih) */}
+        <div className="flex flex-wrap items-center gap-2">
+          {reportItems
+            .filter((item) => item.category === selectedCategoryFilter)
             .map((item) => {
               const Icon = item.icon;
               const isActive = activeReport === item.id;
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => {
                     startReportTransition(() => {
-                      setActiveReport(item.id as any);
+                      setActiveReport(item.id);
                       setSearchQuery('');
                     });
                   }}
-                  className={`p-3 rounded-2xl text-left transition-all cursor-pointer flex flex-col justify-between border ${
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 border ${
                     isActive
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/25 ring-2 ring-blue-500/50'
-                      : 'bg-slate-50/80 hover:bg-white text-slate-700 hover:text-blue-600 border-slate-200/80 hover:border-blue-300 hover:shadow-xs'
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 mb-2">
-                    <div className={`p-2 rounded-xl shrink-0 ${isActive ? 'bg-white/20 text-white' : 'bg-white text-blue-600 shadow-2xs border border-slate-200/60'}`}>
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    {item.badge && (
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${isActive ? 'bg-white/20 text-blue-100' : 'bg-blue-100 text-blue-800'}`}>
-                        {item.badge}
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black tracking-tight leading-snug">{item.label}</h4>
-                    <p className={`text-[10px] font-medium mt-0.5 line-clamp-1 ${isActive ? 'text-blue-100' : 'text-slate-400'}`}>
-                      {item.shortDesc}
-                    </p>
-                  </div>
+                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-blue-600'}`} />
+                  <span>{item.label}</span>
                 </button>
               );
             })}
@@ -2464,6 +2401,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       )}
       {activeReport === 'advanced-analytics' && (
         <div className="space-y-6 animate-fadeIn">
+          <SpendingBreakdownCard
+            transactions={transactions}
+            kprCoaMapping={kprCoaMapping}
+          />
           <MonthlyExpenseD3TrendChart transactions={transactions} />
 
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">

@@ -260,8 +260,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     nonce: number;
   } | null>(null);
 
+  const [aiSubTab, setAiSubTab] = useState<'insights' | 'anomalies' | 'projections' | 'strategy'>('insights');
+  const [expenseVisualMode, setExpenseVisualMode] = useState<'trend' | 'treemap'>('trend');
+
   React.useEffect(() => {
     if (!externalCleanupTarget) return;
+    setAiSubTab('anomalies');
     setCleanupCategoryFilter(externalCleanupTarget);
   }, [externalCleanupTarget]);
 
@@ -860,47 +864,56 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             Asisten AI kami akan membaca seluruh log transaksi bulanan Anda, membandingkan pengeluaran riil terhadap batas anggaran kategori, menilai rasio hutang serta target dana darurat, dan merancang strategi disiplin finansial terbaik yang dirancang khusus untuk kondisi keuangan Anda.
           </p>
 
-          <div className="pt-2 flex flex-wrap gap-3">
+          <div className="pt-2 flex flex-wrap gap-2.5">
             <button
-              onClick={handleRunAnalysis}
+              onClick={() => {
+                setAiSubTab('insights');
+                handleRunAnalysis();
+              }}
               disabled={loading}
-              className="flex items-center gap-2 bg-white hover:bg-blue-50 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 font-bold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shadow-md disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-white hover:bg-blue-50 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                  Menganalisis Data Anda...
+                  Menganalisis Data...
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-blue-600 animate-bounce" />
-                  Mulai Analisis AI Sekarang
+                  <Sparkles className="h-4 w-4 text-blue-600" />
+                  Mulai Analisis AI
                 </>
               )}
             </button>
 
             <button
-              onClick={handleRunMonthlyComparison}
+              onClick={() => {
+                setAiSubTab('insights');
+                handleRunMonthlyComparison();
+              }}
               disabled={compareLoading}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shadow-md disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
             >
               {compareLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin text-white" />
-                  Membandingkan Bulan Ini vs Lalu...
+                  Membandingkan...
                 </>
               ) : (
                 <>
                   <Calendar className="h-4 w-4 text-indigo-200" />
-                  Komparasi Pengeluaran Bulanan
+                  Komparasi Bulanan
                 </>
               )}
             </button>
 
             <button
-              onClick={handleRunAnomalyDetection}
+              onClick={() => {
+                setAiSubTab('anomalies');
+                handleRunAnomalyDetection();
+              }}
               disabled={anomalyLoading}
-              className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shadow-md disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
             >
               {anomalyLoading ? (
                 <>
@@ -910,50 +923,56 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               ) : (
                 <>
                   <AlertTriangle className="h-4 w-4 text-amber-200" />
-                  Deteksi Anomali Pengeluaran
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={handleRun3MonthTrend}
-              disabled={trendLoading}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shadow-md disabled:cursor-not-allowed"
-            >
-              {trendLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin text-white" />
-                  Menganalisis Tren 3 Bulan...
-                </>
-              ) : (
-                <>
-                  <TrendingUp className="h-4 w-4 text-emerald-200" />
-                  Analisis Tren 3 Bulan & Hemat Anggaran
+                  Deteksi Anomali
                 </>
               )}
             </button>
 
             <button
               onClick={() => {
+                setAiSubTab('insights');
+                handleRun3MonthTrend();
+              }}
+              disabled={trendLoading}
+              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
+            >
+              {trendLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin text-white" />
+                  Menganalisis Tren...
+                </>
+              ) : (
+                <>
+                  <TrendingUp className="h-4 w-4 text-emerald-200" />
+                  Tren 3 Bulan
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                setAiSubTab('anomalies');
                 handleRunCategoryConsolidation();
-                document.getElementById('category-consolidation-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setTimeout(() => {
+                  document.getElementById('category-consolidation-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 120);
               }}
               disabled={consolidationLoading}
-              className="flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 font-extrabold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shadow-md disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 font-extrabold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
             >
               {consolidationLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin text-slate-950" />
-                  Memindai Kategori...
+                  Memindai...
                 </>
               ) : (
                 <>
                   <GitMerge className="h-4 w-4 text-slate-900" />
-                  Pindai & Gabung Kategori
+                  Pindai Kategori
                 </>
               )}
             </button>
-            
+
             {(result || anomalyResult || compareResult || trendResult || consolidationResult) && (
               <button
                 onClick={() => {
@@ -964,7 +983,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                   setConsolidationResult(null);
                   setAppliedGroupIds([]);
                 }}
-                className="bg-slate-800/40 hover:bg-slate-800/60 text-slate-200 text-xs px-4 py-2.5 rounded-xl border border-slate-700/50 transition cursor-pointer"
+                className="bg-slate-800/40 hover:bg-slate-800/60 text-slate-200 text-xs px-4 py-2.5 rounded-xl border border-slate-700/50 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 Reset Hasil
               </button>
@@ -973,70 +992,146 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </div>
       </div>
 
+      {/* NAVIGASI 4 SUB-TAB ANALISIS AI */}
+      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
+        {([
+          { id: 'insights', label: 'Wawasan & Analisis', icon: Sparkles },
+          { id: 'anomalies', label: 'Anomali & Pembersihan', icon: AlertTriangle },
+          { id: 'projections', label: 'Proyeksi & Tren', icon: TrendingUp },
+          { id: 'strategy', label: 'Strategi & Target', icon: ShieldCheck },
+        ] as const).map((tab) => {
+          const Icon = tab.icon;
+          const isActive = aiSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAiSubTab(tab.id)}
+              className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                isActive
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* AI FINANCIAL INSIGHTS: 3 POIN UTAMA KEBIASAAN BELANJA GEMINI */}
-      <AiFinancialInsightsCard
-        transactions={transactions}
-        budgets={budgets}
-        savingsGoals={savingsGoals}
-      />
+      {aiSubTab === 'insights' && (
+        <AiFinancialInsightsCard
+          transactions={transactions}
+          budgets={budgets}
+          savingsGoals={savingsGoals}
+        />
+      )}
 
-      {/* AI BUDGET PROJECTION: PREDIKSI KEBUTUHAN ANGGARAN BULAN DEPAN */}
-      <AiBudgetProjectionCard
-        transactions={transactions}
-        budgets={budgets}
-        onApplyBudgetSuggestion={onApplyBudgetSuggestion}
-        onBatchApplyBudgets={onBatchApplyBudgets}
-      />
+      {/* PROYEKSI & TREN: BUDGET PROJECTION + UNIFIED CATEGORY VISUAL + CASH FLOW PROJECTION */}
+      {aiSubTab === 'projections' && (
+        <>
+          <CashFlowProjectionCard
+            accounts={accounts}
+            transactions={transactions}
+            recurringTransactions={recurringTransactions}
+            debts={debts}
+          />
 
-      {/* GRAFIK TREN PENGELUARAN BULANAN PER KATEGORI & TARGET HEMAT AI */}
-      <AiCategoryExpenseTrendChart
-        transactions={transactions}
-        budgets={budgets}
-        accounts={accounts}
-        masterCategories={masterCategories}
-        aiAnalysisResult={result}
-        trendAnalysisResult={trendResult}
-        compareResult={compareResult}
-      />
+          <AiBudgetProjectionCard
+            transactions={transactions}
+            budgets={budgets}
+            onApplyBudgetSuggestion={onApplyBudgetSuggestion}
+            onBatchApplyBudgets={onBatchApplyBudgets}
+          />
 
-      {/* TREEMAP HIRARKI PENGELUARAN: KATEGORI UTAMA -> SUB-KATEGORI */}
-      <ExpenseHierarchyTreemapCard
-        transactions={transactions}
-        masterCategories={masterCategories}
-      />
+          {/* VISUALISASI KATEGORI PENGELUARAN TERPADU (TREN BULANAN <-> PETA HIRARKI TREEMAP) */}
+          <div className="space-y-3">
+            <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                  Visualisasi Pengeluaran per Kategori
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Pilih tampilan tren bulanan & target hemat AI atau peta hirarki sub-kategori.
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => setExpenseVisualMode('trend')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    expenseVisualMode === 'trend'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Tren Bulanan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpenseVisualMode('treemap')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    expenseVisualMode === 'treemap'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Peta Hirarki (Treemap)
+                </button>
+              </div>
+            </div>
 
-      {/* AI FINANCIAL GOAL TRACKER: PROGRES WAKTU & PENYESUAIAN ALOKASI BULANAN */}
-      <AiFinancialGoalTrackerCard
-        transactions={transactions}
-        budgets={budgets}
-        savingsGoals={savingsGoals}
-        investmentGoals={investmentGoals}
-        onApplyGoalAllocation={onApplyGoalAllocation}
-      />
+            {expenseVisualMode === 'trend' ? (
+              <AiCategoryExpenseTrendChart
+                transactions={transactions}
+                budgets={budgets}
+                accounts={accounts}
+                masterCategories={masterCategories}
+                aiAnalysisResult={result}
+                trendAnalysisResult={trendResult}
+                compareResult={compareResult}
+              />
+            ) : (
+              <ExpenseHierarchyTreemapCard
+                transactions={transactions}
+                masterCategories={masterCategories}
+              />
+            )}
+          </div>
+        </>
+      )}
 
-      {/* PROYEKSI ARUS KAS 3 BULAN KE DEPAN */}
-      <CashFlowProjectionCard
-        accounts={accounts}
-        transactions={transactions}
-        recurringTransactions={recurringTransactions}
-        debts={debts}
-      />
+      {/* AI FINANCIAL GOAL TRACKER (STRATEGI & TARGET) */}
+      {aiSubTab === 'strategy' && (
+        <AiFinancialGoalTrackerCard
+          transactions={transactions}
+          budgets={budgets}
+          savingsGoals={savingsGoals}
+          investmentGoals={investmentGoals}
+          onApplyGoalAllocation={onApplyGoalAllocation}
+        />
+      )}
 
-      {/* TREN ANOMALI PENGELUARAN PER KATEGORI & HEATMAP KEPARAHAN */}
-      <CategoryAnomalyTrendChart
-        transactions={transactions}
-        budgets={budgets}
-        onSelectMonthForCleanup={(ym) => {
-          setCleanupMonthFilter({ ym, nonce: Date.now() });
-          const targetEl = document.getElementById('anomaly-smart-cleanup-section');
-          if (targetEl) {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        }}
-      />
+      {/* ANOMALI & PEMBERSIHAN: TREN ANOMALI, DISTRIBUSI, CHATBOX, SMART CLEANUP, & KONSOLIDASI */}
+      {aiSubTab === 'anomalies' && (
+        <>
+          {/* TREN ANOMALI PENGELUARAN PER KATEGORI & HEATMAP KEPARAHAN */}
+          <CategoryAnomalyTrendChart
+            transactions={transactions}
+            budgets={budgets}
+            onSelectMonthForCleanup={(ym) => {
+              setCleanupMonthFilter({ ym, nonce: Date.now() });
+              const targetEl = document.getElementById('anomaly-smart-cleanup-section');
+              if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
+          />
 
-      {/* PERBANDINGAN DUA KATEGORI DALAM SATU AREA CHART */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
+          {/* PERBANDINGAN DUA KATEGORI DALAM SATU AREA CHART */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-rose-500 text-white rounded-xl shadow-sm shrink-0">
@@ -1498,27 +1593,34 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         )}
       </div>
+        </>
+      )}
 
-      {/* ANALISIS VISUAL OVERLIMIT TREND CHART (6 BULAN TERAKHIR) */}
-      <OverlimitTrendChart
-        accounts={accounts}
-        transactions={transactions}
-        budgets={budgets}
-        onApplyBudgetSuggestion={onApplyBudgetSuggestion}
-      />
+      {/* ANALISIS VISUAL OVERLIMIT TREND CHART (PROYEKSI & TREN) */}
+      {aiSubTab === 'projections' && (
+        <OverlimitTrendChart
+          accounts={accounts}
+          transactions={transactions}
+          budgets={budgets}
+          onApplyBudgetSuggestion={onApplyBudgetSuggestion}
+        />
+      )}
 
-      {/* SIMULASI WHAT-IF HEMAT 10% & PROYEKSI SALDO MASA DEPAN */}
-      <WhatIfSavingsSimulator
-        transactions={transactions}
-        accounts={accounts}
-        emergencyBalance={emergencyBalance}
-        budgets={budgets}
-      />
+      {/* SIMULASI WHAT-IF & PENJADWALAN UTANG (STRATEGI & TARGET) */}
+      {aiSubTab === 'strategy' && (
+        <>
+          <WhatIfSavingsSimulator
+            transactions={transactions}
+            accounts={accounts}
+            emergencyBalance={emergencyBalance}
+            budgets={budgets}
+          />
+          <DebtPriorityScheduler debts={debts} />
+        </>
+      )}
 
-      {/* PEMINDAIAN UTANG & REKOMENDASI PENJADWALAN PEMBAYARAN PRIORITAS */}
-      <DebtPriorityScheduler debts={debts} />
-
-      {/* AUTOMATIC WEEKLY & MONTHLY EXPENSE AUDIT & LONJAKAN ANOMALI CARD */}
+      {/* AUTOMATIC WEEKLY & MONTHLY EXPENSE AUDIT & LONJAKAN ANOMALI CARD (ANOMALI) */}
+      {aiSubTab === 'anomalies' && (
       <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -1701,8 +1803,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       </div>
+      )}
 
-      {/* ANALISIS ARUS KAS BULANAN OTOMATIS & REKOMENDASI ALOKASI EKSTRA UTANG */}
+      {/* ANALISIS ARUS KAS BULANAN OTOMATIS & STRATEGI UTANG (STRATEGI & TARGET) */}
+      {aiSubTab === 'strategy' && (
+        <>
       <AiCashflowDebtAllocationCard
         transactions={transactions}
         activeDebts={debtAnalysis.activeDebts}
@@ -2100,8 +2205,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         )}
       </div>
+        </>
+      )}
 
-      {/* MONTHLY COMPARISON RESULTS CARD */}
+      {/* MONTHLY COMPARISON & 3-MONTH TREND RESULTS (WAWASAN & ANALISIS) */}
+      {aiSubTab === 'insights' && (
+        <>
       {compareResult && (
         <div className="bg-white p-6 rounded-2xl border border-indigo-200 shadow-md space-y-6 animate-fadeIn">
           {/* Header */}
@@ -2525,8 +2634,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       )}
+        </>
+      )}
 
-      {/* ANOMALY DETECTION RESULTS CARD */}
+      {/* ANOMALY DETECTION RESULTS CARD (ANOMALI) */}
+      {aiSubTab === 'anomalies' && (
+        <>
       {anomalyResult && (
         <div className="bg-white p-6 rounded-2xl border border-rose-200 shadow-md space-y-5 animate-fadeIn">
           <div className="flex items-center justify-between border-b border-rose-100 pb-4">
@@ -2639,8 +2752,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       )}
+        </>
+      )}
 
-      {/* Error state */}
+      {/* AI MAIN RESULT, LOADING & PLACEHOLDER (WAWASAN & ANALISIS) */}
+      {aiSubTab === 'insights' && (
+        <>
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl flex items-center gap-3 text-sm">
           <AlertTriangle className="h-5 w-5 text-rose-500 shrink-0" />
@@ -2830,8 +2947,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       )}
+        </>
+      )}
 
-      {/* --- INTERACTIVE ZAKAT CALCULATOR --- */}
+      {/* --- INTERACTIVE ZAKAT CALCULATOR (STRATEGI & TARGET) --- */}
+      {aiSubTab === 'strategy' && (
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
@@ -3095,6 +3215,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };
