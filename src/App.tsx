@@ -29,6 +29,7 @@ import {
   toLocalYYYYMMDD,
   updateAccountMetadataAndStartingBalance,
 } from './utils/accountingEngine';
+import { computeGoldAwareBuyUpdate, isGoldInvestmentAsset } from './utils/goldPricing';
 import { secureStorage } from './utils/secureStorage';
 import {
   detect7DayFrequencyVelocityAlerts,
@@ -1172,6 +1173,7 @@ export default function App() {
       name: string;
       category: string;
       unitPrice?: number;
+      buybackUnitPrice?: number;
       units?: number;
       unitName?: string;
     };
@@ -1535,44 +1537,56 @@ export default function App() {
         if (existingIndex > -1) {
           return prevInv.map((inv, idx) => {
             if (idx === existingIndex) {
-              const currentCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-              const currentQty = inv.quantity ?? inv.units ?? 0;
-              const oldAvgBuy =
-                inv.purchaseUnitPrice ?? (currentQty > 0 ? currentCap / currentQty : buyUnitPrice);
-
-              const newQty = currentQty + addedQty;
-              const newCap = currentCap + tx.amount;
-              const newAvgBuyPrice = newQty > 0 ? newCap / newQty : oldAvgBuy;
-              const effectivePricePerUnit =
-                buyUnitPrice || inv.unitPrice || inv.currentUnitPrice || oldAvgBuy;
-              const newBalance = newQty * effectivePricePerUnit;
-              const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? oldAvgBuy;
-              const changePct = prevPrice > 0 ? ((effectivePricePerUnit - prevPrice) / prevPrice) * 100 : 0;
+              const buyUpdate = computeGoldAwareBuyUpdate({
+                existing: inv,
+                name: newTx.newInvestmentDetails!.name,
+                category: newTx.newInvestmentDetails!.category,
+                unitName: txUnitName || inv.unitName,
+                buyAmount: tx.amount,
+                addedQty,
+                buyUnitPrice,
+                buybackUnitPrice: newTx.newInvestmentDetails?.buybackUnitPrice,
+              });
+              const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? buyUpdate.newAvgBuyPrice;
+              const changePct =
+                prevPrice > 0
+                  ? ((buyUpdate.effectiveValuationUnitPrice - prevPrice) / prevPrice) * 100
+                  : 0;
               const existingHist = inv.priceHistory || [];
-              const nextHist = [
-                ...existingHist.filter((ph) => ph.date !== tx.date),
-                {
-                  id: `ph-buy-${tx.id}`,
-                  assetId: inv.id,
-                  assetName: inv.name,
-                  date: tx.date,
-                  unitPrice: effectivePricePerUnit,
-                  previousUnitPrice: prevPrice,
-                  changePercentage: Number(changePct.toFixed(2)),
-                  note: `Top Up DCA (+${addedQty} ${txUnitName || inv.unitName || 'Unit'})`,
-                },
-              ].sort((a, b) => a.date.localeCompare(b.date));
+              const nextHist = buyUpdate.shouldRecordValuationHistory
+                ? [
+                    ...existingHist.filter((ph) => ph.date !== tx.date),
+                    {
+                      id: `ph-buy-${tx.id}`,
+                      assetId: inv.id,
+                      assetName: inv.name,
+                      date: tx.date,
+                      unitPrice: buyUpdate.effectiveValuationUnitPrice,
+                      ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice
+                        ? { buyUnitPrice: buyUpdate.nextMarketBuyPrice }
+                        : {}),
+                      previousUnitPrice: prevPrice,
+                      changePercentage: Number(changePct.toFixed(2)),
+                      note: buyUpdate.isGold
+                        ? `Top Up DCA Emas (+${addedQty} ${txUnitName || inv.unitName || 'Gram'} · Update Buyback)`
+                        : `Top Up DCA (+${addedQty} ${txUnitName || inv.unitName || 'Unit'})`,
+                    },
+                  ].sort((a, b) => a.date.localeCompare(b.date))
+                : existingHist;
 
               return {
                 ...inv,
-                quantity: newQty,
-                units: newQty,
-                initialCapital: newCap,
-                purchaseUnitPrice: newAvgBuyPrice,
-                unitPrice: effectivePricePerUnit,
-                currentUnitPrice: effectivePricePerUnit,
-                balance: newBalance,
-                unitName: txUnitName || inv.unitName || 'Unit',
+                quantity: buyUpdate.newQty,
+                units: buyUpdate.newQty,
+                initialCapital: buyUpdate.newInitialCapital,
+                purchaseUnitPrice: buyUpdate.newAvgBuyPrice,
+                unitPrice: buyUpdate.effectiveValuationUnitPrice,
+                currentUnitPrice: buyUpdate.effectiveValuationUnitPrice,
+                ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice !== undefined
+                  ? { marketBuyPrice: buyUpdate.nextMarketBuyPrice }
+                  : {}),
+                balance: buyUpdate.newBalance,
+                unitName: txUnitName || inv.unitName || (buyUpdate.isGold ? 'Gram' : 'Unit'),
                 priceHistory: nextHist,
               };
             }
@@ -1580,27 +1594,47 @@ export default function App() {
           });
         } else {
           const newInvId = resolvedInvestmentId || `inv-${Date.now()}`;
+          const buyUpdate = computeGoldAwareBuyUpdate({
+            existing: null,
+            name: newTx.newInvestmentDetails!.name,
+            category: newTx.newInvestmentDetails!.category,
+            unitName: txUnitName,
+            buyAmount: tx.amount,
+            addedQty,
+            buyUnitPrice,
+            buybackUnitPrice: newTx.newInvestmentDetails?.buybackUnitPrice,
+          });
           const invAsset: InvestmentAsset = {
             id: newInvId,
             name: newTx.newInvestmentDetails!.name,
             category: newTx.newInvestmentDetails!.category,
-            balance: tx.amount,
-            initialCapital: tx.amount,
+            balance: buyUpdate.newBalance,
+            initialCapital: buyUpdate.newInitialCapital,
             dateAdded: tx.date,
-            quantity: addedQty,
-            units: addedQty,
-            unitPrice: buyUnitPrice,
-            currentUnitPrice: buyUnitPrice,
-            purchaseUnitPrice: buyUnitPrice,
-            unitName: txUnitName || 'Unit',
+            quantity: buyUpdate.newQty,
+            units: buyUpdate.newQty,
+            unitPrice: buyUpdate.effectiveValuationUnitPrice,
+            currentUnitPrice: buyUpdate.effectiveValuationUnitPrice,
+            purchaseUnitPrice: buyUpdate.newAvgBuyPrice,
+            ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice !== undefined
+              ? { marketBuyPrice: buyUpdate.nextMarketBuyPrice }
+              : {}),
+            unitName: txUnitName || (buyUpdate.isGold ? 'Gram' : 'Unit'),
             priceHistory: [
               {
                 id: `ph-init-${tx.id}`,
                 assetId: newInvId,
                 assetName: newTx.newInvestmentDetails!.name,
                 date: tx.date,
-                unitPrice: buyUnitPrice,
-                note: 'Pembelian Awal',
+                unitPrice: buyUpdate.effectiveValuationUnitPrice,
+                ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice
+                  ? { buyUnitPrice: buyUpdate.nextMarketBuyPrice }
+                  : {}),
+                note: buyUpdate.isGold
+                  ? newTx.newInvestmentDetails?.buybackUnitPrice
+                    ? 'Pembelian Awal Emas (Harga Buyback Tercatat)'
+                    : 'Pembelian Awal Emas'
+                  : 'Pembelian Awal',
               },
             ],
           };
@@ -2385,10 +2419,16 @@ export default function App() {
             merged.unitPrice = updatedFields.currentUnitPrice;
           }
           const newPrice = merged.currentUnitPrice ?? merged.unitPrice ?? 0;
+          const oldMarketBuy = inv.marketBuyPrice ?? 0;
+          const newMarketBuy = merged.marketBuyPrice ?? 0;
+          const isGold = isGoldInvestmentAsset(merged);
+          const priceChanged = Math.abs(newPrice - oldPrice) >= 0.01;
+          const marketBuyChanged = isGold && Math.abs(newMarketBuy - oldMarketBuy) >= 0.01;
+
           if (
             updatedFields.priceHistory === undefined &&
             newPrice > 0 &&
-            Math.abs(newPrice - oldPrice) >= 0.01
+            (priceChanged || marketBuyChanged)
           ) {
             const existingHistory = inv.priceHistory || [];
             const changePct = oldPrice > 0 ? ((newPrice - oldPrice) / oldPrice) * 100 : 0;
@@ -2400,8 +2440,11 @@ export default function App() {
                       assetId: inv.id,
                       assetName: merged.name,
                       date: inv.dateAdded,
-                      unitPrice: inv.purchaseUnitPrice || oldPrice,
-                      note: 'Harga Awal Tercatat',
+                      unitPrice: oldPrice,
+                      ...(isGold && (oldMarketBuy > 0 || inv.purchaseUnitPrice)
+                        ? { buyUnitPrice: oldMarketBuy > 0 ? oldMarketBuy : inv.purchaseUnitPrice }
+                        : {}),
+                      note: isGold ? 'Harga Awal Emas Tercatat' : 'Harga Awal Tercatat',
                     },
                   ]
                 : existingHistory;
@@ -2413,9 +2456,12 @@ export default function App() {
                 assetName: merged.name,
                 date: today,
                 unitPrice: newPrice,
+                ...(isGold && newMarketBuy > 0 ? { buyUnitPrice: newMarketBuy } : {}),
                 previousUnitPrice: oldPrice > 0 ? oldPrice : undefined,
                 changePercentage: oldPrice > 0 ? Number(changePct.toFixed(2)) : undefined,
-                note: 'Update Harga Pasar (Mark-to-Market)',
+                note: isGold
+                  ? 'Update Harga Emas (Buyback & Harga Beli)'
+                  : 'Update Harga Pasar (Mark-to-Market)',
               },
             ].sort((a, b) => a.date.localeCompare(b.date));
           }

@@ -29,7 +29,8 @@ export const exportInvestmentsToCSV = (
     'Kuantitas',
     'Satuan',
     'Harga Beli Rata-Rata (Rp)',
-    'Harga Unit Saat Ini (Rp)',
+    'Harga Jual / Unit Saat Ini (Rp)',
+    'Harga Beli Pasar Emas (Rp)',
     'Total Modal (Rp)',
     'Valuasi Portofolio (Rp)',
     'Unrealized Gain/Loss (Rp)',
@@ -42,6 +43,7 @@ export const exportInvestmentsToCSV = (
     const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
     const avgBuyPrice = inv.purchaseUnitPrice || (initialCap / qty);
     const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
+    const marketBuy = inv.marketBuyPrice ? Math.round(inv.marketBuyPrice) : '';
     const gain = inv.balance - initialCap;
     const growthPct = initialCap > 0 ? (gain / initialCap) * 100 : 0;
 
@@ -52,6 +54,7 @@ export const exportInvestmentsToCSV = (
       `"${inv.unitName || 'Unit'}"`,
       Math.round(avgBuyPrice),
       Math.round(currPrice),
+      marketBuy,
       Math.round(initialCap),
       Math.round(inv.balance),
       Math.round(gain),

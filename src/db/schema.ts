@@ -45,6 +45,8 @@ export const transactions = pgTable('transactions', {
   linkedInvestmentId: text('linked_investment_id'),
   linkedInvestmentAction: text('linked_investment_action'),
   investmentCostBasis: decimal('investment_cost_basis', { precision: 15, scale: 2 }),
+  investmentFeeOrTax: decimal('investment_fee_or_tax', { precision: 15, scale: 2 }),
+  investmentTaxTreatment: text('investment_tax_treatment'),
   investmentCostBasisReference: text('investment_cost_basis_reference'),
   investmentCostBasisConfirmedAt: text('investment_cost_basis_confirmed_at'),
   linkedFixedAssetId: text('linked_fixed_asset_id'),
@@ -124,6 +126,7 @@ export const investments = pgTable('investments', {
   unitName: text('unit_name'),
   purchaseUnitPrice: decimal('purchase_unit_price', { precision: 15, scale: 2 }),
   currentUnitPrice: decimal('current_unit_price', { precision: 15, scale: 2 }),
+  marketBuyPrice: decimal('market_buy_price', { precision: 15, scale: 2 }),
   dividendsOrInterest: decimal('dividends_or_interest', { precision: 15, scale: 2 }),
 });
 
@@ -133,6 +136,7 @@ export const investmentPriceHistory = pgTable('investment_price_history', {
   assetName: text('asset_name').notNull(),
   date: text('date').notNull(),
   unitPrice: decimal('unit_price', { precision: 15, scale: 2 }).notNull(),
+  buyUnitPrice: decimal('buy_unit_price', { precision: 15, scale: 2 }),
   previousUnitPrice: decimal('previous_unit_price', { precision: 15, scale: 2 }),
   changePercentage: decimal('change_percentage', { precision: 8, scale: 4 }),
   note: text('note'),

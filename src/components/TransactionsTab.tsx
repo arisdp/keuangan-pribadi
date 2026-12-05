@@ -25,6 +25,7 @@ import {
   normalizeAbsAmount,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
+import { isGoldInvestmentAsset } from '../utils/goldPricing';
 
 interface TransactionsTabProps {
   transactions: Transaction[];
@@ -61,6 +62,7 @@ interface TransactionsTabProps {
       name: string;
       category: string;
       unitPrice?: number;
+      buybackUnitPrice?: number;
       units?: number;
       unitName?: string;
     };
@@ -752,10 +754,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
   // Investment Unit Calculation Form States
   const [invUnitPrice, setInvUnitPrice] = useState<string>('');
+  const [invBuybackUnitPrice, setInvBuybackUnitPrice] = useState<string>('');
   const [invQuantity, setInvQuantity] = useState<string>('');
   const [invUnitName, setInvUnitName] = useState<string>('Lot');
   const [invSellFeeOrTax, setInvSellFeeOrTax] = useState<string>('');
   const [stockValidationError, setStockValidationError] = useState<string | null>(null);
+
+  const isGoldBuyContext =
+    (type === 'investment' || category === 'Beli Investasi Baru') &&
+    isGoldInvestmentAsset({ category: newInvestmentCategory, name: newInvestmentName, unitName: invUnitName });
+  const selectedSellAsset = linkedInvestmentId
+    ? investments.find((inv) => inv.id === linkedInvestmentId)
+    : undefined;
+  const isGoldSellContext =
+    type === 'income' && category === 'Penjualan Investasi' && isGoldInvestmentAsset(selectedSellAsset);
 
   const getDefaultUnitForCategory = (cat: string) => {
     switch (cat) {
@@ -1210,6 +1222,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         name: newInvestmentName || description || "Aset Investasi",
         category: newInvestmentCategory,
         unitPrice: effectiveUnitPrice,
+        ...(isGoldBuyContext && parseFloat(invBuybackUnitPrice) > 0
+          ? { buybackUnitPrice: normalizeAbsAmount(parseFloat(invBuybackUnitPrice)) }
+          : {}),
         units: effectiveUnits,
         unitName: effectiveUnitName,
       } : undefined,
@@ -1230,6 +1245,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setLinkedDebtId('');
     setLinkedInvestmentId('');
     setInvUnitPrice('');
+    setInvBuybackUnitPrice('');
     setInvQuantity('');
     setInvSellFeeOrTax('');
   };
@@ -2508,7 +2524,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   <div>
                     <div className="flex items-center gap-1.5 mb-1">
                       <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                        Harga per {invUnitName === 'Lot' ? 'Lembar' : invUnitName} (Rp)
+                        {isGoldBuyContext
+                          ? `Harga Beli / ${invUnitName || 'Gram'} (Rp)`
+                          : isGoldSellContext
+                          ? `Harga Jual (Buyback) / ${invUnitName || 'Gram'} (Rp)`
+                          : `Harga per ${invUnitName === 'Lot' ? 'Lembar' : invUnitName} (Rp)`}
                       </label>
                       <div className="relative group inline-block">
                         <Info className="h-3.5 w-3.5 text-indigo-500 hover:text-indigo-700 cursor-help" />
@@ -2528,13 +2548,65 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </div>
                     </div>
                     <FormattedNumberInput
-                      placeholder="Harga Satuan"
+                      placeholder={
+                        isGoldBuyContext
+                          ? 'Harga Beli per Gram'
+                          : isGoldSellContext
+                          ? 'Harga Jual / Buyback per Gram'
+                          : 'Harga Satuan'
+                      }
                       value={invUnitPrice}
                       onChange={(val) => handleUnitPriceOrQtyChange(val, invQuantity, invUnitName)}
                       className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 font-semibold"
                     />
                   </div>
                 </div>
+
+                {/* Khusus Emas (Dual Harga): Input Harga Jual / Buyback Hari Ini saat Pembelian */}
+                {isGoldBuyContext && (
+                  <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <label className="block text-[10px] font-extrabold text-amber-900 uppercase tracking-wider">
+                        Harga Jual / Buyback Emas Hari Ini per {invUnitName || 'Gram'} (Opsional · Basis Penilaian Kenaikan)
+                      </label>
+                      {parseFloat(invUnitPrice) > 0 && parseFloat(invBuybackUnitPrice) > 0 && (() => {
+                        const buyPx = parseFloat(invUnitPrice);
+                        const sellPx = parseFloat(invBuybackUnitPrice);
+                        const spread = buyPx - sellPx;
+                        const spreadPct = buyPx > 0 ? (spread / buyPx) * 100 : 0;
+                        return (
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                            Spread: {formatterIDR.format(spread)} ({spreadPct.toFixed(1)}%)
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    <FormattedNumberInput
+                      placeholder="Contoh: 1.450.000 (Harga Buyback Antam / Pegadaian hari ini)"
+                      value={invBuybackUnitPrice}
+                      onChange={(val) => setInvBuybackUnitPrice(val)}
+                      className="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800 font-bold"
+                    />
+                    <p className="text-[10px] text-amber-800 leading-relaxed">
+                      <strong>Dual-Harga Emas:</strong> Kolom <strong>Harga Beli</strong> di atas digunakan menghitung <em>Harga Beli Rata-Rata (Avg Price)</em> dan kas keluar, sedangkan <strong>Harga Jual (Buyback)</strong> digunakan menilai valuasi &amp; kenaikan pasti emas Anda.
+                    </p>
+                  </div>
+                )}
+
+                {isGoldSellContext && selectedSellAsset && (
+                  <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg text-[10px] text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <strong>Referensi Emas:</strong> Avg Beli{' '}
+                      <strong className="font-mono">
+                        {formatterIDR.format(selectedSellAsset.purchaseUnitPrice || 0)}
+                      </strong>{' '}
+                      · Buyback Tercatat{' '}
+                      <strong className="font-mono text-blue-700">
+                        {formatterIDR.format(selectedSellAsset.currentUnitPrice || selectedSellAsset.unitPrice || 0)}
+                      </strong>
+                    </span>
+                  </div>
+                )}
 
                 {/* Validation Alert for Stock Lot Rule */}
                 {stockValidationError && (

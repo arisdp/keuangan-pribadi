@@ -214,6 +214,7 @@ export async function ensureTablesExist(): Promise<boolean> {
           unit_name text,
           purchase_unit_price numeric(15, 2),
           current_unit_price numeric(15, 2),
+          market_buy_price numeric(15, 2),
           dividends_or_interest numeric(15, 2)
         )`,
         `CREATE TABLE IF NOT EXISTS investment_price_history (
@@ -222,6 +223,7 @@ export async function ensureTablesExist(): Promise<boolean> {
           asset_name text NOT NULL,
           date text NOT NULL,
           unit_price numeric(15, 2) NOT NULL,
+          buy_unit_price numeric(15, 2),
           previous_unit_price numeric(15, 2),
           change_percentage numeric(8, 4),
           note text
@@ -555,7 +557,11 @@ export async function ensureTablesExist(): Promise<boolean> {
         )`,
         `CREATE INDEX IF NOT EXISTS petty_cash_user_date_idx ON petty_cash_entries(user_id, entry_date)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt_type text`,
-        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reversal_of_tx_id text`
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reversal_of_tx_id text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_fee_or_tax numeric(15, 2)`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_tax_treatment text`,
+        `ALTER TABLE investments ADD COLUMN IF NOT EXISTS market_buy_price numeric(15, 2)`,
+        `ALTER TABLE investment_price_history ADD COLUMN IF NOT EXISTS buy_unit_price numeric(15, 2)`
       ];
 
       for (const q of tableQueries) {
@@ -1434,8 +1440,8 @@ apiRouter.get('/sync', async (req, res) => {
     // Cast PostgreSQL decimal string columns back to numbers while preserving IDs/codes/dates
     const NUMERIC_KEYS = new Set([
       'startingBalance', 'currentBalance', 'creditLimit', 'usedLimit', 'initialDebt', 'investmentCostBasis',
-      'interestRate', 'minPayment', 'amount', 'unitPrice', 'units', 'adjustmentRatePct',
-      'balance', 'initialCapital', 'quantity', 'purchaseUnitPrice', 'currentUnitPrice',
+      'investmentFeeOrTax', 'interestRate', 'minPayment', 'amount', 'unitPrice', 'buyUnitPrice', 'units', 'adjustmentRatePct',
+      'balance', 'initialCapital', 'quantity', 'purchaseUnitPrice', 'currentUnitPrice', 'marketBuyPrice',
       'dividendsOrInterest', 'previousUnitPrice', 'changePercentage', 'limitAmount',
       'propertyPrice', 'downPayment', 'fixedRate', 'floatingRate', 'purchasePrice',
       'annualRatePct', 'kprPaidPrincipalLock', 'amountPaid', 'monthlyExpense',
@@ -1791,6 +1797,8 @@ apiRouter.post('/sync', async (req, res) => {
               linkedInvestmentId: t.linkedInvestmentId ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0) : null,
               linkedInvestmentAction: t.linkedInvestmentAction ? String(t.linkedInvestmentAction) : null,
               investmentCostBasis: safeNullableNumberString(t.investmentCostBasis),
+              investmentFeeOrTax: safeNullableNumberString(t.investmentFeeOrTax),
+              investmentTaxTreatment: t.investmentTaxTreatment ? String(t.investmentTaxTreatment) : null,
               investmentCostBasisReference: t.investmentCostBasisReference ? String(t.investmentCostBasisReference) : null,
               investmentCostBasisConfirmedAt: t.investmentCostBasisConfirmedAt ? String(t.investmentCostBasisConfirmedAt) : null,
               linkedFixedAssetId: t.linkedFixedAssetId ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0) : null,
@@ -1935,6 +1943,7 @@ apiRouter.post('/sync', async (req, res) => {
           unitName: i.unitName ? String(i.unitName) : null,
           purchaseUnitPrice: safeNullableNumberString(i.purchaseUnitPrice),
           currentUnitPrice: safeNullableNumberString(i.currentUnitPrice),
+          marketBuyPrice: safeNullableNumberString(i.marketBuyPrice),
           dividendsOrInterest: safeNullableNumberString(i.dividendsOrInterest),
         }));
         const uniqueInvestments = deduplicateById(mappedInvestments);
@@ -1955,6 +1964,7 @@ apiRouter.post('/sync', async (req, res) => {
                 assetName: String(ph.assetName || rawInv.name || 'Aset'),
                 date: String(ph.date || new Date().toISOString().split('T')[0]),
                 unitPrice: safeNumberString(ph.unitPrice, '0'),
+                buyUnitPrice: safeNullableNumberString(ph.buyUnitPrice),
                 previousUnitPrice: safeNullableNumberString(ph.previousUnitPrice),
                 changePercentage: safeNullableNumberString(ph.changePercentage),
                 note: ph.note ? String(ph.note) : null,

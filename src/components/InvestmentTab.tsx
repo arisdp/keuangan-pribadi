@@ -22,6 +22,7 @@ import {
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
+import { getGoldPricingMetrics, isGoldInvestmentAsset } from '../utils/goldPricing';
 import { showToast } from '../utils/toast';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
@@ -54,6 +55,7 @@ interface InvestmentTabProps {
       name: string;
       category: string;
       unitPrice?: number;
+      buybackUnitPrice?: number;
       units?: number;
       unitName?: string;
     };
@@ -104,11 +106,13 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   const [editUnitName, setEditUnitName] = React.useState<string>('Gram');
   const [editPurchaseUnitPrice, setEditPurchaseUnitPrice] = React.useState<number>(0);
   const [editCurrentUnitPrice, setEditCurrentUnitPrice] = React.useState<number>(0);
+  const [editMarketBuyPrice, setEditMarketBuyPrice] = React.useState<number>(0);
   const [editDividendsOrInterest, setEditDividendsOrInterest] = React.useState<number>(0);
 
   // Quick Price Update State
   const [updatePriceAssetId, setUpdatePriceAssetId] = React.useState<string | null>(null);
   const [quickCurrentPrice, setQuickCurrentPrice] = React.useState<number>(0);
+  const [quickMarketBuyPrice, setQuickMarketBuyPrice] = React.useState<number>(0);
 
   // Quick Dividend / Interest Logger State
   const [logDividendAssetId, setLogDividendAssetId] = React.useState<string | null>(null);
@@ -124,6 +128,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   const [topUpAssetId, setTopUpAssetId] = React.useState<string | null>(null);
   const [topUpUnits, setTopUpUnits] = React.useState<number>(1);
   const [topUpUnitPrice, setTopUpUnitPrice] = React.useState<number>(0);
+  const [topUpBuybackPrice, setTopUpBuybackPrice] = React.useState<number>(0);
   const [topUpAccountId, setTopUpAccountId] = React.useState<string>('');
 
   const liquidCashAccounts = React.useMemo(() => getLiquidAccounts(accounts), [accounts]);
@@ -514,22 +519,21 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
   // Start Edit Asset
   const startEditing = (inv: InvestmentAsset) => {
-    const qty = inv.quantity ?? inv.units ?? 1;
-    const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-    const avgBuyPrice = inv.purchaseUnitPrice || (initialCap / qty);
-    const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
+    const metrics = getGoldPricingMetrics(inv);
 
     setEditingAssetId(inv.id);
     setEditName(inv.name);
     setEditCategory(inv.category);
-    setEditUnits(qty);
+    setEditUnits(metrics.units || 1);
     setEditUnitName(inv.unitName || getDefaultUnitName(inv.category));
-    setEditPurchaseUnitPrice(avgBuyPrice);
-    setEditCurrentUnitPrice(currPrice);
+    setEditPurchaseUnitPrice(metrics.avgBuyPrice);
+    setEditCurrentUnitPrice(metrics.buybackPrice);
+    setEditMarketBuyPrice(metrics.marketBuyPrice ?? (metrics.isGold ? metrics.avgBuyPrice : 0));
   };
 
   const saveEdit = () => {
     if (editingAssetId && onUpdateInvestment) {
+      const isGoldEdit = isGoldInvestmentAsset({ category: editCategory, name: editName, unitName: editUnitName });
       const totalCapital = editUnits * editPurchaseUnitPrice;
       const totalValuation = editUnits * editCurrentUnitPrice;
 
@@ -542,6 +546,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         purchaseUnitPrice: editPurchaseUnitPrice,
         unitPrice: editCurrentUnitPrice,
         currentUnitPrice: editCurrentUnitPrice,
+        ...(isGoldEdit && editMarketBuyPrice > 0 ? { marketBuyPrice: editMarketBuyPrice } : {}),
         initialCapital: totalCapital,
         balance: totalValuation,
       });
@@ -549,25 +554,27 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     }
   };
 
-  // Start Quick Price Update (Penyesuaian Harga Satuan Hari Ini)
+  // Start Quick Price Update (Penyesuaian Harga Satuan / Buyback & Beli Emas Hari Ini)
   const startQuickPriceUpdate = (inv: InvestmentAsset) => {
-    const qty = inv.quantity ?? inv.units ?? 1;
-    const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
+    const metrics = getGoldPricingMetrics(inv);
 
     setUpdatePriceAssetId(inv.id);
-    setQuickCurrentPrice(currPrice);
+    setQuickCurrentPrice(metrics.buybackPrice);
+    setQuickMarketBuyPrice(metrics.marketBuyPrice ?? (metrics.isGold ? metrics.avgBuyPrice : 0));
   };
 
   const saveQuickPriceUpdate = () => {
     if (updatePriceAssetId && onUpdateInvestment) {
       const inv = investments.find(i => i.id === updatePriceAssetId);
       if (inv) {
+        const isGold = isGoldInvestmentAsset(inv);
         const qty = inv.quantity ?? inv.units ?? 1;
         const newBalance = qty * quickCurrentPrice;
 
         onUpdateInvestment(updatePriceAssetId, {
           unitPrice: quickCurrentPrice,
           currentUnitPrice: quickCurrentPrice,
+          ...(isGold && quickMarketBuyPrice > 0 ? { marketBuyPrice: quickMarketBuyPrice } : {}),
           balance: newBalance,
         });
       }
@@ -577,12 +584,17 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
   // Start Top Up / Buy More (Perhitungan Pembelian Lagi / Average Buy Price DCA)
   const startTopUp = (inv: InvestmentAsset) => {
-    const qty = inv.quantity ?? inv.units ?? 1;
-    const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
+    const metrics = getGoldPricingMetrics(inv);
 
     setTopUpAssetId(inv.id);
     setTopUpUnits(1);
-    setTopUpUnitPrice(currPrice);
+    // For Gold: default Top Up purchase price to Harga Beli Pasar (marketBuyPrice), NEVER Buyback!
+    setTopUpUnitPrice(
+      metrics.isGold
+        ? (metrics.marketBuyPrice ?? metrics.avgBuyPrice ?? metrics.buybackPrice)
+        : metrics.buybackPrice
+    );
+    setTopUpBuybackPrice(metrics.buybackPrice);
     const defaultAcc = liquidCashAccounts.find((a) => a.type === 'bank' && a.currentBalance > 0) || liquidCashAccounts[0];
     setTopUpAccountId(defaultAcc?.id || '');
   };
@@ -592,6 +604,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     const inv = investments.find(i => i.id === topUpAssetId);
     if (!inv) return;
 
+    const isGold = isGoldInvestmentAsset(inv);
     const totalCost = Math.round((topUpUnits || 0) * (topUpUnitPrice || 0));
     if (topUpUnits <= 0 || topUpUnitPrice <= 0 || totalCost <= 0) {
       showToast({
@@ -638,6 +651,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
           name: inv.name,
           category: inv.category,
           unitPrice: topUpUnitPrice,
+          ...(isGold && topUpBuybackPrice > 0 ? { buybackUnitPrice: topUpBuybackPrice } : {}),
           units: topUpUnits,
           unitName: unitNameVal,
         },
@@ -656,7 +670,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       const oldUnits = inv.quantity ?? inv.units ?? 1;
       const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
       const oldAvgBuyPrice = inv.purchaseUnitPrice || (initialCap / oldUnits);
-      const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / oldUnits);
+      const currPrice = isGold && topUpBuybackPrice > 0
+        ? topUpBuybackPrice
+        : (inv.currentUnitPrice ?? inv.unitPrice ?? (inv.balance / oldUnits));
 
       const newTotalUnits = oldUnits + topUpUnits;
       const newWeightedAvgBuyPrice = ((oldUnits * oldAvgBuyPrice) + (topUpUnits * topUpUnitPrice)) / newTotalUnits;
@@ -667,6 +683,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         quantity: newTotalUnits,
         units: newTotalUnits,
         purchaseUnitPrice: newWeightedAvgBuyPrice,
+        ...(isGold ? { marketBuyPrice: topUpUnitPrice, unitPrice: currPrice, currentUnitPrice: currPrice } : {}),
         initialCapital: newTotalInitialCapital,
         balance: newTotalBalance,
       });
@@ -1506,24 +1523,36 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                   const targetInv = investments.find(i => i.id === selectedPriceChartAssetId);
                   if (!targetInv) return null;
 
-                  const purchase = targetInv.purchaseUnitPrice || (targetInv.units ? targetInv.balance / targetInv.units : targetInv.balance) || 0;
-                  const current = targetInv.currentUnitPrice || targetInv.unitPrice || purchase;
-                  const diff = current - purchase;
-                  const pct = purchase > 0 ? (diff / purchase) * 100 : 0;
+                  const metrics = getGoldPricingMetrics(targetInv);
+                  const purchase = metrics.avgBuyPrice;
+                  const current = metrics.buybackPrice;
+                  const diff = metrics.unitGainLoss;
+                  const pct = metrics.unitGainLossPct;
                   const uName = targetInv.unitName || getDefaultUnitName(targetInv.category);
 
                   return (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-emerald-50/60 p-3 rounded-xl border border-emerald-100 text-xs">
                       <div>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Harga Beli Rata-Rata</span>
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">
+                          {metrics.isGold ? 'Harga Beli Rata-Rata (Avg)' : 'Harga Beli Rata-Rata'}
+                        </span>
                         <span className="font-mono font-bold text-slate-800">{formatterIDR.format(purchase)} / {uName}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Harga Pasar Sekarang</span>
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">
+                          {metrics.isGold ? 'Harga Jual / Buyback' : 'Harga Pasar Sekarang'}
+                        </span>
                         <span className="font-mono font-bold text-emerald-700">{formatterIDR.format(current)} / {uName}</span>
+                        {metrics.isGold && metrics.marketBuyPrice && (
+                          <span className="text-[9px] text-amber-700 font-semibold block">
+                            Beli Pasar: {formatterIDR.format(metrics.marketBuyPrice)}
+                          </span>
+                        )}
                       </div>
                       <div>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase block">Selisih Unit (P/L)</span>
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block">
+                          {metrics.isGold ? 'Selisih Pasti (Buyback - Avg)' : 'Selisih Unit (P/L)'}
+                        </span>
                         <span className={`font-mono font-black ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                           {diff >= 0 ? '+' : ''}{formatterIDR.format(diff)}
                         </span>
@@ -1570,23 +1599,24 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                   <th className="py-3 px-3">Instrumen & Kategori</th>
                   <th className="py-3 px-3 text-center">Jumlah Unit / Kuantitas</th>
                   <th className="py-3 px-3 text-right">Harga Beli Rata-Rata (Avg Price)</th>
-                  <th className="py-3 px-3 text-right">Harga Satuan Hari Ini</th>
+                  <th className="py-3 px-3 text-right">Harga Pasar / Buyback Hari Ini</th>
                   <th className="py-3 px-3 text-right">Total Modal Beli</th>
                   <th className="py-3 px-3 text-right">Valuasi Saat Ini</th>
-                  <th className="py-3 px-3 text-right">Gain / Loss (ROI)</th>
+                  <th className="py-3 px-3 text-right">Gain / Loss Pasti (ROI)</th>
                   {onUpdateInvestment && <th className="py-3 px-3 text-center">Kelola & Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {investments.map((inv) => {
-                  const units = inv.units && inv.units > 0 ? inv.units : 1;
+                  const metrics = getGoldPricingMetrics(inv);
+                  const units = metrics.units || 1;
                   const unitName = inv.unitName || getDefaultUnitName(inv.category);
-                  const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-                  const avgBuyPrice = inv.purchaseUnitPrice || (initialCap / units);
-                  const currentPrice = inv.currentUnitPrice || (inv.balance / units);
+                  const initialCap = metrics.totalCostBasis;
+                  const avgBuyPrice = metrics.avgBuyPrice;
+                  const currentPrice = metrics.buybackPrice;
                   
-                  const gain = inv.balance - initialCap;
-                  const gainPercent = initialCap > 0 ? (gain / initialCap) * 100 : 0;
+                  const gain = metrics.unrealizedGainLoss;
+                  const gainPercent = metrics.unrealizedRoiPct;
                   const badgeStyles = getCategoryStyles(inv.category);
 
                   // Calculate historical trend vs previous recorded unit price
@@ -1692,23 +1722,49 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                         <span className="font-mono font-bold text-slate-700 text-xs block">
                           {formatterIDR.format(avgBuyPrice)}
                         </span>
-                        <span className="text-[9px] text-slate-400 font-semibold block">per {unitName}</span>
+                        <span className="text-[9px] text-slate-400 font-semibold block">
+                          {metrics.isGold ? `dari Harga Beli · / ${unitName}` : `per ${unitName}`}
+                        </span>
                       </td>
 
-                      {/* Current Unit Market Price */}
+                      {/* Current Unit Market / Buyback Price */}
                       <td className="py-3.5 px-3 text-right">
                         <div className="inline-flex flex-col items-end">
+                          {metrics.isGold && (
+                            <span className="text-[9px] font-extrabold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded mb-0.5">
+                              Harga Jual (Buyback)
+                            </span>
+                          )}
                           <span className="font-mono font-extrabold text-blue-600 text-xs block">
                             {formatterIDR.format(currentPrice)}
                           </span>
-                          <span className="text-[9px] text-slate-400 font-semibold block mb-1">per {unitName}</span>
+                          <span className="text-[9px] text-slate-400 font-semibold block">
+                            per {unitName}
+                          </span>
+                          {metrics.isGold && metrics.marketBuyPrice && (
+                            <span className="text-[9px] text-slate-500 font-mono block mt-0.5">
+                              Beli Pasar: <strong className="text-slate-700">{formatterIDR.format(metrics.marketBuyPrice)}</strong>
+                              {metrics.spreadPct !== null && (
+                                <span className="text-amber-700 font-bold"> · Spread {metrics.spreadPct.toFixed(1)}%</span>
+                              )}
+                            </span>
+                          )}
                           {onUpdateInvestment && (
                             <button
                               onClick={() => startQuickPriceUpdate(inv)}
-                              className="text-[10px] text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 font-bold px-2 py-0.5 rounded border border-blue-200 transition cursor-pointer flex items-center gap-1"
-                              title="Update Harga Pasar Hari Ini"
+                              className={`mt-1 text-[10px] font-bold px-2 py-0.5 rounded border transition cursor-pointer flex items-center gap-1 ${
+                                metrics.needsBuybackSetup
+                                  ? 'text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border-amber-300'
+                                  : 'text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border-blue-200'
+                              }`}
+                              title={metrics.isGold ? 'Update Harga Jual (Buyback) & Harga Beli Emas Hari Ini' : 'Update Harga Pasar Hari Ini'}
                             >
-                              <RefreshCw className="h-3 w-3" /> Update Harga Hari Ini
+                              <RefreshCw className="h-3 w-3" />
+                              {metrics.isGold
+                                ? metrics.needsBuybackSetup
+                                  ? 'Isi Harga Buyback'
+                                  : 'Update Buyback & Beli'
+                                : 'Update Harga Hari Ini'}
                             </button>
                           )}
                         </div>
@@ -1722,6 +1778,11 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                       {/* Valuasi Saat Ini */}
                       <td className="py-3.5 px-3 text-right font-mono font-extrabold text-slate-900 text-xs">
                         {formatterIDR.format(inv.balance)}
+                        {metrics.isGold && (
+                          <span className="text-[9px] font-sans font-semibold text-amber-700 block">
+                            berbasis Harga Jual
+                          </span>
+                        )}
                       </td>
 
                       {/* Gain / Loss */}
@@ -1742,6 +1803,18 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                                 {gain >= 0 ? '+' : ''}{formatterIDR.format(gain)}
                               </span>
 
+                              {metrics.isGold && (
+                                <span className={`inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  metrics.isBreakEvenReached
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}>
+                                  {metrics.isBreakEvenReached
+                                    ? '✓ Untung Pasti (Buyback > Avg)'
+                                    : `BEP +${formatterIDR.format(metrics.gapToBreakEvenPerUnit)}/${unitName}`}
+                                </span>
+                              )}
+
                               {/* Visual Indicator & Tooltip for Per-Unit P/L */}
                               <div className="relative group inline-block mt-1">
                                 <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-black font-mono border cursor-help ${
@@ -1754,10 +1827,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                                 </span>
 
                                 {/* Tooltip */}
-                                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block w-52 p-2.5 bg-slate-900/95 text-white text-[10px] rounded-xl shadow-xl z-50 pointer-events-none backdrop-blur-xs border border-slate-700/50">
+                                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block w-60 p-2.5 bg-slate-900/95 text-white text-[10px] rounded-xl shadow-xl z-50 pointer-events-none backdrop-blur-xs border border-slate-700/50">
                                   <div className="font-extrabold text-blue-300 border-b border-slate-700 pb-1 mb-1.5 flex justify-between items-center">
-                                    <span>P/L per {unitName}</span>
-                                    <span className="text-[9px] text-slate-400">Harga Satuan</span>
+                                    <span>{metrics.isGold ? `Kenaikan Pasti per ${unitName}` : `P/L per ${unitName}`}</span>
+                                    <span className="text-[9px] text-slate-400">{metrics.isGold ? 'Dual Harga Emas' : 'Harga Satuan'}</span>
                                   </div>
                                   <div className="space-y-1">
                                     <div className="flex justify-between items-center text-slate-300">
@@ -1765,11 +1838,17 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                                       <span className="font-mono font-bold">{formatterIDR.format(avgBuyPrice)}</span>
                                     </div>
                                     <div className="flex justify-between items-center text-slate-300">
-                                      <span>Harga Sekarang:</span>
+                                      <span>{metrics.isGold ? 'Harga Jual (Buyback):' : 'Harga Sekarang:'}</span>
                                       <span className="font-mono font-bold text-blue-400">{formatterIDR.format(currentPrice)}</span>
                                     </div>
+                                    {metrics.isGold && metrics.marketBuyPrice && (
+                                      <div className="flex justify-between items-center text-amber-300/90">
+                                        <span>Harga Beli Pasar:</span>
+                                        <span className="font-mono font-bold">{formatterIDR.format(metrics.marketBuyPrice)}</span>
+                                      </div>
+                                    )}
                                     <div className="flex justify-between items-center pt-1 border-t border-slate-800 font-extrabold">
-                                      <span>Selisih/Unit:</span>
+                                      <span>{metrics.isGold ? 'Selisih Buyback - Avg:' : 'Selisih/Unit:'}</span>
                                       <span className={`font-mono ${unitPriceGainLoss >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                                         {unitPriceGainLoss >= 0 ? '+' : ''}{formatterIDR.format(unitPriceGainLoss)}
                                       </span>
@@ -1978,7 +2057,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Harga Beli Rata-Rata / Unit (Rp)
+                    Harga Beli Rata-Rata / {editUnitName || 'Unit'} (Rp)
                   </label>
                   <FormattedNumberInput
                     value={editPurchaseUnitPrice}
@@ -1989,7 +2068,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Harga Satuan Hari Ini (Rp)
+                    {isGoldInvestmentAsset({ category: editCategory, name: editName, unitName: editUnitName })
+                      ? `Harga Jual / Buyback per ${editUnitName || 'Gram'} (Rp)`
+                      : `Harga Satuan Hari Ini (Rp)`}
                   </label>
                   <FormattedNumberInput
                     value={editCurrentUnitPrice}
@@ -1999,24 +2080,55 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                 </div>
               </div>
 
+              {isGoldInvestmentAsset({ category: editCategory, name: editName, unitName: editUnitName }) && (
+                <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-amber-900 uppercase tracking-wider mb-1">
+                      Harga Beli Pasar Hari Ini per {editUnitName || 'Gram'} (Opsional · Referensi Spread &amp; DCA)
+                    </label>
+                    <FormattedNumberInput
+                      value={editMarketBuyPrice}
+                      onChange={(_, numVal) => setEditMarketBuyPrice(numVal)}
+                      className="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 font-mono font-bold text-amber-900"
+                    />
+                  </div>
+                  <p className="text-[10px] text-amber-800 leading-relaxed">
+                    <strong>Aturan Emas:</strong> Avg Price dihitung dari <strong>Harga Beli</strong>, sedangkan valuasi &amp; kenaikan investasi dinilai menggunakan <strong>Harga Jual (Buyback)</strong>.
+                  </p>
+                </div>
+              )}
+
               {(() => {
+                const isGoldEdit = isGoldInvestmentAsset({ category: editCategory, name: editName, unitName: editUnitName });
                 const previewCapital = editUnits * editPurchaseUnitPrice;
                 const previewValuation = editUnits * editCurrentUnitPrice;
                 const previewGain = previewValuation - previewCapital;
                 const previewGrowthPct = previewCapital > 0 ? (previewGain / previewCapital) * 100 : 0;
+                const spreadVal = isGoldEdit && editMarketBuyPrice > 0 && editCurrentUnitPrice > 0 ? editMarketBuyPrice - editCurrentUnitPrice : null;
+                const spreadPct = spreadVal !== null && editMarketBuyPrice > 0 ? (spreadVal / editMarketBuyPrice) * 100 : null;
 
                 return (
-                  <div className="p-3 bg-[slate-50] bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 font-mono text-[11px]">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 font-mono text-[11px]">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Total Modal Beli Basis:</span>
                       <span className="font-bold text-slate-800">{formatterIDR.format(previewCapital)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Total Valuasi Portofolio:</span>
+                      <span className="text-slate-500">
+                        {isGoldEdit ? 'Valuasi Saat Ini (Harga Jual / Buyback):' : 'Total Valuasi Portofolio:'}
+                      </span>
                       <span className="font-extrabold text-blue-600">{formatterIDR.format(previewValuation)}</span>
                     </div>
+                    {spreadVal !== null && spreadPct !== null && (
+                      <div className="flex justify-between text-amber-700">
+                        <span>Spread Beli vs Buyback:</span>
+                        <span className="font-bold">{formatterIDR.format(spreadVal)} ({spreadPct.toFixed(2)}%)</span>
+                      </div>
+                    )}
                     <div className="flex justify-between pt-1 border-t border-slate-200/80">
-                      <span className="text-slate-600 font-semibold">Estimasi Unrealized Gain/Loss:</span>
+                      <span className="text-slate-600 font-semibold">
+                        {isGoldEdit ? 'Kenaikan Pasti (Buyback vs Modal):' : 'Estimasi Unrealized Gain/Loss:'}
+                      </span>
                       <span className={`font-black ${previewGain >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {previewGain >= 0 ? '+' : ''}{formatterIDR.format(previewGain)} ({previewGain >= 0 ? '+' : ''}{previewGrowthPct.toFixed(2)}%)
                       </span>
@@ -2044,67 +2156,112 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         </div>
       )}
 
-      {/* MODAL 2: QUICK UPDATE HARGA SATUAN HARI INI */}
+      {/* MODAL 2: QUICK UPDATE HARGA SATUAN / DUAL-HARGA EMAS HARI INI */}
       {updatePriceAssetId && (
         <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
-              <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-blue-600" />
-                Update Harga Satuan Pasar Hari Ini
-              </h3>
-              <button 
-                onClick={() => setUpdatePriceAssetId(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200">
             {(() => {
               const inv = investments.find(i => i.id === updatePriceAssetId);
               if (!inv) return null;
-              const units = inv.units && inv.units > 0 ? inv.units : 1;
+              const isGold = isGoldInvestmentAsset(inv);
+              const units = inv.quantity ?? inv.units ?? 1;
               const unitName = inv.unitName || getDefaultUnitName(inv.category);
               const previewBalance = units * quickCurrentPrice;
               const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
+              const avgBuyPrice = inv.purchaseUnitPrice || (units > 0 ? initialCap / units : 0);
               const previewGain = previewBalance - initialCap;
+              const previewGainPct = initialCap > 0 ? (previewGain / initialCap) * 100 : 0;
+              const spreadVal = isGold && quickMarketBuyPrice > 0 && quickCurrentPrice > 0 ? quickMarketBuyPrice - quickCurrentPrice : null;
+              const spreadPct = spreadVal !== null && quickMarketBuyPrice > 0 ? (spreadVal / quickMarketBuyPrice) * 100 : null;
+              const gapToBep = Math.max(0, avgBuyPrice - quickCurrentPrice);
 
               return (
-                <div className="space-y-4 text-xs">
-                  <p className="text-slate-600 font-medium">
-                    Masukkan harga pasar terbaru per 1 <strong>{unitName}</strong> untuk instrumen <strong>{inv.name}</strong>:
-                  </p>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                      Harga Per 1 {unitName} Hari Ini (Rp)
-                    </label>
-                    <input
-                      type="number"
-                      value={quickCurrentPrice}
-                      onChange={(e) => setQuickCurrentPrice(Number(e.target.value))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-mono font-black text-blue-600 text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
+                <>
+                  <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                    <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
+                      <RefreshCw className="h-4 w-4 text-blue-600" />
+                      {isGold ? 'Update Harga Emas (Buyback & Beli)' : 'Update Harga Satuan Pasar Hari Ini'}
+                    </h3>
+                    <button 
+                      onClick={() => setUpdatePriceAssetId(null)}
+                      className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
 
-                  <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl space-y-1 font-mono text-[11px]">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Jumlah Unit:</span>
-                      <span className="font-bold text-slate-800">{units} {unitName}</span>
+                  <div className="space-y-4 text-xs">
+                    <p className="text-slate-600 font-medium">
+                      {isGold ? (
+                        <>Perbarui <strong>Harga Jual (Buyback)</strong> dan <strong>Harga Beli Pasar</strong> per 1 <strong>{unitName}</strong> untuk <strong>{inv.name}</strong>:</>
+                      ) : (
+                        <>Masukkan harga pasar terbaru per 1 <strong>{unitName}</strong> untuk instrumen <strong>{inv.name}</strong>:</>
+                      )}
+                    </p>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-1">
+                        {isGold
+                          ? `Harga Jual / Buyback per 1 ${unitName} Hari Ini (Rp) — Basis Valuasi & Profit`
+                          : `Harga Per 1 ${unitName} Hari Ini (Rp)`}
+                      </label>
+                      <FormattedNumberInput
+                        value={quickCurrentPrice}
+                        onChange={(_, numVal) => setQuickCurrentPrice(numVal)}
+                        className="w-full bg-slate-50 border border-blue-200 rounded-lg px-3 py-2 font-mono font-black text-blue-600 text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Valuasi Baru:</span>
-                      <span className="font-black text-slate-900">{formatterIDR.format(previewBalance)}</span>
-                    </div>
-                    <div className="flex justify-between pt-1 border-t border-blue-200/60">
-                      <span className="text-slate-500">Estimasi Gain/Loss:</span>
-                      <span className={`font-black ${previewGain >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {previewGain >= 0 ? '+' : ''}{formatterIDR.format(previewGain)}
-                      </span>
+
+                    {isGold && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-1">
+                          Harga Beli Pasar per 1 {unitName} Hari Ini (Rp) — Referensi Spread &amp; Beli Lagi
+                        </label>
+                        <FormattedNumberInput
+                          value={quickMarketBuyPrice}
+                          onChange={(_, numVal) => setQuickMarketBuyPrice(numVal)}
+                          className="w-full bg-amber-50/50 border border-amber-200 rounded-lg px-3 py-2 font-mono font-bold text-amber-900 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    )}
+
+                    <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl space-y-1.5 font-mono text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Jumlah Unit &amp; Avg Beli:</span>
+                        <span className="font-bold text-slate-800">
+                          {units} {unitName} · {formatterIDR.format(avgBuyPrice)}/{unitName}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">
+                          {isGold ? 'Valuasi Baru (Harga Jual / Buyback):' : 'Valuasi Baru:'}
+                        </span>
+                        <span className="font-black text-slate-900">{formatterIDR.format(previewBalance)}</span>
+                      </div>
+                      {spreadVal !== null && spreadPct !== null && (
+                        <div className="flex justify-between text-amber-800">
+                          <span>Spread Beli vs Buyback:</span>
+                          <span className="font-bold">{formatterIDR.format(spreadVal)} ({spreadPct.toFixed(2)}%)</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between pt-1 border-t border-blue-200/60">
+                        <span className="text-slate-500">
+                          {isGold ? 'Kenaikan Pasti (Buyback - Modal):' : 'Estimasi Gain/Loss:'}
+                        </span>
+                        <span className={`font-black ${previewGain >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {previewGain >= 0 ? '+' : ''}{formatterIDR.format(previewGain)} ({previewGain >= 0 ? '+' : ''}{previewGainPct.toFixed(2)}%)
+                        </span>
+                      </div>
+                      {isGold && avgBuyPrice > 0 && (
+                        <div className={`pt-1 text-[10px] font-sans font-bold ${gapToBep <= 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+                          {gapToBep <= 0
+                            ? '✅ Harga Jual (Buyback) sudah melampaui Harga Beli Rata-Rata — posisi untung pasti!'
+                            : `⏳ Butuh kenaikan Harga Buyback +${formatterIDR.format(gapToBep)}/${unitName} lagi untuk balik modal (BEP).`}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
+                </>
               );
             })()}
 
@@ -2147,11 +2304,14 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
               const inv = investments.find(i => i.id === topUpAssetId);
               if (!inv) return null;
 
-              const oldUnits = inv.units && inv.units > 0 ? inv.units : 1;
+              const isGoldTopUp = isGoldInvestmentAsset(inv);
+              const oldUnits = inv.quantity ?? inv.units ?? 1;
               const unitName = inv.unitName || getDefaultUnitName(inv.category);
               const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-              const oldAvgBuyPrice = inv.purchaseUnitPrice || (initialCap / oldUnits);
-              const currPrice = inv.currentUnitPrice || (inv.balance / oldUnits);
+              const oldAvgBuyPrice = inv.purchaseUnitPrice || (oldUnits > 0 ? initialCap / oldUnits : 0);
+              const currPrice = isGoldTopUp && topUpBuybackPrice > 0
+                ? topUpBuybackPrice
+                : (inv.currentUnitPrice || inv.unitPrice || (oldUnits > 0 ? inv.balance / oldUnits : 0));
 
               // Calculated values for new purchase:
               const newTopUpCost = topUpUnits * topUpUnitPrice;
@@ -2159,6 +2319,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
               const newAvgBuyPrice = newTotalUnits > 0 ? ((oldUnits * oldAvgBuyPrice) + newTopUpCost) / newTotalUnits : 0;
               const newTotalInitialCapital = newTotalUnits * newAvgBuyPrice;
               const newTotalValuation = newTotalUnits * currPrice;
+              const newUnrealizedGain = newTotalValuation - newTotalInitialCapital;
 
               return (
                 <div className="space-y-4 text-xs">
@@ -2174,12 +2335,18 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                       <span className="text-slate-500">Harga Beli Rata-Rata Lama:</span>
                       <span className="font-bold text-slate-800">{formatterIDR.format(oldAvgBuyPrice)} / {unitName}</span>
                     </div>
+                    {isGoldTopUp && (
+                      <div className="flex justify-between">
+                        <span className="text-amber-700">Harga Jual (Buyback) Tercatat:</span>
+                        <span className="font-bold text-blue-700">{formatterIDR.format(inv.currentUnitPrice || currPrice)} / {unitName}</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Jumlah Unit Tambahan Dibeli
+                        Jumlah {unitName} Tambahan Dibeli
                       </label>
                       <input
                         type="number"
@@ -2192,7 +2359,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Harga Beli Satuan Baru (Rp)
+                        {isGoldTopUp ? `Harga Beli Emas Baru / ${unitName} (Rp)` : `Harga Beli Satuan Baru (Rp)`}
                       </label>
                       <FormattedNumberInput
                         value={topUpUnitPrice}
@@ -2201,6 +2368,22 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                       />
                     </div>
                   </div>
+
+                  {isGoldTopUp && (
+                    <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1.5">
+                      <label className="block text-[10px] font-bold text-amber-900 uppercase tracking-wider">
+                        Harga Jual / Buyback Hari Ini per {unitName} (Opsional · Basis Valuasi)
+                      </label>
+                      <FormattedNumberInput
+                        value={topUpBuybackPrice}
+                        onChange={(_, numVal) => setTopUpBuybackPrice(numVal)}
+                        className="w-full bg-white border border-amber-300 rounded-lg px-3 py-1.5 font-mono font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                      <p className="text-[10px] text-amber-800 leading-snug">
+                        Avg Price dihitung dari <strong>Harga Beli Baru</strong>, sementara valuasi tetap menggunakan <strong>Harga Jual (Buyback)</strong> agar keuntungan tidak melambung semu.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Rekening Sumber Kas Wajib untuk Posting Jurnal Otomatis */}
                   {onAddTransaction && (() => {
@@ -2267,9 +2450,19 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                       <span className="font-black text-emerald-700 text-xs">{formatterIDR.format(newAvgBuyPrice)} / {unitName}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-emerald-900">Valuasi Total Portofolio:</span>
+                      <span className="text-emerald-900">
+                        {isGoldTopUp ? 'Valuasi Portofolio (Harga Buyback):' : 'Valuasi Total Portofolio:'}
+                      </span>
                       <span className="font-bold text-emerald-950">{formatterIDR.format(newTotalValuation)}</span>
                     </div>
+                    {isGoldTopUp && (
+                      <div className="flex justify-between">
+                        <span className="text-emerald-900">Kenaikan Pasti (Buyback - Modal):</span>
+                        <span className={`font-black ${newUnrealizedGain >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                          {newUnrealizedGain >= 0 ? '+' : ''}{formatterIDR.format(newUnrealizedGain)}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

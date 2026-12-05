@@ -96,7 +96,8 @@ export interface InvestmentPriceHistory {
   assetId: string;
   assetName: string;
   date: string;
-  unitPrice: number;
+  unitPrice: number; // Harga Jual / Buyback (untuk Emas) atau Harga Pasar Satuan
+  buyUnitPrice?: number; // Opsional: Harga Beli Pasar (khusus Emas / Logam Mulia)
   previousUnitPrice?: number;
   changePercentage?: number;
   note?: string;
@@ -132,11 +133,12 @@ export interface InvestmentAsset {
   dateAdded: string;
   initialCapital?: number;
   quantity?: number; // Total kuantitas unit
-  unitPrice?: number; // Harga per unit saat ini (Current Price per Unit)
+  unitPrice?: number; // Harga Jual / Buyback (Emas) atau Harga Pasar Satuan
   units?: number; // Total kuantitas unit (misal: 10 gram, 500 lembar, 1250 unit)
   unitName?: string; // Nama satuan (misal: 'Gram', 'Lot', 'Lembar', 'Unit', 'Keping')
-  purchaseUnitPrice?: number; // Harga Beli Rata-rata per unit (Average Buy Price)
-  currentUnitPrice?: number; // Harga Satuan Hari Ini (Current Unit Price)
+  purchaseUnitPrice?: number; // Harga Beli Rata-rata per unit (Average Buy Price dari Harga Beli)
+  currentUnitPrice?: number; // Harga Jual / Buyback Hari Ini (Emas) atau Harga Satuan Hari Ini
+  marketBuyPrice?: number; // Khusus Emas: Harga Beli Pasar Hari Ini (untuk hitung spread & referensi DCA)
   priceHistory?: InvestmentPriceHistory[];
   dividendsOrInterest?: number; // Akumulasi Hasil Pasif Dividen / Bunga / Kupon (Rp)
 }

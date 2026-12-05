@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { InvestmentAsset, InvestmentPriceHistory } from '../types';
 import { parseLocalDate, toLocalYYYYMMDD } from '../utils/accountingEngine';
+import { isGoldInvestmentAsset } from '../utils/goldPricing';
 import { X, TrendingUp, Calendar, Plus, History, ArrowUpRight, ArrowDownRight, Tag, LineChart as LineChartIcon } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
@@ -24,6 +25,7 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
   const [addAssetId, setAddAssetId] = useState<string>(investments[0]?.id || '');
   const [addDate, setAddDate] = useState<string>(toLocalYYYYMMDD());
   const [addUnitPrice, setAddUnitPrice] = useState<number>(0);
+  const [addBuyUnitPrice, setAddBuyUnitPrice] = useState<number>(0);
   const [addNote, setAddNote] = useState<string>('Pembaruan Harga Pasar');
 
   const formatterIDR = new Intl.NumberFormat('id-ID', {
@@ -67,8 +69,12 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
   const chartData = chartLogs.map((log) => ({
     date: log.date,
     price: log.unitPrice,
+    buyPrice: log.buyUnitPrice || undefined,
     assetName: log.assetName,
   }));
+  const hasBuyPriceSeries = chartData.some((d) => d.buyPrice && d.buyPrice > 0);
+  const selectedAddAsset = investments.find((i) => i.id === addAssetId);
+  const isAddAssetGold = isGoldInvestmentAsset(selectedAddAsset);
 
   const handleAddPriceLog = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,8 +83,9 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
     const targetInv = investments.find((i) => i.id === addAssetId);
     if (!targetInv || !onUpdateInvestment) return;
 
+    const isGold = isGoldInvestmentAsset(targetInv);
     const qty = targetInv.quantity ?? targetInv.units ?? 1;
-    const oldPrice = targetInv.unitPrice ?? targetInv.currentUnitPrice ?? (targetInv.balance / qty);
+    const oldPrice = targetInv.currentUnitPrice ?? targetInv.unitPrice ?? (targetInv.balance / qty);
     const changePct = oldPrice > 0 ? ((addUnitPrice - oldPrice) / oldPrice) * 100 : 0;
 
     const newLog: InvestmentPriceHistory = {
@@ -87,9 +94,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
       assetName: targetInv.name,
       date: addDate,
       unitPrice: addUnitPrice,
+      ...(isGold && addBuyUnitPrice > 0 ? { buyUnitPrice: addBuyUnitPrice } : {}),
       previousUnitPrice: oldPrice,
       changePercentage: Number(changePct.toFixed(2)),
-      note: addNote || 'Pembaruan Harga Satuan',
+      note: addNote || (isGold ? 'Update Harga Emas (Buyback & Beli)' : 'Pembaruan Harga Satuan'),
     };
 
     const existingHistory = targetInv.priceHistory || [];
@@ -99,11 +107,13 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
     onUpdateInvestment(targetInv.id, {
       unitPrice: addUnitPrice,
       currentUnitPrice: addUnitPrice,
+      ...(isGold && addBuyUnitPrice > 0 ? { marketBuyPrice: addBuyUnitPrice } : {}),
       balance: newBalance,
       priceHistory: updatedHistory,
     });
 
     setShowAddForm(false);
+    setAddBuyUnitPrice(0);
     setAddNote('Pembaruan Harga Pasar');
   };
 
@@ -212,17 +222,32 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
 
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Harga Unit Baru (Rp)
+                    {isAddAssetGold ? 'Harga Jual / Buyback Baru (Rp)' : 'Harga Unit Baru (Rp)'}
                   </label>
                   <input
                     type="number"
                     value={addUnitPrice || ''}
                     onChange={(e) => setAddUnitPrice(Number(e.target.value))}
-                    placeholder="Contoh: 9500"
+                    placeholder={isAddAssetGold ? 'Contoh: 1450000' : 'Contoh: 9500'}
                     required
                     className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-xs font-bold font-mono"
                   />
                 </div>
+
+                {isAddAssetGold && (
+                  <div>
+                    <label className="text-[11px] font-bold text-amber-800 dark:text-amber-300 block mb-1">
+                      Harga Beli Pasar Emas (Rp · Opsional)
+                    </label>
+                    <input
+                      type="number"
+                      value={addBuyUnitPrice || ''}
+                      onChange={(e) => setAddBuyUnitPrice(Number(e.target.value))}
+                      placeholder="Contoh: 1580000"
+                      className="w-full bg-amber-50/60 dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-lg p-2 text-xs font-bold font-mono"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
@@ -271,16 +296,32 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} domain={['auto', 'auto']} />
                     <Tooltip
-                      formatter={(val: any) => [formatterIDR.format(Number(val)), 'Harga Unit']}
+                      formatter={(val: any, name: any) => [
+                        formatterIDR.format(Number(val)),
+                        name === 'buyPrice' ? 'Harga Beli Pasar' : 'Harga Jual / Unit',
+                      ]}
                     />
                     <Line
                       type="monotone"
                       dataKey="price"
+                      name="Harga Jual / Unit"
                       stroke="#2563eb"
                       strokeWidth={3}
                       dot={{ r: 4, fill: '#2563eb' }}
                       activeDot={{ r: 6 }}
                     />
+                    {hasBuyPriceSeries && (
+                      <Line
+                        type="monotone"
+                        dataKey="buyPrice"
+                        name="Harga Beli Pasar"
+                        stroke="#d97706"
+                        strokeWidth={2}
+                        strokeDasharray="4 4"
+                        dot={{ r: 3, fill: '#d97706' }}
+                        connectNulls
+                      />
+                    )}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -332,6 +373,11 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                         </td>
                         <td className="p-3 text-right font-extrabold text-blue-600 dark:text-blue-400">
                           {formatterIDR.format(log.unitPrice)}
+                          {log.buyUnitPrice && log.buyUnitPrice > 0 && (
+                            <span className="block text-[9px] font-semibold text-amber-700 dark:text-amber-400">
+                              Beli: {formatterIDR.format(log.buyUnitPrice)}
+                            </span>
+                          )}
                         </td>
                         <td className="p-3 text-center">
                           <span
