@@ -462,7 +462,7 @@ export const pettyCashEntries = pgTable('petty_cash_entries', {
   countVariance: decimal('count_variance', { precision: 15, scale: 2 }),
   varianceStatus: text('variance_status').notNull().default('Not counted'),
   investigationNotes: text('investigation_notes'),
-  ledgerAccount: text('ledger_account').notNull().default('1001 - Kas Kecil'),
+  ledgerAccount: text('ledger_account').notNull().default('1110 - Kas Kecil'),
   entryVerified: text('entry_verified').notNull().default('No'),
   notes: text('notes'),
   updatedAt: text('updated_at'),

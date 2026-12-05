@@ -490,9 +490,9 @@ export const DEFAULT_CATEGORY_HIERARCHY: CategoryNode[] = [
                 name: 'Penjualan Investasi',
                 type: 'item',
                 transactionType: 'income',
-                coaCode: '4300',
+                coaCode: '4320',
                 reportExplanation:
-                  'Pencairan/realisasi hasil penjualan portofolio investasi yang masuk ke pos Hasil Investasi (4300).',
+                  'Pencairan/realisasi hasil penjualan portofolio investasi; keuntungan pelepasan dicatat pada Keuntungan Pelepasan Investasi (4320) dan pokok modal mengurangi Portofolio Investasi (1500).',
                 parentId: 'subgrp-pendapatan-lainnya',
               },
             ],
@@ -1236,7 +1236,8 @@ function inferFallbackCoaCode(
   // Income keywords
   if (lower.includes('gaji') || lower.includes('tunjangan')) return '4100';
   if (lower.includes('sampingan') || lower.includes('freelance') || lower.includes('usaha') || lower.includes('proyek')) return '4200';
-  if (lower.includes('bunga bank') || lower.includes('dividen') || lower.includes('hasil investasi') || lower.includes('penjualan investasi')) return '4300';
+  if (lower.includes('penjualan investasi')) return '4320';
+  if (lower.includes('bunga bank') || lower.includes('dividen') || lower.includes('hasil investasi')) return '4300';
   if (lower.includes('apresiasi')) return '4310';
   if (lower.includes('refund') || lower.includes('hadiah') || lower.includes('pendapatan lain')) return '4400';
 

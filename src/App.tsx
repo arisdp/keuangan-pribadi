@@ -1304,11 +1304,15 @@ export default function App() {
           sourceAccountCoaCode: bankCoa.code,
         });
         const principalPayAmt = resolvedDebtAccounting.principalPayAmount;
-        if (principalPayAmt > matchedDebt.balance) {
+        const uncappedPrincipalPay = Math.max(
+          0,
+          normalizedAmount - resolvedDebtAccounting.interestExpenseAmount
+        );
+        if (uncappedPrincipalPay > matchedDebt.balance + 0.01 || principalPayAmt > matchedDebt.balance + 0.01) {
           showToast({
             type: 'warning',
             title: 'Pokok Melebihi Sisa Hutang',
-            message: `Porsi pokok pembayaran (${formatCurrencyIDR(principalPayAmt)}) melebihi sisa pokok "${matchedDebt.name}" (${formatCurrencyIDR(matchedDebt.balance)}).`,
+            message: `Porsi pokok pembayaran (${formatCurrencyIDR(uncappedPrincipalPay)}) melebihi sisa pokok "${matchedDebt.name}" (${formatCurrencyIDR(matchedDebt.balance)}).`,
             duration: 5000,
           });
           return false;
@@ -1385,17 +1389,37 @@ export default function App() {
       : soldInvestmentPrice > 0
       ? (normalizedAmount + sellFeeOrTax) / soldInvestmentPrice
       : 0;
+    if (
+      newTx.linkedInvestmentAction === 'sell' &&
+      soldInvestment &&
+      soldInvestmentQuantity > 0 &&
+      soldQuantity > soldInvestmentQuantity + 1e-6
+    ) {
+      showToast({
+        type: 'warning',
+        title: 'Unit Penjualan Melebihi Kepemilikan',
+        message: `Jumlah jual (${Number(soldQuantity.toFixed(4))} ${soldInvestment.unitName || 'Unit'}) melebihi kepemilikan "${soldInvestment.name}" (${Number(soldInvestmentQuantity.toFixed(4))} ${soldInvestment.unitName || 'Unit'}).`,
+        duration: 5000,
+      });
+      return false;
+    }
     const avgCostPerUnit =
       soldInvestment && soldInvestment.purchaseUnitPrice !== undefined && soldInvestment.purchaseUnitPrice > 0
         ? normalizeAbsAmount(soldInvestment.purchaseUnitPrice)
         : soldInvestment && soldInvestmentQuantity > 0
         ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance) / soldInvestmentQuantity
         : 0;
+    const isFullLiquidation =
+      Boolean(soldInvestment) &&
+      soldInvestmentQuantity > 0 &&
+      soldQuantity >= soldInvestmentQuantity - 1e-6;
     const investmentCostBasis = soldInvestment && soldQuantity > 0
-      ? Math.min(
-          normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
-          soldQuantity * avgCostPerUnit
-        )
+      ? isFullLiquidation
+        ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance)
+        : Math.min(
+            normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
+            soldQuantity * avgCostPerUnit
+          )
       : undefined;
 
     const tx: Transaction = {
@@ -1403,6 +1427,7 @@ export default function App() {
       date: newTx.date,
       accountId: newTx.accountId,
       type: newTx.type,
+      ...(newTx.receiptType ? { receiptType: newTx.receiptType } : {}),
       category: newTx.category,
       description: newTx.description,
       amount: normalizedAmount,
@@ -1669,6 +1694,7 @@ export default function App() {
             const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? effectivePrice;
             const changePct = prevPrice > 0 ? ((effectivePrice - prevPrice) / prevPrice) * 100 : 0;
             const existingHist = inv.priceHistory || [];
+            const sameDayExisting = existingHist.find((ph) => ph.date === tx.date);
             const nextHist =
               effectivePrice > 0
                 ? [
@@ -1679,6 +1705,11 @@ export default function App() {
                       assetName: inv.name,
                       date: tx.date,
                       unitPrice: effectivePrice,
+                      ...(sameDayExisting?.buyUnitPrice !== undefined
+                        ? { buyUnitPrice: sameDayExisting.buyUnitPrice }
+                        : inv.marketBuyPrice !== undefined
+                        ? { buyUnitPrice: inv.marketBuyPrice }
+                        : {}),
                       previousUnitPrice: prevPrice,
                       changePercentage: Number(changePct.toFixed(2)),
                       note: `Penjualan (-${Number(soldQty.toFixed(4))} ${inv.unitName || 'Unit'})`,
@@ -1752,7 +1783,31 @@ export default function App() {
     }
 
     const safeTxAmount = normalizeAbsAmount(targetTx.amount);
-    setTransactions((prev) => prev.filter((t) => t.id !== id));
+
+    // Detect paired transfer leg (Mutasi Keluar <-> Mutasi Masuk) so deleting one leg
+    // atomically removes & reverts both legs without creating phantom money or GL drift.
+    const targetCatLower = (targetTx.category || '').trim().toLowerCase();
+    const pairedTransferTx =
+      !targetTx.isAdjustment &&
+      targetTx.linkedAccountId &&
+      (targetCatLower === 'mutasi keluar' || targetCatLower === 'mutasi masuk')
+        ? transactions.find(
+            (cand) =>
+              cand.id !== targetTx.id &&
+              !cand.isAdjustment &&
+              cand.accountId === targetTx.linkedAccountId &&
+              cand.linkedAccountId === targetTx.accountId &&
+              cand.date === targetTx.date &&
+              Math.abs(normalizeAbsAmount(cand.amount) - safeTxAmount) < 0.005 &&
+              ((targetCatLower === 'mutasi keluar' &&
+                (cand.category || '').trim().toLowerCase() === 'mutasi masuk') ||
+                (targetCatLower === 'mutasi masuk' &&
+                  (cand.category || '').trim().toLowerCase() === 'mutasi keluar'))
+          )
+        : undefined;
+
+    const deletedIds = new Set<string>([id, ...(pairedTransferTx ? [pairedTransferTx.id] : [])]);
+    setTransactions((prev) => prev.filter((t) => !deletedIds.has(t.id)));
     recordAuditEvent({
       domain: 'transaction',
       action: 'transaction.deleted',
@@ -1817,16 +1872,34 @@ export default function App() {
             };
           })
         );
+      } else if (
+        targetTx.adjustmentType === 'reconciliation' &&
+        Boolean(targetTx.reconciliationEvidenceReference?.trim()) &&
+        Boolean(targetTx.reconciliationEvidenceConfirmedAt) &&
+        targetTx.accountId
+      ) {
+        const reconDelta = targetTx.type === 'income' ? safeTxAmount : -safeTxAmount;
+        setAccounts((prevAccounts) =>
+          prevAccounts.map((acc) =>
+            acc.id === targetTx.accountId
+              ? applyAccountBalanceChange(acc, -reconDelta)
+              : acc
+          )
+        );
       }
-      return;
+      return true;
     }
 
     setAccounts((prevAccounts) =>
       prevAccounts.map((acc) => {
-        if (acc.id === targetTx.accountId) {
-          return applyAccountBalanceChange(acc, -getTransactionAccountDelta(targetTx));
+        let updated = acc;
+        if (updated.id === targetTx.accountId) {
+          updated = applyAccountBalanceChange(updated, -getTransactionAccountDelta(targetTx));
         }
-        return acc;
+        if (pairedTransferTx && updated.id === pairedTransferTx.accountId) {
+          updated = applyAccountBalanceChange(updated, -getTransactionAccountDelta(pairedTransferTx));
+        }
+        return updated;
       })
     );
 
@@ -1909,7 +1982,13 @@ export default function App() {
             if (isMatched) {
               const currentCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
               const currentQty = inv.quantity ?? inv.units ?? 0;
-              const unitPx = targetTx.unitPrice || inv.unitPrice || inv.currentUnitPrice || 0;
+              const unitPx =
+                targetTx.unitPrice ||
+                inv.purchaseUnitPrice ||
+                inv.marketBuyPrice ||
+                inv.unitPrice ||
+                inv.currentUnitPrice ||
+                0;
               const qtyToRemove =
                 targetTx.units && targetTx.units > 0
                   ? targetTx.units
@@ -1928,6 +2007,9 @@ export default function App() {
               const newBal = newQty > 0 ? Math.max(0, newQty * effectiveCurrentPrice) : 0;
               const nextAvgBuyPrice =
                 newQty > 0 ? newCap / newQty : inv.purchaseUnitPrice;
+              const nextPriceHistory = (inv.priceHistory || []).filter(
+                (ph) => ph.id !== `ph-buy-${targetTx.id}`
+              );
 
               return {
                 ...inv,
@@ -1935,6 +2017,7 @@ export default function App() {
                 units: newQty,
                 balance: newBal,
                 initialCapital: newCap,
+                priceHistory: nextPriceHistory,
                 ...(nextAvgBuyPrice !== undefined ? { purchaseUnitPrice: nextAvgBuyPrice } : {}),
               };
             }
@@ -1983,6 +2066,9 @@ export default function App() {
                 ? restoredQty * effectiveCurrentPrice
                 : inv.balance + targetTx.amount;
             const restoredCap = currentCap + capToRestore;
+            const nextPriceHistory = (inv.priceHistory || []).filter(
+              (ph) => ph.id !== `ph-sell-${targetTx.id}`
+            );
 
             return {
               ...inv,
@@ -1990,6 +2076,7 @@ export default function App() {
               units: restoredQty,
               balance: restoredBal,
               initialCapital: restoredCap,
+              priceHistory: nextPriceHistory,
               ...(restoredQty > 0 ? { purchaseUnitPrice: restoredCap / restoredQty } : {}),
             };
           }
@@ -2766,12 +2853,12 @@ export default function App() {
         const nextInitDebt = creditAccount ? normalizeAbsAmount(safeDebt ?? prevInitDebt) : 0;
         const deltaStart = safeStart - prevStart;
         const deltaInitDebt = nextInitDebt - prevInitDebt;
-        const nextUsedLimit = creditAccount
-          ? Math.max(0, (acc.usedLimit ?? prevInitDebt) + deltaInitDebt)
-          : acc.usedLimit;
         const nextCurrentBalance = creditAccount
-          ? safeStart - (nextUsedLimit ?? 0)
+          ? acc.currentBalance + deltaStart - deltaInitDebt
           : acc.currentBalance + deltaStart;
+        const nextUsedLimit = creditAccount
+          ? Math.max(0, safeStart - nextCurrentBalance)
+          : acc.usedLimit;
         return {
           ...acc,
           name: safeName,
@@ -2917,6 +3004,28 @@ export default function App() {
         };
 
         const generatedTxs: Transaction[] = [primaryTx];
+        // If upfront loan disbursement admin/provision fee was deducted from loan proceeds,
+        // post companion non-cash direct_expense tx (Dr 5910 / Cr 2300) so GL Liability === Principal on Day 0.
+        const upfrontLoanFeeDiff = !isDirect
+          ? Math.round(normalizedDebtBalance - resolvedCashDisbursementAmount)
+          : 0;
+        if (upfrontLoanFeeDiff > 0) {
+          generatedTxs.push({
+            id: generateUniqueId('tx-debt-fee'),
+            date: todayStr,
+            accountId: targetAcc.id,
+            type: 'income',
+            category: 'Biaya Admin & Provisi Pinjaman',
+            description: `Biaya Admin Pencairan Pinjaman (Potong Plafon): ${newDebt.name}`,
+            amount: upfrontLoanFeeDiff,
+            linkedDebtId: debtId,
+            linkedDebtAction: 'create',
+            debtDisbursementMode: 'direct_expense',
+            debtDisbursementCoaCode: '5910',
+            coaDebitCode: '5910',
+            coaCreditCode: liabilityCode,
+          });
+        }
         let totalInitialCashOutflow = 0;
 
         if (isKprDebt && shouldPostKprInitialCosts) {
@@ -3212,6 +3321,40 @@ export default function App() {
             : d
         )
       );
+    } else if (target.adjustmentType === 'fixed_asset_depreciation' && target.linkedFixedAssetId) {
+      setFixedAssets((prevAssets) =>
+        prevAssets.map((fa) => {
+          if (fa.id !== target.linkedFixedAssetId) return fa;
+          const remainingAdjustments = (fa.manualAdjustments || []).filter(
+            (adj) =>
+              adj.id !== target.linkedFixedAssetAdjustmentId &&
+              !(adj.isAutoYearEnd && target.adjustmentPeriodKey && adj.periodKey === target.adjustmentPeriodKey)
+          );
+          const restoredRateEffectiveDate =
+            fa.rateEffectiveDate === target.date
+              ? target.previousRateEffectiveDate || fa.acquisitionDate
+              : fa.rateEffectiveDate;
+          return {
+            ...fa,
+            manualAdjustments: remainingAdjustments,
+            rateEffectiveDate: restoredRateEffectiveDate,
+          };
+        })
+      );
+    } else if (
+      target.adjustmentType === 'reconciliation' &&
+      Boolean(target.reconciliationEvidenceReference?.trim()) &&
+      Boolean(target.reconciliationEvidenceConfirmedAt) &&
+      target.accountId
+    ) {
+      const reconDelta = target.type === 'income' ? safeAmt : -safeAmt;
+      setAccounts((prevAccounts) =>
+        prevAccounts.map((acc) =>
+          acc.id === target.accountId
+            ? applyAccountBalanceChange(acc, -reconDelta)
+            : acc
+        )
+      );
     }
 
     showToast({
@@ -3239,6 +3382,21 @@ export default function App() {
       amount: normalizeAbsAmount(txData.amount),
     };
     setTransactions((prev) => [newTx, ...prev]);
+    // If subledger posting hits a mapped cash/bank account directly, keep account balance in sync with GL
+    if (newTx.adjustmentType === 'subledger_posting' && newTx.accountId) {
+      const matchedAcc = accounts.find((a) => a.id === newTx.accountId);
+      if (matchedAcc) {
+        const accCoaCode = getAccountCoaMapping(matchedAcc, coaList).code;
+        if (newTx.coaDebitCode === accCoaCode || newTx.coaCreditCode === accCoaCode) {
+          const delta = newTx.coaDebitCode === accCoaCode ? newTx.amount : -newTx.amount;
+          setAccounts((prevAccounts) =>
+            prevAccounts.map((acc) =>
+              acc.id === matchedAcc.id ? applyAccountBalanceChange(acc, delta) : acc
+            )
+          );
+        }
+      }
+    }
     return true;
   };
 

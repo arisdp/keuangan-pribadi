@@ -13,10 +13,12 @@ import {
 import { AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
 import { CategoryNode } from '../categoryHierarchy';
 import {
+  applyAccountBalanceChange,
   applyCreditBillPayment,
   applyTransactionsToAccounts,
   auditLedgerIntegrity,
   calculateAccountGLBalance,
+  calculateCashFlowStatement,
   calculateCreditPaylaterBills,
   calculateIncomeStatementSummary,
   calculateTotalDebts,
@@ -24,6 +26,7 @@ import {
   computePendingYearEndFixedAssetDepreciations,
   normalizeAbsAmount,
   normalizeDebtPaymentBreakdown,
+  normalizeLedgerDateYYYYMMDD,
   parseLocalDate,
   toLocalYYYYMMDD,
 } from './accountingEngine';
@@ -143,52 +146,163 @@ export function computeMonthlyClosingSnapshot(params: {
   const periodSummary = calculateIncomeStatementSummary(periodTxs);
   const prevSummary = calculateIncomeStatementSummary(prevPeriodTxs);
 
-  let periodCashIn = 0;
-  let periodCashOut = 0;
-
-  periodTxs.forEach((tx) => {
-    const amt = normalizeAbsAmount(tx.amount);
-    if (tx.isAdjustment) return;
-    if (tx.type === 'income') {
-      periodCashIn += amt;
-    } else if (tx.type === 'expense' || tx.type === 'saving' || tx.type === 'investment') {
-      periodCashOut += amt;
-    }
-  });
-
-  // Synchronized 1:1 with Laporan Laba-Rugi (includes realized investment disposal 4320/5970 & KPR interest 5810)
+  // Synchronized 1:1 with Laporan Laba-Rugi (includes realized investment disposal 4320/5970, KPR interest 5810 & cross-period reversals)
   const revenue = periodSummary.operatingIncome + periodSummary.investmentDisposalGain;
   const cashOperatingExpenses = periodSummary.operatingExpense + periodSummary.investmentDisposalLoss;
-  const depreciationRecorded = Math.max(0, periodSummary.nonCashDepreciation);
-  const accruedInterestRecorded = Math.max(0, periodSummary.nonCashAccruedInterest);
+  const depreciationRecorded = periodSummary.nonCashDepreciation;
+  const accruedInterestRecorded = periodSummary.nonCashAccruedInterest;
 
   const prevRevenue = prevSummary.operatingIncome + prevSummary.investmentDisposalGain;
   const prevTotalExpense =
     prevSummary.operatingExpense +
     prevSummary.investmentDisposalLoss +
-    Math.max(0, prevSummary.nonCashDepreciation) +
-    Math.max(0, prevSummary.nonCashAccruedInterest);
+    prevSummary.nonCashDepreciation +
+    prevSummary.nonCashAccruedInterest;
 
   const grossProfit = revenue - cashOperatingExpenses;
   const netProfitLoss = revenue - cashOperatingExpenses - depreciationRecorded - accruedInterestRecorded;
   const previousNetProfitLoss = prevRevenue - prevTotalExpense;
   const momNetProfitDelta = netProfitLoss - previousNetProfitLoss;
 
-  // Build double-entry trial balance up to periodEnd (including as-of investments)
+  // AC1: Reconstruct exact historical account, debt, & investment snapshots AS-OF periodEnd
+  // BEFORE building the double-entry Trial Balance so post-period buys/loans never fabricate phantom opening entries.
   const txsUpToPeriodEnd = transactions.filter((tx) => {
-    const d = String(tx.date || '').slice(0, 10);
+    const d = normalizeLedgerDateYYYYMMDD(tx.date) || String(tx.date || '').slice(0, 10);
     return !d || d <= periodEnd;
   });
-  const investmentsAsOfPeriodEnd = (investments || []).filter((inv) => {
-    const d = String(inv.dateAdded || '').slice(0, 10);
+  const txsAfterPeriodEnd = transactions.filter((tx) => {
+    const d = normalizeLedgerDateYYYYMMDD(tx.date) || String(tx.date || '').slice(0, 10);
+    return Boolean(d) && d > periodEnd;
+  });
+
+  let accountsAsOfPeriodEnd = accounts;
+  let debtsAsOfPeriodEnd = (debts || []).filter((d) => {
+    const sd = normalizeLedgerDateYYYYMMDD(d.startDate) || String(d.startDate || '').slice(0, 10);
+    return !sd || sd <= periodEnd;
+  });
+  let investmentsAsOfPeriodEnd = (investments || []).filter((inv) => {
+    const d = normalizeLedgerDateYYYYMMDD(inv.dateAdded) || String(inv.dateAdded || '').slice(0, 10);
     return !d || d <= periodEnd;
   });
+
+  if (txsAfterPeriodEnd.length > 0) {
+    const nonAdjAfter = txsAfterPeriodEnd.filter((tx) => !tx.isAdjustment);
+    accountsAsOfPeriodEnd = applyTransactionsToAccounts(accounts, nonAdjAfter, 'revert');
+
+    // Revert verified post-period reconciliation adjustments & credit-card/paylater bill payments
+    txsAfterPeriodEnd.forEach((tx) => {
+      if (
+        tx.isAdjustment &&
+        tx.adjustmentType === 'reconciliation' &&
+        Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+        Boolean(tx.reconciliationEvidenceConfirmedAt) &&
+        tx.accountId
+      ) {
+        const reconDelta = tx.type === 'income' ? normalizeAbsAmount(tx.amount) : -normalizeAbsAmount(tx.amount);
+        accountsAsOfPeriodEnd = accountsAsOfPeriodEnd.map((acc) =>
+          acc.id === tx.accountId ? applyAccountBalanceChange(acc, -reconDelta) : acc
+        );
+      } else if (!tx.isAdjustment && tx.linkedDebtAction === 'pay' && tx.linkedDebtId?.startsWith('acc-debt-')) {
+        const targetAccId = tx.linkedDebtId.slice('acc-debt-'.length);
+        accountsAsOfPeriodEnd = accountsAsOfPeriodEnd.map((acc) =>
+          acc.id === targetAccId ? applyCreditBillPayment(acc, tx.amount, 'revert') : acc
+        );
+      }
+    });
+
+    // Roll back debt principal payments, disbursements, and post-period interest accruals / reversals
+    const debtDeltaAfter = new Map<string, number>();
+    const createdAfterDebtIds = new Set<string>();
+    txsAfterPeriodEnd.forEach((tx) => {
+      if (!tx.linkedDebtId || tx.linkedDebtId.startsWith('acc-debt-')) return;
+      if (tx.isAdjustment && tx.adjustmentType === 'debt_interest_accrual') {
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) - normalizeAbsAmount(tx.amount)
+        );
+        return;
+      }
+      if (tx.isAdjustment && tx.adjustmentType === 'reversal' && tx.coaCreditCode === '5810') {
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) + normalizeAbsAmount(tx.amount)
+        );
+        return;
+      }
+      if (tx.linkedDebtAction === 'pay') {
+        const split = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) + split.principalPart
+        );
+      } else if (tx.linkedDebtAction === 'create') {
+        createdAfterDebtIds.add(tx.linkedDebtId);
+        debtDeltaAfter.set(
+          tx.linkedDebtId,
+          (debtDeltaAfter.get(tx.linkedDebtId) || 0) - normalizeAbsAmount(tx.amount)
+        );
+      }
+    });
+
+    debtsAsOfPeriodEnd = debtsAsOfPeriodEnd
+      .filter((d) => !createdAfterDebtIds.has(d.id))
+      .map((d) => {
+        const delta = debtDeltaAfter.get(d.id);
+        if (!delta) return d;
+        return { ...d, balance: Math.max(0, (Number(d.balance) || 0) + delta) };
+      });
+
+    // Roll back post-period investment buys/sells so historical trial balance uses as-of cost basis & valuation
+    const invCostDeltaAfter = new Map<string, number>();
+    const invQtyDeltaAfter = new Map<string, number>();
+    txsAfterPeriodEnd.forEach((tx) => {
+      if (!tx.linkedInvestmentId || tx.isAdjustment) return;
+      const amt = normalizeAbsAmount(tx.amount);
+      if (tx.linkedInvestmentAction === 'buy' || tx.type === 'investment') {
+        invCostDeltaAfter.set(tx.linkedInvestmentId, (invCostDeltaAfter.get(tx.linkedInvestmentId) || 0) - amt);
+        if (tx.units && tx.units > 0) {
+          invQtyDeltaAfter.set(tx.linkedInvestmentId, (invQtyDeltaAfter.get(tx.linkedInvestmentId) || 0) - tx.units);
+        }
+      } else if (tx.linkedInvestmentAction === 'sell') {
+        const costRestored =
+          tx.investmentCostBasis !== undefined ? normalizeAbsAmount(tx.investmentCostBasis) : amt;
+        invCostDeltaAfter.set(tx.linkedInvestmentId, (invCostDeltaAfter.get(tx.linkedInvestmentId) || 0) + costRestored);
+        if (tx.units && tx.units > 0) {
+          invQtyDeltaAfter.set(tx.linkedInvestmentId, (invQtyDeltaAfter.get(tx.linkedInvestmentId) || 0) + tx.units);
+        }
+      }
+    });
+
+    if (invCostDeltaAfter.size > 0 || invQtyDeltaAfter.size > 0) {
+      investmentsAsOfPeriodEnd = investmentsAsOfPeriodEnd.map((inv) => {
+        const costDelta = invCostDeltaAfter.get(inv.id) || 0;
+        const qtyDelta = invQtyDeltaAfter.get(inv.id) || 0;
+        if (!costDelta && !qtyDelta) return inv;
+        const baseCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
+        const asOfCap = Math.max(0, baseCap + costDelta);
+        const baseQty = inv.quantity ?? inv.units ?? 0;
+        const asOfQty = Math.max(0, baseQty + qtyDelta);
+        const unitPx = inv.currentUnitPrice || inv.unitPrice || (baseQty > 0 ? inv.balance / baseQty : 0);
+        const asOfBalance =
+          asOfQty > 0 && unitPx > 0 ? asOfQty * unitPx : Math.max(0, (inv.balance || 0) + costDelta);
+        return {
+          ...inv,
+          initialCapital: asOfCap,
+          quantity: asOfQty,
+          units: asOfQty,
+          balance: asOfBalance,
+        };
+      });
+    }
+  }
+
+  // Build double-entry trial balance up to periodEnd using as-of snapshots
   const effectiveCoa = coaList && coaList.length > 0 ? coaList : DEFAULT_COA_LIST;
   const ledger = buildJournalLedger(
     txsUpToPeriodEnd,
-    accounts,
+    accountsAsOfPeriodEnd,
     effectiveCoa,
-    debts,
+    debtsAsOfPeriodEnd,
     masterCategories,
     investmentsAsOfPeriodEnd
   );
@@ -202,67 +316,6 @@ export function computeMonthlyClosingSnapshot(params: {
     coaBalances.find((row) => row.coaCode === '1150')?.balance ?? 0
   );
 
-  // AC1: Reconstruct exact historical account & debt balances AS-OF periodEnd
-  // by rolling back every transaction dated strictly after periodEnd.
-  const txsAfterPeriodEnd = transactions.filter((tx) => {
-    const d = String(tx.date || '').slice(0, 10);
-    return Boolean(d) && d > periodEnd;
-  });
-
-  let accountsAsOfPeriodEnd = accounts;
-  let debtsAsOfPeriodEnd = debts;
-
-  if (txsAfterPeriodEnd.length > 0) {
-    const nonAdjAfter = txsAfterPeriodEnd.filter((tx) => !tx.isAdjustment);
-    accountsAsOfPeriodEnd = applyTransactionsToAccounts(accounts, nonAdjAfter, 'revert');
-
-    // Also roll back credit-card / paylater bill payments paid from bank/cash after periodEnd
-    nonAdjAfter.forEach((tx) => {
-      if (tx.linkedDebtAction === 'pay' && tx.linkedDebtId?.startsWith('acc-debt-')) {
-        const targetAccId = tx.linkedDebtId.slice('acc-debt-'.length);
-        accountsAsOfPeriodEnd = accountsAsOfPeriodEnd.map((acc) =>
-          acc.id === targetAccId ? applyCreditBillPayment(acc, tx.amount, 'revert') : acc
-        );
-      }
-    });
-
-    // Roll back debt principal payments, disbursements, and post-period interest accruals
-    const debtDeltaAfter = new Map<string, number>();
-    txsAfterPeriodEnd.forEach((tx) => {
-      if (!tx.linkedDebtId || tx.linkedDebtId.startsWith('acc-debt-')) return;
-      if (tx.isAdjustment && tx.adjustmentType === 'debt_interest_accrual') {
-        // Interest accrual increased debt.balance after periodEnd -> subtract to revert
-        debtDeltaAfter.set(
-          tx.linkedDebtId,
-          (debtDeltaAfter.get(tx.linkedDebtId) || 0) - normalizeAbsAmount(tx.amount)
-        );
-        return;
-      }
-      if (tx.linkedDebtAction === 'pay') {
-        const split = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
-        // Repayment decreased debt.balance after periodEnd -> add principal back to revert
-        debtDeltaAfter.set(
-          tx.linkedDebtId,
-          (debtDeltaAfter.get(tx.linkedDebtId) || 0) + split.principalPart
-        );
-      } else if (tx.linkedDebtAction === 'create') {
-        // Disbursement increased debt.balance after periodEnd -> subtract to revert
-        debtDeltaAfter.set(
-          tx.linkedDebtId,
-          (debtDeltaAfter.get(tx.linkedDebtId) || 0) - normalizeAbsAmount(tx.amount)
-        );
-      }
-    });
-
-    if (debtDeltaAfter.size > 0) {
-      debtsAsOfPeriodEnd = debts.map((d) => {
-        const delta = debtDeltaAfter.get(d.id);
-        if (!delta) return d;
-        return { ...d, balance: Math.max(0, (Number(d.balance) || 0) + delta) };
-      });
-    }
-  }
-
   const liquidCash = calculateTotalLiquidCash(accountsAsOfPeriodEnd);
   const creditPaylaterBills = calculateCreditPaylaterBills(accountsAsOfPeriodEnd);
   const payablesOutstanding = calculateTotalDebts(accountsAsOfPeriodEnd, debtsAsOfPeriodEnd);
@@ -271,7 +324,8 @@ export function computeMonthlyClosingSnapshot(params: {
     .reduce((sum, d) => sum + normalizeAbsAmount(d.minPayment), 0);
   const shortTermPayables = creditPaylaterBills + monthlyDebtMinPayments;
   const workingCapital = liquidCash + receivablesOutstanding - shortTermPayables;
-  const cashFlowPosition = periodCashIn - periodCashOut;
+  // AC4: Synchronized 1:1 with Cash Flow Statement (excludes CC double-counting & non-cash direct_asset disbursements)
+  const cashFlowPosition = calculateCashFlowStatement(periodTxs, accounts).netCashChange;
 
   // Integrity & pending depreciation diagnostics
   const ledgerAudit = auditLedgerIntegrity(transactions, accounts);
@@ -549,17 +603,25 @@ export function evaluateMonthlyClosingGates(
           `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.disputedCount} pihak berstatus Disputed.`
         );
       }
-      if (options.partyReconSummary.unreconciledCount > 0 && !options.partyReconSummary.allDone) {
+      if (!options.partyReconSummary.allDone) {
+        const remainingCount = options.partyReconSummary.totalParties - options.partyReconSummary.doneCount;
         subLedgerBlockers.push(
-          `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.unreconciledCount} selisih saldo yang belum tuntas (Done).`
+          options.partyReconSummary.unreconciledCount > 0
+            ? `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.unreconciledCount} selisih saldo yang belum tuntas (Done).`
+            : `Rekonsiliasi Pihak masih memiliki ${remainingCount} pihak yang belum berstatus Done.`
         );
       }
     }
 
     if (options?.tdsSummary && options.tdsSummary.recordCount > 0) {
-      if (options.tdsSummary.varianceCount > 0 || Math.abs(options.tdsSummary.totalVariance) >= 0.01) {
+      const absVar = options.tdsSummary.totalAbsVariance ?? Math.abs(options.tdsSummary.totalVariance);
+      if (options.tdsSummary.varianceCount > 0 || absVar >= 0.01) {
         subLedgerBlockers.push(
-          `Register Pajak (TDS/PPh) masih memiliki selisih setor sebesar Rp ${Math.round(options.tdsSummary.totalVariance).toLocaleString('id-ID')}.`
+          `Register Pajak (TDS/PPh) masih memiliki selisih setor sebesar Rp ${Math.round(absVar).toLocaleString('id-ID')}.`
+        );
+      } else if (options.tdsSummary.pendingCount > 0 || !options.tdsSummary.allReconciled) {
+        subLedgerBlockers.push(
+          `Register Pajak (TDS/PPh) masih memiliki ${options.tdsSummary.pendingCount} catatan belum direkonsiliasi (Pending).`
         );
       }
     }

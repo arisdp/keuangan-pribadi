@@ -607,6 +607,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
         if (!normDate) return;
         const ym = normDate.slice(0, 7);
+        if (ym > currentYM) return; // Ignore future-dated scheduled income entries
         monthTotals.set(ym, (monthTotals.get(ym) || 0) + normalizeAbsAmount(tx.amount));
       });
       const sortedMonths = Array.from(monthTotals.keys()).sort((a, b) => b.localeCompare(a));
@@ -897,7 +898,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
       debtPayload = {
         name: name.trim(),
-        balance: loanRuleCalculation.totalObligation,
+        // Record true principal (not principal + unaccrued future interest) so GL COA 2300
+        // matches operational balance on Day 0 and payoff simulators never double-charge interest.
+        balance: loanRuleCalculation.principal,
         interestRate: loanRuleCalculation.effectiveApr,
         minPayment: loanRuleCalculation.monthlyInstallment,
         purpose,

@@ -224,7 +224,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
 
                 <div>
                   <div className="text-2xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                    {metrics.liquidityRatio >= 99 ? '∞' : `${metrics.liquidityRatio.toFixed(2)}x`}
+                    {metrics.isLiquidityInfinite ? '∞' : `${metrics.liquidityRatio.toFixed(2)}x`}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
                     Cadangan {metrics.emergencyMonths.toFixed(1)} bln pengeluaran

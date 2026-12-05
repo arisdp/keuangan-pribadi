@@ -684,13 +684,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         activeChartSeries.forEach((s) => {
           const targetLower = s.categoryName.toLowerCase().trim();
           const getCatMonthAmount = (monthPt: MonthlyIncomeStatementPoint) => {
-            const inc = monthPt.incomeCategories.find(
-              (c) => c.category.toLowerCase().trim() === targetLower
-            );
-            const exp = monthPt.expenseCategories.find(
-              (c) => c.category.toLowerCase().trim() === targetLower
-            );
-            return (inc?.amount || 0) + (exp?.amount || 0);
+            const list = s.kind === 'income' ? monthPt.incomeCategories : monthPt.expenseCategories;
+            const match = list.find((c) => c.category.toLowerCase().trim() === targetLower);
+            return match?.amount || 0;
           };
 
           const currVal = getCatMonthAmount(m);

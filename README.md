@@ -29,11 +29,12 @@
   - Analisis kesehatan arus kas, wawasan finansial otomatis, proyeksi anggaran berbasis AI, dan rekomendasi anggaran otomatis.
   - Deteksi anomali pengeluaran (*spend spikes*), **Perbandingan Dua Kategori (Area Chart)** antara kategori utama dengan kategori anomali secara berdampingan, *Smart Cleanup*, serta chat riwayat anomali.
   - Perbandingan pengeluaran antar bulan, analisis tren 3 bulan terakhir, strategi pelunasan utang & alokasi arus kas AI, serta *AI Goal Tracker*.
-  - Wawasan mingguan (*Weekly Insights*), simulator tabungan *What-If*, penjadwal prioritas utang AI, serta kalkulator **Zakat Mal & Zakat Profesi**.
+  - Wawasan mingguan (*Weekly Insights*), simulator tabungan *What-If*, dan penjadwal prioritas utang AI.
 - **Laporan & Akuntansi**:
-  - Buku besar **Double-Entry (`journal_entries` & `journal_lines`)**, **Neraca Keuangan** berbasis saldo akun COA dengan indikator keseimbangan `Total Debit = Total Kredit`, tabel **Neraca Saldo COA (Trial Balance)**, serta **Pusat Tutup Buku Bulanan & Paket Siap Audit 7-Pilar** (Tutup Buku 12 Gerbang + Period Lock, Day Book Kas/Bank/Digital 31 kolom, Kas Kecil Imprest 24 kolom, Rekonsiliasi Pihak 27 kolom, Bukti Potong Pajak TDS/PPh 25 kolom, Arsip Dokumen `YYYY/MM/PARTY`, Checklist Audit 10 Seksi, Ekspor PDF Paket Tutup Buku A4, dan Paket Audit JSON).
-  - Laporan keuangan terstruktur (*Hierarchical Pivot Report*), Laba-Rugi bulanan, diagram aliran dana (**Sankey Flow Chart**), dan **Rasio Kesehatan Keuangan** (DTI, Rasio Tabungan, Rasio Likuiditas, Solvabilitas).
-  - Proyeksi likuiditas jangka pendek–menengah, **Rekonsiliasi Ledger AI**, **Adjusting Entries berbuktikan** (rekonsiliasi tanpa mutasi saldo kas diam-diam), dan ekspor/cetak laporan CSV & PDF.
+  - **Mode Tampilan Adaptif (Personal Ringkas vs Usaha/Audit Lengkap)**: Pengguna pribadi dapat memakai mode **Personal (Ringkas)** dengan tutup buku 3 pilar / 6 gerbang tanpa beban modul bisnis, atau beralih ke **Usaha / Audit Lengkap** kapan saja untuk membuka paket audit 7-pilar penuh.
+  - Buku besar **Double-Entry (`journal_entries` & `journal_lines`)**, **Neraca Keuangan** berbasis 46 akun COA standar (`1100–5970`) termasuk Mark-to-Market Investasi (`1580` / `3300 OCI`) dengan indikator keseimbangan `Total Debit = Total Kredit`, tabel **Neraca Saldo COA (Trial Balance)**, serta **Pusat Tutup Buku Bulanan & Paket Siap Audit 7-Pilar** (Tutup Buku 6/12 Gerbang + Period Lock + Jurnal Penutup Akhir Tahun COA `3200`, Day Book Kas/Bank/Digital 31 kolom, Kas Kecil Imprest COA `1110` 24 kolom, Rekonsiliasi Pihak 27 kolom, Bukti Potong Pajak TDS/PPh 25 kolom, Arsip Dokumen `YYYY/MM/PARTY`, Checklist Audit 10 Seksi, Ekspor PDF Paket Tutup Buku A4, dan Paket Audit JSON).
+  - Laporan keuangan terstruktur (*Hierarchical Pivot Report*), Laba-Rugi bulanan, diagram aliran dana (**Sankey Flow Chart**), **Rasio Kesehatan Keuangan CFP** (DTI, Rasio Tabungan, Rasio Likuiditas, Solvabilitas), **Kalkulator Pajak PPh 21 / PPh OP (UU HPP 5 Lapis + Pemisahan PPh Final Investasi)**, serta **Kalkulator Zakat Mal (Neto Utang Jatuh Tempo) & Zakat Profesi (Nisab BAZNAS 85g Emas/12 & Qiyas 522 Kg Beras)**.
+  - Proyeksi likuiditas jangka pendek–menengah, **Rekonsiliasi Ledger AI**, **Adjusting Entries berbuktikan** dengan jurnal pembalik *immutable*, dan ekspor/cetak laporan CSV & PDF.
 
 ### 2. Operasional Harian
 - **Jurnal Transaksi**:
@@ -44,16 +45,16 @@
 
 ### 3. Perencanaan & Anggaran
 - **Rencana Anggaran (*Budgeting*)**:
-  - Menetapkan batas anggaran bulanan per kategori pengeluaran, tabungan, atau investasi.
-  - Visualisasi realisasi vs pagu anggaran (*Budget Gauge Chart*) serta rekomendasi **Budget Rebalancing**.
+  - Menetapkan batas anggaran bulanan per kategori pengeluaran, tabungan, atau investasi dengan pemisahan semantik antara batas pengeluaran (*limit*) vs target tabungan/investasi (*goal*).
+  - Visualisasi perbandingan *real-time* anggaran vs realisasi serta rekomendasi **Budget Rebalancing**.
 - **Dana Darurat**:
   - Kalkulator kebutuhan dana darurat ideal berdasarkan pengeluaran bulanan, stabilitas pekerjaan, dan jumlah tanggungan.
   - Pencatatan mutasi penambahan maupun pencairan dana darurat dengan pelacakan lokasi penyimpanan dana.
 
 ### 4. Portofolio & Utang
 - **Investasi & Portofolio**:
-  - Pencatatan aset investasi berbasis unit (`Gram`, `Lot`, `Lembar`, `Unit`), harga beli rata-rata, harga pasar terkini, pencatatan hasil pasif (dividen/kupon/bunga), dan riwayat perubahan harga (*Price History*).
-  - Dilengkapi grafik ROI (**D3.js**), **Target Investasi**, **Simulasi Pertumbuhan Investasi**, **Kalkulator Inflasi & Daya Beli**, serta **Analisis Diversifikasi Portofolio AI** sesuai profil risiko (*Konservatif*, *Moderat*, *Agresif*).
+  - Pencatatan aset investasi berbasis unit (`Gram`, `Lot`, `Lembar`, `Unit`), **Dual-Pricing Emas / Logam Mulia** (Harga Beli untuk menghitung Harga Beli Rata-Rata / *Average Buy Price* & Cost Basis `1500` vs Harga Jual / *Buyback* untuk menilai valuasi bersih NRV, Gain/Loss pasti, Spread, dan titik Impas / BEP), pemisahan biaya broker & pajak penjualan (`5910`), akuntansi **Mark-to-Market (`1580` / `3300 OCI`)** tanpa mencemari Laba-Rugi sebelum dijual, pencatatan dividen/kupon, dan riwayat perubahan harga (*Price History*).
+  - Dilengkapi grafik ROI (**D3.js** berbasis riwayat harga nyata tanpa fluktuasi sintetis), **Target Investasi** dengan compounding geometris bulanan, **Simulasi Pertumbuhan Investasi**, **Kalkulator Inflasi & Daya Beli**, serta **Analisis Diversifikasi Portofolio AI** sesuai profil risiko (*Konservatif*, *Moderat*, *Agresif*).
 - **Utang & Pelunasan (`DebtTab`)**:
   - **Kapasitas Pembayaran Utang (*Debt Service Ratio*)**: Menghitung otomatis rasio cicilan utang bulanan terhadap total pendapatan bulanan (dari transaksi atau **Simulasi Pendapatan Manual**), dilengkapi meteran risiko visual (`0%–50%+`), indikator tingkat risiko (*Risiko Rendah* ≤ 20%, *Terkendali* ≤ 30%, *Risiko Tinggi* > 30%, *Kritis* > 40%), peringatan otomatis saat melewati batas sehat **30%**, serta simulasi dampak apabila KPR baru ditambahkan.
   - **Kalkulator & Visualisasi Data KPR**: Mendukung skema **Berjenjang (Fixed → Floating)**, **Anuitas Efektif**, dan **Bunga Flat**. Menyajikan grafik **Recharts** bertumpuk untuk membandingkan **Porsi Pokok vs Porsi Bunga** (tampilan **Tahunan sepanjang tenor** maupun **Rincian 12 Bulan Pertama**), **Tren Sisa Pokok**, grafik donat komposisi bulan pertama, tabel amortisasi tahunan, serta tombol **Tambah ke Daftar Utang** yang langsung menyimpan hasil perhitungan ke daftar utang aktif.
@@ -90,15 +91,13 @@ flowchart LR
 ```
 
 ### 3. Panduan Teknis, Audit & Roadmap (`/docs`)
-Tim pengembang dan auditor dapat menelusuri dokumentasi teknis lengkap pada direktori `./docs`:
-- **[Audit Menyeluruh & Roadmap Pengembangan](./docs/AUDIT_AND_ROADMAP.md)** — Hasil audit keamanan, proses akuntansi, performa web app, analitik, dan kesiapan monetisasi SaaS lengkap dengan prioritas remediasi.
-- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** — Daftar kontrol keamanan aktif, prosedur rotasi API key/secrets, dan backlog hardening wajib sebelum produksi publik.
-- **[Rencana Pengukuran & Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — *Measurement Readiness Index*, skema event `object_action`, definisi konversi, dan aturan privasi data finansial (UU PDP).
-- **[Protokol Validasi Integritas Ledger & Panduan Modal](./docs/LedgerIntegrity.md)** — Diagram alur Mermaid siklus validasi integritas, matriks perbaikan anomali COA/transaksi, serta panduan langkah demi langkah `AccountingIntegrityModal`.
-- **[Siklus Hidup AccountingEngine & Integritas Ledger](./docs/ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** — Penjabaran lengkap 6 fase siklus hidup `AccountingEngine`, rumus klasifikasi KPR/kredit, dan algoritma audit GL.
-- **[Protokol Sinkronisasi Data (PostgreSQL)](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Arsitektur hidrasi otoritatif, skema transaksi atomik `/api/db/sync`, kontrol revisi `409`, dan mekanisme retry.
-- **[Spesifikasi API & Database 23 Tabel](./docs/API_AND_DATABASE.md)** — Rincian 23 tabel Drizzle ORM PostgreSQL, sesi cookie `HttpOnly`, endpoint `/api/db/*`, dan seluruh 21 endpoint Gemini AI.
-- **[Indeks Dokumentasi Teknis Lengkap](./docs/README.md)** — Peta seluruh dokumen arsitektur, modul inti, dan katalog 78 berkas komponen UI.
+Seluruh dokumentasi teknis terorganisir dalam 5 kelompok pada **[Indeks Dokumentasi Teknis (`./docs/README.md`)](./docs/README.md)**:
+- **[Audit Menyeluruh v2.2 & Roadmap Pengembangan](./docs/AUDIT_AND_ROADMAP.md)** — Hasil audit perhitungan menyeluruh (v2.2, 5 Des 2026), verifikasi 46/46 COA PostgreSQL, pembersihan DB produksi, kontrol siklus akuntansi, keamanan, dan roadmap.
+- **[Mesin Akuntansi, 46 COA & Emas Dual-Pricing](./docs/ACCOUNTING_ENGINE.md)** — Spesifikasi 46 akun COA (`1100–5970`), 11 sifat transaksi, MTM `1580`/`3300 OCI`, Emas Dual-Pricing, IRR aktuaria KPR flat, Pajak UU HPP, dan Zakat Mal/Profesi.
+- **[Siklus Hidup AccountingEngine & Integritas Ledger](./docs/ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** & **[Protokol Validasi Ledger & Modal Audit](./docs/LedgerIntegrity.md)** — 6 fase siklus hidup mesin akuntansi, diagram alur Mermaid, dan panduan `AccountingIntegrityModal`.
+- **[Spesifikasi API & Database 23 Tabel](./docs/API_AND_DATABASE.md)** & **[Protokol Sinkronisasi Data PostgreSQL](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Rincian 23 tabel Drizzle ORM, cookie sesi `HttpOnly`, kontrol revisi `409`, validasi double-entry `422`, dan 21 endpoint Gemini AI.
+- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** & **[Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — Kontrol keamanan aktif, hak privasi UU PDP, dan rencana pengukuran analitik.
+- **[Arsitektur Sistem](./docs/ARCHITECTURE.md)**, **[Referensi 37 Modul Inti & Tipe](./docs/CORE_MODULES_AND_TYPES.md)**, & **[Katalog 100 Komponen UI](./docs/COMPONENTS_AND_EXTENSION_GUIDE.md)** — Panduan lengkap pengembang.
 
 ---
 
@@ -177,7 +176,7 @@ SESSION_SECRET=""
   ```
   Server otomatis melakukan migrasi/pengecekan skema tabel PostgreSQL saat startup (`ensureTablesExist`) dan menyajikan aplikasi di `http://localhost:3000`.
 
-- **Pemeriksaan Tipe TypeScript & Unit Test (9 Suite · 66 Test)**:
+- **Pemeriksaan Tipe TypeScript & Unit Test (18 Berkas Test · 124 Test Lulus)**:
   ```bash
   npm run lint
   npm test

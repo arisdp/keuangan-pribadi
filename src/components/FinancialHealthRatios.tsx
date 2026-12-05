@@ -184,7 +184,7 @@ export const FinancialHealthRatios: React.FC<FinancialHealthRatiosProps> = ({
 
           <div className="space-y-1">
             <span className="text-2xl font-black font-mono text-slate-900 dark:text-slate-100 block">
-              {metrics.liquidityRatio === 99 ? '∞' : metrics.liquidityRatio.toFixed(2)}x
+              {metrics.isLiquidityInfinite ? '∞' : `${metrics.liquidityRatio.toFixed(2)}x`}
             </span>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
               Daya bayar kewajiban jangka pendek

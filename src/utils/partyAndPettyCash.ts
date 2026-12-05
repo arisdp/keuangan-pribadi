@@ -7,7 +7,7 @@ import {
 } from '../types';
 import { escapeCsvCell } from './exportMonthlyTransactionsCsv';
 import { getPeriodBounds } from './monthlyClosingAudit';
-import { isCreditAccount } from './accountingEngine';
+import { isCreditAccount, toLocalYYYYMMDD } from './accountingEngine';
 
 const round2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -49,7 +49,7 @@ export function buildNextPartyReconNumber(
   period: string,
   existing: PartyLedgerReconciliationRecord[]
 ): string {
-  const safePeriod = /^\d{4}-\d{2}$/.test(period) ? period : new Date().toISOString().slice(0, 7);
+  const safePeriod = /^\d{4}-\d{2}$/.test(period) ? period : toLocalYYYYMMDD().slice(0, 7);
   const prefix = `PLR-${safePeriod}-`;
   let maxSeq = 0;
   for (const row of existing) {
@@ -243,11 +243,12 @@ export function suggestPartyLedgerItems(
         : Number.isFinite(available)
           ? Math.max(0, limit - available)
           : 0;
+      const creditLabel = a.type === 'paylater' ? 'Tagihan PayLater' : 'Tagihan Kartu Kredit';
       pushCandidate(
         'Bank',
-        `${a.name} (Tagihan Kartu Kredit)`,
+        `${a.name} (${creditLabel})`,
         used,
-        `Auto-sinkron dari Kartu Kredit (limit terpakai). Cocokkan dengan lembar tagihan (billing statement) ${period}.`
+        `Auto-sinkron dari ${a.type === 'paylater' ? 'PayLater' : 'Kartu Kredit'} (limit terpakai). Cocokkan dengan lembar tagihan (billing statement) ${period}.`
       );
     });
 
@@ -269,7 +270,15 @@ export function computePartyReconSummary(
   period?: string
 ): PartyReconSummary {
   const scoped = period
-    ? records.filter((r) => (r.periodStart || '').startsWith(period) || (r.periodEnd || '').startsWith(period))
+    ? (() => {
+        const { periodStart, periodEnd } = getPeriodBounds(period);
+        return records.filter((r) => {
+          const rs = (r.periodStart || '').slice(0, 10);
+          const re = (r.periodEnd || '').slice(0, 10);
+          if (rs && re) return rs <= periodEnd && re >= periodStart;
+          return rs.startsWith(period) || re.startsWith(period);
+        });
+      })()
     : records;
 
   let doneCount = 0;
@@ -280,7 +289,8 @@ export function computePartyReconSummary(
 
   for (const r of scoped) {
     const diff = computePartyDifference(r.ledgerBalance, r.statementBalance);
-    if (r.status === 'Done') doneCount++;
+    const compliance = evaluatePartyReconCompliance(r);
+    if (r.status === 'Done' && compliance.canMarkDone) doneCount++;
     if (r.confirmationStatus === 'Confirmed') confirmedCount++;
     if (r.confirmationStatus === 'Disputed') disputedCount++;
     if (Math.abs(diff) >= 0.01) {
@@ -374,7 +384,7 @@ export function buildNextPettyCashNumber(
   period: string,
   existing: PettyCashEntryRecord[]
 ): string {
-  const safePeriod = /^\d{4}-\d{2}$/.test(period) ? period : new Date().toISOString().slice(0, 7);
+  const safePeriod = /^\d{4}-\d{2}$/.test(period) ? period : toLocalYYYYMMDD().slice(0, 7);
   const prefix = `PC-${safePeriod}-`;
   let maxSeq = 0;
   for (const row of existing) {
@@ -601,8 +611,20 @@ export function computePettyCashSummary(
   }
 
   const lastEntry = scoped[scoped.length - 1];
-  const closingBalance = lastEntry ? lastEntry.runningCashBalance : round2(openingFloat);
-  const cashLimit = lastEntry ? lastEntry.cashLimit : 0;
+  const priorPeriodEntries = period
+    ? normalizedAll.filter((e) => (e.entryDate || '') < `${period}-01`)
+    : [];
+  const carriedForwardEntry = priorPeriodEntries[priorPeriodEntries.length - 1];
+  const closingBalance = lastEntry
+    ? lastEntry.runningCashBalance
+    : carriedForwardEntry
+      ? carriedForwardEntry.runningCashBalance
+      : round2(openingFloat);
+  const cashLimit = lastEntry
+    ? lastEntry.cashLimit
+    : carriedForwardEntry
+      ? carriedForwardEntry.cashLimit
+      : 0;
 
   return {
     totalEntries: scoped.length,

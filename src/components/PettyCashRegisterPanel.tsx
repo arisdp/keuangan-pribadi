@@ -83,7 +83,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
   // Empty string => null (Not counted). NEVER invent 0!
   const [physicalCountStr, setPhysicalCountStr] = useState<string>('');
   const [investigationNotes, setInvestigationNotes] = useState<string>('');
-  const [ledgerAccount, setLedgerAccount] = useState<string>('1001 - Kas Kecil');
+  const [ledgerAccount, setLedgerAccount] = useState<string>('1110 - Kas Kecil');
   const [entryVerified, setEntryVerified] = useState<YesNoFlag>('No');
   const [notes, setNotes] = useState<string>('');
 
@@ -197,7 +197,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
     setPhysicalCountDate('');
     setPhysicalCountStr('');
     setInvestigationNotes('');
-    setLedgerAccount('1001 - Kas Kecil');
+    setLedgerAccount('1110 - Kas Kecil');
     setEntryVerified('No');
     setNotes('');
   };
@@ -252,7 +252,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
       countVariance: null,
       varianceStatus: 'Not counted',
       investigationNotes: investigationNotes.trim() || undefined,
-      ledgerAccount: ledgerAccount.trim() || '1001 - Kas Kecil',
+      ledgerAccount: ledgerAccount.trim() || '1110 - Kas Kecil',
       entryVerified,
       notes: notes.trim() || undefined,
       updatedAt: new Date().toISOString(),
@@ -308,7 +308,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
         : String(entry.physicalCount)
     );
     setInvestigationNotes(entry.investigationNotes || '');
-    setLedgerAccount(entry.ledgerAccount || '1001 - Kas Kecil');
+    setLedgerAccount(entry.ledgerAccount || '1110 - Kas Kecil');
     setEntryVerified(entry.entryVerified || 'No');
     setNotes(entry.notes || '');
   };

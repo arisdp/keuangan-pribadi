@@ -399,7 +399,7 @@ function accumulateCashFlowFromClassified(
             const split = resolveDebtInstallmentAccounting({
               tx,
               debt,
-              sourceAccountCoaCode: '1120',
+              sourceAccountCoaCode: '1200',
             });
             principalAmt = split.principalPayAmount;
             interestAmt = split.interestExpenseAmount;

@@ -498,7 +498,8 @@ test('categorizes active debts by effective interest rate including flat KPR con
   };
 
   const flatEff = computeEffectiveAprForDebt(flatLoan);
-  assert.ok(flatEff.effectiveApr > 13 && flatEff.effectiveApr < 14.5);
+  // True actuarial IRR for 7% flat over 120 months is ~11.67% (vs rough 2n/(n+1)=13.88%)
+  assert.ok(flatEff.effectiveApr > 11.4 && flatEff.effectiveApr < 12.0);
 
   const summary = categorizeActiveDebtsByEffectiveInterest([
     flatLoan,
@@ -1440,6 +1441,83 @@ test('Paket A: Legacy investment depreciation (1590) is cleanly offset by MTM wh
   const bs = calculateBalanceSheet([bank], [], [soldOut], [], [], ledger.lines, DEFAULT_COA_LIST);
   assert.equal(bs.isBalanced, true);
   assert.equal(bs.investmentAssets, 0);
+});
+
+test('Audit v2.2: calculateBalanceSheet auto-registers missing COA codes and separates 1150 AR & 2190 Advances', () => {
+  const advanceTx = transaction({
+    id: 'tx-adv-1',
+    date: '2026-04-01',
+    accountId: bank.id,
+    type: 'income',
+    receiptType: 'customer_advance',
+    category: 'Uang Muka Klien',
+    description: 'DP Proyek Web',
+    amount: 5_000_000,
+  });
+  const arTx = transaction({
+    id: 'tx-ar-1',
+    date: '2026-04-02',
+    accountId: bank.id,
+    type: 'income',
+    receiptType: 'receivable_collection',
+    category: 'Pelunasan Piutang',
+    description: 'Pelunasan Invoice #101',
+    amount: 2_000_000,
+  });
+
+  // Pass a minimal subset COA list missing 1150 and 2190 -> must STILL stay balanced!
+  const minimalCoas = DEFAULT_COA_LIST.filter((c) => c.code !== '1150' && c.code !== '2190');
+  const ledger = buildJournalLedger([advanceTx, arTx], [bank], minimalCoas);
+  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+
+  const bs = calculateBalanceSheet([bank], [], [], [], [], ledger.lines, minimalCoas);
+  assert.equal(bs.isBalanced, true);
+  assert.equal(bs.receivablesAssets, -2_000_000);
+  assert.equal(bs.otherCurrentLiabilities, 5_000_000);
+  assert.equal(bs.activeDebtsBalance, 0);
+
+  // Cash flow statement must include receivable_collection & customer_advance in operatingInflows
+  const cf = calculateCashFlowStatement([advanceTx, arTx], [bank]);
+  assert.equal(cf.operatingInflows, 7_000_000);
+  assert.equal(cf.netCashChange, 7_000_000);
+});
+
+test('Audit v2.2: mergeMissingDefaultCoas upgrades legacy 1500/1590 system labels while preserving custom renames', () => {
+  const legacyCoas = [
+    {
+      code: '1500',
+      name: 'Portofolio Investasi (Saham/Emas/Reksadana)',
+      category: 'Asset' as const,
+      normalBalance: 'Debet' as const,
+      description: 'Old desc',
+    },
+    {
+      code: '1590',
+      name: 'Akumulasi Penyesuaian Nilai Investasi',
+      category: 'Asset' as const,
+      normalBalance: 'Kredit' as const,
+      description: 'Old desc',
+    },
+    {
+      code: '1200',
+      name: 'Rekening Bank Pribadi Custom',
+      category: 'Asset' as const,
+      normalBalance: 'Debet' as const,
+      description: 'User custom description',
+    },
+  ];
+  const merged = mergeMissingDefaultCoas(legacyCoas);
+  assert.equal(merged.length, DEFAULT_COA_LIST.length);
+  assert.equal(
+    merged.find((c) => c.code === '1500')?.name,
+    'Portofolio Investasi (Harga Perolehan / Cost Basis)'
+  );
+  assert.equal(
+    merged.find((c) => c.code === '1590')?.name,
+    'Akumulasi Penyesuaian Nilai Investasi (Historis)'
+  );
+  // Custom rename on 1200 MUST be preserved
+  assert.equal(merged.find((c) => c.code === '1200')?.name, 'Rekening Bank Pribadi Custom');
 });
 
 

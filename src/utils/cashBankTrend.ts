@@ -2,6 +2,8 @@ import { Account, Transaction } from '../types';
 import {
   getLiquidAccounts,
   getTransactionAccountDelta,
+  normalizeAbsAmount,
+  normalizeLedgerDateYYYYMMDD,
   toLocalYYYYMMDD,
 } from './accountingEngine';
 
@@ -79,10 +81,8 @@ export interface CashBankTrend6MonthsResult {
 
 function normalizeDateYYYYMMDD(raw?: string | null): string | null {
   if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
-  if (!match) return null;
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  const normalized = normalizeLedgerDateYYYYMMDD(raw);
+  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
 }
 
 function safeNumber(val: unknown): number {
@@ -142,7 +142,17 @@ export function calculateCashAndBankTrend6Months(
     if (!acc) continue;
     const txDate = normalizeDateYYYYMMDD(tx.date);
     if (!txDate || txDate > safeTodayStr) continue;
-    const delta = getTransactionAccountDelta(tx);
+    let delta = getTransactionAccountDelta(tx);
+    if (
+      delta === 0 &&
+      tx.isAdjustment &&
+      tx.adjustmentType === 'reconciliation' &&
+      Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+      Boolean(tx.reconciliationEvidenceConfirmedAt)
+    ) {
+      const reconAmt = normalizeAbsAmount(tx.amount);
+      delta = tx.type === 'income' ? reconAmt : -reconAmt;
+    }
     if (delta === 0) continue;
 
     const accountType: 'cash' | 'bank' | 'e-wallet' =

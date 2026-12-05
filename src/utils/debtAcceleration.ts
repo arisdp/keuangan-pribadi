@@ -252,8 +252,13 @@ function runPayoffSchedule(
     const rate = Math.max(0, Number(d.interestRate) || 0);
     const monthlyRate = rate / 100 / 12;
     const minPay = Math.max(0, Number(d.minPayment) || 0);
-    // If user didn't configure a minimum payment, assume a safe 5% fallback so simulation stays meaningful
-    const effectiveMin = minPay > 0 ? minPay : Math.max(50000, Math.round(d.balance * 0.05));
+    const baseMin = minPay > 0 ? minPay : Math.max(50000, Math.round(d.balance * 0.05));
+    const firstMonthInterest = d.balance * monthlyRate;
+    // Prevent negative amortization runaway when minPayment <= monthly interest
+    const effectiveMin =
+      firstMonthInterest > 0 && baseMin <= firstMonthInterest
+        ? Math.ceil(firstMonthInterest) + Math.max(10000, Math.round(d.balance * 0.001))
+        : baseMin;
     const resolvedDue = resolveDebtDueDay(d);
     return {
       id: d.id,

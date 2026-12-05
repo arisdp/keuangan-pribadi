@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as d3 from 'd3';
 import { InvestmentAsset, Transaction } from '../types';
+import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
+import { normalizeLedgerDateYYYYMMDD } from '../utils/accountingEngine';
 import { TrendingUp, Award, Activity, BarChart2, CheckCircle2, RefreshCw, Filter, Layers } from 'lucide-react';
 
 interface InvestmentRoiD3ChartProps {
@@ -83,15 +85,17 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
     return investments
       .filter((asset) => (asset.balance || 0) > 0 || (asset.quantity ?? asset.units ?? 0) > 0)
       .map((asset, index) => {
-      const initial = asset.initialCapital && asset.initialCapital > 0 ? asset.initialCapital : asset.balance;
-      const currentVal = asset.balance;
+      const initial = asset.initialCapital && asset.initialCapital > 0 ? asset.initialCapital : getInvestmentEffectiveMarketValue(asset);
+      const currentVal = getInvestmentEffectiveMarketValue(asset);
       const qty = asset.quantity ?? asset.units ?? 1;
       const dividends = asset.dividendsOrInterest || 0;
       const totalCurrentReturn = currentVal + dividends - initial;
       const currentRoi = initial > 0 ? (totalCurrentReturn / initial) * 100 : 0;
 
       const addedMonthKey =
-        asset.dateAdded && asset.dateAdded.length >= 7 ? asset.dateAdded.substring(0, 7) : monthLabels[0].key;
+        asset.dateAdded && asset.dateAdded.length >= 7
+          ? normalizeLedgerDateYYYYMMDD(asset.dateAdded).substring(0, 7) || asset.dateAdded.substring(0, 7)
+          : monthLabels[0].key;
 
       // Extract actual recorded price history sorted chronologically
       const sortedPriceHistory = (asset.priceHistory || [])
@@ -100,16 +104,30 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
         .sort((a, b) => a.date.localeCompare(b.date));
       const hasRealPriceHistory = sortedPriceHistory.length >= 2;
 
-      // Build actual monthly dividend cumulative map from ledger transactions if linked
+      // Build actual monthly dividend cumulative map from ledger transactions (STRICTLY excluding sell proceeds!)
+      const firstWindowKey = monthLabels[0]?.key || '';
       const txDividendsByMonth = new Map<string, number>();
+      let priorWindowDividends = 0;
       let matchedTxDividendsTotal = 0;
       (transactions || []).forEach((tx) => {
         if (tx.type !== 'income' || !tx.date) return;
         const isLinked = tx.linkedInvestmentId === asset.id;
         if (!isLinked) return;
-        const ym = tx.date.substring(0, 7);
+        // CRITICAL: Never treat investment disposal / sell proceeds as dividend yield
+        if (
+          tx.linkedInvestmentAction === 'sell' ||
+          (tx.category || '').trim().toLowerCase() === 'penjualan investasi'
+        ) {
+          return;
+        }
+        const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+        const ym = (normDate || tx.date).substring(0, 7);
         const amt = Math.abs(Number(tx.amount) || 0);
-        txDividendsByMonth.set(ym, (txDividendsByMonth.get(ym) || 0) + amt);
+        if (ym < firstWindowKey) {
+          priorWindowDividends += amt;
+        } else {
+          txDividendsByMonth.set(ym, (txDividendsByMonth.get(ym) || 0) + amt);
+        }
         matchedTxDividendsTotal += amt;
       });
 
@@ -120,7 +138,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
       const activeSpan = Math.max(1, monthLabels.length - 1 - firstActiveIdx);
 
       // Compute monthly progression strictly from actual recorded prices (NO fabricated Math.sin curves)
-      let runningLoggedDivs = 0;
+      let runningLoggedDivs = priorWindowDividends;
       const points: MonthlyAssetPoint[] = monthLabels.map(({ key, label }, idx) => {
         if (key < addedMonthKey) {
           return {
@@ -150,10 +168,10 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
           runningLoggedDivs += txDividendsByMonth.get(key) || 0;
         }
         const cumDividends =
-          matchedTxDividendsTotal > 0
+          idx === monthLabels.length - 1
+            ? Math.max(dividends, matchedTxDividendsTotal > 0 ? runningLoggedDivs : 0)
+            : matchedTxDividendsTotal > 0
             ? runningLoggedDivs
-            : idx === monthLabels.length - 1
-            ? dividends
             : 0;
 
         const netReturn = estimatedVal + cumDividends - initial;
@@ -541,8 +559,10 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
             <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
               {bestAsset ? bestAsset.name : '-'}
             </p>
-            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-extrabold mt-0.5">
-              +{bestAsset ? bestAsset.currentRoi : 0}% ROI Saat Ini
+            <p className={`text-xs font-extrabold mt-0.5 ${bestAsset && bestAsset.currentRoi < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+              {bestAsset
+                ? `${bestAsset.currentRoi >= 0 ? '+' : ''}${bestAsset.currentRoi}% ROI Saat Ini`
+                : '0% ROI Saat Ini'}
             </p>
           </div>
         </div>

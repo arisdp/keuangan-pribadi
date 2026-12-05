@@ -202,9 +202,15 @@ export function resolveEffectiveKprCoaMapping(
     accruedInterestCode: overrideAccruedInterest || baseMapping.accruedInterestCode,
     provisiAdminLegalCode: overrides.provisiAdminLegalCode || baseMapping.provisiAdminLegalCode,
     taxInsuranceCode: overrides.taxInsuranceCode || baseMapping.taxInsuranceCode,
-    disbursementIncomeCategory: baseMapping.disbursementIncomeCategory,
-    principalPaymentCategory: baseMapping.principalPaymentCategory,
-    interestExpenseCategory: baseMapping.interestExpenseCategory,
+    disbursementIncomeCategory:
+      ('disbursementIncomeCategory' in overrides && typeof overrides.disbursementIncomeCategory === 'string' && overrides.disbursementIncomeCategory) ||
+      baseMapping.disbursementIncomeCategory,
+    principalPaymentCategory:
+      ('principalPaymentCategory' in overrides && typeof overrides.principalPaymentCategory === 'string' && overrides.principalPaymentCategory) ||
+      baseMapping.principalPaymentCategory,
+    interestExpenseCategory:
+      ('interestExpenseCategory' in overrides && typeof overrides.interestExpenseCategory === 'string' && overrides.interestExpenseCategory) ||
+      baseMapping.interestExpenseCategory,
   };
 }
 

@@ -70,7 +70,7 @@ export function computeDebtPaidProgress(
       totalPrincipalPaid += principal;
     } else if (tx.linkedDebtAction === 'create') {
       totalCreatedFromTx += normalizeAbsAmount(tx.amount);
-    } else if (isDirectCreditMatch && !tx.linkedDebtId && tx.type !== 'expense') {
+    } else if (isDirectCreditMatch && !tx.linkedDebtId && tx.type === 'income') {
       // Repayment/credit-in directly posted to the credit card/PayLater account
       totalPrincipalPaid += normalizeAbsAmount(tx.amount);
     }
@@ -187,7 +187,7 @@ export function evaluateSixMonthClearanceMilestone(params: {
   const isQualified =
     hasActiveDebts &&
     !capped &&
-    safeMonths > 0 &&
+    safeMonths >= 0 &&
     safeMonths <= maxMonthsThreshold;
 
   const milestoneKey = isQualified

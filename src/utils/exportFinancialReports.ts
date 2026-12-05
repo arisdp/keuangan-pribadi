@@ -38,6 +38,7 @@ import {
   toLocalYYYYMMDD,
 } from './accountingEngine';
 import { formatterIDR } from './formatters';
+import { getInvestmentEffectiveMarketValue } from './goldPricing';
 import { showToast } from './toast';
 
 interface BalanceSheetExportData {
@@ -68,6 +69,7 @@ interface CashFlowExportData {
   savingOutflows: number;
   debtPaymentOutflows?: number;
   debtProceedsInflows?: number;
+  equityInflows?: number;
   nonCashCreditOutflows?: number;
   netFinancing: number;
   netCashChange: number;
@@ -133,23 +135,28 @@ export const exportIncomeStatementToCSV = (
       }
     }
   });
-  const investmentDisposal = transactions.reduce(
-    (totals, tx) => {
-      if (tx.linkedInvestmentAction === 'sell' && tx.investmentCostBasis !== undefined) {
-        const proceeds = Math.abs(Number(tx.amount) || 0);
-        const costBasis = Math.abs(Number(tx.investmentCostBasis) || 0);
-        totals.gain += Math.max(0, proceeds - costBasis);
-        totals.loss += Math.max(0, costBasis - proceeds);
-      }
-      return totals;
-    },
-    { gain: 0, loss: 0 }
-  );
-  if (investmentDisposal.gain > 0) {
-    incomeCategorySums['Keuntungan Pelepasan Investasi'] = investmentDisposal.gain;
+  const pnlSummary = calculateIncomeStatementSummary(transactions);
+  if (pnlSummary.investmentDisposalGain > 0) {
+    incomeCategorySums['Keuntungan Pelepasan Investasi [4320]'] =
+      (incomeCategorySums['Keuntungan Pelepasan Investasi [4320]'] || 0) + pnlSummary.investmentDisposalGain;
   }
-  if (investmentDisposal.loss > 0) {
-    expenseCategorySums['Kerugian Pelepasan Investasi'] = investmentDisposal.loss;
+  if (pnlSummary.investmentDisposalLoss > 0) {
+    expenseCategorySums['Kerugian Pelepasan Investasi [5970]'] =
+      (expenseCategorySums['Kerugian Pelepasan Investasi [5970]'] || 0) + pnlSummary.investmentDisposalLoss;
+  }
+  if (pnlSummary.investmentSellFees > 0) {
+    expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
+      (expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + pnlSummary.investmentSellFees;
+  }
+  const netNonCashDepCsv = Math.max(0, pnlSummary.nonCashDepreciation);
+  if (netNonCashDepCsv > 0) {
+    expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
+      (expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDepCsv;
+  }
+  const netNonCashAccruedIntCsv = Math.max(0, pnlSummary.nonCashAccruedInterest);
+  if (netNonCashAccruedIntCsv > 0) {
+    expenseCategorySums['Akrual Bunga Pinjaman [5810]'] =
+      (expenseCategorySums['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedIntCsv;
   }
 
   const totalIncome = Object.values(incomeCategorySums).reduce((a, b) => a + b, 0);
@@ -266,6 +273,9 @@ export const exportCashFlowToCSV = (data: CashFlowExportData) => {
 
   csv += `AKTIVITAS PENDANAAN (PEMBIAYAAN & UTANG),JUMLAH (IDR)\n`;
   csv += `Penerimaan Pencairan Pinjaman / Utang Baru,${data.debtProceedsInflows || 0}\n`;
+  if (data.equityInflows && data.equityInflows > 0) {
+    csv += `Setoran Modal / Ekuitas Awal,${data.equityInflows}\n`;
+  }
   csv += `Pembayaran Cicilan Pokok Utang & KPR,-${data.debtPaymentOutflows || 0}\n`;
   csv += `ARUS KAS BERSIH PENDANAAN,${data.netFinancing}\n\n`;
 
@@ -441,7 +451,7 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
   const investmentItems = investments.map((inv) => ({
     name: inv.name,
     category: (inv as any).assetType || inv.category || 'Investasi',
-    balance: inv.balance || 0,
+    balance: getInvestmentEffectiveMarketValue(inv),
   }));
 
   const fixedAssetItems = syncedFixedAssets.map((fa) => {
@@ -525,12 +535,26 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
 
   const incomeSummary = calculateIncomeStatementSummary(monthTxs);
   if (incomeSummary.investmentDisposalGain > 0) {
-    incomeMap['Keuntungan Pelepasan Investasi'] =
-      (incomeMap['Keuntungan Pelepasan Investasi'] || 0) + incomeSummary.investmentDisposalGain;
+    incomeMap['Keuntungan Pelepasan Investasi [4320]'] =
+      (incomeMap['Keuntungan Pelepasan Investasi [4320]'] || 0) + incomeSummary.investmentDisposalGain;
   }
   if (incomeSummary.investmentDisposalLoss > 0) {
-    expenseMap['Kerugian Pelepasan Investasi'] =
-      (expenseMap['Kerugian Pelepasan Investasi'] || 0) + incomeSummary.investmentDisposalLoss;
+    expenseMap['Kerugian Pelepasan Investasi [5970]'] =
+      (expenseMap['Kerugian Pelepasan Investasi [5970]'] || 0) + incomeSummary.investmentDisposalLoss;
+  }
+  if (incomeSummary.investmentSellFees > 0) {
+    expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
+      (expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + incomeSummary.investmentSellFees;
+  }
+  const netNonCashDepPdf = Math.max(0, incomeSummary.nonCashDepreciation);
+  if (netNonCashDepPdf > 0) {
+    expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
+      (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDepPdf;
+  }
+  const netNonCashAccruedIntPdf = Math.max(0, incomeSummary.nonCashAccruedInterest);
+  if (netNonCashAccruedIntPdf > 0) {
+    expenseMap['Akrual Bunga Pinjaman [5810]'] =
+      (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedIntPdf;
   }
 
   const incomeCategories = Object.entries(incomeMap)

@@ -311,14 +311,26 @@ export function buildDailyCashBankBook(params: {
   }> = [];
 
   transactions.forEach((tx) => {
-    if (!tx || tx.isAdjustment) return;
+    if (!tx) return;
+    let delta = 0;
+    if (tx.isAdjustment) {
+      if (
+        tx.adjustmentType === 'reconciliation' &&
+        Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+        Boolean(tx.reconciliationEvidenceConfirmedAt)
+      ) {
+        delta = tx.type === 'income' ? normalizeAbsAmount(tx.amount) : -normalizeAbsAmount(tx.amount);
+      } else {
+        return;
+      }
+    } else {
+      delta = getTransactionAccountDelta(tx);
+    }
     const txDate = normalizeLedgerDateYYYYMMDD(tx.date);
     if (!txDate) return;
     const acc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
     const section = classifyAccountToBookSection(acc);
     if (!acc || !section) return;
-
-    const delta = getTransactionAccountDelta(tx);
     if (delta === 0) return;
 
     if (txDate < targetDate) {
@@ -594,9 +606,18 @@ export function buildMonthlyDayBookSummary(params: {
 
   const activeDates = new Set<string>();
   transactions.forEach((tx) => {
-    if (!tx || tx.isAdjustment || !tx.accountId || !liquidIds.has(tx.accountId)) return;
+    if (!tx || !tx.accountId || !liquidIds.has(tx.accountId)) return;
+    if (tx.isAdjustment) {
+      const isConfirmedRecon =
+        tx.adjustmentType === 'reconciliation' &&
+        Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+        Boolean(tx.reconciliationEvidenceConfirmedAt);
+      if (!isConfirmedRecon) return;
+    } else if (getTransactionAccountDelta(tx) === 0) {
+      return;
+    }
     const d = normalizeLedgerDateYYYYMMDD(tx.date);
-    if (d && d.startsWith(periodKey) && getTransactionAccountDelta(tx) !== 0) {
+    if (d && d.startsWith(periodKey)) {
       activeDates.add(d);
     }
   });
@@ -628,12 +649,18 @@ export function buildMonthlyDayBookSummary(params: {
     daysWithDuplicatesCount: dailySummaries.filter(
       (d) => d.duplicateTransactionIds.length > 0
     ).length,
-    daysWithVarianceCount: dailySummaries.filter(
-      (d) =>
-        d.summary.balanceDifference !== null &&
-        d.summary.balanceDifference !== undefined &&
-        Math.abs(d.summary.balanceDifference) >= 0.01
-    ).length,
+    daysWithVarianceCount: dailySummaries.filter((d) => {
+      const anyBookDiff =
+        (d.reconciliation.cashDiff !== null && Math.abs(d.reconciliation.cashDiff) >= 0.01) ||
+        (d.reconciliation.bankDiff !== null && Math.abs(d.reconciliation.bankDiff) >= 0.01) ||
+        (d.reconciliation.digitalDiff !== null && Math.abs(d.reconciliation.digitalDiff) >= 0.01);
+      return (
+        anyBookDiff ||
+        (d.summary.balanceDifference !== null &&
+          d.summary.balanceDifference !== undefined &&
+          Math.abs(d.summary.balanceDifference) >= 0.01)
+      );
+    }).length,
     totalCashIn: round2(dailySummaries.reduce((s, d) => s + d.summary.cashIn, 0)),
     totalCashOut: round2(dailySummaries.reduce((s, d) => s + d.summary.cashOut, 0)),
     totalBankIn: round2(dailySummaries.reduce((s, d) => s + d.summary.bankIn, 0)),
@@ -858,6 +885,7 @@ export interface TdsPeriodSummary {
   totalDeducted: number;
   totalDeposited: number;
   totalVariance: number;
+  totalAbsVariance?: number;
   reconciledCount: number;
   varianceCount: number;
   pendingCount: number;
@@ -872,16 +900,16 @@ export function computeTdsPeriodSummary(
 ): TdsPeriodSummary {
   const scoped = (records || []).filter((r) => {
     if (!taxPeriod) return true;
-    return (
-      r.taxPeriod === taxPeriod ||
-      normalizeLedgerDateYYYYMMDD(r.paymentDate)?.startsWith(taxPeriod)
-    );
+    const explicitPeriod = (r.taxPeriod || '').trim();
+    if (explicitPeriod) return explicitPeriod === taxPeriod;
+    return Boolean(normalizeLedgerDateYYYYMMDD(r.paymentDate)?.startsWith(taxPeriod));
   });
 
   let totalGrossBase = 0;
   let totalDeducted = 0;
   let totalDeposited = 0;
   let totalVariance = 0;
+  let totalAbsVariance = 0;
   let reconciledCount = 0;
   let varianceCount = 0;
   let pendingCount = 0;
@@ -893,7 +921,9 @@ export function computeTdsPeriodSummary(
     totalGrossBase = round2(totalGrossBase + normalizeAbsAmount(r.grossPaymentBase));
     totalDeducted = round2(totalDeducted + normalizeAbsAmount(r.tdsDeducted));
     totalDeposited = round2(totalDeposited + normalizeAbsAmount(r.amountDeposited));
-    totalVariance = round2(totalVariance + (Number(r.varianceAmount) || 0));
+    const rowVar = Number(r.varianceAmount) || 0;
+    totalVariance = round2(totalVariance + rowVar);
+    totalAbsVariance = round2(totalAbsVariance + Math.abs(rowVar));
 
     if (compliance.effectiveLedgerReconciliation === 'Reconciled') reconciledCount += 1;
     else if (compliance.effectiveLedgerReconciliation === 'Variance') varianceCount += 1;
@@ -909,6 +939,7 @@ export function computeTdsPeriodSummary(
     totalDeducted,
     totalDeposited,
     totalVariance,
+    totalAbsVariance,
     reconciledCount,
     varianceCount,
     pendingCount,

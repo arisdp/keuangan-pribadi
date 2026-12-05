@@ -111,14 +111,20 @@ function runFlexibleDebtSchedule(params: {
     .map<InternalDebtState>((d) => {
       const bal = Math.max(0, Number(d.balance) || 0);
       const rate = Math.max(0, Number(d.interestRate) || 0);
+      const monthlyRate = rate / 100 / 12;
       const minPay = Math.max(0, Number(d.minPayment) || 0);
-      const effectiveMin = minPay > 0 ? minPay : Math.max(50_000, Math.round(bal * 0.05));
+      const baseMin = minPay > 0 ? minPay : Math.max(50_000, Math.round(bal * 0.05));
+      const firstMonthInterest = bal * monthlyRate;
+      const effectiveMin =
+        firstMonthInterest > 0 && baseMin <= firstMonthInterest
+          ? Math.ceil(firstMonthInterest) + Math.max(10_000, Math.round(bal * 0.001))
+          : baseMin;
       return {
         id: d.id,
         name: d.name,
         balance: bal,
         interestRate: rate,
-        monthlyRate: rate / 100 / 12,
+        monthlyRate,
         minPayment: effectiveMin,
       };
     });
@@ -183,6 +189,13 @@ function runFlexibleDebtSchedule(params: {
       totalPaid += applied;
     }
     lumpSumApplied = true;
+    // If immediate Month-1 windfall cleared 100% of active debt, push Month-1 zero point
+    // so DTI projections and timeline charts reflect Rp 0 obligation immediately.
+    if (active.every((d) => d.balance <= 0.01)) {
+      monthlyBalances.push(0);
+      monthlyCumulativeInterest.push(0);
+      monthlyActiveMinObligations.push(0);
+    }
   }
 
   while (month < MAX_SIM_MONTHS) {
@@ -678,11 +691,12 @@ export function computeDebtToIncomeImpact(params: {
   let recentNewDebtAmount = 0;
   let recentDebtPaymentTotal = 0;
 
-  // Also infer freed monthly minimum payment from paid-off debts (either stored minPayment or last payment tx)
-  const lastPayByDebtId = new Map<string, number>();
+  // Track typical monthly payment per debt (minimum recurring installment, NEVER max lump-sum payoff!)
+  const payAmountsByDebtId = new Map<string, number[]>();
   for (const tx of transactions) {
     if (!tx || !tx.date) continue;
-    const parsed = parseLocalDate(tx.date) || new Date(tx.date);
+    const parsed = parseLocalDate(tx.date);
+    if (!parsed) continue;
     const txTime = parsed.getTime();
     if (Number.isNaN(txTime)) continue;
 
@@ -692,7 +706,9 @@ export function computeDebtToIncomeImpact(params: {
         const cleanId = tx.linkedDebtId.startsWith('acc-debt-')
           ? tx.linkedDebtId.slice('acc-debt-'.length)
           : tx.linkedDebtId;
-        lastPayByDebtId.set(cleanId, Math.max(lastPayByDebtId.get(cleanId) || 0, amt));
+        const arr = payAmountsByDebtId.get(cleanId) || [];
+        arr.push(amt);
+        payAmountsByDebtId.set(cleanId, arr);
         if (txTime >= cutoffMs) {
           recentDebtPaymentTotal += amt;
         }
@@ -708,11 +724,13 @@ export function computeDebtToIncomeImpact(params: {
     const storedMin = normalizeAbsAmount(paid.minPayment);
     if (storedMin > 0) {
       freedMonthlyFromPaidOffDebts += storedMin;
-    } else {
-      // Only attribute from payment history if this paid-off non-account debt had recorded payments
-      const inferred = lastPayByDebtId.get(paid.id) || 0;
-      if (inferred > 0) {
-        freedMonthlyFromPaidOffDebts += inferred;
+    } else if (!paid.isAccount) {
+      // Only infer from recurring installments (>= 2 payments -> median/smallest regular payment);
+      // do not treat a single lump-sum payoff as a recurring monthly obligation.
+      const history = payAmountsByDebtId.get(paid.id) || [];
+      if (history.length >= 2) {
+        const sorted = [...history].sort((a, b) => a - b);
+        freedMonthlyFromPaidOffDebts += sorted[Math.floor(sorted.length / 2)];
       }
     }
   }

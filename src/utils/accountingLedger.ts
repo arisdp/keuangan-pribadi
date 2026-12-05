@@ -2,6 +2,7 @@ import { getAccountCoaMapping, AccountCOA, DEFAULT_COA_LIST } from '../coaUtils'
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import { Account, Debt, InvestmentAsset, JournalEntry, JournalLine, Transaction } from '../types';
 import { DEFAULT_KPR_COA_MAPPING, resolveTransactionCoaCodes } from './kprPresets';
+import { getInvestmentEffectiveMarketValue } from './goldPricing';
 import {
   isCreditAccount,
   isKprDebtRecord,
@@ -269,6 +270,19 @@ export function buildTransactionJournal(
         lines,
       };
     }
+    const feeOrTaxNoBasis = getAmount(transaction.investmentFeeOrTax);
+    if (feeOrTaxNoBasis > 0) {
+      const id = `journal-${transactionId}`;
+      const assetCode = transaction.coaCreditCode || '1500';
+      return {
+        entries: [{ id, date, description, transactionId, sourceType: 'transaction' }],
+        lines: [
+          { id: `${id}-cash`, journalEntryId: id, lineNumber: 1, coaCode: sourceCode, debit: amount, credit: 0, transactionId },
+          { id: `${id}-fee`, journalEntryId: id, lineNumber: 2, coaCode: INVESTMENT_FEE_EXPENSE_CODE, debit: feeOrTaxNoBasis, credit: 0, transactionId },
+          { id: `${id}-asset`, journalEntryId: id, lineNumber: 3, coaCode: assetCode, debit: 0, credit: amount + feeOrTaxNoBasis, transactionId },
+        ],
+      };
+    }
     debitCode = sourceCode;
     creditCode = transaction.coaCreditCode || '1500';
   } else if (transaction.linkedInvestmentAction === 'buy' || transaction.type === 'investment') {
@@ -439,9 +453,14 @@ export function buildJournalLedger(
     ];
   });
 
-  // Personal Investment Opening Cost Basis (Dr 1500 / Cr 3100) + Mark-to-Market Fair Value (1510 <-> 3300 OCI)
-  // Ensures Balance Sheet (COA 1500 + 1510 + 1590) reconciles 100% with Portfolio Market Value & Dashboard Net Worth
+  // Personal Investment Opening Cost Basis (Dr 1500 / Cr 3100) + Mark-to-Market Fair Value (1580 <-> 3300 OCI)
+  // Ensures Balance Sheet (COA 1500 + 1580 + 1590) reconciles 100% with Portfolio Market Value & Dashboard Net Worth
   // while keeping P&L (4xxx/5xxx) strictly pure realized income/expense.
+  const allInvNamesLower = (investments || [])
+    .map((item) => ({ id: item.id, nameLower: (item.name || '').trim().toLowerCase() }))
+    .filter((item) => Boolean(item.nameLower))
+    .sort((a, b) => b.nameLower.length - a.nameLower.length);
+
   const investmentLedgers = (investments || []).flatMap((inv) => {
     if (!inv) return [];
     const entries: JournalLedger[] = [];
@@ -449,7 +468,12 @@ export function buildJournalLedger(
 
     const matchesInvestment = (tx: Transaction): boolean => {
       if (tx.linkedInvestmentId) return tx.linkedInvestmentId === inv.id;
-      return Boolean(nameLower && (tx.description || '').toLowerCase().includes(nameLower));
+      if (!nameLower) return false;
+      const descLower = (tx.description || '').toLowerCase();
+      if (!descLower.includes(nameLower)) return false;
+      // Prevent substring collision (e.g. "Emas" matching "Beli Emas Antam" when "Emas Antam" exists)
+      const bestMatch = allInvNamesLower.find((cand) => descLower.includes(cand.nameLower));
+      return bestMatch?.id === inv.id;
     };
 
     let buyCostFromTxs = 0;
@@ -470,7 +494,12 @@ export function buildJournalLedger(
       }
       const txCatLower = (tx.category || '').trim().toLowerCase();
       if (tx.linkedInvestmentAction === 'sell' || txCatLower === 'penjualan investasi') {
-        sellCostFromTxs += tx.investmentCostBasis !== undefined ? getAmount(tx.investmentCostBasis) : amt;
+        // Legacy sell without investmentCostBasis: cap cost credit at buyCostFromTxs so gain does not fabricate opening-inv
+        const sellBasis =
+          tx.investmentCostBasis !== undefined
+            ? getAmount(tx.investmentCostBasis)
+            : Math.min(amt, Math.max(0, buyCostFromTxs - sellCostFromTxs));
+        sellCostFromTxs += sellBasis;
       } else if (tx.linkedInvestmentAction === 'buy' || tx.type === 'investment') {
         buyCostFromTxs += amt;
       }
@@ -497,7 +526,7 @@ export function buildJournalLedger(
 
     const glCarryingBeforeMtm =
       netCostFromTxs + Math.max(0, openingCostBasis) - legacyDep1590Net;
-    const targetMarketValue = getAmount(inv.balance);
+    const targetMarketValue = getAmount(getInvestmentEffectiveMarketValue(inv));
     const fairValueDelta = Math.round((targetMarketValue - glCarryingBeforeMtm) * 100) / 100;
 
     if (fairValueDelta > 0.005) {

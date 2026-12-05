@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeGoldAwareBuyUpdate,
   getGoldPricingMetrics,
+  getInvestmentEffectiveMarketValue,
   isGoldInvestmentAsset,
 } from './goldPricing';
 import { buildJournalLedger, calculateCoaLedgerBalances, areJournalLinesBalanced } from './accountingLedger';
@@ -189,4 +190,50 @@ test('Gold Buyback valuation reconciles cleanly with double-entry COA 1500 / 158
   assert.equal(coa1580, -600_000); // Buyback spread MTM adjustment
   assert.equal(coa1500 + coa1580, 6_900_000); // Net Balance Sheet value = Buyback NRV!
   assert.equal(coa3300, -600_000); // Unrealized OCI reserve (does NOT pollute 4xxx/5xxx P&L)
+});
+
+test('Re-buying a sold-out gold asset resets stale buyback price & getInvestmentEffectiveMarketValue uses buyback', () => {
+  const soldOutGold: InvestmentAsset = {
+    id: 'inv-gold-old',
+    name: 'Emas Antam',
+    category: 'Logam Mulia (Emas)',
+    dateAdded: '2025-01-10',
+    quantity: 0,
+    units: 0,
+    unitName: 'Gram',
+    initialCapital: 0,
+    purchaseUnitPrice: 1_500_000,
+    currentUnitPrice: 1_380_000, // Stale old buyback from 2025
+    unitPrice: 1_380_000,
+    balance: 0,
+  };
+
+  const rebuy = computeGoldAwareBuyUpdate({
+    existing: soldOutGold,
+    name: soldOutGold.name,
+    category: soldOutGold.category,
+    unitName: 'Gram',
+    buyAmount: 10_000_000,
+    addedQty: 5,
+    buyUnitPrice: 2_000_000,
+  });
+
+  assert.equal(rebuy.newQty, 5);
+  assert.equal(rebuy.newAvgBuyPrice, 2_000_000);
+  assert.equal(rebuy.effectiveValuationUnitPrice, 2_000_000);
+  assert.equal(rebuy.newBalance, 10_000_000);
+  assert.equal(rebuy.shouldRecordValuationHistory, true);
+
+  const liveGold: InvestmentAsset = {
+    ...soldOutGold,
+    quantity: 5,
+    units: 5,
+    initialCapital: 10_000_000,
+    purchaseUnitPrice: 2_000_000,
+    currentUnitPrice: 1_880_000,
+    unitPrice: 1_880_000,
+    marketBuyPrice: 2_000_000,
+    balance: 10_000_000,
+  };
+  assert.equal(getInvestmentEffectiveMarketValue(liveGold), 9_400_000);
 });

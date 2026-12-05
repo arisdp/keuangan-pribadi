@@ -1,6 +1,6 @@
-# Katalog 53 Komponen UI & Panduan Pengembangan Lanjutan
+# Katalog 100 Komponen UI & Panduan Pengembangan Lanjutan
 
-Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta simbol ekspor, interface `Props`, peran domainnya, serta panduan terstruktur untuk menambah fitur dan menjaga performa pada dataset besar di masa mendatang.
+Dokumen ini mendata kelompok **100 komponen React** pada `src/components/` beserta peran domainnya, pembaruan terbaru (Paket B/C, 7-Pilar Audit Hub, Emas Dual-Pricing, penghapusan duplikasi `BudgetGaugeChart`), serta panduan terstruktur untuk pengembangan lanjutan dan optimasi performa.
 
 ---
 
@@ -35,9 +35,9 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
-| `BudgetTab.tsx` (821L) | `BudgetTab` (`accounts`, `budgets`, `transactions`, `masterCategories?`, `onUpdateBudgetLimit`, `onAddBudgetCategory`, handler edit/hapus) | Manajemen batas anggaran bulanan per kategori (`expense`, `saving`, `investment`) & realisasi bulan terpilih. |
-| `BudgetGaugeChart.tsx` (343L) | `BudgetGaugeChart` (`budgets`, `transactions`, `masterCategories?`) | Grafik gauge visual tingkat pemakaian anggaran secara real-time. |
-| `BudgetRebalancingCard.tsx` (387L) | `BudgetRebalancingCard`, `RebalanceSuggestion` (`budgets`, `transactions`, `onUpdateBudgetLimit`, `selectedMonthStr?`) | Rekomendasi penyeimbangan ulang pos anggaran berdasarkan realisasi histori. |
+| `BudgetTab.tsx` | `BudgetTab` (`accounts`, `budgets`, `transactions`, `masterCategories?`, `onUpdateBudgetLimit`, `onAddBudgetCategory`, handler edit/hapus) | Manajemen batas anggaran bulanan per kategori (`expense` sebagai limit vs `saving`/`investment` sebagai goal) & realisasi bulan terpilih (termasuk `AddBudgetModal.tsx`). *(Catatan: `BudgetGaugeChart.tsx` telah dihapus pada Paket B untuk menghilangkan duplikasi visual.)* |
+| `BudgetRebalancingCard.tsx` | `BudgetRebalancingCard`, `RebalanceSuggestion` (`budgets`, `transactions`, `onUpdateBudgetLimit`, `selectedMonthStr?`) | Rekomendasi penyeimbangan ulang pos anggaran pengeluaran berbasis realisasi histori (mengecualikan penyesuaian non-kas & goal tabungan). |
+| `ZakatCalculatorCard.tsx` | `ZakatCalculatorCard` (`accounts`, `investments`, `emergencyTransactions`, `transactions`) | Kalkulator **Zakat Mal** (neto utang jatuh tempo CC/PayLater & valuasi buyback emas) dan **Zakat Profesi** (standar BAZNAS RI `85g emas / 12` & Qiyas `522 kg beras/bulan`) — dipusatkan di tab **Laporan & Akuntansi**. |
 | `EmergencyFundTab.tsx` (458L) | `EmergencyFundTab` (`config`, `transactions`, `onUpdateConfig`, `onAddTransaction`, `onDeleteTransaction`) | Perhitungan target dana darurat dinamis (`jobStability` & `dependents` x `monthlyExpense`) & buku mutasi dana darurat. |
 | `LiquidityProjectionCard.tsx` (487L) | `LiquidityProjectionCard` (`transactions`, `accounts`, `debts`, `emergencyTransactions?`, `emergencyBalance?`) | Rasio lancar (*Current Ratio*) dengan pemisahan kewajiban jangka pendek (CC/PayLater + porsi 12 bulan utang) serta pengecualian belanja non-tunai kartu kredit. |
 | `FinancialHealthRatios.tsx` (218L) | `FinancialHealthRatios` (`transactions`, `accounts`, `debts`, `investments`, `emergencyTransactions?`, `fixedAssets?`) | Kartu rincian 4 indikator CFP (*DTI, Savings Ratio, Emergency Months, Liquidity Ratio*). |
@@ -86,7 +86,7 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 | `PriceHistoryModal.tsx` (383L) | `PriceHistoryModal` (`isOpen`, `onClose`, `investments`, `onUpdateInvestment?`) | Modal pencatatan & grafik riwayat perubahan harga unit aset investasi. |
 | `AIDiversificationModal.tsx` (495L) | `AIDiversificationModal` (`isOpen`, `onClose`, `investments`) | Modal analisis diversifikasi aset & profil risiko melalui `/api/analyze-diversification`. |
 
-*(Catatan: Kelompok Laporan mencakup 15 berkas dan Portofolio/Utang mencakup 12 berkas; bersama kelompok 1–3 dan kelompok 6 di bawah, total tepat **53 berkas** di `src/components/`).*
+*(Catatan: Selain 53 komponen inti yang tercantum di atas, direktori `src/components/` juga mencakup **47 komponen spesialis tambahan** hingga genap **100 berkas** pada 5 Desember 2026: **Audit & Tutup Buku 7-Pilar** [`MonthlyClosingAuditPanel`, `DayBookRegisterPanel`, `TdsRegisterPanel`, `PartyLedgerReconPanel`, `PettyCashRegisterPanel`, `AccountingHistoryReview`, `AuditLogModal`, `BalanceSheetLiabilitiesModule`], **Master Data & Optimasi** [`MasterReferenceCatalogPanel`, `MasterSetupSheetReferencePanel`, `MasterDataAuditOptimizerPanel`, `CategorySubCategoryModal`, `AddBudgetModal`], **Analitik AI & Anomali** [`AiBudgetProjectionCard`, `AiCashflowDebtAllocationCard`, `AiCategorizationAssistantPanel`, `AiCategoryExpenseTrendChart`, `AiDebtStrategyDeepPanel`, `AiFinancialGoalTrackerCard`, `AiFinancialInsightsCard`, `AnomalyAutoInsightsPanel`, `AnomalyDistributionPieChart`, `AnomalyHistoryChatBox`, `AnomalySmartCleanupCard`, `AnomalyTopSummaryTooltip`, `CategoryAnomalyTrendChart`, `CategorySpikeSparkline`, `SmartCleanupTransactionDetailModal`], **Analitik Dashboard & Belanja** [`AnimatedKpiNumber`, `CashBankTrend6MonthsCard`, `CashFlowProjectionCard`, `Dashboard7DayVelocityAlertBanner`, `DashboardAnomalyAlertBanner`, `DashboardHealthScannerCard`, `ExpenseHierarchyTreemapCard`, `SpendingBreakdownCard`, `SpendingTrendsSection`], serta **Analitik Utang & Refinancing** [`AlternativeStrategySimulator`, `DebtAccelerationDashboard`, `DebtCategoryPieCard`, `DebtPaidRadialGauge`, `DebtPayoffCalendar`, `DebtPayoffTrendsChart`, `DebtToIncomeImpactGauge`, `InterestSavingsTipCard`, `KprInterestRateWhatIfCard`, `LoanBalanceTrendChart`, `RefinancingEligibilityCalculator`].)*
 
 ---
 
@@ -108,7 +108,7 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 1. Buat komponen baru di `src/components/<NamaTab>.tsx` dengan interface `Props` eksplisit dan gunakan `ErrorBoundary` saat merender di `src/App.tsx`.
 2. Daftarkan item baru ke grup yang sesuai di `NAV_GROUPS` pada `src/App.tsx` (id unik, label Indonesia, dan ikon dari `lucide-react`).
 3. Tambahkan percabangan render `activeTab === '<id-baru>'` di blok konten utama `App.tsx`.
-4. Jika memerlukan penyimpanan lokal baru, gunakan `secureStorage` dengan kunci ber-prefix `userId` (hindari `localStorage` mentah).
+4. Seluruh data finansial dan konfigurasi master wajib disinkronkan ke **Neon PostgreSQL** via `/api/db/sync` (`secureStorage` hanya untuk preferensi UI ringan non-finansial).
 
 ### 7.2 Menambah Kategori & Kode COA Baru
 1. Tambahkan node ke `DEFAULT_CATEGORY_HIERARCHY` di `src/categoryHierarchy.ts` dengan `coaCode` valid.
@@ -118,7 +118,7 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 
 ### 7.3 Menambah Field Baru pada Transaksi atau Entitas Keuangan
 1. Perbarui interface pada `src/types.ts`.
-2. Tambahkan kolom baru di `src/db/schema.ts` **dan** pernyataan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` di `ensureTablesExist()` (`src/db/index.ts`).
+2. Tambahkan kolom baru di `src/db/schema.ts` **dan** pernyataan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` di `ensureTablesExist()` (`src/server/api.ts`).
 3. Perbarui pemetaan baca/tulis pada `GET /api/db/sync` dan `POST /api/db/sync` di `src/server/api.ts`.
 4. Perbarui normalisasi tanggal/angka bila field berupa tanggal (wajib gunakan `toLocalYYYYMMDD` / `parseLocalDate`, dilarang memakai `.toISOString().split('T')[0]`).
 
@@ -134,4 +134,4 @@ Dokumen ini mendata seluruh **53 komponen React** pada `src/components/` beserta
 2. **Transisi & Input Non-Blocking**: Bungkus pergantian periode berat dengan `React.startTransition` dan gunakan `useDeferredValue` untuk pencarian teks pada tabel bervolume besar.
 3. **Paginasi DOM**: Batasi baris tabel awal (mis. `PAGE_SIZE = 100` pada `TransactionDrillDownTable`) agar ratusan/ribuan node DOM tidak dirender sekaligus saat pengguna mengeklik simpul besar.
 4. **Hindari `JSON.parse(JSON.stringify(...))` di Loop/Render**: Gunakan *shallow object copy* (`{ ...item }`) saat menyiapkan salinan node/link untuk mutasi layout D3, serta kalkulasi *lazy* untuk pratinjau modal yang sedang tertutup.
-5. **Batching Persistensi & Sinkronisasi**: Gabungkan penulisan `secureStorage` lewat batch dirty-checked (`150ms`) dan debounced sync (`450ms` Postgres / `650ms` Sheets) dengan *payload signature deduplication*.
+5. **Debounced Cloud Sync (`450ms`)**: Kirim perubahan state melalui `POST /api/db/sync` dengan *payload signature deduplication*, `expectedRevision` (HTTP `409`), dan validasi double-entry/Period Lock (HTTP `422`).

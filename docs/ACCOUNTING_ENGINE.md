@@ -14,41 +14,43 @@ Untuk mencegah pergeseran tanggal H-1 akibat konversi `.toISOString()` pada zona
 
 ---
 
-## 2. Chart of Accounts (`src/coaUtils.ts`) & Hirarki Kategori (`src/categoryHierarchy.ts`)
+## 2. Chart of Accounts 46 Akun Kanonis (`src/coaUtils.ts`) & Hirarki Kategori (`src/categoryHierarchy.ts`)
 
-Seluruh kategori transaksi diikat ke kode akun standar 4 digit (**COA**) agar laporan keuangan mengikuti kaidah *double-entry*:
+Seluruh rekening dan kategori transaksi diikat ke **46 kode akun standar 4 digit (`DEFAULT_COA_LIST`)** yang tersinkronisasi penuh antara kode (`src/coaUtils.ts`) dan tabel `user_master_configs.coa_list` di Neon PostgreSQL:
 
-| Rentang Kode COA | Kelas Akun (`AccountCOA.type`) | Contoh Akun Utama |
+| Rentang Kode COA | Kelas Akun (`AccountCOA.category`) | Akun Kanonis Utama (`DEFAULT_COA_LIST`) |
 | :--- | :--- | :--- |
-| **`11xx – 12xx`** | Aset Lancar (`asset`) | `1110` Kas Tunai, `1120` Rekening Bank, `1130` Dompet Digital, `1140` Dana Darurat |
-| **`13xx – 16xx`** | Investasi & Aset Tetap (`asset`) | `1310` Reksadana & Saham, `1320` Logam Mulia, `1510` Properti/Bangunan, `1520` Kendaraan, `1690` Akumulasi Penyusutan Aset Tetap |
-| **`21xx – 23xx`** | Liabilitas / Utang (`liability`) | `2110` Utang Kartu Kredit, `2120` Utang PayLater, `2210` Utang KTA/Pribadi, `2310` Utang KPR Jangka Panjang |
-| **`31xx`** | Ekuitas / Modal (`equity`) | `3110` Modal Awal & Saldo Penyesuaian Ekuitas, `3120` Laba Ditahan / Surplus Akumulasi |
-| **`41xx – 49xx`** | Pendapatan (`income`) | `4110` Gaji & Tunjangan, `4210` Pendapatan Bisnis/Sampingan, `4310` Dividen, Bunga & Kupon |
-| **`51xx – 59xx`** | Beban (`expense`) | `5110` Konsumsi & Makanan, `5210` Transportasi, `5810` Beban Bunga KPR/Utang, `5960` Beban Penyusutan Aset Tetap |
+| **`1100 – 1400`** | Aset Lancar (`Asset`, normal Debet) | `1100` Kas Tunai, `1110` Kas Kecil (Petty Cash Imprest), `1150` Piutang Pribadi & Usaha, `1190` Kliring Transfer Antar Rekening, `1200` Bank / Tabungan, `1300` E-Wallet, `1400` Alokasi Dana Darurat |
+| **`1500 – 1690`** | Investasi & Aset Tetap (`Asset`) | `1500` Portofolio Investasi (Harga Perolehan / Cost Basis), `1580` Penyesuaian Nilai Wajar Investasi (Mark-to-Market), `1590` Akumulasi Penyesuaian Nilai Investasi (Kontra, Kredit), `1600` Aset Properti & KPR, `1610` Aset Tetap Lainnya, `1690` Akumulasi Penyusutan Aset Tetap (Kontra, Kredit) |
+| **`2100 – 2390`** | Liabilitas / Utang (`Liability`, normal Kredit) | `2100` Utang Kartu Kredit, `2150` Utang Pajak & Potongan PPh (TDS Payable), `2190` Uang Muka & Dana Titipan, `2200` Utang PayLater, `2300` Pinjaman Personal / Bank / KTA, `2310` Utang Pokok KPR, `2390` Utang Bunga Akrual |
+| **`3100 – 3300`** | Ekuitas / Modal (`Equity`, normal Kredit) | `3100` Modal Awal Keuangan, `3200` Saldo Laba Ditahan (*Retained Surplus*), `3300` Laba/Rugi Belum Terealisasi Investasi (OCI) |
+| **`4100 – 4400`** | Pendapatan (`Income`, normal Kredit) | `4100` Pendapatan Gaji Utama, `4200` Pendapatan Freelance & Usaha, `4300` Hasil Investasi & Dividen, `4310` Apresiasi Aset Tetap, `4320` Keuntungan Pelepasan Investasi, `4400` Pendapatan Lain-lain |
+| **`5100 – 5970`** | Beban (`Expense`, normal Debet) | `5100` Makanan & Minuman, `5200` Belanja Harian, `5300` Utilitas, `5400` Transportasi, `5500` Hiburan, `5600` Kesehatan, `5700` Pendidikan, `5750` Sosial/Zakat/Donasi, `5800` Angsuran Utang & Bunga, `5810` Beban Bunga KPR & Akrual, `5820` Provisi/Admin/Legal KPR, `5830` Pajak & Asuransi Properti, `5900` Operasional Lainnya, `5910` Biaya Bank, Admin Transaksi & Broker Investasi, `5950` Depresiasi Investasi, `5960` Penyusutan Aset Tetap, `5970` Kerugian Pelepasan Investasi |
 
 Pemetaan kategori ke COA diputuskan secara deterministik oleh `resolveCategoryCoaInfo()` (`src/categoryHierarchy.ts`) dan `resolveTransactionCoaCodes()` (`src/utils/kprPresets.ts`):
-1. Cek kata kunci/prefix khusus KPR (pokok KPR -> `2310`, bunga KPR -> `5810`, biaya penutupan -> COA yang dikonfigurasi pada `KprCoaMappingConfig`).
-2. Cek node kategori di `Master Category Hierarchy` (`coaCode` eksplisit pada `CategoryNode`).
-3. Fallback berbasis tipe transaksi & heuristik nama kategori melalui `inferFallbackCoaCode()`.
+1. Cek kata kunci/prefix khusus KPR (pokok KPR → `2310`, bunga KPR → `5810`, biaya penutupan → COA yang dikonfigurasi pada `KprCoaMappingConfig`).
+2. Cek node kategori di `Master Category Hierarchy` (`coaCode` eksplisit pada `CategoryNode`, termasuk `Penjualan Investasi` → `4320`).
+3. Fallback berbasis tipe transaksi & heuristik nama kategori melalui `inferFallbackCoaCode()`, serta auto-upgrade label sistem legacy `1500`/`1590` oleh `mergeMissingDefaultCoas()`.
 
 ---
 
 ## 3. Klasifikasi Akuntansi Transaksi (`classifyTransaction`)
 
-Setiap objek `Transaction` diklasifikasikan oleh `classifyTransaction(tx, accounts)` menjadi salah satu dari **11 `TransactionAccountingNature`**:
+Setiap objek `Transaction` diklasifikasikan oleh `classifyTransaction(tx)` menjadi salah satu dari **13 `TransactionAccountingNature`** (termasuk pelindung SOP Trap #1 untuk `receiptType`):
 
-1. `operating_income`: Pendapatan operasional riil (`type === 'income'`) yang bukan pencairan utang atau injeksi modal awal.
+1. `operating_income`: Pendapatan operasional riil (`type === 'income'` dengan `receiptType === 'operating_income'` / kosong).
 2. `operating_expense`: Beban operasional riil (`type === 'expense'`) di luar pelunasan pokok utang, pembelian aset tetap, atau transfer internal.
-3. `internal_transfer`: Pemindahan dana antar akun likuid milik sendiri (`type === 'transfer'`) — **netral** terhadap Laba-Rugi dan Net Worth.
-4. `debt_principal_pay`: Pembayaran pokok utang/cicilan kartu kredit/KTA/KPR (mengurangi kas dan mengurangi liabilitas).
-5. `debt_proceeds`: Pencairan pinjaman baru (menambah kas sekaligus menambah liabilitas — **bukan** pendapatan).
-6. `emergency_fund_transfer`: Penyetoran atau penarikan antara rekening kas dan kantong Dana Darurat (`1140`).
-7. `investment_buy`: Pembelian instrumen investasi (reklasifikasi dari Kas `11xx` ke Aset Investasi `13xx`).
-8. `investment_sell`: Penjualan/pencairan instrumen investasi (mengubah Aset Investasi `13xx` menjadi Kas `11xx`, dengan selisih realisasi dicatat sebagai gain/loss).
-9. `fixed_asset_buy`: Perolehan aset tetap/properti/kendaraan (`15xx`).
-10. `equity_injection`: Penyesuaian saldo awal/ekuitas (`3110`) — tidak masuk Laba-Rugi.
-11. `non_cash_adjustment`: Penyesuaian akuntansi non-kas seperti jurnal penyusutan akhir tahun (`Dr 5960 / Cr 1690`) yang ditandai `isAdjustment` atau deskripsi penyusutan.
+3. `receivable_collection`: Penerimaan pelunasan piutang (`receiptType === 'receivable_collection'`) → mengkredit `1150` (masuk Arus Kas Operasi, **bukan** pendapatan `4xxx`).
+4. `customer_advance`: Penerimaan uang muka / dana titipan (`receiptType === 'customer_advance'`) → mengkredit `2190` (masuk Arus Kas Operasi, **bukan** pendapatan `4xxx`).
+5. `internal_transfer`: Pemindahan dana antar akun likuid milik sendiri (`Mutasi Keluar`/`Mutasi Masuk`) — **netral** terhadap Laba-Rugi dan Net Worth.
+6. `debt_principal_pay`: Pembayaran pokok utang/cicilan kartu kredit/KTA/KPR (mengurangi kas dan mengurangi liabilitas).
+7. `debt_proceeds`: Pencairan pinjaman baru (`cash`, `direct_asset`, atau `direct_expense` — **bukan** pendapatan).
+8. `emergency_fund_transfer`: Penyetoran atau penarikan antara rekening kas dan kantong Dana Darurat (`1400`).
+9. `investment_buy`: Pembelian instrumen investasi (reklasifikasi dari Kas `1100/1200/1300` ke Aset Investasi `1500`).
+10. `investment_sell`: Penjualan/pencairan instrumen investasi (kredit `1500` sebesar `investmentCostBasis`, debit `5910` untuk biaya/pajak jual, selisih terealisasi ke `4320` untung / `5970` rugi).
+11. `fixed_asset_buy`: Perolehan aset tetap/properti/kendaraan (`1600`/`1610`).
+12. `equity_injection`: Penyesuaian saldo awal/ekuitas (`3100`) — masuk Arus Kas Pendanaan (`equityInflows`), **tidak** masuk Laba-Rugi.
+13. `non_cash_adjustment`: Penyesuaian akuntansi non-kas seperti penyusutan akhir tahun (`Dr 5960 / Cr 1690`), akrual bunga (`Dr 5810 / Cr 2390`), `subledger_posting`, `reconciliation` terkonfirmasi bukti, dan jurnal pembalik *immutable* (`reversal`).
 
 ---
 
@@ -86,6 +88,18 @@ $$\text{Kekayaan Bersih (Net Worth)} = \text{Total Aset} - \text{Total Liabilita
 - Ketika utang bertipe KPR masih berjalan, nilai basis aset tetap yang disinkronkan oleh `syncKprDebtsToFixedAssets()` adalah:
   $$\text{BasisEkuitasKPR} = \begin{cases} \text{NilaiPerolehanPenuh}, & \text{jika KPR lunas (`kprIsPaidOff === true`)} \\ \max(0, \text{NilaiPerolehanPenuh} - \text{SisaPokokKPR}), & \text{jika KPR masih berjalan} \end{cases}$$
 - Dengan demikian, ketika nanti Neraca menghitung `Total Aset - Total Liabilitas`, ekuitas rumah yang terhitung tidak tumpang tindih dengan utang pokok KPR yang juga mengurangi ekuitas.
+
+### 4.4 Akuntansi Investasi MTM (`1500`/`1580`/`3300 OCI`) & Emas Dual-Pricing (`src/utils/goldPricing.ts`)
+
+1. **Pemisahan Harga Perolehan vs Nilai Wajar (Paket A — `accountingLedger.ts`)**:
+   - **COA `1500`** mencatat murni *Cost Basis* (total modal pembelian yang belum dilepas).
+   - **COA `1580` ↔ `3300` (OCI)** mencatat selisih nilai pasar berjalan (*Mark-to-Market* belum terealisasi) sehingga Neraca 100% mencerminkan valuasi pasar tanpa mencemari Laba-Rugi (`4xxx`/`5xxx`) sebelum aset dijual.
+   - Saat pelepasan (`investment_sell`), jurnal mencatat `Dr Kas (netProceeds) + Dr 5910 (investmentFeeOrTax) = Cr 1500 (costBasis) + Cr 4320 (Gain)` (atau `Dr 5970` jika Rugi).
+2. **Emas / Logam Mulia Dual-Pricing (`src/utils/goldPricing.ts`)**:
+   - **Harga Beli (*Buy / Ask*)**: Disimpan di `purchaseUnitPrice` (Avg Price tertimbang) & `marketBuyPrice` (referensi harga beli pasar terkini) — membentuk `initialCapital` & COA `1500`.
+   - **Harga Jual / *Buyback* (*Sell / Bid*)**: Disimpan di `currentUnitPrice` / `unitPrice` — menjadi sumber tunggal valuasi bersih (*Net Realizable Value*) via **`getInvestmentEffectiveMarketValue(inv)`** di seluruh aplikasi (Dashboard, Neraca, MTM `1580`/`3300`, Grafik ROI D3, Zakat Mal, dan Ekspor PDF/CSV).
+   - **Spread & Titik Impas (BEP)**: `spreadPerUnit = marketBuyPrice - buybackPrice`; `gapToBreakEvenPerUnit = max(0, avgBuyPrice - buybackPrice)`. Keuntungan hanya muncul positif setelah harga *buyback* melampaui Harga Beli Rata-Rata.
+   - **Pembelian Ulang (DCA & Re-buy dari 0)**: DCA menjaga harga buyback tetap utuh kecuali diperbarui eksplisit; pembelian ulang setelah terjual habis (`qty === 0`) otomatis mereset harga buyback lama.
 
 ---
 
@@ -132,29 +146,27 @@ Keempat rasio standar *Certified Financial Planner* dihitung sebagai berikut:
 ## 8. Skema KPR & Biaya Penutupan (`src/utils/kprPresets.ts` & `KprAmortizationChart.tsx`)
 
 - **Biaya Penutupan (`calculateKprClosingCosts`)**: Menghitung rincian `dpAmount`, `bphtbTax` (Bea Perolehan Hak atas Tanah dan Bangunan setelah NPOPTKP sesuai preset), `provisiAmount`, `notaryFee`, `insuranceFee`, `adminFee`, serta total kebutuhan kas awal (*cash to close*).
-- **3 Skema Amortisasi (`computeKprSchedule`)**:
+- **3 Skema Amortisasi (`computeKprSchedule`) & IRR Aktuaria (`solveFlatToEffectiveApr`)**:
   1. **`annuity` (Anuitas/Efektif)**: Angsuran bulanan tetap dengan rumus $P \cdot \frac{r(1+r)^n}{(1+r)^n - 1}$, di mana porsi bunga menurun dan porsi pokok meningkat tiap bulan.
-  2. **`tiered` (Berjenjang / Fixed-then-Floating)**: Menghitung suku bunga *fixed* pada tahun-tahun awal dan beralih ke suku bunga *floating* pada sisa tenor dengan re-amortisasi sisa pokok.
-  3. **`flat` (Bunga Tetap)**: Pokok bulanan tetap ($P/n$) dan bunga dihitung konstan terhadap pokok awal ($P \cdot r_{annual} / 12$).
+  2. **`tiered` (Berjenjang / Fixed-then-Floating)**: Menghitung suku bunga *fixed* pada tahun-tahun awal (termasuk dukungan `fixedYears = 0`) dan beralih ke suku bunga *floating* pada sisa tenor dengan re-amortisasi sisa pokok.
+  3. **`flat` (Bunga Tetap)**: Pokok bulanan tetap ($P/n$, dengan penyesuaian pembulatan bulan terakhir) dan bunga dihitung konstan terhadap pokok awal ($P \cdot r_{annual} / 12$). Konversi ke bunga efektif tahunan (APR) menggunakan biseksi **IRR bulanan aktuaria eksak** (`solveFlatToEffectiveApr` di `src/utils/debtStrategyAnalytics.ts`) agar konsisten di seluruh kartu KPR & analitik utang.
+- **Preset Pinjaman Digital / KTA (`DebtTab.tsx` & `App.tsx`)**: Mencatat `debt.balance = principal` (pokok asli, bukan pokok + bunga masa depan) dan memposting transaksi pendamping `direct_expense` (`Dr 5910 / Cr 2300`) untuk biaya admin potong plafon sehingga saldo GL `2300` selalu cocok 100% sejak Hari ke-0 tanpa bunga ganda.
 
 ---
 
-## 9. Pajak Penghasilan (UU HPP 2026) & Zakat Profesi
+## 9. Pajak Penghasilan (UU HPP 2026) & Zakat Mal / Profesi
 
 ### 9.1 Kalkulator Pajak (`TaxCalculatorCard.tsx`)
-Menghitung estimasi pajak tahunan berdasarkan histori pemasukan tahun terpilih untuk 3 profil:
-1. **Karyawan (PPh 21)**: Pengurangan Biaya Jabatan (`5%` maks Rp 6.000.000/tahun) + pengurang tambahan -> PTKP (`TK/0` Rp 54 jt s.d. `K/3` Rp 72 jt) -> PKP dikenakan 5 lapis tarif progresif UU HPP:
-   - Lapisan 1 (`<= Rp 60 jt`): `5%`
-   - Lapisan 2 (`> Rp 60 jt – 250 jt`): `15%`
-   - Lapisan 3 (`> Rp 250 jt – 500 jt`): `25%`
-   - Lapisan 4 (`> Rp 500 jt – 5 M`): `30%`
-   - Lapisan 5 (`> Rp 5 M`): `35%`
+Menghitung estimasi pajak tahunan berdasarkan histori pemasukan tahun terpilih untuk 3 profil dengan **pemisahan penghasilan investasi PPh Final / Bebas Pajak (`final`/`exempt`, termasuk gain `4320`) vs penghasilan progresif (`progressive`)**:
+1. **Karyawan (PPh 21)**: Pengurangan Biaya Jabatan (`5%` maks Rp 6.000.000/tahun) + pengurang tambahan → PTKP (`TK/0` Rp 54 jt s.d. `K/3` Rp 72 jt) → PKP dibulatkan ke bawah ribuan penuh (Pasal 17 ayat 4 UU PPh) → 5 lapis tarif progresif UU HPP (`5%`, `15%`, `25%`, `30%`, `35%`).
 2. **UMKM / PP 55 Tahun 2022**: Omzet bruto `<= Rp 500 Juta/tahun` dikenakan `0%` (Bebas Pajak), dan selisih omzet `> Rp 500 Juta` dikenakan PPh Final `0.5%`.
-3. **Pekerja Bebas / Freelance (NPPN 50%)**: Penghasilan neto dihitung `50%` dari bruto dikurangi pengurang tambahan dan PTKP, lalu dikenakan **5 lapis penuh tarif progresif UU HPP** (`5%`, `15%`, `25%`, `30%`, `35%`).
+3. **Pekerja Bebas / Freelance (NPPN 50%)**: Penghasilan neto `50%` dari bruto dikurangi pengurang tambahan dan PTKP → **5 lapis penuh tarif progresif UU HPP**.
 
-### 9.2 Zakat Profesi (`ReportsTab.tsx`)
-- Nisab tahunan mengacu pada harga emas (85 gram) dibagi 12 untuk ambang bulanan.
-- Basis pemasukan dihitung secara dinamis sesuai **bulan filter aktif** yang sedang dilihat pengguna (tidak dikunci statis ke bulan berjalan kalender sistem) dengan tarif `2.5%` apabila memenuhi nisab.
+### 9.2 Kalkulator Zakat Mal & Zakat Profesi (`ZakatCalculatorCard.tsx` di `ReportsTab`)
+- **Zakat Mal (Harta — 2,5%)**: Menjumlahkan Kas/Bank + Portofolio Investasi (berbasis valuasi buyback NRV `getInvestmentEffectiveMarketValue`) + Dana Darurat, lalu **dikurangi utang jangka pendek jatuh tempo** (`calculateCreditPaylaterBills(accounts)`). Nisab mengacu pada **85 gram emas** (otomatis mendeteksi harga buyback emas portofolio bila tersedia).
+- **Zakat Profesi (Penghasilan — 2,5%)**: Mendukung dua standar resmi Indonesia:
+  1. **Standar BAZNAS RI (Default)**: `(85 gram emas × harga emas) / 12` per bulan.
+  2. **Qiyas Pertanian (MUI)**: `522 kg beras × harga beras` per penerimaan/bulan (tidak dibagi 12).
 
 ---
 

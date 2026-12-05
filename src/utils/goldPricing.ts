@@ -74,7 +74,13 @@ export function getGoldPricingMetrics(inv: InvestmentAsset): GoldPricingMetrics 
       ? Number(inv.marketBuyPrice)
       : undefined;
 
-  const currentValuation = Math.max(0, Number(inv.balance) || 0);
+  const hasExplicitBuyback =
+    (inv.currentUnitPrice !== undefined && inv.currentUnitPrice > 0) ||
+    (inv.unitPrice !== undefined && inv.unitPrice > 0);
+  const currentValuation =
+    isGold && rawUnits > 0 && hasExplicitBuyback
+      ? rawUnits * buybackPrice
+      : Math.max(0, Number(inv.balance) || 0);
   const unrealizedGainLoss = currentValuation - totalCostBasis;
   const unrealizedRoiPct = totalCostBasis > 0 ? (unrealizedGainLoss / totalCostBasis) * 100 : 0;
 
@@ -197,8 +203,13 @@ export function computeGoldAwareBuyUpdate(params: {
 
   const currentCap = existing.initialCapital !== undefined ? existing.initialCapital : existing.balance;
   const currentQty = existing.quantity ?? existing.units ?? 0;
+  const isRebuyFromZero = currentQty <= 1e-6;
   const oldAvgBuy =
-    existing.purchaseUnitPrice ?? (currentQty > 0 ? currentCap / currentQty : safeBuyPrice);
+    !isRebuyFromZero && existing.purchaseUnitPrice
+      ? existing.purchaseUnitPrice
+      : currentQty > 0
+      ? currentCap / currentQty
+      : safeBuyPrice;
   const existingValuationPrice =
     existing.currentUnitPrice && existing.currentUnitPrice > 0
       ? existing.currentUnitPrice
@@ -208,20 +219,24 @@ export function computeGoldAwareBuyUpdate(params: {
       ? existing.balance / currentQty
       : oldAvgBuy;
 
-  const newQty = currentQty + safeAddedQty;
-  const newInitialCapital = currentCap + safeBuyAmount;
+  const newQty = (isRebuyFromZero ? 0 : currentQty) + safeAddedQty;
+  const newInitialCapital = (isRebuyFromZero ? 0 : currentCap) + safeBuyAmount;
   const newAvgBuyPrice = newQty > 0 ? newInitialCapital / newQty : oldAvgBuy;
 
   if (isGold) {
-    // CRITICAL: On DCA buy of existing gold, keep existing buyback price unless explicitly updated!
-    const valuationPrice =
-      safeBuybackInput !== undefined
-        ? safeBuybackInput
-        : existingValuationPrice > 0
-        ? existingValuationPrice
-        : safeBuyPrice;
+    // CRITICAL:
+    // - On fresh re-buy from 0 units, never reuse a stale old buyback price; default to explicit buyback or new buy price.
+    // - On DCA buy of existing gold (> 0 units), keep existing buyback price unless explicitly updated!
+    const valuationPrice = isRebuyFromZero
+      ? safeBuybackInput ?? (safeBuyPrice > 0 ? safeBuyPrice : existingValuationPrice)
+      : safeBuybackInput !== undefined
+      ? safeBuybackInput
+      : existingValuationPrice > 0
+      ? existingValuationPrice
+      : safeBuyPrice;
     const buybackChanged =
-      safeBuybackInput !== undefined && Math.abs(safeBuybackInput - existingValuationPrice) >= 0.01;
+      isRebuyFromZero ||
+      (safeBuybackInput !== undefined && Math.abs(safeBuybackInput - existingValuationPrice) >= 0.01);
     return {
       isGold: true,
       newQty,
@@ -244,4 +259,14 @@ export function computeGoldAwareBuyUpdate(params: {
     newBalance: newQty * valuationPrice,
     shouldRecordValuationHistory: true,
   };
+}
+
+/**
+ * Single source of truth for an investment asset's effective market value:
+ * - For Gold (dual-priced), always evaluates at buyback/exit price (units * currentUnitPrice).
+ * - For all other assets, evaluates via getGoldPricingMetrics(asset).currentValuation with safe >= 0 guard.
+ */
+export function getInvestmentEffectiveMarketValue(asset: InvestmentAsset): number {
+  if (!asset) return 0;
+  return Math.max(0, getGoldPricingMetrics(asset).currentValuation);
 }

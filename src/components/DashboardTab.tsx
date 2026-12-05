@@ -41,6 +41,8 @@ import {
   isOperatingExpense,
   isInternalTransfer,
   classifyTransaction,
+  normalizeAbsAmount,
+  normalizeLedgerDateYYYYMMDD,
   parseLocalDate,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
@@ -2204,17 +2206,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
 
-  // 5. Budget Status progress
+  // 5. Budget Status progress (exclude non-cash adjustments; use abs amounts)
   const budgetProgress = budgets.map(b => {
     const actual = monthlyTxs
       .filter(
         tx =>
+          !tx.isAdjustment &&
           !isInternalTransfer(tx) &&
           classifyTransaction(tx) !== 'debt_proceeds' &&
           tx.type === b.type &&
           tx.category.toLowerCase() === b.category.toLowerCase()
       )
-      .reduce((sum, tx) => sum + tx.amount, 0);
+      .reduce((sum, tx) => sum + normalizeAbsAmount(tx.amount), 0);
     const percentage = b.limit > 0 ? (actual / b.limit) * 100 : 0;
     return {
       ...b,
@@ -2225,9 +2228,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     };
   });
 
-  // 5b. Automated Budget Monitoring (>90% Limit Exceeded alerts)
+  // 5b. Automated Budget Monitoring (>90% Limit Exceeded alerts — strictly expense budgets, never saving/investment goals!)
   const budgetAlerts = React.useMemo(() => {
-    return budgetProgress.filter(b => b.rawPercentage >= 90);
+    return budgetProgress.filter(b => b.type === 'expense' && b.limit > 0 && b.rawPercentage >= 90);
   }, [budgetProgress]);
 
   // Filter Rentang Waktu State ('this-week' | 'this-month' | 'last-3-months' | 'all')
@@ -2463,12 +2466,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   // Sistem pengingat jatuh tempo (visual notification) dalam 3 hari ke depan (atau overdue)
   const todayDay = actualDay; // Hari ini dinamis mengikuti sistem tanggal actualDay
   
+  // Compute cross-month aware days until dueDay (clamped to month-end for short months like Feb 28/29)
+  const computeDaysUntilMonthlyDueDay = (dueDay: number): number => {
+    const clampedDay = Math.max(1, Math.min(31, Math.round(dueDay)));
+    const todayMidnight = new Date(actualYear, actualMonth - 1, actualDay);
+    const lastDayThisMonth = new Date(actualYear, actualMonth, 0).getDate();
+    const thisMonthDue = new Date(actualYear, actualMonth - 1, Math.min(clampedDay, lastDayThisMonth));
+    const diffThisMonth = Math.round(
+      (thisMonthDue.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    if (diffThisMonth >= -5) return diffThisMonth;
+    // Roll forward to next month when this month's due date passed >5 days ago (catches cross-month bills e.g. Mar 30 -> Apr 1)
+    const nextMonthIdx = actualMonth; // 0-indexed next month
+    const lastDayNextMonth = new Date(actualYear, nextMonthIdx + 1, 0).getDate();
+    const nextMonthDue = new Date(actualYear, nextMonthIdx, Math.min(clampedDay, lastDayNextMonth));
+    return Math.round(
+      (nextMonthDue.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24)
+    );
+  };
+
   const upcomingPayments = [
     // 1. Dari Kartu Kredit dan PayLater
     ...creditCardAndPaylaterAccounts
       .filter(acc => getAccountCreditBill(acc) > 0 && acc.dueDay !== undefined)
       .map(acc => {
-        const diff = (acc.dueDay || 0) - todayDay;
+        const diff = computeDaysUntilMonthlyDueDay(acc.dueDay || 1);
         return {
           id: acc.id,
           name: acc.name,
@@ -2482,7 +2504,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     ...debts
       .filter(debt => debt.balance > 0 && debt.dueDay !== undefined)
       .map(debt => {
-        const diff = (debt.dueDay || 0) - todayDay;
+        const diff = computeDaysUntilMonthlyDueDay(debt.dueDay || 1);
         return {
           id: debt.id,
           name: debt.name,
@@ -2501,7 +2523,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   
   // Total nominal pada bulan kalender yang aktif
   const calMonthlyTxs = transactions.filter(tx => {
-    return tx.date.startsWith(`${calYear}-${String(calMonth).padStart(2, '0')}`);
+    const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+    return Boolean(normDate && normDate.startsWith(`${calYear}-${String(calMonth).padStart(2, '0')}`));
   });
   
   const calMonthlySummary = calculateIncomeStatementSummary(calMonthlyTxs);
@@ -4040,15 +4063,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   return <div key={`empty-${idx}`} className="bg-slate-50/30 rounded-lg border border-slate-100/50 min-h-[72px]" />;
                 }
 
-                // Ambil data transaksi harian
+                // Ambil data transaksi harian (dinormalisasi bebas UTC & sinkron dengan header kalender)
                 const dateString = `${calYear}-${String(calMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const dayTxs = transactions.filter(t => t.date === dateString);
-                
-                const income = dayTxs.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
-                const expense = dayTxs.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
-                const saving = dayTxs.filter(t => t.type === 'saving').reduce((sum, t) => sum + t.amount, 0);
-                const investment = dayTxs.filter(t => t.type === 'investment').reduce((sum, t) => sum + t.amount, 0);
-                const outflow = expense + saving + investment;
+                const dayTxs = transactions.filter(t => normalizeLedgerDateYYYYMMDD(t.date) === dateString);
+                const daySummary = calculateIncomeStatementSummary(dayTxs);
+                const income = daySummary.operatingIncome;
+                const outflow = daySummary.operatingExpense + daySummary.emergencyAdditions + daySummary.investmentPurchases;
 
                 const isSelected = selectedDateStr === dateString;
                 const isTodaySimulated = dateString === systemTodayStr;
@@ -4111,7 +4131,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 font-black">
                 Daftar Transaksi: {selectedDateStr ? (() => {
                   try {
-                    const d = new Date(selectedDateStr);
+                    const d = parseLocalDate(selectedDateStr);
+                    if (!d) return selectedDateStr;
                     const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
                     return d.toLocaleDateString('id-ID', options);
                   } catch (e) {
@@ -4129,7 +4150,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
           {/* List Transaksi */}
           {(() => {
-            const dayTxs = transactions.filter(t => t.date === selectedDateStr);
+            const dayTxs = transactions.filter(t => normalizeLedgerDateYYYYMMDD(t.date) === selectedDateStr);
             if (dayTxs.length === 0) {
               return (
                 <div className="text-center py-8 text-slate-400 text-xs font-bold">

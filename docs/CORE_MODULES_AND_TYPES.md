@@ -9,13 +9,13 @@ Dokumen ini menjadi kamus rujukan super detail bagi pengembang untuk seluruh tip
 | Tipe / Interface | Field Penting & Keterangan |
 | :--- | :--- |
 | `TransactionType` | `'income' \| 'expense' \| 'transfer' \| 'saving' \| 'investment'` |
-| `AccountType` | `'cash' \| 'bank' \| 'e-wallet' \| 'credit_card' \| 'paylater'` |
-| `Account` | `id`, `name`, `type`, `startingBalance`, `currentBalance`, opsional `creditLimit`, `usedLimit`, `dueDay`, `coaCode` |
-| `Transaction` | `id`, `date` (`YYYY-MM-DD`), `accountId`, `toAccountId?`, `type`, `category`, `description`, `amount`, `debtId?`, `investmentAssetId?`, `investmentUnits?`, `fixedAssetId?`, `isAdjustment?`, `coaCode?` |
+| `AccountType` | `'cash' \| 'bank' \| 'e-wallet' \| 'credit-card' \| 'paylater'` |
+| `Account` | `id`, `name`, `type`, `startingBalance`, `currentBalance`, opsional `creditLimit`, `usedLimit`, `initialDebt`, `openingDate`, `openingBalanceEntryId`, `dueDay`, `coaCode` |
+| `Transaction` | `id`, `date` (`YYYY-MM-DD`), `accountId`, `linkedAccountId?`, `type`, `receiptType?`, `category`, `description`, `amount`, `linkedDebtId?`, `linkedInvestmentId?`, `investmentCostBasis?`, `investmentFeeOrTax?`, `investmentTaxTreatment?`, `linkedFixedAssetId?`, `isAdjustment?`, `adjustmentType?`, `reversalOfTxId?`, `coaDebitCode?`, `coaCreditCode?` |
 | `RecurringTransaction` | `id`, `title`, `type`, `category`, `amount`, `accountId`, `toAccountId?`, `frequency` (`'daily'\|'weekly'\|'monthly'\|'yearly'`), `dayOfMonth`, `isActive`, `description`, `lastProcessedDate` |
 | `RiskProfile` | `'Konservatif' \| 'Moderat' \| 'Agresif'` |
-| `InvestmentPriceHistory` | `id`, `assetId`, `assetName`, `date`, `unitPrice`, `previousUnitPrice?`, `changePercentage?`, `note?` |
-| `InvestmentAsset` | `id`, `name`, `category`, `balance`, `dateAdded`, `initialCapital`, `quantity?`, `units?`, `unitName?`, `purchaseUnitPrice?`, `currentUnitPrice?`, `unitPrice?`, `dividendsOrInterest?`, `priceHistory?` |
+| `InvestmentPriceHistory` | `id`, `assetId`, `assetName`, `date`, `unitPrice` (Harga Pasar / Buyback), `buyUnitPrice?` (Harga Beli Emas), `previousUnitPrice?`, `changePercentage?`, `note?` |
+| `InvestmentAsset` | `id`, `name`, `category`, `balance`, `dateAdded`, `initialCapital`, `quantity?`, `units?`, `unitName?`, `purchaseUnitPrice?`, `currentUnitPrice?`, `marketBuyPrice?` (Dual-Pricing Emas), `unitPrice?`, `dividendsOrInterest?`, `priceHistory?` |
 | `FixedAssetCategory` | Kategori aset tetap (`'Properti & Bangunan'`, `'Kendaraan'`, `'Elektronik & Peralatan'`, `'Mesin & Aset Produktif'`, `'Lainnya'`) |
 | `FixedAssetAdjustment` | `id`, `date`, `type` (`'revaluation' \| 'depreciation' \| 'impairment' \| 'addition'`), `amount`, `note`, `previousValue`, `newValue` |
 | `FixedAsset` | `id`, `name`, `category`, `acquisitionDate`, `acquisitionCost`, `currentValue`, `usefulLifeYears`, `salvageValue`, `isDepreciable`, `linkedDebtId?`, `kprFullAcquisitionValue?`, `kprIsPaidOff?`, `kprPaidPrincipalLock?`, `rateEffectiveDate?`, `adjustments?` |
@@ -80,9 +80,9 @@ Berisi 3.729 baris logika akuntansi inti. Berikut seluruh kelompok simbol & fung
 
 ## 3. Master COA, Kategori, & Preset KPR
 
-### 3.1 `src/coaUtils.ts` (741 baris)
-- `AccountCOA` (interface), `DEFAULT_COA_LIST` (daftar akun COA standar `1110–5990`), `CoaReportScopeInfo`, `getCoaReportScope()`.
-- Persistensi COA & log perubahan: `getStoredCoaList()`, `saveStoredCoaList()`, `getAccountCoaMapping()`, `MasterChangeLog`, `getMasterChangeLogs()`, `addMasterChangeLog()`, `clearMasterChangeLogs()`.
+### 3.1 `src/coaUtils.ts`
+- `AccountCOA` (interface), `DEFAULT_COA_LIST` (**46 akun COA kanonis `1100–5970`**, 100% sinkron dengan `user_master_configs.coa_list` PostgreSQL), `CoaReportScopeInfo`, `getCoaReportScope()`.
+- Persistensi COA & auto-upgrade: `mergeMissingDefaultCoas()` (termasuk auto-upgrade label legacy `1500`/`1590`), `hydrateMasterCoaAndLogs()`, `getStoredCoaList()`, `saveStoredCoaList()`, `getAccountCoaMapping()`, `MasterChangeLog`, `getMasterChangeLogs()`, `addMasterChangeLog()`, `clearMasterChangeLogs()`.
 - Integritas & Pembersihan: `MasterIntegrityReport`, `validateMasterIntegrityOnLoad()`, `CoaSyncReportItem`, `CoaSyncReport`, `synchronizeAccountsAndCOA()`, `ScannedLedgerAnomalyRow`, `CoaScanResult`, `scanCoaDuplicatesAndUnused()`, `autoMergeAndCleanupCoas()`, `factoryResetMasterData()`.
 
 ### 3.2 `src/categoryHierarchy.ts` (1.343 baris)
@@ -97,18 +97,19 @@ Berisi 3.729 baris logika akuntansi inti. Berikut seluruh kelompok simbol & fung
 
 ---
 
-## 4. Klien API, Ekspor Laporan, & Utilitas Pendukung
+## 4. Klien API, Modul Investasi/Audit/Utang, Ekspor Laporan, & Utilitas Pendukung (37 Modul di `src/utils/`)
 
-| Berkas | Simbol & Fungsi Ekspor |
+| Berkas | Simbol & Fungsi Ekspor Utama |
 | :--- | :--- |
-| **`src/apiClient.ts`** | `DEFAULT_POSTGRES_PROVIDER`, `DEFAULT_POSTGRES_SSL_MODE`, `PostgresSslMode`, `PostgresConnectionConfig`, `parseSecurePostgresConfig`, `getSecureDatabaseConfig`, `PostgresUserCredentials`, `HealthCheckResult`, `ClientLogEntry`, `logClientInteraction`, `getClientInteractionLogs`, `clearClientInteractionLogs`, `fetchServerDbLogs`, `ColumnInfo`, `TableSchemaResult`, `checkTableSchema`, `UsersInspectionResult`, `fetchUsersInspection`, `fixUsersSchema`, `rebuildDatabaseSchema`, `checkPostgresHealth`, `loginUserPostgres`, `registerUserPostgres`, `requestForgotPasswordPostgres`, `fetchCurrentSessionPostgres`, `logoutUserPostgres`, `changePasswordPostgres`, `deleteAccountPostgres`, `syncToPostgres`, `syncFromPostgres`. |
-| **`src/utils/cashFlowSankey.ts`** | Tipe: `SankeyPeriodMode`, `QuarterNum`, `SankeyLedgerEntry`, `IndexedSankeyTransaction`, `SankeyPeriodIndex`, `SankeySubCategoryShare`, `SankeyDrilldownSelection`, `PeriodCashFlowAggregation`. Konstanta: `QUARTER_LABELS`. Fungsi: `formatMonthLabelID`, `getQuarterFromMonth`, `getPeriodRangeLabel`, `buildSankeyPeriodIndex` (pre-indexing `Map` per bulan/kuartal/tahun + klasifikasi sekali jalan), `lookupSankeyPeriodEntries` (pencarian periode `O(1)`), `getAvailablePeriodOptions`, `filterTransactionsBySankeyPeriod`, `aggregatePeriodCashFlowIndexed`, `aggregatePeriodCashFlow`. |
-| **`src/utils/exportFinancialReports.ts`** (854 baris) | `exportIncomeStatementToCSV`, `exportBalanceSheetToCSV`, `exportCashFlowToCSV`, `exportBudgetRealizationToCSV`, `exportReportSectionToPDF`, `MonthlyBalanceAndIncomeSummary`, `buildMonthlyBalanceAndIncomeSummary`, `exportMonthlyBalanceAndIncomePDF`. |
-| **`src/utils/exportInvestment.ts`** (298 baris) | `exportInvestmentsToCSV`, `exportInvestmentsToPDF`. |
-| **`src/utils/cryptoBackup.ts`** (131 baris) | `EncryptedBackupPayload`, `encryptBackupData`, `decryptBackupData`. |
-| **`src/utils/secureStorage.ts`** (133 baris) | `encryptStorageValue`, `decryptStorageValue`, `secureStorage`. |
-| **`src/utils/formatters.ts`** (62 baris) | `formatCurrency`, `parseCurrencyInput`, `formatterIDR`, `formatCurrencyIDR`, `formatShortIDR`. |
-| **`src/utils/dbLogger.ts`** (94 baris) | `DbLogContext`, `DbLogEntry`, `dbLogger`. |
-| **`src/utils/logger.ts`** (68 baris) | `initGlobalLogger`, `logger`. |
-| **`src/utils/toast.ts`** (56 baris) | `ToastItem`, `notifyToastsChange`, `showToast`, `removeToast`, `clearAllToasts`, `subscribeToasts`. |
-| **`src/initialData.ts`** (273 baris) | `INITIAL_ACCOUNTS`, `INITIAL_BUDGETS`, `INITIAL_TRANSACTIONS`, `INITIAL_DEBTS`, `INITIAL_EMERGENCY_CONFIG`, `INITIAL_EMERGENCY_TXS`, `INITIAL_INVESTMENTS`, `INITIAL_RECURRING_TRANSACTIONS`. |
+| **`src/apiClient.ts`** | Klien HTTP cookie `HttpOnly` (`nw_session`): `checkPostgresHealth`, `loginUserPostgres`, `registerUserPostgres`, `requestForgotPasswordPostgres`, `fetchCurrentSessionPostgres`, `logoutUserPostgres`, `changePasswordPostgres`, `deleteAccountPostgres`, `syncToPostgres`, `syncFromPostgres`, `fetchServerDbLogs`, `checkTableSchema`, `fetchUsersInspection`. |
+| **`src/utils/accountingLedger.ts`** | Mesin double-entry (`buildTransactionJournal`, `buildJournalLedger`, `calculateCoaLedgerBalances`, `areJournalLinesBalanced`, `computeAdjustmentAccrualWindow`, `reconcileCreditAccountBalances`, MTM `1580`/`3300 OCI`, biaya broker `5910`, `TRANSFER_CLEARING_CODE = '1190'`). |
+| **`src/utils/goldPricing.ts`** | Mesin **Dual-Pricing Emas / Logam Mulia**: `isGoldInvestmentAsset`, `getGoldPricingMetrics` (Avg Buy Price vs Buyback NRV, Spread, BEP), `computeGoldAwareBuyUpdate` (DCA & re-buy reset), `getInvestmentEffectiveMarketValue`. |
+| **`src/utils/monthlyClosingAudit.ts`** | Tutup Buku Bulanan (6 gerbang Personal / 12 gerbang Audit + Period Lock), rekonstruksi historis *as-of `periodEnd`*, Jurnal Penutup Akhir Tahun COA `3200` (`buildYearEndClosingDraft`), arsip dokumen `YYYY/MM/PARTY`, & checklist audit 10 seksi. |
+| **`src/utils/dayBookAndTds.ts`** | Day Book Kas/Bank/Digital 31 kolom (`buildDailyCashBankBook`, `buildMonthlyDayBookSummary`, `buildDayBookCSV`) & Register Pajak TDS/PPh 25 kolom (`evaluateTdsRecordCompliance`, `computeTdsPeriodSummary`, `buildTdsRegisterCSV`). |
+| **`src/utils/partyAndPettyCash.ts`** | Rekonsiliasi Pihak 27 kolom (`suggestPartyLedgerItems`, `evaluatePartyReconCompliance`, `computePartyReconSummary`, `buildPartyReconCSV`) & Kas Kecil Imprest COA `1110` 24 kolom (`recomputePettyCashRunningBalances`, `evaluatePettyCashCount`, `evaluatePettyCashCompliance`, `computePettyCashSummary`, `buildPettyCashCSV`). |
+| **`src/utils/masterReferenceCatalog.ts`** & **`masterDataAudit.ts`** & **`setupSheetReference.ts`** | Katalog master dinamis PostgreSQL (kategori, parameter PPh/PTKP, audit), auditor/optimizer Master Data, dan importer CSV/TSV referensi Setup Sheet. |
+| **`src/utils/debtStrategyAnalytics.ts`**, **`debtAcceleration.ts`**, **`debtAlternativeAndDti.ts`**, **`debtPayoffTrends.ts`**, **`debtProgressAndMilestones.ts`**, **`debtRefinancing.ts`**, **`loanProviderPresets.ts`**, **`balanceSheetLiabilities.ts`** | IRR aktuaria flat (`solveFlatToEffectiveApr`), Avalanche/Snowball rollover + guard amortisasi negatif, simulator DTI & windfall, tren penurunan utang, progres/milestone, kelayakan refinancing, preset pinjaman, dan pemisahan liabilitas Neraca. |
+| **`src/utils/cashFlowSankey.ts`**, **`cashBankTrend.ts`**, **`spendingBreakdown.ts`**, **`spendingTrends.ts`**, **`anomalyDetection.ts`**, **`budgetProjection.ts`**, **`aiInsightsAndGoals.ts`**, **`categorySimilarityMatcher.ts`**, **`accountingHistoryReview.ts`** | Indeks periode `O(1)` Sankey, tren saldo kas/bank 6 bulan, breakdown & tren belanja, deteksi anomali, proyeksi anggaran, insight AI, pencocok kategori, dan tinjauan histori akuntansi. |
+| **`src/utils/exportFinancialReports.ts`**, **`exportInvestment.ts`**, **`exportMonthlyTransactionsCsv.ts`** | Ekspor CSV & PDF Laba-Rugi, Neraca, Arus Kas (termasuk `equityInflows`), Paket Tutup Buku A4, portofolio investasi (dual-price emas), dan transaksi bulanan anti-CSV-injection (`escapeCsvCell`). |
+| **`src/utils/cryptoBackup.ts`**, **`secureStorage.ts`**, **`formatters.ts`**, **`auditLogger.ts`**, **`dbLogger.ts`**, **`logger.ts`**, **`toast.ts`** | Cadangan terenkripsi PBKDF2-100k + AES-GCM-256, penyimpanan preferensi ringan non-finansial, formatter IDR, audit log, redaksi log DB/produksi, dan toast global. |
+| **`src/initialData.ts`** | Dataset demo opsional (hanya dipakai bila pengguna baru secara eksplisit memilih mode sampel saat registrasi pertama). |

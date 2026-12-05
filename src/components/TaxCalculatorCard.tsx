@@ -63,6 +63,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
 
   // Detect Final-Tax / Tax-Exempt Indonesian personal investment income so it is NOT double-taxed under PPh 21 progressive brackets
   const isFinalOrExemptInvestmentIncome = (t: Transaction): boolean => {
+    if (t.investmentTaxTreatment === 'progressive') return false;
     if (t.investmentTaxTreatment === 'final' || t.investmentTaxTreatment === 'exempt') return true;
     if (t.linkedInvestmentId && t.type === 'income') return true;
     if (t.coaCreditCode === '4300' || t.coaCreditCode === '4320') return true;
@@ -87,11 +88,28 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
     let finalInvTotal = 0;
     let finalInvCount = 0;
     transactions.forEach((t) => {
-      if (!isOperatingIncome(t)) return;
       if (!t.date) return;
       const y = parseLocalDate(t.date)?.getFullYear();
       if (y !== selectedYear) return;
       const amt = normalizeAbsAmount(t.amount);
+      // Realized investment disposal gains (COA 4320, e.g. stock/gold/mutual fund sales)
+      if (
+        (t.linkedInvestmentAction === 'sell' || (t.category || '').toLowerCase().includes('penjualan investasi')) &&
+        t.investmentCostBasis !== undefined
+      ) {
+        const grossProceeds = amt + normalizeAbsAmount(t.investmentFeeOrTax);
+        const realizedGain = Math.max(0, grossProceeds - normalizeAbsAmount(t.investmentCostBasis));
+        if (realizedGain > 0) {
+          if (t.investmentTaxTreatment === 'progressive') {
+            progressiveTotal += realizedGain;
+          } else {
+            finalInvTotal += realizedGain;
+            finalInvCount += 1;
+          }
+        }
+        return;
+      }
+      if (!isOperatingIncome(t)) return;
       if (isFinalOrExemptInvestmentIncome(t)) {
         finalInvTotal += amt;
         finalInvCount += 1;

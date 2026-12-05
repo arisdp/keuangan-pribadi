@@ -837,16 +837,21 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const handleAmountChangeWithUnitSync = (newAmountVal: string) => {
     setAmount(newAmountVal);
     const tot = parseFloat(newAmountVal);
+    const fee =
+      type === 'income' && category === 'Penjualan Investasi'
+        ? Math.max(0, parseFloat(invSellFeeOrTax) || 0)
+        : 0;
+    const effectiveGross = !isNaN(tot) && tot > 0 ? tot + fee : NaN;
     const p = parseFloat(invUnitPrice);
     const q = parseFloat(invQuantity);
     const multiplier = invUnitName === 'Lot' ? 100 : 1;
 
-    if (!isNaN(tot) && tot > 0) {
+    if (!isNaN(effectiveGross) && effectiveGross > 0) {
       if (!isNaN(p) && p > 0 && lastManualInvFieldRef.current !== 'qty') {
-        const calcQ = tot / (p * multiplier);
+        const calcQ = effectiveGross / (p * multiplier);
         setInvQuantity(Number.isInteger(calcQ) ? calcQ.toString() : Number(calcQ.toFixed(6)).toString());
       } else if (!isNaN(q) && q > 0) {
-        const calcP = tot / (q * multiplier);
+        const calcP = effectiveGross / (q * multiplier);
         setInvUnitPrice(Number.isInteger(calcP) ? calcP.toString() : Number(calcP.toFixed(2)).toString());
       }
     }

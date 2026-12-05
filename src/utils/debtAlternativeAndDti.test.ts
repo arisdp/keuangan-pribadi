@@ -266,4 +266,55 @@ describe('computeDebtToIncomeImpact', () => {
     assert.ok(dtiProj.projectedDtiMonth12 <= 25.0);
     assert.ok(dtiProj.monthlyCashFreedMonth12 >= 1_500_000);
   });
+
+  it('guards against negative amortization explosion and reflects 0% DTI on Month-1 full windfall payoff', () => {
+    // 1) Negative amortization input (150k/mo < 200k/mo first-month interest) must not explode to billions
+    const negAmort = simulateAlternativeStrategyComparison({
+      debts: [
+        { id: 'd-neg', name: 'Pinjaman Tinggi', balance: 10_000_000, interestRate: 24, minPayment: 150_000 },
+      ],
+      currentStrategy: 'avalanche',
+      currentExtraMonthly: 0,
+      alternative: {
+        strategy: 'avalanche',
+        enableExtraMonthly: true,
+        extraMonthlyPayment: 100_000,
+        enableLumpSum: false,
+        lumpSumAmount: 0,
+        lumpSumMonth: 1,
+        enableAnnualStepUp: false,
+        annualStepUpAmount: 0,
+      },
+      referenceDate: REF_DATE,
+    });
+    assert.ok(negAmort.minimumBaseline.totalInterest < 1_000_000_000);
+
+    // 2) Full Month-1 windfall clearance must drop Month-1/6/12 DTI to 0.0%
+    const fullClear = simulateAlternativeStrategyComparison({
+      debts: [
+        { id: 'd-full', name: 'Utang Tunggal', balance: 10_000_000, interestRate: 18, minPayment: 2_000_000 },
+      ],
+      currentStrategy: 'avalanche',
+      currentExtraMonthly: 0,
+      alternative: {
+        strategy: 'avalanche',
+        enableExtraMonthly: false,
+        extraMonthlyPayment: 0,
+        enableLumpSum: true,
+        lumpSumAmount: 10_000_000,
+        lumpSumMonth: 1,
+        enableAnnualStepUp: false,
+        annualStepUpAmount: 0,
+      },
+      referenceDate: REF_DATE,
+    });
+    const proj = computeSimulatorDtiProjection({
+      comparison: fullClear,
+      effectiveMonthlyIncome: 10_000_000,
+    });
+    assert.equal(proj.currentDtiRatio, 20.0);
+    assert.equal(proj.projectedDtiMonth1, 0);
+    assert.equal(proj.projectedDtiMonth6, 0);
+    assert.equal(proj.projectedDtiMonth12, 0);
+  });
 });

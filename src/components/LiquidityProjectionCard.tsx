@@ -7,6 +7,7 @@ import {
   calculateMonthlyDebtService,
   classifyTransaction,
   getCreditAccounts,
+  normalizeLedgerDateYYYYMMDD,
 } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import {
@@ -65,26 +66,41 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
     transactions.forEach((tx) => {
       if (!tx.date) return;
       const nature = classifyTransaction(tx);
-      if (nature === 'internal_transfer' || nature === 'debt_proceeds') return;
-
-      const ym = tx.date.substring(0, 7);
-      if (!monthlyData[ym]) {
-        monthlyData[ym] = { income: 0, expense: 0 };
+      if (
+        nature === 'internal_transfer' ||
+        nature === 'debt_proceeds' ||
+        nature === 'non_cash_adjustment' ||
+        nature === 'emergency_fund_transfer'
+      ) {
+        return;
       }
 
+      const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+      if (!normDate || normDate.length < 7) return;
+      const ym = normDate.substring(0, 7);
+
       const isCreditCharge = Boolean(tx.accountId && creditAccountIds.has(tx.accountId));
-      if (nature === 'operating_income') {
-        if (!isCreditCharge) monthlyData[ym].income += Math.abs(tx.amount);
+      let incDelta = 0;
+      let expDelta = 0;
+      if (nature === 'operating_income' || nature === 'investment_sell') {
+        if (!isCreditCharge) incDelta = Math.abs(tx.amount);
       } else if (
         nature === 'operating_expense' ||
         nature === 'debt_principal_pay' ||
-        nature === 'emergency_fund_transfer' ||
-        nature === 'investment_buy'
+        nature === 'investment_buy' ||
+        nature === 'fixed_asset_buy'
       ) {
         if (tx.type !== 'income' && !isCreditCharge) {
-          monthlyData[ym].expense += Math.abs(tx.amount);
+          expDelta = Math.abs(tx.amount);
         }
       }
+      if (incDelta <= 0 && expDelta <= 0) return;
+
+      if (!monthlyData[ym]) {
+        monthlyData[ym] = { income: 0, expense: 0 };
+      }
+      monthlyData[ym].income += incDelta;
+      monthlyData[ym].expense += expDelta;
     });
 
     const months = Object.keys(monthlyData);
@@ -123,13 +139,20 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
 
     const currentLiabilities = creditPaylaterLiabilities + shortTermDebtPortion;
 
-    // Current Ratio (Liquidity Ratio)
-    const currentRatio = currentLiabilities > 0 ? liquidAssets / currentLiabilities : 5.0;
+    // Current Ratio (Liquidity Ratio) — consistent zero-liability handling (never invent 5.0x when liquidAssets === 0!)
+    const isInfiniteRatio = currentLiabilities <= 0 && liquidAssets > 0;
+    const currentRatio =
+      currentLiabilities > 0
+        ? liquidAssets / currentLiabilities
+        : isInfiniteRatio
+          ? 10.0
+          : 0;
 
     return {
       liquidAssets,
       currentLiabilities,
       currentRatio,
+      isInfiniteRatio,
     };
   }, [accounts, debts, emergencyTransactions, emergencyBalance]);
 
@@ -165,13 +188,22 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
         accumLiabilities = Math.max(0, accumLiabilities - minDebtPay * 0.5);
       }
 
-      const ratio = accumLiabilities > 0 ? accumLiquidAssets / accumLiabilities : Math.min(10, accumLiquidAssets / 1000000);
+      const isInf = accumLiabilities <= 0 && accumLiquidAssets > 0;
+      const ratio =
+        accumLiabilities > 0
+          ? accumLiquidAssets / accumLiabilities
+          : isInf
+            ? 10.0
+            : 0;
       const roundedRatio = Math.round(ratio * 100) / 100;
 
       let status: 'optimal' | 'adequate' | 'risk' = 'optimal';
       let statusLabel = 'Sangat Solven (Ideal)';
 
-      if (roundedRatio < 1.0) {
+      if (accumLiabilities <= 0 && accumLiquidAssets <= 0) {
+        status = 'adequate';
+        statusLabel = 'Belum Ada Kas & Utang';
+      } else if (roundedRatio < 1.0) {
         status = 'risk';
         statusLabel = 'Bahaya Insolvensi (< 1.0)';
       } else if (roundedRatio < 1.5) {
@@ -253,14 +285,14 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
           </span>
           <span
             className={`text-lg font-black font-mono px-3 py-0.5 rounded-xl text-white shadow-xs ${
-              currentBaseline.currentRatio >= 2.0
+              currentBaseline.isInfiniteRatio || currentBaseline.currentRatio >= 1.5
                 ? 'bg-emerald-600'
                 : currentBaseline.currentRatio >= 1.0
                 ? 'bg-amber-500'
                 : 'bg-rose-600'
             }`}
           >
-            {currentBaseline.currentRatio.toFixed(2)}x
+            {currentBaseline.isInfiniteRatio ? '∞x' : `${currentBaseline.currentRatio.toFixed(2)}x`}
           </span>
         </div>
       </div>

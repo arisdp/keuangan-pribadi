@@ -3,6 +3,7 @@ import { InvestmentGoal, InvestmentAsset } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { formatterIDR } from '../utils/formatters';
 import { parseLocalDate, toLocalYYYYMMDD } from '../utils/accountingEngine';
+import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
 import { showToast } from '../utils/toast';
 import { DEFAULT_MASTER_REFERENCE_CATALOG } from '../utils/masterReferenceCatalog';
 import {
@@ -79,10 +80,10 @@ export function calculateInvestmentDuration(
   }
 
   let months = 0;
-  if (r <= 0) {
+  if (Math.abs(r) < 1e-12) {
     months = Math.ceil(remainingNeeded / monthlyContribution);
   } else if ((monthlyContribution || 0) <= 0) {
-    if (currentAmount <= 0) {
+    if (currentAmount <= 0 || r < 0) {
       return { months: 999, years: 99, remMonths: 11, targetReachedDateStr: 'Perlu saldo awal atau top-up' };
     }
     const ratio = targetAmount / currentAmount;
@@ -90,7 +91,16 @@ export function calculateInvestmentDuration(
   } else {
     const numerator = targetAmount * r + monthlyContribution;
     const denominator = currentAmount * r + monthlyContribution;
-    if (denominator <= 0) {
+    // When r < 0 and PMT <= target * |r|, asymptotic ceiling PMT/|r| can never reach targetAmount
+    if (r < 0 && (numerator <= 0 || denominator <= 0 || r <= -1)) {
+      return {
+        months: 999,
+        years: 99,
+        remMonths: 11,
+        targetReachedDateStr: 'Target tak tercapai (imbal hasil negatif)',
+      };
+    }
+    if (denominator <= 0 || numerator / denominator <= 0) {
       months = Math.ceil(remainingNeeded / monthlyContribution);
     } else {
       months = Math.ceil(Math.log(numerator / denominator) / Math.log(1 + r));
@@ -239,7 +249,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
     if (formLinkedAssetId) {
       const linkedAsset = investments.find((i) => i.id === formLinkedAssetId);
       if (linkedAsset) {
-        finalCurrentAmount = linkedAsset.balance;
+        finalCurrentAmount = getInvestmentEffectiveMarketValue(linkedAsset);
       }
     }
 
@@ -312,11 +322,14 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
     setTopUpAmount(0);
   };
 
-  // Summary Metrics (resolve linkedAssetId valuation consistently with cards)
-  const resolveGoalCurrentAmount = (goal: InvestmentGoal) =>
-    goal.linkedAssetId
-      ? investments.find((i) => i.id === goal.linkedAssetId)?.balance ?? goal.currentAmount
-      : goal.currentAmount;
+  // Summary Metrics (resolve linkedAssetId valuation consistently with cards via buyback-aware market value)
+  const resolveGoalCurrentAmount = (goal: InvestmentGoal) => {
+    if (goal.linkedAssetId) {
+      const linked = investments.find((i) => i.id === goal.linkedAssetId);
+      if (linked) return getInvestmentEffectiveMarketValue(linked);
+    }
+    return goal.currentAmount;
+  };
 
   const totalTargetValue = goals.reduce((sum, g) => sum + g.targetAmount, 0);
   const totalAccumulatedValue = goals.reduce((sum, g) => sum + resolveGoalCurrentAmount(g), 0);
@@ -605,16 +618,25 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => {
-                        setTopUpGoal(goal);
-                        setTopUpAmount(0);
-                      }}
-                      className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded-lg text-[10px] font-extrabold transition cursor-pointer flex items-center gap-1"
-                      title="Tambah Modal Saldo Target"
-                    >
-                      <Plus className="h-3 w-3" /> Top Up
-                    </button>
+                    {goal.linkedAssetId ? (
+                      <span
+                        className="px-2 py-1 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-lg text-[10px] font-bold border border-blue-200/70 dark:border-blue-800/60"
+                        title="Saldo target ini tersinkron otomatis dari aset portofolio terhubung. Catat pembelian baru di menu Transaksi atau Portofolio."
+                      >
+                        Sinkron Aset
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setTopUpGoal(goal);
+                          setTopUpAmount(0);
+                        }}
+                        className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded-lg text-[10px] font-extrabold transition cursor-pointer flex items-center gap-1"
+                        title="Tambah Modal Saldo Target"
+                      >
+                        <Plus className="h-3 w-3" /> Top Up
+                      </button>
+                    )}
                     <button
                       onClick={() => handleOpenEditModal(goal)}
                       className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer"

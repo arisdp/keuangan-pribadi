@@ -688,7 +688,7 @@ export interface PettyCashEntryRecord {
   countVariance: number | null; // runningCashBalance - physicalCount, null when not counted
   varianceStatus: PettyCashVarianceStatus;
   investigationNotes?: string;
-  ledgerAccount: string; // e.g., '1001 - Kas Kecil'
+  ledgerAccount: string; // e.g., '1110 - Kas Kecil'
   entryVerified: YesNoFlag;
   notes?: string;
   updatedAt?: string;

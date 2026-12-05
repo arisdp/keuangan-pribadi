@@ -1554,6 +1554,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     <span>Penerimaan / Pencairan Pinjaman Utang Baru</span>
                     <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.debtProceedsInflows)}</span>
                   </div>
+                  {(cashflowData.equityInflows || 0) > 0 && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Setoran Modal / Injeksi Ekuitas Awal</span>
+                      <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.equityInflows)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-slate-600">
                     <span>Pembayaran Cicilan Pokok Utang & KPR</span>
                     <span className="font-mono text-amber-600 font-bold">-{formatterIDR.format(cashflowData.debtPaymentOutflows)}</span>

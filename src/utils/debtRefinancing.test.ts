@@ -200,6 +200,34 @@ describe('evaluatePortfolioRefinancing', () => {
     assert.ok(summary.weightedAvgCurrentApr > summary.weightedAvgMarketApr);
     assert.equal(summary.topOpportunity?.debtId, 'd-kpr');
   });
+
+  it('preserves true 15-year KPR amortization schedule without artificial 0.5%/mo principal floor', () => {
+    const kprBenchmark: MarketRateBenchmark = {
+      bucket: 'kpr',
+      label: 'KPR Take Over',
+      typicalRateLow: 6.5,
+      typicalRateHigh: 8.5,
+      suggestedRefiApr: 7.5,
+      typicalFeePct: 1.5,
+      productExample: 'KPR Fixed Take Over',
+      notes: 'Benchmark KPR',
+    };
+    // Rp 400M @ 11.5% APR, 15 yrs -> true annuity payment Rp 4,672,759/mo, 180 months, total interest ~Rp 441.1M
+    const res = evaluateDebtRefinancing({
+      debt: {
+        id: 'kpr-15y',
+        name: 'KPR 15 Tahun',
+        category: 'KPR / Properti',
+        balance: 400_000_000,
+        interestRate: 11.5,
+        minPayment: 4_672_759,
+      },
+      benchmark: kprBenchmark,
+      repaymentMode: 'same-term',
+    });
+    assert.ok(res.estimatedRemainingMonths >= 178 && res.estimatedRemainingMonths <= 182);
+    assert.ok(res.currentTotalInterest >= 435_000_000 && res.currentTotalInterest <= 448_000_000);
+  });
 });
 
 describe('extractJsonObjectFromGroundedText', () => {

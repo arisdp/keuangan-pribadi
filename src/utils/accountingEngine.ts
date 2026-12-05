@@ -11,6 +11,7 @@ import {
   JournalLine,
   Transaction,
 } from '../types';
+import { getInvestmentEffectiveMarketValue } from './goldPricing';
 
 export const ENGINE_DEFAULT_KPR_COA_MAPPING: KprCoaMappingConfig = {
   propertyAssetCode: '1600',
@@ -385,7 +386,7 @@ export function calculateTotalEmergencyFund(
 }
 
 export function calculateTotalInvestments(investments: InvestmentAsset[]): number {
-  return (investments || []).reduce((sum, inv) => sum + (inv.balance || 0), 0);
+  return (investments || []).reduce((sum, inv) => sum + getInvestmentEffectiveMarketValue(inv), 0);
 }
 
 export function isKprDebtRecord(
@@ -1414,7 +1415,9 @@ export function updateAccountMetadataAndStartingBalance(
   newName?: string
 ): Account {
   const safeStart = normalizeAbsAmount(newStartingBalance);
-  const oldStart = normalizeAbsAmount(acc?.startingBalance);
+  const oldStart = normalizeAbsAmount(
+    isCreditAccount(acc) ? (acc?.creditLimit ?? acc?.startingBalance) : acc?.startingBalance
+  );
   const diff = safeStart - oldStart;
   const updatedBase: Account = {
     ...acc,
@@ -1808,6 +1811,17 @@ export function calculateAccountGLBalance(
         calculatedDelta += tx.type === 'income'
           ? normalizeAbsAmount(tx.amount)
           : -normalizeAbsAmount(tx.amount);
+      } else if (
+        tx.adjustmentType === 'subledger_posting' &&
+        tx.accountId === acc.id
+      ) {
+        const accCoa = acc.coaCode || (acc.type === 'cash' ? '1100' : acc.type === 'e-wallet' ? '1300' : '1200');
+        if (tx.coaDebitCode === accCoa || tx.coaCreditCode === accCoa) {
+          txCount += 1;
+          calculatedDelta += tx.coaDebitCode === accCoa
+            ? normalizeAbsAmount(tx.amount)
+            : -normalizeAbsAmount(tx.amount);
+        }
       }
       return;
     }
@@ -2303,11 +2317,27 @@ export function calculateIncomeStatementSummary(
         } else if (tx.adjustmentType === 'debt_interest_accrual') {
           nonCashAccruedInterest += amt;
           nonCashAdjustments += amt;
+        } else if (tx.adjustmentType === 'subledger_posting') {
+          const debitStarts5 = (tx.coaDebitCode || '').startsWith('5');
+          const creditStarts4 = (tx.coaCreditCode || '').startsWith('4');
+          const debitStarts4 = (tx.coaDebitCode || '').startsWith('4');
+          const creditStarts5 = (tx.coaCreditCode || '').startsWith('5');
+          if (debitStarts5) operatingExpense += amt;
+          else if (creditStarts5) operatingExpense -= amt;
+          if (creditStarts4) operatingIncome += amt;
+          else if (debitStarts4) operatingIncome -= amt;
+          if (!debitStarts5 && !creditStarts4 && !debitStarts4 && !creditStarts5) {
+            nonCashAdjustments += amt;
+          }
         } else if (tx.adjustmentType === 'reversal') {
           if (tx.coaCreditCode === '5950' || tx.coaCreditCode === '5960') {
             nonCashDepreciation -= amt;
           } else if (tx.coaCreditCode === '5810') {
             nonCashAccruedInterest -= amt;
+          } else if ((tx.coaCreditCode || '').startsWith('5')) {
+            operatingExpense -= amt;
+          } else if ((tx.coaDebitCode || '').startsWith('4')) {
+            operatingIncome -= amt;
           }
           nonCashAdjustments -= amt;
         } else if (tx.adjustmentType !== 'year_end_closing') {
@@ -2355,6 +2385,7 @@ export interface CashFlowSummary {
   financingOutflows: number;
   debtPaymentOutflows: number;
   debtProceedsInflows: number;
+  equityInflows: number;
   nonCashCreditOutflows: number;
   netFinancing: number;
   netCashChange: number;
@@ -2386,6 +2417,8 @@ export function calculateCashFlowStatement(
 
     switch (nature) {
       case 'operating_income':
+      case 'receivable_collection':
+      case 'customer_advance':
         if (!isCreditCharge) operatingInflows += amt;
         break;
       case 'operating_expense':
@@ -2475,6 +2508,7 @@ export function calculateCashFlowStatement(
     financingOutflows,
     debtPaymentOutflows,
     debtProceedsInflows,
+    equityInflows,
     nonCashCreditOutflows,
     netFinancing,
     netCashChange,
@@ -2483,6 +2517,8 @@ export function calculateCashFlowStatement(
 
 export interface BalanceSheetSummary {
   liquidAssets: number;
+  receivablesAssets?: number;
+  otherAssets?: number;
   emergencyAssets: number;
   investmentAssets: number;
   investmentHistoricalCost?: number;
@@ -2494,6 +2530,7 @@ export interface BalanceSheetSummary {
   combinedInvestmentAndFixedAssets: number;
   totalAssets: number;
   creditCardPaylaterBills: number;
+  otherCurrentLiabilities?: number;
   activeDebtsBalance: number;
   totalLiabilities: number;
   equity: number;
@@ -2516,10 +2553,32 @@ export function calculateBalanceSheet(
     const existingCodes = new Set(effectiveCoaList.map((c) => c.code));
     if (!existingCodes.has('1580')) {
       effectiveCoaList.push({ code: '1580', category: 'Asset', normalBalance: 'Debet' });
+      existingCodes.add('1580');
     }
     if (!existingCodes.has('3300')) {
       effectiveCoaList.push({ code: '3300', category: 'Equity', normalBalance: 'Kredit' });
+      existingCodes.add('3300');
     }
+    // Auto-register any journalLine COA codes missing from custom coaList so Balance Sheet equation
+    // never drops unmapped codes and falsely reports isBalanced = false.
+    journalLines.forEach((line) => {
+      const code = (line.coaCode || '').trim();
+      if (!code || existingCodes.has(code)) return;
+      existingCodes.add(code);
+      const first = code[0];
+      if (first === '1') {
+        const isContra = code === '1590' || code === '1690';
+        effectiveCoaList.push({ code, category: 'Asset', normalBalance: isContra ? 'Kredit' : 'Debet' });
+      } else if (first === '2') {
+        effectiveCoaList.push({ code, category: 'Liability', normalBalance: 'Kredit' });
+      } else if (first === '3') {
+        effectiveCoaList.push({ code, category: 'Equity', normalBalance: 'Kredit' });
+      } else if (first === '4') {
+        effectiveCoaList.push({ code, category: 'Income', normalBalance: 'Kredit' });
+      } else {
+        effectiveCoaList.push({ code, category: 'Expense', normalBalance: 'Debet' });
+      }
+    });
     const coaByCode = new Map(effectiveCoaList.map((coa) => [coa.code, coa]));
     const balances = new Map<string, number>();
     let totalDebits = 0;
@@ -2573,8 +2632,12 @@ export function calculateBalanceSheet(
     const liquidAssets = amountFor(
       (coa) => coa.category === 'Asset' && ['1100', '1110', '1190', '1200', '1300'].includes(coa.code)
     );
+    const receivablesAssets = signedByCode('1150');
+    const otherAssets =
+      assets - liquidAssets - emergencyAssets - investmentAssets - fixedAssetsValue - receivablesAssets;
     const creditCardPaylaterBills = amountFor((coa) => ['2100', '2200'].includes(coa.code));
-    const activeDebtsBalance = liabilities - creditCardPaylaterBills;
+    const otherCurrentLiabilities = amountFor((coa) => ['2150', '2190'].includes(coa.code));
+    const activeDebtsBalance = liabilities - creditCardPaylaterBills - otherCurrentLiabilities;
     const totalLiabilities = liabilities;
     const journalTotals = new Map<string, { debit: number; credit: number }>();
     journalLines.forEach((line) => {
@@ -2593,6 +2656,8 @@ export function calculateBalanceSheet(
 
     return {
       liquidAssets,
+      receivablesAssets,
+      otherAssets,
       emergencyAssets,
       investmentAssets,
       investmentHistoricalCost,
@@ -2604,6 +2669,7 @@ export function calculateBalanceSheet(
       combinedInvestmentAndFixedAssets: investmentAssets + fixedAssetsValue,
       totalAssets: assets,
       creditCardPaylaterBills,
+      otherCurrentLiabilities,
       activeDebtsBalance,
       totalLiabilities,
       equity,
@@ -2683,7 +2749,8 @@ function rollbackAssetsAndDebtsAtDate(
 
   if (cutoffDateStr < systemTodayStr) {
     for (const tx of transactions) {
-      if (!tx || !tx.date || tx.date <= cutoffDateStr || tx.date > systemTodayStr) {
+      const txNormDate = normalizeLedgerDateYYYYMMDD(tx?.date);
+      if (!tx || !txNormDate || txNormDate <= cutoffDateStr || txNormDate > systemTodayStr) {
         continue;
       }
       const amt = normalizeAbsAmount(tx.amount);
@@ -2698,6 +2765,12 @@ function rollbackAssetsAndDebtsAtDate(
             rolledDebts += amt;
           } else {
             rolledAssets -= amt;
+          }
+          break;
+        case 'customer_advance':
+          if (!onCreditCard) {
+            rolledAssets -= amt;
+            rolledDebts -= amt;
           }
           break;
         case 'operating_expense':
@@ -2720,7 +2793,10 @@ function rollbackAssetsAndDebtsAtDate(
           break;
         }
         case 'debt_proceeds':
-          if (tx.type === 'income') {
+          if (tx.debtDisbursementMode === 'direct_expense') {
+            // Direct-expense loan created debt without adding an asset
+            rolledDebts -= amt;
+          } else if (tx.type === 'income') {
             rolledAssets -= amt;
             rolledDebts -= amt;
           } else {
@@ -2739,7 +2815,13 @@ function rollbackAssetsAndDebtsAtDate(
           break;
         case 'emergency_fund_transfer':
         case 'investment_buy':
+          break;
         case 'investment_sell':
+          if (tx.investmentCostBasis !== undefined) {
+            // Undo net realized gain/loss (netProceeds - costBasis) reflected in current assets
+            const realizedNetDelta = amt - normalizeAbsAmount(tx.investmentCostBasis);
+            rolledAssets -= realizedNetDelta;
+          }
           break;
         case 'fixed_asset_buy':
           if (onCreditCard) {
@@ -2748,6 +2830,15 @@ function rollbackAssetsAndDebtsAtDate(
           }
           break;
         case 'non_cash_adjustment':
+          if (tx.adjustmentType === 'year_end_closing') {
+            break;
+          }
+          if (
+            tx.adjustmentType === 'reconciliation' &&
+            (!tx.reconciliationEvidenceReference?.trim() || !tx.reconciliationEvidenceConfirmedAt)
+          ) {
+            break;
+          }
           if (tx.adjustmentType === 'debt_interest_accrual') {
             rolledDebts -= amt;
           } else if (tx.type === 'income') {
@@ -2982,13 +3073,24 @@ export function calculateNetWorthTrendWithProjection(
   let totalOperatingExpense6M = 0;
 
   for (const tx of safeTxs) {
-    if (!tx || !tx.date || tx.date > safeTodayStr) continue;
-    const mKey = tx.date.slice(0, 7);
+    const normDate = normalizeLedgerDateYYYYMMDD(tx?.date);
+    if (!tx || !normDate || normDate > safeTodayStr) continue;
+    const mKey = normDate.slice(0, 7);
     if (!histMonthKeys.has(mKey)) continue;
-    if (isOperatingIncome(tx)) {
+    const nature = classifyTransaction(tx);
+    if (nature === 'operating_income') {
       totalOperatingIncome6M += normalizeAbsAmount(tx.amount);
       activeCashFlowMonthSet.add(mKey);
-    } else if (isOperatingExpense(tx)) {
+    } else if (nature === 'operating_expense') {
+      totalOperatingExpense6M += normalizeAbsAmount(tx.amount);
+      activeCashFlowMonthSet.add(mKey);
+    } else if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
+      const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
+      if (interestPart > 0) {
+        totalOperatingExpense6M += interestPart;
+        activeCashFlowMonthSet.add(mKey);
+      }
+    } else if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
       totalOperatingExpense6M += normalizeAbsAmount(tx.amount);
       activeCashFlowMonthSet.add(mKey);
     }
@@ -3145,6 +3247,7 @@ export interface CFPHealthRatiosResult {
   emergencyMonths: number;
   emergencyStatus: 'ideal' | 'warning' | 'danger';
   liquidityRatio: number;
+  isLiquidityInfinite: boolean;
   liquidityStatus: 'ideal' | 'warning' | 'danger';
   solvencyRatio: number;
   healthScore: number;
@@ -3178,26 +3281,34 @@ export function calculateCFPFinancialHealthRatios(
       incSummary.investmentSales
   );
 
-  // Fallback beban bulanan rata-rata 3 bulan terakhir bila bulan berjalan baru dimulai (monthlyExpense === 0)
+  // Fallback beban & pendapatan bulanan dari 3 bulan terakhir bila awal bulan berjalan masih 0
   let effectiveMonthlyExpense = monthlyExpense;
-  if (effectiveMonthlyExpense <= 0) {
+  let effectiveMonthlyIncome = monthlyIncome;
+  if (effectiveMonthlyExpense <= 0 || effectiveMonthlyIncome <= 0) {
     const prev3YMs: string[] = [];
     for (let i = 1; i <= 3; i++) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       prev3YMs.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
     }
-    const prevMonthExpenses = prev3YMs
-      .map((ym) => {
-        const txs = (transactions || []).filter((tx) => {
-          const normalized = normalizeLedgerDateYYYYMMDD(tx.date);
-          return Boolean(normalized && normalized.startsWith(ym));
-        });
-        return calculateIncomeStatementSummary(txs).operatingExpense;
-      })
-      .filter((v) => v > 0);
-    if (prevMonthExpenses.length > 0) {
-      effectiveMonthlyExpense =
-        prevMonthExpenses.reduce((s, v) => s + v, 0) / prevMonthExpenses.length;
+    const prevSummaries = prev3YMs.map((ym) => {
+      const txs = (transactions || []).filter((tx) => {
+        const normalized = normalizeLedgerDateYYYYMMDD(tx.date);
+        return Boolean(normalized && normalized.startsWith(ym));
+      });
+      return calculateIncomeStatementSummary(txs);
+    });
+    if (effectiveMonthlyExpense <= 0) {
+      const prevMonthExpenses = prevSummaries.map((s) => s.operatingExpense).filter((v) => v > 0);
+      if (prevMonthExpenses.length > 0) {
+        effectiveMonthlyExpense =
+          prevMonthExpenses.reduce((s, v) => s + v, 0) / prevMonthExpenses.length;
+      }
+    }
+    if (effectiveMonthlyIncome <= 0) {
+      const latestPrevIncome = prevSummaries.find((s) => s.operatingIncome > 0)?.operatingIncome || 0;
+      if (latestPrevIncome > 0) {
+        effectiveMonthlyIncome = latestPrevIncome;
+      }
     }
   }
 
@@ -3216,10 +3327,10 @@ export function calculateCFPFinancialHealthRatios(
 
   const netWorth = totalAssets - totalLiabilities;
 
-  // Jika ada kewajiban cicilan bulanan namun pendapatan 0, DTI berada pada zona bahaya (100%), bukan 0% ideal
+  // Jika ada kewajiban cicilan bulanan namun pendapatan 0 (termasuk 3 bulan terakhir), DTI berada pada zona bahaya (100%)
   const dtiRatio =
-    monthlyIncome > 0
-      ? (monthlyDebtService / monthlyIncome) * 100
+    effectiveMonthlyIncome > 0
+      ? (monthlyDebtService / effectiveMonthlyIncome) * 100
       : monthlyDebtService > 0
       ? 100
       : 0;
@@ -3244,10 +3355,11 @@ export function calculateCFPFinancialHealthRatios(
   else if (emergencyMonths < 6) emergencyStatus = 'warning';
 
   // Jika tidak ada utang lancar DAN kas likuid 0, rasio likuiditas adalah 0 (waspada), bukan 99/ideal
+  const isLiquidityInfinite = currentLiabilities <= 0 && totalLiquidReserve > 0;
   const liquidityRatio =
     currentLiabilities > 0
       ? totalLiquidReserve / currentLiabilities
-      : totalLiquidReserve > 0
+      : isLiquidityInfinite
       ? 99
       : 0;
   let liquidityStatus: 'ideal' | 'warning' | 'danger' = 'ideal';
@@ -3302,6 +3414,7 @@ export function calculateCFPFinancialHealthRatios(
     emergencyMonths,
     emergencyStatus,
     liquidityRatio,
+    isLiquidityInfinite,
     liquidityStatus,
     solvencyRatio,
     healthScore,
@@ -4021,11 +4134,42 @@ export function calculateMonthlyIncomeStatementSeries(
             isKprInterestSplit: true,
           });
         }
+      } else if (classifyTransaction(tx) === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
+        const cat = tx.category || 'Beban Dibiayai Pinjaman';
+        expenseMap[cat] = (expenseMap[cat] || 0) + amt;
+        if (!expenseTxMap[cat]) expenseTxMap[cat] = [];
+        expenseTxMap[cat].push({
+          id: tx.id,
+          date: normDate,
+          description: tx.description || cat,
+          accountId: tx.accountId,
+          amount: amt,
+          isAdjustment: tx.isAdjustment,
+        });
+      } else if (
+        classifyTransaction(tx) === 'non_cash_adjustment' &&
+        tx.adjustmentType === 'reconciliation' &&
+        Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+        Boolean(tx.reconciliationEvidenceConfirmedAt)
+      ) {
+        const cat = tx.category || 'Penyesuaian Rekonsiliasi Terkonfirmasi';
+        const targetMap = tx.type === 'income' ? incomeMap : expenseMap;
+        const targetTxMap = tx.type === 'income' ? incomeTxMap : expenseTxMap;
+        targetMap[cat] = (targetMap[cat] || 0) + amt;
+        if (!targetTxMap[cat]) targetTxMap[cat] = [];
+        targetTxMap[cat].push({
+          id: tx.id,
+          date: normDate,
+          description: tx.description || cat,
+          accountId: tx.accountId,
+          amount: amt,
+          isAdjustment: true,
+        });
       }
     }
 
-    const netNonCashDep = Math.max(0, summary.nonCashDepreciation);
-    const netNonCashAccruedInt = Math.max(0, summary.nonCashAccruedInterest);
+    const netNonCashDep = summary.nonCashDepreciation;
+    const netNonCashAccruedInt = summary.nonCashAccruedInterest;
     const totalIncome = summary.operatingIncome + summary.investmentDisposalGain;
     const totalExpense =
       summary.operatingExpense +
@@ -4045,11 +4189,11 @@ export function calculateMonthlyIncomeStatementSeries(
       expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
         (expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + summary.investmentSellFees;
     }
-    if (netNonCashDep > 0) {
+    if (Math.abs(netNonCashDep) > 0.005) {
       expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
         (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDep;
     }
-    if (netNonCashAccruedInt > 0) {
+    if (Math.abs(netNonCashAccruedInt) > 0.005) {
       expenseMap['Akrual Bunga Pinjaman [5810]'] =
         (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedInt;
     }
@@ -4098,7 +4242,7 @@ export function calculateMonthlyIncomeStatementSeries(
   const totalExpense6M = months.reduce((s, m) => s + m.totalExpense, 0);
   const netProfitLoss6M = totalIncome6M - totalExpense6M;
   const avgMarginPct6M = totalIncome6M > 0 ? (netProfitLoss6M / totalIncome6M) * 100 : 0;
-  const surplusMonthsCount = months.filter((m) => m.netProfitLoss >= 0 && m.txCount > 0).length;
+  const surplusMonthsCount = months.filter((m) => m.netProfitLoss > 0).length;
   const deficitMonthsCount = months.filter((m) => m.netProfitLoss < 0).length;
 
   return {

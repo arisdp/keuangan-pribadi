@@ -1,5 +1,6 @@
 import { Debt, FixedAsset, InvestmentAsset } from '../types';
 import { logger } from './logger';
+import { getGoldPricingMetrics } from './goldPricing';
 import {
   calculateCombinedPortfolioWealth,
   calculateFixedAssetValuation,
@@ -39,13 +40,15 @@ export const exportInvestmentsToCSV = (
   ];
 
   const rows = investments.map((inv) => {
-    const qty = inv.quantity ?? inv.units ?? 1;
-    const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-    const avgBuyPrice = inv.purchaseUnitPrice || (initialCap / qty);
-    const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
-    const marketBuy = inv.marketBuyPrice ? Math.round(inv.marketBuyPrice) : '';
-    const gain = inv.balance - initialCap;
-    const growthPct = initialCap > 0 ? (gain / initialCap) * 100 : 0;
+    const metrics = getGoldPricingMetrics(inv);
+    const qty = metrics.units;
+    const initialCap = metrics.totalCostBasis;
+    const avgBuyPrice = metrics.avgBuyPrice;
+    const currPrice = metrics.buybackPrice;
+    const marketBuy = metrics.marketBuyPrice ? Math.round(metrics.marketBuyPrice) : '';
+    const valuation = metrics.currentValuation;
+    const gain = metrics.unrealizedGainLoss;
+    const growthPct = metrics.unrealizedRoiPct;
 
     return [
       `"${inv.name.replace(/"/g, '""')}"`,
@@ -56,7 +59,7 @@ export const exportInvestmentsToCSV = (
       Math.round(currPrice),
       marketBuy,
       Math.round(initialCap),
-      Math.round(inv.balance),
+      Math.round(valuation),
       Math.round(gain),
       growthPct.toFixed(2),
       inv.dateAdded || '-',
@@ -273,10 +276,11 @@ export const exportInvestmentsToPDF = async (
       y = 20;
     }
 
-    const qty = inv.quantity ?? inv.units ?? 1;
-    const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-    const avgBuyPrice = inv.purchaseUnitPrice || (initialCap / qty);
-    const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
+    const metrics = getGoldPricingMetrics(inv);
+    const qty = metrics.units;
+    const avgBuyPrice = metrics.avgBuyPrice;
+    const currPrice = metrics.buybackPrice;
+    const valuation = metrics.currentValuation;
 
     if (index % 2 === 1) {
       doc.setFillColor(248, 250, 252);
@@ -291,7 +295,7 @@ export const exportInvestmentsToPDF = async (
     doc.text(formatterIDR.format(avgBuyPrice), 120, y);
     doc.text(formatterIDR.format(currPrice), 150, y);
     doc.setFont('helvetica', 'bold');
-    doc.text(formatterIDR.format(inv.balance), 175, y);
+    doc.text(formatterIDR.format(valuation), 175, y);
     doc.setFont('helvetica', 'normal');
 
     y += 8;

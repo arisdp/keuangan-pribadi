@@ -139,6 +139,19 @@ export function buildCurrentMonthSpendingBreakdown(
       }
     } else if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
       addExpenseEntry(tx.category || 'Beban Pinjaman', amt);
+    } else if (nature === 'investment_sell') {
+      const sellFee = normalizeAbsAmount(tx.investmentFeeOrTax);
+      if (sellFee > 0) {
+        addExpenseEntry('Biaya Transaksi & Pajak Investasi', sellFee);
+      }
+    } else if (
+      nature === 'non_cash_adjustment' &&
+      tx.adjustmentType === 'reconciliation' &&
+      tx.type !== 'income' &&
+      Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+      Boolean(tx.reconciliationEvidenceConfirmedAt)
+    ) {
+      addExpenseEntry(tx.category || 'Penyesuaian Rekonsiliasi', amt);
     }
   });
 

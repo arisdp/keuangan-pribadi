@@ -43,8 +43,11 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
       allLogs.push(...inv.priceHistory);
     } else {
       // Synthesize initial entry if no history
-      const qty = inv.quantity ?? inv.units ?? 1;
-      const currPrice = inv.unitPrice ?? inv.currentUnitPrice ?? (inv.balance / qty);
+      const qty = inv.quantity ?? inv.units ?? 0;
+      const currPrice =
+        (inv.currentUnitPrice && inv.currentUnitPrice > 0 ? inv.currentUnitPrice : undefined) ??
+        (inv.unitPrice && inv.unitPrice > 0 ? inv.unitPrice : undefined) ??
+        (qty > 0 ? inv.balance / qty : 0);
       allLogs.push({
         id: `ph-default-${inv.id}`,
         assetId: inv.id,
@@ -84,8 +87,11 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
     if (!targetInv || !onUpdateInvestment) return;
 
     const isGold = isGoldInvestmentAsset(targetInv);
-    const qty = targetInv.quantity ?? targetInv.units ?? 1;
-    const oldPrice = targetInv.currentUnitPrice ?? targetInv.unitPrice ?? (targetInv.balance / qty);
+    const qty = targetInv.quantity ?? targetInv.units ?? 0;
+    const oldPrice =
+      (targetInv.currentUnitPrice && targetInv.currentUnitPrice > 0 ? targetInv.currentUnitPrice : undefined) ??
+      (targetInv.unitPrice && targetInv.unitPrice > 0 ? targetInv.unitPrice : undefined) ??
+      (qty > 0 ? targetInv.balance / qty : 0);
     const changePct = oldPrice > 0 ? ((addUnitPrice - oldPrice) / oldPrice) * 100 : 0;
 
     const newLog: InvestmentPriceHistory = {
@@ -101,16 +107,27 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
     };
 
     const existingHistory = targetInv.priceHistory || [];
-    const updatedHistory = [...existingHistory, newLog];
-    const newBalance = qty * addUnitPrice;
+    const updatedHistory = [...existingHistory, newLog].sort((a, b) => a.date.localeCompare(b.date));
 
-    onUpdateInvestment(targetInv.id, {
-      unitPrice: addUnitPrice,
-      currentUnitPrice: addUnitPrice,
-      ...(isGold && addBuyUnitPrice > 0 ? { marketBuyPrice: addBuyUnitPrice } : {}),
-      balance: newBalance,
-      priceHistory: updatedHistory,
-    });
+    // Only update live currentUnitPrice / marketBuyPrice / balance if the new log is on or after the latest recorded date
+    const latestEntry = updatedHistory[updatedHistory.length - 1];
+    const isLatestLog = !latestEntry || addDate >= latestEntry.date;
+
+    if (isLatestLog) {
+      const newBalance = qty > 0 ? qty * addUnitPrice : 0;
+      onUpdateInvestment(targetInv.id, {
+        unitPrice: addUnitPrice,
+        currentUnitPrice: addUnitPrice,
+        ...(isGold && addBuyUnitPrice > 0 ? { marketBuyPrice: addBuyUnitPrice } : {}),
+        balance: newBalance,
+        priceHistory: updatedHistory,
+      });
+    } else {
+      // Backdated historical entry: persist in priceHistory without overwriting today's live valuation
+      onUpdateInvestment(targetInv.id, {
+        priceHistory: updatedHistory,
+      });
+    }
 
     setShowAddForm(false);
     setAddBuyUnitPrice(0);

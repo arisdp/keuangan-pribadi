@@ -36,6 +36,27 @@ export interface DebtInterestCategorizationSummary {
   lowCount: number;
 }
 
+/**
+ * Exact actuarial conversion from annual flat rate to effective annual APR (%)
+ * via bisection solving PV(r_m, n, pmt) = 1 where pmt = (1 + flat * (n/12)) / n.
+ */
+export function solveFlatToEffectiveApr(flatAnnualPct: number, tenorMonths: number): number {
+  const flat = Math.max(0, Number(flatAnnualPct) || 0);
+  const n = Math.max(1, Math.round(Number(tenorMonths) || 12));
+  if (flat <= 0) return 0;
+  if (n === 1) return Number(flat.toFixed(2));
+  const pmt = (1 + (flat / 100) * (n / 12)) / n;
+  let lo = 1e-9;
+  let hi = 2.0; // 2400% APR upper bound
+  for (let iter = 0; iter < 50; iter++) {
+    const mid = (lo + hi) / 2;
+    const pv = pmt * ((1 - Math.pow(1 + mid, -n)) / mid);
+    if (pv > 1) lo = mid;
+    else hi = mid;
+  }
+  return Number((((lo + hi) / 2) * 12 * 100).toFixed(2));
+}
+
 export function computeEffectiveAprForDebt(debt: Debt): {
   effectiveApr: number;
   aprMethodNote: string;
@@ -46,10 +67,10 @@ export function computeEffectiveAprForDebt(debt: Debt): {
   if (debt.kprScheme === 'flat') {
     const flatNominal = Math.max(0, Number(debt.fixedRate ?? debt.interestRate) || 0);
     const n = Math.max(12, Math.round(debt.tenorMonths || 12));
-    const effective = flatNominal > 0 ? Number(((2 * n * flatNominal) / (n + 1)).toFixed(2)) : 0;
+    const effective = solveFlatToEffectiveApr(flatNominal, n);
     return {
       effectiveApr: effective,
-      aprMethodNote: `Konversi bunga flat ${flatNominal.toFixed(1)}% (${Math.round(n / 12)} thn) → ~${effective.toFixed(1)}% efektif`,
+      aprMethodNote: `Konversi bunga flat ${flatNominal.toFixed(1)}% (${Math.round(n / 12)} thn) → ${effective.toFixed(2)}% efektif (IRR)`,
     };
   }
 
@@ -57,7 +78,8 @@ export function computeEffectiveAprForDebt(debt: Debt): {
     const fixedRate = Math.max(0, Number(debt.fixedRate ?? nominal) || 0);
     const floatingRate = Math.max(0, Number(debt.floatingRate ?? fixedRate) || 0);
     const totalYears = Math.max(1, Math.round((debt.tenorMonths || 180) / 12));
-    const fixedYears = Math.min(totalYears, Math.max(1, Number(debt.fixedYears || 3) || 3));
+    const rawFixedYears = debt.fixedYears !== undefined && debt.fixedYears !== null ? Number(debt.fixedYears) : 3;
+    const fixedYears = Math.min(totalYears, Math.max(0, Number.isFinite(rawFixedYears) ? rawFixedYears : 3));
     const weighted =
       totalYears > fixedYears
         ? (fixedRate * fixedYears + floatingRate * (totalYears - fixedYears)) / totalYears

@@ -79,17 +79,21 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
   const effectiveFocus: SeriesFocus =
     seriesFocus === 'ewallet' && !trend.hasEWalletAccounts ? 'all' : seriesFocus;
 
+  const positivePool =
+    Math.max(0, trend.currentBankBalance) +
+    Math.max(0, trend.currentCashBalance) +
+    Math.max(0, trend.currentEWalletBalance);
   const bankSharePct =
-    trend.currentTotalBalance > 0
-      ? Math.max(0, (trend.currentBankBalance / trend.currentTotalBalance) * 100)
+    positivePool > 0
+      ? (Math.max(0, trend.currentBankBalance) / positivePool) * 100
       : 0;
   const cashSharePct =
-    trend.currentTotalBalance > 0
-      ? Math.max(0, (trend.currentCashBalance / trend.currentTotalBalance) * 100)
+    positivePool > 0
+      ? (Math.max(0, trend.currentCashBalance) / positivePool) * 100
       : 0;
   const eWalletSharePct =
-    trend.currentTotalBalance > 0
-      ? Math.max(0, (trend.currentEWalletBalance / trend.currentTotalBalance) * 100)
+    positivePool > 0
+      ? (Math.max(0, trend.currentEWalletBalance) / positivePool) * 100
       : 0;
 
   const showTotalSeries = effectiveFocus === 'all';

@@ -136,13 +136,40 @@ export const subscribeMasterConfigUpdates = (listener: () => void): (() => void)
   };
 };
 
+const LEGACY_SYSTEM_COA_NAME_UPGRADES: Record<string, readonly string[]> = {
+  '1500': ['Portofolio Investasi (Saham/Emas/Reksadana)'],
+  '1590': ['Akumulasi Penyesuaian Nilai Investasi'],
+};
+
+const DEFAULT_COA_BY_CODE = new Map<string, AccountCOA>(
+  DEFAULT_COA_LIST.map((coa) => [coa.code, coa])
+);
+
 export const mergeMissingDefaultCoas = (storedCoas: AccountCOA[]): AccountCOA[] => {
   const safeStored = Array.isArray(storedCoas) ? storedCoas.filter((c) => c && c.code) : [];
   if (safeStored.length === 0) return [...DEFAULT_COA_LIST];
-  const existingCodes = new Set(safeStored.map((c) => c.code.trim()));
+
+  let mutated = false;
+  const normalizedStored = safeStored.map((c) => {
+    const code = c.code.trim();
+    const legacyNames = LEGACY_SYSTEM_COA_NAME_UPGRADES[code];
+    const canonical = DEFAULT_COA_BY_CODE.get(code);
+    if (canonical && legacyNames && legacyNames.includes((c.name || '').trim())) {
+      mutated = true;
+      return {
+        ...c,
+        code,
+        name: canonical.name,
+        description: canonical.description,
+      };
+    }
+    return c;
+  });
+
+  const existingCodes = new Set(normalizedStored.map((c) => c.code.trim()));
   const missingDefaults = DEFAULT_COA_LIST.filter((def) => !existingCodes.has(def.code));
-  if (missingDefaults.length === 0) return safeStored;
-  return [...safeStored, ...missingDefaults].sort((a, b) => a.code.localeCompare(b.code));
+  if (missingDefaults.length === 0 && !mutated) return safeStored;
+  return [...normalizedStored, ...missingDefaults].sort((a, b) => a.code.localeCompare(b.code));
 };
 
 export const getStoredCoaList = (): AccountCOA[] => {
@@ -225,7 +252,7 @@ export const getAccountCoaMapping = (acc: Account, customCoaList?: AccountCOA[])
     return { code: '2200', name: 'Utang Paylater', category: 'Kewajiban', isExplicit: false, isOrphaned: acc.coaCode ? true : false };
   }
 
-  return { code: '1000', name: 'Aset Lainnya', category: 'Aset', isExplicit: false, isOrphaned: false };
+  return { code: '1100', name: 'Kas Tunai / Cash on Hand', category: 'Aset', isExplicit: false, isOrphaned: false };
 };
 
 /* =========================================================================
@@ -434,25 +461,14 @@ export const synchronizeAccountsAndCOA = (
   let coaList = [...(currentCoaList && currentCoaList.length > 0 ? currentCoaList : getStoredCoaList())];
   const missingCoaAdded: string[] = [];
 
-  // 1. Ensure primary base COA nodes exist in COA list (e.g. if code 1200 or 1100 was deleted)
-  const baseDefaults: AccountCOA[] = [
-    { code: '1100', name: 'Kas Tunai / Cash on Hand', category: 'Asset', normalBalance: 'Debet', description: 'Uang fisik tunai di dompet' },
-    { code: '1200', name: 'Bank / Tabungan', category: 'Asset', normalBalance: 'Debet', description: 'Seluruh rekening simpanan bank (BCA, Mandiri, BRI, BNI, dll)' },
-    { code: '1300', name: 'E-Wallet (GoPay, OVO, ShopeePay)', category: 'Asset', normalBalance: 'Debet', description: 'Dompet digital dan transaksi online' },
-    { code: '2100', name: 'Utang Kartu Kredit', category: 'Liability', normalBalance: 'Kredit', description: 'Tagihan penggunaan limit kartu kredit' },
-    { code: '2200', name: 'Utang Paylater', category: 'Liability', normalBalance: 'Kredit', description: 'Tagihan pinjaman paylater singkat' },
-  ];
-
-  for (const base of baseDefaults) {
-    if (!coaList.some(c => c.code === base.code)) {
-      coaList.push(base);
-      missingCoaAdded.push(`${base.code} - ${base.name}`);
+  // 1. Ensure ALL standard DEFAULT_COA_LIST nodes exist and legacy system labels are upgraded
+  const existingCodes = new Set(coaList.map((c) => c.code.trim()));
+  for (const def of DEFAULT_COA_LIST) {
+    if (!existingCodes.has(def.code)) {
+      missingCoaAdded.push(`${def.code} - ${def.name}`);
     }
   }
-
-  // Remove any legacy specific orphaned COA nodes if present (e.g., legacy 1210 Bank BCA if it was standalone and empty)
-  // Clean & sort COA
-  coaList.sort((a, b) => a.code.localeCompare(b.code));
+  coaList = mergeMissingDefaultCoas(coaList);
   saveStoredCoaList(coaList);
 
   // 2. Re-map each account dynamically

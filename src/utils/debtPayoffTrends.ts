@@ -196,8 +196,8 @@ export function buildInterestBearingDebtPayoffTrends(params: {
     let foundHistoricalDelta = false;
 
     for (const tx of matchingTxs) {
-      const parsed = parseLocalDate(tx.date) || new Date(tx.date);
-      if (Number.isNaN(parsed.getTime())) continue;
+      const parsed = parseLocalDate(tx.date);
+      if (!parsed || Number.isNaN(parsed.getTime())) continue;
 
       const ym = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
       const offset = getMonthIndexDiff(ym, curYear, curMonth);
@@ -238,10 +238,11 @@ export function buildInterestBearingDebtPayoffTrends(params: {
       }
     }
 
-    // Step back one month before the earliest non-zero monthly delta (e.g. a payment in month k)
-    // so the backward walk captures the pre-payment balance at the start of month k (end of k - 1).
+    // Step back one month ONLY when earliest non-zero delta is a net paydown (< 0),
+    // so the backward walk captures pre-payment principal without inventing a fake 0
+    // balance month prior to loan origination (earliestDelta > 0).
     const earliestDelta = netChangeByMonth.get(debtEarliestOffset) || 0;
-    if (earliestDelta !== 0 && debtEarliestOffset > -MAX_HISTORY_LOOKBACK_MONTHS) {
+    if (earliestDelta < 0 && debtEarliestOffset > -MAX_HISTORY_LOOKBACK_MONTHS) {
       debtEarliestOffset -= 1;
       foundHistoricalDelta = true;
     }
@@ -280,7 +281,14 @@ export function buildInterestBearingDebtPayoffTrends(params: {
       if (debtEarliestOffset === 0) {
         debtEarliestOffset = -1;
       }
-      balanceAtOffset.set(debtEarliestOffset, Math.round(knownOriginal));
+      const span = Math.abs(debtEarliestOffset);
+      for (let m = debtEarliestOffset; m < 0; m++) {
+        const ratio = span > 0 ? (m - debtEarliestOffset) / span : 0;
+        const interpolated = Math.round(
+          knownOriginal + (currentBalance - knownOriginal) * ratio
+        );
+        balanceAtOffset.set(m, Math.max(0, interpolated));
+      }
       foundHistoricalDelta = true;
     }
 

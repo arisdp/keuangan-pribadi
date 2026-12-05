@@ -15,24 +15,24 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
 |  ├── src/App.tsx         -> Central Financial State + Handlers + Sync   |
 |  ├── src/utils/          -> accountingEngine, cashFlowSankey, secureStorage  |
-|  └── src/components/     -> 53 UI, D3 Sankey, & Analytics Components       |
+|  └── src/components/     -> 100 UI, D3 Sankey, Audit 7-Pilar, & Analytics |
 +------------------------------------+------------------------------------+
-                                     | HTTP JSON / Bearer / X-User-Id
+                                     | HTTP JSON + Cookie HttpOnly (nw_session)
                                      v
 +-------------------------------------------------------------------------+
 | Express Server (`server.ts`, Port 3000)                                 |
-|  ├── Development: vite.middlewares (HMR disabled / SPA fallback)        |
+|  ├── Development: vite.middlewares (SPA fallback)                       |
 |  ├── Production : express.static('dist/') + SPA index.html fallback     |
 |  ├── /api/health                                                        |
 |  ├── /api/analyze*, /api/detect-anomalies, /api/savings-projection, ... |
-|  │     └── @google/genai (gemini-2.5-flash & gemini-4-hydrogen)         |
+|  │     └── @google/genai (21 endpoints: 10 flash & 11 hydrogen)         |
 |  └── /api/db/* (`src/server/api.ts`)                                    |
 |        └── Drizzle ORM + pg Pool (`src/db/index.ts`, `src/db/schema.ts`)|
 +------------------------------------+------------------------------------+
                                      | SSL (sslmode=require)
                                      v
 +-------------------------------------------------------------------------+
-| Neon PostgreSQL (13 User-Scoped Financial Tables)                       |
+| Neon PostgreSQL (23 User-Scoped Financial & Audit Tables)               |
 +-------------------------------------------------------------------------+
 ```
 
@@ -82,13 +82,12 @@ Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
 
 ---
 
-## 4. Persistensi Lokal & Keamanan Data
+## 4. Persistensi Cloud Single Source of Truth & Cadangan Portabel
 
-### 4.1 Penyimpanan Terenkripsi Ringan & Batching (`src/utils/secureStorage.ts` & `App.tsx`)
-- Seluruh kunci sensitif di `localStorage` disimpan menggunakan `secureStorage.setItem(key, value)` yang membungkus payload dengan awalan `NW_ENC_V1:` diikuti hasil enkripsi XOR ber-salt `window.location.origin` + secret aplikasi dalam format Base64 UTF-8 aman.
-- **Consolidated Dirty-Checked Batching (`150ms`)**: Di `src/App.tsx`, 10 slice state pengguna (`transactions`, `accounts`, `budgets`, `debts`, `investments`, `fixedAssets`, `recurringTransactions`, `savingsGoals`, `emergencyConfig`, `emergencyTransactions`) digabung dalam satu `useEffect` berjeda `150ms` yang membandingkan referensi slice (`lastPersistedSlicesRef`). Hanya slice yang benar-benar berubah (*dirty*) yang diserialisasi dan dienkripsi ke `secureStorage`, serta langsung di-*flush* secara sinkron pada event `beforeunload`.
-- Saat membaca (`secureStorage.getItem`), jika nilai belum memiliki awalan `NW_ENC_V1:` (data lama/migrasi), nilai plaintext tetap dibaca lalu otomatis dimigrasi menjadi terenkripsi pada penulisan berikutnya.
-- Kunci `localStorage` dipartisi berdasarkan ID pengguna (sehingga pergantian user pada satu browser tidak mencampur data antar profil).
+### 4.1 Neon PostgreSQL Single Source of Truth & Preferensi Ringan (`src/utils/secureStorage.ts`)
+- **Seluruh data finansial dan konfigurasi master** (rekening + `coaCode`, transaksi, buku besar double-entry, anggaran, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target, 46 COA, kategori, preset KPR, katalog referensi, serta 7 tabel Tutup Buku & Audit Hub) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `syncRevision` HTTP `409` & validasi jurnal/period-lock HTTP `422`).
+- **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Personal Ringkas** vs **Usaha / Audit Lengkap**, `appUiMode`).
+- Untuk detail penuh protokol sinkronisasi, lihat **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)**.
 
 ### 4.2 Cadangan Terenkripsi Portabel (`src/utils/cryptoBackup.ts`)
 Untuk kebutuhan ekspor cadangan yang aman dibawa lintas perangkat:

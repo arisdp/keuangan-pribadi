@@ -169,9 +169,12 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   const totalDividendYieldPct = totalInitialCapital > 0 ? (totalDividendsOrInterest / totalInitialCapital) * 100 : 0;
   const totalTrueYieldPct = totalInitialCapital > 0 ? (trueTotalReturnAmount / totalInitialCapital) * 100 : 0;
 
-  // 2. Group by Category & Asset for Pie Chart
-  const categoryAllocation = investments.reduce((acc: { [key: string]: number }, inv) => {
-    acc[inv.category] = (acc[inv.category] || 0) + inv.balance;
+  // 2. Group by Category & Asset for Pie Chart (exclude sold-out 0-balance holdings)
+  const categoryAllocation = activeInvestments.reduce((acc: { [key: string]: number }, inv) => {
+    const val = getGoldPricingMetrics(inv).currentValuation;
+    if (val > 0) {
+      acc[inv.category] = (acc[inv.category] || 0) + val;
+    }
     return acc;
   }, {});
 
@@ -180,13 +183,13 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     value: categoryAllocation[cat],
   })).sort((a, b) => b.value - a.value);
 
-  const pieDataAsset = investments
-    .filter((inv) => inv.balance > 0)
+  const pieDataAsset = activeInvestments
     .map((inv) => ({
       name: inv.name,
-      value: inv.balance,
+      value: getGoldPricingMetrics(inv).currentValuation,
       category: inv.category,
     }))
+    .filter((item) => item.value > 0)
     .sort((a, b) => b.value - a.value);
 
   const syncedFixedAssets = React.useMemo(
@@ -524,7 +527,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     setEditingAssetId(inv.id);
     setEditName(inv.name);
     setEditCategory(inv.category);
-    setEditUnits(metrics.units || 1);
+    setEditUnits(metrics.units);
     setEditUnitName(inv.unitName || getDefaultUnitName(inv.category));
     setEditPurchaseUnitPrice(metrics.avgBuyPrice);
     setEditCurrentUnitPrice(metrics.buybackPrice);
@@ -774,9 +777,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       };
     } = {};
 
-    investments.forEach((inv) => {
+    activeInvestments.forEach((inv) => {
       const category = inv.category;
-      const initialCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
+      const m = getGoldPricingMetrics(inv);
+      const initialCap = m.totalCostBasis;
       
       if (!performanceMap[category]) {
         performanceMap[category] = {
@@ -788,7 +792,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       }
 
       performanceMap[category].initialCapital += initialCap;
-      performanceMap[category].currentValue += inv.balance;
+      performanceMap[category].currentValue += m.currentValuation;
       performanceMap[category].assetCount += 1;
     });
 
@@ -1387,9 +1391,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
           {(() => {
             // Compute history data for each asset with fallback
-            const assetHistoriesMap = investments.map(inv => {
+            const assetHistoriesMap = activeInvestments.map(inv => {
               const rawHistory = inv.priceHistory || [];
-              const qty = inv.units || inv.quantity || 1;
+              const qty = inv.units ?? inv.quantity ?? 0;
               let points: { date: string; unitPrice: number; valuation: number }[] = rawHistory.map(ph => ({
                 date: ph.date,
                 unitPrice: ph.unitPrice,
@@ -1583,7 +1587,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             </h3>
           </div>
           <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-3 py-1 rounded-full border border-slate-200 uppercase">
-            {investments.length} Instrumen Aktif
+            {activeInvestments.length} Instrumen Aktif
           </span>
         </div>
 
@@ -1609,7 +1613,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
               <tbody className="divide-y divide-slate-100 font-medium">
                 {investments.map((inv) => {
                   const metrics = getGoldPricingMetrics(inv);
-                  const units = metrics.units || 1;
+                  const units = metrics.units;
                   const unitName = inv.unitName || getDefaultUnitName(inv.category);
                   const initialCap = metrics.totalCostBasis;
                   const avgBuyPrice = metrics.avgBuyPrice;

@@ -191,12 +191,13 @@ export function simulateSingleDebtAmortization(params: {
     };
   }
 
-  // Ensure payment strictly exceeds first-month interest so amortization converges
-  const minAmortizingPayment = balanceStart * monthlyRate + Math.max(10000, balanceStart * 0.005);
-  const effectivePayment = Math.max(
-    Number(params.monthlyPayment) || 0,
-    minAmortizingPayment
-  );
+  // Only override payment when it fails to cover first-month interest (negative amortization guard);
+  // never force a 0.5%/mo principal floor that distorts legitimate 15–20 year KPR amortization schedules.
+  const firstMonthInterest = balanceStart * monthlyRate;
+  const rawPayment = Number(params.monthlyPayment) || 0;
+  const fallbackMinPayment = firstMonthInterest + Math.max(10000, balanceStart * 0.001);
+  const effectivePayment =
+    rawPayment > firstMonthInterest && rawPayment > 0 ? rawPayment : fallbackMinPayment;
 
   let remaining = balanceStart;
   let month = 0;
@@ -454,8 +455,7 @@ export function evaluatePortfolioRefinancing(params: {
   const items: DebtRefinancingAnalysisItem[] = activeDebts.map((debt) => {
     const bucket = classifyDebtMarketBucket(debt.category, debt.name);
     const rec = recByDebtId.get(debt.id);
-    const matchedBenchmark = benchmarkByBucket.get(bucket) ||
-      params.benchmarks[0] || {
+    const matchedBenchmark = benchmarkByBucket.get(bucket) || {
         bucket,
         label: MARKET_BUCKET_LABELS[bucket],
         typicalRateLow: debt.interestRate,

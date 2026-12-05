@@ -198,6 +198,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
   const chartData = useMemo(() => {
     return budgetComparisonList.map((item) => ({
       name: item.category,
+      type: item.type,
       'Limit Anggaran': item.limit,
       'Realisasi Aktual': item.actualSpent,
       percentage: item.percentage,
@@ -477,13 +478,36 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                               </div>
                               <div className="pt-1 flex items-center justify-between">
                                 <span className="text-[10px] text-slate-400 uppercase font-bold">Penyerapan:</span>
-                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                                  pct >= 100 ? 'bg-rose-500/30 text-rose-300 border border-rose-500/50' :
-                                  pct >= 80 ? 'bg-amber-500/30 text-amber-300 border border-amber-500/50' :
-                                  'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
-                                }`}>
-                                  {pct}% ({pct >= 100 ? 'Melebihi Limit' : pct >= 80 ? 'Waspada' : 'Aman'})
-                                </span>
+                                {(() => {
+                                  const isGoal = data.type === 'saving' || data.type === 'investment';
+                                  const badgeClass = isGoal
+                                    ? pct >= 100
+                                      ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
+                                      : pct >= 50
+                                      ? 'bg-amber-500/30 text-amber-300 border border-amber-500/50'
+                                      : 'bg-rose-500/30 text-rose-300 border border-rose-500/50'
+                                    : pct >= 100
+                                    ? 'bg-rose-500/30 text-rose-300 border border-rose-500/50'
+                                    : pct >= 80
+                                    ? 'bg-amber-500/30 text-amber-300 border border-amber-500/50'
+                                    : 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50';
+                                  const badgeText = isGoal
+                                    ? pct >= 100
+                                      ? 'Target Tercapai'
+                                      : pct >= 50
+                                      ? 'Berjalan Baik'
+                                      : 'Perlu Ditingkatkan'
+                                    : pct >= 100
+                                    ? 'Melebihi Limit'
+                                    : pct >= 80
+                                    ? 'Waspada'
+                                    : 'Aman';
+                                  return (
+                                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${badgeClass}`}>
+                                      {pct}% ({badgeText})
+                                    </span>
+                                  );
+                                })()}
                               </div>
                             </div>
                           </div>
@@ -495,18 +519,21 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                   <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
                   <Bar dataKey="Limit Anggaran" fill="#64748b" radius={[4, 4, 0, 0]} maxBarSize={40} />
                   <Bar dataKey="Realisasi Aktual" radius={[4, 4, 0, 0]} maxBarSize={40}>
-                    {chartData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={
-                          entry.percentage >= 100
-                            ? '#f43f5e'
-                            : entry.percentage >= 80
-                            ? '#f59e0b'
-                            : '#10b981'
-                        }
-                      />
-                    ))}
+                    {chartData.map((entry, index) => {
+                      const isGoal = entry.type === 'saving' || entry.type === 'investment';
+                      const fill = isGoal
+                        ? entry.percentage >= 100
+                          ? '#10b981'
+                          : entry.percentage >= 50
+                          ? '#f59e0b'
+                          : '#f43f5e'
+                        : entry.percentage >= 100
+                        ? '#f43f5e'
+                        : entry.percentage >= 80
+                        ? '#f59e0b'
+                        : '#10b981';
+                      return <Cell key={`cell-${index}`} fill={fill} />;
+                    })}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -610,8 +637,16 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                       ? 'text-slate-500'
                       : 'text-emerald-700';
 
-              const statusLabel =
-                usage.status === 'danger'
+              const isGoalBudget = b.type === 'saving' || b.type === 'investment';
+              const statusLabel = isGoalBudget
+                ? usage.status === 'danger'
+                  ? 'Perlu Ditingkatkan'
+                  : usage.status === 'warning'
+                    ? 'Berjalan Baik'
+                    : usage.status === 'unset'
+                      ? 'Target Belum Diatur'
+                      : 'Target Tercapai'
+                : usage.status === 'danger'
                   ? 'Melebihi Batas'
                   : usage.status === 'warning'
                     ? 'Mendekati Batas'

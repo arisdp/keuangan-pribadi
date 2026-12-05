@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { CategoryBudget, Transaction } from '../types';
-import { isInternalTransfer, classifyTransaction } from '../utils/accountingEngine';
+import { isInternalTransfer, classifyTransaction, normalizeLedgerDateYYYYMMDD } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { RefreshCw, Sparkles, TrendingUp, TrendingDown, CheckCircle2, Sliders, Check } from 'lucide-react';
 
@@ -49,29 +49,42 @@ export const BudgetRebalancingCard: React.FC<BudgetRebalancingCardProps> = ({
 
   // Compute actual spending in target month per budget category
   const rebalanceSuggestions: RebalanceSuggestion[] = useMemo(() => {
-    const filteredBudgets = activeType === 'all'
-      ? budgets
-      : budgets.filter((b) => b.type === activeType);
+    const filteredBudgets = (
+      activeType === 'all'
+        ? budgets.filter((b) => b.type === 'expense')
+        : budgets.filter((b) => b.type === activeType)
+    );
 
     return filteredBudgets.map((b) => {
-      // Calculate actual spent in target month (excluding internal transfers & loan proceeds)
+      // Calculate actual spent in target month (excluding adjustments, internal transfers & loan proceeds)
       const prevMonthActual = transactions
         .filter((t) => {
-          if (isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') return false;
+          if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') return false;
           const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
           const isTypeMatch = t.type === b.type;
-          const isMonthMatch = t.date.startsWith(targetYm);
+          const normDate = normalizeLedgerDateYYYYMMDD(t.date);
+          const isMonthMatch = Boolean(normDate && normDate.startsWith(targetYm));
           return isCategoryMatch && isTypeMatch && isMonthMatch;
         })
         .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
+      const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const variance = prevMonthActual - b.limit;
       let status: 'overspent' | 'underspent' | 'balanced' = 'balanced';
       let proposedLimit = b.limit;
       let recommendationReason = '';
 
-      // Threshold criteria
-      if (b.limit === 0 && prevMonthActual > 0) {
+      if (isGoalBudget) {
+        if (prevMonthActual >= b.limit && b.limit > 0) {
+          status = 'balanced';
+          proposedLimit = b.limit;
+          recommendationReason = `Target ${b.type === 'saving' ? 'tabungan' : 'investasi'} bulan lalu tercapai (${Math.round((prevMonthActual / b.limit) * 100)}%). Pertahankan atau naikkan target secara bertahap.`;
+        } else {
+          status = 'underspent';
+          proposedLimit = b.limit;
+          recommendationReason = `Realisasi ${b.type === 'saving' ? 'tabungan' : 'investasi'} baru ${b.limit > 0 ? Math.round((prevMonthActual / b.limit) * 100) : 0}% dari target (${formatterIDR.format(prevMonthActual)}). Fokus alokasikan surplus pos pengeluaran ke sini.`;
+        }
+      } else if (b.limit === 0 && prevMonthActual > 0) {
         status = 'overspent';
         proposedLimit = Math.ceil((prevMonthActual * (1 + bufferPercent / 100)) / 50000) * 50000;
         recommendationReason = `Kategori ini belum memiliki limit tetapi memiliki pengeluaran ${formatterIDR.format(prevMonthActual)} bulan lalu. Dibuatkan limit baru.`;

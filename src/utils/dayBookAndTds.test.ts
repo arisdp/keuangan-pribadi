@@ -172,8 +172,8 @@ test('Flat KPR reads contract fixedRate without double-converting pre-converted 
   };
 
   const eff = computeEffectiveAprForDebt(flatKprSavedByDebtTab);
-  // 2 * 120 * 5 / 121 = 9.92% (NOT 2 * 120 * 9.25 / 121 = 18.35%!)
-  assert.ok(eff.effectiveApr > 9.5 && eff.effectiveApr < 10.5);
+  // True actuarial IRR for 5% flat over 120 months is ~8.69% (NOT double-converting 9.25%!)
+  assert.ok(eff.effectiveApr > 8.4 && eff.effectiveApr < 9.0);
 
   const split = calculateKprInstallmentBreakdown({
     debt: flatKprSavedByDebtTab,
@@ -570,4 +570,16 @@ test('TDS register enforces variance safety gate, deposit/challan requirement fo
   const csv = buildTdsRegisterCSV([rec1]);
   assert.equal(TDS_REGISTER_CSV_HEADERS.length, 25);
   assert.equal(csv.split('\n')[0].split(',').length, 25);
+
+  // Cross-month TDS scoping: explicit taxPeriod '2026-01' paid in '2026-02' must ONLY count in '2026-01'
+  const crossMonthTds: TdsBookingRecord = {
+    ...rec1,
+    id: 'tds-cross',
+    taxPeriod: '2026-01',
+    paymentDate: '2026-02-02',
+    tdsDeducted: 500_000,
+    amountDeposited: 500_000,
+  };
+  assert.equal(computeTdsPeriodSummary([crossMonthTds], '2026-01').recordCount, 1);
+  assert.equal(computeTdsPeriodSummary([crossMonthTds], '2026-02').recordCount, 0);
 });

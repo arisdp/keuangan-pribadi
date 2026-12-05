@@ -550,7 +550,7 @@ export async function ensureTablesExist(): Promise<boolean> {
           count_variance numeric(15, 2),
           variance_status text NOT NULL DEFAULT 'Not counted',
           investigation_notes text,
-          ledger_account text NOT NULL DEFAULT '1001 - Kas Kecil',
+          ledger_account text NOT NULL DEFAULT '1110 - Kas Kecil',
           entry_verified text NOT NULL DEFAULT 'No',
           notes text,
           updated_at text
@@ -2346,7 +2346,7 @@ apiRouter.post('/sync', async (req, res) => {
                   : safeNumberString(entry.countVariance, '0'),
               varianceStatus: String(entry.varianceStatus || 'Not counted'),
               investigationNotes: entry.investigationNotes ? String(entry.investigationNotes) : null,
-              ledgerAccount: String(entry.ledgerAccount || '1001 - Kas Kecil'),
+              ledgerAccount: String(entry.ledgerAccount || '1110 - Kas Kecil'),
               entryVerified: String(entry.entryVerified || 'No'),
               notes: entry.notes ? String(entry.notes) : null,
               updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),

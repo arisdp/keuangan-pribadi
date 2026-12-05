@@ -180,7 +180,7 @@ test('Petty Cash Management: chronological running balance, Within Limit, 24-col
       physicalCount: null,
       countVariance: null,
       varianceStatus: 'Not counted',
-      ledgerAccount: '1001 - Kas Kecil',
+      ledgerAccount: '1110 - Kas Kecil',
       entryVerified: 'Yes',
     },
     {
@@ -199,7 +199,7 @@ test('Petty Cash Management: chronological running balance, Within Limit, 24-col
       physicalCount: null,
       countVariance: null,
       varianceStatus: 'Not counted',
-      ledgerAccount: '1001 - Kas Kecil',
+      ledgerAccount: '1110 - Kas Kecil',
       entryVerified: 'Yes',
     },
     {
@@ -219,7 +219,7 @@ test('Petty Cash Management: chronological running balance, Within Limit, 24-col
       physicalCount: 1_800_000, // Short 50,000 vs 1,850,000
       countVariance: null,
       varianceStatus: 'Not counted',
-      ledgerAccount: '1001 - Kas Kecil',
+      ledgerAccount: '1110 - Kas Kecil',
       entryVerified: 'No',
     },
   ];
@@ -265,4 +265,10 @@ test('Petty Cash Management: chronological running balance, Within Limit, 24-col
   assert.equal(summary.countedCount, 1);
   assert.equal(summary.uncountedCount, 2);
   assert.equal(summary.latestVarianceStatus, 'Short');
+
+  // Carry-forward: empty next period (2026-04) must retain closing balance 1,850,000 & limit 2,000,000 from March
+  const aprilSummary = computePettyCashSummary(recomputed, '2026-04', 0);
+  assert.equal(aprilSummary.totalEntries, 0);
+  assert.equal(aprilSummary.closingBalance, 1_850_000);
+  assert.equal(aprilSummary.cashLimit, 2_000_000);
 });

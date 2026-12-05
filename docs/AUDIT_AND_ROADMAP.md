@@ -1,70 +1,118 @@
-# Audit Nusantara Wealth v2.1 — Siklus Akuntansi, Kesiapan Audit, Keamanan & Roadmap (Pasca-Remediasi)
+# Audit Nusantara Wealth v2.2 — Audit Perhitungan Menyeluruh, Sinkronisasi 46 COA, Pembersihan DB & Roadmap
 
-> **Tanggal pembaruan audit:** 4 Desember 2026 (Pasca-remediasi penuh Prioritas 1 & 2 dari Audit v2.0)
-> **Metode:** Verifikasi kode & uji regresi otomatis penuh (`npm run lint` → 0 error, `npm test` → **105/105 lulus di 15 berkas test**, `npm run build` → exit 0, `npm audit --omit=dev` → **0 critical**).
-> **Kerangka:** `/accounting-audit-system-builder` (Siklus Akuntansi 15 Tahap, 16 Modul & 7 SOP Traps) · Security Hardening · Data Quality · Web App.
+> **Tanggal pembaruan audit:** 5 Desember 2026 (Audit menyeluruh pasca Paket A, B, C & Emas Dual-Pricing + Pembersihan Database Produksi)
+> **Metode:** Audit baris-demi-baris seluruh modul kalkulasi (double-entry, investasi, emas dual-pricing, pajak, zakat, utang/KPR, anggaran, dashboard, laporan, tutup buku 7-pilar), verifikasi langsung Neon PostgreSQL, uji regresi otomatis (**18 berkas test · `124/124` lulus**), `npm run lint` (**0 error**), dan `npm run build` (**exit 0**).
+> **Kerangka:** `/accounting-audit-system-builder` (Siklus Akuntansi 15 Tahap, 16 Modul & 7 SOP Traps) · Security Hardening · Data Quality · Personal Finance Accounting.
 
 > [!NOTE]
-> **Batasan Profesional:** Laporan ini menilai struktur pembukuan, pengendalian internal aplikasi, dan arsip dokumen pribadi/internal. Aplikasi maupun laporan ini **bukan** opini audit independen (KAP), bukan nasihat pajak/hukum resmi, dan tidak menggantikan verifikasi akuntan bersertifikat sebelum pelaporan SPT/otoritas.
+> **Batasan Profesional:** Laporan ini menilai arsitektur pembukuan, kebenaran rumus perhitungan, pengendalian internal aplikasi, dan kebersihan basis data pribadi/internal. Aplikasi maupun laporan ini **bukan** opini audit independen (KAP), bukan nasihat pajak/hukum resmi, dan tidak menggantikan verifikasi akuntan/konsultan pajak bersertifikat sebelum pelaporan SPT atau otoritas.
 
 ---
 
-## 1. Ringkasan Eksekutif (Evolusi Audit v1 → v2.0 → v2.1)
+## 1. Ringkasan Eksekutif (Evolusi Audit v1 → v2.0 → v2.1 → v2.2)
 
-Seluruh **6 temuan kontrol siklus akuntansi (`AC1–AC6`)** dari Audit v2.0 serta sebagian besar backlog keamanan & kualitas data (**S5-critical, S9-logs, S10-UI/DELETE/CSP, D1, A1, A4, W3**) **telah diperbaiki dan diverifikasi dengan unit test otomatis (105/105 lulus)**.
+Audit **v2.2 (5 Desember 2026)** menyelesaikan seluruh perbaikan perhitungan mendalam yang ditemukan di lintas modul, memverifikasi kesesuaian **46/46 kode COA** antara `src/coaUtils.ts` dan database **Neon PostgreSQL**, membersihkan seluruh data uji/lama di database agar siap dipakai dari kondisi bersih (*clean production slate*), serta menata ulang seluruh dokumentasi proyek.
 
-| Area | v1 (2 Des) | v2.0 (3 Des) | v2.1 (4 Des) | Status Terverifikasi |
+| Area | v2.0 (3 Des) | v2.1 (4 Des) | v2.2 (5 Des 2026) | Status Terverifikasi |
 | :--- | :---: | :---: | :---: | :--- |
-| **Integritas Ledger & Kalkulasi** | 🟢 Baik (24 test) | 🟢 Kuat (66 test) | 🟢 **Audit-Grade (105/105 test)** | 18 bug kalkulasi selesai, validasi double-entry server (`422`), alert global GL vs Rekening (**A1**), dan ID `crypto.randomUUID()` (**A4**). |
-| **Kontrol Siklus Akuntansi & 7-Pilar** | 🟠 Belum ada | 🟡 6 Celah (AC1–AC6) | 🟢 **Seluruh AC1–AC6 Selesai** | Snapshot *as-of `periodEnd`* (**AC1**), cross-gate 4 sub-ledger (**AC2**), Period Lock klien + server + jurnal pembalik immutable (**AC3**), 1-klik Posting GL + varians COA 1110/2150 (**AC4**), *Year-End Closing* COA 3200 (**AC5**), dan `Receipt Type` anti-salah laba/PPh (**AC6**). |
-| **Keamanan & Kepatuhan UU PDP** | 🔴 Kritis | 🟢 Membaik | 🟢 **Kuat (0 Critical)** | **S1–S5, S6–S7, S9 (`/logs` per tenant), S10 (Modal Ganti Sandi, `DELETE /api/db/me`, Kebijakan Privasi, Strict CSP)** selesai; integrasi `firebase` & `googleapis` telah dihapus sepenuhnya dari aplikasi. |
-| **Kualitas Data AI** | 🟠 Tinggi | 🟡 Parsial | 🟢 **Jujur & Deterministik (D1)** | Seluruh 5 fallback di `server.ts` kini dihitung dari data aktual (nol angka fiktif) + badge kuning `Mode Estimasi Lokal (Non-AI)` di UI. |
-| **Performa Web App & PWA** | 🟡 Sedang | 🟡 Sedang | 🟡 **W3 Selesai; W1/W2/W4-CI tersisa** | Pesan offline `sw.js` & onboarding kini jujur (**W3**); bundle tunggal `4,36 MB` (`1,07 MB` gzip) menunggu code-splitting `React.lazy` (**W1**). |
-| **Analitik Produk & Monetisasi** | 🔴 Broken / Nihil | 🔴 Belum Dimulai | 🔴 **Di Backlog Pra-Komersial** | Measurement Readiness Index ≈ **10/100** ([ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md)); belum ada tier/paywall. |
+| **Akuntansi Double-Entry & 46 COA** | 🟢 Kuat (66 test) | 🟢 Audit-Grade (105 test) | 🟢 **Terkonsolidasi (124/124 test)** | **46/46 COA** sinkron 100% di PostgreSQL (`exactMatch: true`); auto-upgrade label legacy `1500`/`1590`; COA Kas Kecil disatukan ke **`1110`**; COA unmapped otomatis terdaftar di Neraca; `receiptType`, KPR overpayment guard, paired transfer atomic delete, & reversal sync selesai. |
+| **Investasi & Emas Dual-Pricing** | 🟡 Dasar | 🟡 Belum MTM | 🟢 **Paket A + Dual-Pricing Emas** | **MTM (`1580`/`3300 OCI`)** + biaya broker (`5910`) + **Emas Dual-Pricing** (Harga Beli untuk Avg Price vs Buyback untuk valuasi/gain NRV, Spread & BEP) + perbaikan re-buy dari 0 unit, `NaN` ekspor, backdated price history, & D3 ROI bebas fluktuasi sintetis. |
+| **Utang, KPR, Anggaran, Pajak & Zakat** | 🟡 Parsial | 🟡 Parsial | 🟢 **Akurat & Aktuaria** | Preset pinjaman (SPinjam/Kredivo) Day-0 GL **selaras `Rp 0` delta** (pokok + companion fee `5910`); IRR aktuaria KPR flat (`solveFlatToEffectiveApr`); perbaikan floor 0,5% refinancing KPR 15 thn; guard amortisasi negatif; Zakat Mal neto utang jatuh tempo & Zakat Profesi BAZNAS `85g/12` + Qiyas `522kg`; PPh progressive/4320. |
+| **UX Personal & Tutup Buku 7-Pilar** | 🟡 6 Celah | 🟢 AC1–AC6 Selesai | 🟢 **Paket B + C + Gate Ketat** | **Mode Personal (Ringkas)** vs **Usaha / Audit Lengkap**; tutup buku historis *as-of* mencakup rollback investasi & utang sebelum menyusun Neraca Saldo; perbaikan gate Day Book (anti-cancelling variance), TDS (anti-double-count lintas bulan), & Party Recon (`allDone`). |
+| **Kebersihan Database Neon PostgreSQL** | 🟠 Data Uji Campur | 🟠 4 User / 2 COA Usang | 🟢 **100% Bersih & Siap Pakai** | 3 user uji/stub dihapus; 20 tabel operasional bersih (`0` baris lama); `user-ariesd` (`ariesD`) dipertahankan utuh (password hash aman) dengan 3 rekening awal `Rp 0` (`1100`/`1200`/`1300`) + 46/46 COA terbaru. |
+| **Keamanan & Kepatuhan UU PDP** | 🟢 Membaik | 🟢 Kuat (0 Critical) | 🟢 **Kuat (0 Critical)** | Cookie `nw_session` HMAC-SHA256 `HttpOnly`, `scrypt` asinkron, isolasi tenant ketat, Period Lock `422`, `syncRevision` `409`, `DELETE /api/db/me`, Strict CSP + HSTS. |
+| **Performa & Analitik Pra-Komersial** | 🟡 / 🔴 | 🟡 / 🔴 | 🟡 / 🔴 **Backlog Terukur** | Code-splitting `React.lazy` (**W1**), CI GitHub Actions (**W4**), dan tracking plan ([ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md)) tetap di backlog pra-komersial. |
 
 ---
 
-## 2. Verifikasi Penutupan 6 Temuan Siklus Akuntansi (`AC1–AC6`)
+## 2. Daftar Lengkap Temuan & Perbaikan Perhitungan Audit v2.2 (5 Desember 2026)
 
-| ID | Status v2.1 | Implementasi & Bukti Verifikasi |
-| :--- | :---: | :--- |
-| **AC1** | ✅ **Selesai** | `computeMonthlyClosingSnapshot()` di [monthlyClosingAudit.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/monthlyClosingAudit.ts) kini merekonstruksi saldo kas, tagihan kartu kredit/paylater, utang, dan Modal Kerja murni **as-of `periodEnd`** dengan membalikkan mutasi pasca-`periodEnd` (`applyTransactionsToAccounts(..., 'revert')`, `applyCreditBillPayment`, dan mutasi utang). Piutang diperbaiki membaca COA **`1150`** (bukan `1500` investasi). Teruji otomatis (`AC1` test lulus). |
-| **AC2** | ✅ **Selesai** | `evaluateMonthlyClosingGates()` di [monthlyClosingAudit.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/monthlyClosingAudit.ts) & [MonthlyClosingAuditPanel.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/MonthlyClosingAuditPanel.tsx) kini otomatis memblokir status `Done` bila Day Book (duplikat/varians), Kas Kecil (saldo negatif/varians Short-Over), Rekonsiliasi Pihak (`Disputed`/selisih belum tuntas), atau TDS/PPh (selisih setor) masih bermasalah. Teruji otomatis (`AC2` test lulus). |
-| **AC3** | ✅ **Selesai** | (1) **Server-side Period Lock**: `validateLockedPeriodIntegrity()` di [security.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/server/security.ts) & `POST /api/db/sync` ([api.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/server/api.ts)) menolak (`HTTP 422 PERIOD_LOCK_VIOLATION`) setiap perubahan/penghapusan/penambahan transaksi pada periode terkunci. (2) **Client-side Lock Total**: Seluruh handler mutasi di [App.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/App.tsx) (termasuk batch recategorize, `startingBalance`, dana darurat, aset tetap, utang, penyesuaian non-kas, recurring) + 4 panel sub-ledger kini terlindungi. (3) **Immutable Reversing Entry**: `handleReverseAdjustingEntry` memposting jurnal pembalik berlawanan (`reversalOfTxId`) tanpa menghapus jejak asli; `handleDeleteTransaction` mengembalikan `boolean`. Teruji otomatis (`AC3` test lulus). |
-| **AC4** | ✅ **Selesai** | Penambahan COA sistem `1110` (Kas Kecil), `1150` (Piutang), `2150` (Utang PPh/TDS), `2190` (Uang Muka/Titipan) di [coaUtils.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/coaUtils.ts), tombol 1-klik **Posting GL** (anti-duplikat via `reconciliationEvidenceReference`) pada Kas Kecil, TDS, dan Rekonsiliasi Pihak, serta banner indikator varians **Sub-Ledger vs GL**. |
-| **AC5** | ✅ **Selesai** | `buildYearEndClosingDraft()` di [monthlyClosingAudit.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/monthlyClosingAudit.ts) & kartu **Jurnal Penutup Akhir Tahun Fiskal (Stage 13)** di [MonthlyClosingAuditPanel.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/MonthlyClosingAuditPanel.tsx) menutup saldo nominal `4xxx` & `5xxx` tahun fiskal ke COA `3200` (Laba Ditahan). Teruji otomatis (`AC5` test lulus). |
-| **AC6** | ✅ **Selesai** | Penambahan kolom `receipt_type` di PostgreSQL ([schema.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/db/schema.ts), [api.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/server/api.ts)), klasifikasi di [accountingEngine.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/accountingEngine.ts), pemetaan jurnal `1150`/`2190`/`2300`/`3100` di [accountingLedger.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/accountingLedger.ts), dan dropdown **Sifat Penerimaan Kas (`Receipt Type`)** di [TransactionsTab.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/TransactionsTab.tsx). Teruji otomatis (`AC6` test lulus). |
+### 2.1 Buku Besar Double-Entry, COA & Integritas Mutasi (`App.tsx`, `accountingEngine.ts`, `accountingLedger.ts`, `coaUtils.ts`)
+1. **`receiptType` terbuang di `handleAddTransaction` (`App.tsx`)**: Kini dipertahankan penuh sehingga penerimaan piutang (`1150`), uang muka (`2190`), pencairan pinjaman (`2300`), dan injeksi modal (`3100`) tidak lagi salah diakui sebagai pendapatan Laba-Rugi `4xxx` (SOP Trap #1).
+2. **Celah Overpayment KPR / Pinjaman (`App.tsx`)**: Validasi overpayment kini memeriksa `normalizedAmount - interestExpenseAmount > matchedDebt.balance + 0.01`, mencegah liabilitas GL `2310` menjadi negatif saat pembayaran melebihi sisa pokok.
+3. **Penghapusan Satu Sisi Transfer Berpasangan (`App.tsx`)**: Menghapus `Mutasi Keluar` atau `Mutasi Masuk` yang berpasangan (`linkedAccountId`) kini otomatis menghapus & membalikkan sisi pasangannya secara atomik, menjaga saldo rekening dan GL tetap identik.
+4. **Sinkronisasi Jurnal Pembalik (`handleReverseAdjustingEntry`, `App.tsx`)**: Membalikkan `fixed_asset_depreciation` kini turut menghapus `manualAdjustments` & memulihkan `rateEffectiveDate` aset tetap; membalikkan `reconciliation` terkonfirmasi turut membalikkan saldo rekening terkait.
+5. **Sinkronisasi `subledger_posting` & Reversal Lintas Periode (`accountingEngine.ts`, `App.tsx`, `monthlyClosingAudit.ts`)**: Entri `subledger_posting` (4xxx/5xxx) dan pembalikannya kini terhitung di Laba-Rugi; penghapusan `Math.max(0, ...)` pada `nonCashDepreciation`/`nonCashAccruedInterest` mencegah akumulasi beban berlebih pada reversal lintas bulan.
+6. **Neraca GL & Arus Kas (`accountingEngine.ts`, `exportFinancialReports.ts`, `ReportsTab.tsx`)**:
+   - `calculateBalanceSheet` otomatis mendaftarkan kode COA pada `journalLines` yang belum ada di `coaList` kustom agar `isBalanced` tidak pernah gagal secara keliru, serta memisahkan `receivablesAssets` (`1150`), `otherAssets`, dan `otherCurrentLiabilities` (`2150`/`2190`) dari `activeDebtsBalance`.
+   - `calculateCashFlowStatement` kini memasukkan `receivable_collection` dan `customer_advance` ke `operatingInflows` (PSAK 2 / IAS 7) serta mengekspor `equityInflows` pada UI & CSV.
+   - `exportFinancialReports.ts` kini menyertakan `investmentSellFees` (`5910`), `nonCashDepreciation`, dan `nonCashAccruedInterest` agar ekspor PDF/CSV Laba-Rugi 100% cocok dengan `LaporanLabaRugi`.
+7. **Unifikasi Kode COA (`coaUtils.ts`, `cashFlowSankey.ts`, `categoryHierarchy.ts`, `PettyCashRegisterPanel.tsx`, `schema.ts`, `api.ts`)**:
+   - Default Kas Kecil disatukan dari `'1001 - Kas Kecil'` → **`'1110 - Kas Kecil'`** (selaras COA `1110` & DB `ALTER TABLE`).
+   - `cashFlowSankey.ts` diperbaiki dari kode tidak valid `'1120'` → `'1200'`.
+   - Fallback `coaUtils.ts` diperbaiki dari `'1000'` → `'1100'`, dan kategori `'Penjualan Investasi'` di `categoryHierarchy.ts` diselaraskan dari `'4300'` → `'4320'`.
+   - `mergeMissingDefaultCoas` & `synchronizeAccountsAndCOA` kini melengkapi seluruh **46 COA** dan otomatis memperbarui label sistem legacy `1500` & `1590` tanpa menimpa nama kustom pengguna.
+
+### 2.2 Investasi & Emas Dual-Pricing (`goldPricing.ts`, `InvestmentTab.tsx`, `InvestmentRoiD3Chart.tsx`, `InvestmentGoalSection.tsx`, `PriceHistoryModal.tsx`, `exportInvestment.ts`, `TransactionsTab.tsx`)
+1. **Single Source of Truth Valuasi Buyback (`getInvestmentEffectiveMarketValue`)**: Dipakai konsisten di `accountingEngine.ts`, `accountingLedger.ts` (MTM `1580`/`3300`), `InvestmentTab`, `InvestmentRoiD3Chart`, `InvestmentGoalSection`, `ZakatCalculatorCard`, dan `exportFinancialReports`.
+2. **Re-buy Emas Setelah Terjual Habis (`goldPricing.ts`)**: Pembelian ulang dari `quantity === 0` tidak lagi memakai harga buyback usang dari kepemilikan lama.
+3. **Oversell Guard, Full-Liquidation Cost Basis & Fee Sync (`App.tsx`, `TransactionsTab.tsx`)**: Mencegah penjualan melebihi unit dimiliki, menghabiskan tepat 100% `initialCapital` saat likuidasi penuh (nol residu Rp 2 di COA `1500`), menjaga `buyUnitPrice` pada riwayat harga di hari sama, menyertakan fee jual saat sinkronisasi unit/harga di form, dan menghapus log `ph-buy-*`/`ph-sell-*` saat transaksi dihapus.
+4. **Aset Habis (`0 Unit`), `NaN` Ekspor & Riwayat Harga Mundur (`InvestmentTab.tsx`, `exportInvestment.ts`, `PriceHistoryModal.tsx`)**: Menghilangkan tampilan palsu `1 Gram` untuk aset terjual habis, mencegah `0/0 = NaN` pada CSV/PDF, dan menjaga agar input riwayat harga mundur (*backdated*) tidak menimpa valuasi berjalan hari ini.
+5. **Grafik ROI D3 & Target Investasi (`InvestmentRoiD3Chart.tsx`, `InvestmentGoalSection.tsx`)**: Mengecualikan hasil jual investasi (`linkedInvestmentAction === 'sell'` maupun kategori `'Penjualan Investasi'`) agar tidak terhitung sebagai dividen, menyertakan dividen sebelum jendela 6/12 bulan, memperbaiki prefix `+-8.5%`, menangani imbal hasil negatif secara eksak pada kalkulasi durasi, serta mengganti tombol manual `+ Top Up` yang tidak berefek pada target tertaut aset menjadi indikator *Sinkron Aset*.
+
+### 2.3 Utang, KPR, Anggaran, Likuiditas, Pajak & Zakat
+1. **Preset Pinjaman Day-0 GL Reconciliation (`DebtTab.tsx`, `App.tsx`)**: Menyimpan pokok pinjaman asli (`loanPrincipal`) sebagai `debt.balance` (bukan `principal + futureInterest`) dan otomatis memposting transaksi pendamping `direct_expense` (`Dr 5910 / Cr 2300`) untuk biaya admin potong plafon → **selisih GL Hari ke-0 = `Rp 0`** dan bunga tidak lagi dihitung ganda di simulator!
+2. **Konversi Bunga Flat → Efektif IRR Aktuaria (`debtStrategyAnalytics.ts`, `KprAmortizationChart.tsx`)**: Menyatukan kedua modul melalui `solveFlatToEffectiveApr()` berbasis biseksi IRR bulanan eksak (mis. 6,5% flat 10 thn = `10,96%` efektif, bukan `12,03%` / `12,89%`), plus pembersihan sisa pembulatan bulan terakhir pada skema flat dan dukungan `fixedYears === 0`.
+3. **Refinancing KPR & Simulator Pelunasan (`debtRefinancing.ts`, `debtAlternativeAndDti.ts`, `debtAcceleration.ts`, `debtPayoffTrends.ts`, `debtProgressAndMilestones.ts`)**:
+   - Menghapus lantai pokok paksa `0,5%/bln` di `debtRefinancing.ts` yang sebelumnya memangkas KPR 15 tahun menjadi 157 bulan dan mengurangi estimasi penghematan hingga Rp 84,5 jt; mencegah fallback benchmark lintas-bucket.
+   - Guard amortisasi negatif pada simulator utang (mencegah ledakan bunga miliaran ketika `minPayment <= bunga bulanan`), memperbaiki DTI Bulan ke-1 menjadi `0,0%` saat windfall lunas 100%, tidak menghitung pelunasan lump-sum sekali bayar sebagai cicilan bulanan rutin, memperbaiki jangkar awal `debtPayoffTrends` saat transaksi pertama adalah pembuatan pinjaman, dan memperbaiki filter kredit `tx.type === 'income'` serta milestone `safeMonths >= 0`.
+4. **Anggaran, Likuiditas, Dashboard & Laba-Rugi (`BudgetTab.tsx`, `BudgetRebalancingCard.tsx`, `LiquidityProjectionCard.tsx`, `DashboardTab.tsx`, `LaporanLabaRugi.tsx`, `CashBankTrend6MonthsCard.tsx`, `FinancialHealthRatios.tsx`, `DashboardFinancialHealthPanel.tsx`)**:
+   - Memperbaiki label terbalik target tabungan/investasi di `BudgetTab` & mengecualikan goal dari peringatan overbudget di `BudgetRebalancingCard` & `DashboardTab`.
+   - Memperbaiki kontradiksi `currentLiabilities === 0` (`5.00x` vs `0.00x`) dan penghapusan pengurangan ganda transfer Dana Darurat di `LiquidityProjectionCard`, serta menghilangkan *magic sentinel* `99` dengan flag eksplisit `isLiquidityInfinite`.
+   - Menormalisasi seluruh tanggal di `DashboardTab`, `cashBankTrend.ts`, `accountingEngine.ts` (bebas pergeseran UTC), menyelaraskan sel harian kalender dengan header bulanan, memperbaiki jatuh tempo lintas bulan (`dueDay` akhir/awal bulan), memisahkan `income` vs `expense` pada grafik kategori `LaporanLabaRugi`, dan menghitung porsi komposisi kas/bank/e-wallet berbasis saldo positif.
+5. **Pajak PPh & Zakat (`TaxCalculatorCard.tsx`, `ZakatCalculatorCard.tsx`)**:
+   - `TaxCalculatorCard`: Menghormati `investmentTaxTreatment === 'progressive'` agar tidak terbuang dari PPh 21/OP, dan mencatat keuntungan pelepasan investasi (`4320`) ke ringkasan PPh Final/Dikecualikan.
+   - `ZakatCalculatorCard`: Memperbaiki bug nisab Zakat Profesi 12× terlalu rendah (`653/12 = 54,4 kg` → opsi resmi **BAZNAS RI `85g Emas / 12`** dan **Qiyas `522 Kg Beras / bulan`**), mengurangi utang jangka pendek jatuh tempo (`CC/PayLater`) pada Zakat Mal, dan menyinkronkan harga emas portofolio pasca hidrasi asinkron.
+6. **Tutup Buku 7-Pilar (`monthlyClosingAudit.ts`, `dayBookAndTds.ts`, `partyAndPettyCash.ts`)**:
+   - `cashFlowPosition` tutup buku kini langsung memakai `calculateCashFlowStatement().netCashChange` (bebas penghitungan ganda CC & pencairan non-kas).
+   - Snapshot historis *as-of `periodEnd`* kini merekonstruksi akun, utang, dan investasi **sebelum** menyusun Neraca Saldo (mencegah entri *opening* fiktif dari transaksi pasca-periode).
+   - Gate Day Book mendeteksi selisih per-buku (anti-saling-hapus `-100rb/+100rb`), gate TDS menyaring ketat per `taxPeriod` & memblokir status `Pending`, gate Party Recon memblokir jika `!allDone` meskipun selisih default `0`, dan Kas Kecil menjaga saldo carry-forward pada bulan kosong serta memakai tanggal lokal.
 
 ---
 
-## 3. Status Remediasi Temuan Keamanan, Kualitas AI & Web App
+## 3. Verifikasi Sinkronisasi COA (`src/coaUtils.ts` ↔ Neon PostgreSQL) & Pembersihan Database
 
-| ID | Severity | Status v2.1 | Catatan Bukti (4 Desember 2026) |
+### 3.1 Hasil Audit COA Sebelum & Sesudah Sinkronisasi
+- **Kode sumber ([src/coaUtils.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/coaUtils.ts))**: **46 kode COA** (`1100` s.d. `5970`).
+- **Temuan awal di Neon PostgreSQL**:
+  - Hanya `user-ariesd` yang memiliki baris `user_master_configs` (3 akun uji lain memiliki `0` baris).
+  - Pada `user-ariesd`, seluruh 46 kode hadir namun **2 nama COA sistem usang** (pra-Paket A): `1500` (*"Portofolio Investasi (Saham/Emas/Reksadana)"*) dan `1590` (*"Akumulasi Penyesuaian Nilai Investasi"*).
+  - Default kolom SQL `petty_cash_entries.ledger_account` masih `'1001 - Kas Kecil'`.
+- **Hasil Pasca-Sinkronisasi (Terverifikasi Langsung di Neon PostgreSQL)**:
+  - `codeCoaCount: 46` · `dbCoaCount: 46` · `missingInDb: []` · `mismatchedFields: []` · **`exactMatch: true`** · `syncRevision: 1`.
+  - Default kolom `petty_cash_entries.ledger_account` dimigrasi ke **`'1110 - Kas Kecil'`**.
+
+### 3.2 Log Pembersihan Database Produksi (5 Desember 2026)
+Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus seluruh data uji/lama tanpa menyentuh kredensial login aktif pengguna utama (`user-ariesd` / `ariesD`):
+
+| Tabel PostgreSQL (23 Tabel) | Sebelum Pembersihan | Sesudah Pembersihan | Keterangan |
 | :--- | :---: | :---: | :--- |
-| **S1, S2, S3, S6, S7, A2** | Kritis–Sedang | ✅ **Selesai** | Cookie `nw_session` HMAC-SHA256 `HttpOnly`, isolasi tenant ketat tanpa `LIKE`, guard demo prod, `sync_revision` (`409`), `scrypt` asinkron, validasi jurnal double-entry (`422`). |
-| **S4** | 🟠 Tinggi | 🟡 **Auth & Rate-Limit Selesai** | 21 endpoint AI wajib sesi & rate limiter 60 req/15 mnt; minimisasi payload & kuota per paket di backlog pra-monetisasi. |
-| **S5** | 🟠 Tinggi | ✅ **Selesai Penuh** | `vite` dihapus dari production `dependencies`; `firebase` dan `googleapis` dihapus sepenuhnya dari proyek sehingga seluruh kerentanan transitif `@grpc/grpc-js` dari `@firebase/firestore` ikut hilang. |
-| **S9** | 🟡 Sedang | 🟢 **Selesai (`/logs` & anti-enumerasi)** | `dbLogger.getRecentLogs(limit, session.userId)` kini ketat per tenant (teruji di `security.test.ts`); `/auth/forgot-password` seragam. Pengiriman email reset nyata (SMTP/Resend) tetap di backlog pra-komersial. |
-| **S10** | 🟢 Rendah | ✅ **Selesai** | Header **CSP + HSTS**, `PORT`, endpoint **`DELETE /api/db/me`** (UU PDP), dan modal UI **[AccountSecurityModal.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/AccountSecurityModal.tsx)** (Ganti Kata Sandi + Kebijakan Privasi + Hapus Akun Permanen) dipasang di header global [App.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/App.tsx). |
-| **D1** | 🟠 Tinggi | ✅ **Selesai** | Seluruh 5 fungsi fallback AI di [server.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/server.ts) kini menghitung metrik nyata dari payload pengguna (menghapus `50000`, `35.0`, `10.0`, `150000`, `80` statis) dan menampilkan badge kuning **`Mode Estimasi Lokal (Non-AI)`** di [TransactionsTab.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/TransactionsTab.tsx) & [AiAnalysisTab.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/AiAnalysisTab.tsx). |
-| **A1** | 🟡 Sedang | ✅ **Selesai** | Penghitung `glAccountMismatchCount` berjalan kontinu di [App.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/App.tsx) dan memicu indikator peringatan langsung pada tombol **Audit Akuntansi** di header global. |
-| **A4** | 🟡 Sedang | ✅ **Selesai** | Seluruh generator ID transaksi, utang, akun, aset tetap, penyesuaian, dan recurring di [App.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/App.tsx) telah dimigrasi ke `generateUniqueId()` berbasis `crypto.randomUUID()`. |
-| **W3** | 🟡 Sedang | ✅ **Selesai** | Pesan offline di [public/sw.js](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/public/sw.js) & [OnboardingModal.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/OnboardingModal.tsx) kini jujur menjelaskan kebutuhan koneksi ke PostgreSQL Cloud & Backup AES-256. |
-| **W1, W2, W4-CI, D2, A3** | 🟡 Sedang | ⏳ **Backlog Tahap Berikutnya** | Code-splitting `React.lazy`/`manualChunks` (target `< 300 KB` gzip), pemecahan berkas monolitik, GitHub Actions CI + Playwright smoke test, validasi Zod respons AI, dan aritmetika integer rupiah/sen. |
+| `users` | `4` | **`1`** | Dipertahankan: `user-ariesd` (`ariesD`, `password_hash` scrypt aman). Dihapus: `user-verify-neon-test`, `user-local-aries`, `user-1792066103908`. |
+| `accounts` | `6` *(saldo uji negatif)* | **`3`** *(bersih `Rp 0`)* | `Dompet Tunai [1100]`, `Rekening Bank Utama [1200]`, `Dompet Digital (E-Wallet) [1300]` (`opening_date: 2026-12-05`). |
+| `user_master_configs` | `1` *(2 COA usang)* | **`1`** *(46/46 COA identik)* | Sinkron penuh: 46 COA, Kategori Hierarkis, Preset & Mapping KPR, Katalog Referensi, `sync_revision = 1`. |
+| `emergency_fund_configs` | `4` | **`1`** | Konfigurasi bersih `user-ariesd` (`monthly_expense = 0`). |
+| `transactions` | `5` | **`0`** | Seluruh transaksi uji/demo dibersihkan. |
+| `journal_entries` / `journal_lines` | `3` / `18` | **`0` / `0`** | Buku besar bersih siap pembukuan baru. |
+| `investments` / `investment_price_history` | `2` / `2` | **`0` / `0`** | Portofolio uji dibersihkan. |
+| `budgets` | `18` | **`0`** | Anggaran uji dibersihkan. |
+| `debts` / `debt_payments` | `1` / `1` | **`0` / `0`** | Utang uji dibersihkan. |
+| `recurring_transactions` | `3` | **`0`** | Jadwal rutin demo dibersihkan. |
+| `savings_goals` / `emergency_fund_transactions` | `5` / `1` | **`0` / `0`** | Target & mutasi uji dibersihkan. |
+| `fixed_assets` + 7 tabel Tutup Buku & Audit Hub | `0` | **`0`** | Siap operasional bersih. |
 
 ---
 
 ## 4. Roadmap Tahap Berikutnya (Pra-Peluncuran Publik / Skalabilitas)
 
-1. **Performa & CI (W1, W4)**: Terapkan `React.lazy`/`Suspense` pada tab besar (`ReportsTab`, `AiAnalysisTab`, `InvestmentTab`, `DebtTab`), impor dinamis `jspdf`/`html2canvas`, `manualChunks`, dan tambahkan `.github/workflows/ci.yml` (`npm run lint`, `npm test`, `npm run build`, `npm audit`).
-2. **Modul Pembukuan Opsional Tambahan**: Register Slip Gaji (`salary-wage-accounting`) & Analisis *Ageing* 30/60/90 Hari (`credit-cycle-analysis`) bila dibutuhkan untuk karyawan/freelancer.
-3. **Kesiapan Komersial**: Implementasi [ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md) (server-side events + persetujuan UU PDP), integrasi email reset password nyata (Resend/SES), serta *entitlement* & kuota AI per paket.
+1. **Performa & CI (`W1`, `W4`)**: Implementasi `React.lazy`/`Suspense` pada tab besar (`ReportsTab`, `AiAnalysisTab`, `InvestmentTab`, `DebtTab`), dynamic import `jspdf`/`html2canvas`, `manualChunks` Vite, serta workflow GitHub Actions CI (`npm run lint`, `npm test`, `npm run build`).
+2. **Modul Pembukuan Opsional Tambahan**: Register Slip Gaji (`salary-wage-accounting`) & Analisis *Ageing* 30/60/90 Hari (`credit-cycle-analysis`) apabila dibutuhkan untuk mode Usaha/Freelance.
+3. **Kesiapan Komersial**: Implementasi [ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md) (server-side events + persetujuan UU PDP), pengiriman email reset password nyata (Resend/SES), serta manajemen *entitlement* & kuota AI per paket.
 
 ---
 
-## 5. Log Verifikasi Penuh (4 Desember 2026)
+## 5. Log Verifikasi Penuh (5 Desember 2026)
 
 - **`npm run lint` (`tsc --noEmit`)**: ✅ **0 error**
-- **`npm test`** (**15 berkas test**): ✅ **105 lulus, 0 gagal** (`1.95s`)
-- **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` + `dist/server.cjs` 338,9 kB)
-- **`npm audit --omit=dev`**: ✅ **0 critical & 0 high dari SDK Firebase/Google APIs** setelah penghapusan penuh dependensi `firebase` dan `googleapis`.
+- **`npm test`** (**18 berkas test**): ✅ **124 lulus, 0 gagal**
+- **Live Neon PostgreSQL Verification**: ✅ **46/46 COA identik (`exactMatch: true`)**, **1 user aktif (`ariesD`)**, **3 rekening awal bersih `Rp 0`**, **0 baris data uji/lama tertinggal**
+- **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` + `dist/server.cjs` `340,0 kB`, `11.01s`).

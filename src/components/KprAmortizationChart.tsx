@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { BarChart3, ChevronDown, ChevronUp, Home, PieChart as PieChartIcon } from 'lucide-react';
 import { Debt } from '../types';
+import { solveFlatToEffectiveApr } from '../utils/debtStrategyAnalytics';
 
 export interface KprYearlyRow {
   year: number;
@@ -167,7 +168,8 @@ export function computeKprSchedule(params: {
       let payForMonth = 0;
 
       if (scheme === 'flat') {
-        principalForMonth = Math.min(remaining, principal / tenorMonths);
+        principalForMonth =
+          monthIndex === tenorMonths ? remaining : Math.min(remaining, principal / tenorMonths);
         interestForMonth = principal * (activeRate / 100 / 12);
         payForMonth = principalForMonth + interestForMonth;
       } else {
@@ -258,7 +260,7 @@ export function computeKprSchedule(params: {
     effectiveApr =
       (fixedRate * fixedMonths + floatingRate * floatMonths) / tenorMonths;
   } else if (scheme === 'flat') {
-    effectiveApr = annualRate * 1.85;
+    effectiveApr = solveFlatToEffectiveApr(annualRate, tenorMonths);
   }
 
   return {
