@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Account, AccountType, Transaction, JournalLine, AppUiMode } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
-import { Plus, Trash2, CreditCard, Wallet, Banknote, ShieldCheck, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
+import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport } from '../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from './FinanceIcons';
 import { reconcileCreditAccountBalances } from '../utils/accountingLedger';
@@ -1465,17 +1465,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           </div>
         </div>
 
-      </div>
-
-      {/* 3. Safety Check Alert banner */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-        <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
-        <div>
-          <h4 className="text-xs font-bold text-blue-800">Keamanan Data Terjamin</h4>
-          <p className="text-[10px] text-blue-700 mt-1 leading-relaxed">
-            Seluruh data pembukuan dan informasi sensitif (<strong>nomor rekening bank, nomor kartu kredit, ID / Virtual Account PayLater, NPWP, deskripsi transaksi, dan catatan</strong>) disimpan terpusat di <strong>database server dengan enkripsi AES-256-GCM per pengguna</strong>. Dengan database sebagai sumber tunggal, data Anda selalu konsisten, aman, dan otomatis sinkron saat diakses dari komputer atau perangkat lain.
-          </p>
-        </div>
       </div>
 
       {/* Custom Confirmation Modal */}
