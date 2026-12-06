@@ -6,6 +6,7 @@ import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Deb
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
+import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
 import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Sparkles, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import {
@@ -26,6 +27,7 @@ import {
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
 import { isGoldInvestmentAsset } from '../utils/goldPricing';
+import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 
 interface TransactionsTabProps {
   transactions: Transaction[];
@@ -3028,20 +3030,33 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     )}
 
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-extrabold text-xs text-slate-800">{rec.title}</span>
-                          <span
-                            className={`text-[9px] px-2 py-0.5 rounded font-black uppercase tracking-wider ${
-                              isIncome ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
-                            }`}
-                          >
-                            {rec.category}
-                          </span>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <CategoryIconBadge
+                          categoryName={rec.category}
+                          transactionType={rec.type}
+                          categories={masterCategories}
+                          coaList={storedCoaList}
+                          size="sm"
+                          className="mt-0.5"
+                        />
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-extrabold text-xs text-slate-800">{rec.title}</span>
+                            <span
+                              className={`text-[9px] px-2 py-0.5 rounded font-black uppercase tracking-wider ${
+                                isIncome ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
+                              }`}
+                            >
+                              {rec.category}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                            {acc && <AccountBrandBadge account={acc} size="xs" />}
+                            <span className="truncate max-w-[180px]" title={rec.description || accName}>
+                              {rec.description || accName}
+                            </span>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-slate-400 truncate max-w-[200px]" title={rec.description}>
-                          {rec.description || 'Tanpa keterangan'}
-                        </p>
                       </div>
 
                       <span
@@ -3517,7 +3532,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               >
                 <option value="all">Semua Akun Keuangan</option>
                 {accounts.map(acc => (
-                  <option key={acc.id} value={acc.id}>{acc.name} ({acc.accountNumber || 'Utama'})</option>
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} ({acc.accountNumber ? maskSensitiveAccountNumber(acc.accountNumber, acc.type) : 'Utama'})
+                  </option>
                 ))}
               </select>
               <p className="text-[10px] text-slate-400 font-medium leading-tight pt-1">
@@ -3864,18 +3881,28 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             <span className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200">
                               Non-Kas / Penyesuaian
                             </span>
+                          ) : acc ? (
+                            <div className="inline-flex items-center gap-2">
+                              <AccountBrandBadge account={acc} size="xs" />
+                              <span>{acc.name}</span>
+                            </div>
                           ) : (
-                            acc ? acc.name : 'Unknown Account'
+                            'Unknown Account'
                           )}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className={`inline-block px-2 py-0.5 rounded font-bold uppercase text-[9px] ${
-                            tx.type === 'income' ? 'bg-emerald-50 text-emerald-600' :
-                            tx.type === 'expense' ? 'bg-rose-50 text-rose-600' :
-                            tx.type === 'saving' ? 'bg-blue-50 text-blue-600' : 'bg-purple-50 text-purple-600'
-                          }`}>
-                            {tx.category}
-                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <CategoryIconBadge
+                              categoryName={tx.category}
+                              transactionType={tx.type}
+                              categories={masterCategories}
+                              coaList={storedCoaList}
+                              size="xs"
+                            />
+                            <span className="font-semibold text-slate-700 text-xs whitespace-nowrap">
+                              {tx.category}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-slate-800 font-medium max-w-[200px]" title={tx.description}>
                           <div className="truncate font-semibold">{tx.description}</div>

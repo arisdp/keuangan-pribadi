@@ -199,6 +199,7 @@ export interface Account {
   interestRate?: number; // Suku bunga tahunan % (APR) untuk CC/PayLater
   minPayment?: number; // Cicilan/pembayaran minimum bulanan (Rp) untuk CC/PayLater
   coaCode?: string; // Explicit mapped Master COA Code (e.g. '1200', '1100')
+  iconKey?: string; // Optional custom brand/icon key override
 }
 
 export interface JournalEntry {

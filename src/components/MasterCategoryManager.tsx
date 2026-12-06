@@ -15,6 +15,7 @@ import {
   flattenCategoryHierarchy,
   addCategoryNode,
   updateCategoryNodeCoa,
+  updateCategoryNodeIcon,
   deleteCategoryNode,
   renameCategoryNode,
   findCategoryNode,
@@ -25,6 +26,16 @@ import {
 import { Account, AppUiMode, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { DEFAULT_KPR_PRESETS, DEFAULT_KPR_COA_MAPPING } from '../utils/kprPresets';
 import { D3CoaInteractiveTree } from './D3CoaInteractiveTree';
+import { AccountBrandBadge, CategoryIconBadge, CoaIconBadge, IconPickerButton } from './FinanceIcons';
+import {
+  autoMatchAccountsIcons,
+  autoMatchCategoryTreeIcons,
+  autoMatchCoaListIcons,
+  detectIndonesianBrandByName,
+  resolveAccountVisual,
+  resolveCategoryVisual,
+} from '../utils/iconRegistry';
+import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 import { ErrorBoundary } from './ErrorBoundary';
 import { SchemaDebugModal } from './SchemaDebugModal';
 import { DatabaseDiagnostics } from './DatabaseDiagnostics';
@@ -228,6 +239,7 @@ const CoaAccountTreeVisual: React.FC<{
                     >
                       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                         <div className="flex items-center gap-2 min-w-0">
+                          <CoaIconBadge coa={coa} coaList={safeCoaList} size="sm" />
                           <span className="font-mono font-black text-xs bg-slate-900 dark:bg-blue-600 text-white px-2 py-0.5 rounded shrink-0">
                             {coa.code}
                           </span>
@@ -257,20 +269,18 @@ const CoaAccountTreeVisual: React.FC<{
                                 className="flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-lg p-2 text-xs"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <div className="p-1 bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded shrink-0">
-                                    <Wallet className="h-3.5 w-3.5" />
-                                  </div>
+                                  <AccountBrandBadge account={acc} size="sm" />
                                   <div className="min-w-0">
                                     <p className="font-extrabold text-slate-800 dark:text-slate-200 text-xs truncate">
                                       {acc.name || 'Rekening Unnamed'}
                                     </p>
                                     <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                                      {acc.accountNumber ? `No: ${acc.accountNumber}` : acc.type || 'Akun'}
+                                      {acc.accountNumber ? `No: ${maskSensitiveAccountNumber(acc.accountNumber, acc.type)}` : acc.type || 'Akun'}
                                     </p>
                                   </div>
                                 </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded">
-                                  Rp {((acc as any).balance || 0).toLocaleString('id-ID')}
+                                <span className="text-[10px] font-mono tabular-nums font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded shrink-0">
+                                  Rp {(acc.currentBalance ?? (acc as any).balance ?? 0).toLocaleString('id-ID')}
                                 </span>
                               </div>
                             ))}
@@ -819,6 +829,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [newCoaCategory, setNewCoaCategory] = useState<'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'>('Expense');
   const [newCoaBalance, setNewCoaBalance] = useState<'Debet' | 'Kredit'>('Debet');
   const [newCoaDesc, setNewCoaDesc] = useState('');
+  const [newCoaIconKey, setNewCoaIconKey] = useState<string | undefined>(undefined);
 
   // Edit COA State
   const [editingCoa, setEditingCoa] = useState<AccountCOA | null>(null);
@@ -827,6 +838,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [editCoaCategory, setEditCoaCategory] = useState<'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'>('Expense');
   const [editCoaBalance, setEditCoaBalance] = useState<'Debet' | 'Kredit'>('Debet');
   const [editCoaDesc, setEditCoaDesc] = useState('');
+  const [editCoaIconKey, setEditCoaIconKey] = useState<string | undefined>(undefined);
 
   const startEditCoa = (item: AccountCOA) => {
     setEditingCoa(item);
@@ -835,6 +847,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setEditCoaCategory(item.category);
     setEditCoaBalance(item.normalBalance);
     setEditCoaDesc(item.description);
+    setEditCoaIconKey(item.iconKey);
   };
 
   const handleEditCoaSubmit = (e: React.FormEvent) => {
@@ -859,6 +872,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       category: editCoaCategory,
       normalBalance: editCoaBalance,
       description: editCoaDesc.trim(),
+      iconKey: editCoaIconKey?.trim() || undefined,
     };
 
     setCoaList((prev) =>
@@ -978,11 +992,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [newCategoryType, setNewCategoryType] = useState<'group' | 'subgroup' | 'item'>('item');
   const [newCategoryCoaCode, setNewCategoryCoaCode] = useState<string>('5900');
   const [newCategoryExplanation, setNewCategoryExplanation] = useState<string>('');
+  const [newCategoryIconKey, setNewCategoryIconKey] = useState<string | undefined>(undefined);
 
   // Modal state for editing Category -> COA link & explanation
   const [editingCategoryCoaNode, setEditingCategoryCoaNode] = useState<CategoryNode | null>(null);
   const [editCatCoaCode, setEditCatCoaCode] = useState<string>('5900');
   const [editCatExplanation, setEditCatExplanation] = useState<string>('');
+  const [editCatIconKey, setEditCatIconKey] = useState<string | undefined>(undefined);
 
   // Rename state
   const [renamingNodeId, setRenamingNodeId] = useState<string | null>(null);
@@ -1074,6 +1090,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setNewCategoryCoaCode(suggestCoaForParent(parentId));
     setNewCategoryExplanation('');
     setNewCategoryName('');
+    setNewCategoryIconKey(undefined);
     setShowAddModal(true);
   };
 
@@ -1094,7 +1111,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       newCategoryName,
       newCategoryType,
       newCategoryCoaCode,
-      autoExplanation
+      autoExplanation,
+      newCategoryIconKey
     );
     onUpdateCategories(updated);
 
@@ -1111,6 +1129,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
     setNewCategoryName('');
     setNewCategoryExplanation('');
+    setNewCategoryIconKey(undefined);
     setShowAddModal(false);
   };
 
@@ -1119,6 +1138,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setEditingCategoryCoaNode(node);
     setEditCatCoaCode(node.coaCode || resolved.coaCode);
     setEditCatExplanation(node.reportExplanation || resolved.reportExplanation);
+    setEditCatIconKey(node.iconKey);
   };
 
   const handleSaveCategoryCoaLink = (e: React.FormEvent) => {
@@ -1126,11 +1146,16 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     if (!editingCategoryCoaNode || !editCatCoaCode.trim()) return;
 
     const selectedCoaObj = coaList.find((c) => c.code === editCatCoaCode);
-    const updated = updateCategoryNodeCoa(
+    const withCoa = updateCategoryNodeCoa(
       categories,
       editingCategoryCoaNode.id,
       editCatCoaCode,
       editCatExplanation
+    );
+    const updated = updateCategoryNodeIcon(
+      withCoa,
+      editingCategoryCoaNode.id,
+      editCatIconKey
     );
     onUpdateCategories(updated);
 
@@ -1138,15 +1163,15 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       'Category',
       editingCategoryCoaNode.name,
       'UPDATE',
-      `Tautan COA kategori "${editingCategoryCoaNode.name}" diperbarui ke [${editCatCoaCode}${selectedCoaObj ? ` - ${selectedCoaObj.name}` : ''}]`,
+      `Tautan COA & ikon kategori "${editingCategoryCoaNode.name}" diperbarui ke [${editCatCoaCode}${selectedCoaObj ? ` - ${selectedCoaObj.name}` : ''}]`,
       'User Admin'
     );
     setChangeLogs(getMasterChangeLogs());
 
     showToast({
       type: 'success',
-      title: 'Tautan COA Diperbarui',
-      message: `Kategori "${editingCategoryCoaNode.name}" kini terhubung ke COA [${editCatCoaCode}].`,
+      title: 'Kategori Diperbarui',
+      message: `Ikon dan tautan COA kategori "${editingCategoryCoaNode.name}" berhasil disimpan.`,
     });
     setEditingCategoryCoaNode(null);
   };
@@ -1297,6 +1322,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       category: newCoaCategory,
       normalBalance: newCoaBalance,
       description: newCoaDesc.trim() || 'Custom COA Account',
+      iconKey: newCoaIconKey?.trim() || undefined,
     };
 
     setCoaList((prev) => [...prev, newItem].sort((a, b) => a.code.localeCompare(b.code)));
@@ -1313,6 +1339,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setNewCoaCode('');
     setNewCoaName('');
     setNewCoaDesc('');
+    setNewCoaIconKey(undefined);
   };
 
   const flatCategories = flattenCategoryHierarchy(categories);
@@ -1392,6 +1419,151 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setTimeout(() => setBulkSuccessMsg(null), 5000);
   };
 
+  // Smart Indonesian Brand Auto-Match Previews (only items without manual iconKey)
+  const categoryBrandAutoMatchPreview = useMemo(
+    () => autoMatchCategoryTreeIcons(categories),
+    [categories]
+  );
+
+  const coaBrandAutoMatchPreview = useMemo(
+    () => autoMatchCoaListIcons(coaList),
+    [coaList]
+  );
+
+  const accountBrandAutoMatchPreview = useMemo(
+    () => autoMatchAccountsIcons(accounts),
+    [accounts]
+  );
+
+  const handleBulkAutoMatchCategoryIcons = () => {
+    const catResult = autoMatchCategoryTreeIcons(categories);
+    const accResult = onUpdateAccounts ? autoMatchAccountsIcons(accounts) : { nextAccounts: accounts, matchedItems: [] };
+
+    const totalMatched = catResult.matchedItems.length + accResult.matchedItems.length;
+    if (totalMatched === 0) {
+      showToast({
+        type: 'info',
+        title: 'Semua Ikon Brand Sudah Optimal',
+        message: 'Tidak ada kategori atau akun tanpa ikon manual yang cocok dengan brand populer Indonesia tambahan.',
+      });
+      return;
+    }
+
+    if (catResult.matchedItems.length > 0) {
+      onUpdateCategories(catResult.nextCategories);
+      addMasterChangeLog(
+        'Category',
+        `Auto-Cocokkan Ikon (${catResult.matchedItems.length} Kategori)`,
+        'UPDATE',
+        `Menerapkan logo brand Indonesia otomatis ke ${catResult.matchedItems.length} kategori: ${catResult.matchedItems
+          .slice(0, 5)
+          .map((m) => `${m.name} → ${m.brandLabel}`)
+          .join(', ')}${catResult.matchedItems.length > 5 ? ', ...' : ''}`,
+        'User Admin'
+      );
+    }
+
+    if (accResult.matchedItems.length > 0 && onUpdateAccounts) {
+      onUpdateAccounts(accResult.nextAccounts);
+      addMasterChangeLog(
+        'Account',
+        `Auto-Cocokkan Ikon (${accResult.matchedItems.length} Akun)`,
+        'UPDATE',
+        `Menerapkan logo brand Indonesia otomatis ke ${accResult.matchedItems.length} akun: ${accResult.matchedItems
+          .slice(0, 5)
+          .map((m) => `${m.name} → ${m.brandLabel}`)
+          .join(', ')}${accResult.matchedItems.length > 5 ? ', ...' : ''}`,
+        'User Admin'
+      );
+    }
+
+    setChangeLogs(getMasterChangeLogs());
+    const parts: string[] = [];
+    if (catResult.matchedItems.length > 0) parts.push(`${catResult.matchedItems.length} kategori`);
+    if (accResult.matchedItems.length > 0) parts.push(`${accResult.matchedItems.length} akun`);
+    showToast({
+      type: 'success',
+      title: 'Ikon Brand Indonesia Diterapkan',
+      message: `${parts.join(' dan ')} berhasil dicocokkan otomatis tanpa menimpa ikon pilihan manual.`,
+      duration: 4500,
+    });
+  };
+
+  const handleBulkAutoMatchAccountAndCoaIcons = () => {
+    const accResult = onUpdateAccounts ? autoMatchAccountsIcons(accounts) : { nextAccounts: accounts, matchedItems: [] };
+    const coaResult = autoMatchCoaListIcons(coaList);
+
+    const totalMatched = accResult.matchedItems.length + coaResult.matchedItems.length;
+    if (totalMatched === 0) {
+      showToast({
+        type: 'info',
+        title: 'Semua Ikon Akun & COA Sudah Optimal',
+        message: 'Seluruh akun dan COA tanpa ikon manual sudah tercakup atau belum mengandung nama brand Indonesia.',
+      });
+      return;
+    }
+
+    if (accResult.matchedItems.length > 0 && onUpdateAccounts) {
+      onUpdateAccounts(accResult.nextAccounts);
+      addMasterChangeLog(
+        'Account',
+        `Auto-Cocokkan Ikon (${accResult.matchedItems.length} Akun)`,
+        'UPDATE',
+        `Menerapkan logo brand otomatis ke ${accResult.matchedItems.length} akun: ${accResult.matchedItems
+          .slice(0, 5)
+          .map((m) => `${m.name} → ${m.brandLabel}`)
+          .join(', ')}`,
+        'User Admin'
+      );
+    }
+
+    if (coaResult.matchedItems.length > 0) {
+      setCoaList(coaResult.nextCoaList);
+      addMasterChangeLog(
+        'COA',
+        `Auto-Cocokkan Ikon (${coaResult.matchedItems.length} COA)`,
+        'UPDATE',
+        `Menerapkan logo brand otomatis ke ${coaResult.matchedItems.length} COA: ${coaResult.matchedItems
+          .slice(0, 5)
+          .map((m) => `${m.name} → ${m.brandLabel}`)
+          .join(', ')}`,
+        'User Admin'
+      );
+    }
+
+    setChangeLogs(getMasterChangeLogs());
+    const parts: string[] = [];
+    if (accResult.matchedItems.length > 0) parts.push(`${accResult.matchedItems.length} akun`);
+    if (coaResult.matchedItems.length > 0) parts.push(`${coaResult.matchedItems.length} COA`);
+    showToast({
+      type: 'success',
+      title: 'Ikon Brand Akun & COA Diterapkan',
+      message: `${parts.join(' dan ')} berhasil dicocokkan otomatis tanpa menimpa ikon manual.`,
+      duration: 4500,
+    });
+  };
+
+  const handleUpdateAccountIcon = (accountId: string, nextIconKey: string | undefined) => {
+    if (!onUpdateAccounts) return;
+    const targetAcc = accounts.find((a) => a.id === accountId);
+    const updated = accounts.map((acc) =>
+      acc.id === accountId ? { ...acc, iconKey: nextIconKey?.trim() || undefined } : acc
+    );
+    onUpdateAccounts(updated);
+    if (targetAcc) {
+      addMasterChangeLog(
+        'Account',
+        targetAcc.name,
+        'UPDATE',
+        nextIconKey
+          ? `Ikon akun "${targetAcc.name}" diubah secara manual (${nextIconKey}).`
+          : `Ikon akun "${targetAcc.name}" dikembalikan ke mode deteksi otomatis.`,
+        'User Admin'
+      );
+      setChangeLogs(getMasterChangeLogs());
+    }
+  };
+
   const handleFactoryResetAll = () => {
     setConfirmModal({
       isOpen: true,
@@ -1461,6 +1633,14 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       const isActiveStatus = linkedCount > 0;
       const coaInfo = resolveCategoryCoaInfo(node.name, categories, coaList);
+      const categoryVisual = resolveCategoryVisual({
+        name: node.name,
+        transactionType: node.transactionType,
+        coaCode: node.coaCode || coaInfo.coaCode,
+        iconKey: node.iconKey,
+        categories,
+        coaList,
+      });
 
       return (
         <div key={node.id} className="select-none">
@@ -1487,7 +1667,16 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <span className="w-6 inline-block text-slate-300 text-center shrink-0 mt-0.5">•</span>
               )}
 
-              <Tag className={`h-4 w-4 shrink-0 mt-1 ${node.type === 'type' ? 'text-blue-600' : 'text-slate-400'}`} />
+              <CategoryIconBadge
+                categoryName={node.name}
+                transactionType={node.transactionType}
+                coaCode={node.coaCode || coaInfo.coaCode}
+                iconKey={node.iconKey}
+                categories={categories}
+                coaList={coaList}
+                size="sm"
+                className="mt-0.5"
+              />
 
               {/* Inline Rename Input or Name + COA Link */}
               {isRenaming ? (
@@ -1527,6 +1716,15 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     <span className={`text-[10px] px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0 ${badgeBg}`}>
                       {typeLabel}
                     </span>
+
+                    {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
+                      <span
+                        className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap"
+                        title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
+                      >
+                        Brand Otomatis · {categoryVisual.brand.shortLabel}
+                      </span>
+                    )}
 
                     <span
                       className="text-[11px] font-mono tabular-nums font-bold text-blue-700 shrink-0"
@@ -1585,16 +1783,16 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   </button>
                 )}
 
-                {/* Link/Edit COA Button */}
+                {/* Link/Edit COA & Icon Button */}
                 {node.type !== 'type' && (
                   <button
                     type="button"
                     onClick={() => openEditCategoryCoaModal(node)}
                     className="flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer"
-                    title="Atur Tautan COA & Penjelasan Laporan"
+                    title="Atur Ikon, Tautan COA & Penjelasan Laporan"
                   >
                     <Link2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">COA</span>
+                    <span className="hidden sm:inline">Ikon & COA</span>
                   </button>
                 )}
 
@@ -2232,6 +2430,20 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
+                  onClick={handleBulkAutoMatchCategoryIcons}
+                  className="px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                  title="Cocokkan otomatis nama kategori & akun tanpa ikon manual ke logo brand populer Indonesia (BCA, GoPay, PLN, Shopee, dll.)"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                  <span>Auto-Cocokkan Ikon</span>
+                  {categoryBrandAutoMatchPreview.matchedItems.length + accountBrandAutoMatchPreview.matchedItems.length > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono font-extrabold bg-indigo-600 text-white rounded-md">
+                      {categoryBrandAutoMatchPreview.matchedItems.length + accountBrandAutoMatchPreview.matchedItems.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={expandAll}
                   className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
                 >
@@ -2345,6 +2557,20 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               <div className="flex items-center gap-2 self-start flex-wrap">
                 <button
                   type="button"
+                  onClick={handleBulkAutoMatchAccountAndCoaIcons}
+                  className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-extrabold text-xs rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                  title="Cocokkan otomatis akun rekening dan COA tanpa ikon manual ke logo brand Indonesia (BCA, Mandiri, GoPay, OVO, dll.)"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>Auto-Cocokkan Ikon</span>
+                  {accountBrandAutoMatchPreview.matchedItems.length + coaBrandAutoMatchPreview.matchedItems.length > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono bg-indigo-600 text-white rounded-md">
+                      {accountBrandAutoMatchPreview.matchedItems.length + coaBrandAutoMatchPreview.matchedItems.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={handleTriggerManualSync}
                   className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer shadow-xs flex items-center gap-1.5"
                   title="Jalankan sinkronisasi manual untuk memulihkan dan memetakan ulang seluruh akun ke COA aktif"
@@ -2415,6 +2641,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               {accounts.map((acc) => {
                 const mapInfo = getAccountCoaMappingLocal(acc);
                 const isSelected = selectedAccountIds.includes(acc.id);
+                const accVisual = resolveAccountVisual({
+                  name: acc.name,
+                  type: acc.type,
+                  iconKey: acc.iconKey,
+                });
 
                 return (
                   <div
@@ -2426,12 +2657,25 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                         : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:border-slate-300'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         {isSelected ? (
                           <CheckSquare className="h-4 w-4 text-blue-600 shrink-0" />
                         ) : (
                           <Square className="h-4 w-4 text-slate-400 shrink-0" />
+                        )}
+                        {onUpdateAccounts ? (
+                          <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                            <IconPickerButton
+                              mode="account"
+                              compact
+                              value={acc.iconKey}
+                              onChange={(nextKey) => handleUpdateAccountIcon(acc.id, nextKey)}
+                              autoContext={{ name: acc.name, type: acc.type }}
+                            />
+                          </div>
+                        ) : (
+                          <AccountBrandBadge account={acc} size="xs" />
                         )}
                         <span className="font-extrabold text-xs text-slate-800 dark:text-slate-100 truncate">
                           {acc.name}
@@ -2443,14 +2687,23 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium pl-6">
-                      <span>{mapInfo.name}</span>
-                      <span className="text-[10px] bg-slate-200 dark:bg-slate-700 font-bold px-1.5 py-0.5 rounded text-slate-700 dark:text-slate-300">
-                        {mapInfo.category}
-                      </span>
+                      <span className="truncate">{mapInfo.name}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!acc.iconKey && accVisual.kind === 'brand' && accVisual.source === 'auto-brand' && (
+                          <span className="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 rounded">
+                            Auto · {accVisual.brand.shortLabel}
+                          </span>
+                        )}
+                        <span className="text-[10px] bg-slate-200 dark:bg-slate-700 font-bold px-1.5 py-0.5 rounded text-slate-700 dark:text-slate-300">
+                          {mapInfo.category}
+                        </span>
+                      </div>
                     </div>
 
                     {acc.accountNumber && (
-                      <p className="text-[10px] font-mono text-slate-400 pl-6">No. Rek: {acc.accountNumber}</p>
+                      <p className="text-[10px] font-mono text-slate-400 pl-6">
+                        No. Rek (Terenkripsi): {maskSensitiveAccountNumber(acc.accountNumber, acc.type)}
+                      </p>
                     )}
                   </div>
                 );
@@ -2545,7 +2798,12 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       const scope = getCoaReportScope(item.category);
                       return (
                         <tr key={item.code} className="hover:bg-slate-50/80 transition group align-top">
-                          <td className="py-3 px-4 font-mono font-black text-blue-700 whitespace-nowrap">{item.code}</td>
+                          <td className="py-3 px-4 font-mono font-black text-blue-700 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <CoaIconBadge coa={item} coaList={coaList} size="sm" />
+                              <span>{item.code}</span>
+                            </div>
+                          </td>
                           <td className="py-3 px-4 font-extrabold text-slate-800">{item.name}</td>
                           <td className="py-3 px-4 whitespace-nowrap">
                             <div className="space-y-1">
@@ -2944,6 +3202,32 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
               <div>
                 <label className="block text-slate-600 font-bold mb-1">
+                  Ikon Kategori (Brand Indonesia &amp; Kategori Umum)
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <IconPickerButton
+                    mode="semantic"
+                    value={newCategoryIconKey}
+                    onChange={setNewCategoryIconKey}
+                    autoContext={{
+                      name: newCategoryName,
+                      coaCode: newCategoryCoaCode,
+                    }}
+                  />
+                  <span className="text-[10px] text-slate-500 text-right leading-snug">
+                    {!newCategoryIconKey && detectIndonesianBrandByName(newCategoryName) ? (
+                      <span className="font-bold text-indigo-600">
+                        Terdeteksi otomatis: {detectIndonesianBrandByName(newCategoryName)?.label}
+                      </span>
+                    ) : (
+                      'Otomatis cocokkan logo brand/nama atau pilih manual'
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-bold mb-1">
                   Penjelasan Dampak di Laporan (Opsional)
                 </label>
                 <input
@@ -3023,6 +3307,33 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 font-bold mb-1">
+                  Ikon Kategori (Filter Bank, E-Wallet, Kartu Kredit &amp; Umum)
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <IconPickerButton
+                    mode="semantic"
+                    value={editCatIconKey}
+                    onChange={setEditCatIconKey}
+                    autoContext={{
+                      name: editingCategoryCoaNode.name,
+                      coaCode: editCatCoaCode,
+                      transactionType: editingCategoryCoaNode.transactionType,
+                    }}
+                  />
+                  <span className="text-[10px] text-slate-500 text-right leading-snug">
+                    {!editCatIconKey && detectIndonesianBrandByName(editingCategoryCoaNode.name) ? (
+                      <span className="font-bold text-indigo-600">
+                        Brand otomatis: {detectIndonesianBrandByName(editingCategoryCoaNode.name)?.label}
+                      </span>
+                    ) : (
+                      'Klik untuk filter & pilih ikon atau reset ke otomatis'
+                    )}
+                  </span>
+                </div>
               </div>
 
               <div>
@@ -3138,6 +3449,33 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Ikon Akun COA
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <IconPickerButton
+                    mode="semantic"
+                    value={newCoaIconKey}
+                    onChange={setNewCoaIconKey}
+                    autoContext={{
+                      code: newCoaCode,
+                      name: newCoaName,
+                      category: newCoaCategory,
+                    }}
+                  />
+                  <span className="text-[10px] text-slate-500 text-right leading-snug">
+                    {!newCoaIconKey && detectIndonesianBrandByName(newCoaName) ? (
+                      <span className="font-bold text-indigo-600">
+                        Brand otomatis: {detectIndonesianBrandByName(newCoaName)?.label}
+                      </span>
+                    ) : (
+                      'Otomatis sesuai brand/kode COA atau filter manual'
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
                   Deskripsi / Catatan
                 </label>
                 <input
@@ -3245,6 +3583,33 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <option value="Debet">Debet</option>
                   <option value="Kredit">Kredit</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Ikon Akun COA
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <IconPickerButton
+                    mode="semantic"
+                    value={editCoaIconKey}
+                    onChange={setEditCoaIconKey}
+                    autoContext={{
+                      code: editCoaCode,
+                      name: editCoaName,
+                      category: editCoaCategory,
+                    }}
+                  />
+                  <span className="text-[10px] text-slate-500 text-right leading-snug">
+                    {!editCoaIconKey && detectIndonesianBrandByName(editCoaName) ? (
+                      <span className="font-bold text-indigo-600">
+                        Brand otomatis: {detectIndonesianBrandByName(editCoaName)?.label}
+                      </span>
+                    ) : (
+                      'Otomatis atau filter Bank / E-Wallet / Umum'
+                    )}
+                  </span>
+                </div>
               </div>
 
               <div>

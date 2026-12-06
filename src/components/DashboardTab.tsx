@@ -1,6 +1,9 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal } from '../types';
+import { CategoryNode } from '../categoryHierarchy';
+import { AccountCOA } from '../coaUtils';
+import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { DashboardFinancialHealthPanel } from './DashboardFinancialHealthPanel';
 import { DashboardHealthScannerCard } from './DashboardHealthScannerCard';
@@ -1011,17 +1014,20 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                           key={acc.id}
                           className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 transition-colors"
                         >
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-800 block truncate">
-                              {acc.name}
-                            </span>
-                            <span className="text-[11px] text-slate-500">
-                              {acc.type === 'e-wallet'
-                                ? 'Dompet Digital'
-                                : acc.type === 'cash'
-                                ? 'Kas Tunai'
-                                : 'Rekening Bank'}
-                            </span>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <AccountBrandBadge account={acc} size="sm" />
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-800 block truncate">
+                                {acc.name}
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                {acc.type === 'e-wallet'
+                                  ? 'Dompet Digital'
+                                  : acc.type === 'cash'
+                                  ? 'Kas Tunai'
+                                  : 'Rekening Bank'}
+                              </span>
+                            </div>
                           </div>
                           <span className="font-mono tabular-nums font-bold text-slate-900 shrink-0">
                             {formatValue(acc.currentBalance)}
@@ -1250,13 +1256,16 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                             key={debt.id}
                             className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 transition-colors"
                           >
-                            <div className="min-w-0">
-                              <span className="font-bold text-slate-800 block truncate">
-                                {debt.name}
-                              </span>
-                              <span className="text-[11px] text-slate-500">
-                                {debt.category} · Bunga {debt.interestRate}%/thn
-                              </span>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <AccountBrandBadge name={debt.name} type="loan" size="sm" />
+                              <div className="min-w-0">
+                                <span className="font-bold text-slate-800 block truncate">
+                                  {debt.name}
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  {debt.category} · Bunga {debt.interestRate}%/thn
+                                </span>
+                              </div>
                             </div>
                             <span className="font-mono tabular-nums font-bold text-rose-600 shrink-0">
                               -{formatValue(debt.balance)}
@@ -1272,15 +1281,18 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                               key={acc.id}
                               className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 transition-colors"
                             >
-                              <div className="min-w-0">
-                                <span className="font-bold text-slate-800 block truncate">
-                                  {acc.name}
-                                </span>
-                                <span className="text-[11px] text-slate-500">
-                                  {acc.type === 'credit-card'
-                                    ? 'Tagihan Kartu Kredit'
-                                    : 'Tagihan PayLater'}
-                                </span>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <AccountBrandBadge account={acc} size="sm" />
+                                <div className="min-w-0">
+                                  <span className="font-bold text-slate-800 block truncate">
+                                    {acc.name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500">
+                                    {acc.type === 'credit-card'
+                                      ? 'Tagihan Kartu Kredit'
+                                      : 'Tagihan PayLater'}
+                                  </span>
+                                </div>
                               </div>
                               <span className="font-mono tabular-nums font-bold text-rose-600 shrink-0">
                                 -{formatValue(bill)}
@@ -1890,6 +1902,8 @@ interface DashboardTabProps {
   accounts: Account[];
   budgets: CategoryBudget[];
   debts: Debt[];
+  masterCategories?: CategoryNode[];
+  coaList?: AccountCOA[];
   emergencyConfig?: EmergencyFundConfig;
   emergencyTransactions: EmergencyFundTransaction[];
   investments: InvestmentAsset[];
@@ -1923,6 +1937,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   accounts,
   budgets,
   debts,
+  masterCategories = [],
+  coaList = [],
   emergencyConfig = { jobStability: 'medium', dependents: 0, monthlyExpense: 0 },
   emergencyTransactions,
   investments = [],
@@ -4191,17 +4207,25 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     typeLabel = 'Investasi';
                   }
 
+                  const matchedAcc = accounts.find((a) => a.id === tx.accountId);
                   return (
                     <div key={tx.id} className="bg-white p-3 rounded-xl border border-slate-200/70 shadow-2xs hover:border-slate-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center space-x-3">
-                        <div className={`p-1.5 rounded-lg border ${typeBadgeColor} shrink-0`}>
-                          {icon}
-                        </div>
+                        <CategoryIconBadge
+                          categoryName={tx.category}
+                          transactionType={tx.type}
+                          categories={masterCategories}
+                          coaList={coaList}
+                          size="sm"
+                        />
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs">{tx.category}</span>
                             <span className="text-[9px] text-slate-300 font-semibold">•</span>
-                            <span className="text-[9px] bg-slate-100 text-slate-600 font-mono font-bold uppercase px-1.5 py-0.5 rounded">{accountName}</span>
+                            <span className="inline-flex items-center gap-1 text-[10px] text-slate-600 font-semibold">
+                              {matchedAcc && <AccountBrandBadge account={matchedAcc} size="xs" />}
+                              <span>{accountName}</span>
+                            </span>
                           </div>
                           <p className="text-xs text-slate-400 mt-0.5 truncate max-w-[280px]" title={tx.description}>
                             {tx.description || <span className="italic text-slate-300">Tidak ada deskripsi</span>}
@@ -4213,7 +4237,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         <span className="text-[9px] uppercase tracking-wider font-extrabold text-slate-400 sm:hidden">
                           {typeLabel}
                         </span>
-                        <span className={`text-xs font-mono font-black ${
+                        <span className={`text-xs font-mono tabular-nums font-black ${
                           tx.type === 'income' ? 'text-emerald-600' : 'text-slate-800'
                         }`}>
                           {tx.type === 'income' ? '+' : '-'}{formatValue(tx.amount)}

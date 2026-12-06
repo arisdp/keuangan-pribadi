@@ -6,6 +6,7 @@ import {
   filterLiabilityRowsByStatus,
   LiabilityStatusFilter,
 } from '../utils/balanceSheetLiabilities';
+import { AccountBrandBadge } from './FinanceIcons';
 
 interface BalanceSheetLiabilitiesModuleProps {
   accounts: Account[];
@@ -107,32 +108,49 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
                     className="hover:bg-slate-50/70 transition-colors"
                   >
                     <td className="py-2 pr-2 align-top">
-                      <div className="font-semibold text-slate-800 leading-snug">
-                        {row.name}
-                        {row.isMostUsed && (
-                          <span className="text-amber-700 font-medium">
-                            {' '}
-                            · Paling sering dipakai
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
-                        {options.isRevolving ? (
-                          <>
-                            {row.txCount} transaksi
-                            {row.creditLimit !== null && row.utilizationPct !== null
-                              ? ` · Limit ${formatterIDR.format(row.creditLimit)} (${row.utilizationPct.toFixed(1)}%)`
-                              : ' · Limit belum diatur'}
-                          </>
-                        ) : (
-                          <>
-                            {row.typeLabel}
-                            {row.status === 'active'
-                              ? ` · Cicilan ${formatterIDR.format(row.monthlyInstallment)}/bln · ${row.apr}% APR`
-                              : ' · Kewajiban selesai'}
-                            {row.txCount > 0 ? ` · ${row.txCount}x angsuran` : ''}
-                          </>
-                        )}
+                      <div className="flex items-start gap-2">
+                        <AccountBrandBadge
+                          name={row.name}
+                          type={
+                            group.key === 'credit-card'
+                              ? 'credit-card'
+                              : group.key === 'paylater'
+                              ? 'paylater'
+                              : 'loan'
+                          }
+                          iconKey={accounts.find((a) => a.id === row.id)?.iconKey}
+                          size="xs"
+                          className="mt-0.5"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 leading-snug">
+                            {row.name}
+                            {row.isMostUsed && (
+                              <span className="text-amber-700 font-medium">
+                                {' '}
+                                · Paling sering dipakai
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                            {options.isRevolving ? (
+                              <>
+                                {row.txCount} transaksi
+                                {row.creditLimit !== null && row.utilizationPct !== null
+                                  ? ` · Limit ${formatterIDR.format(row.creditLimit)} (${row.utilizationPct.toFixed(1)}%)`
+                                  : ' · Limit belum diatur'}
+                              </>
+                            ) : (
+                              <>
+                                {row.typeLabel}
+                                {row.status === 'active'
+                                  ? ` · Cicilan ${formatterIDR.format(row.monthlyInstallment)}/bln · ${row.apr}% APR`
+                                  : ' · Kewajiban selesai'}
+                                {row.txCount > 0 ? ` · ${row.txCount}x angsuran` : ''}
+                              </>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </td>
 

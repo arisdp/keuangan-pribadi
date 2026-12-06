@@ -28,6 +28,11 @@ import {
   validateLockedPeriodIntegrity,
   verifyPasswordAsync,
 } from './security';
+import {
+  decryptTableRow,
+  encryptTableRow,
+  isDedicatedEncryptionKeyConfigured,
+} from './fieldEncryption';
 
 export const apiRouter = express.Router();
 
@@ -1473,7 +1478,9 @@ apiRouter.get('/sync', async (req, res) => {
     };
 
     const formattedInvestments = allInvestments.map(inv => {
-      const histories = allInvestmentPriceHistories.filter(ph => ph.assetId === inv.id).map(mapToNum);
+      const histories = allInvestmentPriceHistories
+        .filter(ph => ph.assetId === inv.id)
+        .map(ph => decryptTableRow('investment_price_history', mapToNum(ph), userId));
       return { ...mapToNum(inv), priceHistory: histories };
     });
 
@@ -1483,7 +1490,7 @@ apiRouter.get('/sync', async (req, res) => {
     });
 
     const formattedFixedAssets = allFixedAssets.map(fa => ({
-      ...mapToNum(fa),
+      ...decryptTableRow('fixed_assets', mapToNum(fa), userId),
       manualAdjustments: Array.isArray(fa.manualAdjustments) ? fa.manualAdjustments : [],
     }));
 
@@ -1511,8 +1518,10 @@ apiRouter.get('/sync', async (req, res) => {
     res.json({
       hasSavedState,
       syncRevision: Number(masterCfg?.syncRevision ?? 1),
-      accounts: allAccounts.map(mapToNum),
-      transactions: allTransactions.map(mapToNum),
+      fieldEncryptionActive: true,
+      dedicatedEncryptionKeyConfigured: isDedicatedEncryptionKeyConfigured(),
+      accounts: allAccounts.map(row => decryptTableRow('accounts', mapToNum(row), userId)),
+      transactions: allTransactions.map(row => decryptTableRow('transactions', mapToNum(row), userId)),
       budgets: allBudgets.map((b: any) => {
         const mapped = mapToNum(b);
         mapped.limit = mapped.limitAmount;
@@ -1522,20 +1531,20 @@ apiRouter.get('/sync', async (req, res) => {
       debts: formattedDebts,
       investments: formattedInvestments,
       fixedAssets: formattedFixedAssets,
-      recurringTransactions: allRecurringTxs.map(mapToNum),
-      savingsGoals: allSavingsGoals.map(mapToNum),
+      recurringTransactions: allRecurringTxs.map(row => decryptTableRow('recurring_transactions', mapToNum(row), userId)),
+      savingsGoals: allSavingsGoals.map(row => decryptTableRow('savings_goals', mapToNum(row), userId)),
       emergencyConfig: efConfigs.length > 0 ? mapToNum(efConfigs[0]) : { jobStability: 'medium', dependents: 0, monthlyExpense: 0 },
-      emergencyTransactions: allEfTxs.map(mapToNum),
-      journalEntries: allJournalEntries.map(mapToNum),
+      emergencyTransactions: allEfTxs.map(row => decryptTableRow('emergency_fund_transactions', mapToNum(row), userId)),
+      journalEntries: allJournalEntries.map(row => decryptTableRow('journal_entries', mapToNum(row), userId)),
       journalLines: allJournalLines.map(mapToNum),
-      monthlyClosings: allMonthlyClosings.map(mapToNum),
-      sourceDocuments: allSourceDocuments.map(mapToNum),
-      auditPreparationItems: allAuditPrepItems.map(mapToNum),
-      dayBookEntries: allDayBookEntries.map(mapToNum),
-      tdsBookingPayments: allTdsBookingPayments.map(mapToNum),
-      partyReconciliations: allPartyReconciliations.map(mapToNum),
+      monthlyClosings: allMonthlyClosings.map(row => decryptTableRow('monthly_closing_statements', mapToNum(row), userId)),
+      sourceDocuments: allSourceDocuments.map(row => decryptTableRow('source_document_filings', mapToNum(row), userId)),
+      auditPreparationItems: allAuditPrepItems.map(row => decryptTableRow('audit_preparation_items', mapToNum(row), userId)),
+      dayBookEntries: allDayBookEntries.map(row => decryptTableRow('day_book_entries', mapToNum(row), userId)),
+      tdsBookingPayments: allTdsBookingPayments.map(row => decryptTableRow('tds_booking_payments', mapToNum(row), userId)),
+      partyReconciliations: allPartyReconciliations.map(row => decryptTableRow('party_ledger_reconciliations', mapToNum(row), userId)),
       pettyCashEntries: allPettyCashEntries.map((row) => {
-        const mapped = mapToNum(row);
+        const mapped = decryptTableRow('petty_cash_entries', mapToNum(row), userId);
         return {
           ...mapped,
           physicalCount: mapped.physicalCount !== undefined ? mapped.physicalCount : null,
@@ -1741,25 +1750,34 @@ apiRouter.post('/sync', async (req, res) => {
           return Array.from(new Map(arr.map(item => [item.id, item])).values());
         };
 
-        // 2a. ACCOUNTS
-        const mappedAccounts = (body.accounts || []).map((a: any, idx: number) => ({
-          id: ensureUserScopedId(a.id, 'acc', idx),
-          userId,
-          name: String(a.name || 'Rekening'),
-          type: String(a.type || 'cash'),
-          startingBalance: safeNumberString(a.startingBalance, '0'),
-          currentBalance: safeNumberString(a.currentBalance, '0'),
-          accountNumber: a.accountNumber ? String(a.accountNumber) : null,
-          creditLimit: safeNullableNumberString(a.creditLimit),
-          usedLimit: safeNullableNumberString(a.usedLimit),
-          initialDebt: safeNullableNumberString(a.initialDebt),
-          openingDate: a.openingDate ? String(a.openingDate) : null,
-          openingBalanceEntryId: a.openingBalanceEntryId ? String(a.openingBalanceEntryId) : null,
-          dueDay: safeNullableInt(a.dueDay),
-          interestRate: safeNullableNumberString(a.interestRate),
-          minPayment: safeNullableNumberString(a.minPayment),
-          coaCode: a.coaCode ? String(a.coaCode) : null,
-        }));
+        // 2a. ACCOUNTS (accountNumber encrypted at rest with per-user AES-256-GCM)
+        const mappedAccounts = (body.accounts || []).map((a: any, idx: number) =>
+          encryptTableRow(
+            'accounts',
+            {
+              id: ensureUserScopedId(a.id, 'acc', idx),
+              userId,
+              name: String(a.name || 'Rekening'),
+              type: String(a.type || 'cash'),
+              startingBalance: safeNumberString(a.startingBalance, '0'),
+              currentBalance: safeNumberString(a.currentBalance, '0'),
+              accountNumber:
+                typeof a.accountNumber === 'string' && a.accountNumber.trim().length > 0
+                  ? a.accountNumber.trim()
+                  : null,
+              creditLimit: safeNullableNumberString(a.creditLimit),
+              usedLimit: safeNullableNumberString(a.usedLimit),
+              initialDebt: safeNullableNumberString(a.initialDebt),
+              openingDate: a.openingDate ? String(a.openingDate) : null,
+              openingBalanceEntryId: a.openingBalanceEntryId ? String(a.openingBalanceEntryId) : null,
+              dueDay: safeNullableInt(a.dueDay),
+              interestRate: safeNullableNumberString(a.interestRate),
+              minPayment: safeNullableNumberString(a.minPayment),
+              coaCode: a.coaCode ? String(a.coaCode) : null,
+            },
+            userId
+          )
+        );
 
         const uniqueAccounts = deduplicateById(mappedAccounts);
         if (uniqueAccounts.length > 0) {
@@ -1828,24 +1846,32 @@ apiRouter.post('/sync', async (req, res) => {
               debtDisbursementCoaCode: t.debtDisbursementCoaCode ? String(t.debtDisbursementCoaCode) : null,
             };
           });
-          const uniqueTransactions = deduplicateById(mappedTransactions);
+          const uniqueTransactions = deduplicateById(mappedTransactions).map((row) =>
+            encryptTableRow('transactions', row, userId)
+          );
           if (uniqueTransactions.length > 0) {
             await tx.insert(transactions).values(uniqueTransactions as any).onConflictDoNothing();
           }
 
           if (hasJournalPayload) {
-            const mappedEntries = deduplicateById((body.journalEntries as any[]).map((entry, idx) => ({
-              id: ensureUserScopedId(entry.id, 'journal', idx),
-              userId,
-              transactionId: entry.transactionId ? ensureUserScopedId(entry.transactionId, 'tx', 0) : null,
-              date: String(entry.date || ''),
-              description: String(entry.description || ''),
-              sourceType: String(entry.sourceType || 'transaction'),
-              evidenceReference: entry.evidenceReference ? String(entry.evidenceReference) : null,
-              evidenceConfirmedAt: entry.evidenceConfirmedAt ? String(entry.evidenceConfirmedAt) : null,
-              reconciliationActualBalance:
-                entry.reconciliationActualBalance != null ? Number(entry.reconciliationActualBalance) : null,
-            })));
+            const mappedEntries = deduplicateById((body.journalEntries as any[]).map((entry, idx) =>
+              encryptTableRow(
+                'journal_entries',
+                {
+                  id: ensureUserScopedId(entry.id, 'journal', idx),
+                  userId,
+                  transactionId: entry.transactionId ? ensureUserScopedId(entry.transactionId, 'tx', 0) : null,
+                  date: String(entry.date || ''),
+                  description: String(entry.description || ''),
+                  sourceType: String(entry.sourceType || 'transaction'),
+                  evidenceReference: entry.evidenceReference ? String(entry.evidenceReference) : null,
+                  evidenceConfirmedAt: entry.evidenceConfirmedAt ? String(entry.evidenceConfirmedAt) : null,
+                  reconciliationActualBalance:
+                    entry.reconciliationActualBalance != null ? Number(entry.reconciliationActualBalance) : null,
+                },
+                userId
+              )
+            ));
             const entryIds = new Set(mappedEntries.map((entry) => entry.id));
             const mappedLines = deduplicateById((body.journalLines as any[]).map((line, idx) => ({
               id: ensureUserScopedId(line.id, 'journal-line', idx),
@@ -1972,7 +1998,9 @@ apiRouter.post('/sync', async (req, res) => {
             }
           }
         }
-        const uniquePriceHistories = deduplicateById(mappedPriceHistories);
+        const uniquePriceHistories = deduplicateById(mappedPriceHistories).map((row) =>
+          encryptTableRow('investment_price_history', row, userId)
+        );
         if (uniquePriceHistories.length > 0) {
           await tx.insert(investmentPriceHistory).values(uniquePriceHistories as any).onConflictDoNothing();
         }
@@ -1997,7 +2025,9 @@ apiRouter.post('/sync', async (req, res) => {
           manualAdjustments: Array.isArray(fa.manualAdjustments) ? fa.manualAdjustments : [],
           notes: fa.notes ? String(fa.notes) : null,
         }));
-        const uniqueFixedAssets = deduplicateById(mappedFixedAssets);
+        const uniqueFixedAssets = deduplicateById(mappedFixedAssets).map((row) =>
+          encryptTableRow('fixed_assets', row, userId)
+        );
         if (uniqueFixedAssets.length > 0) {
           await tx.insert(fixedAssets).values(uniqueFixedAssets as any).onConflictDoNothing();
         }
@@ -2022,7 +2052,9 @@ apiRouter.post('/sync', async (req, res) => {
               lastProcessedDate: r.lastProcessedDate ? String(r.lastProcessedDate) : null,
             };
           });
-          const uniqueRecurring = deduplicateById(mappedRecurring);
+          const uniqueRecurring = deduplicateById(mappedRecurring).map((row) =>
+            encryptTableRow('recurring_transactions', row, userId)
+          );
           if (uniqueRecurring.length > 0) {
             await tx.insert(recurringTransactions).values(uniqueRecurring as any).onConflictDoNothing();
           }
@@ -2039,7 +2071,9 @@ apiRouter.post('/sync', async (req, res) => {
           category: sg.category ? String(sg.category) : null,
           notes: sg.notes ? String(sg.notes) : null,
         }));
-        const uniqueSavingsGoals = deduplicateById(mappedSavingsGoals);
+        const uniqueSavingsGoals = deduplicateById(mappedSavingsGoals).map((row) =>
+          encryptTableRow('savings_goals', row, userId)
+        );
         if (uniqueSavingsGoals.length > 0) {
           await tx.insert(savingsGoals).values(uniqueSavingsGoals as any).onConflictDoNothing();
         }
@@ -2064,7 +2098,9 @@ apiRouter.post('/sync', async (req, res) => {
           location: String(et.location || 'Bank'),
           description: String(et.description || ''),
         }));
-        const uniqueEfTxs = deduplicateById(mappedEfTxs);
+        const uniqueEfTxs = deduplicateById(mappedEfTxs).map((row) =>
+          encryptTableRow('emergency_fund_transactions', row, userId)
+        );
         if (uniqueEfTxs.length > 0) {
           await tx.insert(emergencyFundTransactions).values(uniqueEfTxs as any).onConflictDoNothing();
         }
@@ -2112,8 +2148,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: mc.updatedAt ? String(mc.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedClosings.length > 0) {
-            await tx.insert(monthlyClosingStatements).values(mappedClosings as any).onConflictDoNothing();
+          const encryptedClosings = mappedClosings.map((row) =>
+            encryptTableRow('monthly_closing_statements', row, userId)
+          );
+          if (encryptedClosings.length > 0) {
+            await tx.insert(monthlyClosingStatements).values(encryptedClosings as any).onConflictDoNothing();
           }
         }
 
@@ -2149,8 +2188,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: doc.updatedAt ? String(doc.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedDocs.length > 0) {
-            await tx.insert(sourceDocumentFilings).values(mappedDocs as any).onConflictDoNothing();
+          const encryptedDocs = mappedDocs.map((row) =>
+            encryptTableRow('source_document_filings', row, userId)
+          );
+          if (encryptedDocs.length > 0) {
+            await tx.insert(sourceDocumentFilings).values(encryptedDocs as any).onConflictDoNothing();
           }
         }
 
@@ -2181,8 +2223,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: item.updatedAt ? String(item.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedAuditItems.length > 0) {
-            await tx.insert(auditPreparationItems).values(mappedAuditItems as any).onConflictDoNothing();
+          const encryptedAuditItems = mappedAuditItems.map((row) =>
+            encryptTableRow('audit_preparation_items', row, userId)
+          );
+          if (encryptedAuditItems.length > 0) {
+            await tx.insert(auditPreparationItems).values(encryptedAuditItems as any).onConflictDoNothing();
           }
         }
 
@@ -2228,8 +2273,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedDayBook.length > 0) {
-            await tx.insert(dayBookEntries).values(mappedDayBook as any).onConflictDoNothing();
+          const encryptedDayBook = mappedDayBook.map((row) =>
+            encryptTableRow('day_book_entries', row, userId)
+          );
+          if (encryptedDayBook.length > 0) {
+            await tx.insert(dayBookEntries).values(encryptedDayBook as any).onConflictDoNothing();
           }
         }
 
@@ -2269,8 +2317,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: rec.updatedAt ? String(rec.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedTds.length > 0) {
-            await tx.insert(tdsBookingPayments).values(mappedTds as any).onConflictDoNothing();
+          const encryptedTds = mappedTds.map((row) =>
+            encryptTableRow('tds_booking_payments', row, userId)
+          );
+          if (encryptedTds.length > 0) {
+            await tx.insert(tdsBookingPayments).values(encryptedTds as any).onConflictDoNothing();
           }
         }
 
@@ -2309,8 +2360,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: rec.updatedAt ? String(rec.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedPartyRecon.length > 0) {
-            await tx.insert(partyLedgerReconciliations).values(mappedPartyRecon as any).onConflictDoNothing();
+          const encryptedPartyRecon = mappedPartyRecon.map((row) =>
+            encryptTableRow('party_ledger_reconciliations', row, userId)
+          );
+          if (encryptedPartyRecon.length > 0) {
+            await tx.insert(partyLedgerReconciliations).values(encryptedPartyRecon as any).onConflictDoNothing();
           }
         }
 
@@ -2352,8 +2406,11 @@ apiRouter.post('/sync', async (req, res) => {
               updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),
             }))
           );
-          if (mappedPettyCash.length > 0) {
-            await tx.insert(pettyCashEntries).values(mappedPettyCash as any).onConflictDoNothing();
+          const encryptedPettyCash = mappedPettyCash.map((row) =>
+            encryptTableRow('petty_cash_entries', row, userId)
+          );
+          if (encryptedPettyCash.length > 0) {
+            await tx.insert(pettyCashEntries).values(encryptedPettyCash as any).onConflictDoNothing();
           }
         }
 

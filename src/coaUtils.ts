@@ -14,6 +14,7 @@ export interface AccountCOA {
   category: 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense';
   normalBalance: 'Debet' | 'Kredit';
   description: string;
+  iconKey?: string;
 }
 
 export const DEFAULT_COA_LIST: AccountCOA[] = [

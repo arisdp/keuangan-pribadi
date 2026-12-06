@@ -24,6 +24,7 @@ import {
   EncryptedBackupPayload
 } from '../utils/cryptoBackup';
 import { toLocalYYYYMMDD } from '../utils/accountingEngine';
+import { stripSensitiveAccountNumbersForServer } from '../utils/localAccountNumberVault';
 import {
   Transaction,
   Account,
@@ -89,9 +90,14 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
   // Backup states
   const [passphrase, setPassphrase] = useState<string>('');
   const [showPassphrase, setShowPassphrase] = useState<boolean>(false);
+  const [includeSensitiveAccountNumbers, setIncludeSensitiveAccountNumbers] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [backupSuccessNotice, setBackupSuccessNotice] = useState<string | null>(null);
   const [backupErrorNotice, setBackupErrorNotice] = useState<string | null>(null);
+
+  const accountsWithLocalNumbersCount = appData.accounts.filter(
+    (acc) => typeof acc.accountNumber === 'string' && acc.accountNumber.trim().length > 0
+  ).length;
 
   // Restore states
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
@@ -115,7 +121,13 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
     setIsExporting(true);
     try {
-      const payload = await encryptBackupData(appData, passphrase, currentUser?.username);
+      const exportData = includeSensitiveAccountNumbers
+        ? appData
+        : {
+            ...appData,
+            accounts: stripSensitiveAccountNumbersForServer(appData.accounts),
+          };
+      const payload = await encryptBackupData(exportData, passphrase, currentUser?.username);
       
       const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
         JSON.stringify(payload, null, 2)
@@ -320,6 +332,30 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Opt-in Toggle for Account / Card / PayLater Numbers */}
+              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/70 transition cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeSensitiveAccountNumbers}
+                  onChange={(e) => setIncludeSensitiveAccountNumbers(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                />
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                    <Lock className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>Sertakan nomor rekening, kartu kredit &amp; ID PayLater</span>
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                      {accountsWithLocalNumbersCount} akun
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-relaxed">
+                    {includeSensitiveAccountNumbers
+                      ? 'Nomor rekening, kartu, dan ID PayLater akan ikut dienkripsi AES-256-GCM dalam file backup ini dan dipulihkan kembali ke database terenkripsi saat Restore.'
+                      : 'Secara default dinonaktifkan demi keamanan ekstra — file backup hanya menyertakan saldo awal & pembukuan tanpa nomor rekening/kartu.'}
+                  </p>
+                </div>
+              </label>
 
               {/* Passphrase Input */}
               <div className="space-y-1.5">

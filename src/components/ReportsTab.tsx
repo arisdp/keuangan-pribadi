@@ -30,6 +30,7 @@ import { MonthlyClosingAuditPanel } from './MonthlyClosingAuditPanel';
 import { HierarchicalPivotReport } from './HierarchicalPivotReport';
 import { TaxCalculatorCard } from './TaxCalculatorCard';
 import { ZakatCalculatorCard } from './ZakatCalculatorCard';
+import { AccountBrandBadge, CoaIconBadge } from './FinanceIcons';
 import { SankeyFlowChart } from './SankeyFlowChart';
 import { SankeyCashFlowSummary } from './SankeyCashFlowSummary';
 import { TransactionDrillDownTable } from './TransactionDrillDownTable';
@@ -1669,9 +1670,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     {accounts
                       .filter((a) => a.type !== 'credit-card' && a.type !== 'paylater')
                       .map((acc, index) => (
-                        <div key={acc.id ? `acc-${acc.id}-${index}` : `acc-${index}`} className="flex justify-between">
-                          <span>{acc.name} ({acc.type.toUpperCase()})</span>
-                          <span className="font-mono font-semibold">{formatterIDR.format(acc.currentBalance)}</span>
+                        <div key={acc.id ? `acc-${acc.id}-${index}` : `acc-${index}`} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <AccountBrandBadge account={acc} size="xs" />
+                            <span className="truncate">{acc.name} ({acc.type.toUpperCase()})</span>
+                          </span>
+                          <span className="font-mono tabular-nums font-semibold shrink-0">{formatterIDR.format(acc.currentBalance)}</span>
                         </div>
                       ))}
                     <div className="flex justify-between font-bold text-slate-800 border-t pt-1 mt-1">
@@ -1949,7 +1953,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                             const isCredit = coa?.normalBalance === 'Kredit';
                             return (
                               <tr key={row.coaCode} className="hover:bg-slate-50 transition">
-                                <td className="px-4 py-2 font-mono text-slate-500 font-bold">{row.coaCode}</td>
+                                <td className="px-4 py-2 font-mono text-slate-500 font-bold whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-2">
+                                    <CoaIconBadge
+                                      coa={coa}
+                                      code={row.coaCode}
+                                      name={coaName}
+                                      coaList={coaList}
+                                      size="xs"
+                                    />
+                                    <span>{row.coaCode}</span>
+                                  </div>
+                                </td>
                                 <td className="px-4 py-2 text-slate-700 font-semibold">{coaName}</td>
                                 <td className="px-4 py-2 text-center">
                                   <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>

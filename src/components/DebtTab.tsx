@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
+import { AccountBrandBadge } from './FinanceIcons';
 import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
 import { LoanBalanceTrendChart } from './LoanBalanceTrendChart';
 import { DebtCategoryPieCard } from './DebtCategoryPieCard';
@@ -2960,6 +2961,16 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
+                            <AccountBrandBadge
+                              name={d.name}
+                              type={d.isAccount ? (d.category?.toLowerCase().includes('paylater') ? 'paylater' : 'credit-card') : 'loan'}
+                              iconKey={
+                                d.isAccount
+                                  ? accounts.find((a) => `acc-debt-${a.id}` === d.id)?.iconKey
+                                  : undefined
+                              }
+                              size="sm"
+                            />
                             <h5 className="font-bold text-slate-800 text-sm">{d.name}</h5>
                             {isKpr && (
                               <span className="text-[9px] uppercase font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full flex items-center gap-1">

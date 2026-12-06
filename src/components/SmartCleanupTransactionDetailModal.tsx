@@ -14,6 +14,7 @@ import { Account, AccountType, Transaction } from '../types';
 import { getMasterChangeLogs } from '../coaUtils';
 import { TriggerTransactionItem } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
+import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 
 interface SmartCleanupTransactionDetailModalProps {
   isOpen: boolean;
@@ -185,7 +186,7 @@ export const SmartCleanupTransactionDetailModal: React.FC<
               </div>
               {(account?.accountNumber || account?.coaCode || tx.coaCreditCode) && (
                 <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {account?.accountNumber ? `No. ${account.accountNumber}` : ''}
+                  {account?.accountNumber ? `No. ${maskSensitiveAccountNumber(account.accountNumber, account.type)}` : ''}
                   {account?.accountNumber && (account?.coaCode || tx.coaCreditCode)
                     ? ' · '
                     : ''}

@@ -15,6 +15,7 @@ import { formatterIDR } from '../utils/formatters';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { BudgetRebalancingCard } from './BudgetRebalancingCard';
 import { AddBudgetModal } from './AddBudgetModal';
+import { CategoryIconBadge } from './FinanceIcons';
 import { Wallet, Settings, Plus, Trash2, ShieldAlert, BarChart3, AlertTriangle, CheckCircle2, Info, ShieldCheck, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 
@@ -667,25 +668,33 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                   className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-slate-800 text-sm truncate">
-                        {b.category}
-                      </h4>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
-                        <span>{typeLabel}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className={`inline-flex items-center gap-1 font-semibold ${statusTextClass}`}>
-                          {usage.status === 'danger' || usage.status === 'warning' ? (
-                            <AlertTriangle className="h-3 w-3 shrink-0" />
-                          ) : usage.status === 'safe' ? (
-                            <CheckCircle2 className="h-3 w-3 shrink-0" />
-                          ) : null}
-                          <span>{statusLabel}</span>
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums text-[11px] text-slate-400">
-                          {selectedMonth}
-                        </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <CategoryIconBadge
+                        categoryName={b.category}
+                        transactionType={b.type}
+                        categories={masterCategories}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-slate-800 text-sm truncate">
+                          {b.category}
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                          <span>{typeLabel}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className={`inline-flex items-center gap-1 font-semibold ${statusTextClass}`}>
+                            {usage.status === 'danger' || usage.status === 'warning' ? (
+                              <AlertTriangle className="h-3 w-3 shrink-0" />
+                            ) : usage.status === 'safe' ? (
+                              <CheckCircle2 className="h-3 w-3 shrink-0" />
+                            ) : null}
+                            <span>{statusLabel}</span>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                            {selectedMonth}
+                          </span>
+                        </div>
                       </div>
                     </div>
 

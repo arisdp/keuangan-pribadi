@@ -32,6 +32,11 @@ import {
 import { computeGoldAwareBuyUpdate, isGoldInvestmentAsset } from './utils/goldPricing';
 import { secureStorage } from './utils/secureStorage';
 import {
+  clearLegacyLocalAccountNumberVault,
+  mergeLegacyLocalNumbersForDbMigration,
+} from './utils/localAccountNumberVault';
+
+import {
   detect7DayFrequencyVelocityAlerts,
   detectCategorySpendingAnomalies,
 } from './utils/anomalyDetection';
@@ -211,6 +216,14 @@ export default function App() {
   const [referenceCatalog, setReferenceCatalog] = useState<MasterReferenceCatalog>(
     DEFAULT_MASTER_REFERENCE_CATALOG
   );
+  const accountsWithIcons = useMemo(() => {
+    const iconMap = referenceCatalog.accountIcons;
+    if (!iconMap || Object.keys(iconMap).length === 0) return accounts;
+    return accounts.map((acc) => {
+      const override = iconMap[acc.id];
+      return override ? { ...acc, iconKey: override } : acc;
+    });
+  }, [accounts, referenceCatalog.accountIcons]);
   const [monthlyClosings, setMonthlyClosings] = useState<MonthlyClosingStatement[]>([]);
   const [sourceDocuments, setSourceDocuments] = useState<SourceDocumentRecord[]>([]);
   const [auditPreparationItems, setAuditPreparationItems] = useState<AuditPreparationItem[]>([]);
@@ -774,6 +787,7 @@ export default function App() {
 
   const lastPgSyncSignatureRef = useRef<string>('');
   const syncRevisionRef = useRef<number | null>(null);
+  const pendingLegacyLocalMigrationRef = useRef<{ userId: string; migratedCount: number } | null>(null);
   const transactionsRef = useRef<Transaction[]>(transactions);
   transactionsRef.current = transactions;
 
@@ -917,24 +931,48 @@ export default function App() {
           if (typeof seedRes?.syncRevision === 'number') {
             syncRevisionRef.current = seedRes.syncRevision;
           }
+          clearLegacyLocalAccountNumberVault(activeUserId);
           if (!cancelled) {
             setIsPgHydrated(true);
           }
           return;
         }
 
-        // Standard authoritative hydration from PostgreSQL
-        const applied = applySyncPackage(pgData);
+        // Authoritative hydration from PostgreSQL (encrypted at rest) + one-time migration of legacy local vault numbers
+        const localMigration = mergeLegacyLocalNumbersForDbMigration(
+          activeUserId,
+          Array.isArray(pgData.accounts) ? pgData.accounts : []
+        );
+        const applied = applySyncPackage({
+          ...pgData,
+          accounts: localMigration.accounts,
+        });
         const hydratedPayload = {
           ...applied,
           userFullName: currentUser.fullName,
           username: currentUser.username,
         };
-        lastPgSyncSignatureRef.current =
-          Array.isArray(pgData.journalEntries) && Array.isArray(pgData.journalLines)
-            ? `${activeUserId}:${JSON.stringify(hydratedPayload)}`
-            : '';
+
+        if (localMigration.needsServerSync) {
+          pendingLegacyLocalMigrationRef.current = {
+            userId: activeUserId,
+            migratedCount: localMigration.migratedFromLocalIds.length,
+          };
+          // Leave signature empty so the debounced sync uploads merged numbers encrypted to PostgreSQL immediately
+          lastPgSyncSignatureRef.current = '';
+        } else {
+          pendingLegacyLocalMigrationRef.current = null;
+          if (localMigration.hadLegacyLocalVault) {
+            // DB already holds authoritative encrypted numbers; clear stale local vault
+            clearLegacyLocalAccountNumberVault(activeUserId);
+          }
+          lastPgSyncSignatureRef.current =
+            Array.isArray(pgData.journalEntries) && Array.isArray(pgData.journalLines)
+              ? `${activeUserId}:${JSON.stringify(hydratedPayload)}`
+              : '';
+        }
         setIsPgHydrated(true);
+
         recordAuditEvent({
           domain: 'sync',
           action: 'sync.hydrated',
@@ -1018,10 +1056,30 @@ export default function App() {
           if (typeof res.syncRevision === 'number') {
             syncRevisionRef.current = res.syncRevision;
           }
+          if (
+            pendingLegacyLocalMigrationRef.current &&
+            pendingLegacyLocalMigrationRef.current.userId === activeUserId
+          ) {
+            const migratedCount = pendingLegacyLocalMigrationRef.current.migratedCount;
+            pendingLegacyLocalMigrationRef.current = null;
+            clearLegacyLocalAccountNumberVault(activeUserId);
+            recordAuditEvent({
+              domain: 'account',
+              action: 'account.sensitive_numbers_migrated_encrypted_db',
+              summary: `${migratedCount} nomor rekening/kartu dari brankas lokal lama berhasil dienkripsi dan dipindahkan ke database server.`,
+              metadata: { migratedCount },
+            });
+            showToast({
+              type: 'success',
+              title: 'Sinkronisasi Terenkripsi Aktif',
+              message: `${migratedCount} nomor rekening/kartu lama berhasil dienkripsi ke database server sehingga kini sinkron di seluruh perangkat Anda.`,
+              duration: 5500,
+            });
+          }
           recordAuditEvent({
             domain: 'sync',
             action: 'sync.saved',
-            summary: `Sinkronisasi atomik ke PostgreSQL berhasil (rev #${syncRevisionRef.current ?? '-'}).`,
+            summary: `Sinkronisasi atomik terenkripsi ke PostgreSQL berhasil (rev #${syncRevisionRef.current ?? '-'}).`,
             metadata: {
               syncRevision: syncRevisionRef.current,
               transactions: transactions.length,
@@ -2304,6 +2362,32 @@ export default function App() {
     });
   };
 
+  const handleUpdateAccountIcon = (accountId: string, iconKey: string | undefined) => {
+    const cleaned = iconKey?.trim() || undefined;
+    setReferenceCatalog((prev) => {
+      const nextIcons = { ...(prev.accountIcons || {}) };
+      if (cleaned) {
+        nextIcons[accountId] = cleaned;
+      } else {
+        delete nextIcons[accountId];
+      }
+      return {
+        ...prev,
+        accountIcons: nextIcons,
+      };
+    });
+    setAccounts((prev) =>
+      prev.map((acc) => (acc.id === accountId ? { ...acc, iconKey: cleaned } : acc))
+    );
+  };
+
+  const handleUpdateAccountNumber = (accountId: string, nextAccountNumber: string | undefined) => {
+    const cleaned = nextAccountNumber?.trim() || undefined;
+    setAccounts((prev) =>
+      prev.map((acc) => (acc.id === accountId ? { ...acc, accountNumber: cleaned } : acc))
+    );
+  };
+
   const handleAddAccount = (
     name: string, 
     type: AccountType, 
@@ -2313,7 +2397,8 @@ export default function App() {
     dueDay?: number,
     interestRate?: number,
     minPayment?: number,
-    openingDate?: string
+    openingDate?: string,
+    iconKey?: string
   ) => {
     const newAcc = createAccountRecord({
       id: generateUniqueId('acc'),
@@ -2327,7 +2412,17 @@ export default function App() {
       minPayment,
       openingDate,
     });
-    setAccounts((prev) => [...prev, newAcc]);
+    const cleanedIcon = iconKey?.trim() || undefined;
+    setAccounts((prev) => [...prev, cleanedIcon ? { ...newAcc, iconKey: cleanedIcon } : newAcc]);
+    if (cleanedIcon) {
+      setReferenceCatalog((prev) => ({
+        ...prev,
+        accountIcons: {
+          ...(prev.accountIcons || {}),
+          [newAcc.id]: cleanedIcon,
+        },
+      }));
+    }
     recordAuditEvent({
       domain: 'account',
       action: 'account.created',
@@ -2341,6 +2436,12 @@ export default function App() {
     const targetAcc = accounts.find((acc) => acc.id === id);
     setAccounts((prev) => prev.filter((acc) => acc.id !== id));
     setTransactions((prev) => prev.filter((tx) => tx.accountId !== id));
+    setReferenceCatalog((prev) => {
+      if (!prev.accountIcons || !(id in prev.accountIcons)) return prev;
+      const nextIcons = { ...prev.accountIcons };
+      delete nextIcons[id];
+      return { ...prev, accountIcons: nextIcons };
+    });
     recordAuditEvent({
       domain: 'account',
       action: 'account.deleted',
@@ -4701,9 +4802,11 @@ export default function App() {
                 {activeTab === 'dashboard' && (
                   <DashboardTab
                     transactions={transactions}
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     budgets={budgets}
                     debts={debts}
+                    masterCategories={masterCategories}
+                    coaList={coaList}
                     emergencyConfig={emergencyConfig}
                     emergencyTransactions={emergencyTransactions}
                     investments={investments}
@@ -4739,7 +4842,7 @@ export default function App() {
                 {activeTab === 'transactions' && (
                   <TransactionsTab
                     transactions={transactions}
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     budgets={budgets}
                     debts={debts}
                     investments={investments}
@@ -4765,11 +4868,13 @@ export default function App() {
 
                 {activeTab === 'accounts' && (
                   <AccountsTab
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     transactions={transactions}
                     journalLines={journalLedger.lines}
                     uiMode={appUiMode}
                     onUpdateAccountBalance={handleUpdateAccountBalance}
+                    onUpdateAccountIcon={handleUpdateAccountIcon}
+                    onUpdateAccountNumber={handleUpdateAccountNumber}
                     onUpdateCreditAccountDetails={handleUpdateCreditAccountDetails}
                     onAddAccountWithNumber={handleAddAccount}
                     onDeleteAccount={handleDeleteAccount}
@@ -4780,7 +4885,7 @@ export default function App() {
 
                 {activeTab === 'budget' && (
                   <BudgetTab
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     budgets={budgets}
                     transactions={transactions}
                     masterCategories={masterCategories}
@@ -4807,7 +4912,7 @@ export default function App() {
                 {activeTab === 'debts' && (
                   <DebtTab
                     debts={debts}
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     transactions={transactions}
                     coaList={coaList}
                     debtCategories={referenceCatalog.debtCategories}
@@ -4829,7 +4934,7 @@ export default function App() {
                   <InvestmentTab
                     investments={investments}
                     transactions={transactions}
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     fixedAssets={fixedAssets}
                     debts={debts}
                     investmentGoals={investmentGoals}
@@ -4850,7 +4955,7 @@ export default function App() {
                   <ErrorBoundary fallbackTitle="Master Data Kategori & COA">
                     <MasterCategoryManager
                       categories={masterCategories}
-                      accounts={accounts}
+                      accounts={accountsWithIcons}
                       transactions={transactions}
                       kprPresets={kprPresets}
                       kprCoaMapping={kprCoaMapping}
@@ -4896,7 +5001,7 @@ export default function App() {
                 {activeTab === 'reports' && (
                   <ReportsTab
                     transactions={transactions}
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     journalLines={journalLedger.lines}
                     coaList={coaList}
                     budgets={budgets}
@@ -4945,7 +5050,7 @@ export default function App() {
                   <AiAnalysisTab
                     transactions={transactions}
                     budgets={budgets}
-                    accounts={accounts}
+                    accounts={accountsWithIcons}
                     recurringTransactions={recurringTransactions}
                     debts={combinedDebtsForAi}
                     emergencyConfig={emergencyConfig}

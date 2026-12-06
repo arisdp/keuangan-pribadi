@@ -19,6 +19,7 @@ export interface CategoryNode {
     | 'asset'
     | 'liability';
   coaCode?: string;
+  iconKey?: string;
   reportExplanation?: string;
   parentId?: string | null;
   children?: CategoryNode[];
@@ -1011,6 +1012,7 @@ export interface CategoryFlatOption {
   type: 'type' | 'group' | 'subgroup' | 'item';
   transactionType?: string;
   coaCode?: string;
+  iconKey?: string;
   reportExplanation?: string;
   parentId?: string | null;
 }
@@ -1034,6 +1036,7 @@ export function flattenCategoryHierarchy(
       type: node.type,
       transactionType: effectiveTxType,
       coaCode: node.coaCode,
+      iconKey: node.iconKey,
       reportExplanation: node.reportExplanation,
       parentId: node.parentId,
     });
@@ -1063,14 +1066,15 @@ export function findCategoryNode(nodes: CategoryNode[], term: string): CategoryN
   return null;
 }
 
-// Add a category node under a parent ID (supports optional COA link & report explanation)
+// Add a category node under a parent ID (supports optional COA link, report explanation & iconKey)
 export function addCategoryNode(
   nodes: CategoryNode[],
   parentId: string,
   newNodeName: string,
   nodeType: 'group' | 'subgroup' | 'item',
   coaCode?: string,
-  reportExplanation?: string
+  reportExplanation?: string,
+  iconKey?: string
 ): CategoryNode[] {
   const newNode: CategoryNode = {
     id: `cat-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -1078,6 +1082,7 @@ export function addCategoryNode(
     type: nodeType,
     parentId,
     coaCode: coaCode?.trim() || undefined,
+    iconKey: iconKey?.trim() || undefined,
     reportExplanation: reportExplanation?.trim() || undefined,
     children: nodeType === 'item' ? undefined : [],
   };
@@ -1101,6 +1106,27 @@ export function addCategoryNode(
   };
 
   return recursiveAdd(nodes);
+}
+
+// Update iconKey on an existing category node
+export function updateCategoryNodeIcon(
+  nodes: CategoryNode[],
+  targetId: string,
+  iconKey: string | undefined
+): CategoryNode[] {
+  const cleaned = iconKey?.trim() || undefined;
+  return nodes.map((node) => {
+    if (node.id === targetId) {
+      return { ...node, iconKey: cleaned };
+    }
+    if (node.children) {
+      return {
+        ...node,
+        children: updateCategoryNodeIcon(node.children, targetId, cleaned),
+      };
+    }
+    return node;
+  });
 }
 
 // Update COA code & report explanation on an existing category node

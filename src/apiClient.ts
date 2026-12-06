@@ -876,7 +876,7 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
 
   const cleanUserId = userId.trim();
 
-  // Enforce valid userId association across accounts and all child data collections
+  // Enforce valid userId association (sensitive text fields including accountNumber are encrypted server-side with AES-256-GCM)
   const sanitizedData = { ...data };
   if (Array.isArray(sanitizedData.accounts)) {
     sanitizedData.accounts = sanitizedData.accounts.map((acc: any) => ({
@@ -1256,5 +1256,6 @@ export const fetchDebtRefinancingRates = async (
 
   return result.data;
 };
+
 
 

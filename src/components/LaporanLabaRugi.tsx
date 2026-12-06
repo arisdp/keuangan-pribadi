@@ -17,6 +17,7 @@ import {
 } from '../utils/accountingEngine';
 import { SankeyPeriodIndex } from '../utils/cashFlowSankey';
 import { formatterIDR } from '../utils/formatters';
+import { CategoryIconBadge } from './FinanceIcons';
 import {
   TrendingUp,
   ArrowUpRight,
@@ -847,6 +848,14 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       ) : (
                         <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                       )}
+                      <CategoryIconBadge
+                        categoryName={cat.category}
+                        transactionType={kind}
+                        coaCode={coaInfo.coaCode}
+                        categories={masterCategories}
+                        coaList={coaList}
+                        size="xs"
+                      />
                       <span className="font-mono tabular-nums text-[11px] font-bold text-blue-700 shrink-0">
                         [{coaInfo.coaCode}]
                       </span>
@@ -990,6 +999,14 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     ) : (
                       <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                     )}
+                    <CategoryIconBadge
+                      categoryName={cat.category}
+                      transactionType={kind}
+                      coaCode={coaInfo.coaCode}
+                      categories={masterCategories}
+                      coaList={coaList}
+                      size="xs"
+                    />
                     <span className="font-mono tabular-nums text-[11px] font-bold text-blue-700 shrink-0">
                       [{coaInfo.coaCode}]
                     </span>

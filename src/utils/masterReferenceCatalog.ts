@@ -69,6 +69,7 @@ export interface MasterReferenceCatalog {
   dayBookModes?: string[];
   partyTypes?: string[];
   pettyCashSupportingDocs?: string[];
+  accountIcons?: Record<string, string>;
 }
 
 export const DEFAULT_LOAN_PROVIDER_PRESETS_DATA: SerializableLoanProviderPreset[] = [
@@ -493,5 +494,13 @@ export function mergeMasterReferenceCatalog(
       Array.isArray(saved.pettyCashSupportingDocs) && saved.pettyCashSupportingDocs.length > 0
         ? saved.pettyCashSupportingDocs.map((s) => String(s).trim()).filter(Boolean)
         : [...DEFAULT_PETTY_CASH_SUPPORTING_DOCS],
+    accountIcons:
+      saved.accountIcons && typeof saved.accountIcons === 'object' && !Array.isArray(saved.accountIcons)
+        ? Object.fromEntries(
+            Object.entries(saved.accountIcons)
+              .map(([k, v]) => [String(k).trim(), String(v || '').trim()])
+              .filter(([k, v]) => Boolean(k) && Boolean(v))
+          )
+        : {},
   };
 }

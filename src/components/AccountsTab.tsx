@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Account, AccountType, Transaction, JournalLine, AppUiMode } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
-import { Plus, Trash2, CreditCard, Wallet, Banknote, ShieldCheck, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, CreditCard, Wallet, Banknote, ShieldCheck, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport } from '../coaUtils';
+import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from './FinanceIcons';
 import { reconcileCreditAccountBalances } from '../utils/accountingLedger';
+import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
@@ -25,6 +27,8 @@ interface AccountsTabProps {
   journalLines?: JournalLine[];
   uiMode?: AppUiMode;
   onUpdateAccountBalance: (accountId: string, newStartingBalance: number, newName?: string) => void;
+  onUpdateAccountIcon?: (accountId: string, iconKey: string | undefined) => void;
+  onUpdateAccountNumber?: (accountId: string, accountNumber: string | undefined) => void;
   onUpdateCreditAccountDetails?: (
     accountId: string,
     updates: { startingBalance?: number; initialDebt?: number; openingDate?: string; name?: string }
@@ -38,7 +42,8 @@ interface AccountsTabProps {
     dueDay?: number,
     interestRate?: number,
     minPayment?: number,
-    openingDate?: string
+    openingDate?: string,
+    iconKey?: string
   ) => void;
   onDeleteAccount: (accountId: string) => void;
   onTransferFunds?: (amount: number, fromAccountId: string, toAccountId: string, description: string) => void;
@@ -54,6 +59,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   journalLines = [],
   uiMode = 'advanced',
   onUpdateAccountBalance,
+  onUpdateAccountIcon,
+  onUpdateAccountNumber,
   onUpdateCreditAccountDetails,
   onAddAccountWithNumber,
   onDeleteAccount,
@@ -114,6 +121,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   const [dueDayInput, setDueDayInput] = useState('');
   const [interestRateInput, setInterestRateInput] = useState('');
   const [minPaymentInput, setMinPaymentInput] = useState('');
+  const [selectedIconKey, setSelectedIconKey] = useState<string | undefined>(undefined);
 
   // Editing state for starting balances (limits) & credit opening identity
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -121,6 +129,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   const [tempBalance, setTempBalance] = useState<string>('');
   const [tempInitialDebt, setTempInitialDebt] = useState<string>('');
   const [tempOpeningDate, setTempOpeningDate] = useState<string>('');
+  const [tempIconKey, setTempIconKey] = useState<string | undefined>(undefined);
+  const [tempAccountNumber, setTempAccountNumber] = useState<string>('');
+  const [revealedNumberIds, setRevealedNumberIds] = useState<Record<string, boolean>>({});
+
+  const toggleRevealAccountNumber = (accountId: string) => {
+    setRevealedNumberIds((prev) => ({ ...prev, [accountId]: !prev[accountId] }));
+  };
 
   // Repayment / Bayar Tagihan state
   const [payingId, setPayingId] = useState<string | null>(null);
@@ -217,7 +232,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       parsedDueDay,
       parsedInterestRate,
       parsedMinPayment,
-      isSelectedCreditOrPaylater ? openingDate : undefined
+      isSelectedCreditOrPaylater ? openingDate : undefined,
+      selectedIconKey
     );
     
     // Reset form
@@ -230,6 +246,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     setDueDayInput('');
     setInterestRateInput('');
     setMinPaymentInput('');
+    setSelectedIconKey(undefined);
     showAlert('Akun Ditambahkan', `Akun "${name}" berhasil didaftarkan.`);
   };
 
@@ -239,6 +256,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     setTempBalance(acc.startingBalance.toString());
     setTempInitialDebt((acc.initialDebt || 0).toString());
     setTempOpeningDate(acc.openingDate || toLocalYYYYMMDD());
+    setTempIconKey(acc.iconKey);
+    setTempAccountNumber(acc.accountNumber || '');
   };
 
   const saveEditing = (id: string) => {
@@ -270,6 +289,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       });
     } else {
       onUpdateAccountBalance(id, val, tempName.trim());
+    }
+    if (onUpdateAccountIcon) {
+      onUpdateAccountIcon(id, tempIconKey);
+    }
+    if (onUpdateAccountNumber) {
+      onUpdateAccountNumber(id, tempAccountNumber.trim() || undefined);
     }
     setEditingId(null);
     showAlert('Perubahan Disimpan', 'Detail akun berhasil diperbarui.');
@@ -536,8 +561,23 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         <h4 className="font-black text-slate-100 text-base tracking-tight leading-tight mt-1">{acc.name}</h4>
                       )}
                     </div>
-                    <div className="p-2 bg-white/10 rounded-lg">
-                      {icon}
+                    <div onClick={(e) => editingId === acc.id && e.stopPropagation()} className="shrink-0">
+                      {editingId === acc.id ? (
+                        <IconPickerButton
+                          mode="account"
+                          value={tempIconKey}
+                          onChange={setTempIconKey}
+                          autoContext={{ name: tempName || acc.name, type: acc.type }}
+                          compact
+                          align="right"
+                        />
+                      ) : (
+                        <AccountBrandBadge
+                          account={acc}
+                          size="lg"
+                          className="ring-2 ring-white/15 shadow-md"
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -545,10 +585,57 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   <div className="my-3 space-y-2">
                     {!isCreditOrPaylater ? (
                       <div>
-                        {acc.type === 'bank' || acc.accountNumber ? (
-                          <p className="font-mono text-xs tracking-wider text-slate-400">
-                            {acc.accountNumber || '•••• •••• •••• ••••'}
-                          </p>
+                        {editingId === acc.id && acc.type === 'bank' ? (
+                          <div onClick={(e) => e.stopPropagation()} className="space-y-1">
+                            <input
+                              type="text"
+                              value={tempAccountNumber}
+                              onChange={(e) => setTempAccountNumber(e.target.value)}
+                              className="bg-slate-900 border border-slate-700/80 rounded text-slate-100 px-2 py-1 text-xs font-mono focus:outline-none focus:border-blue-500 w-full"
+                              placeholder="Nomor Rekening (Terenkripsi di DB)"
+                            />
+                            <p className="text-[9px] text-slate-400 flex items-center gap-1">
+                              <Lock className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
+                              Terenkripsi AES-256-GCM di database (sinkron lintas perangkat)
+                            </p>
+                          </div>
+                        ) : acc.type === 'bank' || acc.accountNumber ? (
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-mono text-xs tracking-wider text-slate-300">
+                              {acc.accountNumber
+                                ? revealedNumberIds[acc.id]
+                                  ? acc.accountNumber
+                                  : maskSensitiveAccountNumber(acc.accountNumber, acc.type)
+                                : '•••• •••• •••• ••••'}
+                            </p>
+                            {acc.accountNumber && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleRevealAccountNumber(acc.id);
+                                  }}
+                                  className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                                  title={revealedNumberIds[acc.id] ? 'Sembunyikan nomor rekening' : 'Tampilkan nomor rekening'}
+                                  aria-label={revealedNumberIds[acc.id] ? 'Sembunyikan nomor rekening' : 'Tampilkan nomor rekening'}
+                                >
+                                  {revealedNumberIds[acc.id] ? (
+                                    <EyeOff className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Eye className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                                <span
+                                  className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-emerald-300/90 bg-emerald-500/15 border border-emerald-400/25 px-1.5 py-0.5 rounded"
+                                  title="Nomor rekening disimpan terenkripsi AES-256-GCM di database server dan sinkron di semua perangkat"
+                                >
+                                  <Lock className="h-2.5 w-2.5" />
+                                  Terenkripsi
+                                </span>
+                              </>
+                            )}
+                          </div>
                         ) : (
                           <p className="text-[10px] text-slate-500 italic">Dompet fisik / non-rekening</p>
                         )}
@@ -556,9 +643,60 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     ) : (
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="font-mono text-xs tracking-wider text-rose-300">
-                            {acc.accountNumber || 'ID AKUN: --'}
-                          </p>
+                          {editingId === acc.id ? (
+                            <div onClick={(e) => e.stopPropagation()} className="flex-1 space-y-1">
+                              <input
+                                type="text"
+                                value={tempAccountNumber}
+                                onChange={(e) => setTempAccountNumber(e.target.value)}
+                                className="bg-slate-900 border border-slate-700/80 rounded text-rose-200 px-2 py-1 text-xs font-mono focus:outline-none focus:border-blue-500 w-full"
+                                placeholder={acc.type === 'paylater' ? 'ID Akun / VA PayLater (Terenkripsi)' : 'Nomor Kartu Kredit (Terenkripsi)'}
+                              />
+                              <p className="text-[9px] text-slate-400 flex items-center gap-1">
+                                <Lock className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
+                                Terenkripsi AES-256-GCM di database (sinkron lintas perangkat)
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="font-mono text-xs tracking-wider text-rose-300 truncate">
+                                {acc.accountNumber
+                                  ? revealedNumberIds[acc.id]
+                                    ? acc.accountNumber
+                                    : maskSensitiveAccountNumber(acc.accountNumber, acc.type)
+                                  : acc.type === 'paylater'
+                                  ? 'ID PAYLATER: --'
+                                  : '•••• •••• •••• ••••'}
+                              </p>
+                              {acc.accountNumber && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleRevealAccountNumber(acc.id);
+                                    }}
+                                    className="p-1 rounded-md text-rose-300/80 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                                    title={revealedNumberIds[acc.id] ? 'Sembunyikan nomor' : 'Tampilkan nomor'}
+                                    aria-label={revealedNumberIds[acc.id] ? 'Sembunyikan nomor' : 'Tampilkan nomor'}
+                                  >
+                                    {revealedNumberIds[acc.id] ? (
+                                      <EyeOff className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Eye className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                  <span
+                                    className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-emerald-300/90 bg-emerald-500/15 border border-emerald-400/25 px-1.5 py-0.5 rounded shrink-0"
+                                    title="Nomor kartu / ID PayLater disimpan terenkripsi AES-256-GCM di database server dan sinkron di semua perangkat"
+                                  >
+                                    <Lock className="h-2.5 w-2.5" />
+                                    Terenkripsi
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          )}
                           {isOverlimit && (
                             <div
                               className="relative inline-flex shrink-0"
@@ -1026,9 +1164,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 animate-slide-in mt-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                    <FileText className="h-5 w-5" />
-                  </div>
+                  <AccountBrandBadge account={selectedAccount} size="md" />
                   <div>
                     <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">
                       Histori Jurnal: {selectedAccount.name}
@@ -1083,12 +1219,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             {tx.date}
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className={`inline-block px-1.5 py-0.5 rounded font-bold uppercase text-[8px] ${
-                              tx.type === 'income' ? 'bg-emerald-50 text-emerald-600' :
-                              tx.type === 'expense' ? 'bg-rose-50 text-rose-600' :
-                              tx.type === 'saving' ? 'bg-blue-50 text-blue-600' : 'bg-purple-50 text-purple-600'
-                            }`}>
-                              {tx.category}
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 text-[11px]">
+                              <CategoryIconBadge
+                                categoryName={tx.category}
+                                transactionType={tx.type}
+                                size="xs"
+                              />
+                              <span className="truncate max-w-[140px]">{tx.category}</span>
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-slate-800 font-medium max-w-[120px] truncate" title={tx.description}>
@@ -1154,6 +1291,23 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 </select>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                  Ikon Merek / Rekening
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <IconPickerButton
+                    mode="account"
+                    value={selectedIconKey}
+                    onChange={setSelectedIconKey}
+                    autoContext={{ name, type }}
+                  />
+                  <span className="text-[10px] text-slate-400 leading-snug text-right">
+                    Otomatis mengikuti nama bank/e-wallet atau pilih manual
+                  </span>
+                </div>
+              </div>
+
               {(type === 'bank' || type === 'credit-card' || type === 'paylater') && (
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
@@ -1170,6 +1324,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     onChange={(e) => setAccountNumber(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-mono"
                   />
+                  <p className="text-[10px] text-emerald-700 mt-1 flex items-center gap-1 font-medium">
+                    <Lock className="h-3 w-3 shrink-0" />
+                    Disimpan terenkripsi AES-256-GCM di database server agar aman dan selalu sinkron lintas perangkat.
+                  </p>
                 </div>
               )}
 
@@ -1189,8 +1347,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">
                   {isSelectedCreditOrPaylater 
-                    ? 'Total limit pemakaian maksimal yang diberikan kepada Anda.' 
-                    : 'Saldo ini akan menjadi nominal patokan awal pembukuan Anda.'}
+                    ? 'Total limit maksimal & saldo awal tersimpan di database server agar pembukuan tetap sinkron.' 
+                    : 'Saldo awal ini disimpan di database server sebagai patokan pembukuan lintas sesi.'}
                 </p>
               </div>
 
@@ -1314,8 +1472,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
         <div>
           <h4 className="text-xs font-bold text-blue-800">Keamanan Data Terjamin</h4>
-          <p className="text-[10px] text-blue-600 mt-1 leading-relaxed">
-            Seluruh nomor rekening, nomor kartu kredit, detail PayLater, dan data saldo awal disimpan secara aman di penyimpanan lokal peramban Anda. Tidak ada data yang dikirimkan ke server luar demi menjaga privasi penuh Anda.
+          <p className="text-[10px] text-blue-700 mt-1 leading-relaxed">
+            Seluruh data pembukuan dan informasi sensitif (<strong>nomor rekening bank, nomor kartu kredit, ID / Virtual Account PayLater, NPWP, deskripsi transaksi, dan catatan</strong>) disimpan terpusat di <strong>database server dengan enkripsi AES-256-GCM per pengguna</strong>. Dengan database sebagai sumber tunggal, data Anda selalu konsisten, aman, dan otomatis sinkron saat diakses dari komputer atau perangkat lain.
           </p>
         </div>
       </div>

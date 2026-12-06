@@ -5,6 +5,7 @@ import { calculateIncomeStatementSummary, classifyTransaction, isInternalTransfe
 import { SankeyPeriodIndex } from '../utils/cashFlowSankey';
 import { DEFAULT_KPR_COA_MAPPING } from '../utils/kprPresets';
 import { formatterIDR } from '../utils/formatters';
+import { CategoryIconBadge } from './FinanceIcons';
 import {
   ChevronRight,
   ChevronDown,
@@ -297,6 +298,14 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
               ) : (
                 <span className="w-5 inline-block text-slate-300 text-center">•</span>
               )}
+              <CategoryIconBadge
+                categoryName={node.name}
+                transactionType={node.transactionType}
+                coaCode={node.coaCode}
+                iconKey={node.iconKey}
+                categories={masterCategories}
+                size="xs"
+              />
               <span className={textStyle}>{node.name}</span>
             </div>
           </td>
