@@ -571,8 +571,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       keywords: string;
       advancedOnly?: boolean;
     }> = [
-      { id: 'hierarchy', label: 'Kategori Bertingkat', keywords: 'kategori hierarki tree tambah' },
-      { id: 'coa', label: 'COA & Pembersihan Massal', keywords: 'coa akun chart of accounts massal', advancedOnly: true },
+      { id: 'hierarchy', label: 'Master Kategori & COA', keywords: 'kategori coa hierarki tree tambah terpadu' },
+      { id: 'coa', label: 'Akun Rekening & Kode COA (Lanjutan)', keywords: 'coa akun rekening chart of accounts massal', advancedOnly: true },
       { id: 'tree-view', label: 'Pohon Relasi COA & Akun', keywords: 'relasi pohon akun', advancedOnly: true },
       { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram', advancedOnly: true },
       { id: 'audit-optimizer', label: 'Audit & Optimasi Master', keywords: 'audit optimasi orphan perbaikan duplikat' },
@@ -1600,7 +1600,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       const isRenaming = renamingNodeId === node.id;
 
       const categoryNames = getAllCategoryNamesInNode(node);
-      const linkedCount = transactions.filter((t) => categoryNames.includes(t.category)).length;
+      const categoryNamesLower = new Set(categoryNames.map((n) => n.trim().toLowerCase()));
+      const linkedCount = transactions.filter((t) =>
+        categoryNamesLower.has((t.category || '').trim().toLowerCase())
+      ).length;
 
       // Status Filter check:
       // 'active': keep node if linkedCount > 0 or node.type === 'type' (structural root)
@@ -2072,7 +2075,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 }`}
               >
                 <FolderTree className="h-3.5 w-3.5 shrink-0" />
-                <span>Kategori Bertingkat</span>
+                <span>Master Kategori &amp; COA</span>
               </button>
 
               {!isPersonalMode && (
@@ -2087,7 +2090,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     }`}
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0" />
-                    <span>COA &amp; Pembersihan Massal</span>
+                    <span>Akun Rekening &amp; Kode COA (Lanjutan)</span>
                   </button>
 
                   <button

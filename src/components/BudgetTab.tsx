@@ -74,7 +74,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') {
             return false;
           }
-          const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
+          const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
           const isTypeMatch = t.type === b.type;
           const normDate = normalizeLedgerDateYYYYMMDD(t.date);
           const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;
@@ -131,7 +131,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') {
             return false;
           }
-          const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
+          const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
           const isTypeMatch = t.type === b.type;
           const normDate = normalizeLedgerDateYYYYMMDD(t.date);
           const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;

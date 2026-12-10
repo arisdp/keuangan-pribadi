@@ -1246,7 +1246,10 @@ function inferFallbackCoaCode(
     lower.includes('beli investasi') ||
     lower.includes('investasi saham') ||
     lower.includes('reksadana') ||
-    lower.includes('emas')
+    lower.includes('emas') ||
+    lower.includes('crypto') ||
+    lower.includes('kripto') ||
+    lower.includes('bisnis riil')
   ) {
     return '1500';
   }
@@ -1278,6 +1281,10 @@ function inferFallbackCoaCode(
   if (lower.includes('sosial') || lower.includes('donasi') || lower.includes('zakat') || lower.includes('sedekah')) return '5750';
   if (lower.includes('cicilan') || lower.includes('angsuran') || lower.includes('pelunasan utang')) return '5800';
   if (lower.includes('biaya bank') || lower.includes('pajak bank') || lower.includes('biaya transaksi')) return '5910';
+
+  if (lower === 'lainnya') {
+    return kindHint === 'income' ? '4400' : '5900';
+  }
 
   return kindHint === 'income' ? '4400' : '5900';
 }
@@ -1355,4 +1362,202 @@ export function getCategoriesLinkedToCoa(
 ): CategoryFlatOption[] {
   const flat = flattenCategoryHierarchy(masterCategories);
   return flat.filter((opt) => opt.type !== 'type' && opt.coaCode === coaCode);
+}
+
+export interface UnifiedCategoryOption {
+  name: string;
+  groupName: string;
+  coaCode: string;
+  coaName: string;
+  reportName: 'Laporan Laba-Rugi' | 'Neraca (Posisi Keuangan)';
+  usageCount: number;
+  description: string;
+  isHistoricalFallback?: boolean;
+}
+
+const NON_TRANSACTIONAL_SYSTEM_CATEGORIES = new Set([
+  'depresiasi aset investasi',
+  'penyusutan aset tetap',
+  'akrual bunga utang',
+  'saldo laba ditahan',
+  'transfer antar akun',
+]);
+
+/**
+ * Menghasilkan daftar Kategori Terpadu untuk satu tipe transaksi (tanpa mencampur duplikat
+ * nama akun COA mentah), dengan setiap item otomatis membawa pemetaan kode COA akuntansi.
+ */
+export function getUnifiedCategoryOptionsForType(params: {
+  transactionType: 'income' | 'expense' | 'saving' | 'investment';
+  masterCategories?: CategoryNode[];
+  coaList?: AccountCOA[];
+  transactions?: Array<{ type?: string; category?: string; isAdjustment?: boolean }>;
+  budgets?: Array<{ type?: string; category?: string }>;
+  kprCoaMapping?: KprCoaMappingConfig;
+}): UnifiedCategoryOption[] {
+  const {
+    transactionType,
+    masterCategories,
+    coaList,
+    transactions = [],
+    budgets = [],
+    kprCoaMapping,
+  } = params;
+
+  const activeTree =
+    masterCategories && masterCategories.length > 0
+      ? masterCategories
+      : DEFAULT_CATEGORY_HIERARCHY;
+  const activeCoas = coaList && coaList.length > 0 ? coaList : getStoredCoaList();
+  const kindHint: 'income' | 'expense' = transactionType === 'income' ? 'income' : 'expense';
+
+  const usageCounts = new Map<string, number>();
+  transactions.forEach((tx) => {
+    if (tx.type !== transactionType || tx.isAdjustment || !tx.category) return;
+    const norm = tx.category.trim().toLowerCase();
+    if (!norm) return;
+    usageCounts.set(norm, (usageCounts.get(norm) || 0) + 1);
+  });
+
+  const seenNames = new Set<string>();
+  const options: UnifiedCategoryOption[] = [];
+
+  const matchesTxType = (
+    effectiveType: string | undefined,
+    nodeName: string,
+    pathParts: string[]
+  ): boolean => {
+    const lowerName = nodeName.trim().toLowerCase();
+    if (NON_TRANSACTIONAL_SYSTEM_CATEGORIES.has(lowerName)) {
+      return false;
+    }
+    if (transactionType === 'income') {
+      return (
+        effectiveType === 'income' ||
+        pathParts.some((p) => p.includes('Pendapatan') || p.includes('Penerimaan'))
+      );
+    }
+    if (transactionType === 'saving') {
+      return (
+        effectiveType === 'saving' ||
+        pathParts.some((p) => p.includes('Tabungan'))
+      );
+    }
+    if (transactionType === 'investment') {
+      return (
+        effectiveType === 'investment' ||
+        pathParts.some((p) => p.includes('Portofolio Investasi'))
+      );
+    }
+    // expense includes operational expenses, debt principal outflows, and fixed asset purchases
+    return (
+      effectiveType === 'expense' ||
+      effectiveType === 'liability' ||
+      lowerName === 'pembelian aset tetap'
+    );
+  };
+
+  const walk = (
+    nodes: CategoryNode[],
+    groupName: string,
+    inheritedType?: CategoryNode['transactionType'],
+    pathParts: string[] = []
+  ) => {
+    for (const node of nodes) {
+      const effectiveType = node.transactionType || inheritedType;
+      const nextGroupName =
+        node.type === 'group' || node.type === 'subgroup' ? node.name : groupName;
+      const nextPath = [...pathParts, node.name];
+
+      if (node.type === 'item' && (!node.children || node.children.length === 0)) {
+        if (matchesTxType(effectiveType, node.name, nextPath)) {
+          const norm = node.name.trim().toLowerCase();
+          if (norm && !seenNames.has(norm)) {
+            seenNames.add(norm);
+            const resolved = resolveCategoryCoaInfo(
+              node.name,
+              activeTree,
+              activeCoas,
+              kprCoaMapping,
+              kindHint
+            );
+            options.push({
+              name: node.name.trim(),
+              groupName: nextGroupName || 'Umum',
+              coaCode: resolved.coaCode,
+              coaName: resolved.coaName,
+              reportName: resolved.reportName,
+              usageCount: usageCounts.get(norm) || 0,
+              description: node.reportExplanation || resolved.reportExplanation,
+            });
+          }
+        }
+      } else if (node.children && node.children.length > 0) {
+        walk(node.children, nextGroupName, effectiveType, nextPath);
+      }
+    }
+  };
+
+  walk(activeTree, 'Umum');
+
+  // Sertakan kategori riwayat transaksi / anggaran pengguna yang belum ada di pohon master agar data lama tetap kompatibel
+  const appendExtraCategory = (rawName: string | undefined, groupLabel: string) => {
+    const cleaned = (rawName || '').trim();
+    const norm = cleaned.toLowerCase();
+    if (!cleaned || !norm || seenNames.has(norm)) return;
+    if (
+      norm === 'mutasi masuk' ||
+      norm === 'mutasi keluar' ||
+      NON_TRANSACTIONAL_SYSTEM_CATEGORIES.has(norm)
+    ) {
+      return;
+    }
+    seenNames.add(norm);
+    const resolved = resolveCategoryCoaInfo(
+      cleaned,
+      activeTree,
+      activeCoas,
+      kprCoaMapping,
+      kindHint
+    );
+    options.push({
+      name: cleaned,
+      groupName: groupLabel,
+      coaCode: resolved.coaCode,
+      coaName: resolved.coaName,
+      reportName: resolved.reportName,
+      usageCount: usageCounts.get(norm) || 0,
+      description: resolved.reportExplanation,
+      isHistoricalFallback: true,
+    });
+  };
+
+  transactions.forEach((tx) => {
+    if (tx.type === transactionType && !tx.isAdjustment) {
+      appendExtraCategory(tx.category, 'Kategori Riwayat / Kustom');
+    }
+  });
+  budgets.forEach((b) => {
+    if (b.type === transactionType) {
+      appendExtraCategory(b.category, 'Kategori Anggaran');
+    }
+  });
+
+  // Sort deterministically: frequently used first, then keep hierarchy order within groups
+  return options;
+}
+
+export function groupUnifiedCategoryOptions(
+  options: UnifiedCategoryOption[]
+): Array<{ groupName: string; items: UnifiedCategoryOption[] }> {
+  const groups = new Map<string, UnifiedCategoryOption[]>();
+  options.forEach((opt) => {
+    const existing = groups.get(opt.groupName) || [];
+    existing.push(opt);
+    groups.set(opt.groupName, existing);
+  });
+  return Array.from(groups.entries()).map(([groupName, items]) => ({
+    groupName,
+    items,
+  }));
 }

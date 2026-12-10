@@ -1,8 +1,8 @@
-# Audit Nusantara Wealth v2.2 — Audit Perhitungan Menyeluruh, Sinkronisasi 46 COA, Pembersihan DB & Roadmap
+# Audit Nusantara Wealth v2.3 — Unifikasi Kategori & Master COA, Re-Audit Akuntansi vs Personal Finance & Evaluasi Pemilihan Sistem
 
-> **Tanggal pembaruan audit:** 5 Desember 2026 (Audit menyeluruh pasca Paket A, B, C & Emas Dual-Pricing + Pembersihan Database Produksi)
-> **Metode:** Audit baris-demi-baris seluruh modul kalkulasi (double-entry, investasi, emas dual-pricing, pajak, zakat, utang/KPR, anggaran, dashboard, laporan, tutup buku 7-pilar), verifikasi langsung Neon PostgreSQL, uji regresi otomatis (**18 berkas test · `124/124` lulus**), `npm run lint` (**0 error**), dan `npm run build` (**exit 0**).
-> **Kerangka:** `/accounting-audit-system-builder` (Siklus Akuntansi 15 Tahap, 16 Modul & 7 SOP Traps) · Security Hardening · Data Quality · Personal Finance Accounting.
+> **Tanggal pembaruan audit:** 10 Desember 2026 (Audit v2.3 — Unifikasi Kategori + Master COA, Audit Ulang Perhitungan Akuntansi vs Personal Finance, & Evaluasi `/accounting-software-selection`)
+> **Metode:** Audit langsung UI input & master data (`TransactionsTab`, `MasterCategoryManager`, `BudgetTab`, `AddBudgetModal`, `HierarchicalPivotReport`), audit ulang rumus akuntansi vs personal finance, uji regresi otomatis (**18 berkas test · `125/125` lulus · `13 suites`**), `npm run lint` (**0 error**), dan `npm run build` (**exit 0**). Data Neon PostgreSQL tetap sinkron (`user-ariesd`, **46/46 COA**, 3 rekening awal `Rp 0`).
+> **Kerangka:** `/accounting-audit-system-builder` (Siklus Akuntansi 15 Tahap, 16 Modul & 7 SOP Traps) · `/accounting-software-selection` (57-Field Evidence Framework, Tanpa Fabrikasi Skor/Kepatuhan) · Personal Finance Indonesia (CFP, Emas Dual-Pricing, PPh UU HPP, BAZNAS).
 
 > [!NOTE]
 > **Batasan Profesional:** Laporan ini menilai arsitektur pembukuan, kebenaran rumus perhitungan, pengendalian internal aplikasi, dan kebersihan basis data pribadi/internal. Aplikasi maupun laporan ini **bukan** opini audit independen (KAP), bukan nasihat pajak/hukum resmi, dan tidak menggantikan verifikasi akuntan/konsultan pajak bersertifikat sebelum pelaporan SPT atau otoritas.
@@ -110,9 +110,32 @@ Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus 
 
 ---
 
-## 5. Log Verifikasi Penuh (5 Desember 2026)
+## 5. Log Verifikasi Penuh & Pembaruan Audit v2.3 (10 Desember 2026)
 
+### 5.1 Unifikasi Kategori + Master COA (Menghilangkan Pilihan Ganda saat Input)
+- **Masalah yang ditemukan pada kode sebelumnya:**
+  1. `getCategoriesByType` & `masterCoaCategoryAutosuggestions` di [src/components/TransactionsTab.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/TransactionsTab.tsx) mencampur **3 sumber berbeda** ke satu dropdown: nama akun buku besar mentah `storedCoaList` (mis. `[COA 5100] Beban Makanan & Minuman`, `5960 Beban Penyusutan Aset Tetap`, `1580 Penyesuaian Nilai Wajar`), *container* `group`/`subgroup` (mis. `Kebutuhan Pribadi`), dan daun kategori (`Makanan`). Akibatnya pengguna bingung memilih antara COA vs Kategori, dan pemilihan nama yang berbeda memecah realisasi anggaran di `BudgetTab`.
+- **Perbaikan v2.3:**
+  1. Menambahkan `getUnifiedCategoryOptionsForType` dan `groupUnifiedCategoryOptions` pada [src/categoryHierarchy.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/categoryHierarchy.ts) sebagai sumber tunggal terstruktur (*single unified catalog*) yang hanya menampilkan daun kategori sesuai tipe transaksi (`type === 'item'`, plus kategori riwayat/anggaran kustom pengguna agar kompatibel ke belakang), serta fallback alias `'Cryptocurrency'`, `'Bisnis Riil'`, dan `'Lainnya'` di `inferFallbackCoaCode`.
+  2. Memperbarui dropdown transaksi, banner rekomendasi AI/kata kunci, chip terpopuler, dan modal transaksi rutin pada [src/components/TransactionsTab.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/TransactionsTab.tsx) untuk memakai **1 pilihan kategori terkelompok (`<optgroup>`)** dengan indikator otomatis *read-only* **Pemetaan Akuntansi Otomatis (`[COA xxxx] Nama Akun COA · Laba-Rugi/Neraca`)**.
+  3. Memperbarui label navigasi di [src/components/MasterCategoryManager.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/MasterCategoryManager.tsx) menjadi **`Master Kategori & COA`** dan **`Akun Rekening & Kode COA (Lanjutan)`**, serta memperbaiki penghitungan `linkedCount` agar *case-insensitive*.
+
+### 5.2 Audit Ulang Perhitungan: Aturan Akuntansi vs Personal Finance
+- **Perbaikan tambahan yang ditemukan pada audit v2.3:**
+  1. **[src/components/HierarchicalPivotReport.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/HierarchicalPivotReport.tsx)**: Memperbaiki *early return* pada `debt_principal_pay` dengan `linkedKprBreakdown` yang sebelumnya hanya membukukan `interestPart` ke `Beban Bunga KPR` namun menghilangkan porsi pokok (`principalPart`) dari baris kategori liabilitas (`Pembayaran Pokok KPR` / `Pelunasan Pokok Pinjaman / KTA`); menormalisasi nominal dengan `normalizeAbsAmount`; menormalisasi tanggal melalui `normalizeLedgerDateYYYYMMDD`; dan mengecualikan entri `year_end_closing`.
+  2. **[src/components/BudgetTab.tsx](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/components/BudgetTab.tsx)**: Menambahkan `.trim()` sebelum pembandingan kategori *case-insensitive*.
+- **Keselarasan Aturan Akuntansi vs Personal Finance (Terverifikasi):**
+  - **Aturan Akuntansi (Double-Entry / Akrual / PSAK 1 & 2):** Jurnal berimbang (`debit == credit`), persamaan Neraca `Aset = Liabilitas + Ekuitas`, penyesuaian MTM `1580`/`3300 (OCI)` terpisah dari realisasi `4320`/`5970`, pemisahan pokok utang `2310` vs beban bunga `5810`, pengecualian transfer internal & pencairan utang dari Laba-Rugi operasional, serta gerbang Tutup Buku 7-Pilar + Period Lock `422`.
+  - **Aturan Personal Finance Indonesia:** Rasio CFP (DTI `<= 30%`, Rasio Tabungan & Investasi `>= 20%`, Dana Darurat `3–6+ bln`, Rasio Likuiditas `>= 1,5x`), Investasi Emas Dual-Pricing (Harga Beli untuk Avg Cost Basis vs Harga Buyback untuk nilai likuidasi NRV/Zakat), Pajak PPh 21/OP Pasal 17 (pembulatan PKP ribuan penuh) & UMKM `PP 55/2022` (mengecualikan hasil investasi final `4300`/`4320` kecuali ditandai `progressive`), dan Zakat Mal `85g emas` neto utang jatuh tempo / Zakat Profesi BAZNAS `85g/12` & Qiyas `522kg` beras.
+
+### 5.3 Evaluasi Jujur Kerangka `/accounting-software-selection` (57-Field Guardrails)
+*(Memisahkan fakta teknis yang terverifikasi di kode vs penilaian evaluator; tidak mengarang sertifikasi atau kepatuhan yang tidak terverifikasi)*
+- **Didukung Penuh (Fakta Kode):** Pembukuan *double-entry* 46 COA, Laba-Rugi, Neraca, Arus Kas (PSAK-aligned), Pivot Hierarki, *Bank/Credit/Debt Reconciliation*, Investasi Emas Dual-Pricing + MTM OCI, Kalkulator PPh & Zakat Indonesia, Tutup Buku Periodik (`monthly_closing_statements`) + Period Lock `422` + Arsip Dokumen (`source_document_filings`) + Daftar Audit (`audit_preparation_items`) + 4 sub-ledger (`day_book`, `tds`, `party_ledger`, `petty_cash`), Isolasi Multi-User PostgreSQL + HMAC-SHA256 `HttpOnly` + enkripsi field opsional + *audit log* & ekspor CSV/PDF.
+- **Tidak Diperlukan / Di Luar Ruang Lingkup Pribadi:** Multi-entitas/konsolidasi perusahaan, manajemen cabang/warehouse/persediaan SKU FIFO/WAC, multi-mata uang fungsional penuh, manajemen proyek B2B komersial, slip gaji massal karyawan (`salary-wage-accounting`), dan faktur e-Faktur PPN B2B otomatis.
+- **Belum Terverifikasi / Roadmap (`Untested` / `Missing`):** Code-splitting bundle Vite (`React.lazy`), GitHub Actions CI otomatis, pengujian UAT end-to-end dengan *payroll* atau *ageing* 30/60/90 hari penuh, serta uji penetrasi eksternal pihak ketiga.
+
+### 5.4 Log Eksekusi Verifikasi Terbaru (10 Desember 2026)
 - **`npm run lint` (`tsc --noEmit`)**: ✅ **0 error**
-- **`npm test`** (**18 berkas test**): ✅ **124 lulus, 0 gagal**
-- **Live Neon PostgreSQL Verification**: ✅ **46/46 COA identik (`exactMatch: true`)**, **1 user aktif (`ariesD`)**, **3 rekening awal bersih `Rp 0`**, **0 baris data uji/lama tertinggal**
-- **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` + `dist/server.cjs` `340,0 kB`, `11.01s`).
+- **`npm test`** (**18 berkas test · 13 suites**, termasuk test baru unifikasi Kategori+COA di `masterDataAudit.test.ts`): ✅ **125 lulus, 0 gagal, 0 dilewati**
+- **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` 3100 modul `12.08s` + `dist/server.cjs` `350.3 kB`).
+- **Status Master DB (Neon PostgreSQL)**: `DEFAULT_CATEGORY_HIERARCHY` inti dan `46/46` COA di `coaUtils.ts` tidak berubah struktur tabelnya sehingga tetap sinkron 100% dengan `user-ariesd`.

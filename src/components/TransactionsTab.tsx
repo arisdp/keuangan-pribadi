@@ -3,7 +3,13 @@ import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { motion, AnimatePresence } from 'motion/react';
 import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig, AppUiMode } from '../types';
-import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
+import {
+  CategoryNode,
+  flattenCategoryHierarchy,
+  getUnifiedCategoryOptionsForType,
+  groupUnifiedCategoryOptions,
+  resolveCategoryCoaInfo,
+} from '../categoryHierarchy';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
@@ -231,7 +237,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     try {
       const budgetCategories = budgets.map(b => b.category);
       const historyCategories = Array.from(new Set(transactions.map(t => t.category).filter(Boolean)));
-      const masterCatNames = masterCategories ? flattenCategoryHierarchy(masterCategories).map(c => c.name) : [];
+      const masterCatNames = masterCategories
+        ? flattenCategoryHierarchy(masterCategories)
+            .filter((c) => c.type === 'item')
+            .map((c) => c.name)
+        : [];
       const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames, 'Makanan', 'Transportasi', 'Hiburan', 'Utilitas & Tagihan', 'Belanja Bulanan', 'Gaji Utama']));
 
       const res = await apiFetch('/api/parse-natural-transaction', {
@@ -358,8 +368,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     try {
       const budgetCategories = budgets.map(b => b.category);
       const historyCategories = Array.from(new Set(transactions.map(t => t.category).filter(Boolean)));
-      const masterCatNames = masterCategories ? flattenCategoryHierarchy(masterCategories).map(c => c.name) : [];
-      const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames, 'Makanan & Minuman', 'Transportasi', 'Hiburan', 'Utilitas & Tagihan', 'Belanja Bulanan', 'Gaji Utama', 'Operasional Usaha', 'Kesehatan']));
+      const masterCatNames = masterCategories
+        ? flattenCategoryHierarchy(masterCategories)
+            .filter((c) => c.type === 'item')
+            .map((c) => c.name)
+        : [];
+      const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames, 'Makanan', 'Transportasi', 'Hiburan', 'Utilitas & Tagihan', 'Belanja Bulanan', 'Gaji Utama', 'Kesehatan']));
 
       const res = await apiFetch('/api/suggest-category-cleanup', {
         method: 'POST',
@@ -476,116 +490,61 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     [referenceCatalog.investmentUnits]
   );
 
-  // Top Frequent Master COA Categories per Transaction Type based on usage history
+  // Unified Category Options (Master Kategori + otomatis terhubung ke Master COA) per Transaction Type
+  const unifiedCategoryOptions = React.useMemo(
+    () =>
+      getUnifiedCategoryOptionsForType({
+        transactionType: type,
+        masterCategories,
+        coaList: storedCoaList,
+        transactions,
+        budgets,
+        kprCoaMapping,
+      }),
+    [type, masterCategories, storedCoaList, transactions, budgets, kprCoaMapping]
+  );
+
+  const unifiedCategoryGroups = React.useMemo(
+    () => groupUnifiedCategoryOptions(unifiedCategoryOptions),
+    [unifiedCategoryOptions]
+  );
+
+  const selectedCategoryCoaInfo = React.useMemo(
+    () =>
+      resolveCategoryCoaInfo(
+        category,
+        masterCategories,
+        storedCoaList,
+        kprCoaMapping,
+        type === 'income' ? 'income' : 'expense'
+      ),
+    [category, masterCategories, storedCoaList, kprCoaMapping, type]
+  );
+
+  // Top Frequent Unified Categories per Transaction Type based on usage history
   const masterCoaCategoryAutosuggestions = React.useMemo(() => {
-    // Map transaction type to COA Category
-    const coaTypeMap: Record<TransactionType, 'Income' | 'Expense' | 'Asset' | 'Liability'> = {
-      income: 'Income',
-      expense: 'Expense',
-      saving: 'Asset',
-      investment: 'Asset',
-    };
+    const mapped = unifiedCategoryOptions.map((opt) => ({
+      coaCode: opt.coaCode,
+      coaName: opt.coaName,
+      categoryName: opt.name,
+      description: opt.description,
+      reportName: opt.reportName,
+      count: opt.usageCount,
+      isMasterCoa: true,
+    }));
 
-    const targetCoaCategory = coaTypeMap[type];
-    const relevantCoas = storedCoaList.filter((c) => c.category === targetCoaCategory);
-
-    // Count usage frequency of each category in history for current transaction type
-    const counts: Record<string, number> = {};
-    transactions.forEach((tx) => {
-      if (tx.type === type && tx.category) {
-        counts[tx.category] = (counts[tx.category] || 0) + 1;
-      }
-    });
-
-    // Map Master COA items to suggestions with usage counts
-    const coaSuggestions = relevantCoas.map((coa) => {
-      let usageCount = counts[coa.name] || 0;
-      // Match against existing historical category names
-      Object.entries(counts).forEach(([catName, cnt]) => {
-        if (
-          catName !== coa.name &&
-          (catName.toLowerCase().includes(coa.name.toLowerCase()) ||
-            coa.name.toLowerCase().includes(catName.toLowerCase()))
-        ) {
-          usageCount += cnt;
-        }
-      });
-
-      return {
-        coaCode: coa.code,
-        coaName: coa.name,
-        categoryName: coa.name,
-        description: coa.description,
-        count: usageCount,
-        isMasterCoa: true,
-      };
-    });
-
-    // Also include top historical categories not explicitly in COA list
-    const otherHistorySuggestions: Array<{
-      coaCode: string;
-      coaName: string;
-      categoryName: string;
-      description: string;
-      count: number;
-      isMasterCoa: boolean;
-    }> = [];
-
-    Object.entries(counts).forEach(([catName, cnt]) => {
-      const isAlreadyInCoa = coaSuggestions.some(
-        (c) => c.coaName.toLowerCase() === catName.toLowerCase()
-      );
-      if (!isAlreadyInCoa) {
-        otherHistorySuggestions.push({
-          coaCode: 'MISC',
-          coaName: catName,
-          categoryName: catName,
-          description: 'Kategori histori transaksi',
-          count: cnt,
-          isMasterCoa: false,
-        });
-      }
-    });
-
-    // Combine and sort by usage count DESC, then Master COA priority, then coaCode
-    return [...coaSuggestions, ...otherHistorySuggestions].sort((a, b) => {
+    return mapped.sort((a, b) => {
       if (b.count !== a.count) return b.count - a.count;
-      if (a.isMasterCoa && !b.isMasterCoa) return -1;
-      if (!a.isMasterCoa && b.isMasterCoa) return 1;
       return a.coaCode.localeCompare(b.coaCode);
     });
-  }, [type, transactions, storedCoaList]);
+  }, [unifiedCategoryOptions]);
 
-  // Match Description with Master COA & Historical Transactions for Autosuggestion
+  // Match Description with Unified Category + Linked COA & Historical Transactions for Autosuggestion
   const masterCoaDescriptionSuggestion = React.useMemo(() => {
     const query = description.trim().toLowerCase();
     if (query.length < 2) return null;
 
-    // Check exact or keyword match with Master COA items first
-    for (const item of masterCoaCategoryAutosuggestions) {
-      const nameLower = item.coaName.toLowerCase();
-      const descLower = item.description.toLowerCase();
-      const words = query.split(/\s+/).filter((w) => w.length >= 3);
-
-      const isKeywordMatch = words.some(
-        (w) => nameLower.includes(w) || descLower.includes(w)
-      );
-
-      if (isKeywordMatch || nameLower.includes(query) || query.includes(nameLower)) {
-        return {
-          category: item.categoryName,
-          coaCode: item.coaCode,
-          coaName: item.coaName,
-          count: item.count,
-          reason: item.isMasterCoa
-            ? `Kata kunci "${query}" cocok dengan Kode COA ${item.coaCode} (${item.coaName})`
-            : `Cocok dengan histori kategori ${item.categoryName}`,
-          isMasterCoa: item.isMasterCoa,
-        };
-      }
-    }
-
-    // Fallback to checking sample transactions description match
+    // 1. Check historical description match first so user's past categorization is preserved
     const catCounts: Record<string, { count: number; sampleDesc: string }> = {};
     transactions.forEach((tx) => {
       if (
@@ -605,19 +564,53 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     const sortedHist = Object.entries(catCounts).sort((a, b) => b[1].count - a[1].count);
     if (sortedHist.length > 0) {
       const topCat = sortedHist[0][0];
-      const matchedCoa = storedCoaList.find((c) => c.name.toLowerCase() === topCat.toLowerCase());
+      const resolved = resolveCategoryCoaInfo(
+        topCat,
+        masterCategories,
+        storedCoaList,
+        kprCoaMapping,
+        type === 'income' ? 'income' : 'expense'
+      );
       return {
         category: topCat,
-        coaCode: matchedCoa ? matchedCoa.code : 'HISTORI',
-        coaName: topCat,
+        coaCode: resolved.coaCode,
+        coaName: resolved.coaName,
         count: sortedHist[0][1].count,
         reason: `Cocok histori "${sortedHist[0][1].sampleDesc}" → Kategori ${topCat}`,
-        isMasterCoa: !!matchedCoa,
+        isMasterCoa: true,
       };
     }
 
+    // 2. Keyword match against Unified Category name, linked COA name, or explanation
+    const words = query.split(/\s+/).filter((w) => w.length >= 3);
+    for (const item of masterCoaCategoryAutosuggestions) {
+      const catLower = item.categoryName.toLowerCase();
+      const coaLower = item.coaName.toLowerCase();
+      const descLower = item.description.toLowerCase();
+
+      const isKeywordMatch = words.some(
+        (w) => catLower.includes(w) || coaLower.includes(w) || descLower.includes(w)
+      );
+
+      if (
+        isKeywordMatch ||
+        catLower.includes(query) ||
+        query.includes(catLower) ||
+        coaLower.includes(query)
+      ) {
+        return {
+          category: item.categoryName,
+          coaCode: item.coaCode,
+          coaName: item.coaName,
+          count: item.count,
+          reason: `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName} (COA ${item.coaCode})`,
+          isMasterCoa: true,
+        };
+      }
+    }
+
     return null;
-  }, [description, type, masterCoaCategoryAutosuggestions, transactions, storedCoaList]);
+  }, [description, type, masterCoaCategoryAutosuggestions, transactions, masterCategories, storedCoaList, kprCoaMapping]);
 
   // Auto-apply suggested category if description matches Master COA/Histori and user hasn't explicitly chosen
   React.useEffect(() => {
@@ -646,7 +639,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     try {
       const budgetCategories = budgets.map(b => b.category);
       const historyCategories = Array.from(new Set(transactions.map(t => t.category).filter(Boolean)));
-      const masterCatNames = masterCategories ? flattenCategoryHierarchy(masterCategories).map(c => c.name) : [];
+      const masterCatNames = masterCategories
+        ? flattenCategoryHierarchy(masterCategories)
+            .filter((c) => c.type === 'item')
+            .map((c) => c.name)
+        : [];
       const combinedCategories = Array.from(new Set([...budgetCategories, ...historyCategories, ...masterCatNames]));
 
       const res = await apiFetch('/api/suggest-category', {
@@ -1372,67 +1369,25 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setShowRecModal(false);
   };
 
-  // Get categories based on selected transaction type dynamically from Master COA and Master Categories
+  // Get unified canonical categories per Transaction Type (Master Kategori terhubung otomatis ke Master COA)
   const getCategoriesByType = (t: TransactionType) => {
-    const defaults: Record<TransactionType, string[]> = {
-      income: ['Gaji Utama', 'Sampingan', 'Penerimaan Utang Baru', 'Penjualan Investasi', 'Pencairan Dana Darurat', 'Hadiah', 'Lainnya'],
-      saving: ['Tabungan Darurat', 'Tabungan Haji/Nikah', 'Rencana Liburan', 'Tabungan Berjangka'],
-      investment: ['Beli Investasi Baru', 'Investasi Saham', 'Reksadana', 'Logam Mulia (Emas)', 'Cryptocurrency', 'Bisnis Riil'],
-      expense: ['Cicilan / Pelunasan Utang', 'Makanan', 'Transportasi', 'Hiburan', 'Utilitas & Tagihan', 'Belanja Bulanan', 'Pendidikan', 'Kesehatan', 'Lainnya'],
-    };
-
-    const categorySet = new Set<string>();
-
-    // Add Master COA items corresponding to transaction type first
-    const coaTypeMap: Record<TransactionType, string> = {
-      income: 'Income',
-      expense: 'Expense',
-      saving: 'Asset',
-      investment: 'Asset',
-    };
-    const targetCoaCat = coaTypeMap[t];
-    storedCoaList
-      .filter((c) => c.category === targetCoaCat)
-      .forEach((c) => categorySet.add(c.name));
-
-    // Add defaults
-    (defaults[t] || defaults.expense).forEach((cat) => categorySet.add(cat));
-
-    // Add master categories hierarchy
-    if (masterCategories && masterCategories.length > 0) {
-      const flat = flattenCategoryHierarchy(masterCategories);
-      flat.forEach(node => {
-        if (node.type !== 'type') {
-          const pathStr = node.path;
-          if (t === 'income' && (pathStr.includes('Pendapatan') || pathStr.includes('Penerimaan') || node.transactionType === 'income')) {
-            categorySet.add(node.name);
-          } else if (t === 'expense' && (pathStr.includes('Pengeluaran') || pathStr.includes('Beban') || node.transactionType === 'expense')) {
-            categorySet.add(node.name);
-          } else if (t === 'saving' && (pathStr.includes('Tabungan') || node.transactionType === 'saving')) {
-            categorySet.add(node.name);
-          } else if (t === 'investment' && (pathStr.includes('Investasi') || node.transactionType === 'investment')) {
-            categorySet.add(node.name);
-          } else if (node.type === 'item') {
-            categorySet.add(node.name);
-          }
-        }
-      });
-    }
-
-    // Sort categories prioritizing most frequently used in transaction history
-    const typeCounts: Record<string, number> = {};
-    transactions.forEach((tx) => {
-      if (tx.type === t && tx.category) {
-        typeCounts[tx.category] = (typeCounts[tx.category] || 0) + 1;
-      }
-    });
-
-    return Array.from(categorySet).sort((a, b) => {
-      const countA = typeCounts[a] || 0;
-      const countB = typeCounts[b] || 0;
-      if (countB !== countA) return countB - countA;
-      return a.localeCompare(b);
-    });
+    const options =
+      t === type
+        ? unifiedCategoryOptions
+        : getUnifiedCategoryOptionsForType({
+            transactionType: t,
+            masterCategories,
+            coaList: storedCoaList,
+            transactions,
+            budgets,
+            kprCoaMapping,
+          });
+    return [...options]
+      .sort((a, b) => {
+        if (b.usageCount !== a.usageCount) return b.usageCount - a.usageCount;
+        return a.name.localeCompare(b.name);
+      })
+      .map((opt) => opt.name);
   };
 
   const groupedCategories = React.useMemo(() => {
@@ -1454,7 +1409,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     if (masterCategories && masterCategories.length > 0) {
       const flat = flattenCategoryHierarchy(masterCategories);
       flat.forEach(node => {
-        if (node.type !== 'type') {
+        if (node.type === 'item') {
           const pathStr = node.path;
           if (node.transactionType === 'saving' || pathStr.includes('Tabungan')) savingSet.add(node.name);
           else if (node.transactionType === 'investment' || pathStr.includes('Portofolio Investasi')) investmentSet.add(node.name);
@@ -1462,7 +1417,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           else if (pathStr.includes('Pengeluaran') || node.transactionType === 'expense') expenseSet.add(node.name);
           else if (node.transactionType === 'asset' || node.transactionType === 'liability' || node.transactionType === 'equity') {
             // Balance sheet allocation / debt principal nodes stay out of operating expenseSet unless explicitly typed
-          } else if (node.type === 'item') {
+          } else {
             expenseSet.add(node.name);
           }
         }
@@ -1505,7 +1460,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     if (masterCategories && masterCategories.length > 0) {
       const flat = flattenCategoryHierarchy(masterCategories);
       flat.forEach(node => {
-        if (node.type !== 'type') {
+        if (node.type === 'item') {
           cats.add(node.name);
         }
       });
@@ -1855,7 +1810,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 {masterCoaDescriptionSuggestion && (
                   <span className="text-[10px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
                     <Award className="h-3 w-3 text-blue-600" />
-                    Autosuggest Master COA
+                    Saran Kategori &amp; COA
                   </span>
                 )}
               </div>
@@ -1868,31 +1823,68 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 }}
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
               >
-                {getCategoriesByType(type).map((cat) => {
-                  const coaMatch = storedCoaList.find(c => c.name.toLowerCase() === cat.toLowerCase());
-                  const count = masterCoaCategoryAutosuggestions.find(c => c.categoryName.toLowerCase() === cat.toLowerCase())?.count || 0;
-                  const label = coaMatch ? `[COA ${coaMatch.code}] ${cat}${count > 0 ? ` (${count}x)` : ''}` : `${cat}${count > 0 ? ` (${count}x)` : ''}`;
-                  return <option key={cat} value={cat}>{label}</option>;
-                })}
-                {category && !getCategoriesByType(type).includes(category) && (
-                  <option key={category} value={category}>{category}</option>
-                )}
+                {unifiedCategoryGroups.map((group) => (
+                  <optgroup key={group.groupName} label={group.groupName}>
+                    {group.items.map((opt) => {
+                      const label =
+                        uiMode === 'advanced'
+                          ? `${opt.name} · [${opt.coaCode}]${opt.usageCount > 0 ? ` (${opt.usageCount}x)` : ''}`
+                          : `${opt.name}${opt.usageCount > 0 ? ` (${opt.usageCount}x)` : ''}`;
+                      return (
+                        <option key={opt.name} value={opt.name}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </optgroup>
+                ))}
+                {category &&
+                  !unifiedCategoryOptions.some(
+                    (opt) => opt.name.toLowerCase() === category.toLowerCase()
+                  ) && (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  )}
               </select>
 
-              {/* Master COA Keyword Match Recommendation Banner */}
+              {/* Single Unified Category -> Auto-Mapped COA Read-only Indicator */}
+              {category && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Layers className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                    <span className="truncate">
+                      Pemetaan Akuntansi Otomatis:{' '}
+                      <strong className="font-mono text-slate-800">
+                        [{selectedCategoryCoaInfo.coaCode}]
+                      </strong>{' '}
+                      <span className="font-semibold text-slate-700">
+                        {selectedCategoryCoaInfo.coaName}
+                      </span>
+                    </span>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-500 shrink-0">
+                    {selectedCategoryCoaInfo.reportName === 'Neraca (Posisi Keuangan)' ? 'Neraca' : 'Laba-Rugi'}
+                  </span>
+                </div>
+              )}
+
+              {/* Unified Category & COA Keyword Match Recommendation Banner */}
               {masterCoaDescriptionSuggestion && (
                 <div className="mt-2 p-2.5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 text-blue-900 font-medium min-w-0">
                     <Sparkles className="h-4 w-4 text-blue-600 shrink-0 animate-pulse" />
                     <div className="truncate text-[11px]">
-                      <span className="font-extrabold text-blue-800">Autosuggestion COA:</span>{' '}
-                      <span className="font-black bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-mono">
-                        [{masterCoaDescriptionSuggestion.coaCode}]
-                      </span>{' '}
+                      <span className="font-extrabold text-blue-800">Rekomendasi Kategori:</span>{' '}
                       <span className="font-bold">{masterCoaDescriptionSuggestion.category}</span>{' '}
-                      <span className="text-[10px] text-blue-600 font-bold">
-                        ({masterCoaDescriptionSuggestion.count}x terpakai)
-                      </span>
+                      <span className="font-mono text-[10px] bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-bold">
+                        COA {masterCoaDescriptionSuggestion.coaCode}
+                      </span>{' '}
+                      {masterCoaDescriptionSuggestion.count > 0 && (
+                        <span className="text-[10px] text-blue-600 font-bold">
+                          ({masterCoaDescriptionSuggestion.count}x terpakai)
+                        </span>
+                      )}
                     </div>
                   </div>
                   <button
@@ -1903,19 +1895,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     }}
                     className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[10px] rounded-lg transition shrink-0 cursor-pointer shadow-xs flex items-center gap-1"
                   >
-                    Gunakan COA
+                    Pilih Kategori
                   </button>
                 </div>
               )}
 
-              {/* Top Frequent Master COA Categories Quick Chips */}
+              {/* Top Frequent Unified Categories Quick Chips */}
               {masterCoaCategoryAutosuggestions.length > 0 && (
                 <div className="mt-2.5 space-y-1.5">
                   <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                     <span className="flex items-center gap-1 text-slate-600">
-                      <Flame className="h-3 w-3 text-amber-500 fill-amber-500" /> Kategori Master COA Terpopuler ({type.toUpperCase()})
+                      <Flame className="h-3 w-3 text-amber-500 fill-amber-500" /> Kategori Terpopuler ({type.toUpperCase()})
                     </span>
-                    <span className="text-[9px] text-slate-400 font-normal">Sering Digunakan</span>
+                    <span className="text-[9px] text-slate-400 font-normal">Sudah Terhubung ke COA</span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {masterCoaCategoryAutosuggestions.slice(0, 6).map((item) => {
@@ -1928,13 +1920,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             setCategory(item.categoryName);
                             setHasManuallySelectedCategory(true);
                           }}
+                          title={`Otomatis masuk ke COA [${item.coaCode}] ${item.coaName}`}
                           className={`text-[11px] px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1.5 cursor-pointer ${
                             isSelected
                               ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700'
                           }`}
                         >
-                          {item.isMasterCoa && (
+                          <span>{item.categoryName}</span>
+                          {uiMode === 'advanced' && (
                             <span
                               className={`text-[9px] font-mono font-black px-1 py-0.2 rounded ${
                                 isSelected ? 'bg-blue-700 text-blue-100' : 'bg-slate-200 text-slate-700'
@@ -1943,14 +1937,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               {item.coaCode}
                             </span>
                           )}
-                          <span>{item.categoryName}</span>
-                          <span
-                            className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold ${
-                              isSelected ? 'bg-blue-800 text-blue-100' : 'bg-slate-200 text-slate-600'
-                            }`}
-                          >
-                            {item.count}x
-                          </span>
+                          {item.count > 0 && (
+                            <span
+                              className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold ${
+                                isSelected ? 'bg-blue-800 text-blue-100' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {item.count}x
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -4078,10 +4073,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   onChange={(e) => setRecCategory(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
                 >
-                  {getCategoriesByType(recType).map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
+                  {groupUnifiedCategoryOptions(
+                    getUnifiedCategoryOptionsForType({
+                      transactionType: recType,
+                      masterCategories,
+                      coaList: storedCoaList,
+                      transactions,
+                      budgets,
+                      kprCoaMapping,
+                    })
+                  ).map((group) => (
+                    <optgroup key={group.groupName} label={group.groupName}>
+                      {group.items.map((opt) => (
+                        <option key={opt.name} value={opt.name}>
+                          {uiMode === 'advanced' ? `${opt.name} · [${opt.coaCode}]` : opt.name}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>

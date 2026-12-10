@@ -1,7 +1,14 @@
 import React, { useState, useMemo, useTransition } from 'react';
 import { KprCoaMappingConfig, Transaction } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
-import { calculateIncomeStatementSummary, classifyTransaction, isInternalTransfer, normalizeDebtPaymentBreakdown } from '../utils/accountingEngine';
+import {
+  calculateIncomeStatementSummary,
+  classifyTransaction,
+  isInternalTransfer,
+  normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
+  normalizeLedgerDateYYYYMMDD,
+} from '../utils/accountingEngine';
 import { SankeyPeriodIndex } from '../utils/cashFlowSankey';
 import { DEFAULT_KPR_COA_MAPPING } from '../utils/kprPresets';
 import { formatterIDR } from '../utils/formatters';
@@ -112,8 +119,9 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
       }
     } else {
       transactions.forEach((tx) => {
-        if (!tx.date || isInternalTransfer(tx)) return;
-        const ym = tx.date.substring(0, 7); // "YYYY-MM"
+        const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+        if (!normDate || normDate.length < 7 || isInternalTransfer(tx)) return;
+        const ym = normDate.substring(0, 7); // "YYYY-MM"
         if (selectedYear === 'all' || ym.startsWith(selectedYear)) {
           monthKeys.add(ym);
         }
@@ -168,9 +176,24 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
       ym: string,
       nature: ReturnType<typeof classifyTransaction>
     ) => {
-      if (!tx.amount || nature === 'internal_transfer') return;
+      const absAmt = normalizeAbsAmount(tx.amount);
+      if (!absAmt || nature === 'internal_transfer' || tx.adjustmentType === 'year_end_closing') return;
       if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
-        const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
+        const { principalPart, interestPart } = normalizeDebtPaymentBreakdown(absAmt, tx.linkedKprBreakdown);
+        if (principalPart > 0) {
+          const isKprTx =
+            (tx.category || '').toLowerCase().includes('kpr') ||
+            (tx.linkedKprBreakdown.principalCoaCode || '') === (kprCoaMapping.principalLiabilityCode || '2310');
+          const preferredPrincipalCat = isKprTx ? 'pembayaran pokok kpr' : 'pelunasan pokok pinjaman / kta';
+          const fallbackCat = (tx.category || '').toLowerCase().trim();
+          const targetPrincipalKey = leafNames.has(preferredPrincipalCat)
+            ? preferredPrincipalCat
+            : leafNames.has(fallbackCat)
+            ? fallbackCat
+            : preferredPrincipalCat;
+          const principalKey = `${targetPrincipalKey}_${ym}`;
+          map[principalKey] = (map[principalKey] || 0) + principalPart;
+        }
         if (interestPart > 0) {
           const rawInterestCat = (
             tx.linkedKprBreakdown.interestCategory ||
@@ -193,9 +216,9 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
         return;
       }
 
-      const catKey = tx.category.toLowerCase().trim();
+      const catKey = (tx.category || '').toLowerCase().trim();
       const compositeKey = `${catKey}_${ym}`;
-      map[compositeKey] = (map[compositeKey] || 0) + tx.amount;
+      map[compositeKey] = (map[compositeKey] || 0) + absAmt;
     };
 
     if (periodIndex) {
@@ -210,8 +233,9 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
       }
     } else {
       transactions.forEach((tx) => {
-        if (!tx.date) return;
-        const ym = tx.date.substring(0, 7);
+        const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+        if (!normDate || normDate.length < 7) return;
+        const ym = normDate.substring(0, 7);
         if (selectedYear !== 'all' && !ym.startsWith(selectedYear)) return;
         accumulateEntry(tx, ym, classifyTransaction(tx));
       });
@@ -343,7 +367,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     monthColumns.forEach((m) => {
       const monthTxs = periodIndex
         ? (periodIndex.byMonth.get(m.key) ?? []).map((entry) => entry.tx)
-        : transactions.filter((tx) => tx.date && tx.date.startsWith(m.key));
+        : transactions.filter((tx) => normalizeLedgerDateYYYYMMDD(tx.date).startsWith(m.key));
       monthTotals[m.key] = calculateIncomeStatementSummary(monthTxs).netOperatingProfit;
     });
     const totalOverall = Object.values(monthTotals).reduce((sum, v) => sum + v, 0);

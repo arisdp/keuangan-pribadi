@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_CATEGORY_HIERARCHY,
   flattenCategoryHierarchy,
+  getUnifiedCategoryOptionsForType,
+  groupUnifiedCategoryOptions,
+  resolveCategoryCoaInfo,
 } from '../categoryHierarchy';
 import { DEFAULT_COA_LIST } from '../coaUtils';
 import { DEFAULT_MASTER_REFERENCE_CATALOG } from './masterReferenceCatalog';
@@ -146,5 +149,49 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
     assert.equal(finalAudit.categoryCoaCoveragePct, 100);
     assert.equal(finalAudit.accountCoaCoveragePct, 100);
     assert.equal(finalAudit.transactionCategoryCoveragePct, 100);
+  });
+
+  it('unifies category & COA options without duplicating raw system COA names or container headers', () => {
+    const expenseOptions = getUnifiedCategoryOptionsForType({
+      transactionType: 'expense',
+      masterCategories: DEFAULT_CATEGORY_HIERARCHY,
+      coaList: DEFAULT_COA_LIST,
+      transactions: [
+        { type: 'expense', category: 'Makanan' },
+        { type: 'expense', category: 'Makanan' },
+        { type: 'expense', category: 'Bensin Kustom' },
+      ],
+    });
+
+    const names = expenseOptions.map((o) => o.name);
+    assert.ok(names.includes('Makanan'));
+    assert.ok(names.includes('Bensin Kustom'));
+    // Must not dump raw duplicate COA ledger titles or container groups or non-cash closing adjustments
+    assert.equal(names.includes('Beban Makanan & Minuman'), false);
+    assert.equal(names.includes('Kebutuhan Pribadi'), false);
+    assert.equal(names.includes('Penyusutan Aset Tetap'), false);
+
+    const makananOpt = expenseOptions.find((o) => o.name === 'Makanan');
+    assert.equal(makananOpt?.coaCode, '5100');
+    assert.equal(makananOpt?.coaName, 'Beban Makanan & Minuman');
+    assert.equal(makananOpt?.usageCount, 2);
+
+    const grouped = groupUnifiedCategoryOptions(expenseOptions);
+    assert.ok(grouped.some((g) => g.groupName === 'Kebutuhan Pribadi'));
+    assert.ok(grouped.some((g) => g.groupName === 'Kategori Riwayat / Kustom'));
+
+    const investOptions = getUnifiedCategoryOptionsForType({
+      transactionType: 'investment',
+      masterCategories: DEFAULT_CATEGORY_HIERARCHY,
+      coaList: DEFAULT_COA_LIST,
+    });
+    assert.ok(investOptions.some((o) => o.name === 'Logam Mulia (Emas)' && o.coaCode === '1500'));
+    assert.ok(investOptions.some((o) => o.name === 'Investasi Saham' && o.coaCode === '1500'));
+
+    // Fallback alias check
+    assert.equal(resolveCategoryCoaInfo('Cryptocurrency', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST).coaCode, '1500');
+    assert.equal(resolveCategoryCoaInfo('Bisnis Riil', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST).coaCode, '1500');
+    assert.equal(resolveCategoryCoaInfo('Lainnya', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST, undefined, 'expense').coaCode, '5900');
+    assert.equal(resolveCategoryCoaInfo('Lainnya', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST, undefined, 'income').coaCode, '4400');
   });
 });
