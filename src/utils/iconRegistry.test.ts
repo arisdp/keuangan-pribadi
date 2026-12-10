@@ -164,15 +164,16 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(accRes.nextAccounts[2].iconKey, undefined);
   });
 
-  it('infers smart initial Icon Picker filter tabs for Bank, E-Wallet, Credit Card, Merchant, and General categories', () => {
+  it('infers smart initial Icon Picker filter tabs for Bank, E-Wallet, Credit Card, Merchant, Transport, and General categories', () => {
     assert.deepEqual(
       ICON_PICKER_FILTER_TABS.map((t) => t.id),
-      ['all', 'bank', 'ewallet', 'credit_card', 'merchant_utility', 'general']
+      ['all', 'bank', 'ewallet', 'credit_card', 'merchant_utility', 'transport', 'general']
     );
     assert.equal(getBrandPickerFilterType('digital_bank'), 'bank');
     assert.equal(getBrandPickerFilterType('ewallet'), 'ewallet');
     assert.equal(getBrandPickerFilterType('credit_paylater'), 'credit_card');
     assert.equal(getBrandPickerFilterType('merchant_utility'), 'merchant_utility');
+    assert.equal(getBrandPickerFilterType('transport'), 'transport');
 
     assert.equal(inferInitialIconPickerFilter({ mode: 'account', type: 'bank', name: 'BCA' }), 'bank');
     assert.equal(inferInitialIconPickerFilter({ mode: 'account', type: 'e-wallet', name: 'GoPay' }), 'ewallet');
@@ -180,7 +181,32 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Tagihan PLN' }), 'merchant_utility');
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Biaya Admin BCA' }), 'bank');
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Top Up OVO' }), 'ewallet');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Tiket Pesawat' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Naik MRT' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'LRT Pagi' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Kapal Ferry' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Tiket Kereta Api' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Bus Damri' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', code: '5400', name: 'Beban Transportasi' }), 'transport');
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Makanan & Minuman' }), 'general');
+  });
+
+  it('resolves distinct transportation mode icons for Pesawat, Kapal, Kereta, Bus, LRT, and MRT', () => {
+    assert.equal(resolveCategoryIcon({ name: 'Tiket Pesawat', transactionType: 'expense' }).key, 'travel');
+    assert.equal(resolveCategoryIcon({ name: 'Kapal Ferry', transactionType: 'expense' }).key, 'ship');
+    assert.equal(resolveCategoryIcon({ name: 'Kereta Api', transactionType: 'expense' }).key, 'train');
+    assert.equal(resolveCategoryIcon({ name: 'Bus Damri', transactionType: 'expense' }).key, 'transit');
+    assert.equal(resolveCategoryIcon({ name: 'LRT', transactionType: 'expense' }).key, 'lrt');
+    assert.equal(resolveCategoryIcon({ name: 'MRT', transactionType: 'expense' }).key, 'mrt');
+    assert.equal(resolveCategoryIcon({ name: 'Taksi Online', transactionType: 'expense' }).key, 'taxi');
+
+    // Explicit Indonesian transit operators resolve to their operator badges
+    assert.equal(detectIndonesianBrandByName('MRT Jakarta')?.key, 'mrt_jakarta');
+    assert.equal(detectIndonesianBrandByName('LRT Jabodebek')?.key, 'lrt_id');
+    assert.equal(detectIndonesianBrandByName('TransJakarta')?.key, 'transjakarta');
+    assert.equal(detectIndonesianBrandByName('Kapal PELNI')?.key, 'pelni');
+    assert.equal(detectIndonesianBrandByName('Tiket Garuda Indonesia')?.key, 'garuda');
+    assert.equal(detectIndonesianBrandByName('Taksi Bluebird')?.key, 'bluebird');
   });
 
   it('falls back cleanly by account type for unrecognized custom names', () => {

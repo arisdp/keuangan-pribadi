@@ -10,6 +10,7 @@ export type AccountBrandGroup =
   | 'ewallet'
   | 'credit_paylater'
   | 'merchant_utility'
+  | 'transport'
   | 'cash_general';
 
 export type IconPickerFilterType =
@@ -18,6 +19,7 @@ export type IconPickerFilterType =
   | 'ewallet'
   | 'credit_card'
   | 'merchant_utility'
+  | 'transport'
   | 'general';
 
 export const ICON_PICKER_FILTER_TABS: { id: IconPickerFilterType; label: string }[] = [
@@ -26,6 +28,7 @@ export const ICON_PICKER_FILTER_TABS: { id: IconPickerFilterType; label: string 
   { id: 'ewallet', label: 'E-Wallet' },
   { id: 'credit_card', label: 'Kartu Kredit' },
   { id: 'merchant_utility', label: 'Merchant & Utilitas' },
+  { id: 'transport', label: 'Transportasi' },
   { id: 'general', label: 'Kategori Umum' },
 ];
 
@@ -64,6 +67,7 @@ export const ACCOUNT_BRAND_GROUPS: { id: AccountBrandGroup; label: string }[] = 
   { id: 'ewallet', label: 'E-Wallet' },
   { id: 'credit_paylater', label: 'Kartu & PayLater' },
   { id: 'merchant_utility', label: 'Merchant & Utilitas' },
+  { id: 'transport', label: 'Transportasi & Operator' },
   { id: 'cash_general', label: 'Kas & Umum' },
 ];
 
@@ -80,6 +84,8 @@ export const getBrandPickerFilterType = (
       return 'credit_card';
     case 'merchant_utility':
       return 'merchant_utility';
+    case 'transport':
+      return 'transport';
     case 'cash_general':
     default:
       return 'general';
@@ -842,15 +848,87 @@ export const ACCOUNT_BRAND_CATALOG: AccountBrandSpec[] = [
   },
   {
     key: 'kai',
-    label: 'KAI / KRL / Whoosh / MRT',
+    label: 'KAI / Commuter / Whoosh',
     shortLabel: 'KAI',
-    group: 'merchant_utility',
+    group: 'transport',
     monogram: 'KAI',
     bg: '#F36F21',
     accent: '#1E3A8A',
     textColor: '#FFFFFF',
     style: 'ribbon',
-    keywords: ['kai', 'kereta api', 'krl', 'commuter line', 'whoosh', 'kcic', 'mrt', 'lrt', 'transjakarta'],
+    keywords: ['kai', 'kai commuter', 'kai access', 'whoosh', 'kcic'],
+  },
+  {
+    key: 'mrt_jakarta',
+    label: 'MRT Jakarta',
+    shortLabel: 'MRT JKT',
+    group: 'transport',
+    monogram: 'MRT',
+    bg: '#0D9488',
+    accent: '#2563EB',
+    textColor: '#FFFFFF',
+    style: 'wave',
+    keywords: ['mrt jakarta', 'ratangga'],
+  },
+  {
+    key: 'lrt_id',
+    label: 'LRT Jabodebek / Jakarta',
+    shortLabel: 'LRT ID',
+    group: 'transport',
+    monogram: 'LRT',
+    bg: '#E11D48',
+    accent: '#FB923C',
+    textColor: '#FFFFFF',
+    style: 'ribbon',
+    keywords: ['lrt jabodebek', 'lrt jakarta', 'lrt palembang'],
+  },
+  {
+    key: 'transjakarta',
+    label: 'TransJakarta / JakLingko',
+    shortLabel: 'TransJkt',
+    group: 'transport',
+    monogram: 'TJ',
+    bg: '#0056A3',
+    accent: '#38BDF8',
+    textColor: '#FFFFFF',
+    style: 'corner',
+    keywords: ['transjakarta', 'jaklingko'],
+  },
+  {
+    key: 'pelni',
+    label: 'PELNI / ASDP Ferry',
+    shortLabel: 'PELNI',
+    group: 'transport',
+    monogram: 'PLNI',
+    bg: '#0369A1',
+    accent: '#FACC15',
+    textColor: '#FFFFFF',
+    style: 'wave',
+    keywords: ['pelni', 'asdp', 'ferizy'],
+  },
+  {
+    key: 'garuda',
+    label: 'Garuda / Citilink / Maskapai',
+    shortLabel: 'Garuda',
+    group: 'transport',
+    monogram: 'GA',
+    bg: '#0065B3',
+    accent: '#00A99D',
+    textColor: '#FFFFFF',
+    style: 'wave',
+    keywords: ['garuda indonesia', 'citilink', 'lion air', 'airasia', 'batik air', 'pelita air'],
+  },
+  {
+    key: 'bluebird',
+    label: 'Bluebird Taksi',
+    shortLabel: 'Bluebird',
+    group: 'transport',
+    monogram: 'BB',
+    bg: '#0072CE',
+    accent: '#7DD3FC',
+    textColor: '#FFFFFF',
+    style: 'star',
+    keywords: ['bluebird', 'blue bird', 'silverbird'],
   },
   {
     key: 'traveloka',
@@ -862,7 +940,7 @@ export const ACCOUNT_BRAND_CATALOG: AccountBrandSpec[] = [
     accent: '#7DD3FC',
     textColor: '#FFFFFF',
     style: 'wave',
-    keywords: ['traveloka', 'tiket.com', 'tiketcom', 'garuda indonesia', 'citilink', 'lion air', 'airasia'],
+    keywords: ['traveloka', 'tiket.com', 'tiketcom'],
   },
   {
     key: 'netflix',
@@ -1222,9 +1300,14 @@ export type SemanticLucideName =
   | 'Wrench'
   | 'KeyRound'
   | 'Car'
+  | 'CarTaxiFront'
   | 'Bike'
   | 'Fuel'
   | 'Bus'
+  | 'TrainFront'
+  | 'TramFront'
+  | 'MrtTrain'
+  | 'Ship'
   | 'Plane'
   | 'MapPin'
   | 'HeartPulse'
@@ -1311,12 +1394,17 @@ export const SEMANTIC_ICON_CATALOG: SemanticIconSpec[] = [
   { key: 'rent_key', label: 'Sewa & Aset Tetap', group: 'home_utilities', lucideName: 'KeyRound', tone: 'indigo', keywords: ['sewa', 'aset tetap', 'perolehan'] },
   { key: 'building', label: 'Kantor & Operasional', group: 'home_utilities', lucideName: 'Building2', tone: 'slate', keywords: ['kantor', 'operasional', 'gedung', 'ipl', 'iuran lingkungan'] },
 
-  // Transport & Travel
-  { key: 'car', label: 'Mobil & Transportasi', group: 'transport_travel', lucideName: 'Car', tone: 'blue', keywords: ['mobil', 'transportasi', 'transport', 'ojek', 'ojol', 'grab', 'gojek', 'taksi', 'tol', 'parkir', 'kendaraan'] },
-  { key: 'bike', label: 'Motor & Sepeda', group: 'transport_travel', lucideName: 'Bike', tone: 'teal', keywords: ['motor', 'sepeda'] },
-  { key: 'fuel', label: 'Bensin & BBM', group: 'transport_travel', lucideName: 'Fuel', tone: 'orange', keywords: ['bensin', 'bbm', 'pertamina', 'pertalite', 'pertamax', 'shell', 'solar'] },
-  { key: 'transit', label: 'Transportasi Umum', group: 'transport_travel', lucideName: 'Bus', tone: 'cyan', keywords: ['kereta', 'krl', 'mrt', 'lrt', 'bus', 'transjakarta', 'angkot', 'tiket'] },
-  { key: 'travel', label: 'Liburan & Pesawat', group: 'transport_travel', lucideName: 'Plane', tone: 'indigo', keywords: ['liburan', 'travel', 'pesawat', 'hotel', 'wisata', 'jalan-jalan', 'mudik', 'staycation'] },
+  // Transport & Travel (dedicated icons per transportation mode)
+  { key: 'travel', label: 'Pesawat & Penerbangan', group: 'transport_travel', lucideName: 'Plane', tone: 'indigo', keywords: ['pesawat', 'tiket pesawat', 'penerbangan', 'flight', 'bandara', 'airport', 'maskapai', 'liburan', 'travel', 'hotel', 'wisata', 'jalan-jalan', 'mudik', 'staycation'] },
+  { key: 'ship', label: 'Kapal & Ferry', group: 'transport_travel', lucideName: 'Ship', tone: 'cyan', keywords: ['kapal', 'kapal laut', 'ferry', 'feri', 'pelayaran', 'pelabuhan', 'penyeberangan', 'kapal cepat', 'speedboat', 'speed boat'] },
+  { key: 'train', label: 'Kereta Api / KRL', group: 'transport_travel', lucideName: 'TrainFront', tone: 'orange', keywords: ['kereta', 'kereta api', 'krl', 'commuter', 'commuter line', 'stasiun', 'ka bandara', 'railink', 'kereta cepat'] },
+  { key: 'transit', label: 'Bus & Angkutan Umum', group: 'transport_travel', lucideName: 'Bus', tone: 'blue', keywords: ['bus', 'bis', 'busway', 'damri', 'angkot', 'mikrotrans', 'akap', 'shuttle', 'terminal', 'transportasi umum', 'tiket bus'] },
+  { key: 'lrt', label: 'LRT (Light Rail)', group: 'transport_travel', lucideName: 'TramFront', tone: 'rose', keywords: ['lrt', 'light rail', 'trem', 'tram'] },
+  { key: 'mrt', label: 'MRT (Subway)', group: 'transport_travel', lucideName: 'MrtTrain', tone: 'emerald', keywords: ['mrt', 'mass rapid transit', 'subway', 'kereta bawah tanah'] },
+  { key: 'taxi', label: 'Taksi & Ojol', group: 'transport_travel', lucideName: 'CarTaxiFront', tone: 'amber', keywords: ['taksi', 'taxi', 'ojol', 'ojek', 'ojek online', 'maxim', 'indrive'] },
+  { key: 'car', label: 'Mobil, Tol & Parkir', group: 'transport_travel', lucideName: 'Car', tone: 'blue', keywords: ['mobil', 'transportasi', 'transport', 'tol', 'e-toll', 'parkir', 'kendaraan'] },
+  { key: 'bike', label: 'Motor & Sepeda', group: 'transport_travel', lucideName: 'Bike', tone: 'teal', keywords: ['motor', 'sepeda', 'sepeda motor'] },
+  { key: 'fuel', label: 'Bensin & BBM', group: 'transport_travel', lucideName: 'Fuel', tone: 'orange', keywords: ['bensin', 'bbm', 'pertamina', 'pertalite', 'pertamax', 'shell', 'solar', 'spbu'] },
   { key: 'location', label: 'Perjalanan Dinas', group: 'transport_travel', lucideName: 'MapPin', tone: 'rose', keywords: ['dinas', 'perjalanan'] },
 
   // Health & Lifestyle
@@ -1775,7 +1863,7 @@ export const inferInitialIconPickerFilter = (context?: {
       return getBrandPickerFilterType(resolved.brand.group);
     }
     if (resolved?.kind === 'semantic') {
-      return 'general';
+      return resolved.semantic.group === 'transport_travel' ? 'transport' : 'general';
     }
   }
 
@@ -1794,11 +1882,18 @@ export const inferInitialIconPickerFilter = (context?: {
     return getBrandPickerFilterType(detected.group);
   }
 
-  // 4. COA code context
+  // 4. Semantic transport keyword detection (Pesawat, Kapal, Kereta, Bus, LRT, MRT, Transportasi)
+  const semanticMatch = matchSemanticByKeywords(context.name);
+  if (semanticMatch?.group === 'transport_travel') {
+    return 'transport';
+  }
+
+  // 5. COA code context
   const trimmedCode = (context.code || '').trim();
   if (trimmedCode === '1200') return 'bank';
   if (trimmedCode === '1300') return 'ewallet';
   if (trimmedCode === '2100' || trimmedCode === '2200') return 'credit_card';
+  if (trimmedCode === '5400') return 'transport';
 
   return context.mode === 'account' ? 'bank' : 'general';
 };

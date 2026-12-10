@@ -37,9 +37,13 @@ import {
   Wrench,
   KeyRound,
   Car,
+  CarTaxiFront,
   Bike,
   Fuel,
   Bus,
+  TrainFront,
+  TramFront,
+  Ship,
   Plane,
   MapPin,
   HeartPulse,
@@ -132,6 +136,31 @@ const TONE_CLASSES: Record<SemanticTone, string> = {
     'bg-slate-100 text-slate-600 ring-1 ring-slate-200/90 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
 };
 
+const MrtTrainIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Tunnel arch */}
+    <path d="M3 16V11a9 9 0 0 1 18 0v5" />
+    {/* Modern MRT train front */}
+    <rect x="7" y="7" width="10" height="10" rx="2.5" />
+    <path d="M7 12h10" />
+    <circle cx="9.5" cy="14.5" r="0.8" fill="currentColor" stroke="none" />
+    <circle cx="14.5" cy="14.5" r="0.8" fill="currentColor" stroke="none" />
+    {/* Tracks */}
+    <path d="m8 17-2 4" />
+    <path d="m16 17 2 4" />
+    <path d="M7 19.5h10" />
+  </svg>
+);
+
 const LUCIDE_ICON_MAP: Record<SemanticLucideName, React.ComponentType<{ className?: string }>> = {
   Banknote,
   Coins,
@@ -170,9 +199,14 @@ const LUCIDE_ICON_MAP: Record<SemanticLucideName, React.ComponentType<{ classNam
   Wrench,
   KeyRound,
   Car,
+  CarTaxiFront,
   Bike,
   Fuel,
   Bus,
+  TrainFront,
+  TramFront,
+  MrtTrain: MrtTrainIcon,
+  Ship,
   Plane,
   MapPin,
   HeartPulse,
@@ -642,7 +676,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
     const semanticItems: UnifiedPickerOption[] = SEMANTIC_ICON_CATALOG.map((spec) => ({
       id: `semantic-${spec.key}`,
       selectKey: mode === 'account' ? toSemanticIconKey(spec.key) : spec.key,
-      filterType: 'general',
+      filterType: spec.group === 'transport_travel' ? 'transport' : 'general',
       label: spec.label,
       shortLabel: spec.label,
       searchText: `${spec.label} ${spec.key} ${spec.keywords.join(' ')}`.toLowerCase(),
@@ -650,7 +684,13 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
       semantic: spec,
     }));
 
-    return [...brandItems, ...semanticItems];
+    // Place semantic vehicle icons (Pesawat, Kapal, Kereta, Bus, LRT, MRT) ahead of operator badges in the Transportasi tab
+    const transportSemantic = semanticItems.filter((item) => item.filterType === 'transport');
+    const otherSemantic = semanticItems.filter((item) => item.filterType !== 'transport');
+    const nonTransportBrands = brandItems.filter((item) => item.filterType !== 'transport');
+    const transportBrands = brandItems.filter((item) => item.filterType === 'transport');
+
+    return [...nonTransportBrands, ...transportSemantic, ...transportBrands, ...otherSemantic];
   }, [mode]);
 
   const queryMatchedOptions = useMemo(() => {
@@ -666,6 +706,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
       ewallet: 0,
       credit_card: 0,
       merchant_utility: 0,
+      transport: 0,
       general: 0,
     };
     for (const opt of queryMatchedOptions) {
@@ -762,7 +803,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari BCA, GoPay, PLN, Shopee, makan, gaji..."
+              placeholder="Cari BCA, GoPay, pesawat, kapal, kereta, bus, LRT, MRT..."
               className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
             {query && (
