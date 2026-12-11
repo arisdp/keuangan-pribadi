@@ -4198,7 +4198,7 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 font-sans">
-        <div className="relative max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-blue-500/60 hover:shadow-[0_24px_48px_-12px_rgba(30,58,138,0.45)] motion-reduce:transition-none motion-reduce:transform-none">
+        <div className="relative max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5 will-change-transform transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.025] active:scale-[1.01] hover:border-blue-400/60 hover:shadow-[0_28px_60px_-14px_rgba(2,6,23,0.85),0_12px_28px_-8px_rgba(37,99,235,0.35),0_0_0_1px_rgba(96,165,250,0.22)] motion-reduce:transition-none motion-reduce:transform-none">
           {/* Interactive top-right status badge & dropdown selector */}
           <div ref={pgStatusMenuRef} className="absolute top-4 right-4 z-20">
             <button

@@ -96,23 +96,31 @@ html, body {
 
 .border.rounded-xl.p-6.bg-slate-900.border-slate-800 {
   transition:
-    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, box-shadow;
 }
 
 .border.rounded-xl.p-6.bg-slate-900.border-slate-800:hover {
-  transform: translateY(-4px);
-  border-color: rgba(59, 130, 246, 0.6);
-  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.55), 0 0 0 1px rgba(59, 130, 246, 0.18);
+  transform: translateY(-6px) scale(1.025);
+  border-color: rgba(96, 165, 250, 0.6);
+  box-shadow:
+    0 28px 60px -14px rgba(2, 6, 23, 0.85),
+    0 12px 28px -8px rgba(37, 99, 235, 0.35),
+    0 0 0 1px rgba(96, 165, 250, 0.22);
+}
+
+.border.rounded-xl.p-6.bg-slate-900.border-slate-800:active {
+  transform: translateY(-2px) scale(1.01);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .border.rounded-xl.p-6.bg-slate-900.border-slate-800 {
     transition: none;
   }
-  .border.rounded-xl.p-6.bg-slate-900.border-slate-800:hover {
+  .border.rounded-xl.p-6.bg-slate-900.border-slate-800:hover,
+  .border.rounded-xl.p-6.bg-slate-900.border-slate-800:active {
     transform: none;
   }
 }
