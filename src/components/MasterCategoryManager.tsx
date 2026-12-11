@@ -37,9 +37,6 @@ import {
 } from '../utils/iconRegistry';
 import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 import { ErrorBoundary } from './ErrorBoundary';
-import { SchemaDebugModal } from './SchemaDebugModal';
-import { DatabaseDiagnostics } from './DatabaseDiagnostics';
-import { DatabaseSchemaFixer } from './DatabaseSchemaFixer';
 import { MasterKprPresetsPanel } from './MasterKprPresetsPanel';
 import { MasterReferenceCatalogPanel } from './MasterReferenceCatalogPanel';
 import { MasterSetupSheetReferencePanel } from './MasterSetupSheetReferencePanel';
@@ -76,7 +73,6 @@ import {
 export { DEFAULT_COA_LIST };
 export type { AccountCOA };
 import {
-  Database,
   FolderTree,
   Plus,
   Trash2,
@@ -454,7 +450,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     | 'tree-view'
     | 'd3-tree'
     | 'logs'
-    | 'db-diagnostics'
     | 'kpr-master'
     | 'reference-catalog'
     | 'setup-reference';
@@ -464,7 +459,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<MasterSubTabKey>('hierarchy');
   const [quickJumpQuery, setQuickJumpQuery] = useState<string>('');
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState<boolean>(false);
-  const [showSchemaDebugModal, setShowSchemaDebugModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (
@@ -472,7 +466,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       (activeSubTab === 'coa' ||
         activeSubTab === 'tree-view' ||
         activeSubTab === 'd3-tree' ||
-        activeSubTab === 'db-diagnostics' ||
         activeSubTab === 'setup-reference')
     ) {
       setActiveSubTab('hierarchy');
@@ -544,11 +537,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   );
 
   const activeWorkflowGroup: MasterWorkflowGroupKey = useMemo(() => {
-    if (
-      activeSubTab === 'audit-optimizer' ||
-      activeSubTab === 'logs' ||
-      activeSubTab === 'db-diagnostics'
-    ) {
+    if (activeSubTab === 'audit-optimizer' || activeSubTab === 'logs') {
       return 'audit';
     }
     if (
@@ -577,7 +566,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram', advancedOnly: true },
       { id: 'audit-optimizer', label: 'Audit & Optimasi Master', keywords: 'audit optimasi orphan perbaikan duplikat' },
       { id: 'logs', label: 'Log Master', keywords: 'riwayat log perubahan audit trail' },
-      { id: 'db-diagnostics', label: 'Diagnostik & Skema DB', keywords: 'database postgresql skema diagnostik', advancedOnly: true },
       { id: 'setup-reference', label: 'Referensi Sheet Setup', keywords: 'sheet setup csv google sheets impor', advancedOnly: true },
       { id: 'reference-catalog', label: 'Katalog Referensi', keywords: 'katalog dropdown utang investasi ptkp' },
       { id: 'kpr-master', label: 'Master Data KPR', keywords: 'kpr preset properti bunga' },
@@ -1888,18 +1876,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons: Backup & Restore & Schema Inspector */}
-        <div className="flex items-center gap-2.5 flex-wrap shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
-          <button
-            onClick={() => setShowSchemaDebugModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-indigo-50 dark:bg-indigo-950/80 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer shadow-2xs"
-            title="Inspeksi Kolom & Tipe Data Tabel Database Real-time"
-          >
-            <Database className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            <span>Inspeksi Skema DB</span>
-          </button>
-
-          {onOpenBackupModal && (
+        {/* Action Buttons: Backup & Restore */}
+        {onOpenBackupModal && (
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
             <button
               onClick={onOpenBackupModal}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition cursor-pointer"
@@ -1908,8 +1887,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               <Shield className="h-4 w-4 text-amber-300" />
               <span>Backup & Restore Data</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* WORKFLOW-GROUPED NAVIGATION + QUICK SEARCH JUMP BAR */}
@@ -2182,21 +2161,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <History className="h-3.5 w-3.5 shrink-0" />
                 <span>Log Master ({changeLogs.length})</span>
               </button>
-
-              {!isPersonalMode && (
-                <button
-                  type="button"
-                  onClick={() => setActiveSubTab('db-diagnostics')}
-                  className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    activeSubTab === 'db-diagnostics'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-                  }`}
-                >
-                  <Database className="h-3.5 w-3.5 shrink-0" />
-                  <span>Diagnostik &amp; Skema DB</span>
-                </button>
-              )}
             </>
           )}
 
@@ -3736,34 +3700,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         </div>
       )}
 
-      {/* SUB TAB 6: DIAGNOSTIK & SKEMA DATABASE */}
-      {activeSubTab === 'db-diagnostics' && (
-        <div className="space-y-6 animate-fadeIn">
-          <div className="bg-gradient-to-r from-indigo-900 via-slate-900 to-slate-900 p-6 rounded-2xl text-white border border-indigo-800/60 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h3 className="font-extrabold text-lg flex items-center gap-2">
-                <Database className="h-5 w-5 text-indigo-400" />
-                <span>Pusat Diagnostik & Verifikasi Database PostgreSQL</span>
-              </h3>
-              <p className="text-xs text-slate-300 font-medium">
-                Pemeriksaan skema real-time, perbaikan mismatch kolom otomatis, dan inspeksi langsung isi tabel pengguna.
-              </p>
-            </div>
-
-            <button
-              onClick={() => setShowSchemaDebugModal(true)}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-md transition cursor-pointer flex items-center gap-2 shrink-0"
-            >
-              <Database className="h-4 w-4" />
-              <span>Buka Schema Debug Modal</span>
-            </button>
-          </div>
-
-          <DatabaseSchemaFixer />
-          <DatabaseDiagnostics />
-        </div>
-      )}
-
       {/* SUB TAB 7: MASTER DATA KPR */}
       {activeSubTab === 'kpr-master' && (
         <MasterKprPresetsPanel
@@ -3915,13 +3851,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
           }}
         />
       )}
-
-      {/* SCHEMA DEBUG MODAL */}
-      <SchemaDebugModal
-        isOpen={showSchemaDebugModal}
-        onClose={() => setShowSchemaDebugModal(false)}
-        initialTableName="users"
-      />
 
       {/* IN-APP CONFIRMATION MODAL */}
       {confirmModal?.isOpen && (
