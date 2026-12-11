@@ -320,6 +320,7 @@ export default function App() {
   const [isPgHydrated, setIsPgHydrated] = useState<boolean>(false);
   const [pgHydrationError, setPgHydrationError] = useState<string | null>(null);
   const [pgReloadCounter, setPgReloadCounter] = useState<number>(0);
+  const [showPgCardMetadata, setShowPgCardMetadata] = useState<boolean>(false);
   const pendingInitialSeedRef = useRef<'empty' | 'sample' | null>(null);
 
   // Automatic scheduled transaction processing after PostgreSQL hydration
@@ -4143,10 +4144,27 @@ export default function App() {
   }
 
   if (!isPgHydrated) {
+    const syncUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 font-sans">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-blue-500/60 hover:shadow-[0_24px_48px_-12px_rgba(30,58,138,0.45)] motion-reduce:transition-none motion-reduce:transform-none">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
+        <div className="relative max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-blue-500/60 hover:shadow-[0_24px_48px_-12px_rgba(30,58,138,0.45)] motion-reduce:transition-none motion-reduce:transform-none">
+          {/* Subtle top-right status badge indicator */}
+          <div
+            className={`absolute top-4 right-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-semibold tracking-wide ${
+              pgHydrationError
+                ? 'bg-rose-500/10 border-rose-500/25 text-rose-300'
+                : 'bg-blue-500/10 border-blue-500/25 text-blue-300'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                pgHydrationError ? 'bg-rose-400' : 'bg-blue-400 animate-pulse'
+              }`}
+            />
+            <span>{pgHydrationError ? 'Terputus' : 'Menyinkronkan'}</span>
+          </div>
+
+          <div className="w-14 h-14 mx-auto mt-2 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
             {pgHydrationError ? (
               <AlertTriangle className="h-7 w-7 text-rose-400" />
             ) : (
@@ -4196,6 +4214,54 @@ export default function App() {
               </div>
             </div>
           )}
+
+          {/* Expandable additional metadata toggle */}
+          <div className="pt-2 border-t border-slate-800/80">
+            <button
+              type="button"
+              aria-expanded={showPgCardMetadata}
+              onClick={() => setShowPgCardMetadata((prev) => !prev)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors cursor-pointer"
+            >
+              <span>{showPgCardMetadata ? 'Sembunyikan Detail Metadata' : 'Lihat Detail Metadata'}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${
+                  showPgCardMetadata ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {showPgCardMetadata && (
+              <div className="mt-2 p-3.5 rounded-xl bg-slate-950/75 border border-slate-800/90 text-left space-y-2 text-[11px] animate-fadeIn">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Akun Aktif</span>
+                  <span className="font-semibold text-slate-200 truncate">
+                    {currentUser.fullName || currentUser.username} (@{currentUser.username})
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">ID Pengguna</span>
+                  <span className="font-mono text-[10px] text-slate-300 truncate max-w-[190px]" title={syncUserId}>
+                    {syncUserId}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Sumber Data</span>
+                  <span className="font-mono text-[10px] text-blue-300">PostgreSQL Ledger</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Mode Antarmuka</span>
+                  <span className="font-semibold text-slate-200">
+                    {appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Percobaan Muat</span>
+                  <span className="font-mono tabular-nums text-slate-300">#{pgReloadCounter + 1}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
