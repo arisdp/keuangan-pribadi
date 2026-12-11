@@ -388,48 +388,48 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {/* 1. Summary Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Liquid (Aset Lancar) */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-lg shrink-0">
+        <div className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md hover:border-blue-300/90 motion-reduce:transition-none motion-reduce:transform-none">
+          <div className="p-3 bg-blue-50 text-blue-600 rounded-lg shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-blue-100/80 motion-reduce:transition-none motion-reduce:transform-none">
             <Wallet className="h-6 w-6" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Total Kas & Bank (Aset Likuid)</p>
-            <h3 className="text-lg font-black text-slate-800 mt-1 truncate">{formatterIDR.format(totalLiquidBalance)}</h3>
+            <h3 className="text-lg font-black tabular-nums text-slate-800 mt-1 truncate">{formatterIDR.format(totalLiquidBalance)}</h3>
           </div>
         </div>
 
         {/* Tagihan Kartu Kredit / PayLater (Liabilitas) */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
-          <div className={`p-3 rounded-lg shrink-0 ${totalCreditBill > 0 ? 'bg-rose-50 text-rose-600 animate-pulse' : 'bg-slate-50 text-slate-400'}`}>
+        <div className={`group bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md motion-reduce:transition-none motion-reduce:transform-none ${totalCreditBill > 0 ? 'hover:border-rose-300/90' : 'hover:border-slate-300'}`}>
+          <div className={`p-3 rounded-lg shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none motion-reduce:transform-none ${totalCreditBill > 0 ? 'bg-rose-50 text-rose-600 group-hover:bg-rose-100/80' : 'bg-slate-50 text-slate-400 group-hover:bg-slate-100'}`}>
             <AlertCircle className="h-6 w-6" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Total Tagihan (Kredit & PayLater)</p>
-            <h3 className={`text-lg font-black mt-1 truncate ${totalCreditBill > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+            <h3 className={`text-lg font-black tabular-nums mt-1 truncate ${totalCreditBill > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
               {formatterIDR.format(totalCreditBill)}
             </h3>
           </div>
         </div>
 
         {/* Total Limit Kredit & PayLater */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
-          <div className="p-3 bg-indigo-50 text-indigo-600 rounded-lg shrink-0">
+        <div className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md hover:border-indigo-300/90 motion-reduce:transition-none motion-reduce:transform-none">
+          <div className="p-3 bg-indigo-50 text-indigo-600 rounded-lg shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-indigo-100/80 motion-reduce:transition-none motion-reduce:transform-none">
             <CreditCard className="h-6 w-6" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Total Limit Tersedia</p>
-            <h3 className="text-lg font-black text-slate-800 mt-1 truncate">{formatterIDR.format(totalAvailableCreditLimit)}</h3>
+            <h3 className="text-lg font-black tabular-nums text-slate-800 mt-1 truncate">{formatterIDR.format(totalAvailableCreditLimit)}</h3>
           </div>
         </div>
 
         {/* Tunai */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
+        <div className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md hover:border-emerald-300/90 motion-reduce:transition-none motion-reduce:transform-none">
+          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-lg shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-emerald-100/80 motion-reduce:transition-none motion-reduce:transform-none">
             <Banknote className="h-6 w-6" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Uang Tunai (Kas Fisik)</p>
-            <h3 className="text-lg font-black text-slate-800 mt-1 truncate">{formatterIDR.format(cashBalance)}</h3>
+            <h3 className="text-lg font-black tabular-nums text-slate-800 mt-1 truncate">{formatterIDR.format(cashBalance)}</h3>
           </div>
         </div>
       </div>
@@ -466,30 +466,40 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             {accounts.map((acc) => {
               // Decide background styling based on type
               let cardBg = 'from-slate-950 to-slate-850 text-white border-slate-800';
+              let hoverBorderAccent = 'hover:border-blue-400/50 hover:shadow-blue-950/30';
+              let sheenAccent = 'from-blue-400/10 via-white/5 to-transparent';
               let typeLabel = 'Rekening Bank';
               let badgeColor = 'bg-blue-500/25 text-blue-200';
               let icon = <CreditCard className="h-5 w-5 text-blue-400" />;
 
               if (acc.type === 'cash') {
                 cardBg = 'from-emerald-950 to-slate-900 text-white border-emerald-900/50';
+                hoverBorderAccent = 'hover:border-emerald-400/50 hover:shadow-emerald-950/30';
+                sheenAccent = 'from-emerald-400/12 via-white/5 to-transparent';
                 typeLabel = 'Dompet Tunai';
                 badgeColor = 'bg-emerald-500/20 text-emerald-300';
                 icon = <Banknote className="h-5 w-5 text-emerald-400" />;
               } else if (acc.type === 'e-wallet') {
                 cardBg = 'from-indigo-950 to-slate-900 text-white border-indigo-900/50';
+                hoverBorderAccent = 'hover:border-indigo-400/55 hover:shadow-indigo-950/30';
+                sheenAccent = 'from-indigo-400/12 via-white/5 to-transparent';
                 typeLabel = 'Dompet Digital';
                 badgeColor = 'bg-purple-500/20 text-purple-300';
                 icon = <Wallet className="h-5 w-5 text-purple-400" />;
               } else if (acc.type === 'credit-card') {
                 cardBg = 'from-rose-950 to-slate-950 text-white border-rose-900/40';
+                hoverBorderAccent = 'hover:border-rose-400/55 hover:shadow-rose-950/30';
+                sheenAccent = 'from-rose-400/12 via-white/5 to-transparent';
                 typeLabel = 'Kartu Kredit';
                 badgeColor = 'bg-rose-500/25 text-rose-300';
-                icon = <CreditCard className="h-5 w-5 text-rose-400 animate-pulse" />;
+                icon = <CreditCard className="h-5 w-5 text-rose-400" />;
               } else if (acc.type === 'paylater') {
                 cardBg = 'from-violet-950 to-slate-900 text-white border-violet-900/40';
+                hoverBorderAccent = 'hover:border-violet-400/55 hover:shadow-violet-950/30';
+                sheenAccent = 'from-violet-400/12 via-white/5 to-transparent';
                 typeLabel = 'PayLater / SPayLater';
                 badgeColor = 'bg-violet-500/25 text-violet-300';
-                icon = <CreditCard className="h-5 w-5 text-violet-400 animate-pulse" />;
+                icon = <CreditCard className="h-5 w-5 text-violet-400" />;
               }
 
               const isCreditOrPaylater = isCreditAccount(acc);
@@ -507,6 +517,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               );
               const usedLimitPercent = isCreditOrPaylater && effectiveLimit > 0 ? (accountCreditBill / effectiveLimit) * 100 : 0;
               const isSelected = selectedAccountId === acc.id;
+              const isCardBusy = editingId === acc.id || payingId === acc.id;
               const isTooltipVisible =
                 isOverlimit &&
                 (openOverlimitTooltipId === acc.id || hoveredOverlimitTooltipId === acc.id);
@@ -515,19 +526,29 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 <div 
                   key={acc.id} 
                   onClick={() => setSelectedAccountId(isSelected ? null : acc.id)}
-                  className={`bg-gradient-to-br ${cardBg} p-5 rounded-2xl border shadow-md relative flex flex-col justify-between min-h-[12rem] h-auto transition-all hover:scale-[1.02] hover:shadow-lg cursor-pointer ${
+                  className={`group bg-gradient-to-br ${cardBg} p-5 rounded-2xl border shadow-md relative flex flex-col justify-between min-h-[12rem] h-auto transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+                    isCardBusy ? '' : 'hover:-translate-y-1 hover:shadow-xl active:translate-y-0 cursor-pointer'
+                  } ${
                     isTooltipVisible ? 'z-30' : ''
                   } ${
                     isSelected
-                      ? 'ring-4 ring-blue-500/70 border-blue-500 shadow-blue-500/10'
+                      ? 'ring-4 ring-blue-500/70 border-blue-500 shadow-blue-500/15'
                       : isOverlimit
-                      ? 'border-rose-500/80 ring-1 ring-rose-500/30'
-                      : 'hover:border-white/20'
+                      ? 'border-rose-500/80 ring-1 ring-rose-500/30 hover:border-rose-400'
+                      : hoverBorderAccent
                   }`}
                 >
+                  {/* Subtle top-edge sheen overlay on hover */}
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-b ${sheenAccent} opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isCardBusy ? '' : 'group-hover:opacity-100'
+                    }`}
+                  />
+
                   {/* Top Line */}
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-1">
+                  <div className="relative z-10 flex justify-between items-start gap-2">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded ${badgeColor}`}>
                           {typeLabel}
@@ -542,7 +563,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           );
                         })()}
                         {isSelected && (
-                          <span className="text-[9px] uppercase font-extrabold tracking-widest px-1.5 py-0.5 rounded bg-blue-600 text-white animate-pulse">
+                          <span className="text-[9px] uppercase font-extrabold tracking-widest px-1.5 py-0.5 rounded bg-blue-600 text-white">
                             Aktif
                           </span>
                         )}
@@ -558,7 +579,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           required
                         />
                       ) : (
-                        <h4 className="font-black text-slate-100 text-base tracking-tight leading-tight mt-1">{acc.name}</h4>
+                        <h4 className="font-black text-slate-100 text-base tracking-tight leading-tight mt-1 transition-colors duration-200 group-hover:text-white">{acc.name}</h4>
                       )}
                     </div>
                     <div onClick={(e) => editingId === acc.id && e.stopPropagation()} className="shrink-0">
@@ -572,11 +593,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           align="right"
                         />
                       ) : (
-                        <AccountBrandBadge
-                          account={acc}
-                          size="lg"
-                          className="ring-2 ring-white/15 shadow-md"
-                        />
+                        <div className="transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 group-hover:-rotate-2 motion-reduce:transition-none motion-reduce:transform-none">
+                          <AccountBrandBadge
+                            account={acc}
+                            size="lg"
+                            className="ring-2 ring-white/15 group-hover:ring-white/35 shadow-md transition-shadow duration-200"
+                          />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1060,9 +1083,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           <button
                             onClick={(e) => { e.stopPropagation(); initiatePayment(acc); }}
                             disabled={accountCreditBill <= 0}
-                            className={`text-[10px] font-bold py-1 px-2.5 rounded-lg transition shrink-0 ${
+                            className={`text-[10px] font-bold py-1 px-2.5 rounded-lg transition-all duration-150 shrink-0 ${
                               accountCreditBill > 0
-                                ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-sm'
+                                ? 'bg-rose-600 hover:bg-rose-500 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-sm cursor-pointer'
                                 : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                             }`}
                             title="Bayar tagihan ini untuk memulihkan limit"
@@ -1112,13 +1135,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             )}
                             <button
                               onClick={(e) => { e.stopPropagation(); saveEditing(acc.id); }}
-                              className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition hover:scale-105 active:scale-95 shrink-0"
+                              className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 shrink-0"
                             >
                               Simpan
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); setEditingId(null); }}
-                              className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition shrink-0"
+                              className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition-colors duration-150 shrink-0"
                             >
                               Batal
                             </button>
@@ -1126,7 +1149,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         ) : (
                           <button
                             onClick={(e) => { e.stopPropagation(); startEditing(acc); }}
-                            className="text-[10px] bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-bold py-1 px-2.5 rounded-lg transition shrink-0"
+                            className="text-[10px] bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white font-bold py-1 px-2.5 rounded-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shrink-0"
                             title={isCreditOrPaylater ? "Ubah nama & limit" : "Ubah nama & saldo awal"}
                           >
                             Edit Akun

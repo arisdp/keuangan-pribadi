@@ -4145,7 +4145,7 @@ export default function App() {
   if (!isPgHydrated) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 font-sans">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-blue-500/60 hover:shadow-[0_24px_48px_-12px_rgba(30,58,138,0.45)] motion-reduce:transition-none motion-reduce:transform-none">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
             {pgHydrationError ? (
               <AlertTriangle className="h-7 w-7 text-rose-400" />

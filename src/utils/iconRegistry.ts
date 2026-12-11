@@ -908,7 +908,7 @@ export const ACCOUNT_BRAND_CATALOG: AccountBrandSpec[] = [
   },
   {
     key: 'garuda',
-    label: 'Garuda / Citilink / Maskapai',
+    label: 'Garuda / Citilink / Domestik',
     shortLabel: 'Garuda',
     group: 'transport',
     monogram: 'GA',
@@ -917,6 +917,54 @@ export const ACCOUNT_BRAND_CATALOG: AccountBrandSpec[] = [
     textColor: '#FFFFFF',
     style: 'wave',
     keywords: ['garuda indonesia', 'citilink', 'lion air', 'airasia', 'batik air', 'pelita air'],
+  },
+  {
+    key: 'singapore_airlines',
+    label: 'Singapore Airlines / Scoot',
+    shortLabel: 'SIA',
+    group: 'transport',
+    monogram: 'SQ',
+    bg: '#00266B',
+    accent: '#F5A623',
+    textColor: '#FFFFFF',
+    style: 'ribbon',
+    keywords: ['singapore airlines', 'sia', 'scoot'],
+  },
+  {
+    key: 'emirates',
+    label: 'Emirates / Qatar / Etihad',
+    shortLabel: 'Emirates',
+    group: 'transport',
+    monogram: 'EK',
+    bg: '#D71921',
+    accent: '#FACC15',
+    textColor: '#FFFFFF',
+    style: 'ribbon',
+    keywords: ['emirates', 'qatar airways', 'etihad', 'turkish airlines'],
+  },
+  {
+    key: 'ana_jal',
+    label: 'ANA / JAL / Maskapai Asia',
+    shortLabel: 'ANA/JAL',
+    group: 'transport',
+    monogram: 'ANA',
+    bg: '#13448F',
+    accent: '#38BDF8',
+    textColor: '#FFFFFF',
+    style: 'wave',
+    keywords: ['all nippon', 'ana airlines', 'japan airlines', 'jal', 'cathay pacific', 'korean air', 'eva air', 'malaysia airlines'],
+  },
+  {
+    key: 'global_airline',
+    label: 'Maskapai Internasional',
+    shortLabel: 'Intl Air',
+    group: 'transport',
+    monogram: 'INTL',
+    bg: '#1D4ED8',
+    accent: '#38BDF8',
+    textColor: '#FFFFFF',
+    style: 'wave',
+    keywords: ['maskapai internasional', 'maskapai global', 'international airline', 'lufthansa', 'klm', 'british airways', 'qantas', 'delta airlines', 'united airlines'],
   },
   {
     key: 'bluebird',
@@ -1309,6 +1357,8 @@ export type SemanticLucideName =
   | 'MrtTrain'
   | 'Ship'
   | 'Plane'
+  | 'PlaneTakeoff'
+  | 'GlobePlane'
   | 'MapPin'
   | 'HeartPulse'
   | 'Pill'
@@ -1395,7 +1445,9 @@ export const SEMANTIC_ICON_CATALOG: SemanticIconSpec[] = [
   { key: 'building', label: 'Kantor & Operasional', group: 'home_utilities', lucideName: 'Building2', tone: 'slate', keywords: ['kantor', 'operasional', 'gedung', 'ipl', 'iuran lingkungan'] },
 
   // Transport & Travel (dedicated icons per transportation mode)
-  { key: 'travel', label: 'Pesawat & Penerbangan', group: 'transport_travel', lucideName: 'Plane', tone: 'indigo', keywords: ['pesawat', 'tiket pesawat', 'penerbangan', 'flight', 'bandara', 'airport', 'maskapai', 'liburan', 'travel', 'hotel', 'wisata', 'jalan-jalan', 'mudik', 'staycation'] },
+  { key: 'international_flight', label: 'Penerbangan Internasional', group: 'transport_travel', lucideName: 'GlobePlane', tone: 'cyan', keywords: ['penerbangan internasional', 'pesawat internasional', 'tiket internasional', 'international flight', 'flight internasional', 'luar negeri', 'ke luar negeri', 'overseas', 'paspor', 'passport', 'visa', 'lintas negara', 'antar negara'] },
+  { key: 'flight_departure', label: 'Keberangkatan & Bandara', group: 'transport_travel', lucideName: 'PlaneTakeoff', tone: 'blue', keywords: ['lepas landas', 'takeoff', 'keberangkatan pesawat', 'boarding', 'transit bandara', 'lounge bandara'] },
+  { key: 'travel', label: 'Pesawat Terbang', group: 'transport_travel', lucideName: 'Plane', tone: 'indigo', keywords: ['pesawat', 'pesawat terbang', 'tiket pesawat', 'penerbangan', 'flight', 'bandara', 'airport', 'maskapai', 'liburan', 'travel', 'hotel', 'wisata', 'jalan-jalan', 'mudik', 'staycation'] },
   { key: 'ship', label: 'Kapal & Ferry', group: 'transport_travel', lucideName: 'Ship', tone: 'cyan', keywords: ['kapal', 'kapal laut', 'ferry', 'feri', 'pelayaran', 'pelabuhan', 'penyeberangan', 'kapal cepat', 'speedboat', 'speed boat'] },
   { key: 'train', label: 'Kereta Api / KRL', group: 'transport_travel', lucideName: 'TrainFront', tone: 'orange', keywords: ['kereta', 'kereta api', 'krl', 'commuter', 'commuter line', 'stasiun', 'ka bandara', 'railink', 'kereta cepat'] },
   { key: 'transit', label: 'Bus & Angkutan Umum', group: 'transport_travel', lucideName: 'Bus', tone: 'blue', keywords: ['bus', 'bis', 'busway', 'damri', 'angkot', 'mikrotrans', 'akap', 'shuttle', 'terminal', 'transportasi umum', 'tiket bus'] },

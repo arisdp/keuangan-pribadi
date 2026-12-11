@@ -45,6 +45,7 @@ import {
   TramFront,
   Ship,
   Plane,
+  PlaneTakeoff,
   MapPin,
   HeartPulse,
   Pill,
@@ -161,6 +162,27 @@ const MrtTrainIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' 
   </svg>
 );
 
+const GlobePlaneIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Earth globe with latitude & meridian */}
+    <path d="M18.9 14A8.5 8.5 0 1 1 11 4.1" />
+    <path d="M2.6 12.5h13" />
+    <path d="M10.5 4.2a12.5 12.5 0 0 0-3 8.3c0 3.2 1.1 6.2 3 8.3" />
+    <path d="M10.5 4.2a12.5 12.5 0 0 1 2.7 5.3" />
+    {/* International airplane soaring across upper-right arc */}
+    <path d="m21.5 3.5-8.2 4.1 2.5 1.3-1.2 2.5 2.4-.7 1.4 2.4 3.1-9.6Z" />
+  </svg>
+);
+
 const LUCIDE_ICON_MAP: Record<SemanticLucideName, React.ComponentType<{ className?: string }>> = {
   Banknote,
   Coins,
@@ -208,6 +230,8 @@ const LUCIDE_ICON_MAP: Record<SemanticLucideName, React.ComponentType<{ classNam
   MrtTrain: MrtTrainIcon,
   Ship,
   Plane,
+  PlaneTakeoff,
+  GlobePlane: GlobePlaneIcon,
   MapPin,
   HeartPulse,
   Pill,
@@ -803,7 +827,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari BCA, GoPay, pesawat, kapal, kereta, bus, LRT, MRT..."
+              placeholder="Cari BCA, GoPay, pesawat, internasional, kapal, kereta, bus, LRT, MRT..."
               className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
             {query && (
