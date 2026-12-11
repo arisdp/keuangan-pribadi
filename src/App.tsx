@@ -322,9 +322,20 @@ export default function App() {
   const [pgReloadCounter, setPgReloadCounter] = useState<number>(0);
   const [showPgCardMetadata, setShowPgCardMetadata] = useState<boolean>(false);
   const [pgCardStatus, setPgCardStatus] = useState<'Aktif' | 'Tertunda' | 'Selesai'>('Aktif');
+  const [pgCardNote, setPgCardNote] = useState<string>('');
   const [showPgStatusMenu, setShowPgStatusMenu] = useState<boolean>(false);
   const pgStatusMenuRef = useRef<HTMLDivElement | null>(null);
   const pendingInitialSeedRef = useRef<'empty' | 'sample' | null>(null);
+
+  useEffect(() => {
+    if (!currentUser?.username) return;
+    try {
+      const saved = window.localStorage.getItem(`fin_pg_card_note_${currentUser.username}`);
+      if (saved !== null) setPgCardNote(saved);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [currentUser?.username]);
 
   useEffect(() => {
     if (!showPgStatusMenu) return;
@@ -4367,6 +4378,58 @@ export default function App() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-slate-400">Percobaan Muat</span>
                     <span className="font-mono tabular-nums text-slate-300">#{pgReloadCounter + 1}</span>
+                  </div>
+
+                  {/* Custom notes input field */}
+                  <div className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="pg-card-custom-note"
+                        className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                      >
+                        Catatan Kustom
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                          {pgCardNote.length}/200
+                        </span>
+                        {pgCardNote.length > 0 && (
+                          <button
+                            type="button"
+                            tabIndex={showPgCardMetadata ? 0 : -1}
+                            onClick={() => {
+                              setPgCardNote('');
+                              try {
+                                window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                              } catch {
+                                // Ignore storage access errors
+                              }
+                            }}
+                            className="text-[10px] font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <textarea
+                      id="pg-card-custom-note"
+                      rows={2}
+                      maxLength={200}
+                      tabIndex={showPgCardMetadata ? 0 : -1}
+                      value={pgCardNote}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        setPgCardNote(nextVal);
+                        try {
+                          window.localStorage.setItem(`fin_pg_card_note_${currentUser.username}`, nextVal);
+                        } catch {
+                          // Ignore storage access errors
+                        }
+                      }}
+                      placeholder="Tambahkan catatan kustom untuk kartu ini..."
+                      className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-2 text-[11px] text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
+                    />
                   </div>
                 </div>
               </div>
