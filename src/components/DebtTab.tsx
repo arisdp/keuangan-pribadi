@@ -1644,7 +1644,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 activeDebts={allDebts.filter((d) => d.balance > 0)}
                 transactions={transactions}
                 strategy={strategy}
-                simExtraMonthly={simExtraMonthly}
+                simExtraMonthly={accelerationExtraPayment}
                 simLumpSum={simLumpSum}
                 formatterIDR={formatterIDR}
                 formatCompactIDR={formatCompactIDR}

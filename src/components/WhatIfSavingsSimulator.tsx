@@ -1,6 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction, Account, CategoryBudget } from '../types';
-import { isOperatingExpense, isOperatingIncome, parseLocalDate } from '../utils/accountingEngine';
+import {
+  isOperatingExpense,
+  isOperatingIncome,
+  normalizeAbsAmount,
+  normalizeLedgerDateYYYYMMDD,
+  parseLocalDate,
+} from '../utils/accountingEngine';
 import { Calculator, Sparkles, TrendingUp, PiggyBank, ArrowUpRight, CheckCircle2, Sliders, Calendar, ShieldCheck, Flame, PieChart as PieIcon } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
@@ -32,8 +38,11 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
       return { categoryAverages: [], totalMonthlyExpense: 0 };
     }
 
-    // Determine total months span in dataset (at least 1)
-    const dates = expenseTxs.map((t) => t.date).filter(Boolean).sort();
+    // Determine total months span in dataset using normalized dates (at least 1)
+    const dates = expenseTxs
+      .map((t) => normalizeLedgerDateYYYYMMDD(t.date))
+      .filter(Boolean)
+      .sort();
     const startDate = (dates[0] && parseLocalDate(dates[0])) || new Date();
     const endDate = (dates[dates.length - 1] && parseLocalDate(dates[dates.length - 1])) || new Date();
     const monthDiff = Math.max(
@@ -60,10 +69,16 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
     return { categoryAverages, totalMonthlyExpense };
   }, [transactions]);
 
-  // Selected categories for reduction (default: all top expense categories)
+  // Selected categories for reduction (default: all top expense categories, sync if hydrated late)
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(() => {
     return new Set(categoryAverages.map((c) => c.category));
   });
+
+  React.useEffect(() => {
+    if (selectedCategories.size === 0 && categoryAverages.length > 0) {
+      setSelectedCategories(new Set(categoryAverages.map((c) => c.category)));
+    }
+  }, [categoryAverages, selectedCategories.size]);
 
   // Reduction percentage: default 10% as requested
   const [reductionPct, setReductionPct] = useState<number>(10);
@@ -74,12 +89,15 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
   // Estimated annual return rate (%) if extra savings are invested
   const [investmentReturnRate, setInvestmentReturnRate] = useState<number>(6);
 
-  // Calculate monthly income baseline average
+  // Calculate monthly income baseline average (never fabricate synthetic income if none recorded)
   const avgMonthlyIncome = useMemo(() => {
     const incomeTxs = transactions.filter((t) => isOperatingIncome(t));
-    if (incomeTxs.length === 0) return totalMonthlyExpense * 1.3; // Default estimate
-    const totalInc = incomeTxs.reduce((sum, t) => sum + t.amount, 0);
-    const dates = incomeTxs.map((t) => t.date).filter(Boolean).sort();
+    if (incomeTxs.length === 0) return 0;
+    const totalInc = incomeTxs.reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
+    const dates = incomeTxs
+      .map((t) => normalizeLedgerDateYYYYMMDD(t.date))
+      .filter(Boolean)
+      .sort();
     const startDate = (dates[0] && parseLocalDate(dates[0])) || new Date();
     const endDate = (dates[dates.length - 1] && parseLocalDate(dates[dates.length - 1])) || new Date();
     const monthDiff = Math.max(
@@ -353,7 +371,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                 +{formatterIDR.format(monthlyAmountSaved)}
               </p>
               <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">
-                Hemat Rp {formatterIDR.format(monthlyAmountSaved * 12)} / tahun
+                Hemat {formatterIDR.format(monthlyAmountSaved * 12)} / tahun
               </p>
             </div>
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { apiFetch } from '../apiClient';
 import { InvestmentAsset, RiskProfile, AIDiversificationResult } from '../types';
+import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
 import { X, Sparkles, ShieldCheck, TrendingUp, AlertTriangle, CheckCircle, BarChart3, RefreshCw, ArrowRight, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 
@@ -28,14 +29,20 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
 
   if (!isOpen) return null;
 
-  const totalPortfolioValue = investments.reduce((sum, inv) => sum + inv.balance, 0);
+  const totalPortfolioValue = investments.reduce(
+    (sum, inv) => sum + Math.max(0, getInvestmentEffectiveMarketValue(inv)),
+    0
+  );
 
   // Fallback client-side calculation if server call fails or offline
   const generateClientFallback = (profile: RiskProfile): AIDiversificationResult => {
     const categoriesMap: { [key: string]: number } = {};
     investments.forEach((inv) => {
       const cat = inv.category || 'Lainnya';
-      categoriesMap[cat] = (categoriesMap[cat] || 0) + inv.balance;
+      const val = Math.max(0, getInvestmentEffectiveMarketValue(inv));
+      if (val > 0) {
+        categoriesMap[cat] = (categoriesMap[cat] || 0) + val;
+      }
     });
 
     const currentBreakdown = Object.keys(categoriesMap).map((cat) => ({

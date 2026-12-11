@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Account, AccountType, Transaction, JournalLine, AppUiMode } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Sparkles, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
-import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport } from '../coaUtils';
+import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport, AccountCOA } from '../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from './FinanceIcons';
 import { reconcileCreditAccountBalances } from '../utils/accountingLedger';
 import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
@@ -25,7 +25,9 @@ interface AccountsTabProps {
   accounts: Account[];
   transactions: Transaction[];
   journalLines?: JournalLine[];
+  coaList?: AccountCOA[];
   uiMode?: AppUiMode;
+  onUpdateAccounts?: (accounts: Account[]) => void;
   onUpdateAccountBalance: (accountId: string, newStartingBalance: number, newName?: string) => void;
   onUpdateAccountIcon?: (accountId: string, iconKey: string | undefined) => void;
   onUpdateAccountNumber?: (accountId: string, accountNumber: string | undefined) => void;
@@ -57,7 +59,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   accounts,
   transactions = [],
   journalLines = [],
+  coaList,
   uiMode = 'advanced',
+  onUpdateAccounts,
   onUpdateAccountBalance,
   onUpdateAccountIcon,
   onUpdateAccountNumber,
@@ -96,7 +100,22 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   });
 
   const handleManualCoaSync = () => {
-    const { report } = synchronizeAccountsAndCOA(accounts);
+    const { report } = synchronizeAccountsAndCOA(accounts, coaList);
+    if (onUpdateAccounts && report.items.length > 0) {
+      const codeByAccId = new Map(report.items.map((it) => [it.accountId, it.coaCode]));
+      let changed = false;
+      const nextAccounts = accounts.map((acc) => {
+        const resolvedCode = codeByAccId.get(acc.id);
+        if (resolvedCode && acc.coaCode !== resolvedCode) {
+          changed = true;
+          return { ...acc, coaCode: resolvedCode };
+        }
+        return acc;
+      });
+      if (changed) {
+        onUpdateAccounts(nextAccounts);
+      }
+    }
     setSyncReportModal({
       isOpen: true,
       report,

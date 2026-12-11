@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal } from '../types';
+import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal, AppUiMode } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
 import { AccountCOA } from '../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
@@ -32,6 +32,7 @@ import {
   calculateCreditPaylaterBills,
   calculateTotalEmergencyFund,
   calculateTotalDebts,
+  calculateMonthlyDebtService,
   calculateCFPFinancialHealthRatios,
   calculateIncomeStatementSummary,
   calculateNetWorthTrendWithProjection,
@@ -40,6 +41,7 @@ import {
   getCreditAccounts,
   getCreditOverlimitAmount,
   getLiquidAccounts,
+  getOperatingExpenseDetail,
   isOperatingIncome,
   isOperatingExpense,
   isInternalTransfer,
@@ -50,6 +52,7 @@ import {
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
+import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import {
@@ -296,7 +299,7 @@ export const FixedAssetDepreciationDetail: React.FC<FixedAssetDepreciationDetail
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className="h-3 w-3" />
-              <span>Posting Jurnal Non-Kas</span>
+              <span>Catat Penyusutan Nilai</span>
             </button>
           )}
       </div>
@@ -329,6 +332,7 @@ export interface NeracaKekayaanBersihProps {
   healthRatioText: string;
   asOfDate?: string;
   isFocusMode?: boolean;
+  uiMode?: AppUiMode;
   formatValue: (amount: number, isSensitive?: boolean) => string;
   onSyncFixedAssetDepreciation?: (assetId: string) => void;
   onSyncAllFixedAssetDepreciations?: () => void;
@@ -360,6 +364,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
   healthRatioText,
   asOfDate,
   isFocusMode = false,
+  uiMode = 'personal',
   formatValue,
   onSyncFixedAssetDepreciation,
   onSyncAllFixedAssetDepreciations,
@@ -1058,9 +1063,10 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                     </div>
                   ) : (
                     investments.map((inv) => {
+                      const marketValue = getInvestmentEffectiveMarketValue(inv);
                       const capital =
-                        inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-                      const gain = inv.balance - capital;
+                        inv.initialCapital !== undefined ? inv.initialCapital : marketValue;
+                      const gain = marketValue - capital;
                       return (
                         <div
                           key={inv.id}
@@ -1079,7 +1085,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                           </div>
                           <div className="text-right shrink-0">
                             <span className="font-mono tabular-nums font-bold text-slate-900 block">
-                              {formatValue(inv.balance)}
+                              {formatValue(marketValue)}
                             </span>
                             <span
                               className={`font-mono tabular-nums text-[11px] font-semibold ${
@@ -1106,7 +1112,9 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                           {batchAssetDepreciation.pendingCount} Aset Siap Posting Jurnal Penyusutan
                         </div>
                         <p className="text-[11px] text-slate-600 font-medium">
-                          Akumulasi draft penyusutan non-kas (Dr 5960 / Cr 1690):{' '}
+                          {uiMode === 'advanced'
+                            ? 'Akumulasi draft penyusutan non-kas (Dr 5960 / Cr 1690): '
+                            : 'Akumulasi estimasi penyusutan nilai aset tetap: '}
                           <span className="font-mono tabular-nums font-bold text-amber-800">
                             -{formatValue(batchAssetDepreciation.totalDepreciationAmount)}
                           </span>
@@ -1911,6 +1919,7 @@ interface DashboardTabProps {
   savingsGoals?: SavingsGoal[];
   savingsGoalCategories?: LabeledOption[];
   taxConfig?: MasterTaxConfig;
+  uiMode?: AppUiMode;
   onAddSavingsGoal?: (goal: Omit<SavingsGoal, 'id'>) => void;
   onUpdateSavingsGoal?: (id: string, updated: Partial<SavingsGoal>) => void;
   onDeleteSavingsGoal?: (id: string) => void;
@@ -1945,6 +1954,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   fixedAssets = [],
   savingsGoals = [],
   savingsGoalCategories = DEFAULT_MASTER_REFERENCE_CATALOG.savingsGoalCategories,
+  uiMode = 'personal',
   onAddSavingsGoal,
   onUpdateSavingsGoal,
   onDeleteSavingsGoal,
@@ -2079,7 +2089,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   // 2. Calculate current month dynamically
   const activeMonthStr = `${actualYear}-${String(actualMonth).padStart(2, '0')}`;
   const monthlyTxs = React.useMemo(
-    () => transactions.filter(tx => tx.date.startsWith(activeMonthStr)),
+    () => transactions.filter(tx => normalizeLedgerDateYYYYMMDD(tx.date).startsWith(activeMonthStr)),
     [transactions, activeMonthStr]
   );
 
@@ -2275,14 +2285,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return transactions;
   }, [transactions, dashboardPeriod, monthlyTxs, actualYear, actualMonth, actualDay]);
 
-  // Category Expense Breakdown for Donut Chart (Operating Expense Only)
+  // Category Expense Breakdown for Donut Chart (Unified Operating Expense including KPR Interest & Sell Fees)
   const periodExpenseByCategory = React.useMemo(() => {
-    return periodFilteredTxs
-      .filter(isOperatingExpense)
-      .reduce((acc: { [key: string]: number }, tx) => {
-        acc[tx.category] = (acc[tx.category] || 0) + tx.amount;
-        return acc;
-      }, {});
+    return periodFilteredTxs.reduce((acc: { [key: string]: number }, tx) => {
+      const detail = getOperatingExpenseDetail(tx);
+      if (detail && detail.amount > 0) {
+        acc[detail.category] = (acc[detail.category] || 0) + detail.amount;
+      }
+      return acc;
+    }, {});
   }, [periodFilteredTxs]);
 
   const totalPeriodExpense = React.useMemo(() => {
@@ -2525,7 +2536,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           id: debt.id,
           name: debt.name,
           type: 'Cicilan Utang',
-          amount: debt.minPayment, // Cicilan bulanan minimum
+          amount: debt.minPayment > 0 ? Math.min(debt.minPayment, debt.balance) : debt.balance,
           dueDay: debt.dueDay || 0,
           daysLeft: diff,
         };
@@ -2613,6 +2624,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       investments,
       emergencyTransactions,
       systemTodayStr,
+      emergencyConfig,
       formatCurrency: (amt) => formatValue(amt),
     });
   }, [
@@ -2622,6 +2634,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     debts,
     investments,
     emergencyTransactions,
+    emergencyConfig,
     systemTodayStr,
     isFocusMode,
     analysisTriggerCount,
@@ -2629,41 +2642,51 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   // --- CASH FLOW FORECAST COMPUTATION MEMO ---
   const cashFlowForecast = React.useMemo(() => {
-    // 1. Calculate historical average monthly income & expense from available transaction data
+    // 1. Calculate historical average monthly cash income & non-debt cash outflow using normalized dates
     const monthSet = new Set<string>();
+    const monthlyMap: Record<string, { income: number; expense: number }> = {};
+    let totalHistIncome = 0;
+    let totalHistNonDebtCashOutflow = 0;
+
     transactions.forEach(tx => {
-      if (tx.date && tx.date.length >= 7) {
-        monthSet.add(tx.date.substring(0, 7));
+      if (!tx || tx.isAdjustment || isInternalTransfer(tx)) return;
+      const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
+      if (!normDate || normDate.length < 7) return;
+      const monthKey = normDate.substring(0, 7);
+      const nature = classifyTransaction(tx);
+      if (nature === 'debt_proceeds') return;
+
+      monthSet.add(monthKey);
+      if (!monthlyMap[monthKey]) {
+        monthlyMap[monthKey] = { income: 0, expense: 0 };
+      }
+
+      const absAmt = normalizeAbsAmount(tx.amount);
+      if (isOperatingIncome(tx)) {
+        totalHistIncome += absAmt;
+        monthlyMap[monthKey].income += absAmt;
+      } else if (tx.type !== 'income' && !(tx.accountId && creditAccountIds.has(tx.accountId))) {
+        monthlyMap[monthKey].expense += absAmt;
+        // Separate debt principal/KPR repayments when user enables scheduled monthly debt obligations below
+        if (nature !== 'debt_principal_pay') {
+          totalHistNonDebtCashOutflow += absAmt;
+        }
       }
     });
 
     const historyMonthsCount = Math.max(1, monthSet.size);
 
-    const totalHistIncome = transactions
-      .filter(isOperatingIncome)
-      .reduce((sum, tx) => sum + tx.amount, 0);
-
-    const totalHistExpense = transactions
-      .filter(
-        (tx) =>
-          !tx.isAdjustment &&
-          !isInternalTransfer(tx) &&
-          tx.type !== 'income' &&
-          classifyTransaction(tx) !== 'debt_proceeds' &&
-          !(tx.accountId && creditAccountIds.has(tx.accountId))
-      )
-      .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
-
     const avgMonthlyIncomeHist = totalHistIncome > 0 ? (totalHistIncome / historyMonthsCount) : (monthlyIncome || 0);
-    const avgMonthlyExpenseHist = totalHistExpense > 0 ? (totalHistExpense / historyMonthsCount) : (monthlyExpense || 0);
+    const avgMonthlyExpenseHist =
+      totalHistNonDebtCashOutflow > 0 ? (totalHistNonDebtCashOutflow / historyMonthsCount) : (monthlyExpense || 0);
 
     // Apply user adjustment percentage
     const forecastIncomeNextMonth = Math.max(0, avgMonthlyIncomeHist * (1 + forecastIncomeAdjPct / 100));
     const forecastExpenseBase = avgMonthlyExpenseHist * (1 + forecastExpenseAdjPct / 100);
 
-    // Add scheduled upcoming bills / debts if option enabled
+    // Full monthly scheduled debt service + credit bills (no duplicate counting with historical debt_principal_pay)
     const upcomingBillsTotal = forecastIncludeUpcomingBills
-      ? upcomingPayments.reduce((sum, p) => sum + p.amount, 0)
+      ? calculateMonthlyDebtService(accounts, debts)
       : 0;
 
     const forecastExpenseNextMonth = Math.max(0, forecastExpenseBase + upcomingBillsTotal);
@@ -2675,40 +2698,33 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     const daysInCurrentMonth = new Date(actualYear, actualMonth, 0).getDate();
     const remainingDaysInCurrentMonth = Math.max(0, daysInCurrentMonth - actualDay);
 
-    // Proyeksi sisa pengeluaran bulan berjalan:
-    // Jika bulan ini belum ada pengeluaran (mis. tgl 1), gunakan rata-rata harian historis (/ daysInCurrentMonth),
-    // bukan membagi rata-rata bulanan dengan actualDay=1 (yang membengkak 30x).
     const dailyAvgExpenseThisMonth =
       monthlyExpense > 0
         ? monthlyExpense / Math.max(1, actualDay)
         : avgMonthlyExpenseHist / Math.max(1, daysInCurrentMonth);
     const projectedRemainingExpenseThisMonth = dailyAvgExpenseThisMonth * remainingDaysInCurrentMonth;
 
-    // Expected ending liquid balance for CURRENT month
-    const projectedEndOfCurrentMonthBalance = Math.max(0, currentLiquidCash - projectedRemainingExpenseThisMonth);
-
-    // Expected Net Cash Flow for NEXT month (Bulan Mendatang)
+    // Expected ending liquid balance for CURRENT & NEXT month (do not clamp deficits to 0!)
+    const projectedEndOfCurrentMonthBalance = currentLiquidCash - projectedRemainingExpenseThisMonth;
     const forecastNextMonthNetCashFlow = forecastIncomeNextMonth - forecastExpenseNextMonth;
-
-    // Projected Ending Liquid Balance for NEXT month (Akhir Bulan Mendatang)
-    const projectedEndOfNextMonthBalance = Math.max(0, projectedEndOfCurrentMonthBalance + forecastNextMonthNetCashFlow);
+    const projectedEndOfNextMonthBalance = projectedEndOfCurrentMonthBalance + forecastNextMonthNetCashFlow;
 
     // Next Month Label & Name
-    const nextMonthIndex = (actualMonth % 12); // 0-based index for next month
+    const nextMonthIndex = (actualMonth % 12);
     const nextMonthYear = actualMonth === 12 ? actualYear + 1 : actualYear;
     const nextMonthLabel = `${INDONESIAN_MONTHS[nextMonthIndex]} ${nextMonthYear}`;
 
-    // Next month total days for safe daily spending limit calculation
+    // Safe daily spending limit after deducting projected next-month outflows & debt service
     const daysInNextMonth = new Date(nextMonthYear, nextMonthIndex + 1, 0).getDate();
-    const safeDailySpendingNextMonth = forecastIncomeNextMonth > 0 
-      ? Math.max(0, (forecastIncomeNextMonth - (monthlySaving || 0)) / daysInNextMonth)
+    const safeDailySpendingNextMonth = forecastIncomeNextMonth > 0
+      ? Math.max(0, (forecastIncomeNextMonth - forecastExpenseNextMonth) / daysInNextMonth)
       : 0;
 
     // Per-account ending balance estimation
     const accountEstimations = liquidAccounts.map(acc => {
       const share = totalLiquidAssets > 0 ? (acc.currentBalance / totalLiquidAssets) : (1 / Math.max(1, liquidAccounts.length));
       const projectedChange = forecastNextMonthNetCashFlow * share;
-      const projectedEndingBalance = Math.max(0, acc.currentBalance + projectedChange);
+      const projectedEndingBalance = acc.currentBalance + projectedChange;
 
       return {
         id: acc.id,
@@ -2735,28 +2751,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         Saldo: projectedEndOfNextMonthBalance,
       }
     ];
-
-    // Chart data points - 2. Monthly Historical Income vs Expense Trend + Next Month Forecast
-    const monthlyMap: Record<string, { income: number; expense: number }> = {};
-    transactions.forEach(tx => {
-      if (tx.date && tx.date.length >= 7) {
-        const monthKey = tx.date.substring(0, 7);
-        if (!monthlyMap[monthKey]) {
-          monthlyMap[monthKey] = { income: 0, expense: 0 };
-        }
-        if (isOperatingIncome(tx)) {
-          monthlyMap[monthKey].income += Math.abs(Number(tx.amount) || 0);
-        } else if (
-          !tx.isAdjustment &&
-          !isInternalTransfer(tx) &&
-          tx.type !== 'income' &&
-          classifyTransaction(tx) !== 'debt_proceeds' &&
-          !(tx.accountId && creditAccountIds.has(tx.accountId))
-        ) {
-          monthlyMap[monthKey].expense += Math.abs(Number(tx.amount) || 0);
-        }
-      }
-    });
 
     const sortedMonthKeys = Object.keys(monthlyMap).sort();
     const recentMonthKeys = sortedMonthKeys.slice(-3); // Last 3 months of history
@@ -3053,6 +3047,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         healthRatioText={healthRatioText}
         asOfDate={`${actualDay} ${INDONESIAN_MONTHS[actualMonth - 1]} ${actualYear}`}
         isFocusMode={isFocusMode}
+        uiMode={uiMode}
         formatValue={formatValue}
         onSyncFixedAssetDepreciation={onSyncFixedAssetDepreciation}
         onSyncAllFixedAssetDepreciations={onSyncAllFixedAssetDepreciations}
@@ -3905,11 +3900,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
               </div>
               <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
-                emergencyFundIdealMetrics.isTargetReached
+                emergencyFundIdealMetrics.monthlyExpenseBasis <= 0
+                  ? 'bg-slate-100 text-slate-600'
+                  : emergencyFundIdealMetrics.isTargetReached
                   ? 'bg-emerald-100 text-emerald-800'
                   : 'bg-amber-100 text-amber-800'
               }`}>
-                {emergencyFundIdealMetrics.coverageMonths.toFixed(1)} Bulan Terpenuhi
+                {emergencyFundIdealMetrics.monthlyExpenseBasis <= 0
+                  ? 'Target Belum Diatur'
+                  : `${emergencyFundIdealMetrics.usingConfiguredBasis ? '' : 'Estimasi · '}${emergencyFundIdealMetrics.coverageMonths.toFixed(1)} Bln Terpenuhi`}
               </span>
             </div>
 
@@ -4079,12 +4078,21 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   return <div key={`empty-${idx}`} className="bg-slate-50/30 rounded-lg border border-slate-100/50 min-h-[72px]" />;
                 }
 
-                // Ambil data transaksi harian (dinormalisasi bebas UTC & sinkron dengan header kalender)
+                // Ambil data transaksi harian (dinormalisasi bebas UTC & sinkron 100% dengan header kalender)
                 const dateString = `${calYear}-${String(calMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const dayTxs = transactions.filter(t => normalizeLedgerDateYYYYMMDD(t.date) === dateString);
                 const daySummary = calculateIncomeStatementSummary(dayTxs);
                 const income = daySummary.operatingIncome;
-                const outflow = daySummary.operatingExpense + daySummary.emergencyAdditions + daySummary.investmentPurchases;
+                const outflow = dayTxs
+                  .filter(
+                    (tx) =>
+                      !tx.isAdjustment &&
+                      !isInternalTransfer(tx) &&
+                      tx.type !== 'income' &&
+                      classifyTransaction(tx) !== 'debt_proceeds' &&
+                      !(tx.accountId && creditAccountIds.has(tx.accountId))
+                  )
+                  .reduce((sum, tx) => sum + normalizeAbsAmount(tx.amount), 0);
 
                 const isSelected = selectedDateStr === dateString;
                 const isTodaySimulated = dateString === systemTodayStr;
@@ -4186,7 +4194,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
                 {dayTxs.map(tx => {
                   const accountName = tx.isAdjustment
-                    ? 'Jurnal Penyesuaian (Non-Kas)'
+                    ? uiMode === 'advanced'
+                      ? 'Jurnal Penyesuaian (Non-Kas)'
+                      : 'Penyesuaian Nilai Aset'
                     : (accounts.find(a => a.id === tx.accountId)?.name || 'Akun Tidak Dikenal');
                   
                   let typeBadgeColor = 'bg-rose-50 text-rose-600 border-rose-100';

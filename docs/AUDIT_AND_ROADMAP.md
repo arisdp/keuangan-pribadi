@@ -134,8 +134,41 @@ Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus 
 - **Tidak Diperlukan / Di Luar Ruang Lingkup Pribadi:** Multi-entitas/konsolidasi perusahaan, manajemen cabang/warehouse/persediaan SKU FIFO/WAC, multi-mata uang fungsional penuh, manajemen proyek B2B komersial, slip gaji massal karyawan (`salary-wage-accounting`), dan faktur e-Faktur PPN B2B otomatis.
 - **Belum Terverifikasi / Roadmap (`Untested` / `Missing`):** Code-splitting bundle Vite (`React.lazy`), GitHub Actions CI otomatis, pengujian UAT end-to-end dengan *payroll* atau *ageing* 30/60/90 hari penuh, serta uji penetrasi eksternal pihak ketiga.
 
-### 5.4 Log Eksekusi Verifikasi Terbaru (10 Desember 2026)
+### 5.4 Log Eksekusi Verifikasi v2.3 (10 Desember 2026)
 - **`npm run lint` (`tsc --noEmit`)**: ✅ **0 error**
 - **`npm test`** (**18 berkas test · 13 suites**, termasuk test baru unifikasi Kategori+COA di `masterDataAudit.test.ts`): ✅ **125 lulus, 0 gagal, 0 dilewati**
 - **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` 3100 modul `12.08s` + `dist/server.cjs` `350.3 kB`).
-- **Status Master DB (Neon PostgreSQL)**: `DEFAULT_CATEGORY_HIERARCHY` inti dan `46/46` COA di `coaUtils.ts` tidak berubah struktur tabelnya sehingga tetap sinkron 100% dengan `user-ariesd`.
+
+---
+
+## 6. Audit UX, Anti-Duplikasi UI & Penyelarasan Keputusan Finansial v2.4 (11 Desember 2026)
+
+### 6.1 Pembersihan Tampilan Membingungkan, Kebocoran Istilah Akuntansi & Desinkronisasi UI
+1. **Perbaikan Istilah & Pemisahan Mode Personal vs Usaha/Audit (`App.tsx`, `ReportsTab.tsx`, `DashboardTab.tsx`, `IntegrityReport.tsx`)**:
+   - Memperbaiki typo **`PSAR / GAAP`** → **`Standar PSAK`** pada header utama `App.tsx` dan `ReportsTab.tsx`.
+   - Meneruskan `uiMode={appUiMode}` secara penuh ke `<DashboardTab />` & `<AiAnalysisTab />` serta menyesuaikan label sidebar (`Transaksi & Mutasi`, `Master Kategori`) di mode Personal; menyembunyikan kode akuntansi teknis (`Dr 5960 / Cr 1690`, `Posting Jurnal Non-Kas`, `Jurnal Penyesuaian (Non-Kas)`) dari mode Personal; merapikan label filter `Master COA/Kategori` → `Kategori Transaksi` di `IntegrityReport.tsx`.
+   - Menghapus bug teks ganda **`Rp Rp `** pada `AiAnalysisTab.tsx` dan `WhatIfSavingsSimulator.tsx`.
+2. **Penyelarasan Label, Status & Sinkronisasi Antar Kartu**:
+   - **`DashboardFinancialHealthPanel` vs `FinancialHealthRatios`**: Menyamakan seluruh badge status (`Ideal`, `Waspada`, `Kritis` / `Kurang`).
+   - **`Indikator Target Dana Darurat` (`DashboardTab`)**: Tidak lagi bentrok `"Belum Diatur"` vs `"2.5 Bulan Terpenuhi"` — otomatis menampilkan status `Target Belum Diatur` atau badge `Estimasi · X.X Bln` bila belum dikunci di menu Dana Darurat.
+   - **`DebtTab` Simulator & `LoanBalanceTrendChart`**: Menyinkronkan `LoanBalanceTrendChart` langsung dengan `accelerationExtraPayment` agar grafik proyeksi saldo pinjaman konsisten dengan `DebtAccelerationDashboard` & `DebtPayoffCalendar`.
+   - **`AccountsTab` ("Sinkron Manual COA")**: Kini benar-benar menyimpan kode COA yang diperbaiki ke state `accounts` (`onUpdateAccounts`) memakai `coaList` aktif.
+   - **`BudgetRebalancingCard`**: Kini menyinkronkan `targetYm` saat `selectedMonth` berubah di `BudgetTab`, serta ikut menampilkan `saving` & `investment` saat filter `'all'` dipilih.
+
+### 6.2 Penyelarasan Aturan Akuntansi & Kalkulasi Pengambilan Keputusan
+1. **Single Operating Expense Helper (`getOperatingExpenseDetail` di `accountingEngine.ts`)**:
+   - Memastikan beban operasional di **Dashboard Donut, Cash Flow Forecast, Weekly Priorities, AI Insights, Goal Tracker, Budget Projection, AI Debt Deep Panel, & Server AI Fallbacks** secara seragam menyertakan: `operating_expense`, bunga KPR/pinjaman (`linkedKprBreakdown.interestPart`, **tanpa** pokok), `debt_proceeds` `direct_expense`, biaya/pajak jual investasi (`investmentFeeOrTax`), serta rekonsiliasi terkonfirmasi.
+2. **Akurasi Pengambilan Keputusan (`calculateWeeklyFinancialPriorities`, `calculateCFPFinancialHealthRatios`, `aiInsightsAndGoals.ts`, `budgetProjection.ts`)**:
+   - **`calculateWeeklyFinancialPriorities`**: Mengukur DTI dengan standar **CFP `> 30%`** (bukan `35%`) dan fallback 3 bulan aktif bila awal bulan belum gajian, memakai `emergencyConfig` bila diatur, mengurangkan kewajiban cicilan dari surplus bulanan, serta memblokir saran investasikan kas menganggur bila dana darurat belum cukup atau DTI `> 30%`.
+   - **`calculateCFPFinancialHealthRatios`**: Menambahkan fallback `effectiveMonthlyIncome` pada pembagi `savingsRatio` saat awal bulan sebelum gajian (`monthlyIncome === 0 && monthlySavingsAndInvest > 0`).
+   - **`buildGoalTrackerEvaluation` & `buildBudgetProjectionBaseline`**: Mengganti pembagi konstan `/ 3` menjadi pembagi berbasis **bulan aktif** dalam jendela 3 bulan agar pengguna baru tidak terpotong menjadi 33%; berhenti menganggap `CategoryBudget.limit` atau target bulanan sebagai kecepatan menabung *aktual*; dan mengurangkan kewajiban cicilan dari `avgMonthlyFreeSurplus`.
+   - **`CashFlowProjectionCard`, `DashboardTab.cashFlowForecast`, `WhatIfSavingsSimulator`, `LiquidityProjectionCard`**: Menghapus pencampuran kartu kredit non-tunai pada arus kas tunai, menghilangkan penghitungan ganda utang/cicilan rutin, memperbaiki batas belanja harian aman (`safeDailySpendingNextMonth`), menampilkan defisit proyeksi apa adanya tanpa pemotongan `Math.max(0, ...)`, menghentikan fabrikasi pendapatan `1.3x` di What-If simulator, serta menyelaraskan baris Base `m = 0` di `LiquidityProjectionCard`.
+3. **Konsistensi Emas Dual-Pricing, Neraca & Audit Integritas (`DashboardTab`, `ReportsTab`, `BalanceSheetLiabilitiesModule`, `exportFinancialReports.ts`, `InvestmentTab`, `InvestmentGoalSection`, `AIDiversificationModal`, `AccountingIntegrityModal`, `IntegrityReport`, `AiLedgerReconciliation`, `BudgetTab`)**:
+   - Seluruh modul portofolio, modal Neraca Dashboard, tabel & CSV Neraca, dan target investasi kini memakai `getInvestmentEffectiveMarketValue` (**Harga Buyback** untuk emas).
+   - Tabel & CSV Neraca kini menampilkan `receivablesAssets` (`1150`), `otherAssets`, dan `otherCurrentLiabilities` (`2150`/`2190`) sehingga sub-total selalu menjumlah ke Grand Total; CSV/PDF Laba-Rugi mendukung nilai reversal bertanda & `subledger_posting` (`4xxx`/`5xxx`).
+   - Kalender Harian `DashboardTab` kini menjumlahkan persis sama antara Header & Sel Harian; `AccountingIntegrityModal` tidak lagi membagi akun likuid dengan total rekening termasuk kredit; bulk fix COA `IntegrityReport` memetakan Kartu Kredit/PayLater ke `Liability` (`2100`/`2200`); `BudgetTab` & `ReportsTab` mengeluarkan pelunasan pokok utang dari beban konsumtif serta mengecualikan penjualan investasi dari realisasi target investasi.
+
+### 6.3 Verifikasi Eksekusi Akhir v2.4 (11 Desember 2026)
+- **`npm run lint` (`tsc --noEmit`)**: ✅ **0 error**
+- **`npm test`** (**18 berkas test · 13 suites**, termasuk skenario uji baru `v2.4 Decision & Accounting alignment` di [spendingAndCsv.test.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/spendingAndCsv.test.ts)): ✅ **126 lulus, 0 gagal, 0 dilewati**
+- **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` `3100 modules` `11.12s` + `dist/server.cjs` `362.7 kB`).

@@ -295,7 +295,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     const totalCatCount = categoryAudit.totalCategoriesInTx;
     const categoryMappingPct = totalCatCount > 0 ? Math.round((mappedCatCount / totalCatCount) * 100) : 100;
     const reconciledCount = accountAudit.filter((a) => a.difference === 0).length;
-    const balanceReconciledPct = accounts.length > 0 ? Math.round((reconciledCount / accounts.length) * 100) : 100;
+    const balanceReconciledPct =
+      accountAudit.length > 0 ? Math.round((reconciledCount / accountAudit.length) * 100) : 100;
     const validLedgerCount = Math.max(0, transactions.length - ledgerAudit.totalIssues);
     const ledgerValidPct =
       transactions.length > 0 ? Math.round((validLedgerCount / transactions.length) * 100) : 100;

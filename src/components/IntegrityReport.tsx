@@ -32,6 +32,7 @@ import {
 import {
   auditLedgerIntegrity,
   calculateAccountGLBalance,
+  isCreditAccount,
   reassignOrphanTransactionWithBalanceSync,
   removeDuplicateTransactionsWithBalanceSync,
   setAccountTargetBalance,
@@ -621,10 +622,25 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
           inv.id === item.payload.investmentId ? { ...inv, balance: item.payload.targetBalance } : inv
         );
       } else if (item.fixType === 'link-coa' && item.payload?.accountId) {
-        const defaultCoa = currentCoasList.find((c) => c.category === 'Asset') || currentCoasList[0];
-        updatedAccounts = updatedAccounts.map((acc) =>
-          acc.id === item.payload.accountId ? { ...acc, coaCode: defaultCoa ? defaultCoa.code : '1100' } : acc
-        );
+        updatedAccounts = updatedAccounts.map((acc) => {
+          if (acc.id !== item.payload?.accountId) return acc;
+          const fallbackCode =
+            acc.type === 'credit-card'
+              ? '2100'
+              : acc.type === 'paylater'
+              ? '2200'
+              : acc.type === 'cash'
+              ? '1100'
+              : acc.type === 'e-wallet'
+              ? '1300'
+              : '1200';
+          const preferredCategory = isCreditAccount(acc) ? 'Liability' : 'Asset';
+          const matchedCoa =
+            currentCoasList.find((c) => c.code === fallbackCode) ||
+            currentCoasList.find((c) => c.category === preferredCategory) ||
+            currentCoasList[0];
+          return { ...acc, coaCode: matchedCoa ? matchedCoa.code : fallbackCode };
+        });
       }
     });
 
@@ -871,7 +887,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
-              Master COA/Kategori ({discrepancies.filter((d) => d.category === 'categories').length})
+              Kategori Transaksi ({discrepancies.filter((d) => d.category === 'categories').length})
             </button>
           </div>
 

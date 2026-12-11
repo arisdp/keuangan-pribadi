@@ -19,6 +19,12 @@ import {
   MARKET_BUCKET_LABELS,
   RefinancingMarketBucket,
 } from "./src/utils/debtRefinancing";
+import {
+  getOperatingExpenseDetail,
+  normalizeLedgerDateYYYYMMDD,
+  toLocalYYYYMMDD,
+} from "./src/utils/accountingEngine";
+import { getInvestmentEffectiveMarketValue } from "./src/utils/goldPricing";
 
 dotenv.config();
 
@@ -96,17 +102,31 @@ async function startServer() {
   });
 
   // Helper fallback generators when Gemini API key is missing or quota/rate-limit error occurs
-  function generateFallbackWeeklyInsights(transactions: any[], budgets: any[], debts: any[]) {
-    const recentTxs = (transactions || []).slice(-15);
-    const expenseTxs = recentTxs.filter((t: any) => t.type === 'expense');
-    const totalExpense = expenseTxs.reduce((acc: number, t: any) => acc + (Number(t.amount) || 0), 0);
-    const unusual = expenseTxs
-      .filter((t: any) => Number(t.amount) >= 300000)
+  function generateFallbackWeeklyInsights(transactions: any[], _budgets: any[], _debts: any[]) {
+    const todayStr = toLocalYYYYMMDD();
+    const startDt = new Date();
+    startDt.setDate(startDt.getDate() - 6);
+    const weekStartStr = toLocalYYYYMMDD(startDt);
+
+    const recentExpenseEntries = (transactions || [])
+      .map((t: any) => {
+        const dStr = normalizeLedgerDateYYYYMMDD(t?.date);
+        if (!dStr || dStr < weekStartStr || dStr > todayStr) return null;
+        const detail = getOperatingExpenseDetail(t);
+        if (!detail || detail.amount <= 0) return null;
+        return { raw: t, amount: detail.amount, category: detail.category };
+      })
+      .filter(Boolean) as Array<{ raw: any; amount: number; category: string }>;
+
+    const totalExpense = recentExpenseEntries.reduce((acc, item) => acc + item.amount, 0);
+    const unusual = recentExpenseEntries
+      .filter((item) => item.amount >= 300000)
+      .sort((a, b) => b.amount - a.amount)
       .slice(0, 3)
-      .map((t: any) => ({
-        category: t.category || 'Pengeluaran',
-        amount: Number(t.amount) || 0,
-        reason: `Transaksi ${t.description || t.category} sebesar Rp ${Number(t.amount).toLocaleString('id-ID')} tergolong signifikan pekan ini.`
+      .map((item) => ({
+        category: item.category || 'Pengeluaran',
+        amount: item.amount,
+        reason: `Transaksi ${item.raw?.description || item.category} sebesar Rp ${item.amount.toLocaleString('id-ID')} tergolong signifikan pekan ini.`
       }));
 
     return {
@@ -114,7 +134,7 @@ async function startServer() {
       headline: totalExpense > 2000000 
         ? "Pengeluaran Pekan Ini Cukup Tinggi, Tetap Jaga Alokasi Tabungan" 
         : "Pengeluaran Mingguan Terkendali Sesuai Rencana",
-      summary: `Dalam 7 hari terakhir, tercatat ${expenseTxs.length} transaksi pengeluaran dengan total nominal sekitar Rp ${totalExpense.toLocaleString('id-ID')}.`,
+      summary: `Dalam 7 hari terakhir, tercatat ${recentExpenseEntries.length} transaksi pengeluaran operasional dengan total nominal sekitar Rp ${totalExpense.toLocaleString('id-ID')}.`,
       unusualExpenses: unusual,
       savingsOpportunities: [
         {
@@ -127,10 +147,12 @@ async function startServer() {
     };
   }
 
-  function generateFallbackFinancialAnalysis(transactions: any[], budgets: any[], debts: any[], emergencyFund: any, investments: any[]) {
+  function generateFallbackFinancialAnalysis(transactions: any[], budgets: any[], debts: any[], _emergencyFund: any, _investments: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense');
-    const totalExpense = expenses.reduce((a: number, b: any) => a + (Number(b.amount) || 0), 0);
+    const totalExpense = txList.reduce((sum: number, t: any) => {
+      const detail = getOperatingExpenseDetail(t);
+      return detail ? sum + detail.amount : sum;
+    }, 0);
     
     return {
       summary: `Analisis Kesehatan Keuangan: Terdeteksi total ${txList.length} transaksi dengan total pengeluaran Rp ${totalExpense.toLocaleString('id-ID')}. Kondisi keuangan relatif stabil.`,
@@ -162,7 +184,13 @@ async function startServer() {
 
   function generateFallbackAnomalies(transactions: any[], _budgets: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense' && !t.isAdjustment);
+    const expenses = txList
+      .map((t: any) => {
+        const detail = getOperatingExpenseDetail(t);
+        if (!detail || detail.amount <= 0) return null;
+        return { ...t, category: detail.category, amount: detail.amount };
+      })
+      .filter(Boolean) as any[];
     const avgExpense =
       expenses.length > 0
         ? expenses.reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0) / expenses.length
@@ -203,7 +231,14 @@ async function startServer() {
 
   function generateFallbackMonthlyComparison(transactions: any[], _budgets: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense' && !t.isAdjustment);
+    const expenses = txList
+      .map((t: any) => {
+        const detail = getOperatingExpenseDetail(t);
+        const normDate = normalizeLedgerDateYYYYMMDD(t?.date);
+        if (!detail || !normDate) return null;
+        return { date: normDate, category: detail.category, amount: detail.amount };
+      })
+      .filter(Boolean) as Array<{ date: string; category: string; amount: number }>;
     const now = new Date();
     const curKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -276,7 +311,14 @@ async function startServer() {
 
   function generateFallback3MonthTrend(transactions: any[], _budgets: any[]) {
     const txList = transactions || [];
-    const expenses = txList.filter((t: any) => t.type === 'expense' && !t.isAdjustment);
+    const expenses = txList
+      .map((t: any) => {
+        const detail = getOperatingExpenseDetail(t);
+        const normDate = normalizeLedgerDateYYYYMMDD(t?.date);
+        if (!detail || !normDate) return null;
+        return { date: normDate, amount: detail.amount };
+      })
+      .filter(Boolean) as Array<{ date: string; amount: number }>;
     const now = new Date();
     const curKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const prevKeys = [1, 2, 3].map((offset) => {
@@ -357,12 +399,13 @@ async function startServer() {
 
   function generateFallbackDiversification(investments: any[], riskProfile: string) {
     const invList = investments || [];
-    const totalVal = invList.reduce((a: number, b: any) => a + Math.max(0, Number(b.balance) || 0), 0);
+    const getVal = (i: any) => Math.max(0, getInvestmentEffectiveMarketValue(i));
+    const totalVal = invList.reduce((a: number, b: any) => a + getVal(b), 0);
     // Deterministic diversification score via Herfindahl-Hirschman concentration index (0-100, never hardcoded 80)
     const hhi =
       totalVal > 0
         ? invList.reduce((sum: number, i: any) => {
-            const w = Math.max(0, Number(i.balance) || 0) / totalVal;
+            const w = getVal(i) / totalVal;
             return sum + w * w;
           }, 0)
         : 1;
@@ -372,11 +415,14 @@ async function startServer() {
       riskProfile: riskProfile || 'moderat',
       alignmentScore: computedScore,
       overallSummary: `[Mode Estimasi Lokal · Non-AI] Portofolio memiliki ${invList.length} aset investasi dengan total valuasi Rp ${totalVal.toLocaleString('id-ID')} dan skor sebaran matematis (1 - HHI) sebesar ${computedScore}/100.`,
-      currentBreakdown: invList.map((i: any) => ({
-        category: i.category || i.name || 'Aset',
-        value: Number(i.balance) || 0,
-        percentage: totalVal > 0 ? Math.round(((Number(i.balance) || 0) / totalVal) * 100) : 0
-      })),
+      currentBreakdown: invList.map((i: any) => {
+        const val = getVal(i);
+        return {
+          category: i.category || i.name || 'Aset',
+          value: val,
+          percentage: totalVal > 0 ? Math.round((val / totalVal) * 100) : 0
+        };
+      }),
       recommendedBreakdown: invList.map((i: any) => ({
         category: i.category || i.name || 'Aset',
         recommendedPercentage: invList.length > 0 ? Math.round(100 / invList.length) : 0,

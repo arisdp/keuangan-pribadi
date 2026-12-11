@@ -1,14 +1,17 @@
 import { CategoryNode } from '../categoryHierarchy';
 import {
+  Account,
   CategoryBudget,
+  Debt,
   InvestmentGoal,
   SavingsGoal,
   Transaction,
 } from '../types';
 import {
+  calculateMonthlyDebtService,
   classifyTransaction,
+  getOperatingExpenseDetail,
   isInternalTransfer,
-  isOperatingExpense,
   isOperatingIncome,
   normalizeAbsAmount,
   normalizeLedgerDateYYYYMMDD,
@@ -142,18 +145,18 @@ export function buildFinancialInsightsSnapshot(
     const amt = normalizeAbsAmount(tx.amount);
     if (amt <= 0) continue;
 
-    if (isOperatingExpense(tx)) {
-      const cat = String(tx.category || '').trim() || 'Lainnya';
-      operatingExpenses.push({ ym, category: cat, amount: amt });
+    const opExp = getOperatingExpenseDetail(tx);
+    if (opExp) {
+      operatingExpenses.push({ ym, category: opExp.category, amount: opExp.amount });
       monthExpenseSet.add(ym);
-    } else if (isOperatingIncome(tx)) {
+    } else if (!tx.isAdjustment && isOperatingIncome(tx)) {
       monthlyIncomeMap.set(ym, (monthlyIncomeMap.get(ym) || 0) + amt);
     } else if (
-      tx.type === 'saving' &&
-      !isInternalTransfer(tx) &&
-      classifyTransaction(tx) !== 'debt_proceeds'
+      !tx.isAdjustment &&
+      classifyTransaction(tx) === 'emergency_fund_transfer'
     ) {
-      monthlySavingMap.set(ym, (monthlySavingMap.get(ym) || 0) + amt);
+      const signedSaving = tx.type === 'income' ? -amt : amt;
+      monthlySavingMap.set(ym, (monthlySavingMap.get(ym) || 0) + signedSaving);
     }
   }
 
@@ -184,6 +187,7 @@ export function buildFinancialInsightsSnapshot(
   }
 
   const catMap = new Map<string, CatAcc>();
+  const activeTrailingMonths = new Set<string>();
   let totalCurrentExpense = 0;
   let totalPrevExpense = 0;
 
@@ -212,9 +216,11 @@ export function buildFinancialInsightsSnapshot(
     }
     if (trailing3Months.has(item.ym)) {
       acc.trailing3Amt += item.amount;
+      activeTrailingMonths.add(item.ym);
     }
   }
 
+  const trailingDivisor = Math.max(1, activeTrailingMonths.size);
   const currentStats: FinancialInsightCategoryStat[] = Array.from(catMap.values())
     .filter((acc) => acc.currentAmt > 0)
     .map((acc) => {
@@ -224,7 +230,7 @@ export function buildFinancialInsightsSnapshot(
         category: acc.name,
         currentMonthAmount: Math.round(acc.currentAmt),
         prevMonthAmount: Math.round(acc.prevAmt),
-        threeMonthAvg: Math.round(acc.trailing3Amt / 3),
+        threeMonthAvg: Math.round(acc.trailing3Amt / trailingDivisor),
         sharePct:
           totalCurrentExpense > 0
             ? Number(((acc.currentAmt / totalCurrentExpense) * 100).toFixed(1))
@@ -249,7 +255,7 @@ export function buildFinancialInsightsSnapshot(
     }));
 
   const totalCurrentIncome = Math.round(monthlyIncomeMap.get(analysisMonthYM) || 0);
-  const totalCurrentSaving = Math.round(monthlySavingMap.get(analysisMonthYM) || 0);
+  const totalCurrentSaving = Math.max(0, Math.round(monthlySavingMap.get(analysisMonthYM) || 0));
   const savingsRatePct =
     totalCurrentIncome > 0
       ? Number(((totalCurrentSaving / totalCurrentIncome) * 100).toFixed(1))
@@ -343,16 +349,15 @@ export function buildExpenseHierarchyTreemapData(params: {
   const monthSet = new Set<string>();
 
   for (const tx of transactions || []) {
-    if (!tx || !isOperatingExpense(tx)) continue;
+    const opExp = tx ? getOperatingExpenseDetail(tx) : null;
+    if (!opExp || opExp.amount <= 0) continue;
     const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
     if (!normDate || normDate.length < 7) continue;
     const ym = normDate.slice(0, 7);
-    const amount = normalizeAbsAmount(tx.amount);
-    if (amount <= 0) continue;
     parsedExpenses.push({
       ym,
-      category: String(tx.category || '').trim() || 'Lainnya',
-      amount,
+      category: opExp.category,
+      amount: opExp.amount,
     });
     monthSet.add(ym);
   }
@@ -542,12 +547,16 @@ export function buildGoalTrackerEvaluation(params: {
   budgets: CategoryBudget[];
   savingsGoals?: SavingsGoal[];
   investmentGoals?: InvestmentGoal[];
+  debts?: Debt[];
+  accounts?: Account[];
 }): GoalTrackerEvaluationSummary {
   const {
     transactions = [],
     budgets = [],
     savingsGoals = [],
     investmentGoals = [],
+    debts = [],
+    accounts = [],
   } = params;
 
   const todayStr = toLocalYYYYMMDD();
@@ -574,6 +583,7 @@ export function buildGoalTrackerEvaluation(params: {
   let totalExpense3M = 0;
   let totalSaving3M = 0;
   let totalInvestment3M = 0;
+  const activeMonthsInWindow = new Set<string>();
   const expenseCat3M = new Map<string, { name: string; total: number }>();
 
   for (const tx of transactions) {
@@ -585,38 +595,41 @@ export function buildGoalTrackerEvaluation(params: {
     const amt = normalizeAbsAmount(tx.amount);
     if (amt <= 0) continue;
 
-    if (isOperatingIncome(tx)) {
+    const opExp = getOperatingExpenseDetail(tx);
+    const nature = classifyTransaction(tx);
+
+    if (!tx.isAdjustment && isOperatingIncome(tx)) {
       totalIncome3M += amt;
-    } else if (isOperatingExpense(tx)) {
-      totalExpense3M += amt;
-      const cat = String(tx.category || '').trim() || 'Lainnya';
-      const lower = cat.toLowerCase();
+      activeMonthsInWindow.add(ym);
+    } else if (opExp) {
+      totalExpense3M += opExp.amount;
+      activeMonthsInWindow.add(ym);
+      const lower = opExp.category.toLowerCase();
       const prev = expenseCat3M.get(lower);
       if (prev) {
-        prev.total += amt;
+        prev.total += opExp.amount;
       } else {
-        expenseCat3M.set(lower, { name: cat, total: amt });
+        expenseCat3M.set(lower, { name: opExp.category, total: opExp.amount });
       }
-    } else if (
-      tx.type === 'saving' &&
-      !isInternalTransfer(tx) &&
-      classifyTransaction(tx) !== 'debt_proceeds'
-    ) {
-      totalSaving3M += amt;
-    } else if (
-      tx.type === 'investment' &&
-      tx.linkedInvestmentAction !== 'sell' &&
-      !isInternalTransfer(tx)
-    ) {
+    } else if (!tx.isAdjustment && nature === 'emergency_fund_transfer') {
+      totalSaving3M += tx.type === 'income' ? -amt : amt;
+      activeMonthsInWindow.add(ym);
+    } else if (!tx.isAdjustment && nature === 'investment_buy') {
       totalInvestment3M += amt;
+      activeMonthsInWindow.add(ym);
     }
   }
 
-  const avgMonthlyIncome3M = Math.round(totalIncome3M / 3);
-  const avgMonthlyExpense3M = Math.round(totalExpense3M / 3);
-  const avgMonthlySavingRate3M = Math.round(totalSaving3M / 3);
-  const avgMonthlyInvestmentRate3M = Math.round(totalInvestment3M / 3);
-  const avgMonthlyFreeSurplus = Math.max(0, avgMonthlyIncome3M - avgMonthlyExpense3M);
+  const activeDivisor = Math.max(1, activeMonthsInWindow.size);
+  const avgMonthlyIncome3M = Math.round(totalIncome3M / activeDivisor);
+  const avgMonthlyExpense3M = Math.round(totalExpense3M / activeDivisor);
+  const avgMonthlySavingRate3M = Math.max(0, Math.round(totalSaving3M / activeDivisor));
+  const avgMonthlyInvestmentRate3M = Math.max(0, Math.round(totalInvestment3M / activeDivisor));
+  const monthlyDebtService = calculateMonthlyDebtService(accounts, debts);
+  const avgMonthlyFreeSurplus = Math.max(
+    0,
+    avgMonthlyIncome3M - avgMonthlyExpense3M - monthlyDebtService
+  );
 
   const budgetByLower = new Map<string, CategoryBudget>();
   for (const b of budgets) {
@@ -632,7 +645,7 @@ export function buildGoalTrackerEvaluation(params: {
       const budget = budgetByLower.get(item.name.toLowerCase());
       return {
         category: item.name,
-        avgMonthlySpend: Math.round(item.total / 3),
+        avgMonthlySpend: Math.round(item.total / activeDivisor),
         budgetLimit: budget ? Math.round(Number(budget.limit) || 0) : 0,
       };
     });
@@ -683,12 +696,10 @@ export function buildGoalTrackerEvaluation(params: {
         : 1 / Math.max(1, validSavingsGoals.length);
 
     const estimatedRateFromHistory = Math.round(avgMonthlySavingRate3M * shareWeight);
-    const actualMonthlySavingRate =
-      existingMonthlyBudgetLimit > 0
-        ? Math.max(estimatedRateFromHistory, existingMonthlyBudgetLimit)
-        : estimatedRateFromHistory;
+    const actualMonthlySavingRate = estimatedRateFromHistory;
 
-    const monthlyGap = Math.max(0, requiredMonthlySaving - actualMonthlySavingRate);
+    const displayRequiredMonthly = roundTo10k(requiredMonthlySaving) || requiredMonthlySaving;
+    const monthlyGap = Math.max(0, displayRequiredMonthly - actualMonthlySavingRate);
     const projectedMonthsAtCurrentRate =
       remainingAmount === 0
         ? 0
@@ -701,7 +712,7 @@ export function buildGoalTrackerEvaluation(params: {
       status = 'completed';
     } else if (isOverdue) {
       status = 'overdue';
-    } else if (actualMonthlySavingRate + 1000 < requiredMonthlySaving) {
+    } else if (actualMonthlySavingRate + 1000 < displayRequiredMonthly) {
       status = 'behind';
     }
 
@@ -717,9 +728,9 @@ export function buildGoalTrackerEvaluation(params: {
       targetDate: g.targetDate,
       monthsRemaining,
       isOverdue,
-      requiredMonthlySaving: roundTo10k(requiredMonthlySaving) || requiredMonthlySaving,
+      requiredMonthlySaving: displayRequiredMonthly,
       actualMonthlySavingRate,
-      monthlyGap: roundTo10k(monthlyGap) || monthlyGap,
+      monthlyGap,
       projectedMonthsAtCurrentRate,
       status,
       existingMonthlyBudgetLimit,
@@ -756,13 +767,11 @@ export function buildGoalTrackerEvaluation(params: {
 
     const historyRate = Math.round(avgMonthlyInvestmentRate3M * shareWeight);
     const configuredMonthly = Math.max(0, Math.round(Number(g.monthlyContribution) || 0));
-    const actualMonthlySavingRate = Math.max(
-      configuredMonthly,
-      existingMonthlyBudgetLimit,
-      historyRate
-    );
+    const actualMonthlySavingRate =
+      historyRate > 0 ? historyRate : configuredMonthly;
 
-    const monthlyGap = Math.max(0, requiredMonthlySaving - actualMonthlySavingRate);
+    const displayRequiredMonthly = roundTo10k(requiredMonthlySaving) || requiredMonthlySaving;
+    const monthlyGap = Math.max(0, displayRequiredMonthly - actualMonthlySavingRate);
     const projectedMonthsAtCurrentRate =
       remainingAmount === 0
         ? 0
@@ -775,7 +784,7 @@ export function buildGoalTrackerEvaluation(params: {
       status = 'completed';
     } else if (isOverdue) {
       status = 'overdue';
-    } else if (actualMonthlySavingRate + 1000 < requiredMonthlySaving) {
+    } else if (actualMonthlySavingRate + 1000 < displayRequiredMonthly) {
       status = 'behind';
     }
 
@@ -791,9 +800,9 @@ export function buildGoalTrackerEvaluation(params: {
       targetDate: g.targetDate,
       monthsRemaining,
       isOverdue,
-      requiredMonthlySaving: roundTo10k(requiredMonthlySaving) || requiredMonthlySaving,
+      requiredMonthlySaving: displayRequiredMonthly,
       actualMonthlySavingRate,
-      monthlyGap: roundTo10k(monthlyGap) || monthlyGap,
+      monthlyGap,
       projectedMonthsAtCurrentRate,
       status,
       existingMonthlyBudgetLimit,

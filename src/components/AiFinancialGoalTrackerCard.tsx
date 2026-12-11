@@ -11,7 +11,9 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import {
+  Account,
   CategoryBudget,
+  Debt,
   InvestmentGoal,
   SavingsGoal,
   Transaction,
@@ -43,6 +45,8 @@ interface AiFinancialGoalTrackerCardProps {
   budgets: CategoryBudget[];
   savingsGoals?: SavingsGoal[];
   investmentGoals?: InvestmentGoal[];
+  debts?: Debt[];
+  accounts?: Account[];
   onApplyGoalAllocation?: (params: {
     category: string;
     monthlyLimit: number;
@@ -57,6 +61,8 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
   budgets,
   savingsGoals = [],
   investmentGoals = [],
+  debts = [],
+  accounts = [],
   onApplyGoalAllocation,
 }) => {
   const evaluation = useMemo(
@@ -66,8 +72,10 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
         budgets,
         savingsGoals,
         investmentGoals,
+        debts,
+        accounts,
       }),
-    [transactions, budgets, savingsGoals, investmentGoals]
+    [transactions, budgets, savingsGoals, investmentGoals, debts, accounts]
   );
 
   const [aiResult, setAiResult] = useState<AiGoalTrackerResponse | null>(null);

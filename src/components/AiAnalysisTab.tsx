@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
-import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal } from '../types';
+import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal, AppUiMode } from '../types';
 import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Percent, PiggyBank, Wallet, Calendar, Scale, Zap, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
-import { getAccountCreditBill, getCreditAccounts, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../utils/accountingEngine';
+import { classifyTransaction, getAccountCreditBill, getCreditAccounts, isInternalTransfer, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../utils/accountingEngine';
+import { computeEffectiveAprForDebt } from '../utils/debtStrategyAnalytics';
 import { buildCategoryAnomalyTimeline } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
@@ -36,6 +37,7 @@ interface AiAnalysisTabProps {
   masterCategories?: CategoryNode[];
   savingsGoals?: SavingsGoal[];
   investmentGoals?: InvestmentGoal[];
+  uiMode?: AppUiMode;
   externalCleanupTarget?: {
     category?: string;
     startDate?: string;
@@ -94,17 +96,28 @@ export function runDebtPayoffSimulation(
 ): DebtPayoffSimulationResult {
   const activeDebts = debtsList
     .filter((d) => d.balance > 0)
-    .map((d) => ({
-      id: d.id,
-      name: d.name,
-      balance: d.balance,
-      originalBalance: d.balance,
-      interestRate: d.interestRate || 0,
-      minPayment: d.minPayment || 0,
-      purpose: d.purpose || 'consumptive',
-      payoffMonth: 0,
-      totalInterestForDebt: 0,
-    }));
+    .map((d) => {
+      const { effectiveApr } = computeEffectiveAprForDebt(d);
+      const monthlyRate = Math.max(0, effectiveApr) / 100 / 12;
+      const firstMonthInterest = d.balance * monthlyRate;
+      const baseMin = Math.max(0, d.minPayment || 0);
+      // Negative amortization guard (matching debtAcceleration.ts): ensure principal is gradually amortized
+      const guardedMin =
+        firstMonthInterest > 0 && baseMin <= firstMonthInterest
+          ? Math.ceil(firstMonthInterest) + Math.max(10_000, Math.round(d.balance * 0.001))
+          : baseMin;
+      return {
+        id: d.id,
+        name: d.name,
+        balance: d.balance,
+        originalBalance: d.balance,
+        interestRate: effectiveApr,
+        minPayment: guardedMin,
+        purpose: d.purpose || 'consumptive',
+        payoffMonth: 0,
+        totalInterestForDebt: 0,
+      };
+    });
 
   if (activeDebts.length === 0) {
     return {
@@ -431,7 +444,10 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
   const categoryFragmentationMetrics = React.useMemo(() => {
     const scannableTxs = transactions.filter(
-      (t) => t.category !== 'Mutasi Masuk' && t.category !== 'Mutasi Keluar'
+      (t) =>
+        !t.isAdjustment &&
+        !isInternalTransfer(t) &&
+        classifyTransaction(t) !== 'debt_proceeds'
     );
     const masterLowerSet = new Set(masterCategoryNames.map((n) => n.toLowerCase()));
     const catStats = new Map<string, { name: string; count: number; total: number; isMaster: boolean }>();
@@ -708,8 +724,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           id: `acc-debt-${acc.id}`,
           name: `${acc.name} (Tagihan)`,
           balance: bill,
-          interestRate: acc.interestRate ?? 21,
-          minPayment: acc.minPayment ?? Math.max(Math.round(bill * 0.1), 50000),
+          interestRate: acc.interestRate ?? (acc.type === 'paylater' ? 24 : 21),
+          minPayment: acc.minPayment ?? Math.min(bill, Math.max(Math.round(bill * 0.1), 50000)),
           purpose: 'consumptive',
           category: acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater',
           dueDay: acc.dueDay,
@@ -1054,6 +1070,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           budgets={budgets}
           savingsGoals={savingsGoals}
           investmentGoals={investmentGoals}
+          debts={debts}
+          accounts={accounts}
           onApplyGoalAllocation={onApplyGoalAllocation}
         />
       )}
@@ -1670,7 +1688,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                   </div>
 
                   <p className="text-[10px] text-slate-600 dark:text-slate-300 font-medium bg-rose-50/60 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-100 dark:border-rose-900/60">
-                    💡 <strong>Notifikasi Audit:</strong> Pengeluaran minggu ini naik Rp {formatterIDR.format(spike.diffWeekAmount)} dibanding rata-rata. Pertimbangkan untuk membatasi pengeluaran kategori ini di sisa minggu.
+                    💡 <strong>Notifikasi Audit:</strong> Pengeluaran minggu ini naik {formatterIDR.format(spike.diffWeekAmount)} dibanding rata-rata. Pertimbangkan untuk membatasi pengeluaran kategori ini di sisa minggu.
                   </p>
                 </div>
               ))}

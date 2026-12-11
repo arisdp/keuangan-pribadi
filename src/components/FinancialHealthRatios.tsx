@@ -85,7 +85,7 @@ export const FinancialHealthRatios: React.FC<FinancialHealthRatiosProps> = ({
             <span className={`px-2 py-0.5 rounded-md text-[10px] ${
               metrics.dtiStatus === 'ideal' ? 'bg-emerald-200 text-emerald-900 font-black' : metrics.dtiStatus === 'warning' ? 'bg-amber-200 text-amber-900 font-black' : 'bg-rose-200 text-rose-900 font-black'
             }`}>
-              {metrics.dtiStatus === 'ideal' ? 'Sangat Sehat' : metrics.dtiStatus === 'warning' ? 'Waspada' : 'Bahaya'}
+              {metrics.dtiStatus === 'ideal' ? 'Ideal' : metrics.dtiStatus === 'warning' ? 'Waspada' : 'Kritis'}
             </span>
           </div>
 
@@ -116,7 +116,7 @@ export const FinancialHealthRatios: React.FC<FinancialHealthRatiosProps> = ({
             <span className={`px-2 py-0.5 rounded-md text-[10px] ${
               metrics.savingsStatus === 'ideal' ? 'bg-emerald-200 text-emerald-900 font-black' : metrics.savingsStatus === 'warning' ? 'bg-amber-200 text-amber-900 font-black' : 'bg-rose-200 text-rose-900 font-black'
             }`}>
-              {metrics.savingsStatus === 'ideal' ? 'Sangat Sehat' : metrics.savingsStatus === 'warning' ? 'Waspada' : 'Kurang'}
+              {metrics.savingsStatus === 'ideal' ? 'Ideal' : metrics.savingsStatus === 'warning' ? 'Waspada' : 'Kurang'}
             </span>
           </div>
 
@@ -178,7 +178,7 @@ export const FinancialHealthRatios: React.FC<FinancialHealthRatiosProps> = ({
             <span className={`px-2 py-0.5 rounded-md text-[10px] ${
               metrics.liquidityStatus === 'ideal' ? 'bg-emerald-200 text-emerald-900 font-black' : metrics.liquidityStatus === 'warning' ? 'bg-amber-200 text-amber-900 font-black' : 'bg-rose-200 text-rose-900 font-black'
             }`}>
-              {metrics.liquidityStatus === 'ideal' ? 'Sangat Aman' : metrics.liquidityStatus === 'warning' ? 'Pas' : 'Risiko'}
+              {metrics.liquidityStatus === 'ideal' ? 'Ideal' : metrics.liquidityStatus === 'warning' ? 'Waspada' : 'Kritis'}
             </span>
           </div>
 

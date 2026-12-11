@@ -9,6 +9,7 @@ import {
   isInternalTransfer,
   classifyTransaction,
   normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
   normalizeLedgerDateYYYYMMDD,
 } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
@@ -71,7 +72,18 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     return filteredBudgets.map((b) => {
       const actualSpent = transactions
         .filter((t) => {
-          if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') {
+          if (t.isAdjustment || isInternalTransfer(t)) {
+            return false;
+          }
+          const nature = classifyTransaction(t);
+          if (nature === 'debt_proceeds') return false;
+          if (b.type === 'investment' && nature === 'investment_sell') return false;
+          if (
+            b.type === 'expense' &&
+            nature === 'debt_principal_pay' &&
+            !t.linkedKprBreakdown &&
+            b.category.trim().toLowerCase() !== (t.category || '').trim().toLowerCase()
+          ) {
             return false;
           }
           const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
@@ -80,7 +92,13 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;
           return isCategoryMatch && isTypeMatch && isMonthMatch;
         })
-        .reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
+        .reduce((sum, t) => {
+          const amt = normalizeAbsAmount(t.amount);
+          if (b.type === 'expense' && t.linkedKprBreakdown) {
+            return sum + normalizeDebtPaymentBreakdown(amt, t.linkedKprBreakdown).interestPart;
+          }
+          return sum + amt;
+        }, 0);
 
       const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const percentage = b.limit > 0 ? Math.round((actualSpent / b.limit) * 100) : 0;
@@ -128,7 +146,18 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     budgets.forEach((b) => {
       const actualSpent = transactions
         .filter((t) => {
-          if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') {
+          if (t.isAdjustment || isInternalTransfer(t)) {
+            return false;
+          }
+          const nature = classifyTransaction(t);
+          if (nature === 'debt_proceeds') return false;
+          if (b.type === 'investment' && nature === 'investment_sell') return false;
+          if (
+            b.type === 'expense' &&
+            nature === 'debt_principal_pay' &&
+            !t.linkedKprBreakdown &&
+            b.category.trim().toLowerCase() !== (t.category || '').trim().toLowerCase()
+          ) {
             return false;
           }
           const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
@@ -137,7 +166,13 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;
           return isCategoryMatch && isTypeMatch && isMonthMatch;
         })
-        .reduce((sum, t) => sum + normalizeAbsAmount(t.amount), 0);
+        .reduce((sum, t) => {
+          const amt = normalizeAbsAmount(t.amount);
+          if (b.type === 'expense' && t.linkedKprBreakdown) {
+            return sum + normalizeDebtPaymentBreakdown(amt, t.linkedKprBreakdown).interestPart;
+          }
+          return sum + amt;
+        }, 0);
 
       const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const limit = Math.max(0, Number(b.limit) || 0);

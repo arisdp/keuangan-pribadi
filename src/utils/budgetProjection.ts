@@ -1,6 +1,6 @@
 import { CategoryBudget, Transaction } from '../types';
 import {
-  isOperatingExpense,
+  getOperatingExpenseDetail,
   normalizeAbsAmount,
   normalizeLedgerDateYYYYMMDD,
   toLocalYYYYMMDD,
@@ -112,14 +112,12 @@ export function buildBudgetProjectionBaseline(
   const monthHasExpenses = new Set<string>();
 
   for (const tx of transactions || []) {
-    if (!tx || !isOperatingExpense(tx)) continue;
+    const opExp = tx ? getOperatingExpenseDetail(tx) : null;
+    if (!opExp || opExp.amount <= 0) continue;
     const normDate = normalizeLedgerDateYYYYMMDD(tx.date);
     if (!normDate || normDate.length < 7) continue;
     const ym = normDate.slice(0, 7);
-    const amount = normalizeAbsAmount(tx.amount);
-    if (amount <= 0) continue;
-    const category = String(tx.category || '').trim() || 'Lainnya';
-    expenseEntries.push({ ym, category, amount });
+    expenseEntries.push({ ym, category: opExp.category, amount: opExp.amount });
     monthHasExpenses.add(ym);
   }
 
@@ -194,13 +192,18 @@ export function buildBudgetProjectionBaseline(
 
   const baselines: Category3MonthBaseline[] = [];
 
+  const windowActiveMonthsCount = Math.max(
+    1,
+    monthKeys.filter((mk) => monthHasExpenses.has(mk)).length
+  );
+
   for (const [key, acc] of categoryBuckets.entries()) {
     const [a0, a1, a2] = acc.amounts;
     const [c0, c1, c2] = acc.counts;
     const threeMonthTotal = a0 + a1 + a2;
     if (threeMonthTotal <= 0) continue;
 
-    const threeMonthAvg = threeMonthTotal / 3;
+    const threeMonthAvg = threeMonthTotal / windowActiveMonthsCount;
     const activeMonthsCount = [a0, a1, a2].filter((v) => v > 0).length;
     const txCount3Months = c0 + c1 + c2;
     const avgTicketOverall = txCount3Months > 0 ? threeMonthTotal / txCount3Months : 0;

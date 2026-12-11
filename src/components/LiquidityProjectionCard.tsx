@@ -217,7 +217,7 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
         projectedLiquidAssets: accumLiquidAssets,
         projectedLiabilities: accumLiabilities,
         currentRatio: roundedRatio,
-        netCashflow: netMonthlyCashflow,
+        netCashflow: m === 0 ? 0 : netMonthlyCashflow,
         status,
         statusLabel,
       });

@@ -6,6 +6,13 @@ import {
   escapeCsvCell,
 } from './exportMonthlyTransactionsCsv';
 import { buildSixMonthSpendingVsBudget } from './spendingTrends';
+import {
+  calculateCFPFinancialHealthRatios,
+  calculateWeeklyFinancialPriorities,
+  getOperatingExpenseDetail,
+} from './accountingEngine';
+import { buildGoalTrackerEvaluation } from './aiInsightsAndGoals';
+import { buildBudgetProjectionBaseline } from './budgetProjection';
 
 test('escapeCsvCell protects against CSV formula injection and escapes quotes/commas', () => {
   assert.equal(escapeCsvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)");
@@ -149,4 +156,106 @@ test('buildSixMonthSpendingVsBudget computes 6-month window, budget compliance, 
   assert.equal(summary.trendDirection, 'rising');
   assert.equal(summary.recentVsPriorTrendPct, 30);
   assert.equal(summary.highestSpendingMonth?.monthKey, '2026-10');
+});
+
+test('v2.4 Decision & Accounting alignment: operating impact, 30% CFP DTI, active-month divisors, and actual saving pace', () => {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYm = `${prevD.getFullYear()}-${String(prevD.getMonth() + 1).padStart(2, '0')}`;
+  const todayStr = `${ym}-${String(Math.min(28, now.getDate())).padStart(2, '0')}`;
+
+  // 1. getOperatingExpenseDetail captures KPR interest ONLY (excluding principal) and investment sell fee
+  const kprDetail = getOperatingExpenseDetail({
+    id: 'kpr-1',
+    date: todayStr,
+    accountId: 'a1',
+    type: 'expense',
+    category: 'Cicilan KPR',
+    description: 'KPR',
+    amount: 5_000_000,
+    linkedDebtAction: 'pay',
+    linkedKprBreakdown: {
+      principalPart: 2_000_000,
+      interestPart: 3_000_000,
+      principalCoaCode: '2310',
+      interestCoaCode: '5810',
+      interestCategory: 'Beban Bunga KPR',
+    },
+  });
+  assert.equal(kprDetail?.amount, 3_000_000);
+  assert.equal(kprDetail?.isKprInterest, true);
+
+  const sellFeeDetail = getOperatingExpenseDetail({
+    id: 'sell-1',
+    date: todayStr,
+    accountId: 'a1',
+    type: 'income',
+    category: 'Penjualan Investasi',
+    description: 'Jual Saham',
+    amount: 4_900_000,
+    linkedInvestmentAction: 'sell',
+    investmentFeeOrTax: 100_000,
+  });
+  assert.equal(sellFeeDetail?.amount, 100_000);
+
+  // 2. Weekly priorities: 32% DTI triggers prio-dti-high (>30% CFP threshold) and suppresses idle-cash invest when emergency < target
+  const txs: Transaction[] = [
+    { id: 'inc-1', date: `${ym}-01`, accountId: 'a1', type: 'income', category: 'Gaji Utama', description: 'Gaji', amount: 10_000_000 },
+    { id: 'exp-1', date: todayStr, accountId: 'a1', type: 'expense', category: 'Makanan', description: 'Makan', amount: 1_500_000 },
+  ];
+  const accounts: Account[] = [
+    { id: 'a1', name: 'Bank', type: 'bank', startingBalance: 25_000_000, currentBalance: 25_000_000 },
+  ];
+  const prios = calculateWeeklyFinancialPriorities({
+    transactions: txs,
+    accounts,
+    budgets: [],
+    debts: [
+      { id: 'd1', name: 'KTA', balance: 50_000_000, interestRate: 12, minPayment: 3_200_000, purpose: 'consumptive', category: 'Pinjaman Bank / KTA', dueDay: 28 },
+    ],
+    investments: [],
+    emergencyTransactions: [],
+    systemTodayStr: todayStr,
+    emergencyConfig: { jobStability: 'medium', dependents: 0, monthlyExpense: 4_000_000 },
+  });
+  assert.equal(prios.thisWeekExpense, 1_500_000);
+  assert.ok(prios.priorities.some((p) => p.id === 'prio-dti-high' || p.id === 'prio-debt-due'));
+  assert.equal(prios.priorities.some((p) => p.id === 'prio-idle-cash'), false);
+
+  // 3. Budget projection uses active months (1 active month = 1x, NOT /3)
+  const budgetProj = buildBudgetProjectionBaseline(
+    [{ id: 'b-exp', date: `${prevYm}-10`, accountId: 'a1', type: 'expense', category: 'Makanan', description: 'Makan', amount: 1_800_000 }],
+    [{ category: 'Makanan', type: 'expense', limit: 2_000_000 }]
+  );
+  assert.equal(budgetProj.categories[0]?.threeMonthAvg, 1_800_000);
+
+  // 4. Goal Tracker uses actual saving pace (0 when no saving tx) even if CategoryBudget limit exists, and deducts debt service from surplus
+  const goalEval = buildGoalTrackerEvaluation({
+    transactions: txs,
+    budgets: [{ category: 'Tabungan Darurat', type: 'saving', limit: 2_000_000 }],
+    savingsGoals: [
+      { id: 'g1', title: 'Dana Liburan', targetAmount: 12_000_000, currentAmount: 0, targetDate: '2027-12-31', category: 'Tabungan Darurat' },
+    ],
+    debts: [
+      { id: 'd1', name: 'KTA', balance: 20_000_000, interestRate: 12, minPayment: 3_000_000, purpose: 'consumptive', category: 'Pinjaman Bank / KTA' },
+    ],
+    accounts,
+  });
+  assert.equal(goalEval.avgMonthlyIncome3M, 10_000_000);
+  assert.equal(goalEval.avgMonthlyFreeSurplus, 10_000_000 - 1_500_000 - 3_000_000);
+  assert.equal(goalEval.goals[0]?.actualMonthlySavingRate, 0);
+
+  // 5. CFP savingsRatio early-month before payday falls back cleanly to prior-month operating income
+  const earlyMonthCfp = calculateCFPFinancialHealthRatios(
+    [
+      { id: 'prev-inc', date: `${prevYm}-25`, accountId: 'a1', type: 'income', category: 'Gaji Utama', description: 'Gaji lalu', amount: 10_000_000 },
+      { id: 'cur-sav', date: `${ym}-02`, accountId: 'a1', type: 'saving', category: 'Tabungan Darurat', description: 'Setor rutin', amount: 2_000_000 },
+    ],
+    accounts,
+    [],
+    []
+  );
+  assert.equal(Math.round(earlyMonthCfp.savingsRatio), 20);
+  assert.equal(earlyMonthCfp.savingsStatus, 'ideal');
 });

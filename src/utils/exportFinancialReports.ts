@@ -43,6 +43,8 @@ import { showToast } from './toast';
 
 interface BalanceSheetExportData {
   liquidAssets: number;
+  receivablesAssets?: number;
+  otherAssets?: number;
   emergencyAssets: number;
   investmentAssets: number;
   fixedAssetsBasis?: number;
@@ -51,6 +53,7 @@ interface BalanceSheetExportData {
   combinedInvestmentAndFixedAssets?: number;
   totalAssets: number;
   creditCardPaylaterBills: number;
+  otherCurrentLiabilities?: number;
   activeDebtsBalance: number;
   totalLiabilities: number;
   equity: number;
@@ -148,16 +151,52 @@ export const exportIncomeStatementToCSV = (
     expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
       (expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + pnlSummary.investmentSellFees;
   }
-  const netNonCashDepCsv = Math.max(0, pnlSummary.nonCashDepreciation);
-  if (netNonCashDepCsv > 0) {
+  if (pnlSummary.nonCashDepreciation !== 0) {
     expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
-      (expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDepCsv;
+      (expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) +
+      pnlSummary.nonCashDepreciation;
   }
-  const netNonCashAccruedIntCsv = Math.max(0, pnlSummary.nonCashAccruedInterest);
-  if (netNonCashAccruedIntCsv > 0) {
+  if (pnlSummary.nonCashAccruedInterest !== 0) {
     expenseCategorySums['Akrual Bunga Pinjaman [5810]'] =
-      (expenseCategorySums['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedIntCsv;
+      (expenseCategorySums['Akrual Bunga Pinjaman [5810]'] || 0) +
+      pnlSummary.nonCashAccruedInterest;
   }
+
+  // Reconcile signed subledger postings & reversals targeting 4xxx/5xxx so CSV totals match LaporanLabaRugi
+  transactions.forEach((t) => {
+    if (!t.isAdjustment) return;
+    const amt = normalizeAbsAmount(t.amount);
+    if (amt <= 0) return;
+    if (t.adjustmentType === 'subledger_posting') {
+      if ((t.coaDebitCode || '').startsWith('5')) {
+        expenseCategorySums[t.category || 'Penyesuaian Sub-Ledger [5xxx]'] =
+          (expenseCategorySums[t.category || 'Penyesuaian Sub-Ledger [5xxx]'] || 0) + amt;
+      } else if ((t.coaCreditCode || '').startsWith('5')) {
+        expenseCategorySums[t.category || 'Koreksi Beban Sub-Ledger [5xxx]'] =
+          (expenseCategorySums[t.category || 'Koreksi Beban Sub-Ledger [5xxx]'] || 0) - amt;
+      }
+      if ((t.coaCreditCode || '').startsWith('4')) {
+        incomeCategorySums[t.category || 'Pendapatan Sub-Ledger [4xxx]'] =
+          (incomeCategorySums[t.category || 'Pendapatan Sub-Ledger [4xxx]'] || 0) + amt;
+      } else if ((t.coaDebitCode || '').startsWith('4')) {
+        incomeCategorySums[t.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] =
+          (incomeCategorySums[t.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] || 0) - amt;
+      }
+    } else if (
+      t.adjustmentType === 'reversal' &&
+      t.coaCreditCode !== '5950' &&
+      t.coaCreditCode !== '5960' &&
+      t.coaCreditCode !== '5810'
+    ) {
+      if ((t.coaCreditCode || '').startsWith('5')) {
+        expenseCategorySums[t.category || 'Pembalik Beban [5xxx]'] =
+          (expenseCategorySums[t.category || 'Pembalik Beban [5xxx]'] || 0) - amt;
+      } else if ((t.coaDebitCode || '').startsWith('4')) {
+        incomeCategorySums[t.category || 'Pembalik Pendapatan [4xxx]'] =
+          (incomeCategorySums[t.category || 'Pembalik Pendapatan [4xxx]'] || 0) - amt;
+      }
+    }
+  });
 
   const totalIncome = Object.values(incomeCategorySums).reduce((a, b) => a + b, 0);
   const totalExpense = Object.values(expenseCategorySums).reduce((a, b) => a + b, 0);
@@ -209,9 +248,15 @@ export const exportBalanceSheetToCSV = (
     csv += `  - ${a.name} (${a.type}),${a.currentBalance}\n`;
   });
   csv += `Dana Darurat Likuid,${data.emergencyAssets}\n`;
+  if ((data.receivablesAssets || 0) !== 0) {
+    csv += `Piutang Pribadi & Usaha (1150),${data.receivablesAssets}\n`;
+  }
+  if ((data.otherAssets || 0) !== 0) {
+    csv += `Aset Lainnya,${data.otherAssets}\n`;
+  }
   csv += `Portofolio Investasi,${data.investmentAssets}\n`;
   investments.forEach(inv => {
-    csv += `  - ${inv.name} (${inv.category}),${inv.balance}\n`;
+    csv += `  - ${inv.name} (${inv.category}),${getInvestmentEffectiveMarketValue(inv)}\n`;
   });
   csv += `Aset Tetap & Ekuitas Properti KPR,${fixedAssetsTotal}\n`;
   syncedFixedAssets.forEach((fa) => {
@@ -233,6 +278,9 @@ export const exportBalanceSheetToCSV = (
     const typeLabel = acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater';
     csv += `  - "${acc.name.replace(/"/g, '""')} (${typeLabel})",${bill}\n`;
   });
+  if ((data.otherCurrentLiabilities || 0) !== 0) {
+    csv += `Kewajiban Lancar Lainnya (Utang Pajak PPh/TDS & Uang Muka 2150/2190),${data.otherCurrentLiabilities}\n`;
+  }
   csv += `Sisa Pinjaman & Utang Aktif (Bank / Personal / KPR),${data.activeDebtsBalance}\n`;
   debts.forEach(d => {
     const rem = Math.max(0, d.balance || 0);
@@ -546,15 +594,50 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
       (expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + incomeSummary.investmentSellFees;
   }
-  const netNonCashDepPdf = Math.max(0, incomeSummary.nonCashDepreciation);
-  if (netNonCashDepPdf > 0) {
+  if (incomeSummary.nonCashDepreciation !== 0) {
     expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
-      (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDepPdf;
+      (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) +
+      incomeSummary.nonCashDepreciation;
   }
-  const netNonCashAccruedIntPdf = Math.max(0, incomeSummary.nonCashAccruedInterest);
-  if (netNonCashAccruedIntPdf > 0) {
+  if (incomeSummary.nonCashAccruedInterest !== 0) {
     expenseMap['Akrual Bunga Pinjaman [5810]'] =
-      (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedIntPdf;
+      (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) +
+      incomeSummary.nonCashAccruedInterest;
+  }
+
+  for (const tx of monthTxs) {
+    if (!tx.isAdjustment) continue;
+    const amt = normalizeAbsAmount(tx.amount);
+    if (amt <= 0) continue;
+    if (tx.adjustmentType === 'subledger_posting') {
+      if ((tx.coaDebitCode || '').startsWith('5')) {
+        expenseMap[tx.category || 'Penyesuaian Sub-Ledger [5xxx]'] =
+          (expenseMap[tx.category || 'Penyesuaian Sub-Ledger [5xxx]'] || 0) + amt;
+      } else if ((tx.coaCreditCode || '').startsWith('5')) {
+        expenseMap[tx.category || 'Koreksi Beban Sub-Ledger [5xxx]'] =
+          (expenseMap[tx.category || 'Koreksi Beban Sub-Ledger [5xxx]'] || 0) - amt;
+      }
+      if ((tx.coaCreditCode || '').startsWith('4')) {
+        incomeMap[tx.category || 'Pendapatan Sub-Ledger [4xxx]'] =
+          (incomeMap[tx.category || 'Pendapatan Sub-Ledger [4xxx]'] || 0) + amt;
+      } else if ((tx.coaDebitCode || '').startsWith('4')) {
+        incomeMap[tx.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] =
+          (incomeMap[tx.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] || 0) - amt;
+      }
+    } else if (
+      tx.adjustmentType === 'reversal' &&
+      tx.coaCreditCode !== '5950' &&
+      tx.coaCreditCode !== '5960' &&
+      tx.coaCreditCode !== '5810'
+    ) {
+      if ((tx.coaCreditCode || '').startsWith('5')) {
+        expenseMap[tx.category || 'Pembalik Beban [5xxx]'] =
+          (expenseMap[tx.category || 'Pembalik Beban [5xxx]'] || 0) - amt;
+      } else if ((tx.coaDebitCode || '').startsWith('4')) {
+        incomeMap[tx.category || 'Pembalik Pendapatan [4xxx]'] =
+          (incomeMap[tx.category || 'Pembalik Pendapatan [4xxx]'] || 0) - amt;
+      }
+    }
   }
 
   const incomeCategories = Object.entries(incomeMap)

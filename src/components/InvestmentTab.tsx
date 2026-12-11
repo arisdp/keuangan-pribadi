@@ -150,7 +150,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     () => investments.filter((inv) => (inv.balance || 0) > 0 || (inv.quantity ?? inv.units ?? 0) > 0),
     [investments]
   );
-  const totalPortfolioValue = activeInvestments.reduce((sum, inv) => sum + inv.balance, 0);
+  const totalPortfolioValue = activeInvestments.reduce(
+    (sum, inv) => sum + getGoldPricingMetrics(inv).currentValuation,
+    0
+  );
   const totalInitialCapital = activeInvestments.reduce(
     (sum, inv) => sum + (inv.initialCapital !== undefined ? inv.initialCapital : inv.balance),
     0
@@ -204,10 +207,11 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
   const pieDataCombined = React.useMemo(() => {
     const map: Record<string, number> = {};
-    investments.forEach((inv) => {
-      if (inv.balance > 0) {
+    activeInvestments.forEach((inv) => {
+      const val = getGoldPricingMetrics(inv).currentValuation;
+      if (val > 0) {
         const key = `Investasi · ${inv.category}`;
-        map[key] = (map[key] || 0) + inv.balance;
+        map[key] = (map[key] || 0) + val;
       }
     });
     syncedFixedAssets.forEach((asset) => {
@@ -360,8 +364,8 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
       let valAsOf: number;
       if (date === todayStr) {
-        valAsOf = inv.balance;
-        capAsOf = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
+        valAsOf = getGoldPricingMetrics(inv).currentValuation;
+        capAsOf = inv.initialCapital !== undefined ? inv.initialCapital : valAsOf;
       } else {
         const knownPriceLogs = sortedPrices.filter((ph) => ph.date <= date);
         const latestPrice =
@@ -1781,7 +1785,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
                       {/* Valuasi Saat Ini */}
                       <td className="py-3.5 px-3 text-right font-mono font-extrabold text-slate-900 text-xs">
-                        {formatterIDR.format(inv.balance)}
+                        {formatterIDR.format(metrics.currentValuation)}
                         {metrics.isGold && (
                           <span className="text-[9px] font-sans font-semibold text-amber-700 block">
                             berbasis Harga Jual

@@ -134,10 +134,10 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
         id: 'zero-amount',
         type: 'critical',
         title: 'Transaksi Bernilai Nol atau Rusak',
-        desc: `Ditemukan ${zeroTxs.length} rekaman transaksi dengan nominal Rp 0 yang dapat merusak agregasi laporan.`,
+        desc: `Ditemukan ${zeroTxs.length} rekaman transaksi dengan nominal Rp 0 yang dapat merusak agregasi laporan. Hapus atau perbaiki nominal langsung di Jurnal Transaksi.`,
         txCount: zeroTxs.length,
         amount: 0,
-        fixable: true,
+        fixable: false,
       });
     }
 

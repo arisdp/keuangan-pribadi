@@ -1,6 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CategoryBudget, Transaction } from '../types';
-import { isInternalTransfer, classifyTransaction, normalizeLedgerDateYYYYMMDD } from '../utils/accountingEngine';
+import {
+  classifyTransaction,
+  isInternalTransfer,
+  normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
+  normalizeLedgerDateYYYYMMDD,
+} from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { RefreshCw, Sparkles, TrendingUp, TrendingDown, CheckCircle2, Sliders, Check } from 'lucide-react';
 
@@ -38,6 +44,13 @@ export const BudgetRebalancingCard: React.FC<BudgetRebalancingCardProps> = ({
     return `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
   });
 
+  useEffect(() => {
+    const [y, m] = currentYm.split('-').map(Number);
+    if (!Number.isFinite(y) || !Number.isFinite(m)) return;
+    const prevDate = new Date(y, m - 2, 1);
+    setTargetYm(`${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`);
+  }, [currentYm]);
+
   // Safety buffer % added to actual spending for overspent categories
   const [bufferPercent, setBufferPercent] = useState<number>(5);
 
@@ -49,24 +62,30 @@ export const BudgetRebalancingCard: React.FC<BudgetRebalancingCardProps> = ({
 
   // Compute actual spending in target month per budget category
   const rebalanceSuggestions: RebalanceSuggestion[] = useMemo(() => {
-    const filteredBudgets = (
-      activeType === 'all'
-        ? budgets.filter((b) => b.type === 'expense')
-        : budgets.filter((b) => b.type === activeType)
-    );
+    const filteredBudgets =
+      activeType === 'all' ? budgets : budgets.filter((b) => b.type === activeType);
 
     return filteredBudgets.map((b) => {
-      // Calculate actual spent in target month (excluding adjustments, internal transfers & loan proceeds)
+      // Calculate actual spent in target month (excluding adjustments, internal transfers, loan proceeds & investment sells)
       const prevMonthActual = transactions
         .filter((t) => {
-          if (t.isAdjustment || isInternalTransfer(t) || classifyTransaction(t) === 'debt_proceeds') return false;
-          const isCategoryMatch = t.category.toLowerCase() === b.category.toLowerCase();
+          if (t.isAdjustment || isInternalTransfer(t)) return false;
+          const nature = classifyTransaction(t);
+          if (nature === 'debt_proceeds') return false;
+          if (b.type === 'investment' && nature === 'investment_sell') return false;
+          const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
           const isTypeMatch = t.type === b.type;
           const normDate = normalizeLedgerDateYYYYMMDD(t.date);
           const isMonthMatch = Boolean(normDate && normDate.startsWith(targetYm));
           return isCategoryMatch && isTypeMatch && isMonthMatch;
         })
-        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+        .reduce((sum, t) => {
+          const amt = normalizeAbsAmount(t.amount);
+          if (b.type === 'expense' && t.linkedKprBreakdown) {
+            return sum + normalizeDebtPaymentBreakdown(amt, t.linkedKprBreakdown).interestPart;
+          }
+          return sum + amt;
+        }, 0);
 
       const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const variance = prevMonthActual - b.limit;

@@ -14,8 +14,11 @@ import {
 import { Wallet, AlertTriangle, TrendingUp, CalendarRange } from 'lucide-react';
 import { Account, Debt, RecurringTransaction, Transaction } from '../types';
 import {
+  classifyTransaction,
+  getAccountCreditBill,
+  getCreditAccounts,
   getLiquidAccounts,
-  isOperatingExpense,
+  getOperatingExpenseDetail,
   isOperatingIncome,
   normalizeLedgerDateYYYYMMDD,
   toLocalYYYYMMDD,
@@ -136,7 +139,18 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
       .reduce((sum, r) => sum + Math.abs(r.amount || 0), 0);
 
     const recurringOutflowPerMonth = activeRecurring
-      .filter((r) => r.type !== 'income')
+      .filter((r) => {
+        if (r.type === 'income') return false;
+        const catLower = (r.category || '').trim().toLowerCase();
+        // Avoid double-counting debt installments also simulated in simDebts below
+        const isDebtRecurring =
+          catLower.includes('cicilan') ||
+          catLower.includes('pelunasan utang') ||
+          catLower.includes('pembayaran kartu kredit') ||
+          catLower.includes('pembayaran paylater') ||
+          catLower.includes('pokok kpr');
+        return !isDebtRecurring;
+      })
       .reduce((sum, r) => sum + Math.abs(r.amount || 0), 0);
 
     // Build signature set of active recurring items to avoid double-counting in historical average
@@ -162,12 +176,11 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
     let variableExpenseSum = 0;
 
     transactions.forEach((tx) => {
-      if (tx.amount <= 0) return;
+      if (!tx || !tx.amount) return;
       if (effectiveAccountId === 'all') {
         if (tx.accountId && !liquidAccountSet.has(tx.accountId) && accounts.some((a) => a.id === tx.accountId)) {
-          // Include operating flows cleanly even when paid via CC, or scope to liquid accounts?
-          // Keep cash-flow grounded to liquid account movements when filtering a single account,
-          // and all operating income/expense when viewing 'all' liquid accounts.
+          // Exclude non-cash credit-card charges from liquid cash balance projection
+          return;
         }
       } else if (tx.accountId !== effectiveAccountId) {
         return;
@@ -179,13 +192,22 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
       if (!trailingSet.has(ym)) return;
 
       const absAmt = Math.abs(tx.amount || 0);
+      if (absAmt <= 0) return;
       const sig = `${tx.type}|${(tx.category || '').trim().toLowerCase()}|${Math.round(absAmt)}`;
       if (recurringSignatures.has(sig)) return;
 
+      const opExp = getOperatingExpenseDetail(tx);
       if (isOperatingIncome(tx)) {
         monthsWithHistory.add(ym);
         variableIncomeSum += absAmt;
-      } else if (isOperatingExpense(tx)) {
+      } else if (opExp && opExp.amount > 0) {
+        monthsWithHistory.add(ym);
+        variableExpenseSum += opExp.amount;
+      } else if (
+        !tx.isAdjustment &&
+        classifyTransaction(tx) === 'emergency_fund_transfer' &&
+        tx.type !== 'income'
+      ) {
         monthsWithHistory.add(ym);
         variableExpenseSum += absAmt;
       }
@@ -199,14 +221,32 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
       ? Math.round(variableExpenseSum / divisor)
       : 0;
 
-    // Simulate active debt balances over the next 3 months
-    const simDebts = debts
-      .filter((d) => (d.balance || 0) > 0 && (d.minPayment || 0) > 0)
-      .map((d) => ({
-        remainingBalance: Math.max(0, d.balance || 0),
-        minPayment: Math.max(0, d.minPayment || 0),
-        monthlyRate: Math.max(0, d.interestRate || 0) / 100 / 12,
-      }));
+    // Simulate active debt balances + credit/paylater bills over the next 3 months
+    const simCreditDebts = getCreditAccounts(accounts)
+      .map((acc) => {
+        const bill = getAccountCreditBill(acc);
+        if (bill <= 0) return null;
+        return {
+          remainingBalance: bill,
+          minPayment:
+            acc.minPayment && acc.minPayment > 0
+              ? Math.min(bill, acc.minPayment)
+              : Math.min(bill, Math.max(Math.round(bill * 0.1), 50_000)),
+          monthlyRate: Math.max(0, acc.interestRate ?? (acc.type === 'paylater' ? 24 : 21)) / 100 / 12,
+        };
+      })
+      .filter((item): item is { remainingBalance: number; minPayment: number; monthlyRate: number } => item !== null);
+
+    const simDebts = [
+      ...debts
+        .filter((d) => (d.balance || 0) > 0 && (d.minPayment || 0) > 0)
+        .map((d) => ({
+          remainingBalance: Math.max(0, d.balance || 0),
+          minPayment: Math.max(0, d.minPayment || 0),
+          monthlyRate: Math.max(0, d.interestRate || 0) / 100 / 12,
+        })),
+      ...simCreditDebts,
+    ];
 
     const rows: ProjectionRow[] = [
       {

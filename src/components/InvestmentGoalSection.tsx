@@ -442,8 +442,11 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {goals.map((goal) => {
-            const currentVal = goal.linkedAssetId
-              ? investments.find((i) => i.id === goal.linkedAssetId)?.balance ?? goal.currentAmount
+            const linkedAsset = goal.linkedAssetId
+              ? investments.find((i) => i.id === goal.linkedAssetId)
+              : null;
+            const currentVal = linkedAsset
+              ? getInvestmentEffectiveMarketValue(linkedAsset)
               : goal.currentAmount;
 
             const progressPct =
@@ -453,11 +456,6 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
             const isCompleted = goal.targetAmount > 0 && progressPct >= 100;
             const remainingVal = Math.max(0, goal.targetAmount - currentVal);
             const dueInfo = getGoalDaysRemaining(goal.targetDate);
-
-            // Linked asset info if available
-            const linkedAsset = goal.linkedAssetId
-              ? investments.find((i) => i.id === goal.linkedAssetId)
-              : null;
 
             return (
               <div
@@ -835,7 +833,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                       setFormLinkedAssetId(id);
                       if (id) {
                         const linked = investments.find((i) => i.id === id);
-                        if (linked) setFormCurrentAmount(linked.balance);
+                        if (linked) setFormCurrentAmount(getInvestmentEffectiveMarketValue(linked));
                       }
                     }}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -843,7 +841,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                     <option value="">-- Tanpa Hubungkan Aset Spesifik --</option>
                     {investments.map((inv) => (
                       <option key={inv.id} value={inv.id}>
-                        {inv.name} ({inv.category}) — {formatterIDR.format(inv.balance)}
+                        {inv.name} ({inv.category}) — {formatterIDR.format(getInvestmentEffectiveMarketValue(inv))}
                       </option>
                     ))}
                   </select>

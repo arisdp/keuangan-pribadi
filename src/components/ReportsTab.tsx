@@ -73,6 +73,7 @@ import {
   calculateFixedAssetValuation,
   calculateTotalLiquidCash,
   classifyTransaction,
+  getOperatingExpenseDetail,
   MonthlyIncomeStatementPoint,
   isInternalTransfer,
   isOperatingIncome,
@@ -82,6 +83,7 @@ import {
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
+import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
 import { calculateCoaLedgerBalances } from '../utils/accountingLedger';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
@@ -593,14 +595,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       const { tx, nature } = currentMonthEntries[i];
       if (tx.isAdjustment || nature === 'internal_transfer' || nature === 'debt_proceeds') continue;
 
-      const amt = Math.abs(Number(tx.amount) || 0);
-      const catKey = (tx.category || '').toLowerCase();
-      if (nature === 'operating_expense') {
-        expenseByCatLower.set(catKey, (expenseByCatLower.get(catKey) || 0) + amt);
-        expenseByRawCategory[tx.category] = (expenseByRawCategory[tx.category] || 0) + amt;
+      const amt = normalizeAbsAmount(tx.amount);
+      const opExp = getOperatingExpenseDetail(tx);
+      if (opExp && opExp.amount > 0) {
+        const expCatKey = opExp.category.trim().toLowerCase();
+        expenseByCatLower.set(expCatKey, (expenseByCatLower.get(expCatKey) || 0) + opExp.amount);
+        expenseByRawCategory[opExp.category] =
+          (expenseByRawCategory[opExp.category] || 0) + opExp.amount;
       }
-      const typeCatKey = `${tx.type}:${catKey}`;
-      otherByTypeAndCat.set(typeCatKey, (otherByTypeAndCat.get(typeCatKey) || 0) + amt);
+
+      if (tx.type === 'saving' || (tx.type === 'investment' && tx.linkedInvestmentAction !== 'sell')) {
+        const catKey = (tx.category || '').trim().toLowerCase();
+        const typeCatKey = `${tx.type}:${catKey}`;
+        otherByTypeAndCat.set(typeCatKey, (otherByTypeAndCat.get(typeCatKey) || 0) + amt);
+      }
     }
 
     const budgetedCatKeys = new Set<string>();
@@ -1481,7 +1489,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
                 Rincian Laporan Arus Kas (Cash Flow Statement)
               </h3>
-              <span className="text-[10px] text-slate-400 font-mono">Standard PSAR / GAAP Format</span>
+              <span className="text-[10px] text-slate-400 font-mono">Format Standar PSAK</span>
             </div>
 
             <div className="divide-y divide-slate-100 text-xs">
@@ -1682,6 +1690,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       <span>Total Aset Lancar Likuid</span>
                       <span className="font-mono text-emerald-600">{formatterIDR.format(balanceSheetData.liquidAssets)}</span>
                     </div>
+                    {(balanceSheetData.receivablesAssets || 0) !== 0 && (
+                      <div className="flex justify-between text-slate-600 pt-1">
+                        <span>Piutang Pribadi &amp; Usaha (COA 1150)</span>
+                        <span className="font-mono font-semibold">{formatterIDR.format(balanceSheetData.receivablesAssets || 0)}</span>
+                      </div>
+                    )}
+                    {(balanceSheetData.otherAssets || 0) !== 0 && (
+                      <div className="flex justify-between text-slate-600 pt-1">
+                        <span>Aset Lancar / Lainnya</span>
+                        <span className="font-mono font-semibold">{formatterIDR.format(balanceSheetData.otherAssets || 0)}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1707,7 +1727,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     {investments.map((inv, index) => (
                       <div key={inv.id ? `inv-${inv.id}-${index}` : `inv-${index}`} className="flex justify-between">
                         <span>{inv.name} ({(inv as any).assetType || inv.category || (inv as any).type || 'Investasi'})</span>
-                        <span className="font-mono font-semibold">{formatterIDR.format(inv.balance)}</span>
+                        <span className="font-mono font-semibold">{formatterIDR.format(getInvestmentEffectiveMarketValue(inv))}</span>
                       </div>
                     ))}
                     {balanceSheetData.investmentFairValueAdjustment !== undefined &&
@@ -1804,6 +1824,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 transactions={transactions}
                 ledgerCreditBillsTotal={balanceSheetData.creditCardPaylaterBills}
                 ledgerActiveLoansTotal={balanceSheetData.activeDebtsBalance}
+                otherCurrentLiabilities={balanceSheetData.otherCurrentLiabilities}
                 totalLiabilities={balanceSheetData.totalLiabilities}
                 formatterIDR={formatterIDR}
               />

@@ -14,6 +14,7 @@ interface BalanceSheetLiabilitiesModuleProps {
   transactions: Transaction[];
   ledgerCreditBillsTotal: number;
   ledgerActiveLoansTotal: number;
+  otherCurrentLiabilities?: number;
   totalLiabilities: number;
   formatterIDR: Intl.NumberFormat;
 }
@@ -24,6 +25,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
   transactions,
   ledgerCreditBillsTotal,
   ledgerActiveLoansTotal,
+  otherCurrentLiabilities = 0,
   totalLiabilities,
   formatterIDR,
 }) => {
@@ -319,6 +321,15 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
           journalDelta: structured.loanJournalDelta,
           journalDeltaLabel: 'Penyesuaian Jurnal Pinjaman & Bunga Akrual (2300/2310/2390)',
         })}
+
+        {Math.abs(otherCurrentLiabilities) >= 1 && (
+          <div className="py-2 px-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-slate-700 text-[11px]">
+            <span>Kewajiban Lancar Lainnya (Utang Pajak PPh/TDS 2150 &amp; Uang Muka 2190)</span>
+            <span className="font-mono tabular-nums font-semibold text-rose-700">
+              {formatterIDR.format(otherCurrentLiabilities)}
+            </span>
+          </div>
+        )}
 
         <div className="p-3 bg-rose-50 rounded-lg border border-rose-200 flex justify-between items-center font-black text-xs text-rose-900">
           <span>TOTAL KEWAJIBAN (UTANG)</span>

@@ -3,6 +3,7 @@ import {
   AccountType,
   CategoryBudget,
   Debt,
+  EmergencyFundConfig,
   EmergencyFundTransaction,
   FixedAsset,
   FixedAssetAdjustment,
@@ -2202,6 +2203,78 @@ export function isOperatingExpense(tx: Transaction): boolean {
   return classifyTransaction(tx) === 'operating_expense';
 }
 
+export interface TransactionOperatingExpenseDetail {
+  amount: number;
+  category: string;
+  isKprInterest: boolean;
+}
+
+/**
+ * Menghitung kontribusi biaya operasional bersih suatu transaksi agar KPR bunga,
+ * pencairan utang langsung beban, fee jual investasi, dan penyesuaian rekonsiliasi
+ * terkonfirmasi ikut tercatat seragam di seluruh dasbor, proyeksi, dan penasihat AI.
+ */
+export function getOperatingExpenseDetail(
+  tx: Transaction,
+  kprInterestCategoryFallback: string = 'Beban Bunga KPR'
+): TransactionOperatingExpenseDetail | null {
+  if (!tx) return null;
+  const amt = normalizeAbsAmount(tx.amount);
+  const nature = classifyTransaction(tx);
+
+  if (nature === 'operating_expense') {
+    if (amt <= 0) return null;
+    return {
+      amount: amt,
+      category: String(tx.category || '').trim() || 'Lainnya',
+      isKprInterest: false,
+    };
+  }
+  if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
+    const { interestPart } = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
+    if (interestPart <= 0) return null;
+    return {
+      amount: interestPart,
+      category:
+        String(tx.linkedKprBreakdown.interestCategory || kprInterestCategoryFallback).trim() ||
+        'Beban Bunga KPR',
+      isKprInterest: true,
+    };
+  }
+  if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
+    if (amt <= 0) return null;
+    return {
+      amount: amt,
+      category: String(tx.category || 'Beban Dibiayai Pinjaman').trim() || 'Beban Dibiayai Pinjaman',
+      isKprInterest: false,
+    };
+  }
+  if (nature === 'investment_sell') {
+    const sellFee = normalizeAbsAmount(tx.investmentFeeOrTax);
+    if (sellFee <= 0) return null;
+    return {
+      amount: sellFee,
+      category: 'Biaya Broker & Pajak Investasi',
+      isKprInterest: false,
+    };
+  }
+  if (
+    nature === 'non_cash_adjustment' &&
+    tx.adjustmentType === 'reconciliation' &&
+    tx.type !== 'income' &&
+    Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+    Boolean(tx.reconciliationEvidenceConfirmedAt)
+  ) {
+    if (amt <= 0) return null;
+    return {
+      amount: amt,
+      category: String(tx.category || 'Penyesuaian Rekonsiliasi').trim() || 'Penyesuaian Rekonsiliasi',
+      isKprInterest: false,
+    };
+  }
+  return null;
+}
+
 export function isInternalTransfer(tx: Pick<Transaction, 'category' | 'type' | 'linkedDebtAction' | 'linkedInvestmentAction'>): boolean {
   return classifyTransaction(tx) === 'internal_transfer';
 }
@@ -3338,7 +3411,14 @@ export function calculateCFPFinancialHealthRatios(
   if (dtiRatio > 40) dtiStatus = 'danger';
   else if (dtiRatio > 30) dtiStatus = 'warning';
 
-  const savingsRatio = monthlyIncome > 0 ? (monthlySavingsAndInvest / monthlyIncome) * 100 : 0;
+  const savingsRatioDenominator =
+    monthlyIncome > 0
+      ? monthlyIncome
+      : monthlySavingsAndInvest > 0 && effectiveMonthlyIncome > 0
+      ? effectiveMonthlyIncome
+      : 0;
+  const savingsRatio =
+    savingsRatioDenominator > 0 ? (monthlySavingsAndInvest / savingsRatioDenominator) * 100 : 0;
   let savingsStatus: 'ideal' | 'warning' | 'danger' = 'ideal';
   if (savingsRatio < 10) savingsStatus = 'danger';
   else if (savingsRatio < 20) savingsStatus = 'warning';
@@ -3489,6 +3569,7 @@ export function calculateWeeklyFinancialPriorities(params: {
   investments: InvestmentAsset[];
   emergencyTransactions: EmergencyFundTransaction[];
   systemTodayStr: string;
+  emergencyConfig?: EmergencyFundConfig;
   formatCurrency?: (amount: number) => string;
 }): WeeklyFinancialPrioritiesResult {
   const {
@@ -3499,6 +3580,7 @@ export function calculateWeeklyFinancialPriorities(params: {
     investments = [],
     emergencyTransactions = [],
     systemTodayStr,
+    emergencyConfig,
     formatCurrency = defaultFormatRp,
   } = params;
 
@@ -3528,50 +3610,59 @@ export function calculateWeeklyFinancialPriorities(params: {
   let monthOperatingIncome = 0;
   let monthOperatingExpense = 0;
   const monthExpenseByCategory: Record<string, number> = {};
+  const priorMonthIncomeTotals = new Map<string, number>();
 
   for (const tx of transactions) {
-    if (!tx || !tx.date || tx.isAdjustment) continue;
+    if (!tx || !tx.date) continue;
     const txDate = normalizeLedgerDateYYYYMMDD(tx.date);
     if (!txDate || txDate > safeTodayStr) continue;
 
     const amt = normalizeAbsAmount(tx.amount);
-    const isOpExp = isOperatingExpense(tx);
-    const isOpInc = isOperatingIncome(tx);
+    const opExp = getOperatingExpenseDetail(tx);
+    const isConfirmedReconIncome =
+      classifyTransaction(tx) === 'non_cash_adjustment' &&
+      tx.adjustmentType === 'reconciliation' &&
+      tx.type === 'income' &&
+      Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+      Boolean(tx.reconciliationEvidenceConfirmedAt);
+    const isOpInc = isOperatingIncome(tx) || isConfirmedReconIncome;
 
     if (txDate >= weekStartStr && txDate <= safeTodayStr) {
       thisWeekTxCount += 1;
-      if (isOpExp) {
-        thisWeekExpense += amt;
-        const cat = tx.category || 'Lainnya';
-        thisWeekCategoryMap[cat] = (thisWeekCategoryMap[cat] || 0) + amt;
-        if (!largestWeekTx || amt > largestWeekTx.amount) {
+      if (opExp && opExp.amount > 0) {
+        thisWeekExpense += opExp.amount;
+        thisWeekCategoryMap[opExp.category] = (thisWeekCategoryMap[opExp.category] || 0) + opExp.amount;
+        if (!largestWeekTx || opExp.amount > largestWeekTx.amount) {
           largestWeekTx = {
-            category: cat,
-            description: tx.description || cat,
-            amount: amt,
+            category: opExp.category,
+            description: tx.description || opExp.category,
+            amount: opExp.amount,
             date: txDate,
           };
         }
-      } else if (isOpInc) {
+      } else if (isOpInc && !tx.isAdjustment) {
         thisWeekIncome += amt;
       }
     } else if (txDate >= prevWeekStartStr && txDate <= prevWeekEndStr) {
       prevWeekTxCount += 1;
-      if (isOpExp) {
-        prevWeekExpense += amt;
-        const cat = tx.category || 'Lainnya';
-        prevWeekCategoryMap[cat] = (prevWeekCategoryMap[cat] || 0) + amt;
+      if (opExp && opExp.amount > 0) {
+        prevWeekExpense += opExp.amount;
+        prevWeekCategoryMap[opExp.category] = (prevWeekCategoryMap[opExp.category] || 0) + opExp.amount;
       }
     }
 
     if (txDate.startsWith(currentMonthPrefix)) {
       if (isOpInc) {
         monthOperatingIncome += amt;
-      } else if (isOpExp) {
-        monthOperatingExpense += amt;
-        const cat = tx.category || 'Lainnya';
-        monthExpenseByCategory[cat] = (monthExpenseByCategory[cat] || 0) + amt;
       }
+      if (opExp && opExp.amount > 0) {
+        monthOperatingExpense += opExp.amount;
+        monthExpenseByCategory[opExp.category] =
+          (monthExpenseByCategory[opExp.category] || 0) + opExp.amount;
+      }
+    } else if (isOpInc) {
+      const ym = txDate.slice(0, 7);
+      priorMonthIncomeTotals.set(ym, (priorMonthIncomeTotals.get(ym) || 0) + amt);
     }
   }
 
@@ -3692,7 +3783,19 @@ export function calculateWeeklyFinancialPriorities(params: {
   const emergencyBalance = calculateTotalEmergencyFund(emergencyTransactions);
   const totalInvestments = calculateTotalInvestments(investments);
   const monthlyDebtService = calculateMonthlyDebtService(accounts, debts);
-  const dtiRatioPct = monthOperatingIncome > 0 ? (monthlyDebtService / monthOperatingIncome) * 100 : 0;
+  const latestPriorIncome =
+    Array.from(priorMonthIncomeTotals.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map((e) => e[1])
+      .find((v) => v > 0) || 0;
+  const effectiveMonthlyIncomeForDti =
+    monthOperatingIncome > 0 ? monthOperatingIncome : latestPriorIncome;
+  const dtiRatioPct =
+    effectiveMonthlyIncomeForDti > 0
+      ? (monthlyDebtService / effectiveMonthlyIncomeForDti) * 100
+      : monthlyDebtService > 0
+      ? 100
+      : 0;
 
   const anomalyCount =
     overBudgets.length +
@@ -3755,18 +3858,18 @@ export function calculateWeeklyFinancialPriorities(params: {
       targetTab: 'debts',
       urgencyScore: isCritical ? 94 : 79,
     });
-  } else if (dtiRatioPct > 35) {
+  } else if (dtiRatioPct > 30) {
     candidates.push({
       id: 'prio-dti-high',
-      severity: 'medium',
-      urgencyLabel: 'Perlu Perhatian',
+      severity: dtiRatioPct > 40 ? 'high' : 'medium',
+      urgencyLabel: dtiRatioPct > 40 ? 'Mendesak' : 'Perlu Perhatian',
       categoryLabel: 'Rasio Beban Utang',
       title: 'Tekan Rasio Cicilan Utang (DTI)',
       metricSummary: `${dtiRatioPct.toFixed(1)}% dari pemasukan`,
-      description: `Kewajiban cicilan bulanan (${formatCurrency(monthlyDebtService)}) melampaui batas ideal 35%. Prioritaskan pelunasan utang berbunga tertinggi terlebih dahulu.`,
+      description: `Kewajiban cicilan bulanan (${formatCurrency(monthlyDebtService)}) melampaui batas aman CFP 30%. Prioritaskan pelunasan utang berbunga tertinggi terlebih dahulu.`,
       actionLabel: 'Simulasi Pelunasan',
       targetTab: 'debts',
-      urgencyScore: 78,
+      urgencyScore: dtiRatioPct > 40 ? 88 : 78,
     });
   }
 
@@ -3809,29 +3912,47 @@ export function calculateWeeklyFinancialPriorities(params: {
     });
   }
 
-  // 5. Emergency fund coverage priority
-  const baselineMonthlyExpense = Math.max(monthOperatingExpense, thisWeekExpense * 4, 2500000);
-  const targetEmergency = Math.max(5000000, baselineMonthlyExpense * 3);
+  // 5. Emergency fund coverage priority (respect configured profile target if set)
+  const configuredStabilityMult =
+    emergencyConfig?.jobStability === 'high'
+      ? 3
+      : emergencyConfig?.jobStability === 'low'
+      ? 9
+      : 6;
+  const configuredTargetMonths =
+    emergencyConfig && (emergencyConfig.monthlyExpense || 0) > 0
+      ? configuredStabilityMult + Math.max(0, Math.min(10, Math.round(emergencyConfig.dependents || 0)))
+      : 3;
+  const baselineMonthlyExpense =
+    emergencyConfig && (emergencyConfig.monthlyExpense || 0) > 0
+      ? emergencyConfig.monthlyExpense
+      : Math.max(monthOperatingExpense, thisWeekExpense * 4, 2500000);
+  const targetEmergency = Math.max(5000000, baselineMonthlyExpense * configuredTargetMonths);
   if (emergencyBalance < targetEmergency) {
     const coverageMonths = baselineMonthlyExpense > 0 ? emergencyBalance / baselineMonthlyExpense : 0;
     const gap = targetEmergency - emergencyBalance;
-    const isVeryLow = coverageMonths < 1.5;
+    const isVeryLow = coverageMonths < configuredTargetMonths * 0.5;
     candidates.push({
       id: 'prio-emergency-gap',
       severity: isVeryLow ? 'high' : 'medium',
       urgencyLabel: isVeryLow ? 'Mendesak' : 'Perlu Perhatian',
       categoryLabel: 'Ketahanan Dana Darurat',
       title: 'Perkuat Cadangan Dana Darurat',
-      metricSummary: `${coverageMonths.toFixed(1)} bln (Target 3 bln)`,
-      description: `Saldo dana darurat saat ini ${formatCurrency(emergencyBalance)}, masih butuh ${formatCurrency(gap)} untuk menutup minimal 3 bulan pengeluaran aman.`,
+      metricSummary: `${coverageMonths.toFixed(1)} bln (Target ${configuredTargetMonths} bln)`,
+      description: `Saldo dana darurat saat ini ${formatCurrency(emergencyBalance)}, masih butuh ${formatCurrency(gap)} untuk menutup target ${configuredTargetMonths} bulan pengeluaran aman.`,
       actionLabel: 'Isi Dana Darurat',
       targetTab: 'emergency-fund',
       urgencyScore: isVeryLow ? 84 : 69,
     });
   }
 
-  // 6. Idle cash optimization priority
-  if (liquidCash > 10000000 && totalInvestments < liquidCash * 0.25) {
+  // 6. Idle cash optimization priority (only when emergency fund meets target & DTI is safe <= 30%)
+  if (
+    liquidCash > 10000000 &&
+    totalInvestments < liquidCash * 0.25 &&
+    emergencyBalance >= targetEmergency &&
+    dtiRatioPct <= 30
+  ) {
     const suggestedAlloc = Math.round(liquidCash * 0.2);
     candidates.push({
       id: 'prio-idle-cash',
@@ -3875,7 +3996,7 @@ export function calculateWeeklyFinancialPriorities(params: {
     });
   }
 
-  const monthSurplus = monthOperatingIncome - monthOperatingExpense;
+  const monthSurplus = monthOperatingIncome - monthOperatingExpense - monthlyDebtService;
   if (monthSurplus > 0) {
     const allocTarget = Math.round(monthSurplus * 0.3);
     candidates.push({
@@ -3885,7 +4006,7 @@ export function calculateWeeklyFinancialPriorities(params: {
       categoryLabel: 'Alokasi Surplus',
       title: 'Kunci Surplus Bulan Ini ke Investasi',
       metricSummary: `Surplus ${formatCurrency(monthSurplus)}`,
-      description: `Arus kas operasional bulan ini mencatat surplus bersih ${formatCurrency(monthSurplus)}. Sisihkan sekitar ${formatCurrency(allocTarget)} sebelum terpakai konsumsi.`,
+      description: `Arus kas operasional setelah cicilan bulan ini mencatat surplus bersih ${formatCurrency(monthSurplus)}. Sisihkan sekitar ${formatCurrency(allocTarget)} sebelum terpakai konsumsi.`,
       actionLabel: 'Tambah Investasi',
       targetTab: 'investments',
       urgencyScore: 44,

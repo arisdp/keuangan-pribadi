@@ -5,7 +5,7 @@ import {
   categorizeActiveDebtsByEffectiveInterest,
   EffectiveDebtAssessment,
 } from '../utils/debtStrategyAnalytics';
-import { isOperatingExpense, isOperatingIncome } from '../utils/accountingEngine';
+import { getOperatingExpenseDetail, isOperatingIncome, parseLocalDate } from '../utils/accountingEngine';
 import { formatterIDR } from '../utils/formatters';
 import { apiFetch } from '../apiClient';
 
@@ -56,24 +56,33 @@ export const AiDebtStrategyDeepPanel: React.FC<AiDebtStrategyDeepPanelProps> = (
     [activeDebts]
   );
 
-  // Estimate 3-month free cash surplus for realistic AI recommendation
+  // Estimate trailing active months free cash surplus aligned with analyzeMonthlyCashflowForDebtAllocation
   const freeMonthlySurplus = useMemo(() => {
-    const now = new Date();
-    const monthKeys = new Set<string>();
-    for (let i = 0; i < 3; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      monthKeys.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-    }
-    let inc = 0;
-    let exp = 0;
+    const monthBuckets = new Map<string, { inc: number; exp: number }>();
     transactions.forEach((tx) => {
       if (!tx?.date) return;
-      const ym = tx.date.slice(0, 7);
-      if (!monthKeys.has(ym)) return;
-      if (isOperatingIncome(tx)) inc += Math.abs(Number(tx.amount) || 0);
-      else if (isOperatingExpense(tx)) exp += Math.abs(Number(tx.amount) || 0);
+      const d = parseLocalDate(tx.date);
+      if (!d) return;
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const isInc = isOperatingIncome(tx);
+      const opExp = getOperatingExpenseDetail(tx);
+      if (!isInc && !opExp) return;
+      const b = monthBuckets.get(ym) || { inc: 0, exp: 0 };
+      const amt = Math.abs(Number(tx.amount) || 0);
+      if (isInc) b.inc += amt;
+      if (opExp) b.exp += opExp.amount;
+      monthBuckets.set(ym, b);
     });
-    const avgMonthlyNet = (inc - exp) / 3;
+    const recentMonths = Array.from(monthBuckets.keys()).sort((a, b) => b.localeCompare(a)).slice(0, 3);
+    const divisor = Math.max(1, recentMonths.length);
+    let inc = 0;
+    let exp = 0;
+    recentMonths.forEach((ym) => {
+      const b = monthBuckets.get(ym)!;
+      inc += b.inc;
+      exp += b.exp;
+    });
+    const avgMonthlyNet = (inc - exp) / divisor;
     const totalMinPay = activeDebts.reduce((s, d) => s + Math.max(0, Number(d.minPayment) || 0), 0);
     return Math.round(avgMonthlyNet - totalMinPay);
   }, [transactions, activeDebts]);

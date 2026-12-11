@@ -409,6 +409,19 @@ export default function App() {
     }
   }, [currentUser, loadingPg, isPgHydrated]);
 
+  // Modals & UI mode (declared before NAV_GROUPS so menu labels adapt cleanly per mode)
+  const [appUiMode, setAppUiMode] = useState<AppUiMode>(() => {
+    if (typeof window === 'undefined') return 'personal';
+    const saved = window.localStorage.getItem('fin_ui_mode');
+    return saved === 'advanced' ? 'advanced' : 'personal';
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('fin_ui_mode', appUiMode);
+    }
+  }, [appUiMode]);
+
   // UI Navigation states & Grouped Sub-menus
   const NAV_GROUPS = [
     {
@@ -422,7 +435,7 @@ export default function App() {
     {
       groupName: 'Operasional Harian',
       items: [
-        { id: 'transactions', label: 'Jurnal Transaksi', icon: ArrowRightLeft },
+        { id: 'transactions', label: appUiMode === 'personal' ? 'Transaksi & Mutasi' : 'Jurnal Transaksi', icon: ArrowRightLeft },
       ],
     },
     {
@@ -443,7 +456,7 @@ export default function App() {
       groupName: 'Master Data & Konfigurasi Keuangan',
       items: [
         { id: 'accounts', label: 'Master Akun & Rekening', icon: Coins },
-        { id: 'master-categories', label: 'Master Kategori & COA', icon: FolderTree },
+        { id: 'master-categories', label: appUiMode === 'personal' ? 'Master Kategori' : 'Master Kategori & COA', icon: FolderTree },
       ],
     },
   ];
@@ -469,18 +482,6 @@ export default function App() {
   };
 
   // Modals for Logout, Reset Data, and Encrypted Backup
-  const [appUiMode, setAppUiMode] = useState<AppUiMode>(() => {
-    if (typeof window === 'undefined') return 'personal';
-    const saved = window.localStorage.getItem('fin_ui_mode');
-    return saved === 'advanced' ? 'advanced' : 'personal';
-  });
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('fin_ui_mode', appUiMode);
-    }
-  }, [appUiMode]);
-
   const [showLogoutModal, setShowLogoutModal] = useState<boolean>(false);
   const [showResetDataModal, setShowResetDataModal] = useState<boolean>(false);
   const [resetConfirmText, setResetConfirmText] = useState<string>('');
@@ -4701,7 +4702,7 @@ export default function App() {
               {activeTab === 'emergency-fund' && 'Kalkulator & Dana Darurat'}
               {activeTab === 'debts' && 'Perhitungan Utang & Simulasi KPR'}
               {activeTab === 'investments' && 'Investasi & Manajemen Portofolio'}
-              {activeTab === 'reports' && 'Laporan Keuangan Standar (PSAR / GAAP)'}
+              {activeTab === 'reports' && (appUiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan Standar (PSAK)')}
               {activeTab === 'ai-analysis' && 'Saran & Analisis Cerdas AI'}
               {activeTab === 'master-categories' && 'Master Data & Konfigurasi Keuangan'}
             </h1>
@@ -4989,6 +4990,7 @@ export default function App() {
                     savingsGoals={savingsGoals}
                     savingsGoalCategories={referenceCatalog.savingsGoalCategories}
                     taxConfig={referenceCatalog.taxConfig}
+                    uiMode={appUiMode}
                     onAddSavingsGoal={handleAddSavingsGoal}
                     onUpdateSavingsGoal={handleUpdateSavingsGoal}
                     onDeleteSavingsGoal={handleDeleteSavingsGoal}
@@ -5046,6 +5048,8 @@ export default function App() {
                     accounts={accountsWithIcons}
                     transactions={transactions}
                     journalLines={journalLedger.lines}
+                    coaList={coaList}
+                    onUpdateAccounts={setAccounts}
                     uiMode={appUiMode}
                     onUpdateAccountBalance={handleUpdateAccountBalance}
                     onUpdateAccountIcon={handleUpdateAccountIcon}
@@ -5234,6 +5238,7 @@ export default function App() {
                     masterCategories={masterCategories}
                     savingsGoals={savingsGoals}
                     investmentGoals={investmentGoals}
+                    uiMode={appUiMode}
                     externalCleanupTarget={pendingSmartCleanupTarget}
                     onApplyBudgetSuggestion={handleApplyBudgetSuggestion}
                     onBatchApplyBudgets={handleBatchApplyBudgetSuggestions}
