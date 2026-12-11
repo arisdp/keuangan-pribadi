@@ -954,6 +954,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   // Bar chart metric toggle: 'count' (Jumlah Transaksi) vs 'amount' (Nominal Rp)
   const [chartMetric, setChartMetric] = useState<'count' | 'amount'>('count');
 
+  // Collapsible Transaction Distribution panel state (default collapsed so tree is immediately visible)
+  const [isDistributionExpanded, setIsDistributionExpanded] = useState<boolean>(false);
+
   // In-app Confirmation Modal State
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -1606,7 +1609,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       ).length;
 
       // Status Filter check:
-      // 'active': keep node if linkedCount > 0 or node.type === 'type' (structural root)
+      // 'active': keep node if linkedCount > 0 or node.type === 'type' (structural root checked against visible children below)
       // 'inactive': keep node if linkedCount === 0 and node.type !== 'type'
       if (statusFilter === 'active' && linkedCount === 0 && node.type !== 'type') {
         return null;
@@ -1615,27 +1618,35 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         return null;
       }
 
-      // Recursive search check across entire subtree
+      const coaInfo = resolveCategoryCoaInfo(node.name, categories, coaList);
+
+      // Recursive search check across entire subtree (matches category name or COA code)
       const queryLower = searchQuery.trim().toLowerCase();
-      const subtreeMatches = !queryLower || categoryNames.some((n) => n.toLowerCase().includes(queryLower));
+      const ownMatches =
+        !queryLower ||
+        node.name.toLowerCase().includes(queryLower) ||
+        (node.coaCode || coaInfo.coaCode || '').toLowerCase().includes(queryLower);
 
-      if (!subtreeMatches) return null;
+      const renderedChildren = hasChildren ? renderTreeNodes(node.children!, depth + 1) : [];
+      const hasVisibleChildren = renderedChildren.some((child) => child !== null);
 
-      let badgeBg = 'bg-slate-100 text-slate-700';
+      if (queryLower && !ownMatches && !hasVisibleChildren) {
+        return null;
+      }
+      if (statusFilter !== 'all' && node.type === 'type' && !hasVisibleChildren) {
+        return null;
+      }
+
       let typeLabel = 'Sub-Kategori';
       if (node.type === 'type') {
-        badgeBg = 'bg-blue-100 text-blue-800 font-extrabold';
         typeLabel = 'Tipe Utama';
       } else if (node.type === 'group') {
-        badgeBg = 'bg-emerald-100 text-emerald-800 font-bold';
-        typeLabel = 'Kelompok Kategori';
+        typeLabel = 'Kelompok';
       } else if (node.type === 'subgroup') {
-        badgeBg = 'bg-amber-100 text-amber-800 font-semibold';
         typeLabel = 'Sub Kelompok';
       }
 
       const isActiveStatus = linkedCount > 0;
-      const coaInfo = resolveCategoryCoaInfo(node.name, categories, coaList);
       const categoryVisual = resolveCategoryVisual({
         name: node.name,
         transactionType: node.transactionType,
@@ -1648,26 +1659,27 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       return (
         <div key={node.id} className="select-none">
           <div
-            className={`flex items-start sm:items-center justify-between gap-2 py-2.5 px-3 rounded-xl hover:bg-slate-50 transition border border-transparent hover:border-slate-200 group ${
+            className={`flex items-start sm:items-center justify-between gap-2.5 py-2 px-3 rounded-xl transition border border-transparent group ${
               node.type === 'type'
-                ? 'bg-slate-100/80 font-black text-slate-900 my-1'
+                ? 'bg-slate-100/90 dark:bg-slate-800/80 border-slate-200/70 dark:border-slate-700/70 font-bold text-slate-900 dark:text-slate-100 my-1'
                 : node.type === 'group'
-                ? 'font-bold text-slate-800 my-0.5'
-                : 'text-slate-700'
+                ? 'hover:bg-white dark:hover:bg-slate-800/70 hover:border-slate-200 dark:hover:border-slate-700 font-semibold text-slate-800 dark:text-slate-100 my-0.5'
+                : 'hover:bg-white dark:hover:bg-slate-800/70 hover:border-slate-200 dark:hover:border-slate-700 text-slate-700 dark:text-slate-200'
             }`}
-            style={{ paddingLeft: `${depth * 20 + 12}px` }}
+            style={{ paddingLeft: `${depth * 18 + 10}px` }}
           >
             <div className="flex items-start gap-2 min-w-0 flex-1">
               {hasChildren ? (
                 <button
                   type="button"
                   onClick={() => toggleExpand(node.id)}
-                  className="p-1 hover:bg-slate-200 rounded-md transition text-slate-500 cursor-pointer shrink-0 mt-0.5"
+                  className="p-1 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-md transition text-slate-500 dark:text-slate-400 cursor-pointer shrink-0 mt-0.5"
+                  aria-label={isExpanded ? `Tutup ${node.name}` : `Buka ${node.name}`}
                 >
                   {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 </button>
               ) : (
-                <span className="w-6 inline-block text-slate-300 text-center shrink-0 mt-0.5">•</span>
+                <span className="w-6 inline-block text-slate-300 dark:text-slate-600 text-center shrink-0 mt-0.5">·</span>
               )}
 
               <CategoryIconBadge
@@ -1678,10 +1690,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 categories={categories}
                 coaList={coaList}
                 size="sm"
-                className="mt-0.5"
+                className="mt-0.5 shrink-0"
               />
 
-              {/* Inline Rename Input or Name + COA Link */}
+              {/* Inline Rename Input or Clean Unboxed Name + Metadata */}
               {isRenaming ? (
                 <form onSubmit={submitRename} className="flex items-center gap-1.5 flex-1 min-w-0">
                   <input
@@ -1689,14 +1701,14 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     type="text"
                     value={renamingNodeValue}
                     onChange={(e) => setRenamingNodeValue(e.target.value)}
-                    className="flex-1 bg-white border-2 border-blue-400 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-0"
+                    className="flex-1 bg-white dark:bg-slate-900 border-2 border-blue-500 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 min-w-0"
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') cancelRename();
                     }}
                   />
                   <button
                     type="submit"
-                    className="p-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition cursor-pointer shrink-0"
+                    className="p-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition cursor-pointer shrink-0"
                     title="Simpan Nama Baru"
                   >
                     <Check className="h-3.5 w-3.5" />
@@ -1704,7 +1716,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <button
                     type="button"
                     onClick={cancelRename}
-                    className="p-1 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-lg transition cursor-pointer shrink-0"
+                    className="p-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg transition cursor-pointer shrink-0"
                     title="Batal"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1712,54 +1724,71 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 </form>
               ) : (
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span className={`truncate text-xs sm:text-sm ${queryLower && node.name.toLowerCase().includes(queryLower) ? 'bg-amber-200/80 font-black px-1 rounded' : 'font-semibold'}`}>
+                  <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
+                    <span
+                      className={`truncate text-xs sm:text-[13px] ${
+                        queryLower && node.name.toLowerCase().includes(queryLower)
+                          ? 'bg-amber-200/80 dark:bg-amber-500/30 text-slate-900 dark:text-amber-100 font-bold px-1 rounded'
+                          : node.type === 'type'
+                          ? 'font-bold text-slate-900 dark:text-slate-100'
+                          : 'font-semibold text-slate-800 dark:text-slate-100'
+                      }`}
+                    >
                       {node.name}
                     </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0 ${badgeBg}`}>
+
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true">·</span>
+
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
                       {typeLabel}
                     </span>
 
                     {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
-                      <span
-                        className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap"
-                        title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
-                      >
-                        Brand Otomatis · {categoryVisual.brand.shortLabel}
-                      </span>
+                      <>
+                        <span className="text-[11px] text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">·</span>
+                        <span
+                          className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 shrink-0 whitespace-nowrap"
+                          title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
+                        >
+                          Brand {categoryVisual.brand.shortLabel}
+                        </span>
+                      </>
                     )}
 
+                    <span className="text-[11px] text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">·</span>
+
                     <span
-                      className="text-[11px] font-mono tabular-nums font-bold text-blue-700 shrink-0"
+                      className="text-[11px] font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400 shrink-0"
                       title={`${coaInfo.coaName} · ${coaInfo.reportName}`}
                     >
                       [{coaInfo.coaCode}] {coaInfo.coaName}
                     </span>
 
-                    {/* STATUS INDICATOR BADGES (Aktif vs Pasif/Arsip) */}
                     {node.type !== 'type' && (
-                      isActiveStatus ? (
-                        <span
-                          className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0"
-                          title={`Aktif: Digunakan oleh ${linkedCount} transaksi di jurnal`}
-                        >
-                          Aktif ({linkedCount} Tx)
-                        </span>
-                      ) : (
-                        <span
-                          className="text-[10px] bg-slate-100 text-slate-500 border border-slate-200 font-medium px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0"
-                          title="Pasif / Arsip: Belum memiliki transaksi terikat"
-                        >
-                          <Archive className="h-3 w-3 text-slate-400" />
-                          Pasif (0 Tx)
-                        </span>
-                      )
+                      <>
+                        <span className="text-[11px] text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">·</span>
+                        {isActiveStatus ? (
+                          <span
+                            className="text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0"
+                            title={`Aktif: Digunakan oleh ${linkedCount} transaksi di jurnal`}
+                          >
+                            Aktif ({linkedCount} Tx)
+                          </span>
+                        ) : (
+                          <span
+                            className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500 shrink-0"
+                            title="Pasif / Arsip: Belum memiliki transaksi terikat"
+                          >
+                            Pasif (0 Tx)
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
 
                   {/* Accounting & Report Explanation line */}
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    <span className="font-semibold text-slate-700">{coaInfo.reportName}</span>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">{coaInfo.reportName}</span>
                     {' · '}
                     {coaInfo.reportExplanation}
                   </p>
@@ -1768,7 +1797,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             </div>
 
             {!isRenaming && (
-              <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100 shrink-0">
+              <div className="flex items-center gap-1 opacity-85 group-hover:opacity-100 shrink-0">
                 {node.type !== 'item' && (
                   <button
                     type="button"
@@ -1778,11 +1807,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                         node.type === 'type' ? 'group' : node.type === 'group' ? 'subgroup' : 'item'
                       )
                     }
-                    className="flex items-center gap-1 text-[11px] font-bold px-2 py-1 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg transition cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
                     title="Tambah Sub-Kategori Di Bawah Ini"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Tambah Sub
+                    <span>Tambah Sub</span>
                   </button>
                 )}
 
@@ -1791,11 +1820,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => openEditCategoryCoaModal(node)}
-                    className="flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
                     title="Atur Ikon, Tautan COA & Penjelasan Laporan"
                   >
                     <Link2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Ikon & COA</span>
+                    <span className="hidden sm:inline">Ikon &amp; COA</span>
                   </button>
                 )}
 
@@ -1804,7 +1833,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => startRename(node)}
-                    className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer"
+                    className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded-lg transition cursor-pointer shrink-0"
                     title={linkedCount > 0 ? `Aktif (${linkedCount} Tx): Ubah nama atau alihkan transaksi` : 'Ubah Nama Kategori'}
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -1816,7 +1845,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDelete(node.id, node.name)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                    className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition cursor-pointer shrink-0"
                     title={linkedCount > 0 ? `Aktif (${linkedCount} Tx): Hapus atau alihkan transaksi massal` : 'Hapus Kategori'}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -1826,9 +1855,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             )}
           </div>
 
-          {hasChildren && (isExpanded || Boolean(queryLower) || statusFilter !== 'all') && (
-            <div className="border-l-2 border-slate-100 ml-4 my-0.5">
-              {renderTreeNodes(node.children!, depth + 1)}
+          {hasChildren && hasVisibleChildren && (isExpanded || Boolean(queryLower) || statusFilter !== 'all') && (
+            <div className="border-l border-slate-200/80 dark:border-slate-800 ml-4 my-0.5">
+              {renderedChildren}
             </div>
           )}
         </div>
@@ -2252,293 +2281,360 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         />
       )}
 
-      {/* SUB TAB 1: MASTER KATEGORI BERTINGKAT */}
+      {/* SUB TAB 1: MASTER KATEGORI BERTINGKAT (UNIFIED SINGLE VIEW) */}
       {activeSubTab === 'hierarchy' && (
-        <div className="space-y-5 animate-fadeIn">
-          {/* BAR CHART VISUALIZATION CARD */}
-          <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-2xl p-6 text-white shadow-xl border border-slate-700/60 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-700/60 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-400">
-                  <BarChart3 className="h-6 w-6" />
+        <ErrorBoundary fallbackTitle="Anomali pada Hirarki Kategori">
+          <div className="space-y-4 animate-fadeIn">
+            {/* COLLAPSIBLE TRANSACTION DISTRIBUTION PANEL */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsDistributionExpanded((prev) => !prev)}
+                aria-expanded={isDistributionExpanded}
+                className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-5 py-3.5 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 shrink-0">
+                    <BarChart3 className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                        Distribusi Transaksi per Kategori
+                      </h3>
+                      <span className="text-xs text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                      <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        {categoryStats.length} kategori terpakai · {totalTransactionsCount.toLocaleString('id-ID')} transaksi
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2">
-                    Distribusi Transaksi per Kategori
-                    <span className="text-[10px] font-bold bg-blue-500/30 text-blue-300 border border-blue-400/30 px-2 py-0.5 rounded-full">
-                      Live Analytics
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-300 font-medium mt-0.5">
-                    Lihat frekuensi & aktivitas transaksi per kategori secara langsung untuk memvalidasi kategori paling aktif sebelum melakukan pengeditan atau penghapusan.
-                  </p>
+
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400 shrink-0 whitespace-nowrap self-end sm:self-auto">
+                  <span>{isDistributionExpanded ? 'Lipat Grafik' : 'Lihat Grafik'}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-200 ${
+                      isDistributionExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
                 </div>
-              </div>
+              </button>
 
-              {/* Chart Metric Toggle */}
-              <div className="flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setChartMetric('count')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    chartMetric === 'count'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Jumlah Transaksi (Tx)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartMetric('amount')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    chartMetric === 'amount'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Total Nominal (Rp)
-                </button>
-              </div>
-            </div>
+              {isDistributionExpanded && (
+                <div className="border-t border-slate-100 dark:border-slate-800 p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Frekuensi dan total nominal per kategori untuk memvalidasi kategori paling aktif sebelum pengeditan atau penghapusan.
+                    </p>
 
-            {categoryStats.length === 0 ? (
-              <div className="p-8 text-center bg-slate-800/40 rounded-xl border border-slate-700/50 space-y-2">
-                <Info className="h-8 w-8 text-slate-500 mx-auto" />
-                <p className="text-sm font-semibold text-slate-300">Belum ada transaksi tercatat.</p>
-                <p className="text-xs text-slate-400">Tambahkan transaksi di Jurnal untuk melihat grafik distribusi aktivitas kategori di sini.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Recharts Bar Chart */}
-                <div className="lg:col-span-7 h-64 w-full bg-slate-900/60 p-3 rounded-xl border border-slate-700/50">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={categoryStats.slice(0, 8)}
-                      layout="vertical"
-                      margin={{ top: 10, right: 20, left: 20, bottom: 5 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} horizontal={false} />
-                      <XAxis type="number" stroke="#94a3b8" tick={{ fontSize: 10 }} />
-                      <YAxis
-                        type="category"
-                        dataKey="name"
-                        stroke="#e2e8f0"
-                        tick={{ fontSize: 11, fontWeight: 700 }}
-                        width={110}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#334155',
-                          borderRadius: '12px',
-                          color: '#fff',
-                          fontSize: '12px',
-                          fontWeight: 'bold',
-                        }}
-                        formatter={(value: any) => [
+                    {/* Chart Metric Toggle */}
+                    <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0 self-start sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setChartMetric('count')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                           chartMetric === 'count'
-                            ? `${value} Transaksi`
-                            : `Rp ${Number(value).toLocaleString('id-ID')}`,
-                          chartMetric === 'count' ? 'Frekuensi' : 'Total Nominal',
-                        ]}
-                      />
-                      <Bar dataKey={chartMetric === 'count' ? 'count' : 'totalAmount'} radius={[0, 8, 8, 0]}>
-                        {categoryStats.slice(0, 8).map((_, index) => (
-                          <Cell
-                            key={`cell-${index}`}
-                            fill={
-                              index === 0
-                                ? '#3b82f6'
-                                : index === 1
-                                ? '#10b981'
-                                : index === 2
-                                ? '#f59e0b'
-                                : index === 3
-                                ? '#8b5cf6'
-                                : '#06b6d4'
-                            }
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-
-                {/* Ranking Summary List */}
-                <div className="lg:col-span-5 space-y-2.5 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>Top Active Categories</span>
-                    <span>{categoryStats.length} Kategori Digunakan</span>
-                  </h4>
-
-                  {categoryStats.slice(0, 6).map((stat, idx) => {
-                    const pct = totalTransactionsCount > 0 ? Math.round((stat.count / totalTransactionsCount) * 100) : 0;
-                    return (
-                      <div
-                        key={stat.name}
-                        onClick={() => setSearchQuery(stat.name)}
-                        className="p-2.5 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl transition cursor-pointer group flex items-center justify-between gap-3"
-                        title="Klik untuk mencari kategori ini di pohon hirarki"
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-200 mb-1">
-                            <span className="truncate flex items-center gap-1.5">
-                              <span className="text-[10px] bg-slate-700 text-slate-300 px-1.5 py-0.2 rounded font-mono">
-                                #{idx + 1}
-                              </span>
-                              {stat.name}
-                            </span>
-                            <span className="text-blue-400 font-extrabold shrink-0 ml-2">
-                              {stat.count} Tx ({pct}%)
-                            </span>
-                          </div>
+                        Jumlah Transaksi (Tx)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChartMetric('amount')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                          chartMetric === 'amount'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        Total Nominal (Rp)
+                      </button>
+                    </div>
+                  </div>
 
-                          {/* Progress Bar */}
-                          <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                            <div
-                              className="bg-gradient-to-r from-blue-500 to-teal-400 h-full rounded-full transition-all duration-500"
-                              style={{ width: `${Math.min(100, Math.max(5, pct))}%` }}
-                            ></div>
-                          </div>
-
-                          <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1">
-                            <span>Total Rp {stat.totalAmount.toLocaleString('id-ID')}</span>
-                            <span className="text-slate-400 group-hover:text-blue-300 transition flex items-center gap-0.5">
-                              Cari di pohon <ArrowRight className="h-2.5 w-2.5" />
-                            </span>
-                          </div>
-                        </div>
+                  {categoryStats.length === 0 ? (
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                      <Info className="h-6 w-6 text-slate-400 mx-auto" />
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Belum ada transaksi tercatat.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Tambahkan transaksi di Jurnal untuk melihat grafik distribusi aktivitas kategori di sini.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                      {/* Recharts Bar Chart */}
+                      <div className="lg:col-span-7 h-64 w-full bg-slate-50/70 dark:bg-slate-950/50 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart
+                            data={categoryStats.slice(0, 8)}
+                            layout="vertical"
+                            margin={{ top: 8, right: 18, left: 12, bottom: 4 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} horizontal={false} />
+                            <XAxis type="number" stroke="#64748b" tick={{ fontSize: 10 }} />
+                            <YAxis
+                              type="category"
+                              dataKey="name"
+                              stroke="#64748b"
+                              tick={{ fontSize: 11, fontWeight: 600 }}
+                              width={116}
+                            />
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: '#0f172a',
+                                borderColor: '#334155',
+                                borderRadius: '10px',
+                                color: '#f8fafc',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                              }}
+                              formatter={(value: any) => [
+                                chartMetric === 'count'
+                                  ? `${Number(value).toLocaleString('id-ID')} Transaksi`
+                                  : `Rp ${Number(value).toLocaleString('id-ID')}`,
+                                chartMetric === 'count' ? 'Frekuensi' : 'Total Nominal',
+                              ]}
+                            />
+                            <Bar dataKey={chartMetric === 'count' ? 'count' : 'totalAmount'} radius={[0, 6, 6, 0]}>
+                              {categoryStats.slice(0, 8).map((_, index) => (
+                                <Cell
+                                  key={`cell-${index}`}
+                                  fill={
+                                    index === 0
+                                      ? '#2563eb'
+                                      : index === 1
+                                      ? '#059669'
+                                      : index === 2
+                                      ? '#d97706'
+                                      : index === 3
+                                      ? '#7c3aed'
+                                      : '#0891b2'
+                                  }
+                                />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
 
-          {/* MAIN CATEGORY TREE CARD */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden space-y-4 p-5 animate-fadeIn">
-            {/* Header Bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-base font-black text-slate-800 tracking-tight flex items-center gap-2">
-                  <span>Pengelola Hirarki Kategori Keuangan (Categorization Tree)</span>
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Kelola struktur hirarki kategori pemasukan, pengeluaran, dan ekuitas. Indikator hijau menandakan kategori aktif ber-transaksi.
-                </p>
-              </div>
+                      {/* Ranking Summary List */}
+                      <div className="lg:col-span-5 space-y-2 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
+                        <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400 pb-1">
+                          <span>Kategori Paling Aktif</span>
+                          <span className="font-mono tabular-nums">{categoryStats.length} dipakai</span>
+                        </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleBulkAutoMatchCategoryIcons}
-                  className="px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                  title="Cocokkan otomatis nama kategori & akun tanpa ikon manual ke logo brand populer Indonesia (BCA, GoPay, PLN, Shopee, dll.)"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                  <span>Auto-Cocokkan Ikon</span>
-                  {categoryBrandAutoMatchPreview.matchedItems.length + accountBrandAutoMatchPreview.matchedItems.length > 0 && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-mono font-extrabold bg-indigo-600 text-white rounded-md">
-                      {categoryBrandAutoMatchPreview.matchedItems.length + accountBrandAutoMatchPreview.matchedItems.length}
-                    </span>
+                        {categoryStats.slice(0, 6).map((stat, idx) => {
+                          const pct = totalTransactionsCount > 0 ? Math.round((stat.count / totalTransactionsCount) * 100) : 0;
+                          return (
+                            <button
+                              key={stat.name}
+                              type="button"
+                              onClick={() => setSearchQuery(stat.name)}
+                              className="w-full text-left p-2.5 bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 rounded-xl transition cursor-pointer group space-y-1.5"
+                              title="Klik untuk mencari kategori ini di pohon hirarki"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                                  <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500 mr-1.5">
+                                    #{idx + 1}
+                                  </span>
+                                  {stat.name}
+                                </span>
+                                <span className="font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400 shrink-0">
+                                  {stat.count} Tx ({pct}%)
+                                </span>
+                              </div>
+
+                              <div className="w-full bg-slate-200/80 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                                <div
+                                  className="bg-blue-600 dark:bg-blue-500 h-full rounded-full"
+                                  style={{ width: `${Math.min(100, Math.max(4, pct))}%` }}
+                                />
+                              </div>
+
+                              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                                <span className="font-mono tabular-nums">
+                                  Rp {stat.totalAmount.toLocaleString('id-ID')}
+                                </span>
+                                <span className="text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition inline-flex items-center gap-0.5">
+                                  Cari di pohon <ArrowRight className="h-3 w-3" />
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={expandAll}
-                  className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
-                >
-                  Buka Semua
-                </button>
-                <button
-                  type="button"
-                  onClick={collapseAll}
-                  className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
-                >
-                  Tutup Semua
-                </button>
-                <button
-                  type="button"
-                  onClick={onResetToDefault}
-                  className="px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer flex items-center gap-1"
-                  title="Kembalikan ke susunan awal bawaan"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Default
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAddCategoryModal('type-expense', 'group')}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer shadow-md"
-                >
-                  <Plus className="h-4 w-4" />
-                  + Tambah Kategori Baru
-                </button>
-              </div>
+                </div>
+              )}
             </div>
 
-            {/* STATUS FILTER BUTTONS & SEARCH BAR */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-              {/* Status Filter Chips */}
-              <div className="md:col-span-7 flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('all')}
-                  className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                    statusFilter === 'all'
-                      ? 'bg-white text-slate-800 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Semua ({allCategoryNames.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('active')}
-                  className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                    statusFilter === 'active'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-emerald-700 hover:bg-emerald-50'
-                  }`}
-                >
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
-                  ● Aktif ({activeCategoriesCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('inactive')}
-                  className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                    statusFilter === 'inactive'
-                      ? 'bg-slate-700 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  <Archive className="h-3.5 w-3.5 text-slate-400" />
-                  ○ Pasif / Arsip ({inactiveCategoriesCount})
-                </button>
-              </div>
+            {/* PRIMARY FULL-WIDTH CATEGORY TREE CARD */}
+            {(() => {
+              const renderedTree = renderTreeNodes(categories);
+              const hasAnyVisibleNode = renderedTree.some((node) => node !== null);
+              const autoMatchCount =
+                categoryBrandAutoMatchPreview.matchedItems.length +
+                accountBrandAutoMatchPreview.matchedItems.length;
 
-              {/* Search input */}
-              <div className="md:col-span-5 relative">
-                <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Cari kategori atau sub-kategori..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
+              return (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden space-y-4 p-5">
+                  {/* Header Bar */}
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                        Pengelola Hirarki Kategori Keuangan (Categorization Tree)
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Kelola struktur kategori pemasukan, pengeluaran, aset, kewajiban, dan tautan kode COA dalam satu daftar terpadu.
+                      </p>
+                    </div>
 
-            {/* Tree View Container */}
-            <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/50 max-h-[32rem] overflow-y-auto space-y-1">
-              {renderTreeNodes(categories)}
-            </div>
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleBulkAutoMatchCategoryIcons}
+                        className="px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        title="Cocokkan otomatis nama kategori & akun tanpa ikon manual ke logo brand populer Indonesia (BCA, GoPay, PLN, Shopee, dll.)"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <span>Auto-Cocokkan Ikon</span>
+                        {autoMatchCount > 0 && (
+                          <span className="font-mono tabular-nums text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                            ({autoMatchCount})
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={expandAll}
+                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Buka Semua
+                      </button>
+                      <button
+                        type="button"
+                        onClick={collapseAll}
+                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Tutup Semua
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onResetToDefault}
+                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        title="Kembalikan ke susunan awal bawaan"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                        <span>Reset Default</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openAddCategoryModal('type-expense', 'group')}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Plus className="h-4 w-4 shrink-0" />
+                        <span>Tambah Kategori Baru</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* STATUS FILTER SEGMENTED CONTROL & SEARCH BAR */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div className="md:col-span-7 flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => setStatusFilter('all')}
+                        className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
+                          statusFilter === 'all'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        }`}
+                      >
+                        Semua ({allCategoryNames.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStatusFilter('active')}
+                        className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
+                          statusFilter === 'active'
+                            ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400'
+                        }`}
+                      >
+                        Aktif ({activeCategoriesCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStatusFilter('inactive')}
+                        className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
+                          statusFilter === 'inactive'
+                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        }`}
+                      >
+                        Pasif / Arsip ({inactiveCategoriesCount})
+                      </button>
+                    </div>
+
+                    {/* Search input */}
+                    <div className="md:col-span-5 relative">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        placeholder="Cari nama kategori atau kode COA..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-8 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Hapus pencarian kategori"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Single Tree View Container */}
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 bg-slate-50/50 dark:bg-slate-950/40 max-h-[38rem] overflow-y-auto space-y-0.5">
+                    {hasAnyVisibleNode ? (
+                      renderedTree
+                    ) : (
+                      <div className="py-10 px-4 text-center space-y-2.5">
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                          Tidak ada kategori yang cocok dengan filter saat ini.
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Coba ubah kata kunci pencarian atau tampilkan kembali seluruh status kategori.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery('');
+                            setStatusFilter('all');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Reset Filter</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
-        </div>
+        </ErrorBoundary>
       )}
 
       {/* SUB TAB 2: MASTER COA & SINKRONISASI AKUN REKENING */}
@@ -2884,157 +2980,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         </div>
       )}
 
-      {/* SUB TAB 1: KATEGORI BERTINGKAT */}
-      {activeSubTab === 'hierarchy' && (
-        <ErrorBoundary fallbackTitle="Anomali pada Hirarki Kategori">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* LEFT COLUMN: HIERARCHY TREE VIEW */}
-            <div className="lg:col-span-7 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-              {/* TREE CONTROLS & SEARCH BAR */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Cari nama kategori transaksi..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0 justify-end">
-                  {/* Status Filter Dropdown */}
-                  <div className="relative">
-                    <select
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
-                      className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                    >
-                      <option value="all">Semua Status ({allCategoryNames.length})</option>
-                      <option value="active">🟢 Hanya Aktif ({activeCategoriesCount})</option>
-                      <option value="inactive">📦 Hanya Pasif / Arsip ({inactiveCategoriesCount})</option>
-                    </select>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={expandAll}
-                    className="p-2 text-xs font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer"
-                    title="Buka Seluruh Node Kategori"
-                  >
-                    Buka Semua
-                  </button>
-                  <button
-                    type="button"
-                    onClick={collapseAll}
-                    className="p-2 text-xs font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer"
-                    title="Tutup Node Kategori"
-                  >
-                    Tutup Semua
-                  </button>
-                </div>
-              </div>
-
-              {/* RENDER TREE CONTAINER */}
-              <div className="space-y-1 pt-1 max-h-[600px] overflow-y-auto pr-1">
-                {renderTreeNodes(categories)}
-              </div>
-            </div>
-
-            {/* RIGHT COLUMN: DISTRIBUTION STATS BAR CHART */}
-            <div className="lg:col-span-5 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-xl">
-                    <BarChart3 className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-xs uppercase tracking-wider">
-                      Distribusi Transaksi per Kategori
-                    </h3>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      Statistik penggunaan kategori pada jurnal keuangan Anda
-                    </p>
-                  </div>
-                </div>
-
-                {/* Metric Selector Toggle */}
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setChartMetric('count')}
-                    className={`px-2 py-1 text-[10px] font-extrabold rounded-md transition cursor-pointer ${
-                      chartMetric === 'count'
-                        ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                  >
-                    Jumlah Tx
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartMetric('amount')}
-                    className={`px-2 py-1 text-[10px] font-extrabold rounded-md transition cursor-pointer ${
-                      chartMetric === 'amount'
-                        ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                  >
-                    Nominal Rp
-                  </button>
-                </div>
-              </div>
-
-              {/* STATS LIST */}
-              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-                {categoryStats.map((item) => {
-                  const maxVal = categoryStats[0]
-                    ? chartMetric === 'count'
-                      ? categoryStats[0].count
-                      : categoryStats[0].totalAmount
-                    : 1;
-                  const currentVal = chartMetric === 'count' ? item.count : item.totalAmount;
-                  const pct = Math.min(100, Math.round((currentVal / (maxVal || 1)) * 100));
-
-                  return (
-                    <div key={item.name} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-                        <span className="truncate pr-2">{item.name}</span>
-                        <span className="shrink-0 font-mono text-[11px]">
-                          {chartMetric === 'count'
-                            ? `${item.count} Tx`
-                            : `Rp ${item.totalAmount.toLocaleString('id-ID')}`}
-                        </span>
-                      </div>
-                      <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {categoryStats.length === 0 && (
-                  <p className="text-xs text-center text-slate-400 py-8">
-                    Belum ada data transaksi jurnal yang tercatat.
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        </ErrorBoundary>
-      )}
 
       {/* SUB TAB 3: VISUAL TREE RELASI COA & AKUN */}
       {activeSubTab === 'tree-view' && (
