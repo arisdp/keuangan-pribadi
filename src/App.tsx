@@ -136,7 +136,7 @@ import {
   MasterReferenceCatalog,
   mergeMasterReferenceCatalog,
 } from './utils/masterReferenceCatalog';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useTheme } from './ThemeContext';
 
 import { 
@@ -165,7 +165,11 @@ import {
   FolderTree,
   Database,
   RefreshCw,
-  ScrollText
+  ScrollText,
+  Copy,
+  Check,
+  Home,
+  Car
 } from 'lucide-react';
 
 const generateUniqueId = (prefix: string): string => {
@@ -321,8 +325,14 @@ export default function App() {
   const [pgHydrationError, setPgHydrationError] = useState<string | null>(null);
   const [pgReloadCounter, setPgReloadCounter] = useState<number>(0);
   const [showPgCardMetadata, setShowPgCardMetadata] = useState<boolean>(false);
+  const prefersReducedMotion = useReducedMotion();
   const [pgCardStatus, setPgCardStatus] = useState<'Aktif' | 'Tertunda' | 'Selesai'>('Aktif');
+  const [pgAssetSubCategory, setPgAssetSubCategory] = useState<'all' | 'properti' | 'kendaraan'>('all');
   const [pgCardNote, setPgCardNote] = useState<string>('');
+  const [pgNoteSaveState, setPgNoteSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const pgNoteSaveTimerRef = useRef<number | null>(null);
+  const pgNoteIdleTimerRef = useRef<number | null>(null);
+  const [pgMetadataCopied, setPgMetadataCopied] = useState<boolean>(false);
   const [showPgStatusMenu, setShowPgStatusMenu] = useState<boolean>(false);
   const pgStatusMenuRef = useRef<HTMLDivElement | null>(null);
   const pendingInitialSeedRef = useRef<'empty' | 'sample' | null>(null);
@@ -336,6 +346,13 @@ export default function App() {
       // Ignore storage access errors
     }
   }, [currentUser?.username]);
+
+  useEffect(() => {
+    return () => {
+      if (pgNoteSaveTimerRef.current !== null) window.clearTimeout(pgNoteSaveTimerRef.current);
+      if (pgNoteIdleTimerRef.current !== null) window.clearTimeout(pgNoteIdleTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showPgStatusMenu) return;
@@ -4206,232 +4223,677 @@ export default function App() {
       },
     ];
     const activeStatusMeta = statusOptions.find((opt) => opt.value === pgCardStatus) || statusOptions[0];
+    const propertyAssets = fixedAssets.filter(
+      (asset) =>
+        asset.category === 'Properti & Tanah' ||
+        asset.category.toLowerCase().includes('properti') ||
+        asset.category.toLowerCase().includes('tanah')
+    );
+    const vehicleAssets = fixedAssets.filter(
+      (asset) =>
+        asset.category === 'Kendaraan' ||
+        asset.category.toLowerCase().includes('kendaraan')
+    );
+    const propertyAssetsCount = propertyAssets.length;
+    const vehicleAssetsCount = vehicleAssets.length;
+    const propertyAssetsTotal = propertyAssets.reduce(
+      (sum, asset) => sum + (Number.isFinite(asset.purchasePrice) ? asset.purchasePrice : 0),
+      0
+    );
+    const vehicleAssetsTotal = vehicleAssets.reduce(
+      (sum, asset) => sum + (Number.isFinite(asset.purchasePrice) ? asset.purchasePrice : 0),
+      0
+    );
+    const selectedAssetSubCategoryLabel =
+      pgAssetSubCategory === 'properti'
+        ? 'Properti & Tanah'
+        : pgAssetSubCategory === 'kendaraan'
+          ? 'Kendaraan'
+          : 'Semua Aset';
+    const selectedAssetSubCategoryCount =
+      pgAssetSubCategory === 'properti'
+        ? propertyAssetsCount
+        : pgAssetSubCategory === 'kendaraan'
+          ? vehicleAssetsCount
+          : fixedAssets.length;
+    const selectedAssetSubCategoryTotal =
+      pgAssetSubCategory === 'properti'
+        ? propertyAssetsTotal
+        : pgAssetSubCategory === 'kendaraan'
+          ? vehicleAssetsTotal
+          : fixedAssets.reduce(
+              (sum, asset) => sum + (Number.isFinite(asset.purchasePrice) ? asset.purchasePrice : 0),
+              0
+            );
 
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 font-sans">
-        <div className="relative max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-5 will-change-transform transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.025] active:scale-[1.01] hover:border-blue-400/60 hover:shadow-[0_28px_60px_-14px_rgba(2,6,23,0.85),0_12px_28px_-8px_rgba(37,99,235,0.35),0_0_0_1px_rgba(96,165,250,0.22)] motion-reduce:transition-none motion-reduce:transform-none">
-          {/* Interactive top-right status badge & dropdown selector */}
-          <div ref={pgStatusMenuRef} className="absolute top-4 right-4 z-20">
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={showPgStatusMenu}
-              onClick={() => setShowPgStatusMenu((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${activeStatusMeta.badgeClass}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${activeStatusMeta.dotClass}`} />
-              <span>{pgCardStatus}</span>
-              <ChevronDown
-                className={`h-3 w-3 opacity-80 transition-transform duration-150 ${
-                  showPgStatusMenu ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 sm:p-6 md:p-8 font-sans">
+        <div className="relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-7 lg:p-8 bg-slate-900 border-slate-800 shadow-2xl text-left will-change-transform transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.025] active:scale-[1.01] hover:border-blue-400/60 hover:shadow-[0_28px_60px_-14px_rgba(2,6,23,0.85),0_12px_28px_-8px_rgba(37,99,235,0.35),0_0_0_1px_rgba(96,165,250,0.22)] motion-reduce:transition-none motion-reduce:transform-none">
+          {/* Card Header Bar: Identity on left, interactive status selector on top right */}
+          <div className="flex items-start justify-between gap-4 pb-5 mb-5 md:pb-6 md:mb-6 border-b border-slate-800/80">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
+                {pgHydrationError ? (
+                  <AlertTriangle className="h-5 w-5 text-rose-400" />
+                ) : (
+                  <Database className="h-5 w-5 animate-pulse" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base md:text-lg font-extrabold text-white leading-snug">
+                  {pgHydrationError
+                    ? 'Gagal Memuat Data dari PostgreSQL'
+                    : 'Menyinkronkan Ledger PostgreSQL...'}
+                </h2>
+                <p className="text-[11px] font-medium text-slate-400 mt-0.5 truncate">
+                  PostgreSQL Single Source of Truth · @{currentUser.username}
+                </p>
+              </div>
+            </div>
 
-            <div
-              role="listbox"
-              aria-label="Pilih status kartu"
-              className={`absolute right-0 mt-1.5 w-36 rounded-xl bg-slate-900/95 backdrop-blur-md border border-slate-700/80 shadow-xl p-1 text-left origin-top-right transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                showPgStatusMenu
-                  ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-                  : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'
-              }`}
-            >
-              {statusOptions.map((option) => {
-                const isSelected = pgCardStatus === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => {
-                      setPgCardStatus(option.value);
-                      setShowPgStatusMenu(false);
-                    }}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-slate-800 text-white'
-                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <span className={`h-1.5 w-1.5 rounded-full ${option.optionDotClass}`} />
-                      <span>{option.value}</span>
-                    </span>
-                    {isSelected && <span className="text-[10px] text-blue-400 font-bold">✓</span>}
-                  </button>
-                );
-              })}
+            {/* Interactive top-right status badge & dropdown selector */}
+            <div ref={pgStatusMenuRef} className="relative z-20 shrink-0">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={showPgStatusMenu}
+                onClick={() => setShowPgStatusMenu((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${activeStatusMeta.badgeClass}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${activeStatusMeta.dotClass}`} />
+                <span>{pgCardStatus}</span>
+                <ChevronDown
+                  className={`h-3 w-3 opacity-80 transition-transform duration-150 ${
+                    showPgStatusMenu ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <div
+                role="listbox"
+                aria-label="Pilih status kartu"
+                className={`absolute right-0 mt-1.5 w-36 rounded-xl bg-slate-900/95 backdrop-blur-md border border-slate-700/80 shadow-xl p-1 text-left origin-top-right transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                  showPgStatusMenu
+                    ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
+                    : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'
+                }`}
+              >
+                {statusOptions.map((option) => {
+                  const isSelected = pgCardStatus === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setPgCardStatus(option.value);
+                        setShowPgStatusMenu(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-slate-800 text-white'
+                          : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <span className={`h-1.5 w-1.5 rounded-full ${option.optionDotClass}`} />
+                        <span>{option.value}</span>
+                      </span>
+                      {isSelected && <span className="text-[10px] text-blue-400 font-bold">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div className="w-14 h-14 mx-auto mt-2 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-            {pgHydrationError ? (
-              <AlertTriangle className="h-7 w-7 text-rose-400" />
-            ) : (
-              <Database className="h-7 w-7 animate-pulse" />
-            )}
-          </div>
+          {/* Two-column internal layout calibrated for balanced proportions on tablet & desktop */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-7 lg:gap-8 items-start">
+            {/* Left Column: Sync status details, primary actions & session summary */}
+            <div className="space-y-4 md:pr-6 lg:pr-7 md:border-r md:border-slate-800/80">
+              {pgHydrationError ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Untuk menjaga konsistensi saldo dan mencegah perbedaan data antar komputer, aplikasi hanya memuat data langsung dari PostgreSQL.
+                  </p>
+                  <div className="p-3 bg-rose-950/60 border border-rose-800/60 rounded-xl text-[11px] font-mono text-rose-300 break-words">
+                    {pgHydrationError}
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPgReloadCounter((c) => c + 1)}
+                      className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      <span>Coba Muat Ulang</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={executeLogout}
+                      className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition cursor-pointer"
+                    >
+                      Keluar Akun
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Mengambil data rekening, transaksi, Master COA, kategori, dan portofolio aset terbaru untuk{' '}
+                    <strong className="text-white">{currentUser.fullName || currentUser.username}</strong>.
+                  </p>
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-[11px] font-semibold text-blue-300">
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-400" />
+                    <span>Sinkronisasi aktif dengan database</span>
+                  </div>
+                </div>
+              )}
 
-          {pgHydrationError ? (
-            <>
-              <div className="space-y-2">
-                <h2 className="text-lg font-extrabold text-white">Gagal Memuat Data dari PostgreSQL</h2>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Untuk menjaga konsistensi saldo dan mencegah perbedaan data antar komputer, aplikasi hanya memuat data langsung dari PostgreSQL.
-                </p>
-                <div className="p-2.5 bg-rose-950/60 border border-rose-800/60 rounded-xl text-[11px] font-mono text-rose-300 break-words">
-                  {pgHydrationError}
+              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/70">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Ringkasan Sesi
+                  </span>
+                  <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                    Muat #{pgReloadCounter + 1}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Pengguna</span>
+                  <span className="font-semibold text-slate-200 truncate">
+                    @{currentUser.username}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Mode Antarmuka</span>
+                  <span className="font-semibold text-blue-300">
+                    {appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-400">Total Aset Tetap</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-200">
+                    {fixedAssets.length} item
+                  </span>
                 </div>
               </div>
-              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPgReloadCounter((c) => c + 1)}
-                  className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>Coba Muat Ulang</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={executeLogout}
-                  className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition cursor-pointer"
-                >
-                  Keluar Akun
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="space-y-2">
-              <h2 className="text-lg font-extrabold text-white">Menyinkronkan Ledger PostgreSQL...</h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Mengambil data rekening, transaksi, Master COA, kategori, dan portofolio terbaru untuk{' '}
-                <strong className="text-slate-200">{currentUser.fullName || currentUser.username}</strong>.
-              </p>
-              <div className="flex items-center justify-center gap-2 pt-2 text-[11px] font-semibold text-blue-400">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                <span>PostgreSQL Single Source of Truth</span>
-              </div>
             </div>
-          )}
 
-          {/* Expandable additional metadata toggle with smooth transition animation */}
-          <div className="pt-2 border-t border-slate-800/80">
-            <button
-              type="button"
-              aria-expanded={showPgCardMetadata}
-              aria-controls="pg-card-metadata-panel"
-              onClick={() => setShowPgCardMetadata((prev) => !prev)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors cursor-pointer"
-            >
-              <span>{showPgCardMetadata ? 'Sembunyikan Detail Metadata' : 'Lihat Detail Metadata'}</span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                  showPgCardMetadata ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+            {/* Right Column: Asset sub-categories (Properti & Kendaraan) & expandable metadata drawer */}
+            <div className="space-y-4 pt-5 md:pt-0 border-t md:border-t-0 border-slate-800/80">
+              {/* Sub-Kategori Aset: Properti & Kendaraan */}
+              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Sub-Kategori Aset
+                  </span>
+                  {pgAssetSubCategory !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => setPgAssetSubCategory('all')}
+                      className="text-[10px] font-semibold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+                    >
+                      Tampilkan Semua
+                    </button>
+                  ) : (
+                    <span className="text-[10px] text-slate-500">Pilih sub-kategori</span>
+                  )}
+                </div>
 
-            <div
-              id="pg-card-metadata-panel"
-              aria-hidden={!showPgCardMetadata}
-              className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                showPgCardMetadata
-                  ? 'grid-rows-[1fr] opacity-100 mt-2'
-                  : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'
-              }`}
-            >
-              <div className="overflow-hidden">
-                <div
-                  className={`p-3.5 rounded-xl bg-slate-950/75 border border-slate-800/90 text-left space-y-2 text-[11px] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                    showPgCardMetadata ? 'translate-y-0' : '-translate-y-1.5'
-                  }`}
+                <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+                  <motion.button
+                    type="button"
+                    aria-pressed={pgAssetSubCategory === 'properti'}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                    onClick={() =>
+                      setPgAssetSubCategory((prev) => (prev === 'properti' ? 'all' : 'properti'))
+                    }
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      pgAssetSubCategory === 'properti'
+                        ? 'bg-blue-500/15 border-blue-500/50 text-blue-100 shadow-sm'
+                        : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                        pgAssetSubCategory === 'properti'
+                          ? 'bg-blue-500/20 text-blue-300'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <Home className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-bold leading-tight truncate">
+                        Properti
+                      </span>
+                      <span className="block text-[10px] font-mono tabular-nums text-slate-400 mt-1">
+                        {propertyAssetsCount} aset
+                      </span>
+                      <span className="block text-[9.5px] font-mono tabular-nums text-slate-500 truncate mt-0.5">
+                        {formatCurrencyIDR(propertyAssetsTotal)}
+                      </span>
+                    </span>
+                  </motion.button>
+
+                  <motion.button
+                    type="button"
+                    aria-pressed={pgAssetSubCategory === 'kendaraan'}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                    onClick={() =>
+                      setPgAssetSubCategory((prev) => (prev === 'kendaraan' ? 'all' : 'kendaraan'))
+                    }
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      pgAssetSubCategory === 'kendaraan'
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-100 shadow-sm'
+                        : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                        pgAssetSubCategory === 'kendaraan'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <Car className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-bold leading-tight truncate">
+                        Kendaraan
+                      </span>
+                      <span className="block text-[10px] font-mono tabular-nums text-slate-400 mt-1">
+                        {vehicleAssetsCount} aset
+                      </span>
+                      <span className="block text-[9.5px] font-mono tabular-nums text-slate-500 truncate mt-0.5">
+                        {formatCurrencyIDR(vehicleAssetsTotal)}
+                      </span>
+                    </span>
+                  </motion.button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/70 text-[10px]">
+                  <span className="text-slate-400">
+                    Filter:{' '}
+                    <strong className="font-semibold text-slate-200">
+                      {selectedAssetSubCategoryLabel}
+                    </strong>
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-300">
+                    {selectedAssetSubCategoryCount} · {formatCurrencyIDR(selectedAssetSubCategoryTotal)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Expandable additional metadata toggle with enhanced spring physics animation */}
+              <div>
+                <motion.button
+                  type="button"
+                  aria-expanded={showPgCardMetadata}
+                  aria-controls="pg-card-metadata-panel"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 28, mass: 0.7 }}
+                  onClick={() => setShowPgCardMetadata((prev) => !prev)}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-950/40 border border-slate-800/80 text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-400">Status Kartu</span>
-                    <span className="font-semibold text-slate-200">{pgCardStatus}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-400">Akun Aktif</span>
-                    <span className="font-semibold text-slate-200 truncate">
-                      {currentUser.fullName || currentUser.username} (@{currentUser.username})
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-400">ID Pengguna</span>
-                    <span className="font-mono text-[10px] text-slate-300 truncate max-w-[190px]" title={syncUserId}>
-                      {syncUserId}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-400">Sumber Data</span>
-                    <span className="font-mono text-[10px] text-blue-300">PostgreSQL Ledger</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-400">Mode Antarmuka</span>
-                    <span className="font-semibold text-slate-200">
-                      {appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-slate-400">Percobaan Muat</span>
-                    <span className="font-mono tabular-nums text-slate-300">#{pgReloadCounter + 1}</span>
-                  </div>
+                  <span>{showPgCardMetadata ? 'Sembunyikan Detail Metadata' : 'Lihat Detail Metadata'}</span>
+                  <motion.span
+                    className="inline-flex items-center justify-center"
+                    animate={{
+                      rotate: showPgCardMetadata ? 180 : 0,
+                      scale: showPgCardMetadata ? 1.08 : 1,
+                    }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 440, damping: 19, mass: 0.65 }
+                    }
+                  >
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                  </motion.span>
+                </motion.button>
 
-                  {/* Custom notes input field */}
-                  <div className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="pg-card-custom-note"
-                        className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                <AnimatePresence initial={false}>
+                  {showPgCardMetadata && (
+                    <motion.div
+                      id="pg-card-metadata-panel"
+                      key="pg-card-metadata-panel"
+                      initial={
+                        prefersReducedMotion
+                          ? { height: 'auto', opacity: 1, marginTop: 8 }
+                          : { height: 0, opacity: 0, marginTop: 0 }
+                      }
+                      animate={{
+                        height: 'auto',
+                        opacity: 1,
+                        marginTop: 8,
+                        transition: prefersReducedMotion
+                          ? { duration: 0 }
+                          : {
+                              height: { type: 'spring', stiffness: 280, damping: 21, mass: 0.9 },
+                              marginTop: { type: 'spring', stiffness: 280, damping: 21, mass: 0.9 },
+                              opacity: { duration: 0.2, ease: 'easeOut' },
+                            },
+                      }}
+                      exit={
+                        prefersReducedMotion
+                          ? { height: 0, opacity: 0, marginTop: 0, transition: { duration: 0 } }
+                          : {
+                              height: 0,
+                              opacity: 0,
+                              marginTop: 0,
+                              transition: {
+                                height: { type: 'spring', stiffness: 360, damping: 28, mass: 0.8 },
+                                marginTop: { type: 'spring', stiffness: 360, damping: 28, mass: 0.8 },
+                                opacity: { duration: 0.16, ease: 'easeIn' },
+                              },
+                            }
+                      }
+                      className="overflow-hidden"
+                    >
+                      <motion.div
+                        initial="collapsed"
+                        animate="expanded"
+                        exit="collapsed"
+                        variants={{
+                          collapsed: {
+                            y: prefersReducedMotion ? 0 : -12,
+                            scale: prefersReducedMotion ? 1 : 0.965,
+                            opacity: 0,
+                            transition: prefersReducedMotion
+                              ? { duration: 0 }
+                              : {
+                                  y: { type: 'spring', stiffness: 380, damping: 29, mass: 0.78 },
+                                  scale: { type: 'spring', stiffness: 380, damping: 29, mass: 0.78 },
+                                  opacity: { duration: 0.15, ease: 'easeIn' },
+                                  staggerChildren: 0.025,
+                                  staggerDirection: -1,
+                                },
+                          },
+                          expanded: {
+                            y: 0,
+                            scale: 1,
+                            opacity: 1,
+                            transition: prefersReducedMotion
+                              ? { duration: 0 }
+                              : {
+                                  y: { type: 'spring', stiffness: 320, damping: 20, mass: 0.85 },
+                                  scale: { type: 'spring', stiffness: 320, damping: 20, mass: 0.85 },
+                                  opacity: { duration: 0.22, ease: 'easeOut' },
+                                  staggerChildren: 0.045,
+                                  delayChildren: 0.03,
+                                },
+                          },
+                        }}
+                        className="origin-top p-4 rounded-xl bg-slate-950/75 border border-slate-800/90 text-left space-y-2.5 text-[11px]"
                       >
-                        Catatan Kustom
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] tabular-nums text-slate-500">
-                          {pgCardNote.length}/200
-                        </span>
-                        {pgCardNote.length > 0 && (
-                          <button
-                            type="button"
-                            tabIndex={showPgCardMetadata ? 0 : -1}
-                            onClick={() => {
-                              setPgCardNote('');
+                        <motion.div
+                          variants={{
+                            collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
+                            expanded: {
+                              opacity: 1,
+                              y: 0,
+                              transition: prefersReducedMotion
+                                ? { duration: 0 }
+                                : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
+                            },
+                          }}
+                          className="space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-slate-400">Status Kartu</span>
+                            <span className="font-semibold text-slate-200">{pgCardStatus}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-slate-400">Sub-Kategori Aset</span>
+                            <span className="font-semibold text-slate-200">{selectedAssetSubCategoryLabel}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-slate-400">Akun Aktif</span>
+                            <span className="font-semibold text-slate-200 truncate">
+                              {currentUser.fullName || currentUser.username} (@{currentUser.username})
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-slate-400">ID Pengguna</span>
+                            <span className="font-mono text-[10px] text-slate-300 truncate max-w-[190px]" title={syncUserId}>
+                              {syncUserId}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-slate-400">Sumber Data</span>
+                            <span className="font-mono text-[10px] text-blue-300">PostgreSQL Ledger</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-slate-400">Percobaan Muat</span>
+                            <span className="font-mono tabular-nums text-slate-300">#{pgReloadCounter + 1}</span>
+                          </div>
+                        </motion.div>
+
+                    {/* Custom notes input field with inline auto-save persistence indicator */}
+                    <motion.div
+                      variants={{
+                        collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
+                        expanded: {
+                          opacity: 1,
+                          y: 0,
+                          transition: prefersReducedMotion
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
+                        },
+                      }}
+                      className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="pg-card-custom-note"
+                          className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                        >
+                          Catatan Kustom
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                            {pgCardNote.length}/200
+                          </span>
+                          {pgCardNote.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (pgNoteSaveTimerRef.current !== null) {
+                                  window.clearTimeout(pgNoteSaveTimerRef.current);
+                                }
+                                if (pgNoteIdleTimerRef.current !== null) {
+                                  window.clearTimeout(pgNoteIdleTimerRef.current);
+                                }
+                                setPgCardNote('');
+                                try {
+                                  window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                                } catch {
+                                  // Ignore storage access errors
+                                }
+                                setPgNoteSaveState('saved');
+                                pgNoteIdleTimerRef.current = window.setTimeout(() => {
+                                  setPgNoteSaveState('idle');
+                                }, 1500);
+                              }}
+                              className="text-[10px] font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="relative">
+                        <textarea
+                          id="pg-card-custom-note"
+                          rows={2}
+                          maxLength={200}
+                          value={pgCardNote}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setPgCardNote(nextVal);
+                            setPgNoteSaveState('saving');
+                            if (pgNoteSaveTimerRef.current !== null) {
+                              window.clearTimeout(pgNoteSaveTimerRef.current);
+                            }
+                            if (pgNoteIdleTimerRef.current !== null) {
+                              window.clearTimeout(pgNoteIdleTimerRef.current);
+                            }
+                            pgNoteSaveTimerRef.current = window.setTimeout(() => {
                               try {
-                                window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                                if (nextVal.length > 0) {
+                                  window.localStorage.setItem(`fin_pg_card_note_${currentUser.username}`, nextVal);
+                                } else {
+                                  window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                                }
                               } catch {
                                 // Ignore storage access errors
                               }
-                            }}
-                            className="text-[10px] font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
-                          >
-                            Hapus
-                          </button>
-                        )}
+                              setPgNoteSaveState('saved');
+                              pgNoteIdleTimerRef.current = window.setTimeout(() => {
+                                setPgNoteSaveState('idle');
+                              }, 1800);
+                            }, 320);
+                          }}
+                          placeholder="Tambahkan catatan kustom untuk kartu ini..."
+                          className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 pt-2 pb-6 text-[11px] text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
+                        />
+                        <div
+                          aria-live="polite"
+                          className="pointer-events-none absolute bottom-1.5 right-2 flex items-center"
+                        >
+                          <AnimatePresence mode="wait" initial={false}>
+                            {pgNoteSaveState === 'saving' ? (
+                              <motion.span
+                                key="note-saving"
+                                initial={{ opacity: 0, y: 2 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -2 }}
+                                transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
+                                className="inline-flex items-center gap-1 text-[9.5px] font-medium text-blue-300"
+                              >
+                                <RefreshCw className="h-2.5 w-2.5 animate-spin text-blue-400" />
+                                <span>Menyimpan...</span>
+                              </motion.span>
+                            ) : pgNoteSaveState === 'saved' ? (
+                              <motion.span
+                                key="note-saved"
+                                initial={{ opacity: 0, scale: 0.92 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, y: -2 }}
+                                transition={
+                                  prefersReducedMotion
+                                    ? { duration: 0 }
+                                    : { type: 'spring', stiffness: 460, damping: 24 }
+                                }
+                                className="inline-flex items-center gap-1 text-[9.5px] font-semibold text-emerald-300"
+                              >
+                                <Check className="h-2.5 w-2.5 text-emerald-400" />
+                                <span>Tersimpan</span>
+                              </motion.span>
+                            ) : pgCardNote.length > 0 ? (
+                              <motion.span
+                                key="note-persisted"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+                                className="inline-flex items-center gap-1 text-[9.5px] font-medium text-slate-500"
+                              >
+                                <Check className="h-2.5 w-2.5 text-slate-500" />
+                                <span>Tersimpan otomatis</span>
+                              </motion.span>
+                            ) : null}
+                          </AnimatePresence>
+                        </div>
                       </div>
-                    </div>
-                    <textarea
-                      id="pg-card-custom-note"
-                      rows={2}
-                      maxLength={200}
-                      tabIndex={showPgCardMetadata ? 0 : -1}
-                      value={pgCardNote}
-                      onChange={(e) => {
-                        const nextVal = e.target.value;
-                        setPgCardNote(nextVal);
-                        try {
-                          window.localStorage.setItem(`fin_pg_card_note_${currentUser.username}`, nextVal);
-                        } catch {
-                          // Ignore storage access errors
-                        }
+                    </motion.div>
+
+                    {/* Quick action shortcut buttons */}
+                    <motion.div
+                      variants={{
+                        collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
+                        expanded: {
+                          opacity: 1,
+                          y: 0,
+                          transition: prefersReducedMotion
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
+                        },
                       }}
-                      placeholder="Tambahkan catatan kustom untuk kartu ini..."
-                      className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-2 text-[11px] text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
-                    />
-                  </div>
-                </div>
+                      className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
+                    >
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Pintasan Cepat
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <motion.button
+                          type="button"
+                          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                          onClick={() => {
+                            const summary = [
+                              `Status: ${pgCardStatus}`,
+                              `Akun: ${currentUser.fullName || currentUser.username} (@${currentUser.username})`,
+                              `ID: ${syncUserId}`,
+                              `Mode: ${appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}`,
+                              `Percobaan: #${pgReloadCounter + 1}`,
+                              pgCardNote.trim() ? `Catatan: ${pgCardNote.trim()}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join('\n');
+                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                              navigator.clipboard.writeText(summary).catch(() => {});
+                            }
+                            setPgMetadataCopied(true);
+                            window.setTimeout(() => setPgMetadataCopied(false), 1800);
+                          }}
+                          className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            pgMetadataCopied
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-slate-600'
+                          }`}
+                        >
+                          {pgMetadataCopied ? (
+                            <Check className="h-3 w-3 shrink-0" />
+                          ) : (
+                            <Copy className="h-3 w-3 shrink-0 text-slate-400" />
+                          )}
+                          <span>{pgMetadataCopied ? 'Tersalin' : 'Salin Info'}</span>
+                        </motion.button>
+
+                        <motion.button
+                          type="button"
+                          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                          onClick={() => setPgReloadCounter((c) => c + 1)}
+                          className="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-200 hover:bg-blue-500/15 hover:border-blue-500/40 hover:text-blue-200 text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <RefreshCw className="h-3 w-3 shrink-0 text-blue-400" />
+                          <span>Muat Ulang</span>
+                        </motion.button>
+
+                        <motion.button
+                          type="button"
+                          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                          onClick={() =>
+                            setPgCardStatus((prev) => (prev === 'Selesai' ? 'Aktif' : 'Selesai'))
+                          }
+                          className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            pgCardStatus === 'Selesai'
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
+                              : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-200'
+                          }`}
+                        >
+                          <Check className="h-3 w-3 shrink-0 text-emerald-400" />
+                          <span>{pgCardStatus === 'Selesai' ? 'Aktifkan' : 'Selesai'}</span>
+                        </motion.button>
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
               </div>
             </div>
           </div>
