@@ -4250,12 +4250,13 @@ export default function App() {
         : pgAssetSubCategory === 'kendaraan'
           ? 'Kendaraan'
           : 'Semua Aset';
-    const selectedAssetSubCategoryCount =
+    const selectedAssetSubCategoryItems =
       pgAssetSubCategory === 'properti'
-        ? propertyAssetsCount
+        ? propertyAssets
         : pgAssetSubCategory === 'kendaraan'
-          ? vehicleAssetsCount
-          : fixedAssets.length;
+          ? vehicleAssets
+          : fixedAssets;
+    const selectedAssetSubCategoryCount = selectedAssetSubCategoryItems.length;
     const selectedAssetSubCategoryTotal =
       pgAssetSubCategory === 'properti'
         ? propertyAssetsTotal
@@ -4268,9 +4269,9 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 sm:p-6 md:p-8 font-sans">
-        <div className="relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-7 lg:p-8 bg-slate-900 border-slate-800 shadow-2xl text-left will-change-transform transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.025] active:scale-[1.01] hover:border-blue-400/60 hover:shadow-[0_28px_60px_-14px_rgba(2,6,23,0.85),0_12px_28px_-8px_rgba(37,99,235,0.35),0_0_0_1px_rgba(96,165,250,0.22)] motion-reduce:transition-none motion-reduce:transform-none">
+        <div className="relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-8 lg:p-9 bg-slate-900 border-slate-800 shadow-2xl text-left will-change-transform transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.025] active:scale-[1.01] hover:border-blue-400/60 hover:shadow-[0_28px_60px_-14px_rgba(2,6,23,0.85),0_12px_28px_-8px_rgba(37,99,235,0.35),0_0_0_1px_rgba(96,165,250,0.22)] motion-reduce:transition-none motion-reduce:transform-none">
           {/* Card Header Bar: Identity on left, interactive status selector on top right */}
-          <div className="flex items-start justify-between gap-4 pb-5 mb-5 md:pb-6 md:mb-6 border-b border-slate-800/80">
+          <div className="flex items-start justify-between gap-4 pb-5 mb-6 md:pb-6 md:mb-7 border-b border-slate-800/80">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
                 {pgHydrationError ? (
@@ -4348,51 +4349,53 @@ export default function App() {
             </div>
           </div>
 
-          {/* Two-column internal layout calibrated for balanced proportions on tablet & desktop */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-7 lg:gap-8 items-start">
+          {/* Symmetric two-column internal layout calibrated for balanced proportions on tablet & desktop */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 lg:gap-10 items-stretch">
             {/* Left Column: Sync status details, primary actions & session summary */}
-            <div className="space-y-4 md:pr-6 lg:pr-7 md:border-r md:border-slate-800/80">
-              {pgHydrationError ? (
-                <div className="space-y-3">
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Untuk menjaga konsistensi saldo dan mencegah perbedaan data antar komputer, aplikasi hanya memuat data langsung dari PostgreSQL.
-                  </p>
-                  <div className="p-3 bg-rose-950/60 border border-rose-800/60 rounded-xl text-[11px] font-mono text-rose-300 break-words">
-                    {pgHydrationError}
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setPgReloadCounter((c) => c + 1)}
-                      className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      <span>Coba Muat Ulang</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={executeLogout}
-                      className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition cursor-pointer"
-                    >
-                      Keluar Akun
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Mengambil data rekening, transaksi, Master COA, kategori, dan portofolio aset terbaru untuk{' '}
-                    <strong className="text-white">{currentUser.fullName || currentUser.username}</strong>.
-                  </p>
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-[11px] font-semibold text-blue-300">
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-400" />
-                    <span>Sinkronisasi aktif dengan database</span>
-                  </div>
-                </div>
-              )}
+            <div className="flex flex-col justify-between gap-4 md:gap-5 min-w-0">
+              <div className="p-4 md:p-5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-3.5">
+                {pgHydrationError ? (
+                  <>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Untuk menjaga konsistensi saldo dan mencegah perbedaan data antar komputer, aplikasi hanya memuat data langsung dari PostgreSQL.
+                    </p>
+                    <div className="p-3 bg-rose-950/60 border border-rose-800/60 rounded-xl text-[11px] font-mono text-rose-300 break-words">
+                      {pgHydrationError}
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPgReloadCounter((c) => c + 1)}
+                        className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                        <span>Coba Muat Ulang</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={executeLogout}
+                        className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition cursor-pointer"
+                      >
+                        Keluar Akun
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Mengambil data rekening, transaksi, Master COA, kategori, dan portofolio aset terbaru untuk{' '}
+                      <strong className="text-white">{currentUser.fullName || currentUser.username}</strong>.
+                    </p>
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-[11px] font-semibold text-blue-300">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-400" />
+                      <span>Sinkronisasi aktif dengan database</span>
+                    </div>
+                  </>
+                )}
+              </div>
 
-              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2.5 text-[11px]">
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/70">
+              <div className="p-4 md:p-5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/70">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     Ringkasan Sesi
                   </span>
@@ -4422,9 +4425,9 @@ export default function App() {
             </div>
 
             {/* Right Column: Asset sub-categories (Properti & Kendaraan) & expandable metadata drawer */}
-            <div className="space-y-4 pt-5 md:pt-0 border-t md:border-t-0 border-slate-800/80">
+            <div className="flex flex-col justify-between gap-4 md:gap-5 min-w-0">
               {/* Sub-Kategori Aset: Properti & Kendaraan */}
-              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-3">
+              <div className="p-4 md:p-5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     Sub-Kategori Aset
@@ -4438,11 +4441,11 @@ export default function App() {
                       Tampilkan Semua
                     </button>
                   ) : (
-                    <span className="text-[10px] text-slate-500">Pilih sub-kategori</span>
+                    <span className="text-[10px] text-slate-500">Properti &amp; Kendaraan</span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+                <div className="grid grid-cols-2 gap-3 md:gap-3.5">
                   <motion.button
                     type="button"
                     aria-pressed={pgAssetSubCategory === 'properti'}
@@ -4450,9 +4453,9 @@ export default function App() {
                     onClick={() =>
                       setPgAssetSubCategory((prev) => (prev === 'properti' ? 'all' : 'properti'))
                     }
-                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                    className={`flex items-start gap-2.5 p-3 md:p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                       pgAssetSubCategory === 'properti'
-                        ? 'bg-blue-500/15 border-blue-500/50 text-blue-100 shadow-sm'
+                        ? 'bg-blue-500/15 border-blue-500/60 text-blue-100 ring-1 ring-blue-500/30 shadow-sm'
                         : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700'
                     }`}
                   >
@@ -4485,9 +4488,9 @@ export default function App() {
                     onClick={() =>
                       setPgAssetSubCategory((prev) => (prev === 'kendaraan' ? 'all' : 'kendaraan'))
                     }
-                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                    className={`flex items-start gap-2.5 p-3 md:p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                       pgAssetSubCategory === 'kendaraan'
-                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-100 shadow-sm'
+                        ? 'bg-amber-500/15 border-amber-500/60 text-amber-100 ring-1 ring-amber-500/30 shadow-sm'
                         : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700'
                     }`}
                   >
@@ -4514,16 +4517,42 @@ export default function App() {
                   </motion.button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/70 text-[10px]">
-                  <span className="text-slate-400">
-                    Filter:{' '}
-                    <strong className="font-semibold text-slate-200">
-                      {selectedAssetSubCategoryLabel}
-                    </strong>
-                  </span>
-                  <span className="font-mono tabular-nums text-slate-300">
-                    {selectedAssetSubCategoryCount} · {formatCurrencyIDR(selectedAssetSubCategoryTotal)}
-                  </span>
+                <div className="pt-2.5 border-t border-slate-800/70 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="text-slate-400">
+                      Filter:{' '}
+                      <strong className="font-semibold text-slate-200">
+                        {selectedAssetSubCategoryLabel}
+                      </strong>
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-300">
+                      {selectedAssetSubCategoryCount} · {formatCurrencyIDR(selectedAssetSubCategoryTotal)}
+                    </span>
+                  </div>
+                  {selectedAssetSubCategoryItems.length > 0 ? (
+                    <div className="space-y-1 pt-0.5">
+                      {selectedAssetSubCategoryItems.slice(0, 2).map((asset) => (
+                        <div
+                          key={asset.id}
+                          className="flex items-center justify-between gap-2 text-[10px] px-2 py-1 rounded-lg bg-slate-900/70 border border-slate-800/70"
+                        >
+                          <span className="text-slate-300 truncate">{asset.name}</span>
+                          <span className="font-mono tabular-nums text-slate-400 shrink-0">
+                            {formatCurrencyIDR(asset.purchasePrice)}
+                          </span>
+                        </div>
+                      ))}
+                      {selectedAssetSubCategoryItems.length > 2 && (
+                        <p className="text-[9.5px] text-slate-500 text-right">
+                          +{selectedAssetSubCategoryItems.length - 2} aset lainnya
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-slate-500">
+                      Belum ada aset terdaftar pada kategori {selectedAssetSubCategoryLabel.toLowerCase()}.
+                    </p>
+                  )}
                 </div>
               </div>
 
