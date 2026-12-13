@@ -231,29 +231,29 @@ const CoaAccountTreeVisual: React.FC<{
                   return (
                     <div
                       key={coa.code}
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 space-y-2.5 shadow-xs"
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-2.5 shadow-xs min-w-0"
                     >
-                      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <CoaIconBadge coa={coa} coaList={safeCoaList} size="sm" />
-                          <span className="font-mono font-black text-xs bg-slate-900 dark:bg-blue-600 text-white px-2 py-0.5 rounded shrink-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap min-w-0">
+                          <CoaIconBadge coa={coa} coaList={safeCoaList} size="sm" className="shrink-0" />
+                          <span className="font-mono font-black text-[11px] sm:text-xs bg-slate-900 dark:bg-blue-600 text-white px-2 py-0.5 rounded shrink-0">
                             {coa.code}
                           </span>
-                          <span className="font-extrabold text-slate-800 dark:text-slate-100 text-xs truncate">
+                          <span className="font-extrabold text-slate-800 dark:text-slate-100 text-xs sm:text-[13px] leading-snug break-words sm:truncate min-w-0">
                             {coa.name || 'Tanpa Nama COA'}
                           </span>
                         </div>
-                        <span className="text-[10px] font-mono font-bold text-slate-400 uppercase shrink-0">
+                        <span className="text-[10px] font-mono font-bold text-slate-400 uppercase shrink-0 self-start sm:self-auto">
                           {coa.normalBalance || 'Debet'}
                         </span>
                       </div>
 
                       {/* Linked Accounts under this COA */}
                       <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                           <span>Akun Rekening Terhubung ({linkedAccounts.length})</span>
                           {linkedAccounts.length === 0 && (
-                            <span className="text-amber-600 dark:text-amber-400 font-bold text-[9px]">Belum Ada Rekening</span>
+                            <span className="text-amber-600 dark:text-amber-400 font-bold text-[9px] shrink-0">Belum Ada Rekening</span>
                           )}
                         </div>
 
@@ -262,20 +262,20 @@ const CoaAccountTreeVisual: React.FC<{
                             {linkedAccounts.map((acc) => (
                               <div
                                 key={acc.id || Math.random()}
-                                className="flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-lg p-2 text-xs"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-lg p-2.5 sm:p-2 text-xs"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <AccountBrandBadge account={acc} size="sm" />
+                                  <AccountBrandBadge account={acc} size="sm" className="shrink-0" />
                                   <div className="min-w-0">
-                                    <p className="font-extrabold text-slate-800 dark:text-slate-200 text-xs truncate">
+                                    <p className="font-extrabold text-slate-800 dark:text-slate-200 text-xs leading-snug break-words sm:truncate">
                                       {acc.name || 'Rekening Unnamed'}
                                     </p>
-                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
                                       {acc.accountNumber ? `No: ${maskSensitiveAccountNumber(acc.accountNumber, acc.type)}` : acc.type || 'Akun'}
                                     </p>
                                   </div>
                                 </div>
-                                <span className="text-[10px] font-mono tabular-nums font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded shrink-0">
+                                <span className="text-[10px] font-mono tabular-nums font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded shrink-0 self-start sm:self-auto">
                                   Rp {(acc.currentBalance ?? (acc as any).balance ?? 0).toLocaleString('id-ID')}
                                 </span>
                               </div>
@@ -1645,18 +1645,17 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       });
 
       return (
-        <div key={node.id} className="select-none">
+        <div key={node.id} className="select-none min-w-0">
           <div
-            className={`flex items-start sm:items-center justify-between gap-2.5 py-2 px-3 rounded-xl transition border border-transparent group ${
+            className={`flex flex-col md:flex-row md:items-center justify-between gap-2.5 p-3 sm:p-3.5 md:py-2.5 md:px-3.5 rounded-xl transition border border-transparent group min-w-0 ${
               node.type === 'type'
                 ? 'bg-slate-100/90 dark:bg-slate-800/80 border-slate-200/70 dark:border-slate-700/70 font-bold text-slate-900 dark:text-slate-100 my-1'
                 : node.type === 'group'
                 ? 'hover:bg-white dark:hover:bg-slate-800/70 hover:border-slate-200 dark:hover:border-slate-700 font-semibold text-slate-800 dark:text-slate-100 my-0.5'
                 : 'hover:bg-white dark:hover:bg-slate-800/70 hover:border-slate-200 dark:hover:border-slate-700 text-slate-700 dark:text-slate-200'
             }`}
-            style={{ paddingLeft: `${depth * 18 + 10}px` }}
           >
-            <div className="flex items-start gap-2 min-w-0 flex-1">
+            <div className="flex items-start gap-2.5 min-w-0 flex-1 w-full">
               {hasChildren ? (
                 <button
                   type="button"
@@ -1667,7 +1666,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 </button>
               ) : (
-                <span className="w-6 inline-block text-slate-300 dark:text-slate-600 text-center shrink-0 mt-0.5">·</span>
+                <span className="w-5 sm:w-6 inline-block text-slate-300 dark:text-slate-600 text-center shrink-0 mt-0.5">·</span>
               )}
 
               <CategoryIconBadge
@@ -1711,10 +1710,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   </button>
                 </form>
               ) : (
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
+                <div className="min-w-0 flex-1 space-y-1">
+                  {/* Primary Row: Category Name + Type & Status */}
+                  <div className="flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0">
                     <span
-                      className={`truncate text-xs sm:text-[13px] ${
+                      className={`text-xs sm:text-[13px] leading-snug break-words min-w-0 ${
                         queryLower && node.name.toLowerCase().includes(queryLower)
                           ? 'bg-amber-200/80 dark:bg-amber-500/30 text-slate-900 dark:text-amber-100 font-bold px-1 rounded'
                           : node.type === 'type'
@@ -1725,57 +1725,50 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       {node.name}
                     </span>
 
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true">·</span>
-
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                    <span className="text-[10.5px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {typeLabel}
                     </span>
 
-                    {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
-                      <>
-                        <span className="text-[11px] text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">·</span>
+                    {node.type !== 'type' && (
+                      isActiveStatus ? (
                         <span
-                          className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 shrink-0 whitespace-nowrap"
-                          title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
+                          className="text-[10.5px] sm:text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+                          title={`Aktif: Digunakan oleh ${linkedCount} transaksi di jurnal`}
                         >
-                          Brand {categoryVisual.brand.shortLabel}
+                          Aktif ({linkedCount} Tx)
                         </span>
-                      </>
+                      ) : (
+                        <span
+                          className="text-[10.5px] sm:text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap"
+                          title="Pasif / Arsip: Belum memiliki transaksi terikat"
+                        >
+                          Pasif (0 Tx)
+                        </span>
+                      )
                     )}
+                  </div>
 
-                    <span className="text-[11px] text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">·</span>
-
+                  {/* Secondary Row: COA Mapping & Auto-Detected Brand */}
+                  <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
                     <span
-                      className="text-[11px] font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400 shrink-0"
+                      className="text-[10.5px] sm:text-[11px] font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400 break-words min-w-0"
                       title={`${coaInfo.coaName} · ${coaInfo.reportName}`}
                     >
                       [{coaInfo.coaCode}] {coaInfo.coaName}
                     </span>
 
-                    {node.type !== 'type' && (
-                      <>
-                        <span className="text-[11px] text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true">·</span>
-                        {isActiveStatus ? (
-                          <span
-                            className="text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0"
-                            title={`Aktif: Digunakan oleh ${linkedCount} transaksi di jurnal`}
-                          >
-                            Aktif ({linkedCount} Tx)
-                          </span>
-                        ) : (
-                          <span
-                            className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500 shrink-0"
-                            title="Pasif / Arsip: Belum memiliki transaksi terikat"
-                          >
-                            Pasif (0 Tx)
-                          </span>
-                        )}
-                      </>
+                    {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
+                      <span
+                        className="text-[10.5px] sm:text-[11px] font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap"
+                        title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
+                      >
+                        Brand {categoryVisual.brand.shortLabel}
+                      </span>
                     )}
                   </div>
 
                   {/* Accounting & Report Explanation line */}
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1">
+                  <p className="text-[10.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-2 sm:line-clamp-1 break-words">
                     <span className="font-medium text-slate-600 dark:text-slate-300">{coaInfo.reportName}</span>
                     {' · '}
                     {coaInfo.reportExplanation}
@@ -1785,7 +1778,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             </div>
 
             {!isRenaming && (
-              <div className="flex items-center gap-1 opacity-85 group-hover:opacity-100 shrink-0">
+              <div className="flex flex-wrap items-center justify-end md:justify-start gap-1.5 pl-7 md:pl-0 opacity-90 group-hover:opacity-100 shrink-0 w-full md:w-auto pt-1.5 md:pt-0 border-t border-slate-200/50 dark:border-slate-800/60 md:border-t-0">
                 {node.type !== 'item' && (
                   <button
                     type="button"
@@ -1844,7 +1837,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
           </div>
 
           {hasChildren && hasVisibleChildren && (isExpanded || Boolean(queryLower) || statusFilter !== 'all') && (
-            <div className="border-l border-slate-200/80 dark:border-slate-800 ml-4 my-0.5">
+            <div className="border-l border-slate-200/80 dark:border-slate-800 ml-2.5 sm:ml-4 pl-2 sm:pl-3 my-0.5 space-y-0.5">
               {renderedChildren}
             </div>
           )}
@@ -2213,10 +2206,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             <button
               type="button"
               onClick={() => onChangeUiMode('advanced')}
-              className="ml-auto inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-100 transition cursor-pointer whitespace-nowrap"
+              className="sm:ml-auto inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 hover:bg-indigo-100 transition cursor-pointer text-left sm:whitespace-nowrap"
             >
               <Layers className="h-3.5 w-3.5 shrink-0" />
-              <span>Buka Master COA, D3 Tree &amp; Diagnostik DB (Mode Usaha/Audit)</span>
+              <span>Buka Master COA &amp; D3 Tree (Mode Usaha/Audit)</span>
             </button>
           )}
 
@@ -2446,7 +2439,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 accountBrandAutoMatchPreview.matchedItems.length;
 
               return (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden space-y-4 p-5">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden space-y-4 p-3.5 sm:p-5">
                   {/* Header Bar */}
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div className="min-w-0">
@@ -2458,17 +2451,17 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full xl:w-auto shrink-0">
                       <button
                         type="button"
                         onClick={handleBulkAutoMatchCategoryIcons}
-                        className="px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         title="Cocokkan otomatis nama kategori & akun tanpa ikon manual ke logo brand populer Indonesia (BCA, GoPay, PLN, Shopee, dll.)"
                       >
                         <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                         <span>Auto-Cocokkan Ikon</span>
                         {autoMatchCount > 0 && (
-                          <span className="font-mono tabular-nums text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                          <span className="font-mono tabular-nums text-[10.5px] sm:text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
                             ({autoMatchCount})
                           </span>
                         )}
@@ -2476,21 +2469,21 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       <button
                         type="button"
                         onClick={expandAll}
-                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Buka Semua
                       </button>
                       <button
                         type="button"
                         onClick={collapseAll}
-                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Tutup Semua
                       </button>
                       <button
                         type="button"
                         onClick={onResetToDefault}
-                        className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         title="Kembalikan ke susunan awal bawaan"
                       >
                         <RotateCcw className="h-3.5 w-3.5 shrink-0" />
@@ -2499,9 +2492,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       <button
                         type="button"
                         onClick={() => openAddCategoryModal('type-expense', 'group')}
-                        className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] sm:text-xs rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <Plus className="h-4 w-4 shrink-0" />
+                        <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                         <span>Tambah Kategori Baru</span>
                       </button>
                     </div>
@@ -2509,11 +2502,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
                   {/* STATUS FILTER SEGMENTED CONTROL & SEARCH BAR */}
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                    <div className="md:col-span-7 flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                    <div className="md:col-span-7 flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 overflow-x-auto">
                       <button
                         type="button"
                         onClick={() => setStatusFilter('all')}
-                        className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
+                        className={`flex-1 text-center py-1.5 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
                           statusFilter === 'all'
                             ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -2524,7 +2517,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       <button
                         type="button"
                         onClick={() => setStatusFilter('active')}
-                        className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
+                        className={`flex-1 text-center py-1.5 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
                           statusFilter === 'active'
                             ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
                             : 'text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400'
@@ -2535,7 +2528,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       <button
                         type="button"
                         onClick={() => setStatusFilter('inactive')}
-                        className={`flex-1 text-center py-1.5 px-3 rounded-lg text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
+                        className={`flex-1 text-center py-1.5 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold tabular-nums transition cursor-pointer whitespace-nowrap ${
                           statusFilter === 'inactive'
                             ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -2569,7 +2562,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   </div>
 
                   {/* Single Tree View Container */}
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 bg-slate-50/50 dark:bg-slate-950/40 max-h-[38rem] overflow-y-auto space-y-0.5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-2 sm:p-3 bg-slate-50/50 dark:bg-slate-950/40 max-h-[38rem] overflow-y-auto overflow-x-hidden space-y-1">
                     {hasAnyVisibleNode ? (
                       renderedTree
                     ) : (
@@ -2700,7 +2693,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             )}
 
             {/* Selectable Accounts Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-3.5">
               {accounts.map((acc) => {
                 const mapInfo = getAccountCoaMappingLocal(acc);
                 const isSelected = selectedAccountIds.includes(acc.id);
@@ -2714,14 +2707,14 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <div
                     key={acc.id}
                     onClick={() => handleToggleSelectAccount(acc.id)}
-                    className={`p-3.5 rounded-xl space-y-2 border transition cursor-pointer ${
+                    className={`p-3.5 sm:p-4 rounded-xl space-y-2.5 border transition cursor-pointer min-w-0 ${
                       isSelected
                         ? 'bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 shadow-xs'
                         : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:border-slate-300'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
                         {isSelected ? (
                           <CheckSquare className="h-4 w-4 text-blue-600 shrink-0" />
                         ) : (
@@ -2738,33 +2731,33 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                             />
                           </div>
                         ) : (
-                          <AccountBrandBadge account={acc} size="xs" />
+                          <AccountBrandBadge account={acc} size="xs" className="shrink-0" />
                         )}
-                        <span className="font-extrabold text-xs text-slate-800 dark:text-slate-100 truncate">
+                        <span className="font-extrabold text-xs text-slate-800 dark:text-slate-100 leading-snug break-words sm:truncate min-w-0">
                           {acc.name}
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono font-black bg-blue-600 text-white px-2 py-0.5 rounded shrink-0">
+                      <span className="text-[10px] font-mono font-black bg-blue-600 text-white px-2 py-0.5 rounded shrink-0 self-start sm:self-auto">
                         COA {mapInfo.code}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium pl-6">
-                      <span className="truncate">{mapInfo.name}</span>
-                      <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium pl-6 min-w-0">
+                      <span className="break-words sm:truncate min-w-0">{mapInfo.name}</span>
+                      <div className="flex items-center gap-1 flex-wrap shrink-0">
                         {!acc.iconKey && accVisual.kind === 'brand' && accVisual.source === 'auto-brand' && (
-                          <span className="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 rounded">
+                          <span className="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 rounded whitespace-nowrap">
                             Auto · {accVisual.brand.shortLabel}
                           </span>
                         )}
-                        <span className="text-[10px] bg-slate-200 dark:bg-slate-700 font-bold px-1.5 py-0.5 rounded text-slate-700 dark:text-slate-300">
+                        <span className="text-[10px] bg-slate-200 dark:bg-slate-700 font-bold px-1.5 py-0.5 rounded text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {mapInfo.category}
                         </span>
                       </div>
                     </div>
 
                     {acc.accountNumber && (
-                      <p className="text-[10px] font-mono text-slate-400 pl-6">
+                      <p className="text-[10px] font-mono text-slate-400 pl-6 truncate">
                         No. Rek (Terenkripsi): {maskSensitiveAccountNumber(acc.accountNumber, acc.type)}
                       </p>
                     )}
@@ -2794,23 +2787,23 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full md:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={handleResetCoaToDefault}
-                  className="px-3 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer flex items-center gap-1.5"
+                  className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
                   title="Kembalikan COA ke susunan standar awal"
                 >
-                  <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
-                  Reset COA Default
+                  <RotateCcw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                  <span>Reset COA Default</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAddCoaModal(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer shadow-md"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[11px] sm:text-xs rounded-xl transition cursor-pointer shadow-md whitespace-nowrap"
                 >
-                  <Plus className="h-4 w-4" />
-                  Tambah Kode COA Baru
+                  <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                  <span>Tambah Kode COA Baru</span>
                 </button>
               </div>
             </div>
@@ -2995,10 +2988,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         <button
           type="button"
           onClick={() => setShowAdvancedDangerZone(!showAdvancedDangerZone)}
-          className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer select-none"
+          className="flex items-center gap-2 text-left text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer select-none"
         >
-          <ChevronDown className={`h-4 w-4 transition-transform ${showAdvancedDangerZone ? 'rotate-180' : ''}`} />
-          <span>Pengaturan Lanjutan & Reset Master Data (Zona Pemulihan)</span>
+          <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showAdvancedDangerZone ? 'rotate-180' : ''}`} />
+          <span>Pengaturan Lanjutan &amp; Reset Master Data (Zona Pemulihan)</span>
         </button>
 
         {showAdvancedDangerZone && (

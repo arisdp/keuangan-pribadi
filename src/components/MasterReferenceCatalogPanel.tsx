@@ -410,13 +410,13 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
           </form>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
             {catalog.debtCategories.map((cat) => (
               <div
                 key={cat}
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0"
               >
-                <span className="truncate">{cat}</span>
+                <span className="break-words sm:truncate min-w-0">{cat}</span>
                 {catalog.debtCategories.length > 1 && (
                   <button
                     type="button"
@@ -611,13 +611,13 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
           </form>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
             {catalog.savingsGoalCategories.map((g) => (
               <div
                 key={g.value}
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0"
               >
-                <span className="truncate">{g.label}</span>
+                <span className="break-words sm:truncate min-w-0">{g.label}</span>
                 {catalog.savingsGoalCategories.length > 1 && (
                   <button
                     type="button"

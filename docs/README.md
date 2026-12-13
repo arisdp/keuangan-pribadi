@@ -16,6 +16,7 @@ Pusat dokumentasi terstruktur untuk **Nusantara Wealth** — aplikasi manajemen 
 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | Arsitektur full-stack React 19 + Vite + Express + Neon PostgreSQL (23 tabel), autentikasi cookie `nw_session` `HttpOnly`, state terpusat `src/App.tsx`, mode Personal/Audit, backup AES-GCM-256, dan PWA Service Worker. |
 | **[CORE_MODULES_AND_TYPES.md](./CORE_MODULES_AND_TYPES.md)** | Kamus rujukan tipe data domain (`src/types.ts`) dan seluruh **37 modul utilitas** (`accountingEngine`, `accountingLedger`, `goldPricing`, `monthlyClosingAudit`, `dayBookAndTds`, `partyAndPettyCash`, `debt*`, `kprPresets`, `masterReferenceCatalog`, dll.). |
 | **[COMPONENTS_AND_EXTENSION_GUIDE.md](./COMPONENTS_AND_EXTENSION_GUIDE.md)** | Katalog terkelompok seluruh **100 komponen React** di `src/components/`, antarmuka props utama, dan panduan ekstensi/performa dataset besar. |
+| **[UI_DESIGN_AND_DEVELOPMENT_GUIDE.md](./UI_DESIGN_AND_DEVELOPMENT_GUIDE.md)** | Panduan resmi pengembangan desain UI: *design tokens*, sistem grid responsif mobile–tablet–desktop, aturan anti-tumpuk mobile, preset fisika spring `motion/react`, pola kartu & Master Kategori, serta checklist QA UI. |
 
 ### Kelompok 2 — Mesin Akuntansi, 46 COA, Emas Dual-Pricing & Integritas Ledger
 | Berkas | Peran & Cakupan Utama |
@@ -63,7 +64,7 @@ Pusat dokumentasi terstruktur untuk **Nusantara Wealth** — aplikasi manajemen 
 ├── README.md                    # Panduan utama & quickstart
 ├── server.ts                    # Server Express (port 3000), Vite dev/static, & 21 endpoint AI
 ├── public/                      # PWA manifest.json & sw.js
-├── docs/                        # 12 dokumen teknis terorganisir (5 kelompok)
+├── docs/                        # 13 dokumen teknis terorganisir (5 kelompok)
 └── src/
     ├── App.tsx                  # Orchestrator state global, NAV_GROUPS, Mode Personal/Audit, & Cloud Sync
     ├── types.ts                 # Seluruh kontrak tipe domain, jurnal, investasi, & audit 7-pilar

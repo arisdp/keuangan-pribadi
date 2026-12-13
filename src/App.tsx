@@ -4269,7 +4269,64 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 sm:p-6 md:p-8 font-sans">
-        <div className="relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-8 lg:p-9 bg-slate-900 border-slate-800 shadow-2xl text-left will-change-transform transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.025] active:scale-[1.01] hover:border-blue-400/60 hover:shadow-[0_28px_60px_-14px_rgba(2,6,23,0.85),0_12px_28px_-8px_rgba(37,99,235,0.35),0_0_0_1px_rgba(96,165,250,0.22)] motion-reduce:transition-none motion-reduce:transform-none">
+        <motion.div
+          initial={
+            prefersReducedMotion
+              ? false
+              : {
+                  opacity: 0,
+                  y: 12,
+                  scale: 0.99,
+                  boxShadow:
+                    '0 20px 44px -16px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(15, 23, 42, 0.5)',
+                }
+          }
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            borderColor: 'rgb(30, 41, 59)',
+            boxShadow:
+              '0 20px 44px -16px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(15, 23, 42, 0.5)',
+          }}
+          whileHover={
+            prefersReducedMotion
+              ? undefined
+              : {
+                  y: -6,
+                  scale: 1.016,
+                  borderColor: 'rgba(96, 165, 250, 0.5)',
+                  boxShadow:
+                    '0 28px 60px -16px rgba(2, 6, 23, 0.86), 0 12px 28px -10px rgba(59, 130, 246, 0.28), 0 0 0 1px rgba(96, 165, 250, 0.2)',
+                }
+          }
+          whileTap={
+            prefersReducedMotion
+              ? undefined
+              : {
+                  y: -2,
+                  scale: 1.005,
+                }
+          }
+          transition={
+            prefersReducedMotion
+              ? { duration: 0 }
+              : {
+                  y: { type: 'spring', stiffness: 320, damping: 24, mass: 0.78 },
+                  scale: { type: 'spring', stiffness: 340, damping: 25, mass: 0.75 },
+                  boxShadow: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+                  borderColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                  opacity: { duration: 0.24, ease: 'easeOut' },
+                }
+          }
+          className="group relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-8 lg:p-9 bg-slate-900 border-slate-800 text-left will-change-transform"
+        >
+          {/* Subtle top-edge sheen highlight revealed softly on card hover */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 motion-reduce:transition-none"
+          />
+
           {/* Card Header Bar: Identity on left, interactive status selector on top right */}
           <div className="flex items-start justify-between gap-4 pb-5 mb-6 md:pb-6 md:mb-7 border-b border-slate-800/80">
             <div className="flex items-center gap-3.5 min-w-0">
@@ -4926,7 +4983,7 @@ export default function App() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
