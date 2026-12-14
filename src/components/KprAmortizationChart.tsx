@@ -70,10 +70,31 @@ export const calcAnnuityPayment = (principal: number, annualRatePct: number, mon
   return (principal * (r * factor)) / (factor - 1);
 };
 
+// Annual-rest annuity (Anuitas Tahunan) used by Bank BTN for KPR Subsidi FLPP (Kepmen PUPR 689)
+export const calcAnnualRestAnnuityPayment = (
+  principal: number,
+  annualRatePct: number,
+  months: number,
+  roundUpTo100 = true
+) => {
+  if (principal <= 0 || months <= 0) return 0;
+  const years = months / 12;
+  if (annualRatePct <= 0) {
+    const raw = principal / months;
+    return roundUpTo100 ? Math.ceil(raw / 100) * 100 : raw;
+  }
+  const i = annualRatePct / 100;
+  const factor = Math.pow(1 + i, years);
+  const annualPayment = (principal * (i * factor)) / (factor - 1);
+  const exactMonthly = annualPayment / 12;
+  return roundUpTo100 ? Math.ceil(exactMonthly / 100) * 100 : exactMonthly;
+};
+
 export function computeKprSchedule(params: {
   principal: number;
   tenorMonths: number;
   scheme: 'annuity' | 'tiered' | 'flat';
+  annuityMethod?: 'monthly' | 'annual';
   annualRate: number;
   fixedRate: number;
   fixedYears: number;
@@ -84,6 +105,7 @@ export function computeKprSchedule(params: {
   const tenorMonths = Math.max(1, Math.min(480, Math.round(params.tenorMonths || 12)));
   const tenorYears = Math.max(1, Math.ceil(tenorMonths / 12));
   const scheme = params.scheme;
+  const annuityMethod = params.annuityMethod || 'monthly';
   const annualRate = Math.max(0, params.annualRate || 0);
   const fixedRate = Math.max(0, params.fixedRate || 0);
   const floatingRate = Math.max(0, params.floatingRate || 0);
@@ -125,7 +147,9 @@ export function computeKprSchedule(params: {
 
   let currentMonthlyPay =
     scheme === 'annuity'
-      ? calcAnnuityPayment(principal, annualRate, tenorMonths)
+      ? annuityMethod === 'annual'
+        ? calcAnnualRestAnnuityPayment(principal, annualRate, tenorMonths, true)
+        : calcAnnuityPayment(principal, annualRate, tenorMonths)
       : scheme === 'tiered'
       ? calcAnnuityPayment(
           principal,
@@ -139,7 +163,13 @@ export function computeKprSchedule(params: {
     let yearInterest = 0;
     let yearTotalPay = 0;
     let monthsInYear = 0;
-    let yearPhase = scheme === 'flat' ? 'Flat' : 'Anuitas';
+    const yearStartRemaining = remaining;
+    let yearPhase =
+      scheme === 'flat'
+        ? 'Flat'
+        : scheme === 'annuity' && annuityMethod === 'annual'
+        ? 'Anuitas Tahunan (FLPP)'
+        : 'Anuitas';
 
     for (let m = 1; m <= 12; m++) {
       const monthIndex = (year - 1) * 12 + m;
@@ -172,6 +202,18 @@ export function computeKprSchedule(params: {
           monthIndex === tenorMonths ? remaining : Math.min(remaining, principal / tenorMonths);
         interestForMonth = principal * (activeRate / 100 / 12);
         payForMonth = principalForMonth + interestForMonth;
+      } else if (scheme === 'annuity' && annuityMethod === 'annual') {
+        interestForMonth = (yearStartRemaining * (activeRate / 100)) / 12;
+        if (monthIndex === tenorMonths) {
+          principalForMonth = remaining;
+          payForMonth = principalForMonth + interestForMonth;
+        } else {
+          principalForMonth = Math.min(
+            remaining,
+            Math.max(0, currentMonthlyPay - interestForMonth)
+          );
+          payForMonth = principalForMonth + interestForMonth;
+        }
       } else {
         const monthlyRate = activeRate / 100 / 12;
         interestForMonth = remaining * monthlyRate;

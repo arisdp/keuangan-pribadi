@@ -344,10 +344,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [kprDownPayment, setKprDownPayment] = useState<number>(100000000);
   const [kprTenorYears, setKprTenorYears] = useState<number>(15);
   const [kprScheme, setKprScheme] = useState<'annuity' | 'tiered' | 'flat'>('tiered');
+  const [kprAnnuityMethod, setKprAnnuityMethod] = useState<'annual' | 'monthly'>('annual');
   const [kprAnnualRate, setKprAnnualRate] = useState<number>(8.5);
   const [kprFixedRate, setKprFixedRate] = useState<number>(5.5);
   const [kprFixedYears, setKprFixedYears] = useState<number>(3);
   const [kprFloatingRate, setKprFloatingRate] = useState<number>(11.5);
+  const [kprActualBankInstallment, setKprActualBankInstallment] = useState<number>(0);
   const [kprDueDay, setKprDueDay] = useState<number>(10);
   const [kprPurpose, setKprPurpose] = useState<'productive' | 'consumptive'>('productive');
   const [kprLinkBankEnabled, setKprLinkBankEnabled] = useState<boolean>(false);
@@ -370,12 +372,25 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const applyKprPreset = (preset: KprPreset) => {
     setSelectedKprPresetId(preset.id);
     setKprScheme(preset.scheme);
+    if (preset.id === 'kpr-flpp-subsidi') {
+      setKprAnnuityMethod('annual');
+    }
     setKprTenorYears(preset.tenorYears);
     setKprDownPayment(Math.round((kprPropertyPrice || 0) * (preset.dpPercent / 100)));
     setKprAnnualRate(preset.annualRate);
     setKprFixedRate(preset.fixedRate);
     setKprFixedYears(Math.min(preset.tenorYears, preset.fixedYears));
     setKprFloatingRate(preset.floatingRate);
+    setKprActualBankInstallment(0);
+  };
+
+  const handleSelectKprScheme = (nextScheme: 'annuity' | 'tiered' | 'flat') => {
+    if (kprScheme === 'tiered' && nextScheme !== 'tiered' && kprFixedRate > 0) {
+      setKprAnnualRate(kprFixedRate);
+    } else if (kprScheme !== 'tiered' && nextScheme === 'tiered' && kprAnnualRate > 0) {
+      setKprFixedRate(kprAnnualRate);
+    }
+    setKprScheme(nextScheme);
   };
 
   // Debt Payment Capacity optional income simulation override
@@ -545,6 +560,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       principal,
       tenorMonths,
       scheme: kprScheme,
+      annuityMethod: kprAnnuityMethod,
       annualRate: kprAnnualRate,
       fixedRate: kprFixedRate,
       fixedYears: kprFixedYears,
@@ -565,6 +581,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     kprDownPayment,
     kprTenorYears,
     kprScheme,
+    kprAnnuityMethod,
     kprAnnualRate,
     kprFixedRate,
     kprFixedYears,
@@ -985,7 +1002,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       return;
     }
 
-    const monthlyInstallment = Math.round(kprCalculation.firstMonthPayment);
+    const monthlyInstallment =
+      kprActualBankInstallment > 0
+        ? Math.round(kprActualBankInstallment)
+        : Math.round(kprCalculation.firstMonthPayment);
     const effectiveApr = Number(kprCalculation.effectiveApr.toFixed(2));
     const safeDueDay = Math.min(31, Math.max(1, Math.round(kprDueDay || 10)));
     const principalAmt = Math.round(kprCalculation.principal);
@@ -1778,12 +1798,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                   <div className="flex gap-1.5 pt-1 flex-wrap">
-                    {[10, 15, 20, 30].map((pct) => (
+                    {[1, 10, 15, 20, 30].map((pct) => (
                       <button
                         key={pct}
                         type="button"
                         onClick={() => setKprDownPayment(Math.round((kprPropertyPrice || 0) * (pct / 100)))}
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-600 transition cursor-pointer"
+                        className="text-xs font-semibold px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-600 transition cursor-pointer"
                       >
                         DP {pct}%
                       </button>
@@ -1799,14 +1819,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
-                    { id: 'tiered', label: 'Berjenjang (Fixed → Floating)', desc: 'Umum di Bank Indonesia' },
-                    { id: 'annuity', label: 'Anuitas Efektif', desc: 'Cicilan tetap sepanjang tenor' },
-                    { id: 'flat', label: 'Bunga Flat', desc: 'Pokok & bunga tetap/bln' },
+                    { id: 'annuity', label: 'Anuitas Tetap (KPR Subsidi FLPP)', desc: 'Bunga efektif tetap sepanjang tenor (FLPP 5%)' },
+                    { id: 'tiered', label: 'Berjenjang (Fixed lalu Floating)', desc: 'KPR komersial: promo lalu floating' },
+                    { id: 'flat', label: 'Bunga Flat (Bukan FLPP)', desc: 'Bunga tetap dari plafon awal (lebih tinggi)' },
                   ].map((item) => (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setKprScheme(item.id as 'annuity' | 'tiered' | 'flat')}
+                      onClick={() => handleSelectKprScheme(item.id as 'annuity' | 'tiered' | 'flat')}
                       className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                         kprScheme === item.id
                           ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500'
@@ -1816,7 +1836,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       <p className={`text-xs font-extrabold ${kprScheme === item.id ? 'text-blue-700' : 'text-slate-700'}`}>
                         {item.label}
                       </p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">{item.desc}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">{item.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -1915,21 +1935,75 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       onChange={(e) => setKprAnnualRate(parseFloat(e.target.value) || 0)}
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
-                    <span className="text-[10px] text-slate-400 block pt-1">
+                    <span className="text-xs text-slate-600 block pt-1">
                       {kprScheme === 'flat'
-                        ? `Setara estimasi APR efektif ~${kprCalculation.effectiveApr.toFixed(1)}% untuk perbandingan pelunasan.`
-                        : 'Cicilan per bulan tetap sama hingga bulan terakhir.'}
+                        ? `Bunga Flat menghitung bunga dari plafon awal (setara ~${kprCalculation.effectiveApr.toFixed(1)}% efektif). KPR Subsidi FLPP memakai Anuitas Tetap, bukan Flat.`
+                        : kprAnnuityMethod === 'annual'
+                        ? 'Anuitas Tahunan (standar Bank BTN / KPR Subsidi FLPP Kepmen 689): bunga dihitung dari saldo awal tahun, cicilan dibulatkan ke ratusan.'
+                        : 'Anuitas Bulanan (standar bank komersial): bunga dihitung dari sisa pokok setiap bulan.'}
                     </span>
+                    {kprScheme === 'annuity' && (
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setKprAnnuityMethod('annual')}
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                            kprAnnuityMethod === 'annual'
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                          }`}
+                        >
+                          Anuitas Tahunan (BTN / FLPP)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setKprAnnuityMethod('monthly')}
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                            kprAnnuityMethod === 'monthly'
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
+                          }`}
+                        >
+                          Anuitas Bulanan (Bank Umum)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               {/* Extra Sync Options */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                    Tgl Jatuh Tempo / Bln
-                  </label>
+                  <div className="sm:col-span-2 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-semibold text-slate-600 block">
+                        Cicilan Riil Akad Bank (Opsional, Rp/bln)
+                      </label>
+                      {kprActualBankInstallment > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setKprActualBankInstallment(0)}
+                          className="text-xs font-semibold text-blue-700 hover:text-blue-800"
+                        >
+                          Pakai Hasil Hitung Otomatis
+                        </button>
+                      )}
+                    </div>
+                    <FormattedNumberInput
+                      value={kprActualBankInstallment}
+                      onChange={(val) => setKprActualBankInstallment(typeof val === 'number' ? val : parseFloat(val) || 0)}
+                      placeholder="Kosongkan untuk pakai hasil hitung anuitas, atau isi cicilan riil dari akad/rekening koran"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800"
+                    />
+                    <span className="text-xs text-slate-500 block">
+                      Isi jika tagihan autodebet bank sedikit berbeda karena konvensi hari aktual/360, pembulatan, atau biaya akad yang masuk plafon.
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                      Tgl Jatuh Tempo / Bln
+                    </label>
                   <input
                     type="number"
                     min={1}
@@ -2075,15 +2149,32 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 </div>
 
                 <div>
-                  <span className="text-[11px] text-slate-400 font-semibold block">
-                    {kprScheme === 'tiered'
+                  <span className="text-xs text-slate-300 font-semibold block">
+                    {kprActualBankInstallment > 0
+                      ? 'Cicilan Riil Akad Bank (Dipakai Saat Simpan)'
+                      : kprScheme === 'tiered'
                       ? `Cicilan Masa Fixed (${kprFixedYears} Tahun Pertama)`
                       : 'Estimasi Cicilan per Bulan'}
                   </span>
                   <p className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono mt-0.5">
-                    {formatterIDR.format(kprCalculation.firstMonthPayment)}
+                    {formatterIDR.format(
+                      kprActualBankInstallment > 0
+                        ? kprActualBankInstallment
+                        : kprCalculation.firstMonthPayment
+                    )}
                     <span className="text-xs font-bold text-slate-400">/bln</span>
                   </p>
+                  {kprActualBankInstallment > 0 && (
+                    <p className="text-xs text-slate-300 mt-1">
+                      Hitungan rumus {kprScheme === 'flat' ? 'Flat' : 'Anuitas'}:{' '}
+                      <span className="font-mono">{formatterIDR.format(kprCalculation.firstMonthPayment)}/bln</span>
+                      {' '}(selisih{' '}
+                      <span className="font-mono">
+                        {formatterIDR.format(Math.round(kprActualBankInstallment - kprCalculation.firstMonthPayment))}
+                      </span>
+                      /bln)
+                    </p>
+                  )}
                   {kprScheme === 'tiered' && kprFixedYears < kprTenorYears && (
                     <p className="text-[11px] text-amber-300 font-bold mt-1">
                       Est. Masa Floating (Thn {kprFixedYears + 1}–{kprTenorYears}):{' '}
