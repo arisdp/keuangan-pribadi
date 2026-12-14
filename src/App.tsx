@@ -42,14 +42,14 @@ import {
 } from './utils/anomalyDetection';
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { 
+import {
   AppUiMode,
-  Transaction, 
-  Account, 
+  Transaction,
+  Account,
   AccountType,
-  CategoryBudget, 
-  Debt, 
-  EmergencyFundConfig, 
+  CategoryBudget,
+  Debt,
+  EmergencyFundConfig,
   EmergencyFundTransaction,
   FixedAsset,
   FixedAssetAdjustment,
@@ -80,21 +80,21 @@ import {
   resetStoredKprCoaMapping,
   resolveEffectiveKprCoaMapping,
 } from './utils/kprPresets';
-import { 
-  INITIAL_ACCOUNTS, 
-  INITIAL_BUDGETS, 
-  INITIAL_TRANSACTIONS, 
-  INITIAL_DEBTS, 
-  INITIAL_EMERGENCY_CONFIG, 
+import {
+  INITIAL_ACCOUNTS,
+  INITIAL_BUDGETS,
+  INITIAL_TRANSACTIONS,
+  INITIAL_DEBTS,
+  INITIAL_EMERGENCY_CONFIG,
   INITIAL_EMERGENCY_TXS,
   INITIAL_INVESTMENTS,
   INITIAL_RECURRING_TRANSACTIONS
 } from './initialData';
-import { 
-  CategoryNode, 
-  DEFAULT_CATEGORY_HIERARCHY, 
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
   mergeMissingDefaultCategories,
-  saveStoredCategories 
+  saveStoredCategories
 } from './categoryHierarchy';
 
 import { DashboardTab } from './components/DashboardTab';
@@ -139,16 +139,16 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useTheme } from './ThemeContext';
 
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  LayoutDashboard, 
-  ArrowRightLeft, 
-  Settings, 
-  PiggyBank, 
-  Activity, 
-  Coins, 
-  Menu, 
+import {
+  TrendingUp,
+  TrendingDown,
+  LayoutDashboard,
+  ArrowRightLeft,
+  Settings,
+  PiggyBank,
+  Activity,
+  Coins,
+  Menu,
   X,
   CreditCard,
   LogOut,
@@ -174,7 +174,7 @@ const generateUniqueId = (prefix: string): string => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return `${prefix}-${crypto.randomUUID()}`;
     }
-  } catch {}
+  } catch { }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
@@ -276,7 +276,7 @@ export default function App() {
         } else {
           navigator.serviceWorker.ready.then((reg) => {
             reg.active?.postMessage(payload);
-          }).catch(() => {});
+          }).catch(() => { });
         }
       };
 
@@ -453,7 +453,7 @@ export default function App() {
     {
       groupName: 'Ringkasan & Analisis',
       items: [
-        { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
+        { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
         { id: 'ai-analysis', label: 'Analisis Pengeluaran', icon: Activity, isAi: true },
         { id: 'reports', label: 'Laporan & Pembukuan', icon: BookOpen },
       ],
@@ -917,65 +917,65 @@ export default function App() {
           const starterPkg =
             pendingSeed === 'sample'
               ? {
-                  transactions: INITIAL_TRANSACTIONS,
-                  accounts: INITIAL_ACCOUNTS,
-                  budgets: INITIAL_BUDGETS,
-                  debts: INITIAL_DEBTS,
-                  investments: INITIAL_INVESTMENTS,
-                  fixedAssets: syncKprDebtsToFixedAssets([], INITIAL_DEBTS),
-                  recurringTransactions: INITIAL_RECURRING_TRANSACTIONS,
-                  savingsGoals: [
-                    {
-                      id: 'goal-1',
-                      title: 'Dana Liburan Akhir Tahun',
-                      targetAmount: 15000000,
-                      currentAmount: 6500000,
-                      targetDate: '2026-12-25',
-                      category: 'Liburan',
-                      notes: 'Target menabung bulanan Rp 1.500.000'
-                    },
-                    {
-                      id: 'goal-2',
-                      title: 'DP Rumah Impian',
-                      targetAmount: 100000000,
-                      currentAmount: 42000000,
-                      targetDate: '2028-06-01',
-                      category: 'Rumah',
-                      notes: 'Alokasi dari bonus tahunan & simpanan rutin'
-                    }
-                  ],
-                  emergencyConfig: INITIAL_EMERGENCY_CONFIG,
-                  emergencyTransactions: INITIAL_EMERGENCY_TXS,
+                transactions: INITIAL_TRANSACTIONS,
+                accounts: INITIAL_ACCOUNTS,
+                budgets: INITIAL_BUDGETS,
+                debts: INITIAL_DEBTS,
+                investments: INITIAL_INVESTMENTS,
+                fixedAssets: syncKprDebtsToFixedAssets([], INITIAL_DEBTS),
+                recurringTransactions: INITIAL_RECURRING_TRANSACTIONS,
+                savingsGoals: [
+                  {
+                    id: 'goal-1',
+                    title: 'Dana Liburan Akhir Tahun',
+                    targetAmount: 15000000,
+                    currentAmount: 6500000,
+                    targetDate: '2026-12-25',
+                    category: 'Liburan',
+                    notes: 'Target menabung bulanan Rp 1.500.000'
+                  },
+                  {
+                    id: 'goal-2',
+                    title: 'DP Rumah Impian',
+                    targetAmount: 100000000,
+                    currentAmount: 42000000,
+                    targetDate: '2028-06-01',
+                    category: 'Rumah',
+                    notes: 'Alokasi dari bonus tahunan & simpanan rutin'
+                  }
+                ],
+                emergencyConfig: INITIAL_EMERGENCY_CONFIG,
+                emergencyTransactions: INITIAL_EMERGENCY_TXS,
+                coaList: [...DEFAULT_COA_LIST],
+                masterCategories: DEFAULT_CATEGORY_HIERARCHY,
+                kprPresets: DEFAULT_KPR_PRESETS,
+                kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
+                masterChangeLogs: [],
+                investmentGoals: DEFAULT_INVESTMENT_GOALS,
+                referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
+              }
+              : (() => {
+                const { cleanAccounts, cleanBudgets, cleanEmergencyConfig } = getDefaultCleanStarterData();
+                return {
+                  transactions: [],
+                  accounts: cleanAccounts,
+                  budgets: cleanBudgets,
+                  debts: [],
+                  investments: [],
+                  fixedAssets: [],
+                  recurringTransactions: [],
+                  savingsGoals: [],
+                  emergencyConfig: cleanEmergencyConfig,
+                  emergencyTransactions: [],
                   coaList: [...DEFAULT_COA_LIST],
                   masterCategories: DEFAULT_CATEGORY_HIERARCHY,
                   kprPresets: DEFAULT_KPR_PRESETS,
                   kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
                   masterChangeLogs: [],
-                  investmentGoals: DEFAULT_INVESTMENT_GOALS,
+                  investmentGoals: [],
                   referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
-                }
-              : (() => {
-                  const { cleanAccounts, cleanBudgets, cleanEmergencyConfig } = getDefaultCleanStarterData();
-                  return {
-                    transactions: [],
-                    accounts: cleanAccounts,
-                    budgets: cleanBudgets,
-                    debts: [],
-                    investments: [],
-                    fixedAssets: [],
-                    recurringTransactions: [],
-                    savingsGoals: [],
-                    emergencyConfig: cleanEmergencyConfig,
-                    emergencyTransactions: [],
-                    coaList: [...DEFAULT_COA_LIST],
-                    masterCategories: DEFAULT_CATEGORY_HIERARCHY,
-                    kprPresets: DEFAULT_KPR_PRESETS,
-                    kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
-                    masterChangeLogs: [],
-                    investmentGoals: [],
-                    referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
-                  };
-                })();
+                };
+              })();
 
           const applied = applySyncPackage(starterPkg);
           const payloadToSave = {
@@ -1508,8 +1508,8 @@ export default function App() {
     const soldQuantity = txUnits && txUnits > 0
       ? txUnits
       : soldInvestmentPrice > 0
-      ? (normalizedAmount + sellFeeOrTax) / soldInvestmentPrice
-      : 0;
+        ? (normalizedAmount + sellFeeOrTax) / soldInvestmentPrice
+        : 0;
     if (
       newTx.linkedInvestmentAction === 'sell' &&
       soldInvestment &&
@@ -1528,8 +1528,8 @@ export default function App() {
       soldInvestment && soldInvestment.purchaseUnitPrice !== undefined && soldInvestment.purchaseUnitPrice > 0
         ? normalizeAbsAmount(soldInvestment.purchaseUnitPrice)
         : soldInvestment && soldInvestmentQuantity > 0
-        ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance) / soldInvestmentQuantity
-        : 0;
+          ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance) / soldInvestmentQuantity
+          : 0;
     const isFullLiquidation =
       Boolean(soldInvestment) &&
       soldInvestmentQuantity > 0 &&
@@ -1538,9 +1538,9 @@ export default function App() {
       ? isFullLiquidation
         ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance)
         : Math.min(
-            normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
-            soldQuantity * avgCostPerUnit
-          )
+          normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
+          soldQuantity * avgCostPerUnit
+        )
       : undefined;
 
     const tx: Transaction = {
@@ -1701,23 +1701,23 @@ export default function App() {
               const existingHist = inv.priceHistory || [];
               const nextHist = buyUpdate.shouldRecordValuationHistory
                 ? [
-                    ...existingHist.filter((ph) => ph.date !== tx.date),
-                    {
-                      id: `ph-buy-${tx.id}`,
-                      assetId: inv.id,
-                      assetName: inv.name,
-                      date: tx.date,
-                      unitPrice: buyUpdate.effectiveValuationUnitPrice,
-                      ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice
-                        ? { buyUnitPrice: buyUpdate.nextMarketBuyPrice }
-                        : {}),
-                      previousUnitPrice: prevPrice,
-                      changePercentage: Number(changePct.toFixed(2)),
-                      note: buyUpdate.isGold
-                        ? `Top Up DCA Emas (+${addedQty} ${txUnitName || inv.unitName || 'Gram'} · Update Buyback)`
-                        : `Top Up DCA (+${addedQty} ${txUnitName || inv.unitName || 'Unit'})`,
-                    },
-                  ].sort((a, b) => a.date.localeCompare(b.date))
+                  ...existingHist.filter((ph) => ph.date !== tx.date),
+                  {
+                    id: `ph-buy-${tx.id}`,
+                    assetId: inv.id,
+                    assetName: inv.name,
+                    date: tx.date,
+                    unitPrice: buyUpdate.effectiveValuationUnitPrice,
+                    ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice
+                      ? { buyUnitPrice: buyUpdate.nextMarketBuyPrice }
+                      : {}),
+                    previousUnitPrice: prevPrice,
+                    changePercentage: Number(changePct.toFixed(2)),
+                    note: buyUpdate.isGold
+                      ? `Top Up DCA Emas (+${addedQty} ${txUnitName || inv.unitName || 'Gram'} · Update Buyback)`
+                      : `Top Up DCA (+${addedQty} ${txUnitName || inv.unitName || 'Unit'})`,
+                  },
+                ].sort((a, b) => a.date.localeCompare(b.date))
                 : existingHist;
 
               return {
@@ -1799,15 +1799,15 @@ export default function App() {
               inv.purchaseUnitPrice && inv.purchaseUnitPrice > 0
                 ? inv.purchaseUnitPrice
                 : currentQty > 0
-                ? currentCap / currentQty
-                : 0;
+                  ? currentCap / currentQty
+                  : 0;
 
             const soldQty =
               txUnits && txUnits > 0
                 ? txUnits
                 : effectivePrice > 0
-                ? (tx.amount + sellFeeOrTax) / effectivePrice
-                : 0;
+                  ? (tx.amount + sellFeeOrTax) / effectivePrice
+                  : 0;
             const newQty = Math.max(0, currentQty - soldQty);
             const removedCap = investmentCostBasis !== undefined ? investmentCostBasis : soldQty * avgBuy;
             const newCap = newQty <= 0.000001 ? 0 : Math.max(0, currentCap - removedCap);
@@ -1819,23 +1819,23 @@ export default function App() {
             const nextHist =
               effectivePrice > 0
                 ? [
-                    ...existingHist.filter((ph) => ph.date !== tx.date),
-                    {
-                      id: `ph-sell-${tx.id}`,
-                      assetId: inv.id,
-                      assetName: inv.name,
-                      date: tx.date,
-                      unitPrice: effectivePrice,
-                      ...(sameDayExisting?.buyUnitPrice !== undefined
-                        ? { buyUnitPrice: sameDayExisting.buyUnitPrice }
-                        : inv.marketBuyPrice !== undefined
+                  ...existingHist.filter((ph) => ph.date !== tx.date),
+                  {
+                    id: `ph-sell-${tx.id}`,
+                    assetId: inv.id,
+                    assetName: inv.name,
+                    date: tx.date,
+                    unitPrice: effectivePrice,
+                    ...(sameDayExisting?.buyUnitPrice !== undefined
+                      ? { buyUnitPrice: sameDayExisting.buyUnitPrice }
+                      : inv.marketBuyPrice !== undefined
                         ? { buyUnitPrice: inv.marketBuyPrice }
                         : {}),
-                      previousUnitPrice: prevPrice,
-                      changePercentage: Number(changePct.toFixed(2)),
-                      note: `Penjualan (-${Number(soldQty.toFixed(4))} ${inv.unitName || 'Unit'})`,
-                    },
-                  ].sort((a, b) => a.date.localeCompare(b.date))
+                    previousUnitPrice: prevPrice,
+                    changePercentage: Number(changePct.toFixed(2)),
+                    note: `Penjualan (-${Number(soldQty.toFixed(4))} ${inv.unitName || 'Unit'})`,
+                  },
+                ].sort((a, b) => a.date.localeCompare(b.date))
                 : existingHist;
 
             return {
@@ -1910,21 +1910,21 @@ export default function App() {
     const targetCatLower = (targetTx.category || '').trim().toLowerCase();
     const pairedTransferTx =
       !targetTx.isAdjustment &&
-      targetTx.linkedAccountId &&
-      (targetCatLower === 'mutasi keluar' || targetCatLower === 'mutasi masuk')
+        targetTx.linkedAccountId &&
+        (targetCatLower === 'mutasi keluar' || targetCatLower === 'mutasi masuk')
         ? transactions.find(
-            (cand) =>
-              cand.id !== targetTx.id &&
-              !cand.isAdjustment &&
-              cand.accountId === targetTx.linkedAccountId &&
-              cand.linkedAccountId === targetTx.accountId &&
-              cand.date === targetTx.date &&
-              Math.abs(normalizeAbsAmount(cand.amount) - safeTxAmount) < 0.005 &&
-              ((targetCatLower === 'mutasi keluar' &&
-                (cand.category || '').trim().toLowerCase() === 'mutasi masuk') ||
-                (targetCatLower === 'mutasi masuk' &&
-                  (cand.category || '').trim().toLowerCase() === 'mutasi keluar'))
-          )
+          (cand) =>
+            cand.id !== targetTx.id &&
+            !cand.isAdjustment &&
+            cand.accountId === targetTx.linkedAccountId &&
+            cand.linkedAccountId === targetTx.accountId &&
+            cand.date === targetTx.date &&
+            Math.abs(normalizeAbsAmount(cand.amount) - safeTxAmount) < 0.005 &&
+            ((targetCatLower === 'mutasi keluar' &&
+              (cand.category || '').trim().toLowerCase() === 'mutasi masuk') ||
+              (targetCatLower === 'mutasi masuk' &&
+                (cand.category || '').trim().toLowerCase() === 'mutasi keluar'))
+        )
         : undefined;
 
     const deletedIds = new Set<string>([id, ...(pairedTransferTx ? [pairedTransferTx.id] : [])]);
@@ -2114,10 +2114,10 @@ export default function App() {
                 targetTx.units && targetTx.units > 0
                   ? targetTx.units
                   : unitPx > 0
-                  ? targetTx.amount / unitPx
-                  : inv.balance > 0 && currentQty > 0
-                  ? (currentQty * targetTx.amount) / inv.balance
-                  : 0;
+                    ? targetTx.amount / unitPx
+                    : inv.balance > 0 && currentQty > 0
+                      ? (currentQty * targetTx.amount) / inv.balance
+                      : 0;
 
               const newQty = Math.max(0, currentQty - qtyToRemove);
               const newCap = Math.max(0, currentCap - targetTx.amount);
@@ -2161,22 +2161,22 @@ export default function App() {
               targetTx.units && targetTx.units > 0
                 ? targetTx.units
                 : unitPx > 0
-                ? (targetTx.amount + normalizeAbsAmount(targetTx.investmentFeeOrTax)) / unitPx
-                : inv.balance > 0 && currentQty > 0
-                ? (currentQty * targetTx.amount) / inv.balance
-                : 0;
+                  ? (targetTx.amount + normalizeAbsAmount(targetTx.investmentFeeOrTax)) / unitPx
+                  : inv.balance > 0 && currentQty > 0
+                    ? (currentQty * targetTx.amount) / inv.balance
+                    : 0;
             const avgBuy =
               inv.purchaseUnitPrice && inv.purchaseUnitPrice > 0
                 ? inv.purchaseUnitPrice
                 : currentQty > 0
-                ? currentCap / currentQty
-                : unitPx;
+                  ? currentCap / currentQty
+                  : unitPx;
             const capToRestore =
               targetTx.investmentCostBasis !== undefined
                 ? normalizeAbsAmount(targetTx.investmentCostBasis)
                 : qtyToRestore > 0 && avgBuy > 0
-                ? qtyToRestore * avgBuy
-                : targetTx.amount;
+                  ? qtyToRestore * avgBuy
+                  : targetTx.amount;
             const restoredQty = currentQty + qtyToRestore;
             const effectiveCurrentPrice =
               inv.currentUnitPrice ||
@@ -2213,9 +2213,9 @@ export default function App() {
         prevInv.map((inv) =>
           inv.id === targetTx.linkedInvestmentId
             ? {
-                ...inv,
-                dividendsOrInterest: Math.max(0, (inv.dividendsOrInterest || 0) - targetTx.amount),
-              }
+              ...inv,
+              dividendsOrInterest: Math.max(0, (inv.dividendsOrInterest || 0) - targetTx.amount),
+            }
             : inv
         )
       );
@@ -2452,9 +2452,9 @@ export default function App() {
   };
 
   const handleAddAccount = (
-    name: string, 
-    type: AccountType, 
-    startingBalance: number, 
+    name: string,
+    type: AccountType,
+    startingBalance: number,
     accountNumber?: string,
     initialDebt: number = 0,
     dueDay?: number,
@@ -2686,18 +2686,18 @@ export default function App() {
             const seededHistory =
               existingHistory.length === 0 && oldPrice > 0 && inv.dateAdded && inv.dateAdded < today
                 ? [
-                    {
-                      id: `ph-base-${inv.id}`,
-                      assetId: inv.id,
-                      assetName: merged.name,
-                      date: inv.dateAdded,
-                      unitPrice: oldPrice,
-                      ...(isGold && (oldMarketBuy > 0 || inv.purchaseUnitPrice)
-                        ? { buyUnitPrice: oldMarketBuy > 0 ? oldMarketBuy : inv.purchaseUnitPrice }
-                        : {}),
-                      note: isGold ? 'Harga Awal Emas Tercatat' : 'Harga Awal Tercatat',
-                    },
-                  ]
+                  {
+                    id: `ph-base-${inv.id}`,
+                    assetId: inv.id,
+                    assetName: merged.name,
+                    date: inv.dateAdded,
+                    unitPrice: oldPrice,
+                    ...(isGold && (oldMarketBuy > 0 || inv.purchaseUnitPrice)
+                      ? { buyUnitPrice: oldMarketBuy > 0 ? oldMarketBuy : inv.purchaseUnitPrice }
+                      : {}),
+                    note: isGold ? 'Harga Awal Emas Tercatat' : 'Harga Awal Tercatat',
+                  },
+                ]
                 : existingHistory;
             merged.priceHistory = [
               ...seededHistory.filter((ph) => ph.date !== today),
@@ -2855,9 +2855,9 @@ export default function App() {
       prev.map((asset) =>
         asset.id === assetId
           ? {
-              ...asset,
-              manualAdjustments: [newAdj, ...(asset.manualAdjustments || [])],
-            }
+            ...asset,
+            manualAdjustments: [newAdj, ...(asset.manualAdjustments || [])],
+          }
           : asset
       )
     );
@@ -2887,11 +2887,11 @@ export default function App() {
       prev.map((asset) =>
         asset.id === assetId
           ? {
-              ...asset,
-              manualAdjustments: (asset.manualAdjustments || []).filter(
-                (adj) => adj.id !== adjustmentId
-              ),
-            }
+            ...asset,
+            manualAdjustments: (asset.manualAdjustments || []).filter(
+              (adj) => adj.id !== adjustmentId
+            ),
+          }
           : asset
       )
     );
@@ -3043,14 +3043,14 @@ export default function App() {
     bankLink?:
       | string
       | {
-          accountId: string;
-          linkAccount?: boolean;
-          disbursementMode?: 'cash' | 'direct_asset' | 'direct_expense';
-          disbursementCoaCode?: string;
-          transactionType?: 'income' | 'expense';
-          postKprInitialCostsToJournal?: boolean;
-          disbursementCashAmount?: number;
-        }
+        accountId: string;
+        linkAccount?: boolean;
+        disbursementMode?: 'cash' | 'direct_asset' | 'direct_expense';
+        disbursementCoaCode?: string;
+        transactionType?: 'income' | 'expense';
+        postKprInitialCostsToJournal?: boolean;
+        disbursementCashAmount?: number;
+      }
   ) => {
     const normalizedDebtBalance = normalizeAbsAmount(newDebt.balance);
     const normalizedDebtMinPayment = normalizeAbsAmount(newDebt.minPayment);
@@ -3135,9 +3135,9 @@ export default function App() {
 
         const resolvedCashDisbursementAmount =
           !isDirect &&
-          typeof bankLink === 'object' &&
-          typeof bankLink.disbursementCashAmount === 'number' &&
-          bankLink.disbursementCashAmount > 0
+            typeof bankLink === 'object' &&
+            typeof bankLink.disbursementCashAmount === 'number' &&
+            bankLink.disbursementCashAmount > 0
             ? normalizeAbsAmount(bankLink.disbursementCashAmount)
             : normalizedDebtBalance;
 
@@ -3213,9 +3213,9 @@ export default function App() {
           if (newDebt.kprFeesSummary) {
             const provisiLegalFee = Math.round(
               normalizeAbsAmount(newDebt.kprFeesSummary.provisiFee) +
-                normalizeAbsAmount(newDebt.kprFeesSummary.adminFee) +
-                normalizeAbsAmount(newDebt.kprFeesSummary.appraisalFee) +
-                normalizeAbsAmount(newDebt.kprFeesSummary.notaryAjbFee)
+              normalizeAbsAmount(newDebt.kprFeesSummary.adminFee) +
+              normalizeAbsAmount(newDebt.kprFeesSummary.appraisalFee) +
+              normalizeAbsAmount(newDebt.kprFeesSummary.notaryAjbFee)
             );
             if (provisiLegalFee > 0) {
               generatedTxs.push({
@@ -3235,7 +3235,7 @@ export default function App() {
 
             const taxInsuranceFee = Math.round(
               normalizeAbsAmount(newDebt.kprFeesSummary.bphtbTax) +
-                normalizeAbsAmount(newDebt.kprFeesSummary.insuranceFee)
+              normalizeAbsAmount(newDebt.kprFeesSummary.insuranceFee)
             );
             if (taxInsuranceFee > 0) {
               generatedTxs.push({
@@ -4127,7 +4127,7 @@ export default function App() {
       clearAuditEvents(exitingUserId);
     }
     setAuditActiveUser(null);
-    logoutUserPostgres().catch(() => {});
+    logoutUserPostgres().catch(() => { });
     startupIntegrityCheckedUserRef.current = null;
     pendingInitialSeedRef.current = null;
     lastPgSyncSignatureRef.current = '';
@@ -4213,25 +4213,25 @@ export default function App() {
       dotClass: string;
       optionDotClass: string;
     }> = [
-      {
-        value: 'Aktif',
-        badgeClass: 'bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/15 hover:border-blue-400/50',
-        dotClass: 'bg-blue-400 animate-pulse',
-        optionDotClass: 'bg-blue-400',
-      },
-      {
-        value: 'Tertunda',
-        badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/15 hover:border-amber-400/50',
-        dotClass: 'bg-amber-400',
-        optionDotClass: 'bg-amber-400',
-      },
-      {
-        value: 'Selesai',
-        badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15 hover:border-emerald-400/50',
-        dotClass: 'bg-emerald-400',
-        optionDotClass: 'bg-emerald-400',
-      },
-    ];
+        {
+          value: 'Aktif',
+          badgeClass: 'bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/15 hover:border-blue-400/50',
+          dotClass: 'bg-blue-400 animate-pulse',
+          optionDotClass: 'bg-blue-400',
+        },
+        {
+          value: 'Tertunda',
+          badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/15 hover:border-amber-400/50',
+          dotClass: 'bg-amber-400',
+          optionDotClass: 'bg-amber-400',
+        },
+        {
+          value: 'Selesai',
+          badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15 hover:border-emerald-400/50',
+          dotClass: 'bg-emerald-400',
+          optionDotClass: 'bg-emerald-400',
+        },
+      ];
     const activeStatusMeta = statusOptions.find((opt) => opt.value === pgCardStatus) || statusOptions[0];
     const propertyAssets = fixedAssets.filter(
       (asset) =>
@@ -4273,9 +4273,9 @@ export default function App() {
         : pgAssetSubCategory === 'kendaraan'
           ? vehicleAssetsTotal
           : fixedAssets.reduce(
-              (sum, asset) => sum + (Number.isFinite(asset.purchasePrice) ? asset.purchasePrice : 0),
-              0
-            );
+            (sum, asset) => sum + (Number.isFinite(asset.purchasePrice) ? asset.purchasePrice : 0),
+            0
+          );
 
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 sm:p-6 md:p-8 font-sans">
@@ -4284,12 +4284,12 @@ export default function App() {
             prefersReducedMotion
               ? false
               : {
-                  opacity: 0,
-                  y: 12,
-                  scale: 0.99,
-                  boxShadow:
-                    '0 20px 44px -16px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(15, 23, 42, 0.5)',
-                }
+                opacity: 0,
+                y: 12,
+                scale: 0.99,
+                boxShadow:
+                  '0 20px 44px -16px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(15, 23, 42, 0.5)',
+              }
           }
           animate={{
             opacity: 1,
@@ -4303,31 +4303,31 @@ export default function App() {
             prefersReducedMotion
               ? undefined
               : {
-                  y: -6,
-                  scale: 1.016,
-                  borderColor: 'rgba(96, 165, 250, 0.5)',
-                  boxShadow:
-                    '0 28px 60px -16px rgba(2, 6, 23, 0.86), 0 12px 28px -10px rgba(59, 130, 246, 0.28), 0 0 0 1px rgba(96, 165, 250, 0.2)',
-                }
+                y: -6,
+                scale: 1.016,
+                borderColor: 'rgba(96, 165, 250, 0.5)',
+                boxShadow:
+                  '0 28px 60px -16px rgba(2, 6, 23, 0.86), 0 12px 28px -10px rgba(59, 130, 246, 0.28), 0 0 0 1px rgba(96, 165, 250, 0.2)',
+              }
           }
           whileTap={
             prefersReducedMotion
               ? undefined
               : {
-                  y: -2,
-                  scale: 1.005,
-                }
+                y: -2,
+                scale: 1.005,
+              }
           }
           transition={
             prefersReducedMotion
               ? { duration: 0 }
               : {
-                  y: { type: 'spring', stiffness: 320, damping: 24, mass: 0.78 },
-                  scale: { type: 'spring', stiffness: 340, damping: 25, mass: 0.75 },
-                  boxShadow: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
-                  borderColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-                  opacity: { duration: 0.24, ease: 'easeOut' },
-                }
+                y: { type: 'spring', stiffness: 320, damping: 24, mass: 0.78 },
+                scale: { type: 'spring', stiffness: 340, damping: 25, mass: 0.75 },
+                boxShadow: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+                borderColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                opacity: { duration: 0.24, ease: 'easeOut' },
+              }
           }
           className="group relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-8 lg:p-9 bg-slate-900 border-slate-800 text-left will-change-transform"
         >
@@ -4371,20 +4371,18 @@ export default function App() {
                 <span className={`h-1.5 w-1.5 rounded-full ${activeStatusMeta.dotClass}`} />
                 <span>{pgCardStatus}</span>
                 <ChevronDown
-                  className={`h-3 w-3 opacity-80 transition-transform duration-150 ${
-                    showPgStatusMenu ? 'rotate-180' : ''
-                  }`}
+                  className={`h-3 w-3 opacity-80 transition-transform duration-150 ${showPgStatusMenu ? 'rotate-180' : ''
+                    }`}
                 />
               </button>
 
               <div
                 role="listbox"
                 aria-label="Pilih status kartu"
-                className={`absolute right-0 mt-1.5 w-36 rounded-xl bg-slate-900/95 backdrop-blur-md border border-slate-700/80 shadow-xl p-1 text-left origin-top-right transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-                  showPgStatusMenu
+                className={`absolute right-0 mt-1.5 w-36 rounded-xl bg-slate-900/95 backdrop-blur-md border border-slate-700/80 shadow-xl p-1 text-left origin-top-right transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${showPgStatusMenu
                     ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
                     : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'
-                }`}
+                  }`}
               >
                 {statusOptions.map((option) => {
                   const isSelected = pgCardStatus === option.value;
@@ -4398,11 +4396,10 @@ export default function App() {
                         setPgCardStatus(option.value);
                         setShowPgStatusMenu(false);
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                        isSelected
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${isSelected
                           ? 'bg-slate-800 text-white'
                           : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                      }`}
+                        }`}
                     >
                       <span className="inline-flex items-center gap-2">
                         <span className={`h-1.5 w-1.5 rounded-full ${option.optionDotClass}`} />
@@ -4520,18 +4517,16 @@ export default function App() {
                     onClick={() =>
                       setPgAssetSubCategory((prev) => (prev === 'properti' ? 'all' : 'properti'))
                     }
-                    className={`flex items-start gap-2.5 p-3 md:p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                      pgAssetSubCategory === 'properti'
+                    className={`flex items-start gap-2.5 p-3 md:p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${pgAssetSubCategory === 'properti'
                         ? 'bg-blue-500/15 border-blue-500/60 text-blue-100 ring-1 ring-blue-500/30 shadow-sm'
                         : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700'
-                    }`}
+                      }`}
                   >
                     <span
-                      className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-                        pgAssetSubCategory === 'properti'
+                      className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${pgAssetSubCategory === 'properti'
                           ? 'bg-blue-500/20 text-blue-300'
                           : 'bg-slate-800 text-slate-400'
-                      }`}
+                        }`}
                     >
                       <Home className="h-3.5 w-3.5" />
                     </span>
@@ -4555,18 +4550,16 @@ export default function App() {
                     onClick={() =>
                       setPgAssetSubCategory((prev) => (prev === 'kendaraan' ? 'all' : 'kendaraan'))
                     }
-                    className={`flex items-start gap-2.5 p-3 md:p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                      pgAssetSubCategory === 'kendaraan'
+                    className={`flex items-start gap-2.5 p-3 md:p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${pgAssetSubCategory === 'kendaraan'
                         ? 'bg-amber-500/15 border-amber-500/60 text-amber-100 ring-1 ring-amber-500/30 shadow-sm'
                         : 'bg-slate-900/85 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700'
-                    }`}
+                      }`}
                   >
                     <span
-                      className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-                        pgAssetSubCategory === 'kendaraan'
+                      className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${pgAssetSubCategory === 'kendaraan'
                           ? 'bg-amber-500/20 text-amber-300'
                           : 'bg-slate-800 text-slate-400'
-                      }`}
+                        }`}
                     >
                       <Car className="h-3.5 w-3.5" />
                     </span>
@@ -4668,24 +4661,24 @@ export default function App() {
                         transition: prefersReducedMotion
                           ? { duration: 0 }
                           : {
-                              height: { type: 'spring', stiffness: 280, damping: 21, mass: 0.9 },
-                              marginTop: { type: 'spring', stiffness: 280, damping: 21, mass: 0.9 },
-                              opacity: { duration: 0.2, ease: 'easeOut' },
-                            },
+                            height: { type: 'spring', stiffness: 280, damping: 21, mass: 0.9 },
+                            marginTop: { type: 'spring', stiffness: 280, damping: 21, mass: 0.9 },
+                            opacity: { duration: 0.2, ease: 'easeOut' },
+                          },
                       }}
                       exit={
                         prefersReducedMotion
                           ? { height: 0, opacity: 0, marginTop: 0, transition: { duration: 0 } }
                           : {
-                              height: 0,
-                              opacity: 0,
-                              marginTop: 0,
-                              transition: {
-                                height: { type: 'spring', stiffness: 360, damping: 28, mass: 0.8 },
-                                marginTop: { type: 'spring', stiffness: 360, damping: 28, mass: 0.8 },
-                                opacity: { duration: 0.16, ease: 'easeIn' },
-                              },
-                            }
+                            height: 0,
+                            opacity: 0,
+                            marginTop: 0,
+                            transition: {
+                              height: { type: 'spring', stiffness: 360, damping: 28, mass: 0.8 },
+                              marginTop: { type: 'spring', stiffness: 360, damping: 28, mass: 0.8 },
+                              opacity: { duration: 0.16, ease: 'easeIn' },
+                            },
+                          }
                       }
                       className="overflow-hidden"
                     >
@@ -4701,12 +4694,12 @@ export default function App() {
                             transition: prefersReducedMotion
                               ? { duration: 0 }
                               : {
-                                  y: { type: 'spring', stiffness: 380, damping: 29, mass: 0.78 },
-                                  scale: { type: 'spring', stiffness: 380, damping: 29, mass: 0.78 },
-                                  opacity: { duration: 0.15, ease: 'easeIn' },
-                                  staggerChildren: 0.025,
-                                  staggerDirection: -1,
-                                },
+                                y: { type: 'spring', stiffness: 380, damping: 29, mass: 0.78 },
+                                scale: { type: 'spring', stiffness: 380, damping: 29, mass: 0.78 },
+                                opacity: { duration: 0.15, ease: 'easeIn' },
+                                staggerChildren: 0.025,
+                                staggerDirection: -1,
+                              },
                           },
                           expanded: {
                             y: 0,
@@ -4715,12 +4708,12 @@ export default function App() {
                             transition: prefersReducedMotion
                               ? { duration: 0 }
                               : {
-                                  y: { type: 'spring', stiffness: 320, damping: 20, mass: 0.85 },
-                                  scale: { type: 'spring', stiffness: 320, damping: 20, mass: 0.85 },
-                                  opacity: { duration: 0.22, ease: 'easeOut' },
-                                  staggerChildren: 0.045,
-                                  delayChildren: 0.03,
-                                },
+                                y: { type: 'spring', stiffness: 320, damping: 20, mass: 0.85 },
+                                scale: { type: 'spring', stiffness: 320, damping: 20, mass: 0.85 },
+                                opacity: { duration: 0.22, ease: 'easeOut' },
+                                staggerChildren: 0.045,
+                                delayChildren: 0.03,
+                              },
                           },
                         }}
                         className="origin-top p-4 rounded-xl bg-slate-950/75 border border-slate-800/90 text-left space-y-2.5 text-[11px]"
@@ -4768,228 +4761,226 @@ export default function App() {
                           </div>
                         </motion.div>
 
-                    {/* Custom notes input field with inline auto-save persistence indicator */}
-                    <motion.div
-                      variants={{
-                        collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
-                        expanded: {
-                          opacity: 1,
-                          y: 0,
-                          transition: prefersReducedMotion
-                            ? { duration: 0 }
-                            : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
-                        },
-                      }}
-                      className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="pg-card-custom-note"
-                          className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                        {/* Custom notes input field with inline auto-save persistence indicator */}
+                        <motion.div
+                          variants={{
+                            collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
+                            expanded: {
+                              opacity: 1,
+                              y: 0,
+                              transition: prefersReducedMotion
+                                ? { duration: 0 }
+                                : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
+                            },
+                          }}
+                          className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
                         >
-                          Catatan Kustom
-                        </label>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] tabular-nums text-slate-500">
-                            {pgCardNote.length}/200
-                          </span>
-                          {pgCardNote.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor="pg-card-custom-note"
+                              className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                            >
+                              Catatan Kustom
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                                {pgCardNote.length}/200
+                              </span>
+                              {pgCardNote.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (pgNoteSaveTimerRef.current !== null) {
+                                      window.clearTimeout(pgNoteSaveTimerRef.current);
+                                    }
+                                    if (pgNoteIdleTimerRef.current !== null) {
+                                      window.clearTimeout(pgNoteIdleTimerRef.current);
+                                    }
+                                    setPgCardNote('');
+                                    try {
+                                      window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                                    } catch {
+                                      // Ignore storage access errors
+                                    }
+                                    setPgNoteSaveState('saved');
+                                    pgNoteIdleTimerRef.current = window.setTimeout(() => {
+                                      setPgNoteSaveState('idle');
+                                    }, 1500);
+                                  }}
+                                  className="text-[10px] font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+                                >
+                                  Hapus
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="relative">
+                            <textarea
+                              id="pg-card-custom-note"
+                              rows={2}
+                              maxLength={200}
+                              value={pgCardNote}
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                setPgCardNote(nextVal);
+                                setPgNoteSaveState('saving');
                                 if (pgNoteSaveTimerRef.current !== null) {
                                   window.clearTimeout(pgNoteSaveTimerRef.current);
                                 }
                                 if (pgNoteIdleTimerRef.current !== null) {
                                   window.clearTimeout(pgNoteIdleTimerRef.current);
                                 }
-                                setPgCardNote('');
-                                try {
-                                  window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
-                                } catch {
-                                  // Ignore storage access errors
-                                }
-                                setPgNoteSaveState('saved');
-                                pgNoteIdleTimerRef.current = window.setTimeout(() => {
-                                  setPgNoteSaveState('idle');
-                                }, 1500);
+                                pgNoteSaveTimerRef.current = window.setTimeout(() => {
+                                  try {
+                                    if (nextVal.length > 0) {
+                                      window.localStorage.setItem(`fin_pg_card_note_${currentUser.username}`, nextVal);
+                                    } else {
+                                      window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                                    }
+                                  } catch {
+                                    // Ignore storage access errors
+                                  }
+                                  setPgNoteSaveState('saved');
+                                  pgNoteIdleTimerRef.current = window.setTimeout(() => {
+                                    setPgNoteSaveState('idle');
+                                  }, 1800);
+                                }, 320);
                               }}
-                              className="text-[10px] font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+                              placeholder="Tambahkan catatan kustom untuk kartu ini..."
+                              className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 pt-2 pb-6 text-[11px] text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
+                            />
+                            <div
+                              aria-live="polite"
+                              className="pointer-events-none absolute bottom-1.5 right-2 flex items-center"
                             >
-                              Hapus
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <div className="relative">
-                        <textarea
-                          id="pg-card-custom-note"
-                          rows={2}
-                          maxLength={200}
-                          value={pgCardNote}
-                          onChange={(e) => {
-                            const nextVal = e.target.value;
-                            setPgCardNote(nextVal);
-                            setPgNoteSaveState('saving');
-                            if (pgNoteSaveTimerRef.current !== null) {
-                              window.clearTimeout(pgNoteSaveTimerRef.current);
-                            }
-                            if (pgNoteIdleTimerRef.current !== null) {
-                              window.clearTimeout(pgNoteIdleTimerRef.current);
-                            }
-                            pgNoteSaveTimerRef.current = window.setTimeout(() => {
-                              try {
-                                if (nextVal.length > 0) {
-                                  window.localStorage.setItem(`fin_pg_card_note_${currentUser.username}`, nextVal);
-                                } else {
-                                  window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
+                              <AnimatePresence mode="wait" initial={false}>
+                                {pgNoteSaveState === 'saving' ? (
+                                  <motion.span
+                                    key="note-saving"
+                                    initial={{ opacity: 0, y: 2 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -2 }}
+                                    transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
+                                    className="inline-flex items-center gap-1 text-[9.5px] font-medium text-blue-300"
+                                  >
+                                    <RefreshCw className="h-2.5 w-2.5 animate-spin text-blue-400" />
+                                    <span>Menyimpan...</span>
+                                  </motion.span>
+                                ) : pgNoteSaveState === 'saved' ? (
+                                  <motion.span
+                                    key="note-saved"
+                                    initial={{ opacity: 0, scale: 0.92 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, y: -2 }}
+                                    transition={
+                                      prefersReducedMotion
+                                        ? { duration: 0 }
+                                        : { type: 'spring', stiffness: 460, damping: 24 }
+                                    }
+                                    className="inline-flex items-center gap-1 text-[9.5px] font-semibold text-emerald-300"
+                                  >
+                                    <Check className="h-2.5 w-2.5 text-emerald-400" />
+                                    <span>Tersimpan</span>
+                                  </motion.span>
+                                ) : pgCardNote.length > 0 ? (
+                                  <motion.span
+                                    key="note-persisted"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+                                    className="inline-flex items-center gap-1 text-[9.5px] font-medium text-slate-500"
+                                  >
+                                    <Check className="h-2.5 w-2.5 text-slate-500" />
+                                    <span>Tersimpan otomatis</span>
+                                  </motion.span>
+                                ) : null}
+                              </AnimatePresence>
+                            </div>
+                          </div>
+                        </motion.div>
+
+                        {/* Quick action shortcut buttons */}
+                        <motion.div
+                          variants={{
+                            collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
+                            expanded: {
+                              opacity: 1,
+                              y: 0,
+                              transition: prefersReducedMotion
+                                ? { duration: 0 }
+                                : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
+                            },
+                          }}
+                          className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
+                        >
+                          <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Pintasan Cepat
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <motion.button
+                              type="button"
+                              whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                              onClick={() => {
+                                const summary = [
+                                  `Status: ${pgCardStatus}`,
+                                  `Akun: ${currentUser.fullName || currentUser.username} (@${currentUser.username})`,
+                                  `ID: ${syncUserId}`,
+                                  `Mode: ${appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}`,
+                                  `Percobaan: #${pgReloadCounter + 1}`,
+                                  pgCardNote.trim() ? `Catatan: ${pgCardNote.trim()}` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join('\n');
+                                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                  navigator.clipboard.writeText(summary).catch(() => { });
                                 }
-                              } catch {
-                                // Ignore storage access errors
+                                setPgMetadataCopied(true);
+                                window.setTimeout(() => setPgMetadataCopied(false), 1800);
+                              }}
+                              className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${pgMetadataCopied
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                  : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-slate-600'
+                                }`}
+                            >
+                              {pgMetadataCopied ? (
+                                <Check className="h-3 w-3 shrink-0" />
+                              ) : (
+                                <Copy className="h-3 w-3 shrink-0 text-slate-400" />
+                              )}
+                              <span>{pgMetadataCopied ? 'Tersalin' : 'Salin Info'}</span>
+                            </motion.button>
+
+                            <motion.button
+                              type="button"
+                              whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                              onClick={() => setPgReloadCounter((c) => c + 1)}
+                              className="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-200 hover:bg-blue-500/15 hover:border-blue-500/40 hover:text-blue-200 text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <RefreshCw className="h-3 w-3 shrink-0 text-blue-400" />
+                              <span>Muat Ulang</span>
+                            </motion.button>
+
+                            <motion.button
+                              type="button"
+                              whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                              onClick={() =>
+                                setPgCardStatus((prev) => (prev === 'Selesai' ? 'Aktif' : 'Selesai'))
                               }
-                              setPgNoteSaveState('saved');
-                              pgNoteIdleTimerRef.current = window.setTimeout(() => {
-                                setPgNoteSaveState('idle');
-                              }, 1800);
-                            }, 320);
-                          }}
-                          placeholder="Tambahkan catatan kustom untuk kartu ini..."
-                          className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 pt-2 pb-6 text-[11px] text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
-                        />
-                        <div
-                          aria-live="polite"
-                          className="pointer-events-none absolute bottom-1.5 right-2 flex items-center"
-                        >
-                          <AnimatePresence mode="wait" initial={false}>
-                            {pgNoteSaveState === 'saving' ? (
-                              <motion.span
-                                key="note-saving"
-                                initial={{ opacity: 0, y: 2 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -2 }}
-                                transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
-                                className="inline-flex items-center gap-1 text-[9.5px] font-medium text-blue-300"
-                              >
-                                <RefreshCw className="h-2.5 w-2.5 animate-spin text-blue-400" />
-                                <span>Menyimpan...</span>
-                              </motion.span>
-                            ) : pgNoteSaveState === 'saved' ? (
-                              <motion.span
-                                key="note-saved"
-                                initial={{ opacity: 0, scale: 0.92 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, y: -2 }}
-                                transition={
-                                  prefersReducedMotion
-                                    ? { duration: 0 }
-                                    : { type: 'spring', stiffness: 460, damping: 24 }
-                                }
-                                className="inline-flex items-center gap-1 text-[9.5px] font-semibold text-emerald-300"
-                              >
-                                <Check className="h-2.5 w-2.5 text-emerald-400" />
-                                <span>Tersimpan</span>
-                              </motion.span>
-                            ) : pgCardNote.length > 0 ? (
-                              <motion.span
-                                key="note-persisted"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                                className="inline-flex items-center gap-1 text-[9.5px] font-medium text-slate-500"
-                              >
-                                <Check className="h-2.5 w-2.5 text-slate-500" />
-                                <span>Tersimpan otomatis</span>
-                              </motion.span>
-                            ) : null}
-                          </AnimatePresence>
-                        </div>
-                      </div>
+                              className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${pgCardStatus === 'Selesai'
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
+                                  : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-200'
+                                }`}
+                            >
+                              <Check className="h-3 w-3 shrink-0 text-emerald-400" />
+                              <span>{pgCardStatus === 'Selesai' ? 'Aktifkan' : 'Selesai'}</span>
+                            </motion.button>
+                          </div>
+                        </motion.div>
+                      </motion.div>
                     </motion.div>
-
-                    {/* Quick action shortcut buttons */}
-                    <motion.div
-                      variants={{
-                        collapsed: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
-                        expanded: {
-                          opacity: 1,
-                          y: 0,
-                          transition: prefersReducedMotion
-                            ? { duration: 0 }
-                            : { type: 'spring', stiffness: 360, damping: 22, mass: 0.75 },
-                        },
-                      }}
-                      className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
-                    >
-                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Pintasan Cepat
-                      </span>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <motion.button
-                          type="button"
-                          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-                          onClick={() => {
-                            const summary = [
-                              `Status: ${pgCardStatus}`,
-                              `Akun: ${currentUser.fullName || currentUser.username} (@${currentUser.username})`,
-                              `ID: ${syncUserId}`,
-                              `Mode: ${appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}`,
-                              `Percobaan: #${pgReloadCounter + 1}`,
-                              pgCardNote.trim() ? `Catatan: ${pgCardNote.trim()}` : '',
-                            ]
-                              .filter(Boolean)
-                              .join('\n');
-                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                              navigator.clipboard.writeText(summary).catch(() => {});
-                            }
-                            setPgMetadataCopied(true);
-                            window.setTimeout(() => setPgMetadataCopied(false), 1800);
-                          }}
-                          className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                            pgMetadataCopied
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-slate-600'
-                          }`}
-                        >
-                          {pgMetadataCopied ? (
-                            <Check className="h-3 w-3 shrink-0" />
-                          ) : (
-                            <Copy className="h-3 w-3 shrink-0 text-slate-400" />
-                          )}
-                          <span>{pgMetadataCopied ? 'Tersalin' : 'Salin Info'}</span>
-                        </motion.button>
-
-                        <motion.button
-                          type="button"
-                          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-                          onClick={() => setPgReloadCounter((c) => c + 1)}
-                          className="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-200 hover:bg-blue-500/15 hover:border-blue-500/40 hover:text-blue-200 text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <RefreshCw className="h-3 w-3 shrink-0 text-blue-400" />
-                          <span>Muat Ulang</span>
-                        </motion.button>
-
-                        <motion.button
-                          type="button"
-                          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-                          onClick={() =>
-                            setPgCardStatus((prev) => (prev === 'Selesai' ? 'Aktif' : 'Selesai'))
-                          }
-                          className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                            pgCardStatus === 'Selesai'
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
-                              : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-200'
-                          }`}
-                        >
-                          <Check className="h-3 w-3 shrink-0 text-emerald-400" />
-                          <span>{pgCardStatus === 'Selesai' ? 'Aktifkan' : 'Selesai'}</span>
-                        </motion.button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
           </div>
@@ -5000,13 +4991,13 @@ export default function App() {
 
   return (
     <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-slate-50 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900">
-      
+
       <aside aria-label="Navigasi samping" className="hidden lg:flex lg:h-full w-full min-w-0 bg-slate-900 text-white flex-col border-r border-slate-800/80 overflow-hidden">
         <div className="p-6 flex items-center gap-3 border-b border-slate-800 shrink-0">
           <div className="w-8 h-8 bg-blue-600 rounded-md flex items-center justify-center font-bold text-white">N</div>
           <span className="text-lg font-bold tracking-tight text-white">Nusantara Wealth</span>
         </div>
-        
+
         <nav aria-label="Menu utama" className="flex-1 min-h-0 px-3 py-4 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
             const isOpen = openNavGroups[group.groupName] ?? true;
@@ -5070,32 +5061,29 @@ export default function App() {
                               setAiNavTooltipPos(null);
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 text-left ${
-                            isActive
+                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 text-left ${isActive
                               ? 'bg-blue-600 text-white font-semibold'
                               : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Icon
-                              className={`h-4 w-4 shrink-0 ${
-                                isActive
+                              className={`h-4 w-4 shrink-0 ${isActive
                                   ? 'text-white'
                                   : tab.isAi
-                                  ? 'text-blue-300'
-                                  : 'text-slate-400'
-                              }`}
+                                    ? 'text-blue-300'
+                                    : 'text-slate-400'
+                                }`}
                               aria-hidden="true"
                             />
                             <span className="truncate">{tab.label}</span>
                           </div>
                           {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
                             <span
-                              className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${
-                                isActive
+                              className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${isActive
                                   ? 'bg-amber-300 text-slate-950'
                                   : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                              }`}
+                                }`}
                             >
                               {anomalyDetectionResult.anomalies.length}
                             </span>
@@ -5222,11 +5210,10 @@ export default function App() {
               aria-pressed={appUiMode === 'personal'}
               onClick={() => setAppUiMode('personal')}
               title="Mode Personal Ringkas: fokus keuangan pribadi, sembunyikan fitur akuntansi perusahaan/COA"
-              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${
-                appUiMode === 'personal'
+              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'personal'
                   ? 'bg-emerald-700 text-white'
                   : 'text-slate-300 hover:text-white'
-              }`}
+                }`}
             >
               Personal
             </button>
@@ -5235,11 +5222,10 @@ export default function App() {
               aria-pressed={appUiMode === 'advanced'}
               onClick={() => setAppUiMode('advanced')}
               title="Mode Usaha & Audit Lengkap: tampilkan COA, Buku Besar, Adjusting Entries, 7-Pilar Audit Pack & Diagnostik DB"
-              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${
-                appUiMode === 'advanced'
+              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'advanced'
                   ? 'bg-blue-700 text-white'
                   : 'text-slate-300 hover:text-white'
-              }`}
+                }`}
             >
               Usaha / Audit
             </button>
@@ -5290,7 +5276,7 @@ export default function App() {
       </aside>
 
       <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-dvh lg:min-h-0 lg:h-full min-w-0 w-full">
-        
+
         <header className="min-h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8 py-2 shrink-0 sticky top-0 z-20 gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -5305,7 +5291,7 @@ export default function App() {
               {mobileMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
               <span>Menu</span>
             </button>
-            
+
             <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight truncate">
               {activeTab === 'dashboard' && 'Ringkasan Keuangan'}
               {activeTab === 'transactions' && 'Transaksi & Mutasi'}
@@ -5349,212 +5335,208 @@ export default function App() {
               aria-label="Menu navigasi utama"
               className="relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
             >
-            {NAV_GROUPS.map((group) => (
-              <div key={group.groupName} className="space-y-1">
-                <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                  {group.groupName}
-                </div>
-                {group.items.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <div key={tab.id} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          setShowMobileAiTooltip(false);
-                          setMobileMenuOpen(false);
-                        }}
-                        onMouseEnter={() => {
-                          if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
-                            setShowMobileAiTooltip(true);
-                          }
-                        }}
-                        onMouseLeave={() => {
-                          if (tab.id === 'ai-analysis') setShowMobileAiTooltip(false);
-                        }}
-                        onFocus={() => {
-                          if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
-                            setShowMobileAiTooltip(true);
-                          }
-                        }}
-                        onBlur={() => {
-                          if (tab.id === 'ai-analysis') setShowMobileAiTooltip(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold transition ${
-                          isActive
-                            ? 'bg-blue-600 text-white shadow-sm'
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : tab.isAi ? 'text-blue-400' : 'text-slate-400'}`} />
-                          <span className="truncate">{tab.label}</span>
-                        </div>
-                        {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
-                          <span
-                            className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${
-                              isActive ? 'bg-amber-300 text-slate-950' : 'bg-amber-500/20 text-amber-200'
-                            }`}
-                          >
-                            {anomalyDetectionResult.anomalies.length}
-                          </span>
-                        )}
-                      </button>
-
-                      {tab.id === 'ai-analysis' &&
-                        showMobileAiTooltip &&
-                        anomalyDetectionResult.anomalies.length > 0 && (
-                          <div className="mt-1.5 z-40">
-                            <AnomalyTopSummaryTooltip detectionResult={anomalyDetectionResult} />
-                          </div>
-                        )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-
-            {/* Utility & System Menu in Mobile Drawer */}
-            {(() => {
-              const totalSyncedIssues =
-                coaScanResult.totalLedgerAnomalies +
-                coaScanResult.totalDuplicates +
-                glAccountMismatchCount;
-              return (
-                <div className="space-y-1">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.groupName} className="space-y-1">
                   <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                    Audit, Keamanan &amp; Sistem
+                    {group.groupName}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowIntegrityModal(true);
-                    }}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      {totalSyncedIssues > 0 ? (
-                        <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                      ) : (
-                        <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                      )}
-                      <span>Audit Akuntansi</span>
-                    </span>
-                    {totalSyncedIssues > 0 ? (
-                      <span className="font-mono tabular-nums text-rose-400">
-                        {totalSyncedIssues}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-emerald-400">OK</span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowAuditLogModal(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                  >
-                    <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
-                    <span>Log Audit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowSecurityModal(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                  >
-                    <Settings className="h-4 w-4 text-slate-400 shrink-0" />
-                    <span>Akun</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowBackupModal(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                  >
-                    <Shield className="h-4 w-4 text-blue-400 shrink-0" />
-                    <span>Backup</span>
-                  </button>
-                  <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 space-y-2">
-                    <div className="text-xs font-semibold text-slate-300 flex items-center justify-between px-1">
-                      <span>Mode Tampilan</span>
-                      <span className={appUiMode === 'personal' ? 'text-emerald-300' : 'text-blue-300'}>
-                        {appUiMode === 'personal' ? 'Personal' : 'Usaha / Audit'}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        aria-pressed={appUiMode === 'personal'}
-                        onClick={() => setAppUiMode('personal')}
-                        className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${
-                          appUiMode === 'personal'
-                            ? 'bg-emerald-700 text-white'
-                            : 'bg-slate-900 text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        Personal
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={appUiMode === 'advanced'}
-                        onClick={() => setAppUiMode('advanced')}
-                        className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${
-                          appUiMode === 'advanced'
-                            ? 'bg-blue-700 text-white'
-                            : 'bg-slate-900 text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        Usaha / Audit
-                      </button>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowOnboarding(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                  >
-                    <HelpCircle className="h-4 w-4 text-slate-400 shrink-0" />
-                    <span>Panduan Nusantara Wealth</span>
-                  </button>
-                </div>
-              );
-            })()}
+                  {group.items.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <div key={tab.id} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id);
+                            setShowMobileAiTooltip(false);
+                            setMobileMenuOpen(false);
+                          }}
+                          onMouseEnter={() => {
+                            if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
+                              setShowMobileAiTooltip(true);
+                            }
+                          }}
+                          onMouseLeave={() => {
+                            if (tab.id === 'ai-analysis') setShowMobileAiTooltip(false);
+                          }}
+                          onFocus={() => {
+                            if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
+                              setShowMobileAiTooltip(true);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (tab.id === 'ai-analysis') setShowMobileAiTooltip(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold transition ${isActive
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : tab.isAi ? 'text-blue-400' : 'text-slate-400'}`} />
+                            <span className="truncate">{tab.label}</span>
+                          </div>
+                          {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${isActive ? 'bg-amber-300 text-slate-950' : 'bg-amber-500/20 text-amber-200'
+                                }`}
+                            >
+                              {anomalyDetectionResult.anomalies.length}
+                            </span>
+                          )}
+                        </button>
 
-            <div className="pt-3 border-t border-slate-800 space-y-2.5">
-              <div className="flex items-center gap-3 px-3 py-2 bg-slate-800/60 rounded-xl border border-slate-800">
-                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-xs shrink-0">
-                  {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
+                        {tab.id === 'ai-analysis' &&
+                          showMobileAiTooltip &&
+                          anomalyDetectionResult.anomalies.length > 0 && (
+                            <div className="mt-1.5 z-40">
+                              <AnomalyTopSummaryTooltip detectionResult={anomalyDetectionResult} />
+                            </div>
+                          )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-100 truncate">{currentUser?.fullName || 'Pengguna'}</p>
-                  <p className="text-[11px] text-slate-400 truncate">@{currentUser?.username || 'user'}</p>
+              ))}
+
+              {/* Utility & System Menu in Mobile Drawer */}
+              {(() => {
+                const totalSyncedIssues =
+                  coaScanResult.totalLedgerAnomalies +
+                  coaScanResult.totalDuplicates +
+                  glAccountMismatchCount;
+                return (
+                  <div className="space-y-1">
+                    <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
+                      Audit, Keamanan &amp; Sistem
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowIntegrityModal(true);
+                      }}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {totalSyncedIssues > 0 ? (
+                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                        ) : (
+                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                        )}
+                        <span>Audit Akuntansi</span>
+                      </span>
+                      {totalSyncedIssues > 0 ? (
+                        <span className="font-mono tabular-nums text-rose-400">
+                          {totalSyncedIssues}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-emerald-400">OK</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowAuditLogModal(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    >
+                      <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
+                      <span>Log Audit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowSecurityModal(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    >
+                      <Settings className="h-4 w-4 text-slate-400 shrink-0" />
+                      <span>Akun</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowBackupModal(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    >
+                      <Shield className="h-4 w-4 text-blue-400 shrink-0" />
+                      <span>Backup</span>
+                    </button>
+                    <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 space-y-2">
+                      <div className="text-xs font-semibold text-slate-300 flex items-center justify-between px-1">
+                        <span>Mode Tampilan</span>
+                        <span className={appUiMode === 'personal' ? 'text-emerald-300' : 'text-blue-300'}>
+                          {appUiMode === 'personal' ? 'Personal' : 'Usaha / Audit'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={appUiMode === 'personal'}
+                          onClick={() => setAppUiMode('personal')}
+                          className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'personal'
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-slate-900 text-slate-300 hover:text-white'
+                            }`}
+                        >
+                          Personal
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={appUiMode === 'advanced'}
+                          onClick={() => setAppUiMode('advanced')}
+                          className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'advanced'
+                              ? 'bg-blue-700 text-white'
+                              : 'bg-slate-900 text-slate-300 hover:text-white'
+                            }`}
+                        >
+                          Usaha / Audit
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowOnboarding(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    >
+                      <HelpCircle className="h-4 w-4 text-slate-400 shrink-0" />
+                      <span>Panduan Nusantara Wealth</span>
+                    </button>
+                  </div>
+                );
+              })()}
+
+              <div className="pt-3 border-t border-slate-800 space-y-2.5">
+                <div className="flex items-center gap-3 px-3 py-2 bg-slate-800/60 rounded-xl border border-slate-800">
+                  <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-xs shrink-0">
+                    {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-100 truncate">{currentUser?.fullName || 'Pengguna'}</p>
+                    <p className="text-[11px] text-slate-400 truncate">@{currentUser?.username || 'user'}</p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-rose-200 hover:text-white bg-rose-500/15 hover:bg-rose-700 border border-rose-500/30 transition"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Keluar</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleLogout();
-                }}
-                className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-rose-200 hover:text-white bg-rose-500/15 hover:bg-rose-700 border border-rose-500/30 transition"
-              >
-                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Keluar</span>
-              </button>
-            </div>
             </div>
           </div>
         )}
