@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { 
   X, 
   ChevronRight, 
   ChevronLeft, 
-  Sparkles, 
   ShieldCheck, 
   Database, 
   LayoutDashboard, 
@@ -26,14 +26,16 @@ interface OnboardingModalProps {
 export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalProps) {
   const [currentStep, setCurrentStep] = useState(0);
 
+  useEscapeClose(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const steps = [
     {
-      title: "Selamat Datang di Nusantara Wealth!",
-      subtitle: "Asisten Manajemen Kekayaan Pribadi Kelas Eksekutif",
-      icon: Sparkles,
-      color: "from-blue-600 to-indigo-600 animate-pulse",
+      title: "Selamat Datang di Nusantara Wealth",
+      subtitle: "Panduan Ringkas Ruang Kerja Keuangan Pribadi",
+      icon: LayoutDashboard,
+      color: "bg-slate-900",
       content: (
         <div className="space-y-4">
           <p className="text-sm text-slate-600 leading-relaxed">
@@ -41,7 +43,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
             Aplikasi ini dirancang khusus untuk membantu Anda melacak, menganalisis, dan melipatgandakan kekayaan dengan standar profesional tinggi.
           </p>
           <div className="bg-slate-50 border border-slate-100 rounded-xl p-4.5 space-y-3.5">
-            <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">5 Pilar Fitur Utama Kami:</h4>
+            <h4 className="text-xs font-black text-slate-600 uppercase tracking-wider">5 Pilar Fitur Utama Kami:</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="flex items-center gap-2.5 text-slate-700 font-medium">
                 <div className="w-6 h-6 rounded bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">1</div>
@@ -72,7 +74,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
       title: "Input Nominal Otomatis dengan Pemisah Ribuan",
       subtitle: "Bebas dari Kesalahan Menghitung Jumlah Angka 0",
       icon: Settings,
-      color: "from-blue-600 to-cyan-600",
+      color: "bg-blue-700",
       content: (
         <div className="space-y-4">
           <p className="text-sm text-slate-600 leading-relaxed">
@@ -105,7 +107,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
       title: "Cara Kerja Dashboard Finansial",
       subtitle: "Pusat Kendali Informasi Finansial Real-time",
       icon: LayoutDashboard,
-      color: "from-emerald-500 to-teal-600",
+      color: "bg-emerald-700",
       content: (
         <div className="space-y-4">
           <p className="text-sm text-slate-600 leading-relaxed">
@@ -113,21 +115,21 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
           </p>
           <div className="space-y-3">
             <div className="flex gap-3 items-start p-2.5 hover:bg-slate-50 rounded-lg transition-colors">
-              <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <TrendingUp className="h-4 w-4" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-800">Kekayaan Bersih (Net Worth)</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">Dihitung otomatis secara langsung berdasarkan total akumulasi semua aset dikurangi total kewajiban/utang.</p>
+                <p className="text-xs text-slate-600 mt-0.5">Dihitung otomatis secara langsung berdasarkan total akumulasi semua aset dikurangi total kewajiban/utang.</p>
               </div>
             </div>
             <div className="flex gap-3 items-start p-2.5 hover:bg-slate-50 rounded-lg transition-colors">
-              <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
                 <PiggyBank className="h-4 w-4" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-800">Tingkat Tabungan (Savings Rate)</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">Persentase dari sisa pemasukan yang berhasil Anda simpan. Idealnya berada di atas 20% demi akselerasi kekayaan.</p>
+                <p className="text-xs text-slate-600 mt-0.5">Persentase dari sisa pemasukan yang berhasil Anda simpan. Idealnya berada di atas 20% demi akselerasi kekayaan.</p>
               </div>
             </div>
             <div className="flex gap-3 items-start p-2.5 hover:bg-slate-50 rounded-lg transition-colors">
@@ -136,7 +138,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-800">Visualisasi Arus Kas & Anggaran</h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">Grafik batang mendeteksi perbandingan bulanan pemasukan vs pengeluaran, dilengkapi bar indikator anggaran yang memperingatkan jika belanja mendekati limit.</p>
+                <p className="text-xs text-slate-600 mt-0.5">Grafik batang mendeteksi perbandingan bulanan pemasukan vs pengeluaran, dilengkapi bar indikator anggaran yang memperingatkan jika belanja mendekati limit.</p>
               </div>
             </div>
           </div>
@@ -147,11 +149,11 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
       title: "Solusi Sinkronisasi Multi-Device (PostgreSQL Cloud)",
       subtitle: "Single Source of Truth Aman & Backup Terenkripsi",
       icon: ShieldCheck,
-      color: "from-amber-500 to-orange-600",
+      color: "bg-amber-700",
       content: (
         <div className="space-y-4">
           <div className="bg-amber-50 border border-amber-200/50 text-amber-800 rounded-xl p-3.5 flex items-start gap-2.5 text-xs font-medium">
-            <HelpCircle className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5" />
+            <HelpCircle className="h-4.5 w-4.5 text-amber-700 shrink-0 mt-0.5" />
             <div>
               <strong className="block text-amber-900 font-bold mb-0.5">Penyimpanan Terpusat &amp; Aman:</strong>
               Seluruh data finansial Anda tersimpan langsung di <strong className="font-extrabold text-amber-950">Database PostgreSQL Cloud (SSL)</strong> tanpa menyimpan salinan data mentah di penyimpanan browser, sehingga data selalu identik lintas perangkat.
@@ -159,30 +161,30 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
           </div>
           <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3.5">
             <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <CheckCircle className="h-4.5 w-4.5 text-emerald-600" />
+              <CheckCircle className="h-4.5 w-4.5 text-emerald-700" />
               Keunggulan Database PostgreSQL &amp; Backup AES-256:
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed">
               Pastikan koneksi internet aktif saat mencatat transaksi agar sinkronisasi atomik ke PostgreSQL berjalan lancar. Anda juga dapat mengunduh cadangan lokal terenkripsi AES-256-GCM kapan saja melalui tombol Backup.
             </p>
-            <div className="flex justify-around items-center py-2 text-slate-500">
+            <div className="flex justify-around items-center py-2 text-slate-600">
               <div className="flex flex-col items-center gap-1">
-                <Laptop className="h-8 w-8 text-blue-600" />
-                <span className="text-[10px] font-bold">Akses Laptop</span>
+                <Laptop className="h-8 w-8 text-blue-700" />
+                <span className="text-xs font-bold">Akses Laptop</span>
               </div>
               <div className="w-10 border-t-2 border-dashed border-slate-300" />
               <div className="flex flex-col items-center gap-1">
-                <Database className="h-8 w-8 text-emerald-600" />
-                <span className="text-[10px] font-bold text-slate-700">PostgreSQL Cloud</span>
+                <Database className="h-8 w-8 text-emerald-700" />
+                <span className="text-xs font-bold text-slate-700">PostgreSQL Cloud</span>
               </div>
               <div className="w-10 border-t-2 border-dashed border-slate-300" />
               <div className="flex flex-col items-center gap-1">
-                <Smartphone className="h-8 w-8 text-indigo-600" />
-                <span className="text-[10px] font-bold">Smartphone</span>
+                <Smartphone className="h-8 w-8 text-blue-700" />
+                <span className="text-xs font-bold">Smartphone</span>
               </div>
             </div>
-            <p className="text-[11px] text-emerald-700 font-bold text-center">
-              ✓ Database PostgreSQL terhubung dan aktif! Seluruh transaksi Anda aman tersimpan.
+            <p className="text-xs text-emerald-700 font-bold text-center">
+              Database PostgreSQL terhubung dan aktif. Seluruh transaksi Anda aman tersimpan.
             </p>
           </div>
         </div>
@@ -192,7 +194,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
       title: "Langkah Awal Mengatur Jurnal Finansial",
       subtitle: "4 Langkah Menuju Kedisiplinan Keuangan Mutlak",
       icon: Coins,
-      color: "from-blue-600 to-blue-500",
+      color: "bg-blue-700",
       content: (
         <div className="space-y-4">
           <p className="text-sm text-slate-600 leading-relaxed">
@@ -250,11 +252,10 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
   const StepIcon = steps[currentStep].icon;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm select-none font-sans">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col transition-all duration-300">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-900/60 select-none font-sans">
+      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden flex flex-col transition-all duration-300">
         
-        {/* Banner with gradient color based on current step */}
-        <div className={`p-6 bg-gradient-to-r ${steps[currentStep].color} text-white relative`}>
+        <div className={`p-6 ${steps[currentStep].color} text-white relative`}>
           <button 
             onClick={onClose}
             className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 transition-all text-white/80 hover:text-white"

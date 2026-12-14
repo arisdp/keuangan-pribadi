@@ -209,10 +209,10 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-lg font-bold font-mono tabular-nums">
             {!trends.hasBudgetConfigured ? (
-              <span className="text-slate-600">—</span>
+              <span className="text-slate-600">-</span>
             ) : trends.monthsOverBudget === 0 ? (
               <>
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
                 <span className="text-emerald-700">6/6 Terkendali</span>
               </>
             ) : (
@@ -494,7 +494,7 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
                     <td className="py-2.5 pr-4 font-semibold text-slate-800 whitespace-nowrap">
                       {row.fullMonthLabel}
                       {row.isCurrentMonth && (
-                        <span className="ml-1.5 text-slate-400 font-normal">
+                        <span className="ml-1.5 text-slate-500 font-normal">
                           · Berjalan
                         </span>
                       )}
@@ -503,12 +503,12 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
                       {formatValue(row.spending)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
-                      {row.budget > 0 ? formatValue(row.budget) : '—'}
+                      {row.budget > 0 ? formatValue(row.budget) : '-'}
                     </td>
                     <td
                       className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
                         row.budget <= 0
-                          ? 'text-slate-400'
+                          ? 'text-slate-500'
                           : row.variance > 0
                             ? 'text-rose-700'
                             : 'text-emerald-700'
@@ -516,12 +516,12 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
                     >
                       {row.budget > 0
                         ? `${row.variance > 0 ? '+' : '-'}${formatValue(Math.abs(row.variance))}`
-                        : '—'}
+                        : '-'}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
                       {row.utilizationPct !== null
                         ? `${row.utilizationPct.toFixed(1)}%`
-                        : '—'}
+                        : '-'}
                     </td>
                     <td
                       className={`py-2.5 pl-3 text-right font-semibold whitespace-nowrap ${statusInfo.textClass}`}

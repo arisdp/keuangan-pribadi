@@ -614,7 +614,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                       ? 'Total Pokok vs Bunga Tahunan (Batang) & Tren Sisa Pokok (Garis)'
                       : 'Rincian Cicilan 12 Bulan Pertama (Pokok vs Bunga)'}
                   </span>
-                  <span className="text-[11px] text-slate-400 font-normal whitespace-nowrap shrink-0">
+                  <span className="text-xs text-slate-500 font-normal whitespace-nowrap shrink-0">
                     {chartView === 'yearly-split'
                       ? 'Sumbu kiri: Total/Thn · Sumbu kanan: Sisa Pokok'
                       : 'Satuan: Rupiah per bulan'}
@@ -818,7 +818,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
               <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <PieChartIcon className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <PieChartIcon className="h-4 w-4 text-blue-600 shrink-0" />
                     <span className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider">
                       Proporsi Total Tenor ({activeSchedule.tenorYears} Thn)
                     </span>
@@ -857,7 +857,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[9px] font-bold uppercase text-slate-400">Total Bayar</span>
+                    <span className="text-xs font-bold uppercase text-slate-500">Total Bayar</span>
                     <span className="text-[11px] font-black text-slate-900 font-mono tabular-nums">
                       {formatCompactIDR(activeSchedule.totalPayment)}
                     </span>
@@ -930,7 +930,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
         <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/70">
           <div className="px-4 py-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
-              Jadwal Amortisasi KPR per Tahun — {activeMeta.label}
+              Jadwal Amortisasi KPR per Tahun ({activeMeta.label})
             </h4>
             <span className="text-[11px] font-bold text-slate-500 font-mono tabular-nums">
               {activeMeta.isSaved ? 'Sisa Pokok' : 'Plafon'} {formatterIDR.format(activeSchedule.principal)} ·{' '}
@@ -939,7 +939,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
           </div>
           <div className="overflow-x-auto max-h-72 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-100/90 sticky top-0 text-[10px] uppercase font-extrabold text-slate-500 border-b border-slate-200">
+              <thead className="bg-slate-100/90 sticky top-0 text-xs uppercase font-extrabold text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5">Tahun</th>
                   <th className="px-4 py-2.5">Fase / Bunga</th>
@@ -969,13 +969,13 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                     </td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums text-emerald-700 font-semibold">
                       {formatterIDR.format(row.principalPaidYear)}{' '}
-                      <span className="text-[10px] text-emerald-600 font-bold">
+                      <span className="text-xs text-emerald-700 font-bold">
                         ({row.principalSharePct}%)
                       </span>
                     </td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums text-rose-600 font-semibold">
                       {formatterIDR.format(row.interestPaidYear)}{' '}
-                      <span className="text-[10px] text-rose-500 font-bold">
+                      <span className="text-xs text-rose-700 font-bold">
                         ({row.interestSharePct}%)
                       </span>
                     </td>

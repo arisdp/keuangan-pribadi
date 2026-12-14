@@ -15,7 +15,7 @@ import { CashBankTrend6MonthsCard } from './CashBankTrend6MonthsCard';
 import { AnimatedKpiNumber } from './AnimatedKpiNumber';
 import { CategoryAnomalyDetectionResult, SevenDayVelocityAlertResult } from '../utils/anomalyDetection';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
-import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Sparkles, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
 import {
   BatchFixedAssetDepreciationResult,
   FixedAssetDepreciationResult,
@@ -929,7 +929,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           aria-labelledby="net-worth-modal-title"
         >
           <div
-            className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+            className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg overflow-hidden flex flex-col max-h-[85vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -2254,7 +2254,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     };
   });
 
-  // 5b. Automated Budget Monitoring (>90% Limit Exceeded alerts — strictly expense budgets, never saving/investment goals!)
+  // Automated budget monitoring (>90% limit exceeded alerts for expense budgets).
   const budgetAlerts = React.useMemo(() => {
     return budgetProgress.filter(b => b.type === 'expense' && b.limit > 0 && b.rawPercentage >= 90);
   }, [budgetProgress]);
@@ -2319,13 +2319,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [calYear, setCalYear] = React.useState(actualYear); // dynamic year
   const [selectedDateStr, setSelectedDateStr] = React.useState<string | null>(systemTodayStr); // dynamic selected date
 
-  // --- CASH FLOW FORECAST STATES ---
+  // Cash flow forecast state.
   const [forecastIncomeAdjPct, setForecastIncomeAdjPct] = React.useState<number>(0);
   const [forecastExpenseAdjPct, setForecastExpenseAdjPct] = React.useState<number>(0);
   const [forecastIncludeUpcomingBills, setForecastIncludeUpcomingBills] = React.useState<boolean>(true);
   const [forecastChartView, setForecastChartView] = React.useState<'trend' | 'balance'>('trend');
 
-  // --- WAWASAN AI (WEEKLY 3 PRIORITIES LOCAL TRIGGER STATE) ---
+  // Weekly 3 priorities local trigger state.
   const [analysisTriggerCount, setAnalysisTriggerCount] = React.useState(0);
   const [isRefreshingInsights, setIsRefreshingInsights] = React.useState(false);
   const [lastAnalyzedAt, setLastAnalyzedAt] = React.useState(() =>
@@ -2348,7 +2348,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }, 220);
   }, []);
 
-  // --- GOAL TRACKER (TARGET TABUNGAN) STATES & HANDLERS ---
+  // Goal tracker state and handlers.
   const savingsGoalsSectionRef = React.useRef<HTMLDivElement>(null);
   const [showGoalModal, setShowGoalModal] = React.useState(false);
   const [goalEditingId, setGoalEditingId] = React.useState<string | null>(null);
@@ -2419,7 +2419,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
   };
 
-  // --- EMERGENCY FUND VS CONFIGURED PROFILE TARGET MEMO (UNIFIED WITH EMERGENCY TAB & HEALTH SCANNER) ---
+  // Emergency fund vs configured profile target memo.
   const emergencyFundIdealMetrics = React.useMemo(() => {
     const stabilityMultiplier =
       emergencyConfig.jobStability === 'high'
@@ -2452,7 +2452,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     };
   }, [emergencyConfig, monthlyExpense, totalEmergency]);
 
-  // --- CANONICAL CFP FINANCIAL HEALTH METRICS (SINGLE SOURCE OF TRUTH) ---
+  // Canonical CFP financial health metrics.
   const cfpHealthMetrics = React.useMemo(
     () =>
       calculateCFPFinancialHealthRatios(
@@ -2596,7 +2596,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return `${num}`;
   };
 
-  // --- FOCUS MODE STATE & HELPERS ---
+  // Focus mode state and helpers.
   const [isFocusMode, setIsFocusMode] = React.useState(false);
 
   // Helper to format values considering Focus Mode
@@ -2614,7 +2614,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return formatCompactIDR(num);
   };
 
-  // --- UNIFIED WAWASAN AI: 3 PRIORITAS KEUANGAN MINGGU INI ---
+  // Weekly financial priorities memo.
   const weeklyPrioritiesResult = React.useMemo(() => {
     return calculateWeeklyFinancialPriorities({
       transactions,
@@ -2640,7 +2640,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     analysisTriggerCount,
   ]);
 
-  // --- CASH FLOW FORECAST COMPUTATION MEMO ---
+  // Cash flow forecast computation memo.
   const cashFlowForecast = React.useMemo(() => {
     // 1. Calculate historical average monthly cash income & non-debt cash outflow using normalized dates
     const monthSet = new Set<string>();
@@ -2918,10 +2918,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* Top Header Bar with Title, Time Range Filter, and Focus Mode Toggle */}
       <motion.div variants={cardVariants} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 bg-white p-4 sm:p-4.5 rounded-2xl shadow-xs border">
         <div>
-          <h1 className="text-base sm:text-lg font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-blue-600 shrink-0" />
-            Ikhtisar & Analisis Finansial
-          </h1>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-blue-600 shrink-0" aria-hidden="true" />
+            Ikhtisar &amp; Analisis Finansial
+          </h2>
           <p className="text-xs text-slate-500 font-medium">
             Kelola kekayaan bersih, pengeluaran mingguan, progres anggaran, dan dampak inflasi Anda.
           </p>
@@ -3153,9 +3153,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         })}
       </div>
 
-      {/* ================================================================= */}
-      {/* SUB-TAB 1: RINGKASAN UTAMA                                        */}
-      {/* ================================================================= */}
+      {/* Sub-tab 1: Ringkasan Utama */}
       {dashboardSubTab === 'overview' && (
         <div className="space-y-6">
           {/* Pencapaian Tabungan & Anggaran */}
@@ -3248,9 +3246,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       )}
 
-      {/* ================================================================= */}
-      {/* SUB-TAB 2: TREN & ARUS KAS                                        */}
-      {/* ================================================================= */}
+      {/* Sub-tab 2: Tren & Arus Kas */}
       {dashboardSubTab === 'trends' && (
         <div className="space-y-6">
           {/* Grafik Tren Saldo Kas & Bank 6 Bulan Terakhir */}
@@ -3458,7 +3454,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div className="flex items-start gap-3">
                 <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100 shrink-0">
-                  <Sparkles className="h-5 w-5" />
+                  <TrendingUp className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="text-sm font-extrabold text-slate-900 tracking-tight uppercase">
@@ -3609,9 +3605,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       )}
 
-      {/* ================================================================= */}
-      {/* SUB-TAB 3: KESEHATAN & TARGET                                     */}
-      {/* ================================================================= */}
+      {/* Sub-tab 3: Kesehatan & Target */}
       {dashboardSubTab === 'health' && (
         <div className="space-y-6">
           {/* Evaluasi Kesehatan Keuangan Terpadu (Single Source of Truth CFP + Status Disiplin Anggaran) */}
@@ -3659,27 +3653,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           {/* TARGET TABUNGAN & INDIKATOR DANA DARURAT (2 KOLOM BERSIH) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
-        {/* CARD 1: TARGET TABUNGAN (GOAL TRACKER) */}
         <div
           ref={savingsGoalsSectionRef}
-          className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 animate-fadeIn transition-all duration-300 hover:shadow-md hover:border-emerald-300 dark:hover:border-emerald-700 flex flex-col justify-between"
+          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 animate-fadeIn transition-all duration-300 hover:border-emerald-300 flex flex-col justify-between"
         >
           <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl">
+                <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl">
                   <Target className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-slate-800 dark:text-slate-100 text-xs uppercase tracking-wider">
+                  <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">
                     Target Tabungan (Goal Tracker)
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Progres visual kedekatan menuju target nominal impian Anda</p>
+                  <p className="text-xs text-slate-600 font-medium">Progres visual kedekatan menuju target nominal impian Anda</p>
                 </div>
               </div>
               <button
                 onClick={handleOpenAddGoal}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="px-3 py-1.5 max-sm:min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Plus className="h-4 w-4" />
                 <span>Tambah Target</span>
@@ -3693,12 +3686,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               const completedCount = savingsGoals.filter(g => g.targetAmount > 0 && g.currentAmount >= g.targetAmount).length;
 
               return (
-                <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl space-y-2">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                <div className="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-emerald-900">
                       Akumulasi Seluruh Target ({completedCount}/{savingsGoals.length} Tercapai)
                     </span>
-                    <span className="font-mono font-black text-emerald-700 dark:text-emerald-300">
+                    <span className="font-mono font-black text-emerald-700">
                       {overallGoalPct.toFixed(1)}%
                     </span>
                   </div>
@@ -3708,16 +3701,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     aria-valuenow={Math.round(overallGoalPct)}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    className="w-full h-2.5 bg-white/80 dark:bg-slate-800 rounded-full overflow-hidden border border-emerald-200/60 dark:border-emerald-800/50"
+                    className="w-full h-2.5 bg-white/80 rounded-full overflow-hidden border border-emerald-200/60"
                   >
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-700 ease-out"
+                      className="h-full rounded-full bg-emerald-700 transition-all duration-700 ease-out"
                       style={{ width: `${overallGoalPct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                    <span>Terkumpul: <strong className="font-mono text-emerald-700 dark:text-emerald-300">{formatValue(totalGoalSaved)}</strong></span>
-                    <span>Total Target: <strong className="font-mono text-slate-800 dark:text-slate-100">{formatValue(totalGoalTarget)}</strong></span>
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+                    <span>Terkumpul: <strong className="font-mono text-emerald-700">{formatValue(totalGoalSaved)}</strong></span>
+                    <span>Total Target: <strong className="font-mono text-slate-800">{formatValue(totalGoalTarget)}</strong></span>
                   </div>
                 </div>
               );
@@ -3725,12 +3718,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
 
           {savingsGoals.length === 0 ? (
-            <div className="text-center py-10 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl space-y-2.5 bg-slate-50/50 dark:bg-slate-800/30">
-              <PiggyBank className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto" />
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Belum ada target tabungan yang dikonfigurasi.</p>
+            <div className="text-center py-10 border border-dashed border-slate-200 rounded-xl space-y-2.5 bg-slate-50/50">
+              <PiggyBank className="h-10 w-10 text-slate-400 mx-auto" />
+              <p className="text-xs text-slate-600 font-medium">Belum ada target tabungan yang dikonfigurasi.</p>
               <button
                 onClick={handleOpenAddGoal}
-                className="text-xs text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
+                className="text-xs text-emerald-700 font-bold hover:underline cursor-pointer max-sm:min-h-[44px]"
               >
                 + Buat Target Tabungan Pertama
               </button>
@@ -3755,52 +3748,52 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 const proximityMeta = pct >= 100
                   ? {
                       label: 'Target Terpenuhi',
-                      badgeClass: 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200',
-                      barClass: 'bg-gradient-to-r from-emerald-500 to-teal-500',
-                      pctTextClass: 'text-emerald-600 dark:text-emerald-400',
+                      badgeClass: 'bg-emerald-100 text-emerald-800',
+                      barClass: 'bg-emerald-700',
+                      pctTextClass: 'text-emerald-700',
                     }
                   : pct >= 75
                   ? {
                       label: 'Hampir Tercapai',
-                      badgeClass: 'bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200',
-                      barClass: 'bg-gradient-to-r from-blue-500 to-emerald-500',
-                      pctTextClass: 'text-blue-600 dark:text-blue-400',
+                      badgeClass: 'bg-blue-100 text-blue-800',
+                      barClass: 'bg-blue-600',
+                      pctTextClass: 'text-blue-700',
                     }
                   : pct >= 40
                   ? {
                       label: 'Berjalan Baik',
-                      badgeClass: 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200',
-                      barClass: 'bg-gradient-to-r from-indigo-500 to-blue-500',
-                      pctTextClass: 'text-indigo-600 dark:text-indigo-400',
+                      badgeClass: 'bg-blue-50 text-blue-800',
+                      barClass: 'bg-blue-600',
+                      pctTextClass: 'text-blue-700',
                     }
                   : {
                       label: 'Tahap Awal',
-                      badgeClass: 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200',
-                      barClass: 'bg-gradient-to-r from-amber-500 to-orange-500',
-                      pctTextClass: 'text-amber-600 dark:text-amber-400',
+                      badgeClass: 'bg-amber-100 text-amber-800',
+                      barClass: 'bg-amber-600',
+                      pctTextClass: 'text-amber-700',
                     };
 
                 return (
-                  <div key={goal.id} className="p-4 bg-slate-50/90 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-3 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition flex flex-col justify-between">
+                  <div key={goal.id} className="p-4 bg-slate-50/90 rounded-xl border border-slate-200/80 space-y-3 hover:bg-slate-100/80 transition flex flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-[9px] font-extrabold rounded-full uppercase">
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-md">
                             {goal.category || 'Tabungan'}
                           </span>
-                          <span className={`px-2 py-0.5 text-[9px] font-extrabold rounded-full uppercase ${proximityMeta.badgeClass}`}>
+                          <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${proximityMeta.badgeClass}`}>
                             {proximityMeta.label}
                           </span>
                           {goal.targetDate && (
-                            <span className={`text-[9px] font-bold flex items-center gap-1 ${
-                              daysLeft < 0 ? 'text-rose-600 dark:text-rose-400' : daysLeft <= 30 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
+                            <span className={`text-xs font-bold flex items-center gap-1 ${
+                              daysLeft < 0 ? 'text-rose-700' : daysLeft <= 30 ? 'text-amber-700' : 'text-slate-600'
                             }`}>
                               <Clock className="h-3 w-3" />
                               {daysLeft < 0 ? 'Lewat Batas' : `Sisa ${daysLeft} Hr`}
                             </span>
                           )}
                         </div>
-                        <h4 className="font-extrabold text-slate-800 dark:text-slate-100 text-xs mt-1.5 leading-snug truncate">{goal.title}</h4>
+                        <h4 className="font-extrabold text-slate-800 text-xs mt-1.5 leading-snug truncate">{goal.title}</h4>
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
@@ -3809,14 +3802,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                             setDepositGoalItem(goal);
                             setDepositAmountInput('');
                           }}
-                          className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded-lg transition cursor-pointer"
+                          className="px-2.5 py-1.5 max-sm:min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition cursor-pointer"
                           title="Setor Tabungan"
                         >
                           + Setor
                         </button>
                         <button
                           onClick={() => handleOpenEditGoal(goal)}
-                          className="p-1 text-slate-400 hover:text-blue-600 rounded transition cursor-pointer"
+                          className="p-1.5 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center text-slate-500 hover:text-blue-600 rounded transition cursor-pointer"
                           title="Edit Target"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
@@ -3824,7 +3817,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         {onDeleteSavingsGoal && (
                           <button
                             onClick={() => onDeleteSavingsGoal(goal.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer"
+                            className="p-1.5 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 rounded transition cursor-pointer"
                             title="Hapus Target"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -3833,14 +3826,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       </div>
                     </div>
 
-                    {/* Visual Progress Bar */}
                     <div className="space-y-1.5">
-                      <div className="flex justify-between items-baseline text-[10px]">
-                        <span className="font-bold text-slate-600 dark:text-slate-300">
-                          Terkumpul: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{formatValue(goal.currentAmount)}</strong>
+                      <div className="flex justify-between items-baseline text-xs">
+                        <span className="font-bold text-slate-600">
+                          Terkumpul: <strong className="text-emerald-700 font-mono">{formatValue(goal.currentAmount)}</strong>
                         </span>
-                        <span className="font-bold text-slate-500 dark:text-slate-400">
-                          Target: <strong className="text-slate-700 dark:text-slate-200 font-mono">{formatValue(goal.targetAmount)}</strong>
+                        <span className="font-bold text-slate-600">
+                          Target: <strong className="text-slate-800 font-mono">{formatValue(goal.targetAmount)}</strong>
                         </span>
                       </div>
 
@@ -3851,24 +3843,23 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                           aria-valuenow={Math.round(pct)}
                           aria-valuemin={0}
                           aria-valuemax={100}
-                          className="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden relative shadow-inner"
+                          className="w-full bg-slate-200 h-3 rounded-full overflow-hidden relative"
                         >
                           <div
                             className={`h-full rounded-full transition-all duration-700 ease-out ${proximityMeta.barClass}`}
                             style={{ width: `${pct}%` }}
                           />
-                          {/* Milestone ticks at 25%, 50%, 75% */}
-                          <div className="absolute inset-y-0 left-1/4 w-px bg-white/40 dark:bg-slate-900/40 pointer-events-none" />
-                          <div className="absolute inset-y-0 left-1/2 w-px bg-white/40 dark:bg-slate-900/40 pointer-events-none" />
-                          <div className="absolute inset-y-0 left-3/4 w-px bg-white/40 dark:bg-slate-900/40 pointer-events-none" />
+                          <div className="absolute inset-y-0 left-1/4 w-px bg-white/40 pointer-events-none" />
+                          <div className="absolute inset-y-0 left-1/2 w-px bg-white/40 pointer-events-none" />
+                          <div className="absolute inset-y-0 left-3/4 w-px bg-white/40 pointer-events-none" />
                         </div>
                       </div>
 
-                      <div className="flex justify-between items-center text-[10px] font-bold">
+                      <div className="flex justify-between items-center text-xs font-bold">
                         <span className={`font-mono font-black ${proximityMeta.pctTextClass}`}>
                           {pct.toFixed(1)}% dari target
                         </span>
-                        <span className="text-slate-500 dark:text-slate-400">
+                        <span className="text-slate-600">
                           {pct >= 100
                             ? 'Target Nominal Tercapai!'
                             : `Kurang ${formatValue(remaining)} (${(100 - pct).toFixed(1)}%)`}
@@ -3882,26 +3873,25 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           )}
         </div>
 
-        {/* CARD 2: INDIKATOR TARGET DANA DARURAT & STANDAR KEAMANAN */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-fadeIn transition-all duration-300 hover:shadow-md hover:border-amber-300 flex flex-col justify-between">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 animate-fadeIn transition-all duration-300 hover:border-amber-300 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
+                <div className="p-2.5 bg-amber-50 text-amber-700 rounded-xl">
                   <ShieldAlert className="h-5 w-5" />
                 </div>
                 <div>
                   <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">
                     Indikator Target Dana Darurat
                   </h3>
-                  <p className="text-[11px] text-slate-400 font-medium">
+                  <p className="text-xs text-slate-600 font-medium">
                     Target Profil Anda: {emergencyFundIdealMetrics.targetMonths} Bulan ({emergencyFundIdealMetrics.usingConfiguredBasis ? 'Basis Profil Dana Darurat' : 'Basis Pengeluaran Bulan Ini'})
                   </p>
                 </div>
               </div>
-              <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+              <span className={`px-2.5 py-1 rounded-md text-xs font-bold ${
                 emergencyFundIdealMetrics.monthlyExpenseBasis <= 0
-                  ? 'bg-slate-100 text-slate-600'
+                  ? 'bg-slate-100 text-slate-700'
                   : emergencyFundIdealMetrics.isTargetReached
                   ? 'bg-emerald-100 text-emerald-800'
                   : 'bg-amber-100 text-amber-800'
@@ -3912,43 +3902,42 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </span>
             </div>
 
-            <div className="space-y-2 bg-slate-50/80 p-3.5 rounded-xl border border-slate-150">
+            <div className="space-y-2 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200">
               <div className="flex justify-between items-baseline text-xs font-bold">
-                <span className="text-slate-600">Saldo Darurat: <strong className="text-slate-900 font-mono">{formatValue(totalEmergency)}</strong></span>
-                <span className="text-slate-400 text-[10px]">
-                  Target {emergencyFundIdealMetrics.targetMonths} Bln: <strong className="text-slate-700 font-mono">{formatValue(emergencyFundIdealMetrics.idealTargetMin)}</strong>
+                <span className="text-slate-700">Saldo Darurat: <strong className="text-slate-900 font-mono">{formatValue(totalEmergency)}</strong></span>
+                <span className="text-slate-600 text-xs">
+                  Target {emergencyFundIdealMetrics.targetMonths} Bln: <strong className="text-slate-800 font-mono">{formatValue(emergencyFundIdealMetrics.idealTargetMin)}</strong>
                 </span>
               </div>
 
-              {/* Progress Bar */}
               <div className="w-full bg-slate-200 h-3 rounded-full overflow-hidden border border-slate-200/60">
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
                     emergencyFundIdealMetrics.isTargetReached
-                      ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                      : 'bg-gradient-to-r from-amber-500 to-rose-500'
+                      ? 'bg-emerald-700'
+                      : 'bg-amber-600'
                   }`}
                   style={{ width: `${emergencyFundIdealMetrics.pctMin}%` }}
                 />
               </div>
 
-              <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-400">
+              <div className="flex justify-between items-center text-xs font-semibold text-slate-600">
                 <span>Progres: {emergencyFundIdealMetrics.pctMin.toFixed(1)}% dari Target {emergencyFundIdealMetrics.targetMonths} Bulan</span>
                 <span>Cadangan Ekstra ({emergencyFundIdealMetrics.stretchMonths} Bln): {formatValue(emergencyFundIdealMetrics.idealTargetMax)}</span>
               </div>
             </div>
 
-            <div className={`p-3.5 rounded-xl border text-[11px] leading-relaxed font-medium ${
+            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed font-medium ${
               emergencyFundIdealMetrics.isTargetReached
-                ? 'bg-emerald-50 border-emerald-100 text-emerald-900'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                 : 'bg-amber-50 border-amber-200 text-amber-900'
             }`}>
               {emergencyFundIdealMetrics.monthlyExpenseBasis <= 0 ? (
-                <>ℹ️ <strong>Lengkapi Profil Dana Darurat:</strong> Atur estimasi pengeluaran bulanan di menu <strong>Dana Darurat</strong> atau catat transaksi pengeluaran bulan ini agar target dana darurat dihitung otomatis.</>
+                <><strong>Lengkapi Profil Dana Darurat:</strong> Atur estimasi pengeluaran bulanan di menu <strong>Dana Darurat</strong> atau catat transaksi pengeluaran bulan ini agar target dana darurat dihitung otomatis.</>
               ) : emergencyFundIdealMetrics.isTargetReached ? (
-                <>🎉 <strong>Sangat Aman!</strong> Saldo Dana Darurat Anda telah mencukupi <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> biaya hidup (memenuhi target profil {emergencyFundIdealMetrics.targetMonths} bulan). Pertahankan bantalan dana ini untuk perlindungan masa depan.</>
+                <><strong>Sangat Aman:</strong> Saldo Dana Darurat Anda telah mencukupi <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> biaya hidup (memenuhi target profil {emergencyFundIdealMetrics.targetMonths} bulan). Pertahankan bantalan dana ini untuk perlindungan masa depan.</>
               ) : (
-                <>💡 <strong>Saran Finansial:</strong> Dana Darurat Anda baru mencakup <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> pengeluaran (target profil Anda {emergencyFundIdealMetrics.targetMonths} bulan). Disarankan menambah sekitar <strong>{formatValue(emergencyFundIdealMetrics.shortfall)}</strong> lagi agar posisi keuangan Anda terlindungi.</>
+                <><strong>Saran Finansial:</strong> Dana Darurat Anda baru mencakup <strong>{emergencyFundIdealMetrics.coverageMonths.toFixed(1)} bulan</strong> pengeluaran (target profil Anda {emergencyFundIdealMetrics.targetMonths} bulan). Disarankan menambah sekitar <strong>{formatValue(emergencyFundIdealMetrics.shortfall)}</strong> lagi agar posisi keuangan Anda terlindungi.</>
               )}
             </div>
           </div>
@@ -3958,16 +3947,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       )}
 
-      {/* --- KALENDER ARUS KAS HARIAN (ONLY ON TREN & ARUS KAS SUB-TAB) --- */}
       {dashboardSubTab === 'trends' && (
       <div id="cashflow-calendar-section" className="bg-white p-6 rounded-2xl border border-slate-200 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-blue-600 animate-pulse" />
+              <Calendar className="h-5 w-5 text-blue-600" />
               <h3 className="font-black text-slate-800 text-sm uppercase tracking-wider">Kalender Arus Kas Harian</h3>
             </div>
-            <p className="text-xs text-slate-400 mt-1 font-medium">
+            <p className="text-xs text-slate-600 mt-1 font-medium">
               Pilih tanggal untuk melihat rincian pemasukan dan pengeluaran harian secara rinci.
             </p>
           </div>
@@ -4121,10 +4109,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         {day}
                       </span>
                       {dayTxs.length > 0 && (
-                        <span className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse absolute top-2.5 right-2.5" />
+                        <span className="w-1.5 h-1.5 bg-blue-600 rounded-full absolute top-2.5 right-2.5" />
                       )}
                       {isTodaySimulated && !isSelected && (
-                        <span className="text-[8px] font-black text-amber-600 uppercase tracking-widest font-mono">KINI</span>
+                        <span className="text-[10px] font-bold text-amber-700 uppercase font-mono">KINI</span>
                       )}
                     </div>
 
@@ -4263,18 +4251,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       </div>
       )}
 
-      {/* MODAL 1: ADD / EDIT SAVINGS GOAL */}
       {showGoalModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-5">
+        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-lg border border-slate-200 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
-                <Target className="h-4 w-4 text-emerald-600" />
+                <Target className="h-4 w-4 text-emerald-700" />
                 {goalEditingId ? 'Edit Target Tabungan' : 'Tambah Target Tabungan Baru'}
               </h3>
               <button
                 onClick={() => setShowGoalModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -4376,7 +4363,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition cursor-pointer"
+                  className="px-5 py-2 max-sm:min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition cursor-pointer"
                 >
                   {goalEditingId ? 'Simpan Perubahan' : 'Buat Target Tabungan'}
                 </button>
@@ -4386,18 +4373,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       )}
 
-      {/* MODAL 2: SETOR DANA TABUNGAN */}
       {depositGoalItem && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-5">
+        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-lg border border-slate-200 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-extrabold text-slate-800 text-sm">Setor Dana Tabungan</h3>
-                <p className="text-[10px] text-emerald-600 font-bold">{depositGoalItem.title}</p>
+                <p className="text-xs text-emerald-700 font-bold">{depositGoalItem.title}</p>
               </div>
               <button
                 onClick={() => setDepositGoalItem(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>

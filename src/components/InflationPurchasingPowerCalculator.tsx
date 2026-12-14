@@ -21,7 +21,6 @@ import {
   DollarSign,
   ShieldAlert,
   Info,
-  Sparkles,
   ArrowRight,
   ChevronDown,
   ChevronUp,
@@ -127,24 +126,24 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
   }, [initialCapital, monthlyTopUp, annualInflationRate, annualReturnRate, timeHorizonYears]);
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
       
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-tr from-emerald-600 to-teal-600 text-white rounded-xl shadow-md">
+          <div className="p-3 bg-blue-600 text-white rounded-xl">
             <Calculator className="h-6 w-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 Kalkulator Inflasi & Daya Beli Masa Depan
               </h3>
-              <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px] rounded-full uppercase">
+              <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-xs rounded-md uppercase">
                 Proyeksi Nilai Riil
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               Simulasikan daya beli aset portofolio Anda di masa depan setelah diperhitungkan dampak laju inflasi.
             </p>
           </div>
@@ -153,7 +152,7 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
         {totalCurrentPortfolio > 0 && (
           <button
             onClick={handleSyncFromPortfolio}
-            className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-extrabold text-xs rounded-xl border border-blue-200 dark:border-blue-800 transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs rounded-lg border border-blue-200 transition flex items-center gap-1.5 cursor-pointer"
           >
             <Coins className="h-3.5 w-3.5" />
             Gunakan Valuasi Portofolio Saat Ini ({formatterIDR.format(totalCurrentPortfolio)})
@@ -161,38 +160,38 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
         )}
       </div>
 
-      {/* Input Parameters Form Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+      {/* Input parameters form grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-5 bg-slate-50 rounded-xl border border-slate-200">
         
-        {/* Input 1: Initial Capital */}
+        {/* Initial capital */}
         <div className="space-y-1">
-          <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <label className="block text-xs font-semibold text-slate-600">
             Modal Awal / Valuasi (Rp)
           </label>
           <FormattedNumberInput
             value={initialCapital}
             onChange={(val) => setInitialCapital(typeof val === 'number' ? val : parseFloat(val) || 0)}
-            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        {/* Input 2: Monthly Contribution */}
+        {/* Monthly contribution */}
         <div className="space-y-1">
-          <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <label className="block text-xs font-semibold text-slate-600">
             Top Up Bulanan (Rp)
           </label>
           <FormattedNumberInput
             value={monthlyTopUp}
             onChange={(val) => setMonthlyTopUp(typeof val === 'number' ? val : parseFloat(val) || 0)}
-            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        {/* Input 3: Inflation Rate */}
+        {/* Inflation rate */}
         <div className="space-y-1">
-          <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="flex justify-between items-center text-xs font-semibold text-slate-600">
             <span>Estimasi Inflasi Tahunan</span>
-            <span className="text-amber-600 font-mono font-black">{annualInflationRate.toFixed(1)}%</span>
+            <span className="text-amber-700 font-mono tabular-nums font-bold">{annualInflationRate.toFixed(1)}%</span>
           </div>
           <input
             type="range"
@@ -201,16 +200,16 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
             step={0.5}
             value={annualInflationRate}
             onChange={(e) => setAnnualInflationRate(Number(e.target.value))}
-            className="w-full accent-amber-500 cursor-pointer"
+            className="w-full accent-amber-600 cursor-pointer"
           />
-          <p className="text-[9px] text-slate-400">Rata-rata inflasi Indonesia ~3.5% - 5.0%</p>
+          <p className="text-xs text-slate-500">Rata-rata inflasi Indonesia ~3.5% - 5.0%</p>
         </div>
 
-        {/* Input 4: Investment Return Rate */}
+        {/* Investment return rate */}
         <div className="space-y-1">
-          <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="flex justify-between items-center text-xs font-semibold text-slate-600">
             <span>Return Investasi Tahunan</span>
-            <span className="text-blue-600 font-mono font-black">{annualReturnRate.toFixed(1)}%</span>
+            <span className="text-blue-700 font-mono tabular-nums font-bold">{annualReturnRate.toFixed(1)}%</span>
           </div>
           <input
             type="range"
@@ -221,14 +220,14 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
             onChange={(e) => setAnnualReturnRate(Number(e.target.value))}
             className="w-full accent-blue-600 cursor-pointer"
           />
-          <p className="text-[9px] text-slate-400">Emas ~8-12%, Saham/Reksadana ~10-15%</p>
+          <p className="text-xs text-slate-500">Emas ~8-12%, Saham/Reksadana ~10-15%</p>
         </div>
 
-        {/* Input 5: Time Horizon */}
+        {/* Time horizon */}
         <div className="space-y-1">
-          <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="flex justify-between items-center text-xs font-semibold text-slate-600">
             <span>Jangka Waktu</span>
-            <span className="text-indigo-600 font-mono font-black">{timeHorizonYears} Tahun</span>
+            <span className="text-blue-700 font-mono tabular-nums font-bold">{timeHorizonYears} Tahun</span>
           </div>
           <input
             type="range"
@@ -237,81 +236,81 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
             step={1}
             value={timeHorizonYears}
             onChange={(e) => setTimeHorizonYears(Number(e.target.value))}
-            className="w-full accent-indigo-600 cursor-pointer"
+            className="w-full accent-blue-600 cursor-pointer"
           />
-          <p className="text-[9px] text-slate-400">Target jangka waktu proyeksi</p>
+          <p className="text-xs text-slate-500">Target jangka waktu proyeksi</p>
         </div>
 
       </div>
 
-      {/* Output KPI Scorecards */}
+      {/* Output KPI scorecards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        {/* KPI 1: Nominal Future Value */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700 space-y-1">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+        {/* Nominal future value */}
+        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+          <span className="text-xs font-semibold text-slate-600 block">
             Nilai Nominal ({timeHorizonYears} Thn Mendatang)
           </span>
-          <span className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 font-mono block">
+          <span className="text-lg sm:text-xl font-black text-slate-900 font-mono tabular-nums block">
             {formatterIDR.format(calculationResults.finalNominal)}
           </span>
-          <p className="text-[10px] text-slate-500 font-medium">
-            Total disetor: <strong className="font-mono text-slate-700 dark:text-slate-300">{formatterIDR.format(calculationResults.finalDeposited)}</strong>
+          <p className="text-xs text-slate-600 font-medium">
+            Total disetor: <strong className="font-mono tabular-nums text-slate-800">{formatterIDR.format(calculationResults.finalDeposited)}</strong>
           </p>
         </div>
 
-        {/* KPI 2: Real Purchasing Power Value */}
-        <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800 space-y-1">
-          <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
+        {/* Real purchasing power value */}
+        <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-1">
+          <span className="text-xs font-semibold text-emerald-800 block">
             Daya Beli Riil (Dalam Rp Hari Ini)
           </span>
-          <span className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono block">
+          <span className="text-lg sm:text-xl font-black text-emerald-700 font-mono tabular-nums block">
             {formatterIDR.format(calculationResults.finalRealPower)}
           </span>
-          <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
+          <p className="text-xs text-emerald-700 font-medium">
             Setara dengan nilai belanja barang/jasa hari ini
           </p>
         </div>
 
-        {/* KPI 3: Cash without investment degradation */}
-        <div className="p-4 bg-rose-50/60 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-800 space-y-1">
-          <span className="text-[10px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block">
+        {/* Cash without investment degradation */}
+        <div className="p-4 bg-rose-50/60 rounded-xl border border-rose-200 space-y-1">
+          <span className="text-xs font-semibold text-rose-800 block">
             Daya Beli Jika Tanpa Investasi (Kas)
           </span>
-          <span className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 font-mono block">
+          <span className="text-lg sm:text-xl font-black text-rose-700 font-mono tabular-nums block">
             {formatterIDR.format(calculationResults.finalCashRealPower)}
           </span>
-          <p className="text-[10px] text-rose-700 dark:text-rose-400 font-medium">
+          <p className="text-xs text-rose-700 font-medium">
             Penyusutan daya beli akibat inflasi tanpa imbal hasil
           </p>
         </div>
 
-        {/* KPI 4: Net Real Return */}
-        <div className="p-4 bg-blue-50/60 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-800 space-y-1">
-          <span className="text-[10px] font-extrabold text-blue-800 dark:text-blue-300 uppercase tracking-wider block">
+        {/* Net real return */}
+        <div className="p-4 bg-blue-50/60 rounded-xl border border-blue-200 space-y-1">
+          <span className="text-xs font-semibold text-blue-800 block">
             Net Real Return (Atas Inflasi)
           </span>
-          <span className="text-lg sm:text-xl font-black text-blue-600 dark:text-blue-400 font-mono block">
+          <span className="text-lg sm:text-xl font-black text-blue-700 font-mono tabular-nums block">
             +{calculationResults.netRealReturnRate.toFixed(2)}% / Thn
           </span>
-          <p className="text-[10px] text-blue-700 dark:text-blue-400 font-medium">
+          <p className="text-xs text-blue-700 font-medium">
             Keuntungan bersih setelah dikurangi inflasi ({annualReturnRate}% - {annualInflationRate}%)
           </p>
         </div>
 
       </div>
 
-      {/* Projection Chart */}
-      <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+      {/* Projection chart */}
+      <div className="p-5 bg-white rounded-xl border border-slate-200 space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-emerald-600" />
+          <h4 className="font-bold text-xs sm:text-sm text-slate-800 flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-emerald-700" />
             Grafik Proyeksi Pertumbuhan Nominal vs Daya Beli Riil ({timeHorizonYears} Tahun)
           </h4>
 
           <button
             onClick={() => setShowTableBreakdown(!showTableBreakdown)}
-            className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
           >
             <Table className="h-3.5 w-3.5" />
             {showTableBreakdown ? 'Sembunyikan Tabel' : 'Tampilkan Tabel Rincian'}
@@ -374,29 +373,29 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
         </div>
       </div>
 
-      {/* Year by Year Breakdown Table */}
+      {/* Year by year breakdown table */}
       {showTableBreakdown && (
-        <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl animate-fadeIn">
+        <div className="overflow-x-auto border border-slate-200 rounded-xl animate-fadeIn">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold uppercase text-[10px]">
+            <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-xs">
               <tr>
                 <th className="p-3">Tahun</th>
                 <th className="p-3">Total Disetor</th>
                 <th className="p-3">Nilai Nominal Masa Depan</th>
-                <th className="p-3 text-emerald-600">Daya Beli Riil (Rp Hari Ini)</th>
-                <th className="p-3 text-rose-600">Kas Tanpa Investasi (Daya Beli)</th>
+                <th className="p-3 text-emerald-700">Daya Beli Riil (Rp Hari Ini)</th>
+                <th className="p-3 text-rose-700">Kas Tanpa Investasi (Daya Beli)</th>
                 <th className="p-3">Selisih Inflasi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-slate-800 dark:text-slate-200 font-medium">
+            <tbody className="divide-y divide-slate-100 font-mono tabular-nums text-slate-800 font-medium">
               {calculationResults.yearlyData.map((row) => (
-                <tr key={row.year} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                <tr key={row.year} className="hover:bg-slate-50 transition">
                   <td className="p-3 font-bold font-sans">{row.year}</td>
                   <td className="p-3">{formatterIDR.format(row.totalDeposited)}</td>
-                  <td className="p-3 text-blue-600 font-bold">{formatterIDR.format(row.nominalValue)}</td>
-                  <td className="p-3 text-emerald-600 font-bold">{formatterIDR.format(row.realPurchasingPower)}</td>
-                  <td className="p-3 text-rose-600">{formatterIDR.format(row.cashRealPurchasingPower)}</td>
-                  <td className="p-3 text-slate-500">-{formatterIDR.format(row.inflationImpactLoss)}</td>
+                  <td className="p-3 text-blue-700 font-bold">{formatterIDR.format(row.nominalValue)}</td>
+                  <td className="p-3 text-emerald-700 font-bold">{formatterIDR.format(row.realPurchasingPower)}</td>
+                  <td className="p-3 text-rose-700">{formatterIDR.format(row.cashRealPurchasingPower)}</td>
+                  <td className="p-3 text-slate-600">-{formatterIDR.format(row.inflationImpactLoss)}</td>
                 </tr>
               ))}
             </tbody>
@@ -404,12 +403,12 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
         </div>
       )}
 
-      {/* Educational Insight Card */}
-      <div className="p-4 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 rounded-xl flex items-start gap-3">
-        <Sparkles className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-        <div className="space-y-1 text-xs text-amber-900 dark:text-amber-200">
-          <p className="font-extrabold">💡 Mengapa Investasi Penting Menghadapi Inflasi?</p>
-          <p className="text-[11px] leading-relaxed font-medium">
+      {/* Educational insight card */}
+      <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-xl flex items-start gap-3">
+        <Info className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+        <div className="space-y-1 text-xs text-amber-900">
+          <p className="font-bold">Mengapa Investasi Penting Menghadapi Inflasi?</p>
+          <p className="text-xs leading-relaxed font-medium">
             Tanpa investasi dengan imbal hasil di atas tingkat inflasi (<strong>{annualInflationRate}%</strong> per tahun), daya beli uang tunai kas Anda akan menyusut secara otomatis seiring waktu. Dengan mengalokasikan aset ke instrumen produktif seperti <strong>Emas, Saham, Reksadana, dan Properti</strong>, Anda mempertahankan dan meningkatkan nilai riil kekayaan Anda di masa depan.
           </p>
         </div>

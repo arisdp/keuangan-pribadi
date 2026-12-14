@@ -6,7 +6,6 @@ import {
   Key,
   Shield,
   ShieldAlert,
-  Sparkles,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -223,52 +222,49 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 sm:p-6 md:p-8 relative overflow-hidden font-sans select-none">
-      {/* Decorative Blur Background Circles */}
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="w-full max-w-md bg-slate-800/80 backdrop-blur-xl border border-slate-700/60 rounded-2xl p-6 sm:p-8 shadow-2xl relative z-10 transition-all duration-300">
-        
-        {/* Brand logo header */}
+    <main className="min-h-dvh bg-slate-50 flex items-center justify-center p-4 sm:p-6 md:p-8 font-sans text-slate-900">
+      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-sm">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-gradient-to-tr from-blue-600 to-blue-500 rounded-xl font-black text-white text-2xl shadow-lg shadow-blue-500/20 mb-3">
+          <div className="inline-flex items-center justify-center w-11 h-11 bg-slate-900 rounded-lg font-extrabold text-white text-xl mb-3">
             N
           </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">Nusantara Wealth</h1>
-          <p className="text-xs text-slate-400 mt-1 font-medium">Asisten & Jurnal Keuangan Mandiri Cerdas</p>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Nusantara Wealth</h1>
+          <p className="text-xs text-slate-600 mt-1 font-medium">
+            Jurnal Keuangan Pribadi, Investasi, dan Akuntansi Mandiri
+          </p>
         </div>
 
-        {/* Info alerts */}
         {error && (
-          <div className="mb-5 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-rose-300 font-semibold animate-shake">
-            <ShieldAlert className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+          <div
+            role="alert"
+            className="mb-5 bg-rose-50 border border-rose-200 rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-rose-800 font-medium"
+          >
+            <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1.5 text-left w-full">
               <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-rose-200">{error}</div>
+                <div className="font-bold text-rose-900">{error}</div>
                 {errorCode && (
-                  <span className="px-1.5 py-0.5 bg-rose-900/60 text-[9px] font-mono text-rose-300 rounded border border-rose-700/40 shrink-0">
+                  <span className="px-1.5 py-0.5 bg-rose-100 text-xs font-mono text-rose-800 rounded border border-rose-200 shrink-0">
                     {errorCode}
                   </span>
                 )}
               </div>
               {errorDetails && (
-                <div className="text-[10px] text-rose-300/80 font-normal leading-relaxed break-words">{errorDetails}</div>
+                <div className="text-xs text-rose-700 leading-relaxed break-words">{errorDetails}</div>
               )}
 
-              {/* Actionable PostgreSQL connection retry option */}
-              <div className="pt-2 border-t border-rose-500/20 mt-2 space-y-1.5">
-                <p className="text-[9.5px] text-slate-300 font-normal">
-                  Pastikan database PostgreSQL aktif agar data selalu sinkron lintas komputer:
+              <div className="pt-2 border-t border-rose-200 mt-2 space-y-2">
+                <p className="text-xs text-slate-700">
+                  Pastikan database PostgreSQL aktif agar data selalu sinkron lintas perangkat:
                 </p>
                 <button
                   type="button"
                   disabled={testingConnection}
                   onClick={runConnectionCheck}
-                  className="w-full py-2 px-3 bg-blue-600/30 hover:bg-blue-600/50 disabled:opacity-60 active:scale-[0.98] text-blue-200 font-bold text-[10.5px] rounded-lg border border-blue-500/40 transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                  className="w-full min-h-[44px] py-2 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 text-blue-700 font-semibold text-xs rounded-lg border border-blue-200 transition flex items-center justify-center gap-1.5"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${testingConnection ? 'animate-spin' : ''}`} />
-                  <span>{testingConnection ? 'Memeriksa Koneksi...' : 'Uji Koneksi PostgreSQL Sekarang'}</span>
+                  <RefreshCw className={`h-3.5 w-3.5 ${testingConnection ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <span>{testingConnection ? 'Memeriksa koneksi...' : 'Uji Koneksi PostgreSQL'}</span>
                 </button>
               </div>
             </div>
@@ -276,14 +272,16 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         )}
 
         {success && (
-          <div className="mb-5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-emerald-300 font-semibold">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+          <div
+            role="status"
+            className="mb-5 bg-emerald-50 border border-emerald-200 rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-emerald-800 font-semibold"
+          >
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{success}</span>
           </div>
         )}
 
         {authMode === 'forgot' ? (
-          /* FORGOT PASSWORD FORM */
           <div className="space-y-4">
             <div className="text-left mb-2">
               <button
@@ -294,47 +292,51 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   setErrorDetails('');
                   setSuccess('');
                 }}
-                className="inline-flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 font-bold cursor-pointer mb-2"
+                className="inline-flex items-center gap-1.5 min-h-[44px] text-xs text-blue-700 hover:text-blue-800 font-semibold mb-1"
               >
-                <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke Login
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Kembali ke Masuk
               </button>
-              <h3 className="text-sm font-black text-white">Lupa Password Akun</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Masukkan Username atau Email terdaftar untuk mendapatkan tautan pemulihan password.
+              <h2 className="text-base font-bold text-slate-900">Pemulihan Kata Sandi</h2>
+              <p className="text-xs text-slate-600 mt-1">
+                Masukkan username atau email terdaftar untuk menerima tautan pemulihan kata sandi.
               </p>
             </div>
 
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">
-                  Username / Email Terdaftar
+                <label
+                  htmlFor="forgot-identifier"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Username atau Email Terdaftar
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" aria-hidden="true" />
                   <input
+                    id="forgot-identifier"
                     type="text"
-                    placeholder="e.g. ariesD atau aries@gmail.com"
+                    placeholder="Masukkan username atau email"
                     value={forgotIdentifier}
                     onChange={(e) => setForgotIdentifier(e.target.value)}
-                    className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 font-semibold"
+                    className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                     required
                   />
                 </div>
               </div>
 
               {resetResult && (
-                <div className="p-3.5 bg-slate-900/80 border border-blue-500/30 rounded-xl space-y-2 text-left">
-                  <div className="text-xs text-emerald-300 font-semibold flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    Permintaan Diterima Server!
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-left">
+                  <div className="text-xs text-emerald-700 font-semibold flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                    Permintaan diterima server
                   </div>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-700 leading-relaxed">
                     {resetResult.message}
                   </p>
                   {resetResult.resetLink && (
-                    <div className="bg-slate-950 p-2.5 rounded border border-slate-800 font-mono text-[10px] text-blue-300 break-all">
-                      <span className="text-slate-400 font-sans text-[9px] block mb-1">Simulasi Tautan Reset Secure Token:</span>
-                      <a href={resetResult.resetLink} target="_blank" rel="noreferrer" className="underline hover:text-blue-200">
+                    <div className="bg-white p-2.5 rounded border border-slate-200 font-mono text-xs text-blue-700 break-all">
+                      <span className="text-slate-600 font-sans text-xs block mb-1">Tautan Reset Token:</span>
+                      <a href={resetResult.resetLink} target="_blank" rel="noreferrer" className="underline hover:text-blue-800">
                         {resetResult.resetLink}
                       </a>
                     </div>
@@ -345,69 +347,75 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white font-bold text-xs py-3 rounded-xl shadow-lg shadow-blue-600/10 hover:shadow-blue-500/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-600 text-white font-semibold text-sm py-2.5 rounded-lg transition flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <Sparkles className="h-4 w-4 animate-spin text-white" />
+                  <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 )}
-                {loading ? 'Mengirim Instruksi...' : 'Kirim Tautan Reset Password'}
+                {loading ? 'Mengirim instruksi...' : 'Kirim Tautan Reset Kata Sandi'}
               </button>
             </form>
           </div>
         ) : (
           <>
-            {/* Tab switcher for local auth */}
-            <div className="grid grid-cols-2 bg-slate-900/60 p-1 rounded-xl border border-slate-700/40 mb-5">
+            <div role="tablist" aria-label="Mode autentikasi" className="grid grid-cols-2 bg-slate-100 p-1 rounded-lg border border-slate-200 mb-5">
               <button
                 type="button"
+                role="tab"
+                aria-selected={authMode === 'login'}
                 onClick={() => {
                   setAuthMode('login');
                   setError('');
                   setErrorDetails('');
                   setSuccess('');
                 }}
-                className={`py-2 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer ${
+                className={`min-h-[40px] py-2 rounded-md text-xs font-semibold transition ${
                   authMode === 'login'
-                    ? 'bg-slate-800 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Masuk (Login)
+                Masuk
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={authMode === 'register'}
                 onClick={() => {
                   setAuthMode('register');
                   setError('');
                   setErrorDetails('');
                   setSuccess('');
                 }}
-                className={`py-2 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer ${
+                className={`min-h-[40px] py-2 rounded-md text-xs font-semibold transition ${
                   authMode === 'register'
-                    ? 'bg-slate-800 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Daftar Baru
               </button>
             </div>
 
-            {/* Forms */}
             <form onSubmit={authMode === 'register' ? handleRegisterLocal : handleLoginLocal} className="space-y-4">
               <div>
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">
+                <label
+                  htmlFor="auth-username"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
                   {authMode === 'register' ? 'Username' : 'Username atau Email'}
                 </label>
                 <div className="relative">
-                  <UserIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                  <UserIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" aria-hidden="true" />
                   <input
+                    id="auth-username"
                     type="text"
-                    placeholder={authMode === 'register' ? "pilih username unik" : "masukkan username atau email"}
+                    placeholder={authMode === 'register' ? 'Pilih username unik' : 'Masukkan username atau email'}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 font-semibold"
+                    className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                     autoComplete="username"
                     required
                   />
@@ -417,31 +425,37 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               {authMode === 'register' && (
                 <>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Alamat Email</label>
+                    <label htmlFor="auth-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Alamat Email
+                    </label>
                     <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" aria-hidden="true" />
                       <input
+                        id="auth-email"
                         type="email"
                         autoComplete="email"
-                        placeholder="contoh@email.com"
+                        placeholder="email@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 font-semibold"
+                        className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nama Lengkap</label>
+                    <label htmlFor="auth-fullname" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Nama Lengkap
+                    </label>
                     <div className="relative">
-                      <Sparkles className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 animate-pulse" />
+                      <UserIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" aria-hidden="true" />
                       <input
+                        id="auth-fullname"
                         type="text"
                         autoComplete="name"
-                        placeholder="e.g. Ardian Santoso"
+                        placeholder="Nama lengkap Anda"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 font-semibold"
+                        className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                         required
                       />
                     </div>
@@ -451,7 +465,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Password</label>
+                  <label htmlFor="auth-password" className="block text-xs font-semibold text-slate-700">
+                    Kata Sandi
+                  </label>
                   {authMode === 'login' && (
                     <button
                       type="button"
@@ -461,93 +477,97 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                         setError('');
                         setErrorDetails('');
                       }}
-                      className="text-[10px] text-blue-400 hover:text-blue-300 font-semibold cursor-pointer"
+                      className="text-xs text-blue-700 hover:text-blue-800 font-semibold"
                     >
-                      Lupa Password?
+                      Lupa kata sandi?
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" aria-hidden="true" />
                   <input
+                    id="auth-password"
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
+                    placeholder="Masukkan kata sandi"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 font-mono font-semibold"
+                    className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-12 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 font-mono"
                     autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1 cursor-pointer"
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 w-10 h-10 flex items-center justify-center rounded-md"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
 
-              {/* Option choice for starting data if Registering */}
               {authMode === 'register' && (
-                <div className="p-3.5 bg-slate-900/40 rounded-xl border border-slate-700/50 space-y-2 mt-2">
-                  <span className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Opsi Mulai Data</span>
+                <fieldset className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-2 mt-2">
+                  <legend className="text-xs font-semibold text-slate-700 px-1">Opsi Mulai Data</legend>
                   <div className="grid grid-cols-1 gap-2">
-                    <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-800/40 cursor-pointer">
+                    <label className="flex items-start gap-2.5 p-2 rounded-md hover:bg-white border border-transparent hover:border-slate-200 transition">
                       <input
                         type="radio"
                         name="dataChoice"
                         checked={dataChoice === 'empty'}
                         onChange={() => setDataChoice('empty')}
-                        className="mt-0.5 text-blue-500 focus:ring-0 focus:ring-offset-0"
+                        className="mt-0.5 text-blue-600"
                       />
                       <div className="text-left">
-                        <span className="block text-[11px] font-bold text-white">Mulai dari Rp 0 (Fresh / Riil)</span>
-                        <span className="block text-[9px] text-slate-400 leading-tight">Semua rekening disetel ke saldo 0 rupiah, siap diisi data keuangan riil Anda.</span>
+                        <span className="block text-xs font-semibold text-slate-900">Mulai dari Rp 0 (Data Riil)</span>
+                        <span className="block text-xs text-slate-600 leading-snug">
+                          Semua rekening disetel ke saldo 0 rupiah, siap diisi data keuangan Anda.
+                        </span>
                       </div>
                     </label>
-                    <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-800/40 cursor-pointer">
+                    <label className="flex items-start gap-2.5 p-2 rounded-md hover:bg-white border border-transparent hover:border-slate-200 transition">
                       <input
                         type="radio"
                         name="dataChoice"
                         checked={dataChoice === 'sample'}
                         onChange={() => setDataChoice('sample')}
-                        className="mt-0.5 text-blue-500 focus:ring-0 focus:ring-offset-0"
+                        className="mt-0.5 text-blue-600"
                       />
                       <div className="text-left">
-                        <span className="block text-[11px] font-bold text-white">Gunakan Data Contoh (Ujicoba)</span>
-                        <span className="block text-[9px] text-slate-400 leading-tight">Gunakan data transaksi simulasi awal untuk mempelajari fitur aplikasi.</span>
+                        <span className="block text-xs font-semibold text-slate-900">Gunakan Data Contoh (Uji Coba)</span>
+                        <span className="block text-xs text-slate-600 leading-snug">
+                          Muat transaksi simulasi awal untuk mencoba fitur aplikasi.
+                        </span>
                       </div>
                     </label>
                   </div>
-                </div>
+                </fieldset>
               )}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white font-bold text-xs py-3 rounded-xl shadow-lg shadow-blue-600/10 hover:shadow-blue-500/20 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 mt-2"
+                className="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-600 text-white font-semibold text-sm py-2.5 rounded-lg transition flex items-center justify-center gap-2 mt-2"
               >
                 {loading ? (
-                  <Sparkles className="h-4 w-4 animate-spin text-white" />
+                  <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
                 ) : authMode === 'register' ? (
-                  <UserPlus className="h-4 w-4" />
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Key className="h-4 w-4" />
+                  <Key className="h-4 w-4" aria-hidden="true" />
                 )}
-                {loading ? 'Memproses Authentikasi...' : authMode === 'register' ? 'Buat Akun' : 'Masuk'}
+                {loading ? 'Memproses autentikasi...' : authMode === 'register' ? 'Buat Akun' : 'Masuk ke Ruang Kerja'}
               </button>
             </form>
           </>
         )}
 
-        {/* Security assurance */}
-        <div className="mt-4 pt-3 flex items-center justify-center gap-2 text-[10px] text-slate-500 font-semibold uppercase tracking-wider">
-          <Shield className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-          <span>Autentikasi PostgreSQL &amp; Sesi HttpOnly Aman</span>
+        <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-600 font-medium">
+          <Shield className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
+          <span>Autentikasi PostgreSQL &amp; sesi HttpOnly</span>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

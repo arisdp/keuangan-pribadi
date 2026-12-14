@@ -337,7 +337,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-5 animate-fadeIn">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 bg-indigo-600 text-white rounded-xl shadow-xs shrink-0">
+          <div className="p-2.5 bg-blue-600 text-white rounded-lg shadow-xs shrink-0">
             <Database className="h-5 w-5" />
           </div>
           <div>
@@ -375,7 +375,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             onClick={() => setSection(t.id)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
               section === t.id
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                 : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
             }`}
           >
@@ -405,7 +405,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
@@ -421,7 +421,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                   <button
                     type="button"
                     onClick={() => handleDeleteDebtCategory(cat)}
-                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                     title="Hapus"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -450,7 +450,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah
               </button>
@@ -466,7 +466,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     <button
                       type="button"
                       onClick={() => handleDeleteInvestmentCategory(cat)}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -497,7 +497,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah
               </button>
@@ -516,7 +516,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     <button
                       type="button"
                       onClick={() => handleDeleteInvestmentUnit(u.value)}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -549,7 +549,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
@@ -574,7 +574,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     <button
                       type="button"
                       onClick={() => handleDeleteFixedAssetCategory(item.name)}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -606,7 +606,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
@@ -622,7 +622,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                   <button
                     type="button"
                     onClick={() => handleDeleteSavingsGoalCategory(g.value)}
-                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -674,7 +674,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             />
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
@@ -709,7 +709,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-slate-800 dark:text-slate-100">{p.label}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold">
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">
                       {p.defaultCategory}
                     </span>
                     <span className="text-[10px] font-mono text-slate-400">
@@ -825,7 +825,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" /> Tambah PTKP
             </button>
@@ -838,14 +838,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs"
               >
                 <div className="min-w-0">
-                  <span className="font-mono font-extrabold text-indigo-700 dark:text-indigo-300 mr-2">{ptkp.code}</span>
+                  <span className="font-mono font-extrabold text-blue-700 mr-2">{ptkp.code}</span>
                   <span className="text-slate-600 dark:text-slate-300 truncate">{formatterIDR.format(ptkp.value)}</span>
                 </div>
                 {catalog.taxConfig.ptkpList.length > 1 && (
                   <button
                     type="button"
                     onClick={() => handleDeletePtkp(ptkp.code)}
-                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -907,7 +907,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           ),
                         })
                       }
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -943,7 +943,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah
               </button>
@@ -966,7 +966,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           ),
                         })
                       }
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -1002,7 +1002,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah
               </button>
@@ -1025,7 +1025,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           ).filter((x) => x !== nat),
                         })
                       }
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -1084,7 +1084,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           ).filter((x) => x !== m),
                         })
                       }
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -1120,7 +1120,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah
               </button>
@@ -1143,7 +1143,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           ),
                         })
                       }
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -1202,7 +1202,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                           ).filter((x) => x !== doc),
                         })
                       }
-                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="text-slate-500 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>

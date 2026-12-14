@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
-  Sparkles,
+  Activity,
   Target,
   TrendingUp,
 } from 'lucide-react';
@@ -284,7 +284,7 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
       {/* Empty State */}
       {evaluation.goals.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-8 text-center space-y-1.5">
-          <Target className="h-7 w-7 text-slate-400 mx-auto" />
+          <Target className="h-7 w-7 text-slate-500 mx-auto" />
           <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             Belum ada target tabungan atau investasi yang aktif
           </p>
@@ -367,7 +367,7 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
           ) : aiResult ? (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 px-4 py-3 space-y-1">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <Activity className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                 <span>Evaluasi Penyesuaian AI</span>
               </div>
               <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">

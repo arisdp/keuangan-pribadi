@@ -204,7 +204,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
       type: 'info',
       title: 'Paket Referensi Dimuat',
       message:
-        'Referensi bawaan template Personal Wealth Management (⚙️ Setup) siap ditinjau.',
+        'Referensi bawaan template Personal Wealth Management (Setup) siap ditinjau.',
       duration: 3000,
     });
   };
@@ -229,7 +229,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
           ? 'File Lampiran Terbaca (Tab READ-ME)'
           : 'File Lampiran Berhasil Dibaca',
         message: parsed.isReadmeOnly
-          ? 'Tab READ-ME terdeteksi; struktur referensi ⚙️ Setup bawaan template disiapkan.'
+          ? 'Tab READ-ME terdeteksi; struktur referensi Setup bawaan template disiapkan.'
           : `${parsed.categories.length} kategori & ${parsed.coas.length} COA siap ditinjau.`,
         duration: 4000,
       });
@@ -238,7 +238,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
         type: 'warning',
         title: 'Gagal Memuat File Lampiran',
         message:
-          'Silakan unggah file CSV tab ⚙️ Setup secara manual atau tempel langsung dari Google Sheets.',
+          'Silakan unggah file CSV tab Setup secara manual atau tempel langsung dari Google Sheets.',
         duration: 4000,
       });
     } finally {
@@ -275,7 +275,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
     if (!pasteText.trim()) return;
     const parsed = parseSetupSheetCsvText(
       pasteText,
-      'Tempelan Langsung Sheet ⚙️ Setup'
+      'Tempelan Langsung Sheet Setup'
     );
     setParsedResult(parsed);
     if (parsed.categories.length > 0 || parsed.coas.length > 0) {
@@ -407,41 +407,41 @@ export const MasterSetupSheetReferencePanel: React.FC<
   return (
     <div className="space-y-5 animate-fadeIn">
       {/* Header & Non-Destructive Safety Guarantee */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
+              <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <FileSpreadsheet className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                  Referensi Setup Tambahan (Sheet ⚙️ Setup)
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">
+                  Referensi Setup Tambahan (Sheet Setup)
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Sumber aktif: <span className="font-semibold text-slate-700 dark:text-slate-200">{parsedResult.sourceName}</span>
+                <p className="text-xs text-slate-600">
+                  Sumber aktif: <span className="font-semibold text-slate-800">{parsedResult.sourceName}</span>
                 </p>
               </div>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
+            <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
               Impor referensi kategori, kode COA tambahan, dan katalog master dari template{' '}
               <span className="font-semibold">Personal Wealth Management</span> (tab{' '}
-              <span className="font-mono text-[11px]">⚙️ Setup</span>). Semua penambahan bersifat{' '}
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="font-mono text-xs">Setup</span>). Semua penambahan bersifat{' '}
+              <span className="font-semibold text-emerald-700">
                 strictly additive (hanya menambah)
               </span>
-              —tidak pernah mengubah, menimpa, atau menghapus COA, hierarki kategori, maupun aturan jurnal yang sedang berjalan.
+              , tidak pernah mengubah, menimpa, atau menghapus COA, hierarki kategori, maupun aturan jurnal yang sedang berjalan.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 px-3 py-2 rounded-xl shrink-0">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg shrink-0">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Mode Aman · Aturan Eksisting Terlindungi</span>
           </div>
         </div>
 
         {/* Source Action Controls */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
           <input
             ref={fileInputRef}
             type="file"
@@ -452,29 +452,29 @@ export const MasterSetupSheetReferencePanel: React.FC<
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
-            Unggah CSV / TSV Tab ⚙️ Setup
+            Unggah CSV / TSV Tab Setup
           </button>
 
           <button
             type="button"
             onClick={handleLoadAttachedWorkspaceFile}
             disabled={isLoadingAttached}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer disabled:opacity-60"
           >
-            <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            <FileText className="h-3.5 w-3.5 text-blue-700" />
             {isLoadingAttached ? 'Membaca Lampiran...' : 'Baca File Lampiran Workspace'}
           </button>
 
           <button
             type="button"
             onClick={() => setShowPasteBox((v) => !v)}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
               showPasteBox
-                ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700'
-                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/70'
+                ? 'bg-blue-50 text-blue-700 border-blue-300'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
             }`}
           >
             <ClipboardPaste className="h-3.5 w-3.5" />
@@ -484,7 +484,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
           <button
             type="button"
             onClick={handleLoadBuiltIn}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ml-auto"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer ml-auto"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Paket Referensi Bawaan
@@ -493,10 +493,10 @@ export const MasterSetupSheetReferencePanel: React.FC<
 
         {/* Collapsible Google Sheets Paste Area */}
         {showPasteBox && (
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Salin blok sel dari tab <span className="font-mono">⚙️ Setup</span> di Google Sheets (termasuk judul kolom Income / Expense / Saving / Investment / Debt Payoff) lalu tempel di bawah:
+              <p className="text-xs font-semibold text-slate-700">
+                Salin blok sel dari tab <span className="font-mono">Setup</span> di Google Sheets (termasuk judul kolom Income / Expense / Saving / Investment / Debt Payoff) lalu tempel di bawah:
               </p>
             </div>
             <textarea
@@ -504,13 +504,13 @@ export const MasterSetupSheetReferencePanel: React.FC<
               onChange={(e) => setPasteText(e.target.value)}
               rows={5}
               placeholder={'Contoh tempelan dari Google Sheets (Tab / CSV):\nIncome\t\tExpense\t\tSaving\t\tInvestment\nTRUE\tBonus Tahunan\tTRUE\tPerumahan & Sewa\tTRUE\tDana Darurat\tTRUE\tObligasi SBN'}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowPasteBox(false)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200/70 cursor-pointer"
               >
                 Tutup
               </button>
@@ -528,13 +528,13 @@ export const MasterSetupSheetReferencePanel: React.FC<
 
         {/* Notice Callout (e.g., READ-ME single-tab CSV detection) */}
         {parsedResult.notice && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200">
-            <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+            <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="leading-relaxed">{parsedResult.notice}</p>
               {parsedResult.isReadmeOnly && (
-                <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
-                  Tip: Buka Google Sheets Anda → klik tab <span className="font-mono font-semibold">⚙️ Setup</span> → pilih{' '}
+                <p className="text-xs text-amber-800">
+                  Tip: Buka Google Sheets Anda → klik tab <span className="font-mono font-semibold">Setup</span> → pilih{' '}
                   <span className="font-semibold">File → Download → Comma Separated Values (.csv)</span> atau langsung blok &amp; salin lalu klik tombol{' '}
                   <span className="font-semibold">Tempel Langsung dari Google Sheets</span>.
                 </p>
@@ -545,43 +545,43 @@ export const MasterSetupSheetReferencePanel: React.FC<
 
         {/* Compact 3-Metric Summary Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="text-xs font-medium text-slate-600">
               Kategori Baru Tersedia
             </div>
             <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-              <span className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <span className="text-xl font-bold text-slate-900">
                 {newCategoryCount}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-600">
                 dari {parsedResult.categories.length} referensi ({selectedCatIds.size} dipilih)
               </span>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="text-xs font-medium text-slate-600">
               Master COA Baru Tersedia
             </div>
             <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-              <span className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <span className="text-xl font-bold text-slate-900">
                 {newCoaCount}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-600">
                 dari {parsedResult.coas.length} referensi ({selectedCoaCodes.size} dipilih)
               </span>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-4 py-3">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="text-xs font-medium text-slate-600">
               Katalog Referensi Baru
             </div>
             <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-              <span className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <span className="text-xl font-bold text-slate-900">
                 {pendingCatalogPreview.totalNew}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-600">
                 item (Utang, Investasi, Aset Tetap)
               </span>
             </div>
@@ -590,17 +590,17 @@ export const MasterSetupSheetReferencePanel: React.FC<
       </div>
 
       {/* Interactive Preview & Selection Table Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         {/* View Switcher + Search/Filter Toolbar */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 w-fit">
+        <div className="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200 w-fit">
             <button
               type="button"
               onClick={() => setActiveView('categories')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                 activeView === 'categories'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <FolderTree className="h-3.5 w-3.5" />
@@ -609,10 +609,10 @@ export const MasterSetupSheetReferencePanel: React.FC<
             <button
               type="button"
               onClick={() => setActiveView('coa')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                 activeView === 'coa'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -622,13 +622,13 @@ export const MasterSetupSheetReferencePanel: React.FC<
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari kategori atau kode COA..."
-                className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 w-56"
+                className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 w-56"
               />
             </div>
 
@@ -638,7 +638,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
                 onChange={(e) =>
                   setSectionFilter(e.target.value as 'all' | SetupSheetSection)
                 }
-                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
               >
                 {(Object.keys(SECTION_LABELS) as Array<'all' | SetupSheetSection>).map(
                   (key) => (
@@ -657,7 +657,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
                   ? handleSelectAllCategories(true)
                   : handleSelectAllCoas(true)
               }
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50 transition cursor-pointer"
             >
               Pilih Semua Baru
             </button>
@@ -668,7 +668,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
                   ? handleSelectAllCategories(false)
                   : handleSelectAllCoas(false)
               }
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
             >
               Batal Pilih
             </button>
@@ -679,13 +679,13 @@ export const MasterSetupSheetReferencePanel: React.FC<
         {activeView === 'categories' && (
           <div className="overflow-x-auto">
             {filteredCategories.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="p-8 text-center text-xs text-slate-600">
                 Tidak ada kategori yang cocok dengan filter pencarian.
               </div>
             ) : (
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase tracking-wider">
                     <th className="py-2.5 px-4 w-10">Pilih</th>
                     <th className="py-2.5 px-4">Nama Kategori</th>
                     <th className="py-2.5 px-4">Cabang Induk Target</th>
@@ -694,7 +694,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
                     <th className="py-2.5 px-4 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <tbody className="divide-y divide-slate-100 text-xs">
                   {filteredCategories.map((cat) => {
                     const alreadyExists = isCategoryAlreadyExisting(cat.name);
                     const checked = !alreadyExists && selectedCatIds.has(cat.id);
@@ -703,8 +703,8 @@ export const MasterSetupSheetReferencePanel: React.FC<
                         key={cat.id}
                         className={
                           alreadyExists
-                            ? 'bg-slate-50/40 dark:bg-slate-900/40 text-slate-400 dark:text-slate-500'
-                            : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200'
+                            ? 'bg-slate-50 text-slate-500'
+                            : 'hover:bg-slate-50 text-slate-700'
                         }
                       >
                         <td className="py-2.5 px-4">
@@ -714,34 +714,34 @@ export const MasterSetupSheetReferencePanel: React.FC<
                             checked={checked}
                             onChange={() => toggleCatSelection(cat.id)}
                             aria-label={`Pilih kategori ${cat.name}`}
-                            className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 disabled:opacity-40 cursor-pointer"
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:opacity-40 cursor-pointer"
                           />
                         </td>
                         <td className="py-2.5 px-4">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                          <div className="font-semibold text-slate-900">
                             {cat.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                          <div className="text-xs text-slate-600 line-clamp-1">
                             {cat.reportExplanation}
                           </div>
                         </td>
-                        <td className="py-2.5 px-4 text-[11px] text-slate-600 dark:text-slate-300">
+                        <td className="py-2.5 px-4 text-xs text-slate-600">
                           {cat.targetParentLabel}
                         </td>
-                        <td className="py-2.5 px-4 font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="py-2.5 px-4 font-mono font-semibold tabular-nums text-slate-800">
                           {cat.coaCode}
                         </td>
-                        <td className="py-2.5 px-4 text-[11px] text-slate-500 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-xs text-slate-600">
                           {cat.sourceSheet}
                         </td>
                         <td className="py-2.5 px-4 text-right whitespace-nowrap">
                           {alreadyExists ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Sudah Ada
                             </span>
                           ) : (
-                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            <span className="text-xs font-semibold text-emerald-700">
                               Baru
                             </span>
                           )}
@@ -759,13 +759,13 @@ export const MasterSetupSheetReferencePanel: React.FC<
         {activeView === 'coa' && (
           <div className="overflow-x-auto">
             {filteredCoas.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="p-8 text-center text-xs text-slate-600">
                 Tidak ada COA tambahan pada sumber ini atau tidak cocok dengan pencarian.
               </div>
             ) : (
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase tracking-wider">
                     <th className="py-2.5 px-4 w-10">Pilih</th>
                     <th className="py-2.5 px-4">Kode</th>
                     <th className="py-2.5 px-4">Nama Akun COA</th>
@@ -774,7 +774,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
                     <th className="py-2.5 px-4 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <tbody className="divide-y divide-slate-100 text-xs">
                   {filteredCoas.map((coa) => {
                     const alreadyExists = isCoaAlreadyExisting(coa.code, coa.name);
                     const checked = !alreadyExists && selectedCoaCodes.has(coa.code);
@@ -783,8 +783,8 @@ export const MasterSetupSheetReferencePanel: React.FC<
                         key={coa.code}
                         className={
                           alreadyExists
-                            ? 'bg-slate-50/40 dark:bg-slate-900/40 text-slate-400 dark:text-slate-500'
-                            : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200'
+                            ? 'bg-slate-50 text-slate-500'
+                            : 'hover:bg-slate-50 text-slate-700'
                         }
                       >
                         <td className="py-2.5 px-4">
@@ -794,32 +794,32 @@ export const MasterSetupSheetReferencePanel: React.FC<
                             checked={checked}
                             onChange={() => toggleCoaSelection(coa.code)}
                             aria-label={`Pilih COA ${coa.code} ${coa.name}`}
-                            className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 disabled:opacity-40 cursor-pointer"
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:opacity-40 cursor-pointer"
                           />
                         </td>
-                        <td className="py-2.5 px-4 font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-4 font-mono font-bold tabular-nums text-slate-900">
                           {coa.code}
                         </td>
                         <td className="py-2.5 px-4">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                          <div className="font-semibold text-slate-900">
                             {coa.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-xs text-slate-600">
                             {coa.description}
                           </div>
                         </td>
                         <td className="py-2.5 px-4 font-medium">{coa.category}</td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
+                        <td className="py-2.5 px-4 text-slate-600">
                           {coa.normalBalance}
                         </td>
                         <td className="py-2.5 px-4 text-right whitespace-nowrap">
                           {alreadyExists ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Sudah Ada
                             </span>
                           ) : (
-                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            <span className="text-xs font-semibold text-emerald-700">
                               Baru
                             </span>
                           )}
@@ -834,22 +834,22 @@ export const MasterSetupSheetReferencePanel: React.FC<
         )}
 
         {/* Footer: Optional Reference Catalog Additions + Apply Button */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             {pendingCatalogPreview.totalNew > 0 ? (
-              <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
+              <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeCatalogAdditions}
                   onChange={(e) => setIncludeCatalogAdditions(e.target.checked)}
-                  className="h-4 w-4 mt-0.5 rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
+                  className="h-4 w-4 mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500"
                 />
                 <span>
                   <span className="font-semibold inline-flex items-center gap-1">
-                    <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <BookOpen className="h-3.5 w-3.5 text-emerald-700" />
                     Sertakan {pendingCatalogPreview.totalNew} tambahan Katalog Referensi
                   </span>
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="block text-xs text-slate-600">
                     {[
                       ...pendingCatalogPreview.newDebts,
                       ...pendingCatalogPreview.newInvs,
@@ -859,7 +859,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
                 </span>
               </label>
             ) : (
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-600">
                 Seluruh item Katalog Referensi dari sumber ini sudah terdaftar di aplikasi.
               </span>
             )}
@@ -869,7 +869,7 @@ export const MasterSetupSheetReferencePanel: React.FC<
             type="button"
             onClick={handleApplySelected}
             disabled={totalSelectedCount === 0}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
           >
             <Plus className="h-4 w-4" />
             {totalSelectedCount > 0

@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { apiFetch } from '../apiClient';
 import {
-  Sparkles,
+  Activity,
   Loader2,
   AlertTriangle,
   CheckCircle2,
@@ -137,7 +137,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <TrendingUp className="h-4 w-4 text-emerald-700 shrink-0" />
             <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
               Analisis Arus Kas Bulanan &amp; Rekomendasi Alokasi Ekstra Utang
             </h3>
@@ -156,7 +156,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
           {isLoading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Sparkles className="h-3.5 w-3.5" />
+            <Activity className="h-3.5 w-3.5" />
           )}
           <span>{aiResult ? 'Perbarui Saran Arus Kas Gemini' : 'Optimasi Arus Kas Gemini'}</span>
         </button>
@@ -223,7 +223,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
 
       {/* Automatic Safety Buffer Explanation Row */}
       <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 text-xs text-slate-600 dark:text-slate-300">
-        <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+        <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
           <strong className="text-slate-800 dark:text-slate-100">Penyisihan Dana Aman Otomatis:</strong>{' '}
           {analysis.safetyBufferReason}
@@ -233,7 +233,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
       {/* Empty / Edge States vs Interactive Posture Allocation */}
       {!targetDebt ? (
         <div className="p-5 rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-start gap-3 text-xs">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+          <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="font-semibold text-slate-900 dark:text-slate-100">
               Tidak Ada Utang Aktif untuk Dipercepat
@@ -262,12 +262,12 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
         </div>
       ) : analysis.cashflowStatus === 'deficit' || analysis.cashflowStatus === 'tight' ? (
         <div className="p-5 rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-300">
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+          <div className="flex items-center gap-2 font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
             <span>
               {analysis.cashflowStatus === 'deficit'
-                ? 'Arus Kas Belum Surplus — Alokasi Ekstra Dikunci di Rp 0'
-                : 'Surplus Sangat Tipis — Pertahankan Penuh sebagai Dana Aman'}
+                ? 'Arus Kas Belum Surplus: Alokasi Ekstra Dikunci di Rp 0'
+                : 'Surplus Sangat Tipis: Pertahankan Penuh sebagai Dana Aman'}
             </span>
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
@@ -321,7 +321,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
                       </span>
                       {isDefault && (
                         <span
-                          className={`text-[10px] font-semibold ${
+                          className={`text-xs font-semibold ${
                             isSelected
                               ? 'text-emerald-300 dark:text-emerald-700'
                               : 'text-emerald-700 dark:text-emerald-400'
@@ -386,7 +386,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
                       navigateToDebtsTab: false,
                     })
                   }
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>Terapkan ke Prioritas &amp; Simulator What-If</span>
@@ -482,7 +482,7 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
         <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-600 shrink-0" />
+              <Activity className="h-4 w-4 text-emerald-700 shrink-0" />
               <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                 {aiResult.headline}
               </h4>

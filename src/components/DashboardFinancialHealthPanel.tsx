@@ -150,23 +150,22 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
   const savingsBadge = getStatusStyle(metrics.savingsStatus);
 
   return (
-    <section className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+    <section className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white shrink-0">
+          <div className="p-2.5 rounded-xl bg-slate-900 text-white shrink-0">
             <Activity className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-slate-900 dark:text-slate-100 tracking-tight">
+              <h2 className="text-base font-black text-slate-900 tracking-tight">
                 Rasio Kesehatan Keuangan
               </h2>
-              <span className="text-[11px] font-mono tabular-nums font-bold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono tabular-nums font-bold text-slate-500">
                 · Real-Time CFP · Skor {metrics.healthScore}/100
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
               Evaluasi otomatis Rasio Likuiditas, Beban Utang terhadap Pendapatan (DTI), dan Rasio Tabungan bulan berjalan terhadap tolok ukur Certified Financial Planner.
             </p>
           </div>
@@ -176,7 +175,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
           <button
             type="button"
             onClick={onOpenReports}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 max-sm:min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>Lihat Analisis CFP Lengkap</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -185,18 +184,18 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
       </div>
 
       {!hasFinancialActivity ? (
-        <div className="py-10 px-4 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
-          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+        <div className="py-10 px-4 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-3">
+          <p className="text-sm font-bold text-slate-700">
             Belum Ada Data Transaksi untuk Menghitung Rasio Kesehatan Keuangan
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
+          <p className="text-xs text-slate-600 max-w-lg mx-auto">
             Catat transaksi pemasukan, pengeluaran, tabungan, atau kewajiban cicilan Anda agar rasio likuiditas, DTI, dan rasio tabungan dapat dibandingkan dengan standar CFP.
           </p>
           {onAddTransaction && (
             <button
               type="button"
               onClick={onAddTransaction}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 max-sm:min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition cursor-pointer"
             >
               <PlusCircle className="h-4 w-4" />
               Catat Transaksi Pertama
@@ -205,17 +204,15 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* LEFT 7 COLS: 3 RATIO CARDS */}
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* Card 1: Rasio Likuiditas */}
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between space-y-3">
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-slate-600">
                     Likuiditas Kas
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${liquidityBadge.badge}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${liquidityBadge.badge}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${liquidityBadge.dot}`} />
                     {liquidityBadge.text}
@@ -223,40 +220,39 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                 </div>
 
                 <div>
-                  <div className="text-2xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  <div className="text-2xl font-black font-mono tabular-nums text-slate-900">
                     {metrics.isLiquidityInfinite ? '∞' : `${metrics.liquidityRatio.toFixed(2)}x`}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
+                  <p className="text-xs text-slate-600 mt-0.5 font-medium">
                     Cadangan {metrics.emergencyMonths.toFixed(1)} bln pengeluaran
                   </p>
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1 text-[11px]">
-                <div className="flex justify-between gap-1 text-slate-600 dark:text-slate-300">
-                  <span>Kas & Darurat:</span>
+              <div className="pt-2.5 border-t border-slate-200/70 space-y-1 text-xs">
+                <div className="flex justify-between gap-1 text-slate-600">
+                  <span>Kas &amp; Darurat:</span>
                   <span className="font-mono tabular-nums font-bold">
                     {maskMoney(metrics.liquidCash + metrics.emergencyBalance)}
                   </span>
                 </div>
-                <div className="flex justify-between gap-1 text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between gap-1 text-slate-500">
                   <span>Standar CFP:</span>
-                  <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
+                  <span className="font-mono tabular-nums font-bold text-slate-700">
                     &ge; 1.50x
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Card 2: Rasio Beban Utang (DTI) */}
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between space-y-3">
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-slate-600">
                     Beban Utang (DTI)
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${dtiBadge.badge}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${dtiBadge.badge}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${dtiBadge.dot}`} />
                     {dtiBadge.text}
@@ -264,40 +260,39 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                 </div>
 
                 <div>
-                  <div className="text-2xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  <div className="text-2xl font-black font-mono tabular-nums text-slate-900">
                     {metrics.dtiRatio.toFixed(1)}%
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
+                  <p className="text-xs text-slate-600 mt-0.5 font-medium">
                     Porsi cicilan terhadap pemasukan
                   </p>
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1 text-[11px]">
-                <div className="flex justify-between gap-1 text-slate-600 dark:text-slate-300">
+              <div className="pt-2.5 border-t border-slate-200/70 space-y-1 text-xs">
+                <div className="flex justify-between gap-1 text-slate-600">
                   <span>Cicilan / Bln:</span>
                   <span className="font-mono tabular-nums font-bold">
                     {maskMoney(metrics.monthlyDebtService)}
                   </span>
                 </div>
-                <div className="flex justify-between gap-1 text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between gap-1 text-slate-500">
                   <span>Batas CFP:</span>
-                  <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
+                  <span className="font-mono tabular-nums font-bold text-slate-700">
                     &le; 30.0%
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Card 3: Rasio Tabungan */}
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col justify-between space-y-3">
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-bold text-slate-600">
                     Rasio Tabungan
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${savingsBadge.badge}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${savingsBadge.badge}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${savingsBadge.dot}`} />
                     {metrics.savingsStatus === 'danger' ? 'Kurang' : savingsBadge.text}
@@ -305,25 +300,25 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                 </div>
 
                 <div>
-                  <div className="text-2xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  <div className="text-2xl font-black font-mono tabular-nums text-slate-900">
                     {metrics.savingsRatio.toFixed(1)}%
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
-                    Alokasi tabungan & investasi
+                  <p className="text-xs text-slate-600 mt-0.5 font-medium">
+                    Alokasi tabungan &amp; investasi
                   </p>
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1 text-[11px]">
-                <div className="flex justify-between gap-1 text-slate-600 dark:text-slate-300">
+              <div className="pt-2.5 border-t border-slate-200/70 space-y-1 text-xs">
+                <div className="flex justify-between gap-1 text-slate-600">
                   <span>Tabung / Bln:</span>
                   <span className="font-mono tabular-nums font-bold">
                     {maskMoney(metrics.monthlySavingsAndInvest)}
                   </span>
                 </div>
-                <div className="flex justify-between gap-1 text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between gap-1 text-slate-500">
                   <span>Target CFP:</span>
-                  <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
+                  <span className="font-mono tabular-nums font-bold text-slate-700">
                     &ge; 20.0%
                   </span>
                 </div>
@@ -331,14 +326,13 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
             </div>
           </div>
 
-          {/* RIGHT 5 COLS: RECHARTS CFP BENCHMARK COMPARISON CHART */}
-          <div className="lg:col-span-5 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 flex flex-col justify-between">
+          <div className="lg:col-span-5 p-4 rounded-xl border border-slate-200 bg-slate-50/40 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
               <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Aktual vs Standar Benchmark CFP
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600">
                   Perbandingan persentase rasio bulan ini terhadap standar CFP
                 </p>
               </div>
@@ -372,22 +366,22 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                       if (!active || !payload || !payload.length) return null;
                       const row = payload[0].payload;
                       return (
-                        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 shadow-lg text-xs space-y-1">
-                          <div className="font-extrabold text-slate-900 dark:text-slate-100 flex items-center justify-between gap-3">
+                        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-lg text-xs space-y-1">
+                          <div className="font-extrabold text-slate-900 flex items-center justify-between gap-3">
                             <span>{row.name}</span>
-                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                               {row.statusText}
                             </span>
                           </div>
-                          <div className="flex justify-between gap-4 text-slate-600 dark:text-slate-300">
+                          <div className="flex justify-between gap-4 text-slate-600">
                             <span>Kondisi Aktual:</span>
-                            <span className="font-mono tabular-nums font-bold text-blue-600 dark:text-blue-400">
+                            <span className="font-mono tabular-nums font-bold text-blue-700">
                               {row.actualLabel}
                             </span>
                           </div>
-                          <div className="flex justify-between gap-4 text-slate-500 dark:text-slate-400">
+                          <div className="flex justify-between gap-4 text-slate-500">
                             <span>Standar CFP:</span>
-                            <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+                            <span className="font-mono tabular-nums font-bold text-slate-800">
                               {row.targetLabel}
                             </span>
                           </div>

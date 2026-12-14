@@ -326,35 +326,32 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
   }, [monthlyDataList, avgMonthlyExpense]);
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
-      {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-rose-500 text-white rounded-2xl shadow-md">
+          <div className="p-3 bg-rose-600 text-white rounded-xl">
             <TrendingUp className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
               Grafik Tren Pengeluaran Bulanan (Interactive D3.js)
-              <span className="text-[10px] font-extrabold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+              <span className="text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-md">
                 Fluctuation Analytics
               </span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Visualisasi tren dinamis untuk memantau lonjakan dan pola variasi pengeluaran dari bulan ke bulan.
             </p>
           </div>
         </div>
 
-        {/* CONTROLS */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Category Filter */}
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
             <Filter className="w-3.5 h-3.5 text-slate-500" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer max-w-[150px] truncate"
+              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[150px] truncate"
             >
               <option value="all">Semua Kategori</option>
               {categoriesList.map((cat) => (
@@ -365,8 +362,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
             </select>
           </div>
 
-          {/* Time Range Filter */}
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
             {(
               [
                 { id: '6m', label: '6 Bulan' },
@@ -377,10 +373,10 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
               <button
                 key={t.id}
                 onClick={() => setTimeRange(t.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`px-2.5 py-1 max-sm:min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
                   timeRange === t.id
                     ? 'bg-rose-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {t.label}
@@ -390,44 +386,41 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
         </div>
       </div>
 
-      {/* KPI METRICS OVERVIEW */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
-          <span className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
+        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <span className="text-xs font-bold text-slate-600 block">
             Rata-rata Pengeluaran / Bulan
           </span>
-          <p className="text-base font-bold text-slate-800 dark:text-slate-100 mt-1">
+          <p className="text-base font-bold text-slate-800 mt-1">
             {formatterIDR.format(avgMonthlyExpense)}
           </p>
         </div>
 
-        <div className="p-3.5 bg-rose-50/70 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-800/60">
-          <span className="text-[10px] font-extrabold uppercase text-rose-700 dark:text-rose-300 block">
+        <div className="p-3.5 bg-rose-50/70 rounded-xl border border-rose-200">
+          <span className="text-xs font-bold text-rose-700 block">
             Bulan Pengeluaran Tertinggi
           </span>
-          <p className="text-base font-bold text-rose-800 dark:text-rose-200 mt-1">
+          <p className="text-base font-bold text-rose-800 mt-1">
             {peakMonth ? `${peakMonth.fullLabel}: ${formatterIDR.format(peakMonth.totalExpense)}` : '-'}
           </p>
         </div>
 
-        <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800/60">
-          <span className="text-[10px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300 block">
+        <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200">
+          <span className="text-xs font-bold text-emerald-700 block">
             Bulan Pengeluaran Terhemat
           </span>
-          <p className="text-base font-bold text-emerald-800 dark:text-emerald-200 mt-1">
+          <p className="text-base font-bold text-emerald-800 mt-1">
             {lowestMonth ? `${lowestMonth.fullLabel}: ${formatterIDR.format(lowestMonth.totalExpense)}` : '-'}
           </p>
         </div>
       </div>
 
-      {/* SVG CHART CONTAINER */}
       <div ref={containerRef} className="relative w-full overflow-hidden pt-2">
         <svg ref={svgRef} className="w-full h-auto overflow-visible" />
 
-        {/* HOVER TOOLTIP POPUP */}
         {hoveredPoint && (
           <div
-            className="absolute z-30 pointer-events-none bg-slate-900 text-white text-xs p-3.5 rounded-xl shadow-2xl border border-slate-700 space-y-2 min-w-[200px] animate-fadeIn"
+            className="absolute z-30 pointer-events-none bg-slate-900 text-white text-xs p-3.5 rounded-xl shadow-lg border border-slate-700 space-y-2 min-w-[200px] animate-fadeIn"
             style={{
               left: Math.min(hoveredPoint.x + 15, (containerRef.current?.clientWidth || 500) - 220),
               top: Math.max(10, hoveredPoint.y - 70),
@@ -437,7 +430,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
               <span className="font-extrabold text-slate-200">{hoveredPoint.data.fullLabel}</span>
               {hoveredPoint.data.momChangePercent !== null && (
                 <span
-                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 ${
+                  className={`text-xs font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 ${
                     hoveredPoint.data.momChangePercent > 0
                       ? 'bg-rose-950 text-rose-300 border border-rose-800'
                       : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
@@ -454,16 +447,15 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
             </div>
 
             <div>
-              <span className="text-[10px] text-slate-400 block font-medium">Total Pengeluaran:</span>
+              <span className="text-xs text-slate-300 block font-medium">Total Pengeluaran:</span>
               <span className="text-sm font-extrabold text-rose-400">
                 {formatterIDR.format(hoveredPoint.data.totalExpense)}
               </span>
             </div>
 
-            {/* Top Categories Breakdown */}
             {Object.keys(hoveredPoint.data.categoryBreakdown).length > 0 && (
               <div className="pt-1.5 border-t border-slate-800/80 space-y-1">
-                <span className="text-[9px] font-extrabold uppercase text-slate-400 block">
+                <span className="text-xs font-bold text-slate-300 block">
                   Top Rincian Kategori:
                 </span>
                 {Object.entries(hoveredPoint.data.categoryBreakdown)

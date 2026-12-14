@@ -452,7 +452,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
     return [...assetSeriesList].sort((a, b) => b.currentRoi - a.currentRoi)[0];
   }, [assetSeriesList]);
 
-  // Capital-weighted portfolio ROI (matches InvestmentTab True Yield — never unweighted arithmetic mean)
+  // Capital-weighted portfolio ROI (matches InvestmentTab True Yield; never unweighted arithmetic mean)
   const avgPortfolioRoi = useMemo(() => {
     if (assetSeriesList.length === 0) return 0;
     const totalCapital = assetSeriesList.reduce((sum, a) => sum + a.initialCapital, 0);
@@ -481,30 +481,30 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
-      {/* Header & Controls */}
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
+      {/* Header and controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl">
+            <div className="p-2 bg-emerald-50 text-emerald-700 rounded-xl">
               <BarChart2 className="w-5 h-5" />
             </div>
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+            <h3 className="text-lg font-bold text-slate-900">
               Historis Performa ROI Bulanan (D3.js Dynamic Chart)
             </h3>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Perbandingan imbal hasil (ROI %) antar aset aktif berbasis riwayat harga tercatat &amp; pembobotan modal (tanpa fluktuasi sintetis).
           </p>
         </div>
 
-        {/* Filters & Timeframe */}
+        {/* Filters and timeframe */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Category Filter */}
+          {/* Category filter */}
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 font-medium text-slate-700 dark:text-slate-200 focus:outline-none"
+            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium text-slate-700 focus:outline-none"
           >
             <option value="all">Semua Kategori Aset</option>
             {categories.map((cat) => (
@@ -514,24 +514,24 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
             ))}
           </select>
 
-          {/* Timeframe Toggle */}
-          <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+          {/* Timeframe toggle */}
+          <div className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
             <button
               onClick={() => setTimeframe('6m')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
+              className={`px-3 py-1 text-xs font-semibold rounded-md transition cursor-pointer ${
                 timeframe === '6m'
-                  ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                  ? 'bg-white text-emerald-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-800'
               }`}
             >
               6 Bulan
             </button>
             <button
               onClick={() => setTimeframe('12m')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
+              className={`px-3 py-1 text-xs font-semibold rounded-md transition cursor-pointer ${
                 timeframe === '12m'
-                  ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                  ? 'bg-white text-emerald-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-800'
               }`}
             >
               12 Bulan
@@ -540,7 +540,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
 
           <button
             onClick={selectAllAssets}
-            className="text-xs bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 px-3 py-1.5 rounded-lg font-medium hover:bg-emerald-100 transition flex items-center gap-1"
+            className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg font-medium hover:bg-emerald-100 transition flex items-center gap-1 cursor-pointer"
           >
             <RefreshCw className="w-3 h-3" />
             <span>Tampilkan Semua</span>
@@ -548,18 +548,18 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200/80 dark:border-emerald-800/40">
-          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-            <Award className="w-4 h-4 text-emerald-600" />
+        <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200">
+          <div className="flex items-center gap-2 text-emerald-700 text-xs font-semibold">
+            <Award className="w-4 h-4 text-emerald-700" />
             <span>Aset Performa Terbaik</span>
           </div>
           <div className="mt-1.5">
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            <p className="text-sm font-bold text-slate-900">
               {bestAsset ? bestAsset.name : '-'}
             </p>
-            <p className={`text-xs font-extrabold mt-0.5 ${bestAsset && bestAsset.currentRoi < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+            <p className={`text-xs font-bold mt-0.5 ${bestAsset && bestAsset.currentRoi < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
               {bestAsset
                 ? `${bestAsset.currentRoi >= 0 ? '+' : ''}${bestAsset.currentRoi}% ROI Saat Ini`
                 : '0% ROI Saat Ini'}
@@ -567,51 +567,51 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
           </div>
         </div>
 
-        <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200/80 dark:border-blue-800/40">
-          <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 text-xs font-semibold">
-            <Activity className="w-4 h-4 text-blue-600" />
+        <div className="p-3.5 bg-blue-50/70 rounded-xl border border-blue-200">
+          <div className="flex items-center gap-2 text-blue-700 text-xs font-semibold">
+            <Activity className="w-4 h-4 text-blue-700" />
             <span>ROI Portofolio (Berbobot Modal)</span>
           </div>
           <div className="mt-1.5">
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            <p className="text-sm font-bold text-slate-900">
               {avgPortfolioRoi >= 0 ? `+${avgPortfolioRoi}%` : `${avgPortfolioRoi}%`}
             </p>
-            <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-0.5">
+            <p className="text-xs text-blue-700 font-medium mt-0.5">
               Total Gain + Dividen ÷ Total Modal Aktif
             </p>
           </div>
         </div>
 
-        <div className="p-3.5 bg-purple-50/70 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-800/40">
-          <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300 text-xs font-semibold">
-            <TrendingUp className="w-4 h-4 text-purple-600" />
+        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-2 text-slate-700 text-xs font-semibold">
+            <TrendingUp className="w-4 h-4 text-blue-600" />
             <span>Total Aset Terpantau</span>
           </div>
           <div className="mt-1.5">
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            <p className="text-sm font-bold text-slate-900">
               {filteredSeries.length} dari {assetSeriesList.length} Aset
             </p>
-            <p className="text-xs text-purple-600 dark:text-purple-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
               Visualisasi D3 rendering aktif
             </p>
           </div>
         </div>
       </div>
 
-      {/* D3 SVG Container & Interactive Hover Tooltip */}
+      {/* D3 SVG container and interactive hover tooltip */}
       <div className="relative" ref={containerRef}>
         <svg ref={svgRef} className="w-full h-[360px] overflow-visible" />
 
-        {/* Floating Tooltip Card on Hover */}
+        {/* Floating tooltip card on hover */}
         {hoveredData && (
-          <div className="absolute top-2 right-2 bg-slate-900/95 text-white backdrop-blur-md border border-slate-700 p-3 rounded-xl shadow-xl z-20 text-xs max-w-xs space-y-2 animate-fadeIn">
+          <div className="absolute top-2 right-2 bg-slate-900 text-white border border-slate-700 p-3 rounded-xl shadow-lg z-20 text-xs max-w-xs space-y-2 animate-fadeIn">
             <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 font-bold text-emerald-400">
               <span>Bulan: {hoveredData.label}</span>
-              <span className="text-[10px] text-slate-400">({hoveredData.monthKey})</span>
+              <span className="text-xs text-slate-300">({hoveredData.monthKey})</span>
             </div>
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
               {hoveredData.assetDetails.map((a, idx) => (
-                <div key={idx} className="flex items-center justify-between gap-3 text-[11px]">
+                <div key={idx} className="flex items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-1.5 truncate">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
                     <span className="text-slate-200 truncate">{a.name}</span>
@@ -620,7 +620,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
                     <span className={`font-bold ${a.roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {a.roi >= 0 ? `+${a.roi}%` : `${a.roi}%`}
                     </span>
-                    <p className="text-[10px] text-slate-400">{formatterIDR.format(a.balance)}</p>
+                    <p className="text-xs text-slate-300">{formatterIDR.format(a.balance)}</p>
                   </div>
                 </div>
               ))}
@@ -629,9 +629,9 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
         )}
       </div>
 
-      {/* Interactive Asset Legend Toggle List */}
+      {/* Interactive asset legend toggle list */}
       <div>
-        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider flex items-center gap-1.5">
+        <h4 className="text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider flex items-center gap-1.5">
           <Filter className="w-3.5 h-3.5 text-slate-500" />
           <span>Toggle Aset untuk Perbandingan ROI:</span>
         </h4>
@@ -644,8 +644,8 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
                 onClick={() => toggleAsset(asset.id)}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                   isActive
-                    ? 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 shadow-xs'
-                    : 'bg-slate-100/50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 text-slate-400 dark:text-slate-600 opacity-60'
+                    ? 'bg-slate-50 border-slate-300 text-slate-800'
+                    : 'bg-slate-100/50 border-slate-200 text-slate-500 opacity-60'
                 }`}
               >
                 <span
@@ -653,7 +653,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
                   style={{ backgroundColor: isActive ? asset.color : '#94a3b8' }}
                 />
                 <span className="truncate max-w-[140px]">{asset.name}</span>
-                <span className={`font-bold ml-1 ${asset.currentRoi >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                <span className={`font-bold ml-1 ${asset.currentRoi >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {asset.currentRoi >= 0 ? `+${asset.currentRoi}%` : `${asset.currentRoi}%`}
                 </span>
               </button>

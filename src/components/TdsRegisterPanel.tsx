@@ -227,7 +227,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
         type: 'warning',
         title: 'Rekonsiliasi Ditolak (Ada Selisih)',
         message:
-          'Selama Variance Amount ≠ Rp 0, status Ledger Reconciliation tidak boleh "Reconciled" — otomatis disetel ke "Variance".',
+          'Selama Variance Amount ≠ Rp 0, status Ledger Reconciliation tidak boleh "Reconciled", sehingga otomatis disetel ke "Variance".',
         duration: 5000,
       });
     }
@@ -309,7 +309,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
     <div className="space-y-5 animate-fadeIn">
       {isPeriodLocked && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
-          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+          <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0" />
           <span>Periode {selectedPeriodKey} berstatus Terkunci (Done). Perubahan register TDS/PPh bulan ini diblokir.</span>
         </div>
       )}
@@ -335,56 +335,54 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
         </span>
       </div>
 
-      {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase text-slate-500">Dasar Pengenaan Bruto</div>
-          <div className="text-base font-black font-mono text-slate-900 mt-1">
+          <div className="text-xs font-bold text-slate-600">Dasar Pengenaan Bruto</div>
+          <div className="text-base font-black font-mono text-slate-900 mt-1 tabular-nums">
             {formatterIDR.format(periodSummary.totalGrossBase)}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">{periodSummary.recordCount} bukti potong</div>
+          <div className="text-xs text-slate-500 mt-0.5">{periodSummary.recordCount} bukti potong</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase text-slate-500">Total PPh / TDS Dipotong</div>
-          <div className="text-base font-black font-mono text-blue-700 mt-1">
+          <div className="text-xs font-bold text-slate-600">Total PPh / TDS Dipotong</div>
+          <div className="text-base font-black font-mono text-blue-700 mt-1 tabular-nums">
             {formatterIDR.format(periodSummary.totalDeducted)}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
+          <div className="text-xs text-slate-500 mt-0.5">
             {periodSummary.filedCount} dilaporkan (SPT/BPE)
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase text-slate-500">Total Disetor (NTPN)</div>
-          <div className="text-base font-black font-mono text-emerald-700 mt-1">
+          <div className="text-xs font-bold text-slate-600">Total Disetor (NTPN)</div>
+          <div className="text-base font-black font-mono text-emerald-700 mt-1 tabular-nums">
             {formatterIDR.format(periodSummary.totalDeposited)}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
+          <div className="text-xs text-slate-500 mt-0.5">
             {periodSummary.reconciledCount} Reconciled · {periodSummary.doneCount} Done
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase text-slate-500">Selisih (Variance)</div>
+          <div className="text-xs font-bold text-slate-600">Selisih (Variance)</div>
           <div
-            className={`text-base font-black font-mono mt-1 ${
+            className={`text-base font-black font-mono mt-1 tabular-nums ${
               Math.abs(periodSummary.totalVariance) < 0.01 ? 'text-emerald-700' : 'text-rose-700'
             }`}
           >
             {formatterIDR.format(periodSummary.totalVariance)}
           </div>
-          <div className="text-[10px] text-slate-400 mt-0.5">
+          <div className="text-xs text-slate-500 mt-0.5">
             {periodSummary.varianceCount} variance · {periodSummary.pendingCount} pending
           </div>
         </div>
       </div>
 
-      {/* FORM ADD / EDIT TDS */}
       <form
         onSubmit={handleSaveRecord}
-        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4"
+        className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-emerald-600" />
+            <Receipt className="h-4 w-4 text-emerald-700" />
             {editingId ? 'Edit Catatan Bukti Potong Pajak (TDS/PPh)' : 'Catat Bukti Potong Pajak / TDS (25 Kolom)'}
           </h4>
           <div className="flex items-center gap-2">
@@ -410,8 +408,8 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <label className="space-y-1 md:col-span-2">
-            <span className="text-[10px] font-bold uppercase text-slate-500">
-              Tautkan Transaksi (Opsional — Isi Otomatis)
+            <span className="text-xs font-bold text-slate-600">
+              Tautkan Transaksi (Opsional, Isi Otomatis)
             </span>
             <select
               value={linkedTransactionId}
@@ -606,7 +604,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
               <option value="Pending">Pending</option>
               <option value="Variance">Variance (Ada Selisih)</option>
               <option value="Reconciled" disabled={Math.abs(liveCalc.varianceAmount) >= 0.01}>
-                Reconciled {Math.abs(liveCalc.varianceAmount) >= 0.01 ? '(Terkunci — Selisih ≠ 0)' : '✓'}
+                Reconciled {Math.abs(liveCalc.varianceAmount) >= 0.01 ? '(Terkunci: Selisih ≠ 0)' : '(Siap)'}
               </option>
             </select>
           </label>
@@ -632,7 +630,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
               <option value="In progress">In progress</option>
               <option value="Blocked">Blocked</option>
               <option value="Done" disabled={!liveCompliance.canMarkDone}>
-                Done {!liveCompliance.canMarkDone ? '(Terkunci — Lengkapi Setor & Recon)' : '✓'}
+                Done {!liveCompliance.canMarkDone ? '(Terkunci: Lengkapi Setor & Recon)' : '(Siap)'}
               </option>
               <option value="Cancelled">Cancelled</option>
             </select>
@@ -653,8 +651,8 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
               </strong>
             </span>
             {!liveCompliance.canMarkDone && (
-              <span className="text-amber-800 font-semibold flex items-center gap-1 text-[11px]">
-                <ShieldAlert className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span className="text-amber-800 font-semibold flex items-center gap-1 text-xs">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-700 shrink-0" />
                 {liveCompliance.blockers[0]}
               </span>
             )}
@@ -665,11 +663,11 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Catatan tambahan..."
-              className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs w-48"
+              className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs w-48"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>{editingId ? 'Simpan Perubahan' : 'Simpan Bukti Potong'}</span>
@@ -698,7 +696,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500 bg-slate-50/70">
+              <tr className="border-b border-slate-200 text-xs font-extrabold uppercase text-slate-600 bg-slate-50">
                 <th className="py-2.5 px-3">No. TDS / Masa</th>
                 <th className="py-2.5 px-3">Pihak &amp; Objek Pajak</th>
                 <th className="py-2.5 px-3 text-right">Bruto</th>
@@ -712,7 +710,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             <tbody className="divide-y divide-slate-100">
               {visibleRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                  <td colSpan={8} className="py-8 text-center text-slate-600">
                     Belum ada catatan bukti potong pajak / TDS pada periode ini.
                   </td>
                 </tr>
@@ -720,44 +718,44 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
                 visibleRecords.map((rec) => {
                   const comp = evaluateTdsRecordCompliance(rec);
                   return (
-                    <tr key={rec.id} className="hover:bg-slate-50/80">
+                    <tr key={rec.id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <div className="font-mono font-black text-slate-800">{rec.tdsRecordNumber}</div>
-                        <div className="text-[10px] font-mono text-slate-400">
+                        <div className="text-xs font-mono text-slate-500">
                           {rec.taxPeriod} · {rec.paymentDate}
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-slate-800">{rec.payeeName}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-xs text-slate-600">
                           {rec.natureOfPayment} ({rec.tdsRatePct}%)
                           {rec.payeePan ? ` · NPWP: ${rec.payeePan}` : ''}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
                         {formatterIDR.format(rec.grossPaymentBase)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-blue-700">
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-blue-700 tabular-nums">
                         {formatterIDR.format(rec.tdsDeducted)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        <div className="font-mono font-bold text-emerald-700">
+                        <div className="font-mono font-bold text-emerald-700 tabular-nums">
                           {formatterIDR.format(rec.amountDeposited)}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-400">
+                        <div className="text-xs font-mono text-slate-500">
                           {rec.challanBankReference || 'Belum ada NTPN'}
                         </div>
                       </td>
                       <td
-                        className={`py-2.5 px-3 text-right font-mono font-black ${
-                          Math.abs(rec.varianceAmount) < 0.01 ? 'text-emerald-600' : 'text-rose-600'
+                        className={`py-2.5 px-3 text-right font-mono font-black tabular-nums ${
+                          Math.abs(rec.varianceAmount) < 0.01 ? 'text-emerald-700' : 'text-rose-700'
                         }`}
                       >
                         {formatterIDR.format(rec.varianceAmount)}
                       </td>
                       <td className="py-2.5 px-3 text-center space-y-1">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${
                             comp.effectiveLedgerReconciliation === 'Reconciled'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : comp.effectiveLedgerReconciliation === 'Variance'
@@ -767,7 +765,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
                         >
                           {comp.effectiveLedgerReconciliation}
                         </span>
-                        <div className="text-[10px] font-bold text-slate-500">{rec.status}</div>
+                        <div className="text-xs font-bold text-slate-600">{rec.status}</div>
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         {onPostTdsToJournal && (
@@ -780,13 +778,13 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
                                 ? 'Sudah diposting ke Buku Besar (COA 2150)'
                                 : 'Posting potongan/setoran PPh ke Buku Besar (COA 2150)'
                             }
-                            className={`px-2 py-1 rounded-lg text-[10px] font-black mr-1 cursor-pointer ${
+                            className={`px-2 py-1 rounded-md text-xs font-bold mr-1 cursor-pointer ${
                               postedRefSet?.has(rec.tdsRecordNumber)
                                 ? 'bg-emerald-100 text-emerald-800 opacity-75 cursor-default'
                                 : 'bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40'
                             }`}
                           >
-                            {postedRefSet?.has(rec.tdsRecordNumber) ? 'GL ✓' : 'Posting GL'}
+                            {postedRefSet?.has(rec.tdsRecordNumber) ? 'GL Terposting' : 'Posting GL'}
                           </button>
                         )}
                         <button
@@ -827,9 +825,8 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
         </div>
       </div>
 
-      {/* DISCLAIMER */}
-      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 flex items-start gap-2">
-        <Info className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 flex items-start gap-2">
+        <Info className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
         <p>
           <strong>Catatan Kepatuhan Pajak (TDS / PPh):</strong> Register ini membantu pencatatan bukti potong,
           penyetoran (NTPN), pelaporan (BPE), dan rekonsiliasi buku besar pajak secara bulanan. Modul ini tidak

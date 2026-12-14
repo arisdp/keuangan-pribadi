@@ -84,8 +84,8 @@ const AnomalyTrendTooltip: React.FC<CustomTooltipProps> = ({
             point.severityLevel === 'severe'
               ? 'text-rose-600 dark:text-rose-400'
               : point.severityLevel === 'elevated'
-              ? 'text-amber-600 dark:text-amber-400'
-              : 'text-emerald-600 dark:text-emerald-400'
+              ? 'text-amber-700'
+              : 'text-emerald-700'
           }`}
         >
           {point.severityLabel}
@@ -123,8 +123,8 @@ const AnomalyTrendTooltip: React.FC<CustomTooltipProps> = ({
                       isSpike
                         ? spikePct >= 60
                           ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-amber-600 dark:text-amber-400'
-                        : 'text-slate-400 dark:text-slate-500'
+                          : 'text-amber-700'
+                        : 'text-slate-500'
                     }`}
                   >
                     ({spikePct >= 0 ? `+${spikePct}%` : `${spikePct}%`})

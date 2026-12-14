@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Debt } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
-import { Flame, Snowflake, Sparkles, ShieldAlert, CheckCircle2, TrendingDown, Calendar, ArrowRight, DollarSign, Award, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Flame, Snowflake, Target, ShieldAlert, CheckCircle2, TrendingDown, Calendar, ArrowRight, DollarSign, Award, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface DebtPrioritySchedulerProps {
   debts: Debt[];
@@ -196,31 +196,31 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
-      {/* HEADER BANNER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-br from-amber-500 to-rose-600 text-white rounded-2xl shadow-md">
+          <div className="p-3 bg-slate-900 text-white rounded-xl">
             <Flame className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               Pemindaian Utang & Penjadwalan Prioritas Pembayaran Bunga Minimal
-              <span className="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+              <span className="text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
                 Interest Optimizer
               </span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Pemindai otomatis yang menyusun jadwal pelunasan utang prioritas untuk menekan total beban bunga.
             </p>
           </div>
         </div>
 
-        {/* SCAN ACTION BUTTON */}
+        {/* Scan action button */}
         <button
           onClick={handleScanDebts}
           disabled={isScanning || activeDebts.length === 0}
-          className="px-4 py-2.5 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
         >
           <RefreshCw className={`w-4 h-4 ${isScanning ? 'animate-spin' : ''}`} />
           <span>{isScanning ? 'Pindai Portofolio Utang...' : 'Pindai Utang & Optimasi Sekarang'}</span>
@@ -228,26 +228,26 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
       </div>
 
       {activeDebts.length === 0 ? (
-        <div className="p-8 text-center space-y-3 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-200 dark:border-emerald-800/60">
-          <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-          <h4 className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
+        <div className="p-8 text-center space-y-3 bg-emerald-50/50 rounded-xl border border-emerald-200">
+          <CheckCircle2 className="w-10 h-10 text-emerald-700 mx-auto" />
+          <h4 className="text-sm font-bold text-emerald-900">
             Selamat! Tidak Ada Entri Utang Aktif
           </h4>
-          <p className="text-xs text-emerald-700 dark:text-emerald-300 max-w-md mx-auto">
+          <p className="text-xs text-emerald-700 max-w-md mx-auto">
             Portofolio Anda saat ini bebas dari kewajiban pinjaman. Pertahankan disiplin keuangan Anda dan tingkatkan alokasi ke portofolio investasi & dana darurat.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
-          {/* SIMULATION INPUT & STRATEGY TOGGLE TOOLBAR */}
-          <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            {/* Extra Payment Input */}
+          {/* Simulation input and strategy toggle toolbar */}
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Extra payment input */}
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-xl">
+              <div className="p-2 bg-blue-100 text-blue-700 rounded-lg">
                 <DollarSign className="w-5 h-5" />
               </div>
               <div>
-                <label className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
+                <label className="text-xs font-bold uppercase text-slate-600 block">
                   Uang Ekstra Pelunasan per Bulan (Buffer Cash)
                 </label>
                 <div className="w-48 mt-0.5">
@@ -255,33 +255,33 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
                     value={extraPayment}
                     onChange={(val) => setExtraPayment(typeof val === 'number' ? val : parseFloat(val) || 0)}
                     placeholder="Contoh: 500000"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Strategy Buttons */}
+            {/* Strategy buttons */}
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Strategi Prioritas:</span>
+              <span className="text-xs font-semibold text-slate-600">Strategi Prioritas:</span>
               <button
                 onClick={() => setActiveStrategy('avalanche')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeStrategy === 'avalanche'
-                    ? 'bg-amber-500 text-slate-950 font-black shadow-md'
-                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <Flame className="w-4 h-4 text-amber-900" />
+                <Flame className="w-4 h-4 text-amber-500" />
                 <span>Avalanche (Bunga APR)</span>
               </button>
 
               <button
                 onClick={() => setActiveStrategy('snowball')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   activeStrategy === 'snowball'
-                    ? 'bg-sky-500 text-white font-black shadow-md'
-                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 <Snowflake className="w-4 h-4" />
@@ -290,13 +290,13 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
             </div>
           </div>
 
-          {/* KEY SUMMARY STATS BANNER */}
+          {/* Key summary stats */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
-              <span className="text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
+            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+              <span className="text-xs font-bold uppercase text-slate-600 block">
                 Total Estimasi Waktu Bebas Utang
               </span>
-              <p className="text-base font-extrabold text-slate-800 dark:text-slate-100 font-mono">
+              <p className="text-base font-extrabold text-slate-900 font-mono tabular-nums">
                 {Math.floor(currentRes.totalMonths / 12) > 0
                   ? `${Math.floor(currentRes.totalMonths / 12)} Thn `
                   : ''}
@@ -304,94 +304,94 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
               </p>
             </div>
 
-            <div className="p-4 bg-rose-50/70 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-800/60 space-y-1">
-              <span className="text-[10px] font-extrabold uppercase text-rose-700 dark:text-rose-300 block">
+            <div className="p-4 bg-rose-50/70 rounded-xl border border-rose-200 space-y-1">
+              <span className="text-xs font-bold uppercase text-rose-700 block">
                 Total Beban Bunga Dibayar
               </span>
-              <p className="text-base font-extrabold text-rose-800 dark:text-rose-200 font-mono">
+              <p className="text-base font-extrabold text-rose-800 font-mono tabular-nums">
                 {formatterIDR.format(currentRes.totalInterestPaid)}
               </p>
             </div>
 
-            <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800/60 space-y-1 flex items-center justify-between">
+            <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 space-y-1 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300 block">
-                  Potensi Penghematan Bunga AI
+                <span className="text-xs font-bold uppercase text-emerald-700 block">
+                  Potensi Penghematan Bunga
                 </span>
-                <p className="text-base font-extrabold text-emerald-800 dark:text-emerald-200 font-mono">
+                <p className="text-base font-extrabold text-emerald-800 font-mono tabular-nums">
                   {interestSavedByAvalanche > 0 ? formatterIDR.format(interestSavedByAvalanche) : 'Sudah Maksimal Optimal'}
                 </p>
               </div>
-              <Award className="w-8 h-8 text-emerald-600 shrink-0" />
+              <Award className="w-8 h-8 text-emerald-700 shrink-0" />
             </div>
           </div>
 
-          {/* PRIORITY PAYMENT SCHEDULE TABLE */}
+          {/* Priority payment schedule table */}
           <div className="space-y-3">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-500" />
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-blue-600" />
               <span>Jadwal Rekomendasi Alokasi Pembayaran Prioritas ({activeStrategy === 'avalanche' ? 'Avalanche Method' : 'Snowball Method'}):</span>
             </h4>
 
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase">
+                <thead className="bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                   <tr>
                     <th className="p-3 text-center">Urutan Prioritas</th>
                     <th className="p-3">Nama Akun Utang</th>
                     <th className="p-3">Saldo Utang</th>
                     <th className="p-3">Bunga APR</th>
-                    <th className="p-3 font-semibold text-indigo-600 dark:text-indigo-400">Rekomendasi Bayar / Bln</th>
+                    <th className="p-3 font-semibold text-blue-700">Rekomendasi Bayar / Bln</th>
                     <th className="p-3">Target Bebas Utang</th>
                     <th className="p-3 text-right">Est. Beban Bunga</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                <tbody className="divide-y divide-slate-100 font-medium">
                   {currentRes.scheduleList.map((item) => (
                     <tr
                       key={item.id}
-                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition ${
-                        item.rank === 1 ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''
+                      className={`hover:bg-slate-50/80 transition ${
+                        item.rank === 1 ? 'bg-amber-50/40' : ''
                       }`}
                     >
                       <td className="p-3 text-center">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full font-black text-[10px] ${
+                          className={`px-2.5 py-0.5 rounded-md font-bold text-xs ${
                             item.rank === 1
-                              ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                              : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                              : 'bg-slate-200 text-slate-700'
                           }`}
                         >
                           #PRIORITAS {item.rank}
                         </span>
                       </td>
 
-                      <td className="p-3 font-bold text-slate-800 dark:text-slate-100">
+                      <td className="p-3 font-bold text-slate-900">
                         {item.name}
                         {item.rank === 1 && (
-                          <span className="block text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
-                            ★ Target Fokus Utama
+                          <span className="block text-xs font-semibold text-amber-700">
+                            Target Fokus Utama
                           </span>
                         )}
                       </td>
 
-                      <td className="p-3 font-mono font-bold text-slate-800 dark:text-slate-200">
+                      <td className="p-3 font-mono tabular-nums font-bold text-slate-800">
                         {formatterIDR.format(item.balance)}
                       </td>
 
-                      <td className="p-3 font-mono font-bold text-amber-600 dark:text-amber-400">
+                      <td className="p-3 font-mono tabular-nums font-bold text-amber-700">
                         {item.interestRate}% APR
                       </td>
 
-                      <td className="p-3 font-mono font-extrabold text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/40 rounded-lg">
+                      <td className="p-3 font-mono tabular-nums font-extrabold text-blue-700 bg-blue-50/60">
                         {formatterIDR.format(item.recommendedMonthlyPayment)}
                       </td>
 
-                      <td className="p-3 font-mono font-bold text-slate-700 dark:text-slate-300">
+                      <td className="p-3 font-mono tabular-nums font-bold text-slate-700">
                         {item.payoffDate} ({item.payoffMonths} Bln)
                       </td>
 
-                      <td className="p-3 font-mono font-bold text-right text-rose-600 dark:text-rose-400">
+                      <td className="p-3 font-mono tabular-nums font-bold text-right text-rose-700">
                         {formatterIDR.format(item.totalInterestPaid)}
                       </td>
                     </tr>
@@ -400,13 +400,13 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
               </table>
             </div>
 
-            {/* AI STRATEGY RECOMMENDATION SUMMARY BOX */}
-            <div className="p-4 bg-indigo-50/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-200 dark:border-indigo-800 space-y-2 text-xs">
-              <div className="flex items-center gap-2 text-indigo-900 dark:text-indigo-200 font-extrabold uppercase">
-                <Sparkles className="w-4 h-4 text-indigo-600" />
-                <span>Rekomendasi Penjadwalan AI Gemini:</span>
+            {/* Strategy recommendation summary box */}
+            <div className="p-4 bg-blue-50/60 rounded-xl border border-blue-200 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-blue-900 font-bold uppercase">
+                <Target className="w-4 h-4 text-blue-700" />
+                <span>Rekomendasi Penjadwalan Prioritas:</span>
               </div>
-              <p className="text-indigo-800 dark:text-indigo-300 leading-relaxed">
+              <p className="text-blue-900 leading-relaxed">
                 Prioritaskan melunasi <strong>{currentRes.scheduleList[0]?.name}</strong> dengan mengalokasikan seluruh uang ekstra sebesar <strong>{formatterIDR.format(extraPayment)}</strong> per bulan. Untuk utang lainnya, bayar cukup cicilan minimum agar reputasi kredit terjaga tanpa tertekan denda.
               </p>
             </div>

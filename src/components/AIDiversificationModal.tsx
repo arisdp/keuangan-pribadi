@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { apiFetch } from '../apiClient';
 import { InvestmentAsset, RiskProfile, AIDiversificationResult } from '../types';
 import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
-import { X, Sparkles, ShieldCheck, TrendingUp, AlertTriangle, CheckCircle, BarChart3, RefreshCw, ArrowRight, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { X, ShieldCheck, TrendingUp, AlertTriangle, CheckCircle, BarChart3, RefreshCw, ArrowRight, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 
 interface AIDiversificationModalProps {
@@ -20,6 +21,8 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AIDiversificationResult | null>(null);
+
+  useEscapeClose(isOpen, onClose);
 
   const formatterIDR = new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -171,18 +174,18 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
     : [];
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50 overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full shadow-xl overflow-hidden my-8">
         {/* Modal Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+        <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-600/30 border border-blue-500/40 rounded-xl text-blue-400">
-              <Sparkles className="h-6 w-6 animate-pulse" />
+            <div className="p-2.5 bg-blue-600/30 border border-blue-500/40 rounded-xl text-blue-300">
+              <BarChart3 className="h-6 w-6" />
             </div>
             <div>
               <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
                 Analisis Diversifikasi & Rebalancing Portofolio
-                <span className="text-[10px] bg-blue-500/30 text-blue-300 font-extrabold uppercase px-2 py-0.5 rounded-full border border-blue-400/30">
+                <span className="text-xs bg-blue-500/30 text-blue-200 font-bold px-2 py-0.5 rounded-md border border-blue-400/30">
                   Gemini AI
                 </span>
               </h3>
@@ -229,7 +232,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                   subtitle: 'Pertumbuhan Maksimal',
                   desc: 'Mengejar imbal hasil tinggi, siap volatilitas (Saham, Crypto, Growth)',
                   icon: TrendingUp,
-                  badgeColor: 'border-purple-500/40 bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400',
+                  badgeColor: 'border-blue-500/40 bg-blue-50 text-blue-700',
                 },
               ].map((p) => {
                 const Icon = p.icon;
@@ -253,7 +256,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                         <Icon className="h-5 w-5" />
                       </div>
                       {isSelected && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
                       )}
                     </div>
                     <h4 className="font-black text-sm text-slate-900 dark:text-slate-100">{p.title}</h4>
@@ -272,9 +275,9 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                 type="button"
                 onClick={handleAnalyze}
                 disabled={investments.length === 0}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-blue-600/20 hover:shadow-blue-600/30 transition flex items-center gap-2 mx-auto disabled:opacity-50 cursor-pointer"
+                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm rounded-xl shadow-xs transition flex items-center gap-2 mx-auto disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="h-4 w-4" />
+                <BarChart3 className="h-4 w-4" />
                 Mulai Analisis Diversifikasi Portofolio
               </button>
               {investments.length === 0 && (
@@ -314,22 +317,22 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
               {/* Score & Summary Card */}
               <div className="p-5 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
                 <div className="md:col-span-1 text-center border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 pb-4 md:pb-0 md:pr-4">
-                  <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider block mb-1">
+                  <span className="text-xs font-bold text-slate-600 block mb-1">
                     Skor Keselarasan
                   </span>
                   <div className="inline-flex items-baseline justify-center gap-1">
                     <span
                       className={`text-4xl font-black ${
                         result.alignmentScore >= 80
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-emerald-700'
                           : result.alignmentScore >= 60
-                          ? 'text-amber-600 dark:text-amber-400'
+                          ? 'text-amber-700'
                           : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
                       {result.alignmentScore}
                     </span>
-                    <span className="text-slate-400 text-sm font-bold">/ 100</span>
+                    <span className="text-slate-600 text-sm font-bold">/ 100</span>
                   </div>
                   <p className="text-[11px] font-bold mt-1 text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                     Profil {result.riskProfile}
@@ -338,7 +341,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
 
                 <div className="md:col-span-3 space-y-1">
                   <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-blue-500" />
+                    <BarChart3 className="h-3.5 w-3.5 text-blue-600" />
                     Ringkasan Evaluasi Gemini AI
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -381,7 +384,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                 <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <tr className="bg-slate-100 text-xs font-bold text-slate-600">
                         <th className="p-3">Kategori Aset</th>
                         <th className="p-3 text-right">Valuasi Riil</th>
                         <th className="p-3 text-center">Alokasi Riil</th>
@@ -415,7 +418,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                             </td>
                             <td className="p-3 text-center">
                               <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold ${
                                   item.action === 'Beli'
                                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                                     : item.action === 'Jual'
@@ -431,7 +434,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                             <td
                               className={`p-3 text-right font-bold ${
                                 item.adjustmentAmount > 0
-                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  ? 'text-emerald-700'
                                   : item.adjustmentAmount < 0
                                   ? 'text-rose-600 dark:text-rose-400'
                                   : 'text-slate-500'
@@ -452,7 +455,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl space-y-2">
                   <h5 className="text-xs font-black text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertTriangle className="h-4 w-4 text-amber-700" />
                     Evaluasi Risiko Konsentrasi
                   </h5>
                   <p className="text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">

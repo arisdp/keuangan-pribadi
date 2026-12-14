@@ -458,8 +458,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     </span>
                   </div>
                   <span
-                    className={`text-[11px] font-bold shrink-0 ${
-                      item.exists ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                    className={`text-xs font-bold shrink-0 ${
+                      item.exists ? 'text-emerald-700' : 'text-rose-700'
                     }`}
                   >
                     {item.exists ? 'Terdaftar' : 'Hilang'}
@@ -470,13 +470,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
 
           {/* Kategori KPR Status */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 bg-slate-50/50 dark:bg-slate-800/30">
+          <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
                 Kategori Transaksi KPR
               </h4>
-              <span className="text-[11px] font-mono tabular-nums font-bold text-slate-500">
+              <span className="text-xs font-mono tabular-nums font-bold text-slate-600">
                 {kprCategoryStatuses.filter((s) => s.exists).length}/{REQUIRED_KPR_CATEGORIES.length} Aktif
               </span>
             </div>
@@ -484,14 +484,14 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               {kprCategoryStatuses.map((cat) => (
                 <div
                   key={cat.name}
-                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-between gap-2 text-xs"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                  <span className="font-semibold text-slate-700 truncate">
                     {cat.name}
                   </span>
                   <span
-                    className={`text-[10px] font-bold shrink-0 ${
-                      cat.exists ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                    className={`text-xs font-bold shrink-0 ${
+                      cat.exists ? 'text-emerald-700' : 'text-rose-700'
                     }`}
                   >
                     {cat.exists ? 'Aktif' : 'Hilang'}
@@ -503,16 +503,15 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         </div>
       </div>
 
-      {/* SECTION 2: MATRIKS PEMETAAN KODE COA KPR & SIMULASI JURNAL */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-2.5">
-            <BookOpenCheck className="h-5 w-5 text-indigo-600 mt-0.5 shrink-0" />
+            <BookOpenCheck className="h-5 w-5 text-blue-700 mt-0.5 shrink-0" />
             <div>
-              <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+              <h4 className="text-sm font-extrabold text-slate-900">
                 Pemetaan Kode COA & Kategori Jurnal KPR
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Menentukan kode perkiraan Debit/Kredit otomatis saat pencairan KPR, pembayaran biaya akad, cicilan pokok/bunga, dan jurnal penyesuaian akrual.
               </p>
             </div>
@@ -538,7 +537,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     },
                   })
                 }
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset COA</span>
@@ -549,10 +548,10 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 type="button"
                 onClick={handleSaveCoaMapping}
                 disabled={!isCoaMappingDirty}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 whitespace-nowrap ${
                   isCoaMappingDirty
-                    ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                    : 'bg-slate-100 text-slate-500 cursor-not-allowed'
                 }`}
               >
                 <Save className="h-3.5 w-3.5" />
@@ -973,21 +972,20 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         </div>
       </div>
 
-      {/* ADD / EDIT PRESET MODAL */}
       {isFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <form
             onSubmit={handleSavePreset}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white border border-slate-200 rounded-xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h4 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h4 className="font-extrabold text-sm text-slate-900">
                 {editingId ? 'Edit Preset Skema, Biaya & COA KPR' : 'Tambah Preset Skema, Biaya & COA KPR'}
               </h4>
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1267,22 +1265,21 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         </div>
       )}
 
-      {/* IN-APP CONFIRMATION MODAL */}
       {confirmAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+              <div className="p-2.5 rounded-lg bg-amber-100 text-amber-700 shrink-0">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+                <h4 className="font-extrabold text-sm text-slate-900">
                   {confirmAction.title}
                 </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300">{confirmAction.message}</p>
+                <p className="text-xs text-slate-600">{confirmAction.message}</p>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}

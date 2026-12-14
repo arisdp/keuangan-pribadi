@@ -223,7 +223,7 @@ export const AnomalyDistributionPieChart: React.FC<
       {chartData.length === 0 ? (
         <div className="p-6 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <div>
               <p className="font-bold text-emerald-900 dark:text-emerald-200">
                 Belum Ada Distribusi Anomali pada Periode {distribution.periodRangeLabel}

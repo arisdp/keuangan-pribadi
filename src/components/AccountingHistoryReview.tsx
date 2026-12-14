@@ -141,9 +141,9 @@ export const AccountingHistoryReview: React.FC<AccountingHistoryReviewProps> = (
                 <li key={debt.debtId} className="py-2 text-sm">
                   <div className="flex items-center gap-2 font-medium text-slate-800">
                     {debt.status === 'matches_history' ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                     ) : debt.status === 'variance' ? (
-                      <AlertTriangle className="h-4 w-4 text-rose-600" />
+                      <AlertTriangle className="h-4 w-4 text-rose-700" />
                     ) : (
                       <CircleHelp className="h-4 w-4 text-amber-700" />
                     )}

@@ -99,8 +99,6 @@ import {
   BarChart3,
   Activity,
   Archive,
-  Zap,
-  Sparkles,
   RefreshCw,
   PieChart,
   ArrowRight,
@@ -193,7 +191,7 @@ const CoaAccountTreeVisual: React.FC<{
             <span>Pohon Visualisasi Hierarki Relasi COA & Akun Rekening</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-            Menampilkan hubungan bertingkat dari Kategori COA Utama ➔ Kode Perkiraan COA ➔ Akun Rekening Keuangan secara visual.
+            Menampilkan hubungan bertingkat dari Kategori COA Utama -&gt; Kode Perkiraan COA -&gt; Akun Rekening Keuangan secara visual.
           </p>
         </div>
       </div>
@@ -2020,7 +2018,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                           >
                             <span className="font-medium truncate">{cat.name}</span>
                             <span className="font-mono text-[11px] text-slate-400 shrink-0">
-                              {cat.coaCode || '—'}
+                              {cat.coaCode || '-'}
                             </span>
                           </button>
                         ))}
@@ -2116,7 +2114,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                         : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/70'
                     }`}
                   >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <FolderTree className="h-3.5 w-3.5 shrink-0" />
                     <span>Interactive D3 Tree</span>
                   </button>
                 </>
@@ -2455,13 +2453,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       <button
                         type="button"
                         onClick={handleBulkAutoMatchCategoryIcons}
-                        className="px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/80 dark:border-indigo-800 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         title="Cocokkan otomatis nama kategori & akun tanpa ikon manual ke logo brand populer Indonesia (BCA, GoPay, PLN, Shopee, dll.)"
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-blue-700 shrink-0" />
                         <span>Auto-Cocokkan Ikon</span>
                         {autoMatchCount > 0 && (
-                          <span className="font-mono tabular-nums text-[10.5px] sm:text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                          <span className="font-mono tabular-nums text-xs font-bold text-blue-700">
                             ({autoMatchCount})
                           </span>
                         )}
@@ -2614,13 +2612,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <button
                   type="button"
                   onClick={handleBulkAutoMatchAccountAndCoaIcons}
-                  className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-extrabold text-xs rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold text-xs rounded-lg transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                   title="Cocokkan otomatis akun rekening dan COA tanpa ikon manual ke logo brand Indonesia (BCA, Mandiri, GoPay, OVO, dll.)"
                 >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Auto-Cocokkan Ikon</span>
                   {accountBrandAutoMatchPreview.matchedItems.length + coaBrandAutoMatchPreview.matchedItems.length > 0 && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-mono bg-indigo-600 text-white rounded-md">
+                    <span className="px-1.5 py-0.5 text-xs font-mono bg-blue-600 text-white rounded-md">
                       {accountBrandAutoMatchPreview.matchedItems.length + coaBrandAutoMatchPreview.matchedItems.length}
                     </span>
                   )}
@@ -2783,7 +2781,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <span>Daftar Kode Perkiraan Akun Standar (Standard Chart of Accounts / COA)</span>
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Struktur kode perkiraan akuntansi standar 4-digit (1000 Aset, 2000 Kewajiban, 3000 Ekuitas, 4000 Pendapatan, 5000 Beban). Klik ✏️ untuk mengedit atau 🗑️ untuk menghapus akun COA.
+                  Struktur kode perkiraan akuntansi standar 4-digit (1000 Aset, 2000 Kewajiban, 3000 Ekuitas, 4000 Pendapatan, 5000 Beban). Gunakan tombol Edit atau Hapus pada baris akun COA.
                 </p>
               </div>
 
@@ -3020,7 +3018,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       {/* MODAL TAMBAH SUB KATEGORI */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
@@ -3167,7 +3165,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       {/* MODAL ATUR TAUTAN COA KATEGORI */}
       {editingCategoryCoaNode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
@@ -3277,7 +3275,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       {/* MODAL TAMBAH COA BARU */}
       {showAddCoaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
@@ -3414,7 +3412,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       {/* MODAL UBAH / EDIT COA */}
       {editingCoa && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
@@ -3550,11 +3548,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
           </div>
         </div>
       )}
-      {/* BULK MOVE TRANSACTIONS MODAL */}
       {bulkMoveModalState.isOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden">
-            <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-6 py-4 text-white flex items-center justify-between">
+        <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50 animate-fadeIn">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div className="bg-amber-700 px-6 py-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <ArrowRightLeft className="h-5 w-5 text-amber-100" />
                 <h3 className="font-extrabold text-base">Pemindahan Massal Transaksi (Bulk Move)</h3>
@@ -3623,7 +3620,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 <button
                   type="button"
                   onClick={executeBulkMoveAndAction}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-extrabold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2.5 bg-amber-700 hover:bg-amber-800 text-white font-extrabold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowRightLeft className="h-4 w-4" />
                   Pindahkan {bulkMoveModalState.linkedCount} Transaksi & {bulkMoveModalState.actionType === 'delete' ? 'Hapus' : 'Lanjutkan Edit'}
@@ -3637,10 +3634,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       {/* Manual COA Sync Report Modal */}
       {syncReportModal && syncReportModal.isOpen && syncReportModal.report && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 animate-fadeIn">
-          <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity" onClick={() => setSyncReportModal({ isOpen: false, report: null })} />
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden relative z-10 p-6 space-y-4">
+          <div className="fixed inset-0 bg-slate-950/70 transition-opacity" onClick={() => setSyncReportModal({ isOpen: false, report: null })} />
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden relative z-10 p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 text-emerald-600">
+              <div className="flex items-center gap-2 text-emerald-700">
                 <CheckCircle2 className="h-6 w-6" />
                 <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
                   Hasil Sinkronisasi Manual Akun & COA
@@ -3649,9 +3646,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               <button
                 type="button"
                 onClick={() => setSyncReportModal({ isOpen: false, report: null })}
-                className="text-slate-400 hover:text-slate-600 font-bold text-xs p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                aria-label="Tutup laporan sinkronisasi"
+                className="text-slate-500 hover:text-slate-700 font-bold text-xs p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -3847,7 +3845,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       {/* IN-APP CONFIRMATION MODAL */}
       {confirmModal?.isOpen && (
-        <div className="fixed inset-0 z-[999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-[999] bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-start gap-3">
               <div className={`p-2.5 rounded-xl shrink-0 ${confirmModal.isDanger ? 'bg-rose-100 text-rose-600' : 'bg-blue-100 text-blue-600'}`}>

@@ -141,7 +141,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                 <span>Stabilitas Pekerjaan</span>
-                <span className="text-[10px] text-slate-400 capitalize font-normal">
+                <span className="text-xs text-slate-500 capitalize font-normal">
                   (High: 3 bln, Med: 6 bln, Low: 9 bln)
                 </span>
               </label>
@@ -151,7 +151,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                     key={s}
                     type="button"
                     onClick={() => setJobStability(s)}
-                    className={`text-[10px] py-1.5 rounded-md font-bold uppercase transition cursor-pointer ${
+                    className={`text-xs py-1.5 max-sm:min-h-[44px] rounded-md font-bold uppercase transition cursor-pointer ${
                       jobStability === s 
                         ? 'bg-white text-blue-600 shadow-sm' 
                         : 'text-slate-500 hover:text-slate-800'
@@ -185,7 +185,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                 Pengeluaran Bulanan Esensial
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">Rp</span>
+                <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">Rp</span>
                 <FormattedNumberInput
                   placeholder="0"
                   value={monthlyExpense}
@@ -270,7 +270,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   />
                   <path
-                    className={`${progressPercentage >= 100 ? 'text-emerald-500' : 'text-blue-600'} transition-all duration-1000`}
+                    className={`${progressPercentage >= 100 ? 'text-emerald-700' : 'text-blue-600'} transition-all duration-1000`}
                     strokeDasharray={`${progressClamped}, 100`}
                     strokeWidth="3.5"
                     strokeLinecap="round"
@@ -292,13 +292,13 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
             <div className="md:col-span-2 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Terkumpul Saat Ini</span>
+                  <span className="text-xs uppercase font-bold text-slate-600">Terkumpul Saat Ini</span>
                   <p className="text-base font-bold text-slate-800 font-mono mt-1">
                     {formatterIDR.format(currentBalance)}
                   </p>
                 </div>
                 <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Target Ideal Keamanan</span>
+                  <span className="text-xs uppercase font-bold text-slate-600">Target Ideal Keamanan</span>
                   <p className="text-base font-bold text-slate-800 font-mono mt-1">
                     {formatterIDR.format(recommendedTarget)}
                   </p>
@@ -314,14 +314,14 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                 </div>
               ) : gapAmount > 0 ? (
                 <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-xs flex items-center gap-2.5">
-                  <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+                  <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
                   <span>
                     Anda masih membutuhkan <strong>{formatterIDR.format(gapAmount)}</strong> lagi untuk mencapai zona aman finansial keluarga Anda.
                   </span>
                 </div>
               ) : (
                 <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg text-xs flex items-center gap-2.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
                   <span>
                     <strong>Luar biasa!</strong> Dana darurat Anda sudah terpenuhi 100% dan berada di level aman stabil terhadap risiko pekerjaan.
                   </span>
@@ -402,18 +402,18 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                 Pencatatan mutasi masuk dan keluar untuk Dana Darurat sekarang terintegrasi dan dilakukan secara terpadu melalui menu <strong>Jurnal Transaksi</strong>.
               </p>
               <div className="bg-slate-950 p-3 rounded-lg border border-slate-850 space-y-1">
-                <span className="text-[9px] uppercase font-bold text-emerald-400 block">
+                <span className="text-xs uppercase font-bold text-emerald-400 block">
                   1. Menabung Dana Darurat
                 </span>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-300 leading-relaxed">
                   Log transaksi tipe <strong>Tabungan (Saving)</strong> dengan Kategori <strong>"Tabungan Darurat"</strong>. Dana akan otomatis ditarik dari rekening pilihan Anda dan ditambahkan di sini.
                 </p>
               </div>
               <div className="bg-slate-950 p-3 rounded-lg border border-slate-850 space-y-1">
-                <span className="text-[9px] uppercase font-bold text-rose-400 block">
+                <span className="text-xs uppercase font-bold text-rose-400 block">
                   2. Menarik Dana Darurat
                 </span>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-300 leading-relaxed">
                   Log transaksi tipe <strong>Pemasukan (Income)</strong> dengan Kategori <strong>"Pencairan Dana Darurat"</strong> untuk mencairkan tabungan kembali ke rekening kas utama Anda.
                 </p>
               </div>
@@ -423,7 +423,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
             <div className="md:col-span-2 space-y-3 max-h-96 overflow-y-auto pr-1">
               <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Riwayat Pencatatan</h4>
               {transactions.length === 0 ? (
-                <div className="text-center py-12 text-slate-400 text-xs">
+                <div className="text-center py-12 text-slate-500 text-xs">
                   Belum ada catatan mutasi dana darurat.
                 </div>
               ) : (
@@ -431,24 +431,24 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                   <div key={tx.id} className="flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100 transition rounded-lg border border-slate-100 text-xs">
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5">
-                        <span className={`inline-block px-1.5 py-0.5 rounded font-bold uppercase text-[8px] ${
-                          tx.type === 'addition' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                        <span className={`inline-block px-1.5 py-0.5 rounded font-bold uppercase text-xs ${
+                          tx.type === 'addition' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                         }`}>
                           {tx.type === 'addition' ? 'Masuk' : 'Keluar'}
                         </span>
                         <strong className="text-slate-800">{tx.location}</strong>
                       </div>
-                      <p className="text-slate-500">{tx.description}</p>
-                      <span className="text-[10px] text-slate-400 font-mono">{tx.date}</span>
+                      <p className="text-slate-600">{tx.description}</p>
+                      <span className="text-xs text-slate-500 font-mono">{tx.date}</span>
                     </div>
 
                     <div className="text-right flex items-center gap-3">
-                      <span className={`font-bold font-mono ${tx.type === 'addition' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      <span className={`font-bold font-mono ${tx.type === 'addition' ? 'text-emerald-700' : 'text-rose-700'}`}>
                         {tx.type === 'addition' ? '+' : '-'} {formatterIDR.format(tx.amount)}
                       </span>
                       <button
                         onClick={() => onDeleteTransaction(tx.id)}
-                        className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer"
+                        className="p-1.5 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center hover:bg-rose-50 text-slate-500 hover:text-rose-700 rounded transition cursor-pointer"
                         title="Hapus Catatan"
                       >
                         &times;

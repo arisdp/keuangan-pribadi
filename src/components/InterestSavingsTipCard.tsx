@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Sparkles,
+  TrendingUp,
   RefreshCw,
   ArrowRight,
   CheckCircle2,
@@ -125,7 +125,7 @@ export const InterestSavingsTipCard: React.FC<InterestSavingsTipCardProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
+            <TrendingUp className="h-4 w-4 text-emerald-700 shrink-0" />
             <h3 className="text-xs sm:text-sm font-bold text-slate-900">
               Interest Savings Tip · Rekomendasi Target Bunga (Gemini)
             </h3>
@@ -274,7 +274,7 @@ export const InterestSavingsTipCard: React.FC<InterestSavingsTipCardProps> = ({
             <ol className="space-y-1.5 text-xs text-slate-600 pt-1">
               {tip.actionSteps.map((step, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="font-mono tabular-nums text-[11px] font-bold text-slate-400 mt-0.5 shrink-0">
+                  <span className="font-mono tabular-nums text-xs font-bold text-slate-600 mt-0.5 shrink-0">
                     {idx + 1}.
                   </span>
                   <span className="leading-relaxed">{step}</span>

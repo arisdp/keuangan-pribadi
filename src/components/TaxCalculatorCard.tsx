@@ -247,11 +247,11 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
               <h3 className="font-extrabold text-slate-800 text-sm sm:text-base uppercase tracking-wide">
                 Kalkulator Estimasi Pajak Tahunan (PPh 21 / PPh OP)
               </h3>
-              <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded font-black text-[10px] uppercase">
+              <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-md font-bold text-xs uppercase">
                 {effectiveTaxConfig.taxYearLabel}
               </span>
             </div>
-            <p className="text-xs text-slate-400 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               Simulasi otomatis besaran PPh Pasal 21 & PPh Final berdasarkan histori pemasukan pencatatan Anda.
             </p>
           </div>
@@ -290,7 +290,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             <option value="umkm">UMKM / Usaha Sendiri (PPh Final PP 55 {effectiveTaxConfig.umkmFinalRatePct}%)</option>
             <option value="freelance">Pekerja Bebas / Freelance (NPPN Norma {effectiveTaxConfig.freelanceNormPct}%)</option>
           </select>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-xs text-slate-500">
             {taxProfile === 'karyawan' &&
               `Biaya jabatan ${effectiveTaxConfig.jabatanRatePct}% (maks ${formatterIDR.format(effectiveTaxConfig.jabatanMaxAnnual)}/th) & PTKP dari Master Referensi.`}
             {taxProfile === 'umkm' &&
@@ -310,14 +310,14 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
               <button
                 type="button"
                 onClick={() => setManualGrossIncomeOverride('')}
-                className="text-[10px] font-bold text-blue-600 hover:underline"
+                className="text-xs font-bold text-blue-600 hover:underline"
               >
                 Reset ke Otomatis
               </button>
             )}
           </div>
           <div className="relative">
-            <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">Rp</span>
+            <span className="absolute left-3 top-2 text-xs font-bold text-slate-600">Rp</span>
             <input
               type="number"
               value={manualGrossIncomeOverride !== '' ? manualGrossIncomeOverride : recordedAnnualIncome}
@@ -326,8 +326,8 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
             />
           </div>
-          <p className="text-[10px] text-emerald-600 font-medium">
-            💡 Terdeteksi otomatis dari gaji/usaha (objek PPh 21/UMKM): <span className="font-bold">{formatterIDR.format(recordedAnnualIncome)}</span>
+          <p className="text-xs text-emerald-700 font-medium">
+            Terdeteksi otomatis dari gaji/usaha (objek PPh 21/UMKM): <span className="font-bold">{formatterIDR.format(recordedAnnualIncome)}</span>
           </p>
         </div>
 
@@ -348,7 +348,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
               </option>
             ))}
           </select>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-xs text-slate-500">
             {taxProfile === 'umkm'
               ? `Status PTKP digantikan ambang omzet ${formatterIDR.format(effectiveTaxConfig.umkmNonTaxableThreshold)} PP 55/2022.`
               : `Nilai PTKP: ${formatterIDR.format(ptkpValue)} / tahun`}
@@ -359,79 +359,79 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
       {/* Primary Result Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Estimasi Pajak Tahunan */}
-        <div className="p-4 bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-xl space-y-1 shadow-md">
-          <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-300">
+        <div className="p-4 bg-slate-900 text-white rounded-xl space-y-1">
+          <span className="text-xs uppercase tracking-wider font-bold text-slate-300">
             Estimasi Pajak Tahunan (Terutang)
           </span>
-          <p className="text-xl font-black font-mono text-emerald-400">
+          <p className="text-xl font-black font-mono tabular-nums text-emerald-400">
             {formatterIDR.format(taxCalculation.totalTaxAnnual)}
           </p>
-          <p className="text-[10px] text-slate-300 font-medium">
+          <p className="text-xs text-slate-300 font-medium">
             Tarif Efektif: <span className="font-bold text-white">{taxCalculation.effectiveTaxRate.toFixed(2)}%</span>
           </p>
         </div>
 
         {/* Card 2: Potongan Bulanan */}
         <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl space-y-1">
-          <span className="text-[10px] uppercase tracking-wider font-extrabold text-blue-700">
+          <span className="text-xs uppercase tracking-wider font-bold text-blue-700">
             Estimasi Setoran / Potongan Bulanan
           </span>
-          <p className="text-xl font-black font-mono text-blue-900">
+          <p className="text-xl font-black font-mono tabular-nums text-blue-900">
             {formatterIDR.format(taxCalculation.monthlyTaxEstimate)}
           </p>
-          <p className="text-[10px] text-blue-600 font-medium">
+          <p className="text-xs text-blue-700 font-medium">
             Rata-rata kewajiban per bulan
           </p>
         </div>
 
         {/* Card 3: Penghasilan Kena Pajak (PKP) */}
         <div className="p-4 bg-amber-50/70 border border-amber-100 rounded-xl space-y-1">
-          <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-800">
+          <span className="text-xs uppercase tracking-wider font-bold text-amber-800">
             Penghasilan Kena Pajak (PKP)
           </span>
-          <p className="text-xl font-black font-mono text-amber-900">
+          <p className="text-xl font-black font-mono tabular-nums text-amber-900">
             {formatterIDR.format(taxCalculation.pkp)}
           </p>
-          <p className="text-[10px] text-amber-700 font-medium">
+          <p className="text-xs text-amber-700 font-medium">
             Dasar pengenaan tarif progresif
           </p>
         </div>
 
         {/* Card 4: Pengurangan / PTKP */}
         <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-          <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-600">
+          <span className="text-xs uppercase tracking-wider font-bold text-slate-600">
             {taxProfile === 'umkm' ? 'Ambang Bebas Pajak' : 'Total Pengurangan (PTKP + Jabatan)'}
           </span>
-          <p className="text-xl font-black font-mono text-slate-800">
+          <p className="text-xl font-black font-mono tabular-nums text-slate-800">
             {taxProfile === 'umkm'
               ? formatterIDR.format(effectiveTaxConfig.umkmNonTaxableThreshold)
               : formatterIDR.format(ptkpValue + taxCalculation.jabatanDeduction + extraDeductionValue)}
           </p>
-          <p className="text-[10px] text-slate-500 font-medium">
+          <p className="text-xs text-slate-600 font-medium">
             Penghasilan bebas potongan pajak
           </p>
         </div>
       </div>
 
       {/* Pemisahan Penghasilan Investasi PPh Final / Non-Objek PPh 21 (Khusus WP OP Indonesia) */}
-      <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2 text-xs">
+      <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-extrabold text-indigo-900">
-            <Info className="h-4 w-4 text-indigo-600 shrink-0" />
+          <div className="flex items-center gap-2 font-bold text-blue-900">
+            <Info className="h-4 w-4 text-blue-700 shrink-0" />
             <span>Penghasilan Investasi &amp; PPh Final {selectedYear} (Dipisahkan dari PPh 21 Progresif)</span>
           </div>
-          <span className="font-mono font-black text-indigo-800 bg-white px-2.5 py-0.5 rounded-lg border border-indigo-200">
+          <span className="font-mono tabular-nums font-bold text-blue-800 bg-white px-2.5 py-0.5 rounded-lg border border-blue-200">
             {formatterIDR.format(excludedInvestmentIncome)} ({excludedInvestmentCount} transaksi)
           </span>
         </div>
-        <p className="text-[11px] text-indigo-800/90 leading-relaxed">
+        <p className="text-xs text-blue-900 leading-relaxed">
           Agar estimasi PPh 21 tidak terhitung ganda, hasil investasi telah dikeluarkan dari basis tarif progresif di atas. Acuan tarif WP Orang Pribadi Indonesia: <strong>Jual Saham BEI</strong> 0,1% PPh Final bruto (dipotong sekuritas), <strong>Kupon SBN/Obligasi</strong> 10% PPh Final, <strong>Bunga Deposito/Tabungan</strong> 20% PPh Final, <strong>Reksadana</strong> bukan objek PPh, dan <strong>Dividen Saham DN</strong> 0% bebas pajak jika diinvestasikan kembali di Indonesia ≥ 3 tahun (UU HPP / PMK-18/2021).
         </p>
       </div>
 
       {taxCalculation.exceeds48BillionCeiling && (
         <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 flex items-start gap-2.5">
-          <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             <strong>Peringatan Batas Omzet Rp 4,8 Miliar/Tahun:</strong> Skema{' '}
             {taxProfile === 'umkm' ? 'PPh Final UMKM (PP 55)' : 'Norma Penghitungan (NPPN)'} hanya berlaku untuk peredaran bruto sampai dengan Rp 4,8 Miliar per tahun pajak. Di atas batas tersebut, Wajib Pajak Orang Pribadi wajib menyelenggarakan pembukuan penuh dan menghitung PPh dengan tarif progresif Pasal 17.
@@ -461,7 +461,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold">
+              <tr className="border-b border-slate-200 text-slate-600 uppercase text-xs font-bold">
                 <th className="py-2 px-3">Lapisan Penghasilan</th>
                 <th className="py-2 px-3 text-center">Tarif Pajak</th>
                 <th className="py-2 px-3 text-right">Nominal Kena Pajak</th>
@@ -488,7 +488,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
                 <td className="py-2.5 px-3 text-right font-mono text-slate-500">
                   {formatterIDR.format(taxProfile === 'umkm' ? grossAnnualIncome : taxCalculation.pkp)}
                 </td>
-                <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-600 text-sm">
+                <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-emerald-700 text-sm">
                   {formatterIDR.format(taxCalculation.totalTaxAnnual)}
                 </td>
               </tr>
@@ -496,9 +496,9 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
           </table>
         </div>
 
-        {/* Tax Planning Tips */}
-        <div className="mt-3 p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-[11px] text-blue-900 space-y-1">
-          <div className="flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-blue-800 text-[10px]">
+        {/* Tax planning tips */}
+        <div className="mt-3 p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-xs text-blue-900 space-y-1">
+          <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-blue-800 text-xs">
             <Info className="h-3.5 w-3.5 text-blue-600 shrink-0" />
             Catatan Penting Pelaporan SPT Tahunan:
           </div>

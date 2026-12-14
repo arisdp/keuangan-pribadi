@@ -45,14 +45,14 @@ const PAYMENT_METHOD_LABEL: Record<AccountType, string> = {
 function renderAccountTypeIcon(type?: AccountType) {
   switch (type) {
     case 'cash':
-      return <Wallet className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />;
+      return <Wallet className="h-4 w-4 text-emerald-700 shrink-0" />;
     case 'bank':
       return <Building2 className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />;
     case 'e-wallet':
-      return <Smartphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />;
+      return <Smartphone className="h-4 w-4 text-blue-600 shrink-0" />;
     case 'credit-card':
     case 'paylater':
-      return <CreditCard className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />;
+      return <CreditCard className="h-4 w-4 text-amber-700 shrink-0" />;
     default:
       return <Wallet className="h-4 w-4 text-slate-500 shrink-0" />;
   }
@@ -127,7 +127,7 @@ export const SmartCleanupTransactionDetailModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
+      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -166,7 +166,7 @@ export const SmartCleanupTransactionDetailModal: React.FC<
             type="button"
             onClick={onClose}
             aria-label="Tutup modal detail transaksi"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+            className="p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -239,7 +239,7 @@ export const SmartCleanupTransactionDetailModal: React.FC<
                       <span className="text-slate-500 dark:text-slate-400 line-through">
                         {entry.fromCategory}
                       </span>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <ArrowRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                       <span className="text-blue-700 dark:text-blue-300">
                         {entry.toCategory}
                       </span>
@@ -278,7 +278,7 @@ export const SmartCleanupTransactionDetailModal: React.FC<
                 <span className="text-blue-700 dark:text-blue-300">
                   {aiSuggestion.suggestedCategory}
                 </span>
-                <span aria-hidden="true" className="text-slate-400">
+                <span aria-hidden="true" className="text-slate-500">
                   ·
                 </span>
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">

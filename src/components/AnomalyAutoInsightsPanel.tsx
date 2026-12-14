@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, RefreshCw, Sparkles } from 'lucide-react';
+import { Activity, AlertTriangle, RefreshCw } from 'lucide-react';
 import { AnomalyDistributionSlice } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
 import { apiFetch } from '../apiClient';
@@ -208,7 +208,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <Activity className="h-4 w-4 text-blue-600 shrink-0" />
             <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
               Insight Otomatis
             </h4>
@@ -379,7 +379,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
                     <ol className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
                       {insight.actionSteps.map((step, stepIdx) => (
                         <li key={stepIdx} className="flex items-start gap-2 leading-relaxed">
-                          <span className="font-mono tabular-nums font-bold text-slate-400 dark:text-slate-500 shrink-0">
+                          <span className="font-mono tabular-nums font-bold text-slate-500 shrink-0">
                             {stepIdx + 1}.
                           </span>
                           <span>{step}</span>

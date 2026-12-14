@@ -98,7 +98,7 @@ export const DebtPayoffTrendsChart: React.FC<DebtPayoffTrendsChartProps> = ({
 
   return (
     <section
-      aria-label="Debt Payoff Trends — Tren Penurunan Total Utang Berbunga"
+      aria-label="Debt Payoff Trends: Tren Penurunan Total Utang Berbunga"
       className="bg-white rounded-xl border border-slate-200 p-6 space-y-5"
     >
       {/* Header Row + Lookback Selector */}

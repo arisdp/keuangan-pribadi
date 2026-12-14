@@ -7,7 +7,7 @@ import {
   normalizeLedgerDateYYYYMMDD,
   parseLocalDate,
 } from '../utils/accountingEngine';
-import { Calculator, Sparkles, TrendingUp, PiggyBank, ArrowUpRight, CheckCircle2, Sliders, Calendar, ShieldCheck, Flame, PieChart as PieIcon } from 'lucide-react';
+import { Calculator, TrendingUp, PiggyBank, ArrowUpRight, CheckCircle2, Sliders, Calendar, ShieldCheck, Flame, PieChart as PieIcon } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface WhatIfSavingsSimulatorProps {
@@ -193,19 +193,19 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
   });
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2.5 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-xl shadow-xs">
-              <Sparkles className="w-5 h-5" />
+            <div className="p-2.5 bg-blue-600 text-white rounded-xl">
+              <Calculator className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 Simulasi Interactive "What-If" Hemat Tabungan
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Proyeksikan akumulasi saldo tabungan dan aset Anda di masa depan dengan menekan pengeluaran kategori tertentu.
               </p>
             </div>
@@ -213,33 +213,33 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-            Saldo Likuid Saat Ini: <strong className="text-indigo-600 dark:text-indigo-400 font-mono ml-1">{formatterIDR.format(currentLiquidBalance)}</strong>
+          <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+            Saldo Likuid Saat Ini: <strong className="text-blue-700 font-mono tabular-nums ml-1">{formatterIDR.format(currentLiquidBalance)}</strong>
           </span>
         </div>
       </div>
 
-      {/* Simulator Control Grid */}
+      {/* Simulator control grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        {/* Left Column: Category Toggles & Reduction Sliders (5 cols) */}
-        <div className="lg:col-span-5 space-y-5 bg-slate-50 dark:bg-slate-800/60 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+        {/* Left column: category toggles and reduction sliders */}
+        <div className="lg:col-span-5 space-y-5 bg-slate-50 p-5 rounded-xl border border-slate-200">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-              <Sliders className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <Sliders className="w-4 h-4 text-blue-600" />
               <span>1. Target Pengurangan Pengeluaran</span>
             </h4>
             <button
               onClick={toggleAllCategories}
-              className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
             >
               {selectedCategories.size === categoryAverages.length ? 'Pilih Tidak Ada' : 'Pilih Semua'}
             </button>
           </div>
 
-          {/* Preset Buttons for % Reduction */}
+          {/* Preset buttons for % reduction */}
           <div>
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-2">
+            <label className="text-xs font-semibold text-slate-600 block mb-2">
               Persentase Hemat / Efisiensi (%):
             </label>
             <div className="flex flex-wrap gap-2">
@@ -249,8 +249,8 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                   onClick={() => setReductionPct(pct)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                     reductionPct === pct
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 hover:border-indigo-300'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white text-slate-700 border border-slate-200 hover:border-blue-300'
                   }`}
                 >
                   {pct}% {pct === 10 && '(Rekomendasi)'}
@@ -258,7 +258,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
               ))}
             </div>
 
-            {/* Custom Range Slider */}
+            {/* Custom range slider */}
             <div className="mt-3 flex items-center gap-3">
               <input
                 type="range"
@@ -266,24 +266,24 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                 max="50"
                 value={reductionPct}
                 onChange={(e) => setReductionPct(Number(e.target.value))}
-                className="w-full accent-indigo-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg"
+                className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
-              <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 w-10 text-right">
+              <span className="text-xs font-mono tabular-nums font-bold text-blue-700 w-10 text-right">
                 {reductionPct}%
               </span>
             </div>
           </div>
 
-          {/* Timeframe & Return Horizon */}
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
+          {/* Timeframe and return horizon */}
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
             <div>
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              <label className="text-xs font-bold text-slate-600 block mb-1">
                 Jangka Waktu Proyeksi:
               </label>
               <select
                 value={projectionYears}
                 onChange={(e) => setProjectionYears(Number(e.target.value))}
-                className="w-full text-xs bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 dark:text-slate-100"
+                className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800"
               >
                 <option value={1}>1 Tahun (12 Bln)</option>
                 <option value={3}>3 Tahun (36 Bln)</option>
@@ -293,13 +293,13 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              <label className="text-xs font-bold text-slate-600 block mb-1">
                 Return Investasi (%/thn):
               </label>
               <select
                 value={investmentReturnRate}
                 onChange={(e) => setInvestmentReturnRate(Number(e.target.value))}
-                className="w-full text-xs bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 dark:text-slate-100"
+                className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800"
               >
                 <option value={0}>0% (Tabungan Tunai)</option>
                 <option value={4}>4% (Deposito / Obligasi)</option>
@@ -310,14 +310,14 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
             </div>
           </div>
 
-          {/* Category List Toggle Cards */}
-          <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
-            <span className="text-[11px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block mb-1">
+          {/* Category list toggle cards */}
+          <div className="space-y-2 pt-2 border-t border-slate-200">
+            <span className="text-xs font-bold uppercase text-slate-600 block mb-1">
               Pilih Kategori Kebutuhan yang Dihemat:
             </span>
             <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin">
               {categoryAverages.length === 0 ? (
-                <p className="text-xs text-slate-400 italic">Belum ada data pengeluaran terdeteksi.</p>
+                <p className="text-xs text-slate-500 italic">Belum ada data pengeluaran terdeteksi.</p>
               ) : (
                 categoryAverages.map((cat) => {
                   const isChecked = selectedCategories.has(cat.category);
@@ -327,26 +327,26 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                     <div
                       key={cat.category}
                       onClick={() => toggleCategory(cat.category)}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition ${
+                      className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition ${
                         isChecked
-                          ? 'bg-white dark:bg-slate-700 border-indigo-200 dark:border-indigo-600 shadow-2xs'
-                          : 'bg-slate-100/60 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 opacity-60'
+                          ? 'bg-white border-blue-200'
+                          : 'bg-slate-100/60 border-slate-200 opacity-60'
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate pr-2">
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => {}} // handled by div click
-                          className="rounded text-indigo-600 focus:ring-indigo-500 accent-indigo-600"
+                          onChange={() => {}}
+                          className="rounded text-blue-600 focus:ring-blue-500 accent-blue-600"
                         />
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        <span className="font-semibold text-slate-800 truncate">
                           {cat.category}
                         </span>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-slate-500 text-[10px] block">Rata-rata: {formatterIDR.format(cat.avgMonthly)}/bln</span>
-                        <span className="text-indigo-600 dark:text-indigo-400 font-bold font-mono text-[11px]">
+                        <span className="text-slate-600 text-xs block">Rata-rata: {formatterIDR.format(cat.avgMonthly)}/bln</span>
+                        <span className="text-blue-700 font-bold font-mono tabular-nums text-xs">
                           Hemat: +{formatterIDR.format(catSaved)}
                         </span>
                       </div>
@@ -358,44 +358,44 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Projection Dashboard & Chart (7 cols) */}
+        {/* Right column: projection dashboard and chart */}
         <div className="lg:col-span-7 space-y-5 flex flex-col justify-between">
           
-          {/* Key Simulation Outcome Banner */}
+          {/* Key simulation outcome */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800/80">
-              <span className="text-[10px] uppercase font-extrabold text-emerald-700 dark:text-emerald-400 tracking-wider block">
+            <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+              <span className="text-xs uppercase font-bold text-emerald-700 tracking-wider block">
                 Tambahan Hemat Bulanan
               </span>
-              <p className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1">
+              <p className="text-xl font-black text-emerald-700 font-mono tabular-nums mt-1">
                 +{formatterIDR.format(monthlyAmountSaved)}
               </p>
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">
+              <p className="text-xs text-emerald-700 mt-0.5">
                 Hemat {formatterIDR.format(monthlyAmountSaved * 12)} / tahun
               </p>
             </div>
 
-            <div className="p-4 bg-indigo-50 dark:bg-indigo-950/40 rounded-2xl border border-indigo-200 dark:border-indigo-800/80">
-              <span className="text-[10px] uppercase font-extrabold text-indigo-700 dark:text-indigo-400 tracking-wider block">
+            <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
+              <span className="text-xs uppercase font-bold text-blue-700 tracking-wider block">
                 Ekstra Akumulasi ({projectionYears} Tahun)
               </span>
-              <p className="text-xl font-black text-indigo-700 dark:text-indigo-300 font-mono mt-1">
+              <p className="text-xl font-black text-blue-700 font-mono tabular-nums mt-1">
                 +{formatterIDR.format(finalProjectedExtra)}
               </p>
-              <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5">
+              <p className="text-xs text-blue-700 mt-0.5">
                 Pertumbuhan compounding {investmentReturnRate}% p.a.
               </p>
             </div>
           </div>
 
-          {/* Projection Line Chart */}
-          <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-700 pb-2">
-              <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+          {/* Projection line chart */}
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-emerald-700" />
                 <span>Proyeksi Pertumbuhan Saldo ({projectionYears} Tahun)</span>
               </h4>
-              <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md font-bold">
+              <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-bold">
                 +{reductionPct}% Efisiensi
               </span>
             </div>
@@ -440,13 +440,13 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
             </div>
           </div>
 
-          {/* AI Financial Insight Note */}
-          <div className="bg-amber-50/80 dark:bg-amber-950/30 p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 flex items-start gap-3">
-            <PiggyBank className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
-              <p className="font-bold">Rekomendasi Strategi AI:</p>
+          {/* Financial insight note */}
+          <div className="bg-amber-50/80 p-4 rounded-xl border border-amber-200 flex items-start gap-3">
+            <PiggyBank className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-900 space-y-1">
+              <p className="font-bold">Rekomendasi Strategi Tabungan:</p>
               <p>
-                Dengan menghemat <strong>{reductionPct}%</strong> pada {selectedCategories.size} kategori pilihan Anda, Anda bisa mengalokasikan <strong>{formatterIDR.format(monthlyAmountSaved)}</strong> setiap bulan langsung ke portofolio investasi atau Dana Darurat. Dalam <strong>{projectionYears} tahun</strong>, keputusan kecil ini menghasilkan nilai tambah bersih sebesar <strong>{formatterIDR.format(finalProjectedExtra)}</strong>!
+                Dengan menghemat <strong>{reductionPct}%</strong> pada {selectedCategories.size} kategori pilihan Anda, Anda bisa mengalokasikan <strong>{formatterIDR.format(monthlyAmountSaved)}</strong> setiap bulan langsung ke portofolio investasi atau Dana Darurat. Dalam <strong>{projectionYears} tahun</strong>, keputusan kecil ini menghasilkan nilai tambah bersih sebesar <strong>{formatterIDR.format(finalProjectedExtra)}</strong>.
               </p>
             </div>
           </div>

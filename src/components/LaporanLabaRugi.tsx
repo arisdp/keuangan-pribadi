@@ -32,7 +32,7 @@ import {
   Check,
   X,
   Info,
-  Sparkles,
+  Activity,
   RefreshCw,
   AlertCircle,
 } from 'lucide-react';
@@ -1452,11 +1452,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <Sparkles className="h-4 w-4 text-blue-600 shrink-0" />
+              <Activity className="h-4 w-4 text-blue-700 shrink-0" />
               <span className="text-xs font-black text-slate-900 tracking-tight">
-                Ringkasan Performa AI
+                Ringkasan Performa
               </span>
-              <span className="text-[11px] text-slate-500 truncate">
+              <span className="text-xs text-slate-600 truncate">
                 ·{' '}
                 {isCategoryFilterActive
                   ? `${selectedFilterCategories.length} kategori terpilih`
@@ -1464,7 +1464,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 · {activePeriodMeta.label}
               </span>
               {aiSummary?.generatedAt && !aiLoading && !aiError && (
-                <span className="text-[10px] font-mono text-slate-400">
+                <span className="text-xs font-mono text-slate-500">
                   ({aiSummary.generatedAt})
                 </span>
               )}
@@ -2366,7 +2366,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                                 <div>
                                   <p className="text-xs font-black text-slate-900">
-                                    Rincian Kategori, COA & Transaksi — {m.fullMonthLabel}
+                                    Rincian Kategori, COA & Transaksi: {m.fullMonthLabel}
                                   </p>
                                   <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
                                     {formatterIDR.format(m.totalIncome)} −{' '}

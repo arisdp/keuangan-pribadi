@@ -269,7 +269,7 @@ export const AnomalyHistoryChatBox: React.FC<AnomalyHistoryChatBoxProps> = ({
                     )}
                 </div>
 
-                <span className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500 px-1">
+                <span className="text-xs font-mono tabular-nums text-slate-500 px-1">
                   {isUser ? 'Anda' : 'Analis AI'} · {msg.timestamp}
                 </span>
               </div>
@@ -322,12 +322,12 @@ export const AnomalyHistoryChatBox: React.FC<AnomalyHistoryChatBoxProps> = ({
               : 'Tambahkan catatan transaksi pengeluaran terlebih dahulu untuk bertanya...'
           }
           aria-label="Pertanyaan tentang riwayat anomali kategori"
-          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 disabled:opacity-60"
+          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-xs border border-slate-200 bg-slate-50/60 text-slate-900 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={!hasTransactionData || loading || !inputValue.trim()}
-          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-500 text-white transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
         >
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

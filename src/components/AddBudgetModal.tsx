@@ -144,7 +144,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -153,7 +153,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-budget-modal-title"
-        className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-200">
@@ -172,7 +172,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal Tambah Anggaran"
-            className="p-2 -mr-1 -mt-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+            className="p-2 -mr-1 -mt-1 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
           >
             <X className="h-4 w-4" />
           </button>
@@ -227,7 +227,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
               Kategori {budgetType === 'expense' ? 'Pengeluaran' : budgetType === 'saving' ? 'Tabungan' : 'Investasi'}
             </label>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
               <input
                 ref={categoryInputRef}
                 id="add-budget-category-input"
@@ -282,8 +282,8 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
                         <span>{item.name}</span>
                         {item.recentMonthlyAvg > 0 && (
                           <span
-                            className={`font-mono tabular-nums text-[10px] ${
-                              isSelected ? 'text-slate-300' : 'text-slate-400'
+                            className={`font-mono tabular-nums text-xs ${
+                              isSelected ? 'text-slate-300' : 'text-slate-500'
                             }`}
                           >
                             · ~{formatterIDR.format(item.recentMonthlyAvg)}
@@ -320,7 +320,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
               )}
             </div>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">
                 Rp
               </span>
               <FormattedNumberInput
@@ -347,7 +347,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
               role="alert"
               className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
             >
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-700 mt-0.5" />
               <span>{validationError}</span>
             </div>
           )}

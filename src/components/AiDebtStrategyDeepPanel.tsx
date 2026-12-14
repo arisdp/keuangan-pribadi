@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Sparkles, Flame, Snowflake, Loader2, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Activity, Flame, Snowflake, Loader2, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Debt, Transaction } from '../types';
 import {
   categorizeActiveDebtsByEffectiveInterest,
@@ -157,7 +157,7 @@ export const AiDebtStrategyDeepPanel: React.FC<AiDebtStrategyDeepPanelProps> = (
             {isLoading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <Activity className="h-3.5 w-3.5" />
             )}
             <span>{aiResult ? 'Perbarui Analisis AI' : 'Analisis Mendalam Gemini'}</span>
           </button>
@@ -172,7 +172,7 @@ export const AiDebtStrategyDeepPanel: React.FC<AiDebtStrategyDeepPanelProps> = (
                 navigateToDebtsTab: false,
               })
             }
-            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span>Terapkan ke Prioritas &amp; Simulator What-If</span>
@@ -311,7 +311,7 @@ export const AiDebtStrategyDeepPanel: React.FC<AiDebtStrategyDeepPanelProps> = (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
             <div className="flex items-center gap-2">
               {aiResult.recommendedStrategy === 'avalanche' ? (
-                <Flame className="h-4 w-4 text-amber-600 shrink-0" />
+                <Flame className="h-4 w-4 text-amber-700 shrink-0" />
               ) : (
                 <Snowflake className="h-4 w-4 text-sky-600 shrink-0" />
               )}

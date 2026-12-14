@@ -96,7 +96,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
     <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl shrink-0">
+          <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl shrink-0">
             <Coins className="h-5 w-5" />
           </div>
           <div>
@@ -113,7 +113,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
           <button
             type="button"
             onClick={() => setZakatTab('mal')}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
               zakatTab === 'mal'
                 ? 'bg-white text-emerald-700 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
@@ -124,7 +124,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
           <button
             type="button"
             onClick={() => setZakatTab('profesi')}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
               zakatTab === 'profesi'
                 ? 'bg-white text-emerald-700 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800'
@@ -140,25 +140,25 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
           {zakatTab === 'mal' ? (
             <div className="space-y-4">
               <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200/80 space-y-3">
-                <h4 className="text-[10px] font-black text-slate-600 uppercase tracking-widest">
+                <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
                   Informasi Harta Terhitung (Aplikasi)
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="p-3 bg-white rounded-lg border border-slate-200">
-                    <span className="text-slate-400 block font-bold text-[10px]">Kas &amp; Tabungan</span>
-                    <strong className="text-slate-700 font-mono mt-1 block font-black">
+                    <span className="text-slate-600 block font-semibold text-xs">Kas &amp; Tabungan</span>
+                    <strong className="text-slate-800 font-mono tabular-nums mt-1 block font-bold">
                       {formatterIDR.format(totalCashBank)}
                     </strong>
                   </div>
                   <div className="p-3 bg-white rounded-lg border border-slate-200">
-                    <span className="text-slate-400 block font-bold text-[10px]">Portofolio Investasi</span>
-                    <strong className="text-slate-700 font-mono mt-1 block font-black">
+                    <span className="text-slate-600 block font-semibold text-xs">Portofolio Investasi</span>
+                    <strong className="text-slate-800 font-mono tabular-nums mt-1 block font-bold">
                       {formatterIDR.format(totalInvestmentsVal)}
                     </strong>
                   </div>
                   <div className="p-3 bg-white rounded-lg border border-slate-200">
-                    <span className="text-slate-400 block font-bold text-[10px]">Dana Darurat</span>
-                    <strong className="text-slate-700 font-mono mt-1 block font-black">
+                    <span className="text-slate-600 block font-semibold text-xs">Dana Darurat</span>
+                    <strong className="text-slate-800 font-mono tabular-nums mt-1 block font-bold">
                       {formatterIDR.format(totalEmergencyVal)}
                     </strong>
                   </div>
@@ -184,7 +184,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                     type="button"
                     onClick={() => setCustomHarta(null)}
                     disabled={customHarta === null}
-                    className="text-[10px] text-blue-600 hover:text-blue-800 disabled:text-slate-300 font-black uppercase tracking-wider transition cursor-pointer"
+                    className="text-xs text-blue-600 hover:text-blue-800 disabled:text-slate-400 font-bold uppercase tracking-wider transition cursor-pointer"
                   >
                     Gunakan Saldo Riil
                   </button>
@@ -200,7 +200,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
               <div className="space-y-2">
                 <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                   <span>Harga Emas Saat Ini (IDR / Gram)</span>
-                  <span className="text-[10px] text-slate-400 font-mono font-bold">Batas Nisab: 85 Gram Emas</span>
+                  <span className="text-xs text-slate-500 font-mono font-semibold">Batas Nisab: 85 Gram Emas</span>
                 </label>
                 <input
                   type="number"
@@ -216,21 +216,21 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
           ) : (
             <div className="space-y-4">
               <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200/80 space-y-3">
-                <h4 className="text-[10px] font-black text-slate-600 uppercase tracking-widest">
+                <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
                   Informasi Penghasilan (Zakat Profesi)
                 </h4>
                 <div className="p-3.5 bg-white rounded-lg border border-slate-200 flex items-center justify-between text-xs">
                   <div>
-                    <span className="text-slate-400 block font-bold text-[10px] uppercase tracking-wider">
+                    <span className="text-slate-600 block font-semibold text-xs uppercase tracking-wider">
                       Pendapatan Terdeteksi (Bulan Ini)
                     </span>
-                    <strong className="text-slate-700 font-mono text-xs block mt-0.5 font-black">
+                    <strong className="text-slate-800 font-mono tabular-nums text-xs block mt-0.5 font-bold">
                       {formatterIDR.format(monthlyIncomeVal)}
                     </strong>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 font-bold block">NISAB BULANAN</span>
-                    <strong className="text-emerald-600 font-mono font-black block text-xs">
+                    <span className="text-xs text-slate-600 font-semibold block">NISAB BULANAN</span>
+                    <strong className="text-emerald-700 font-mono tabular-nums font-bold block text-xs">
                       {formatterIDR.format(monthlyNisabProfesi)}
                     </strong>
                   </div>
@@ -244,7 +244,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                     type="button"
                     onClick={() => setCustomIncome(null)}
                     disabled={customIncome === null}
-                    className="text-[10px] text-blue-600 hover:text-blue-800 disabled:text-slate-300 font-black uppercase tracking-wider transition cursor-pointer"
+                    className="text-xs text-blue-600 hover:text-blue-800 disabled:text-slate-400 font-bold uppercase tracking-wider transition cursor-pointer"
                   >
                     Gunakan Nominal Riil
                   </button>
@@ -291,7 +291,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                     <span>Harga Emas Acuan BAZNAS (IDR / Gram)</span>
-                    <span className="text-[10px] text-slate-400 font-mono font-bold">85g Emas / 12 Bln</span>
+                    <span className="text-xs text-slate-500 font-mono font-semibold">85g Emas / 12 Bln</span>
                   </label>
                   <input
                     type="number"
@@ -307,7 +307,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                     <span>Harga Beras Saat Ini (IDR / Kg)</span>
-                    <span className="text-[10px] text-slate-400 font-mono font-bold">Batas Nisab: 522 Kg Beras / Bln</span>
+                    <span className="text-xs text-slate-500 font-mono font-semibold">Batas Nisab: 522 Kg Beras / Bln</span>
                   </label>
                   <input
                     type="number"
@@ -323,21 +323,21 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
 
         <div className="lg:col-span-5 flex flex-col justify-between">
           {zakatTab === 'mal' ? (
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/70 to-teal-50/40 border border-emerald-200 flex-1 flex flex-col justify-between space-y-4">
+            <div className="p-5 rounded-xl bg-emerald-50/60 border border-emerald-200 flex-1 flex flex-col justify-between space-y-4">
               <div className="space-y-3.5">
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-black uppercase tracking-wider">
+                  <span className="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider">
                     Zakat Mal (Harta)
                   </span>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase">Kadar: 2,5%</span>
+                  <span className="text-xs text-slate-600 font-semibold uppercase">Kadar: 2,5%</span>
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[10px] text-slate-500 font-bold block uppercase tracking-wider">
+                  <span className="text-xs text-slate-600 font-semibold block uppercase tracking-wider">
                     Syarat Batas Nisab Mal
                   </span>
-                  <span className="text-xs text-slate-800 font-mono font-black block">
+                  <span className="text-xs text-slate-900 font-mono tabular-nums font-bold block">
                     {formatterIDR.format(nisabMal)}{' '}
-                    <span className="text-[10px] font-bold text-slate-400 uppercase font-sans">(85g Emas)</span>
+                    <span className="text-xs font-semibold text-slate-600 uppercase font-sans">(85g Emas)</span>
                   </span>
                 </div>
                 <div className="pt-2 border-t border-emerald-200/60 flex items-start gap-2.5">
@@ -348,7 +348,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                   >
                     {isMalEligible ? <ShieldCheck className="h-4 w-4" /> : <HelpCircle className="h-4 w-4" />}
                   </div>
-                  <p className={`text-[11px] font-bold leading-relaxed ${isMalEligible ? 'text-emerald-800' : 'text-slate-600'}`}>
+                  <p className={`text-xs font-semibold leading-relaxed ${isMalEligible ? 'text-emerald-800' : 'text-slate-600'}`}>
                     {isMalEligible
                       ? 'Aset telah melampaui nisab 85g emas. Jika telah mencapai haul 1 tahun, wajib Zakat Mal 2,5%.'
                       : 'Aset belum mencapai batas nisab 85g emas.'}
@@ -356,30 +356,30 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                 </div>
               </div>
               <div className="pt-4 border-t border-emerald-200/60">
-                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+                <span className="text-xs text-slate-600 font-semibold uppercase tracking-wider block">
                   Potensi Zakat Mal Wajib
                 </span>
-                <span className="text-xl font-black text-emerald-700 font-mono mt-1 block">
+                <span className="text-xl font-black text-emerald-700 font-mono tabular-nums mt-1 block">
                   {formatterIDR.format(zakatMalAmount)}
                 </span>
               </div>
             </div>
           ) : (
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/70 to-teal-50/40 border border-emerald-200 flex-1 flex flex-col justify-between space-y-4">
+            <div className="p-5 rounded-xl bg-emerald-50/60 border border-emerald-200 flex-1 flex flex-col justify-between space-y-4">
               <div className="space-y-3.5">
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-black uppercase tracking-wider">
+                  <span className="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold uppercase tracking-wider">
                     Zakat Profesi (Bulanan)
                   </span>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase">Kadar: 2,5%</span>
+                  <span className="text-xs text-slate-600 font-semibold uppercase">Kadar: 2,5%</span>
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[10px] text-slate-500 font-bold block uppercase tracking-wider">
+                  <span className="text-xs text-slate-600 font-semibold block uppercase tracking-wider">
                     Syarat Batas Nisab Bulanan
                   </span>
-                  <span className="text-xs text-slate-800 font-mono font-black block">
+                  <span className="text-xs text-slate-900 font-mono tabular-nums font-bold block">
                     {formatterIDR.format(monthlyNisabProfesi)}{' '}
-                    <span className="text-[10px] font-bold text-slate-400 uppercase font-sans">
+                    <span className="text-xs font-semibold text-slate-600 uppercase font-sans">
                       {profesiNisabBasis === 'baznas_gold' ? '(85g Emas / 12 Bln)' : '(522 Kg Beras / Bln)'}
                     </span>
                   </span>
@@ -392,7 +392,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                   >
                     {isProfesiEligible ? <ShieldCheck className="h-4 w-4" /> : <HelpCircle className="h-4 w-4" />}
                   </div>
-                  <p className={`text-[11px] font-bold leading-relaxed ${isProfesiEligible ? 'text-emerald-800' : 'text-slate-600'}`}>
+                  <p className={`text-xs font-semibold leading-relaxed ${isProfesiEligible ? 'text-emerald-800' : 'text-slate-600'}`}>
                     {isProfesiEligible
                       ? 'Penghasilan bulanan telah melebihi nisab bulanan (2,5% Zakat Profesi).'
                       : profesiNisabBasis === 'baznas_gold'
@@ -402,10 +402,10 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                 </div>
               </div>
               <div className="pt-4 border-t border-emerald-200/60">
-                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+                <span className="text-xs text-slate-600 font-semibold uppercase tracking-wider block">
                   Potensi Zakat Profesi Wajib
                 </span>
-                <span className="text-xl font-black text-emerald-700 font-mono mt-1 block">
+                <span className="text-xl font-black text-emerald-700 font-mono tabular-nums mt-1 block">
                   {formatterIDR.format(zakatProfesiAmount)}
                 </span>
               </div>

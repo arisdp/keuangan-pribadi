@@ -65,8 +65,6 @@ import {
   Info,
   Calendar,
   Clock,
-  Zap,
-  Sparkles,
   Home,
   ChevronDown,
   ChevronUp,
@@ -340,7 +338,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setLoanAdminFeeMode(rule.adminFeeMode);
   };
 
-  // --- KPR (KREDIT PEMILIKAN RUMAH) CALCULATOR STATE ---
+  // KPR calculator state
   const [kprName, setKprName] = useState('KPR Rumah Tinggal');
   const [kprPropertyPrice, setKprPropertyPrice] = useState<number>(500000000);
   const [kprDownPayment, setKprDownPayment] = useState<number>(100000000);
@@ -534,7 +532,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     .filter((d) => d.balance > 0)
     .reduce((sum, d) => sum + d.minPayment, 0);
 
-  // --- KPR CALCULATION MEMO ---
+  // KPR calculation memo
   const kprCalculation = useMemo(() => {
     const propertyPrice = Math.max(0, kprPropertyPrice || 0);
     const downPayment = Math.min(propertyPrice, Math.max(0, kprDownPayment || 0));
@@ -574,7 +572,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     activeKprPreset,
   ]);
 
-  // --- ACTIVE SAVED KPR DEBTS FOR AMORTIZATION VISUALIZATION ---
+  // Active saved KPR debts for amortization visualization
   const activeKprDebts = useMemo(
     () =>
       debts.filter(
@@ -585,7 +583,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     [debts]
   );
 
-  // --- KAPASITAS PEMBAYARAN UTANG (DEBT-TO-INCOME RATIO) MEMO ---
+  // Debt-to-income ratio memo
   const debtCapacitySummary = useMemo(() => {
     const now = new Date();
     const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -683,7 +681,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     };
   }, [transactions, customMonthlyIncome, totalMinPayment, kprCalculation.firstMonthPayment]);
 
-  // --- WHAT-IF SIMULATOR STATES & COMPUTATION MEMO ---
+  // What-if simulator states and computation memo
   const [selectedSimDebtId, setSelectedSimDebtId] = useState<string>('all');
   const [simExtraMonthly, setSimExtraMonthly] = useState<number>(250000);
   const [simLumpSum, setSimLumpSum] = useState<number>(0);
@@ -1101,9 +1099,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* SECTION 0: RINGKASAN VISUAL KAPASITAS PEMBAYARAN UTANG (DEBT-TO-INCOME RATIO) */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Section 0: Debt-to-income ratio summary */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
               className={`p-2.5 rounded-xl border shrink-0 ${
@@ -1135,14 +1133,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {debtCapacitySummary.status === 'danger'
                     ? 'Risiko Kritis (> 40%)'
                     : debtCapacitySummary.status === 'warning'
-                    ? 'Risiko Tinggi — Melebihi 30%'
+                    ? 'Risiko Tinggi (Melebihi 30%)'
                     : debtCapacitySummary.status === 'no-income'
                     ? 'Pendapatan Belum Tercatat'
                     : debtCapacitySummary.status === 'healthy'
                     ? 'Risiko Terkendali (≤ 30%)'
                     : debtCapacitySummary.status === 'empty'
                     ? 'Bebas Cicilan Utang'
-                    : 'Risiko Rendah — Sangat Sehat (≤ 20%)'}
+                    : 'Risiko Rendah (Sangat Sehat ≤ 20%)'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 mt-0.5">
@@ -1288,10 +1286,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               <div
                 className={`absolute top-0 left-0 h-full transition-all duration-500 rounded-l-full flex items-center justify-end pr-2 ${
                   debtCapacitySummary.dtiRatio > 40
-                    ? 'bg-gradient-to-r from-amber-500 to-rose-600'
+                    ? 'bg-rose-600'
                     : debtCapacitySummary.dtiRatio > 30
-                    ? 'bg-gradient-to-r from-emerald-500 to-amber-500'
-                    : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                    ? 'bg-amber-600'
+                    : 'bg-emerald-600'
                 }`}
                 style={{
                   width: `${Math.min(100, Math.max(debtCapacitySummary.dtiRatio > 0 ? 3 : 0, (debtCapacitySummary.dtiRatio / 50) * 100))}%`,
@@ -1444,7 +1442,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       </div>
 
-      {/* MILESTONE ALERT BANNER: FULL DEBT CLEARANCE WITHIN 6 MONTHS */}
+      {/* Milestone alert banner: full debt clearance within 6 months */}
       {activeMilestoneAlert.isQualified && (
         <div
           role="status"
@@ -1453,7 +1451,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         >
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
-              <Sparkles className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4" />
             </div>
             <div className="space-y-0.5">
               <div className="text-sm font-bold text-emerald-950">
@@ -1676,11 +1674,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </>
       )}
 
-      {/* SECTION 1: KALKULATOR, VISUALISASI & MODEL PERHITUNGAN KPR */}
+      {/* Section 1: KPR calculator and visualization */}
       {debtSubTab === 'kpr' && (
         <>
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-slate-900 px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-2xl text-blue-300 shadow-inner shrink-0">
               <Home className="h-6 w-6" />
@@ -2166,8 +2164,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                 {/* Live Sync Impact Box */}
                 <div className="bg-blue-950/60 border border-blue-800/60 rounded-xl p-3.5 space-y-2">
-                  <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-300">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-300">
+                    <TrendingUp className="h-3.5 w-3.5 text-amber-400" />
                     Dampak Sinkronisasi ke Hutang Berjalan
                   </div>
                   <div className="space-y-1 text-[11px]">
@@ -2193,7 +2191,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <button
                   type="button"
                   onClick={handleAddKprDebt}
-                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   Tambah ke Daftar Utang
@@ -2633,7 +2631,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           }`}
                         >
                           <span className={`text-[10px] font-extrabold block ${debtDisbursementMode === 'cash' ? 'text-emerald-700' : 'text-slate-700'}`}>
-                            1. Diterima ke Kas / Bank ✓
+                            1. Diterima ke Kas / Bank
                           </span>
                           <span className="text-[9px] text-slate-400 block mt-0.5">
                             Jurnal: Dr. Kas/Bank → Cr. Utang. Saldo akun bertambah.
@@ -2922,7 +2920,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     ) : (
                       <>
                         <h5 className="text-xs font-semibold text-rose-700">
-                          Kewajiban Masih Aktif — Urutan Pelunasan ({orderedDebts.length})
+                          Kewajiban Masih Aktif: Urutan Pelunasan ({orderedDebts.length})
                         </h5>
 
                         <div className="space-y-3">
@@ -2973,35 +2971,35 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                             />
                             <h5 className="font-bold text-slate-800 text-sm">{d.name}</h5>
                             {isKpr && (
-                              <span className="text-[9px] uppercase font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <span className="text-xs uppercase font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                                 <Home className="h-2.5 w-2.5 shrink-0" />
                                 KPR{kprTenor ? ` • ${kprTenor} Thn` : ''}
                               </span>
                             )}
                             {d.isAccount && (
-                              <span className="text-[10px] font-semibold text-blue-700 flex items-center gap-1">
+                              <span className="text-xs font-semibold text-blue-700 flex items-center gap-1">
                                 <ArrowLeftRight className="h-2.5 w-2.5 shrink-0" />
                                 Terkoneksi Rekening
                               </span>
                             )}
                             {d.isAccount && (d as typeof accountDebts[number]).overlimitAmount > 0 && (
-                              <span className="text-[10px] font-bold text-rose-600 font-mono tabular-nums">
+                              <span className="text-xs font-bold text-rose-700 font-mono tabular-nums">
                                 · Overlimit (Sisa Limit {formatterIDR.format((d as typeof accountDebts[number]).remainingLimit)})
                               </span>
                             )}
                             {index === 0 && (
-                              <span className="text-[9px] uppercase font-extrabold bg-rose-600 text-white px-1.5 py-0.5 rounded-full animate-pulse">
+                              <span className="text-xs uppercase font-bold bg-rose-700 text-white px-2 py-0.5 rounded-md">
                                 PRIORITAS PELUNASAN
                               </span>
                             )}
                             {dueInfo.status === 'urgent' && (
-                              <span className="text-[9px] uppercase font-extrabold bg-amber-500 text-white px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <span className="text-xs uppercase font-bold bg-amber-600 text-white px-2 py-0.5 rounded-md flex items-center gap-1">
                                 <Clock className="h-2.5 w-2.5" />
                                 {dueInfo.text}
                               </span>
                             )}
                           </div>
-                          <div className="flex flex-wrap gap-2 mt-1.5 items-center text-[10px] font-bold text-slate-400 uppercase">
+                          <div className="flex flex-wrap gap-2 mt-1.5 items-center text-xs font-semibold text-slate-600 uppercase">
                             <span>{d.category}</span>
                             <span className="text-slate-300">•</span>
                             <span className={d.purpose === 'consumptive' ? 'text-amber-600' : 'text-emerald-600'}>
@@ -3281,19 +3279,19 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       </div>
       )}
 
-      {/* SECTION 3: WHAT-IF DEBT PAYOFF SIMULATOR (SIMULASI & STRATEGI) */}
+      {/* Section 3: What-if debt payoff simulator */}
       {debtSubTab === 'simulator' && (
-      <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 rounded-2xl text-white shadow-xl border border-indigo-800/50 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-800/40 pb-5">
+      <div className="bg-slate-900 p-6 rounded-xl text-white border border-slate-800 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-amber-500/20 border border-amber-400/30 rounded-2xl text-amber-400 shadow-inner">
+            <div className="p-3 bg-amber-500/20 border border-amber-400/30 rounded-xl text-amber-400">
               <Calculator className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2 flex-wrap">
+              <h3 className="text-base font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
                 Kalkulator Simulasi "Apa yang Terjadi Jika" (What-If)
-                <span className="text-[10px] font-extrabold bg-amber-500/30 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
-                  <Zap className="h-3 w-3" /> Percepatan Lunas
+                <span className="text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-md uppercase tracking-wider flex items-center gap-1">
+                  <TrendingUp className="h-3 w-3" /> Percepatan Lunas
                 </span>
               </h3>
               <p className="text-xs text-slate-300 font-medium mt-0.5">
@@ -3400,8 +3398,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               </span>
             </div>
             {simResult.monthsSaved > 0 && (
-              <div className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                <Zap className="h-3 w-3" /> Lunas {simResult.monthsSaved} Bulan Lebih Cepat!
+              <div className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-md">
+                <TrendingUp className="h-3 w-3" /> Lunas {simResult.monthsSaved} Bulan Lebih Cepat
               </div>
             )}
           </div>
@@ -3423,7 +3421,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               Estimasi Tanggal Bebas Utang
             </span>
             <div className="text-lg font-black text-white flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-indigo-400 shrink-0" />
+              <Calendar className="h-5 w-5 text-blue-400 shrink-0" />
               <span>{simResult.accPayoffDateStr}</span>
             </div>
             <p className="text-[11px] text-slate-400">
@@ -3461,7 +3459,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               </div>
               <div className="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-amber-500 to-emerald-400 h-full rounded-full transition-all duration-500"
+                  className="bg-emerald-500 h-full rounded-full transition-all duration-500"
                   style={{
                     width: `${simResult.baseMonths > 0 ? Math.max(5, Math.min(100, (simResult.accMonths / simResult.baseMonths) * 100)) : 0}%`,
                   }}
@@ -3470,8 +3468,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-indigo-950/60 rounded-lg border border-indigo-800/60 text-xs text-indigo-200 leading-relaxed flex items-start gap-2.5">
-            <Sparkles className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="p-3 bg-slate-800/80 rounded-lg border border-slate-700 text-xs text-slate-200 leading-relaxed flex items-start gap-2.5">
+            <TrendingUp className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
             <div>
               <strong>Rekomendasi Simulasi:</strong> Dengan menambah pembayaran ekstra sebesar{' '}
               <span className="font-extrabold text-white">{formatterIDR.format(simExtraMonthly)}</span>/bulan
@@ -3484,25 +3482,25 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       </div>
       )}
 
-      {/* Custom Confirmation Modal */}
+      {/* Custom confirmation modal */}
       {confirmModal && confirmModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" onClick={() => setConfirmModal(null)} />
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
-            <div className="flex items-center gap-3 text-rose-600">
+          <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setConfirmModal(null)} />
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
+            <div className="flex items-center gap-3 text-rose-700">
               <div className="p-2 bg-rose-50 rounded-lg">
-                <AlertCircle className="h-5 w-5 text-rose-600 animate-pulse" />
+                <AlertCircle className="h-5 w-5 text-rose-700" />
               </div>
-              <h4 className="font-black text-slate-800 text-xs uppercase tracking-wider">{confirmModal.title}</h4>
+              <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">{confirmModal.title}</h4>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed font-semibold">
+            <p className="text-xs text-slate-600 leading-relaxed font-medium">
               {confirmModal.message}
             </p>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setConfirmModal(null)}
-                className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-black uppercase transition cursor-pointer"
+                className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition cursor-pointer"
               >
                 Batal
               </button>
@@ -3512,7 +3510,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   confirmModal.onConfirm();
                   setConfirmModal(null);
                 }}
-                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black uppercase shadow-xs transition cursor-pointer"
+                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
               >
                 Ya, Hapus
               </button>
@@ -3521,25 +3519,25 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         </div>
       )}
 
-      {/* Custom Alert Modal */}
+      {/* Custom alert modal */}
       {alertModal && alertModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" onClick={() => setAlertModal(null)} />
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
-            <div className="flex items-center gap-3 text-blue-600">
+          <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setAlertModal(null)} />
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
+            <div className="flex items-center gap-3 text-blue-700">
               <div className="p-2 bg-blue-50 rounded-lg">
-                <Info className="h-5 w-5 text-blue-600" />
+                <Info className="h-5 w-5 text-blue-700" />
               </div>
-              <h4 className="font-black text-slate-800 text-xs uppercase tracking-wider">{alertModal.title}</h4>
+              <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">{alertModal.title}</h4>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed font-semibold">
+            <p className="text-xs text-slate-600 leading-relaxed font-medium">
               {alertModal.message}
             </p>
             <div className="flex justify-end pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setAlertModal(null)}
-                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-black uppercase transition shadow-xs cursor-pointer"
+                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
               >
                 Mengerti
               </button>

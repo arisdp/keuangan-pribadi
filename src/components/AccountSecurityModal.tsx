@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { User } from '../types';
 import { changePasswordPostgres, deleteAccountPostgres } from '../apiClient';
 import { showToast } from '../utils/toast';
@@ -41,6 +42,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEscapeClose(isOpen && Boolean(currentUser), onClose);
 
   if (!isOpen || !currentUser) return null;
 
@@ -115,19 +118,19 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
+      <div className="bg-white rounded-xl max-w-xl w-full p-6 space-y-5 border border-slate-200 shadow-xl max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-slate-900 text-white rounded-xl shadow-md">
+            <div className="p-2.5 bg-slate-900 text-white rounded-lg">
               <Shield className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
                 Keamanan Akun &amp; Privasi (UU PDP)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 {currentUser.fullName} · <span className="font-mono">{currentUser.username}</span>
               </p>
             </div>
@@ -135,7 +138,7 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -278,9 +281,9 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
           {activeTab === 'delete' && (
             <form onSubmit={handleDeleteAccount} className="space-y-3.5">
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 text-rose-700 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-black">Tindakan Permanen — Tidak Dapat Dibatalkan</div>
+                  <div className="font-black">Tindakan Permanen: Tidak Dapat Dibatalkan</div>
                   <p className="mt-0.5">
                     Menghapus akun akan menghapus permanen profil pengguna dan seluruh data transaksi, buku besar,
                     tutup buku, dokumen sumber, aset, utang, dan konfigurasi Anda di 23 tabel PostgreSQL.

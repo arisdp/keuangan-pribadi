@@ -270,7 +270,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
       if (!check.canVerify) {
         showToast({
           type: 'warning',
-          title: 'Verifikasi Ditolak — Lengkapi Syarat',
+          title: 'Verifikasi Ditolak: Lengkapi Syarat',
           message: check.blockers[0] || 'Entri belum memenuhi syarat verifikasi kas kecil.',
           duration: 5000,
         });
@@ -393,7 +393,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
     <div className="space-y-5">
       {isPeriodLocked && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
-          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+          <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0" />
           <span>Periode {selectedPeriodKey} berstatus Terkunci (Done). Perubahan entri kas kecil pada bulan ini diblokir.</span>
         </div>
       )}
@@ -419,67 +419,65 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
         </span>
       </div>
 
-      {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Saldo Kas Kecil Berjalan</div>
+          <div className="text-xs font-bold text-slate-600">Saldo Kas Kecil Berjalan</div>
           <div
-            className={`text-lg font-black font-mono mt-1 ${
-              summary.closingBalance < 0 ? 'text-rose-600' : 'text-slate-900'
+            className={`text-lg font-black font-mono mt-1 tabular-nums ${
+              summary.closingBalance < 0 ? 'text-rose-700' : 'text-slate-900'
             }`}
           >
             {formatterIDR.format(summary.closingBalance)}
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
+          <div className="text-xs text-slate-600 mt-0.5">
             {summary.withinLimit ? 'Dalam batas imprest' : 'Melebihi Cash Limit!'}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Masuk / Pengisian Ulang</div>
-          <div className="text-lg font-black font-mono text-emerald-700 mt-1">
+          <div className="text-xs font-bold text-slate-600">Masuk / Pengisian Ulang</div>
+          <div className="text-lg font-black font-mono text-emerald-700 mt-1 tabular-nums">
             +{formatterIDR.format(summary.totalCashIn)}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Keluar / Pengeluaran</div>
-          <div className="text-lg font-black font-mono text-rose-600 mt-1">
+          <div className="text-xs font-bold text-slate-600">Keluar / Pengeluaran</div>
+          <div className="text-lg font-black font-mono text-rose-700 mt-1 tabular-nums">
             -{formatterIDR.format(summary.totalCashOut)}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Hitung Fisik Terakhir</div>
+          <div className="text-xs font-bold text-slate-600">Hitung Fisik Terakhir</div>
           <div className="mt-1 flex items-center gap-1.5">
             <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-black ${varianceBadgeClass(
+              className={`px-2 py-0.5 rounded-md text-xs font-bold ${varianceBadgeClass(
                 summary.latestVarianceStatus
               )}`}
             >
               {summary.latestVarianceStatus}
             </span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-1 font-mono">
+          <div className="text-xs text-slate-600 mt-1 font-mono tabular-nums">
             {summary.latestCountDate
               ? `${summary.latestCountDate} · Var: ${
                   summary.latestCountVariance === null
-                    ? '—'
+                    ? '-'
                     : formatterIDR.format(summary.latestCountVariance)
                 }`
               : 'Belum pernah dihitung fisik'}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Terverifikasi</div>
-          <div className="text-xl font-black font-mono text-blue-700 mt-1">
+          <div className="text-xs font-bold text-slate-600">Terverifikasi</div>
+          <div className="text-xl font-black font-mono text-blue-700 mt-1 tabular-nums">
             {summary.verifiedCount}/{summary.totalEntries}
           </div>
         </div>
       </div>
 
-      {/* CONTROLS BAR */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-800">
-            <Coins className="h-4 w-4 text-amber-600" />
+            <Coins className="h-4 w-4 text-amber-700" />
             Buku Kas Kecil (Imprest Float) · {selectedPeriodKey}
           </span>
           <div className="inline-flex bg-slate-100 rounded-lg p-0.5 border border-slate-200">
@@ -533,7 +531,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
-            <Banknote className="h-4 w-4 text-amber-600" />
+            <Banknote className="h-4 w-4 text-amber-700" />
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
               {editingId ? 'Edit Entri Kas Kecil' : 'Catat Mutasi / Hitung Fisik Kas Kecil'}
             </h3>
@@ -674,18 +672,18 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
 
-          {/* PHYSICAL COUNT SECTION — blank NEVER invents 0 */}
+          {/* Physical count section: blank never invents 0 */}
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Hitung Fisik</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Tanggal Hitung Fisik</label>
             <input
               type="date"
               value={physicalCountDate}
               onChange={(e) => setPhysicalCountDate(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-800"
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            <label className="block text-xs font-bold text-slate-600 mb-1">
               Hitung Fisik (Kosongkan jika belum dihitung)
             </label>
             <input
@@ -694,22 +692,22 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
               value={physicalCountStr}
               onChange={(e) => setPhysicalCountStr(e.target.value)}
               placeholder="Kosong = Not counted"
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800"
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-800"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Status &amp; Varians Hitung Fisik</label>
-            <div className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono flex items-center justify-between">
+            <label className="block text-xs font-bold text-slate-600 mb-1">Status &amp; Varians Hitung Fisik</label>
+            <div className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono flex items-center justify-between">
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${varianceBadgeClass(
+                className={`px-2 py-0.5 rounded-md text-xs font-bold ${varianceBadgeClass(
                   previewRecord.varianceStatus
                 )}`}
               >
                 {previewRecord.varianceStatus}
               </span>
-              <span className="font-bold text-slate-700">
+              <span className="font-bold text-slate-700 tabular-nums">
                 {previewRecord.countVariance === null
-                  ? '—'
+                  ? '-'
                   : formatterIDR.format(previewRecord.countVariance)}
               </span>
             </div>
@@ -781,7 +779,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-black uppercase tracking-wider text-slate-600">
                 <th className="px-3.5 py-2.5">No. / Tanggal</th>
                 <th className="px-3.5 py-2.5">Jenis &amp; Uraian</th>
                 <th className="px-3.5 py-2.5 text-right">Kas Masuk</th>
@@ -795,28 +793,28 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             <tbody className="divide-y divide-slate-100">
               {scopedEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
                     Belum ada catatan kas kecil. Mulai dengan mencatat{' '}
                     <strong>Replenishment (Pengisian Ulang Imprest)</strong> lalu catat pengeluaran harian.
                   </td>
                 </tr>
               ) : (
                 scopedEntries.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-slate-50/80">
-                    <td className="px-3.5 py-2.5 font-mono text-[11px]">
+                  <tr key={entry.id} className="hover:bg-slate-50">
+                    <td className="px-3.5 py-2.5 font-mono text-xs">
                       <div className="font-bold text-slate-800">{entry.entryNumber}</div>
-                      <div className="text-[10px] text-slate-400">{entry.entryDate}</div>
+                      <div className="text-xs text-slate-500">{entry.entryDate}</div>
                     </td>
                     <td className="px-3.5 py-2.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-black text-slate-700">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-xs font-bold text-slate-700">
                           {entry.entryType}
                         </span>
                         <span className="font-bold text-slate-900">{entry.payee}</span>
                       </div>
-                      <div className="text-[11px] text-slate-600 mt-0.5">{entry.purpose}</div>
+                      <div className="text-xs text-slate-600 mt-0.5">{entry.purpose}</div>
                       {(entry.supportingDocument || entry.documentReference || entry.voucherNumber) && (
-                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                        <div className="text-xs text-slate-500 font-mono mt-0.5">
                           {[entry.supportingDocument, entry.documentReference, entry.voucherNumber]
                             .filter(Boolean)
                             .join(' · ')}
@@ -824,48 +822,48 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
                       )}
                     </td>
                     <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-emerald-700 font-semibold">
-                      {entry.cashIn > 0 ? `+${formatterIDR.format(entry.cashIn)}` : '—'}
+                      {entry.cashIn > 0 ? `+${formatterIDR.format(entry.cashIn)}` : '-'}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-rose-600 font-semibold">
-                      {entry.cashOut > 0 ? `-${formatterIDR.format(entry.cashOut)}` : '—'}
+                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-rose-700 font-semibold">
+                      {entry.cashOut > 0 ? `-${formatterIDR.format(entry.cashOut)}` : '-'}
                     </td>
                     <td className="px-3.5 py-2.5 text-right font-mono tabular-nums">
                       <div
                         className={`font-black ${
-                          entry.runningCashBalance < 0 ? 'text-rose-600' : 'text-slate-900'
+                          entry.runningCashBalance < 0 ? 'text-rose-700' : 'text-slate-900'
                         }`}
                       >
                         {formatterIDR.format(entry.runningCashBalance)}
                       </div>
                       {entry.withinLimit === 'No' && (
-                        <div className="text-[9px] text-rose-600 font-bold inline-flex items-center gap-0.5">
-                          <AlertTriangle className="h-2.5 w-2.5" /> &gt; Limit
+                        <div className="text-xs text-rose-700 font-bold inline-flex items-center gap-0.5">
+                          <AlertTriangle className="h-3 w-3" /> &gt; Limit
                         </div>
                       )}
                     </td>
                     <td className="px-3.5 py-2.5 text-center">
                       <span
-                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-black ${varianceBadgeClass(
+                        className={`inline-flex px-2 py-0.5 rounded-md text-xs font-bold ${varianceBadgeClass(
                           entry.varianceStatus
                         )}`}
                       >
                         {entry.varianceStatus}
                       </span>
                       {entry.physicalCount !== null && entry.physicalCount !== undefined && (
-                        <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                        <div className="text-xs font-mono text-slate-600 mt-0.5">
                           Fisik: {formatterIDR.format(entry.physicalCount)}
                         </div>
                       )}
                     </td>
                     <td className="px-3.5 py-2.5 text-center">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold ${
                           entry.entryVerified === 'Yes'
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        {entry.entryVerified === 'Yes' && <CheckCircle2 className="h-2.5 w-2.5" />}
+                        {entry.entryVerified === 'Yes' && <CheckCircle2 className="h-3 w-3" />}
                         {entry.entryVerified}
                       </span>
                     </td>
@@ -880,13 +878,13 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
                               ? 'Sudah diposting ke Buku Besar (GL)'
                               : 'Posting entri ini ke Jurnal / Buku Besar (COA 1110)'
                           }
-                          className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                          className={`px-2 py-1 rounded-md text-xs font-bold cursor-pointer ${
                             postedRefSet?.has(entry.entryNumber)
                               ? 'bg-emerald-100 text-emerald-800 opacity-75 cursor-default'
                               : 'bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40'
                           }`}
                         >
-                          {postedRefSet?.has(entry.entryNumber) ? 'GL ✓' : 'Posting GL'}
+                          {postedRefSet?.has(entry.entryNumber) ? 'GL Terposting' : 'Posting GL'}
                         </button>
                       )}
                       {entry.entryVerified !== 'Yes' && (
@@ -924,9 +922,8 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
         </div>
       </div>
 
-      {/* DISCLAIMER */}
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 flex items-start gap-2">
-        <ShieldCheck className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
+        <ShieldCheck className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
         <p>
           Buku Kas Kecil (24 kolom standar imprest) menjaga saldo berjalan kronologis dan memisahkan dengan tegas
           status <strong>Not counted</strong> (kosong) dari hasil hitung fisik <strong>Rp 0</strong> agar tidak

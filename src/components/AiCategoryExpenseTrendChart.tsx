@@ -16,7 +16,6 @@ import {
   BarChart3,
   Layers,
   TrendingDown,
-  Sparkles,
   X,
   ChevronDown,
   ChevronUp,
@@ -597,7 +596,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
             aria-pressed={showYoYTrend}
             className={`px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               showYoYTrend
-                ? 'bg-violet-50 dark:bg-violet-950/40 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300'
+                ? 'bg-blue-50 border-blue-300 text-blue-700'
                 : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
             }`}
           >
@@ -609,7 +608,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
 
       {!hasExpenses ? (
         <div className="py-10 px-4 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
-          <Sparkles className="h-7 w-7 text-slate-400 mx-auto" />
+          <BarChart3 className="h-7 w-7 text-slate-500 mx-auto" />
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
             Belum Ada Data Pengeluaran Operasional
           </p>
@@ -678,7 +677,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                       onClick={() => toggleCategoryVisibility(cat)}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                         isHidden
-                          ? 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-slate-400 line-through'
+                          ? 'bg-slate-50 border-slate-200 text-slate-500 line-through'
                           : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -749,10 +748,10 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                             {row.monthLabel} ({row.ym})
                           </span>
                           <span
-                            className={`text-[10px] font-bold ${
+                            className={`text-xs font-bold ${
                               diff > 0
                                 ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-emerald-700'
                             }`}
                           >
                             {diff > 0 ? 'Melebihi Target' : 'Sesuai Target AI'}
@@ -807,7 +806,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                             className={`flex justify-between gap-4 font-bold ${
                               diff > 0
                                 ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-emerald-700'
                             }`}
                           >
                             <span>{diff > 0 ? 'Selisih Berlebih:' : 'Ruang Penghematan:'}</span>
@@ -819,7 +818,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
 
                           {showYoYTrend && (
                             <div className="pt-1 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-0.5">
-                              <div className="flex justify-between gap-4 font-semibold text-violet-700 dark:text-violet-300">
+                              <div className="flex justify-between gap-4 font-semibold text-blue-700">
                                 <span>YoY ({formatMonthLabel(row.yoyYm)}):</span>
                                 <span className="font-mono tabular-nums">
                                   {yoyVal !== null ? formatterIDR.format(yoyVal) : 'Tidak ada data'}
@@ -830,7 +829,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                                   className={`flex justify-between gap-4 text-[11px] font-bold ${
                                     yoyDiff > 0
                                       ? 'text-rose-600 dark:text-rose-400'
-                                      : 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-emerald-700'
                                   }`}
                                 >
                                   <span>Perubahan YoY:</span>
@@ -847,7 +846,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                           )}
 
                           {chartMode === 'bar' && (
-                            <p className="text-[10px] text-slate-400 dark:text-slate-500 pt-1">
+                            <p className="text-xs text-slate-500 pt-1">
                               Klik batang kategori untuk memfilter rincian transaksi
                             </p>
                           )}
@@ -875,7 +874,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                               style={{ backgroundColor: color }}
                             />
                             <span>{cat}</span>
-                            <PieChartIcon className="h-3 w-3 text-slate-400" />
+                            <PieChartIcon className="h-3 w-3 text-slate-500" />
                           </button>
                         );
                       })}
@@ -886,8 +885,8 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                       </span>
 
                       {showYoYTrend && (
-                        <span className="inline-flex items-center gap-1.5 text-violet-700 dark:text-violet-300 whitespace-nowrap shrink-0">
-                          <span className="w-4 border-t-2 border-dashed border-violet-600 inline-block" />
+                        <span className="inline-flex items-center gap-1.5 text-blue-700 whitespace-nowrap shrink-0">
+                          <span className="w-4 border-t-2 border-dashed border-blue-600 inline-block" />
                           <span>YoY Trend (Tahun Lalu)</span>
                         </span>
                       )}
@@ -1002,7 +1001,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                 </button>
               ) : (
                 chartMode === 'bar' && (
-                  <span className="text-xs text-slate-400 dark:text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Pilih batang bulan &amp; kategori di grafik untuk mempersempit daftar
                   </span>
                 )

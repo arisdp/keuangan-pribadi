@@ -279,7 +279,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
     showToast({
       type: 'success',
       title: editingId ? 'Rekonsiliasi Pihak Diperbarui' : 'Rekonsiliasi Pihak Tersimpan',
-      message: `${record.reconciliationNumber} — ${record.partyName} disimpan ke PostgreSQL.`,
+      message: `${record.reconciliationNumber} (${record.partyName}) disimpan ke PostgreSQL.`,
     });
     resetForm();
   };
@@ -352,7 +352,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
     showToast({
       type: 'success',
       title: 'Rekonsiliasi Selesai (Done)',
-      message: `${rec.reconciliationNumber} — ${rec.partyName} ditandai Done.`,
+      message: `${rec.reconciliationNumber} (${rec.partyName}) ditandai Done.`,
     });
   };
 
@@ -374,41 +374,40 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
     <div className="space-y-5">
       {isPeriodLocked && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
-          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+          <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0" />
           <span>Periode {selectedPeriodKey} berstatus Terkunci (Done). Perubahan rekonsiliasi pihak untuk bulan ini diblokir.</span>
         </div>
       )}
-      {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Total Pihak</div>
-          <div className="text-xl font-black font-mono text-slate-900 mt-1">{summary.totalParties}</div>
+          <div className="text-xs font-bold text-slate-600">Total Pihak</div>
+          <div className="text-xl font-black font-mono text-slate-900 mt-1 tabular-nums">{summary.totalParties}</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Selesai (Done)</div>
-          <div className="text-xl font-black font-mono text-emerald-700 mt-1">
+          <div className="text-xs font-bold text-slate-600">Selesai (Done)</div>
+          <div className="text-xl font-black font-mono text-emerald-700 mt-1 tabular-nums">
             {summary.doneCount}/{summary.totalParties}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Terkonfirmasi</div>
-          <div className="text-xl font-black font-mono text-blue-700 mt-1">{summary.confirmedCount}</div>
+          <div className="text-xs font-bold text-slate-600">Terkonfirmasi</div>
+          <div className="text-xl font-black font-mono text-blue-700 mt-1 tabular-nums">{summary.confirmedCount}</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Sengketa (Disputed)</div>
+          <div className="text-xs font-bold text-slate-600">Sengketa (Disputed)</div>
           <div
-            className={`text-xl font-black font-mono mt-1 ${
-              summary.disputedCount > 0 ? 'text-rose-600' : 'text-emerald-700'
+            className={`text-xl font-black font-mono mt-1 tabular-nums ${
+              summary.disputedCount > 0 ? 'text-rose-700' : 'text-emerald-700'
             }`}
           >
             {summary.disputedCount}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-500 uppercase">Total Selisih Absolut</div>
+          <div className="text-xs font-bold text-slate-600">Total Selisih Absolut</div>
           <div
-            className={`text-lg font-black font-mono mt-1 ${
-              summary.totalAbsDifference > 0 ? 'text-amber-600' : 'text-emerald-700'
+            className={`text-lg font-black font-mono mt-1 tabular-nums ${
+              summary.totalAbsDifference > 0 ? 'text-amber-700' : 'text-emerald-700'
             }`}
           >
             {formatterIDR.format(summary.totalAbsDifference)}
@@ -416,18 +415,17 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
         </div>
       </div>
 
-      {/* ACTION BAR */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-800">
-            <Users className="h-4 w-4 text-violet-600" />
+            <Users className="h-4 w-4 text-blue-700" />
             Rekonsiliasi Buku Besar Pihak · {selectedPeriodKey}
           </span>
           <div className="inline-flex bg-slate-100 rounded-lg p-0.5 border border-slate-200">
             <button
               type="button"
               onClick={() => setScopeFilter('period')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
                 scopeFilter === 'period' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
               }`}
             >
@@ -436,7 +434,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             <button
               type="button"
               onClick={() => setScopeFilter('all')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
                 scopeFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
               }`}
             >
@@ -449,7 +447,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           <button
             type="button"
             onClick={handleAutoPopulate}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-2xs"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Auto-Isi Bank, Kartu &amp; Kreditur
@@ -457,7 +455,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Ekspor CSV (27 Kolom)
@@ -465,14 +463,13 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
         </div>
       </div>
 
-      {/* FORM INPUT / EDIT */}
       <form
         onSubmit={handleSave}
-        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4"
+        className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
-            <Scale className="h-4 w-4 text-violet-600" />
+            <Scale className="h-4 w-4 text-blue-700" />
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
               {editingId ? 'Edit Rekonsiliasi Pihak' : 'Tambah Rekonsiliasi Pihak Baru'}
             </h3>
@@ -667,7 +664,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowAdvancedRecon((v) => !v)}
-            className="text-xs font-bold text-violet-700 hover:underline cursor-pointer"
+            className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
           >
             {showAdvancedRecon
               ? '− Sembunyikan Rincian Item Rekonsiliasi & Jurnal Penyesuaian'
@@ -808,7 +805,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-black uppercase tracking-wider text-slate-600">
                 <th className="px-3.5 py-2.5">Nomor / Periode</th>
                 <th className="px-3.5 py-2.5">Pihak &amp; Jenis</th>
                 <th className="px-3.5 py-2.5 text-right">Buku Besar</th>
@@ -822,7 +819,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             <tbody className="divide-y divide-slate-100">
               {scopedRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
                     Belum ada baris rekonsiliasi pihak. Klik{' '}
                     <strong>Auto-Isi Bank, Kartu &amp; Kreditur</strong> untuk memulai secara otomatis.
                   </td>
@@ -832,21 +829,21 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                   const diff = computePartyDifference(rec.ledgerBalance, rec.statementBalance);
                   const comp = evaluatePartyReconCompliance(rec);
                   return (
-                    <tr key={rec.id} className="hover:bg-slate-50/80">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px]">
+                    <tr key={rec.id} className="hover:bg-slate-50">
+                      <td className="px-3.5 py-2.5 font-mono text-xs">
                         <div className="font-bold text-slate-800">{rec.reconciliationNumber}</div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-xs text-slate-500">
                           {rec.periodStart} s.d. {rec.periodEnd}
                         </div>
                       </td>
                       <td className="px-3.5 py-2.5">
                         <div className="font-bold text-slate-900">{rec.partyName}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-xs text-slate-600">
                           {rec.partyType}
                           {rec.partyPanVat ? ` · NPWP/ID: ${rec.partyPanVat}` : ''}
                         </div>
                         {rec.differenceReason && (
-                          <div className="text-[10px] text-amber-700 mt-0.5">
+                          <div className="text-xs text-amber-700 mt-0.5">
                             Alasan: {rec.differenceReason}
                           </div>
                         )}
@@ -866,7 +863,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                       </td>
                       <td className="px-3.5 py-2.5 text-center">
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          className={`inline-flex px-2 py-0.5 rounded-md text-xs font-bold ${
                             rec.confirmationStatus === 'Confirmed'
                               ? 'bg-emerald-100 text-emerald-800'
                               : rec.confirmationStatus === 'Disputed'
@@ -881,7 +878,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                       </td>
                       <td className="px-3.5 py-2.5 text-center">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold ${
                             rec.status === 'Done'
                               ? 'bg-emerald-100 text-emerald-800'
                               : rec.status === 'Blocked'
@@ -889,11 +886,11 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                               : 'bg-blue-100 text-blue-800'
                           }`}
                         >
-                          {rec.status === 'Done' && <CheckCircle2 className="h-2.5 w-2.5" />}
+                          {rec.status === 'Done' && <CheckCircle2 className="h-3 w-3" />}
                           {rec.status}
                         </span>
                         {!comp.canMarkDone && rec.status !== 'Done' && (
-                          <div className="text-[9px] text-rose-600 mt-0.5" title={comp.blockers.join(' | ')}>
+                          <div className="text-xs text-rose-700 mt-0.5" title={comp.blockers.join(' | ')}>
                             {comp.blockers.length} blocker
                           </div>
                         )}
@@ -909,13 +906,13 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                                 ? 'Jurnal penyesuaian sudah diposting ke GL'
                                 : 'Posting jurnal penyesuaian selisih ini ke Buku Besar'
                             }
-                            className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                            className={`px-2 py-1 rounded-md text-xs font-bold cursor-pointer ${
                               postedRefSet?.has(rec.reconciliationNumber)
                                 ? 'bg-emerald-100 text-emerald-800 opacity-75 cursor-default'
                                 : 'bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40'
                             }`}
                           >
-                            {postedRefSet?.has(rec.reconciliationNumber) ? 'GL ✓' : 'Posting ADJ'}
+                            {postedRefSet?.has(rec.reconciliationNumber) ? 'GL Terposting' : 'Posting ADJ'}
                           </button>
                         )}
                         {rec.status !== 'Done' && (
@@ -966,9 +963,8 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
         </div>
       </div>
 
-      {/* DISCLAIMER */}
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 flex items-start gap-2">
-        <ShieldCheck className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
+        <ShieldCheck className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
         <p>
           Register Rekonsiliasi Pihak (27 kolom standar) membantu memverifikasi kecocokan saldo buku besar dengan
           rekening koran/tagihan kreditur secara internal. Dokumen ini bukan merupakan surat konfirmasi eksternal

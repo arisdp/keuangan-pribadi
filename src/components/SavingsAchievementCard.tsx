@@ -16,7 +16,6 @@ import {
   ArrowUpRight,
   Plus,
   ArrowDown,
-  Sparkles,
   RefreshCw,
   AlertCircle,
   Calendar,
@@ -407,28 +406,28 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
     if (pct >= 100) {
       return {
         label: 'Target Terpenuhi',
-        textClass: 'text-emerald-700 dark:text-emerald-400',
-        headlineColor: 'text-emerald-700 dark:text-emerald-400',
+        textClass: 'text-emerald-700',
+        headlineColor: 'text-emerald-700',
       };
     }
     if (pct >= 75) {
       return {
         label: 'Hampir Tercapai',
-        textClass: 'text-blue-700 dark:text-blue-400',
-        headlineColor: 'text-blue-700 dark:text-blue-400',
+        textClass: 'text-blue-700',
+        headlineColor: 'text-blue-700',
       };
     }
     if (pct >= 40) {
       return {
         label: 'Berjalan Baik',
-        textClass: 'text-indigo-700 dark:text-indigo-400',
-        headlineColor: 'text-slate-900 dark:text-white',
+        textClass: 'text-blue-700',
+        headlineColor: 'text-slate-900',
       };
     }
     return {
       label: 'Tahap Awal',
-      textClass: 'text-amber-700 dark:text-amber-400',
-      headlineColor: 'text-slate-900 dark:text-white',
+      textClass: 'text-amber-700',
+      headlineColor: 'text-slate-900',
     };
   }, [metrics.combinedPct]);
 
@@ -446,33 +445,31 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
   const nearestStatusColor = useMemo(() => {
     const status = (aiProjection?.nearestGoalStatus || '').toLowerCase();
     if (status.includes('cepat') || status.includes('tercapai') || status.includes('tepat')) {
-      return 'text-emerald-700 dark:text-emerald-400';
+      return 'text-emerald-700';
     }
     if (status.includes('lewat') || status.includes('perlu')) {
-      return 'text-amber-700 dark:text-amber-400';
+      return 'text-amber-700';
     }
-    return 'text-blue-700 dark:text-blue-400';
+    return 'text-blue-700';
   }, [aiProjection?.nearestGoalStatus]);
 
   return (
     <section
       aria-label="Pencapaian Tabungan Gabungan"
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden"
+      className="bg-white rounded-2xl border border-slate-200 overflow-hidden"
     >
-      {/* Header + Dual Concentric Circular Progress Ring & Proportion Legend */}
-      <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800">
+      <div className="p-5 sm:p-6 border-b border-slate-200">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* Left Title & Context */}
           <div className="space-y-3 min-w-0 flex-1">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/50 shrink-0">
+              <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 shrink-0">
                 <PiggyBank className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                <h2 className="text-base font-black text-slate-900 tracking-tight">
                   Pencapaian Tabungan Gabungan
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                   {activeMonthLabel} ·{' '}
                   {metrics.sourceMode === 'both'
                     ? 'Proporsi progres real-time antara Rencana Anggaran Tabungan (cincin luar) & Target Tabungan (cincin dalam)'
@@ -497,10 +494,10 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   )}
                   <span>Status: {statusMeta.label}</span>
                 </span>
-                <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                <span className="text-slate-300" aria-hidden="true">
                   ·
                 </span>
-                <span className="text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                <span className="text-slate-600 font-mono tabular-nums">
                   Sisa jarak ke 100%: {Math.max(0, 100 - metrics.combinedPct).toFixed(1)}%
                 </span>
               </div>
@@ -529,7 +526,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="11"
-                    className="text-slate-100 dark:text-slate-800"
+                    className="text-slate-100"
                   />
                   <circle
                     cx="78"
@@ -555,7 +552,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="11"
-                    className="text-slate-100 dark:text-slate-800"
+                    className="text-slate-100"
                   />
                   <circle
                     cx="78"
@@ -581,14 +578,13 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   >
                     {metrics.combinedPct.toFixed(1)}%
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">
+                  <span className="text-xs font-bold text-slate-500 mt-0.5">
                     Gabungan
                   </span>
                 </div>
               </div>
 
-              {/* Interactive Proportion Legend */}
-              <div className="w-full sm:w-64 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              <div className="w-full sm:w-64 divide-y divide-slate-100 text-xs">
                 <div
                   onMouseEnter={() => setHoveredRing('budget')}
                   onMouseLeave={() => setHoveredRing(null)}
@@ -599,10 +595,10 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   <div className="flex items-start gap-2 min-w-0">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-600 mt-1 shrink-0" />
                     <div className="min-w-0">
-                      <span className="font-bold text-slate-800 dark:text-slate-100 block leading-tight">
+                      <span className="font-bold text-slate-800 block leading-tight">
                         Anggaran Tabungan
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums block mt-0.5">
+                      <span className="text-xs text-slate-600 font-mono tabular-nums block mt-0.5">
                         {metrics.hasBudgetTarget
                           ? `${formatValue(metrics.totalBudgetActual)} / ${formatValue(
                               metrics.totalBudgetLimit
@@ -611,8 +607,8 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                       </span>
                     </div>
                   </div>
-                  <span className="font-mono tabular-nums font-black text-blue-700 dark:text-blue-400 shrink-0">
-                    {metrics.hasBudgetTarget ? `${metrics.budgetRawPct.toFixed(1)}%` : '—'}
+                  <span className="font-mono tabular-nums font-black text-blue-700 shrink-0">
+                    {metrics.hasBudgetTarget ? `${metrics.budgetRawPct.toFixed(1)}%` : '-'}
                   </span>
                 </div>
 
@@ -624,12 +620,12 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   }`}
                 >
                   <div className="flex items-start gap-2 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 mt-1 shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-700 mt-1 shrink-0" />
                     <div className="min-w-0">
-                      <span className="font-bold text-slate-800 dark:text-slate-100 block leading-tight">
+                      <span className="font-bold text-slate-800 block leading-tight">
                         Target Tabungan
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums block mt-0.5">
+                      <span className="text-xs text-slate-600 font-mono tabular-nums block mt-0.5">
                         {metrics.hasGoalTarget
                           ? `${formatValue(metrics.totalGoalSaved)} / ${formatValue(
                               metrics.totalGoalTarget
@@ -638,8 +634,8 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                       </span>
                     </div>
                   </div>
-                  <span className="font-mono tabular-nums font-black text-emerald-700 dark:text-emerald-400 shrink-0">
-                    {metrics.hasGoalTarget ? `${metrics.goalRawPct.toFixed(1)}%` : '—'}
+                  <span className="font-mono tabular-nums font-black text-emerald-700 shrink-0">
+                    {metrics.hasGoalTarget ? `${metrics.goalRawPct.toFixed(1)}%` : '-'}
                   </span>
                 </div>
               </div>
@@ -648,29 +644,28 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
         </div>
       </div>
 
-      {/* Empty State vs 2-Column Breakdown */}
       {metrics.sourceMode === 'empty' ? (
-        <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-800/30">
+        <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
           <div className="space-y-1">
-            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            <p className="text-xs font-bold text-slate-800">
               Belum ada target anggaran Tabungan maupun Target Tabungan yang aktif
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Atur batas alokasi tabungan bulanan di Rencana Anggaran atau buat Target Tabungan untuk melihat grafik cincin ganda dan proyeksi tanggal pencapaian AI.
+            <p className="text-xs text-slate-600">
+              Atur batas alokasi tabungan bulanan di Rencana Anggaran atau buat Target Tabungan untuk melihat grafik cincin ganda dan proyeksi tanggal pencapaian.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenBudgetTab}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-2 max-sm:min-h-[44px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition cursor-pointer whitespace-nowrap"
             >
               Atur Anggaran Tabungan
             </button>
             <button
               type="button"
               onClick={onOpenAddGoal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 max-sm:min-h-[44px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Buat Target Tabungan</span>
@@ -679,24 +674,23 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
-            {/* Column 1: Rencana Anggaran (Tabungan Bulan Berjalan) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
             <div className="p-5 flex flex-col justify-between gap-4">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                      <Wallet className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+                      <Wallet className="h-4 w-4 text-blue-600 shrink-0" />
                       <span>Rencana Anggaran · Pos Tabungan</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-600 mt-0.5">
                       {metrics.hasBudgetTarget
                         ? `${metrics.budgetItems.length} kategori tabungan pada ${activeMonthLabel}`
                         : `Belum ada anggaran bertipe Tabungan pada ${activeMonthLabel}`}
                     </p>
                   </div>
-                  <span className="text-base font-black font-mono tabular-nums text-blue-700 dark:text-blue-400 shrink-0">
-                    {metrics.hasBudgetTarget ? `${metrics.budgetRawPct.toFixed(1)}%` : '—'}
+                  <span className="text-base font-black font-mono tabular-nums text-blue-700 shrink-0">
+                    {metrics.hasBudgetTarget ? `${metrics.budgetRawPct.toFixed(1)}%` : '-'}
                   </span>
                 </div>
 
@@ -708,7 +702,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                       aria-valuenow={Math.round(metrics.budgetCappedPct)}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                      className="w-full h-2 rounded-full bg-slate-100 overflow-hidden"
                     >
                       <div
                         className="h-full rounded-full bg-blue-600 transition-all duration-500 ease-out"
@@ -716,26 +710,26 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-0.5 text-[11px]">
+                    <div className="grid grid-cols-3 gap-2 pt-0.5 text-xs">
                       <div>
-                        <span className="text-slate-500 dark:text-slate-400 block">Terealisasi</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 block mt-0.5">
+                        <span className="text-slate-600 block">Terealisasi</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 block mt-0.5">
                           {formatValue(metrics.totalBudgetActual)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-500 dark:text-slate-400 block">Target Bulan Ini</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 block mt-0.5">
+                        <span className="text-slate-600 block">Target Bulan Ini</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 block mt-0.5">
                           {formatValue(metrics.totalBudgetLimit)}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-slate-500 dark:text-slate-400 block">Sisa Target</span>
+                        <span className="text-slate-600 block">Sisa Target</span>
                         <span
                           className={`font-mono tabular-nums font-bold block mt-0.5 ${
                             metrics.budgetRemainingGap === 0
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-700 dark:text-slate-300'
+                              ? 'text-emerald-700'
+                              : 'text-slate-700'
                           }`}
                         >
                           {metrics.budgetRemainingGap === 0
@@ -746,25 +740,25 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                     </div>
 
                     {metrics.budgetItems.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                      <div className="pt-2 border-t border-slate-100 space-y-1.5">
                         {metrics.budgetItems.slice(0, 3).map((item) => (
                           <div
                             key={`sav-bud-${item.category}`}
-                            className="flex items-center justify-between gap-2 text-[11px]"
+                            className="flex items-center justify-between gap-2 text-xs"
                           >
-                            <span className="text-slate-700 dark:text-slate-300 font-medium truncate">
+                            <span className="text-slate-700 font-medium truncate">
                               {item.category}
                             </span>
-                            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
+                            <span className="font-mono tabular-nums text-slate-600 shrink-0">
                               {formatValue(item.actual)} / {formatValue(item.limit)}{' '}
-                              <strong className="text-slate-900 dark:text-slate-100">
+                              <strong className="text-slate-900">
                                 ({item.rawPct.toFixed(0)}%)
                               </strong>
                             </span>
                           </div>
                         ))}
                         {metrics.budgetItems.length > 3 && (
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-xs text-slate-500">
                             +{metrics.budgetItems.length - 3} kategori tabungan lainnya di Rencana Anggaran
                           </p>
                         )}
@@ -772,8 +766,8 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                     )}
                   </>
                 ) : (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
-                    Tambahkan kategori anggaran bertipe <strong className="text-slate-700 dark:text-slate-200">Tabungan</strong> di modul Rencana Anggaran untuk melacak target setoran bulanan Anda.
+                  <p className="text-xs text-slate-600 py-2">
+                    Tambahkan kategori anggaran bertipe <strong className="text-slate-800">Tabungan</strong> di modul Rencana Anggaran untuk melacak target setoran bulanan Anda.
                   </p>
                 )}
               </div>
@@ -782,7 +776,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                 <button
                   type="button"
                   onClick={onOpenBudgetTab}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 transition cursor-pointer max-sm:min-h-[44px]"
                 >
                   <span>{metrics.hasBudgetTarget ? 'Kelola Rencana Anggaran' : 'Buat Anggaran Tabungan'}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -790,23 +784,22 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
               </div>
             </div>
 
-            {/* Column 2: Target Tabungan (Kumulatif Goal Tracker) */}
             <div className="p-5 flex flex-col justify-between gap-4">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                      <Target className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+                      <Target className="h-4 w-4 text-emerald-700 shrink-0" />
                       <span>Target Tabungan · Akumulasi Goal</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-600 mt-0.5">
                       {metrics.hasGoalTarget
                         ? `${metrics.completedGoalsCount} dari ${metrics.activeGoalsCount} target terpenuhi`
                         : 'Belum ada target tabungan jangka pendek/panjang'}
                     </p>
                   </div>
-                  <span className="text-base font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
-                    {metrics.hasGoalTarget ? `${metrics.goalRawPct.toFixed(1)}%` : '—'}
+                  <span className="text-base font-black font-mono tabular-nums text-emerald-700 shrink-0">
+                    {metrics.hasGoalTarget ? `${metrics.goalRawPct.toFixed(1)}%` : '-'}
                   </span>
                 </div>
 
@@ -818,34 +811,34 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                       aria-valuenow={Math.round(metrics.goalCappedPct)}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                      className="w-full h-2 rounded-full bg-slate-100 overflow-hidden"
                     >
                       <div
-                        className="h-full rounded-full bg-emerald-600 transition-all duration-500 ease-out"
+                        className="h-full rounded-full bg-emerald-700 transition-all duration-500 ease-out"
                         style={{ width: `${metrics.goalCappedPct}%` }}
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-0.5 text-[11px]">
+                    <div className="grid grid-cols-3 gap-2 pt-0.5 text-xs">
                       <div>
-                        <span className="text-slate-500 dark:text-slate-400 block">Terkumpul</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 block mt-0.5">
+                        <span className="text-slate-600 block">Terkumpul</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 block mt-0.5">
                           {formatValue(metrics.totalGoalSaved)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-500 dark:text-slate-400 block">Total Target</span>
-                        <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 block mt-0.5">
+                        <span className="text-slate-600 block">Total Target</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900 block mt-0.5">
                           {formatValue(metrics.totalGoalTarget)}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-slate-500 dark:text-slate-400 block">Kekurangan</span>
+                        <span className="text-slate-600 block">Kekurangan</span>
                         <span
                           className={`font-mono tabular-nums font-bold block mt-0.5 ${
                             metrics.goalRemainingGap === 0
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-700 dark:text-slate-300'
+                              ? 'text-emerald-700'
+                              : 'text-slate-700'
                           }`}
                         >
                           {metrics.goalRemainingGap === 0
@@ -856,27 +849,27 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                     </div>
 
                     {metrics.goalHighlights.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                      <div className="pt-2 border-t border-slate-100 space-y-1.5">
                         {metrics.goalHighlights.slice(0, 3).map((goal) => (
                           <div
                             key={`sav-goal-${goal.id}`}
-                            className="flex items-center justify-between gap-2 text-[11px]"
+                            className="flex items-center justify-between gap-2 text-xs"
                           >
-                            <span className="text-slate-700 dark:text-slate-300 font-medium truncate">
+                            <span className="text-slate-700 font-medium truncate">
                               {goal.title}
                             </span>
-                            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
+                            <span className="font-mono tabular-nums text-slate-600 shrink-0">
                               {goal.remaining === 0
                                 ? 'Tercapai'
                                 : `Kurang ${formatValue(goal.remaining)}`}{' '}
-                              <strong className="text-slate-900 dark:text-slate-100">
+                              <strong className="text-slate-900">
                                 ({goal.pct.toFixed(0)}%)
                               </strong>
                             </span>
                           </div>
                         ))}
                         {metrics.goalHighlights.length > 3 && (
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-xs text-slate-500">
                             +{metrics.goalHighlights.length - 3} target tabungan lainnya di bawah
                           </p>
                         )}
@@ -884,8 +877,8 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                     )}
                   </>
                 ) : (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
-                    Tambahkan <strong className="text-slate-700 dark:text-slate-200">Target Tabungan</strong> (seperti dana liburan, DP properti, atau pendidikan) untuk memantau progres kumulatif Anda.
+                  <p className="text-xs text-slate-600 py-2">
+                    Tambahkan <strong className="text-slate-800">Target Tabungan</strong> (seperti dana liburan, DP properti, atau pendidikan) untuk memantau progres kumulatif Anda.
                   </p>
                 )}
               </div>
@@ -894,7 +887,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddGoal}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer max-sm:min-h-[44px]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Tambah Target</span>
@@ -902,7 +895,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                 <button
                   type="button"
                   onClick={onScrollToGoals}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900 transition cursor-pointer max-sm:min-h-[44px]"
                 >
                   <span>Lihat Detail Target</span>
                   <ArrowDown className="h-3.5 w-3.5" />
@@ -911,22 +904,21 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
             </div>
           </div>
 
-          {/* AI Savings Target Completion Date Projection Footer Strip */}
-          <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-5 sm:px-6 py-4 space-y-3">
+          <div className="border-t border-slate-200 bg-slate-50/70 px-5 sm:px-6 py-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="text-xs font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                  Estimasi Tanggal Pencapaian Target (AI)
+                <TrendingUp className="h-4 w-4 text-blue-600 shrink-0" />
+                <span className="text-xs font-black text-slate-900 tracking-tight">
+                  Estimasi Tanggal Pencapaian Target
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                <span className="text-xs text-slate-600 font-mono tabular-nums">
                   · {metrics.rateBasisLabel}:{' '}
-                  <strong className="text-slate-800 dark:text-slate-200">
+                  <strong className="text-slate-800">
                     {formatValue(Math.round(metrics.effectiveMonthlySavingRate))}/bln
                   </strong>
                 </span>
                 {aiProjection?.generatedAt && !aiLoading && !aiError && (
-                  <span className="text-[10px] font-mono text-slate-400">
+                  <span className="text-xs font-mono text-slate-500">
                     ({aiProjection.generatedAt})
                   </span>
                 )}
@@ -937,8 +929,8 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   type="button"
                   onClick={() => setAiRefreshNonce((prev) => prev + 1)}
                   disabled={aiLoading}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-[11px] font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0"
-                  title="Hitung ulang estimasi tanggal pencapaian target berbasis AI"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 max-sm:min-h-[44px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-slate-700 transition cursor-pointer shrink-0"
+                  title="Hitung ulang estimasi tanggal pencapaian target"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${aiLoading ? 'animate-spin text-blue-600' : ''}`}
@@ -949,11 +941,11 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
             </div>
 
             {!metrics.hasGoalTarget ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tambahkan minimal 1 Target Tabungan agar AI dapat memproyeksikan bulan pencapaian berdasarkan laju menabung 3 bulan terakhir Anda.
+              <p className="text-xs text-slate-600">
+                Tambahkan minimal 1 Target Tabungan agar sistem dapat memproyeksikan bulan pencapaian berdasarkan laju menabung 3 bulan terakhir Anda.
               </p>
             ) : metrics.goalRemainingGap === 0 ? (
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   Seluruh Target Tabungan aktif telah tercapai 100% ({formatValue(metrics.totalGoalSaved)} terkumpul).
@@ -963,19 +955,19 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
               <div
                 className="grid grid-cols-1 md:grid-cols-2 gap-4 py-1"
                 aria-busy="true"
-                aria-label="Memuat estimasi proyeksi tanggal target AI"
+                aria-label="Memuat estimasi proyeksi tanggal target"
               >
                 <div className="space-y-2">
-                  <div className="h-3.5 w-1/2 bg-slate-200 dark:bg-slate-800 rounded" />
-                  <div className="h-3 w-5/6 bg-slate-200/70 dark:bg-slate-800/70 rounded" />
+                  <div className="h-3.5 w-1/2 bg-slate-200 rounded" />
+                  <div className="h-3 w-5/6 bg-slate-200/70 rounded" />
                 </div>
                 <div className="space-y-2">
-                  <div className="h-3.5 w-2/3 bg-slate-200 dark:bg-slate-800 rounded" />
-                  <div className="h-3 w-full bg-slate-200/70 dark:bg-slate-800/70 rounded" />
+                  <div className="h-3.5 w-2/3 bg-slate-200 rounded" />
+                  <div className="h-3 w-full bg-slate-200/70 rounded" />
                 </div>
               </div>
             ) : aiError ? (
-              <div className="rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+              <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700">
                 <span className="flex items-center gap-1.5 min-w-0">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span className="leading-snug">{aiError}</span>
@@ -983,48 +975,46 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                 <button
                   type="button"
                   onClick={() => setAiRefreshNonce((prev) => prev + 1)}
-                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 text-[11px] font-bold text-rose-700 dark:text-rose-300 transition cursor-pointer shrink-0"
+                  className="px-2.5 py-1.5 max-sm:min-h-[44px] rounded-md bg-white border border-rose-200 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer shrink-0"
                 >
                   Coba Lagi
                 </button>
               </div>
             ) : aiProjection ? (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-0 md:divide-x md:divide-slate-200/80 dark:md:divide-slate-800 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                  {/* Total Remaining Goals Projection */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-0 md:divide-x md:divide-slate-200/80 pt-2 border-t border-slate-200/70">
                   <div className="space-y-1 md:pr-4">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                    <span className="text-xs font-semibold text-slate-600 block">
                       Proyeksi Seluruh Sisa Target ({formatValue(metrics.goalRemainingGap)})
                     </span>
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                        <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1.5 text-sm font-black font-mono tabular-nums text-slate-900">
+                        <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                         {aiProjection.projectedTotalDate}
                       </span>
                       {aiProjection.estimatedMonthsRemaining > 0 && (
-                        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <span className="text-xs font-mono tabular-nums text-slate-600">
                           (±{aiProjection.estimatedMonthsRemaining} bulan lagi)
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Closest Active Goal Highlight */}
                   <div className="space-y-1 md:pl-4">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                    <span className="text-xs font-semibold text-slate-600 block truncate">
                       Sorotan Target Terdekat:{' '}
-                      <strong className="text-slate-800 dark:text-slate-200">
+                      <strong className="text-slate-800">
                         {aiProjection.nearestGoalTitle ||
                           metrics.nearestIncompleteGoal?.title ||
                           '-'}
                       </strong>
                     </span>
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-sm font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <span className="text-sm font-black font-mono tabular-nums text-emerald-700">
                         {aiProjection.nearestGoalProjectedDate}
                       </span>
                       {aiProjection.nearestGoalStatus && (
-                        <span className={`text-[11px] font-bold ${nearestStatusColor}`}>
+                        <span className={`text-xs font-bold ${nearestStatusColor}`}>
                           · {aiProjection.nearestGoalStatus}
                         </span>
                       )}
@@ -1032,11 +1022,11 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <div className="space-y-1 text-xs text-slate-600 leading-relaxed">
                   <p>{aiProjection.projectionSummary}</p>
                   {aiProjection.accelerationTip && (
-                    <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                      <strong className="text-blue-700 dark:text-blue-400">Saran:</strong>{' '}
+                    <p className="text-xs font-medium text-slate-700">
+                      <strong className="text-blue-700">Saran:</strong>{' '}
                       {aiProjection.accelerationTip}
                     </p>
                   )}

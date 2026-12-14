@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { InvestmentAsset, InvestmentPriceHistory } from '../types';
 import { parseLocalDate, toLocalYYYYMMDD } from '../utils/accountingEngine';
 import { isGoldInvestmentAsset } from '../utils/goldPricing';
@@ -33,6 +34,8 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
     currency: 'IDR',
     minimumFractionDigits: 0,
   });
+
+  useEscapeClose(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -135,42 +138,42 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50 overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-4xl w-full shadow-xl overflow-hidden my-8">
         {/* Header */}
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-600/30 border border-blue-500/40 rounded-xl text-blue-400">
+            <div className="p-2.5 bg-blue-600/30 border border-blue-500/40 rounded-xl text-blue-300">
               <History className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
+              <h3 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
                 Riwayat & Tren Perubahan Harga Unit
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 Lacak pergerakan histori harga per unit aset investasi Anda dari waktu ke waktu
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer"
+            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
-          {/* Controls Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-850 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+          {/* Controls bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              <span className="text-xs font-bold text-slate-600 whitespace-nowrap">
                 Filter Aset:
               </span>
               <select
                 value={selectedAssetId}
                 onChange={(e) => setSelectedAssetId(e.target.value)}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="all">Semua Aset Portofolio ({investments.length})</option>
                 {investments.map((inv) => (
@@ -187,34 +190,34 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                 if (selectedAssetId !== 'all') setAddAssetId(selectedAssetId);
                 else setAddAssetId(investments[0]?.id || '');
               }}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               {showAddForm ? 'Tutup Form' : 'Catat Perubahan Harga Baru'}
             </button>
           </div>
 
-          {/* Add Form */}
+          {/* Add form */}
           {showAddForm && (
             <form
               onSubmit={handleAddPriceLog}
-              className="p-4 bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl space-y-4 animate-in fade-in duration-200"
+              className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-4 animate-in fade-in duration-200"
             >
-              <h4 className="text-xs font-black text-blue-900 dark:text-blue-200 uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-bold text-blue-900 uppercase tracking-wider flex items-center gap-2">
                 <Plus className="h-4 w-4 text-blue-600" />
                 Input Perubahan Harga Unit Terbaru
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
                     Pilih Aset
                   </label>
                   <select
                     value={addAssetId}
                     onChange={(e) => setAddAssetId(e.target.value)}
                     required
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-semibold"
                   >
                     {investments.map((inv) => (
                       <option key={inv.id} value={inv.id}>
@@ -225,7 +228,7 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
                     Tanggal Perubahan
                   </label>
                   <input
@@ -233,12 +236,12 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     value={addDate}
                     onChange={(e) => setAddDate(e.target.value)}
                     required
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
                     {isAddAssetGold ? 'Harga Jual / Buyback Baru (Rp)' : 'Harga Unit Baru (Rp)'}
                   </label>
                   <input
@@ -247,13 +250,13 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     onChange={(e) => setAddUnitPrice(Number(e.target.value))}
                     placeholder={isAddAssetGold ? 'Contoh: 1450000' : 'Contoh: 9500'}
                     required
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-xs font-bold font-mono"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold font-mono tabular-nums"
                   />
                 </div>
 
                 {isAddAssetGold && (
                   <div>
-                    <label className="text-[11px] font-bold text-amber-800 dark:text-amber-300 block mb-1">
+                    <label className="text-xs font-semibold text-amber-800 block mb-1">
                       Harga Beli Pasar Emas (Rp · Opsional)
                     </label>
                     <input
@@ -261,13 +264,13 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                       value={addBuyUnitPrice || ''}
                       onChange={(e) => setAddBuyUnitPrice(Number(e.target.value))}
                       placeholder="Contoh: 1580000"
-                      className="w-full bg-amber-50/60 dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-lg p-2 text-xs font-bold font-mono"
+                      className="w-full bg-amber-50/60 border border-amber-300 rounded-lg p-2 text-xs font-bold font-mono tabular-nums"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">
                     Catatan / Event
                   </label>
                   <input
@@ -275,7 +278,7 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     value={addNote}
                     onChange={(e) => setAddNote(e.target.value)}
                     placeholder="Contoh: Laporan Keuangan Q2"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-xs"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs"
                   />
                 </div>
               </div>
@@ -284,13 +287,13 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 rounded-lg cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200/50 rounded-lg cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-lg transition cursor-pointer"
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition cursor-pointer"
                 >
                   Simpan Catatan Harga
                 </button>
@@ -298,10 +301,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
             </form>
           )}
 
-          {/* Recharts Price Trend Chart */}
+          {/* Recharts price trend chart */}
           {chartData.length > 1 && (
-            <div className="p-4 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
-              <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2">
+              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
                 <LineChartIcon className="h-4 w-4 text-blue-600" />
                 Grafik Pergerakan Harga Unit (Histori)
               </h4>
@@ -347,15 +350,15 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
 
           {/* Table */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
               <History className="h-4 w-4 text-blue-600" />
               Tabel Catatan Histori Harga Unit ({filteredLogs.length})
             </h4>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  <tr className="bg-slate-100 text-xs font-bold uppercase tracking-wider text-slate-600">
                     <th className="p-3">Tanggal</th>
                     <th className="p-3">Nama Aset</th>
                     <th className="p-3 text-right">Harga Unit Lalu</th>
@@ -364,7 +367,7 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     <th className="p-3">Catatan / Keterangan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs font-mono">
+                <tbody className="divide-y divide-slate-200 text-xs font-mono tabular-nums">
                   {filteredLogs.map((log) => {
                     const prevPrice = log.previousUnitPrice || log.unitPrice;
                     const change = log.changePercentage !== undefined
@@ -376,34 +379,34 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     return (
                       <tr
                         key={log.id}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        className="hover:bg-slate-50 transition-colors"
                       >
-                        <td className="p-3 font-sans font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                        <td className="p-3 font-sans font-semibold text-slate-700 flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 text-slate-500" />
                           {log.date}
                         </td>
-                        <td className="p-3 font-sans font-bold text-slate-900 dark:text-slate-100">
+                        <td className="p-3 font-sans font-bold text-slate-900">
                           {log.assetName}
                         </td>
-                        <td className="p-3 text-right text-slate-500">
+                        <td className="p-3 text-right text-slate-600">
                           {formatterIDR.format(prevPrice)}
                         </td>
-                        <td className="p-3 text-right font-extrabold text-blue-600 dark:text-blue-400">
+                        <td className="p-3 text-right font-bold text-blue-700">
                           {formatterIDR.format(log.unitPrice)}
                           {log.buyUnitPrice && log.buyUnitPrice > 0 && (
-                            <span className="block text-[9px] font-semibold text-amber-700 dark:text-amber-400">
+                            <span className="block text-xs font-semibold text-amber-700">
                               Beli: {formatterIDR.format(log.buyUnitPrice)}
                             </span>
                           )}
                         </td>
                         <td className="p-3 text-center">
                           <span
-                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-xs font-bold ${
                               change > 0
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                ? 'bg-emerald-50 text-emerald-700'
                                 : change < 0
-                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-slate-100 text-slate-600'
                             }`}
                           >
                             {change > 0 && <ArrowUpRight className="h-3 w-3" />}
@@ -412,7 +415,7 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                             {change.toFixed(2)}%
                           </span>
                         </td>
-                        <td className="p-3 font-sans text-slate-600 dark:text-slate-400 italic text-[11px]">
+                        <td className="p-3 font-sans text-slate-600 italic text-xs">
                           {log.note || '-'}
                         </td>
                       </tr>
@@ -420,7 +423,7 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                   })}
                   {filteredLogs.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-slate-400 font-sans text-xs">
+                      <td colSpan={6} className="p-8 text-center text-slate-500 font-sans text-xs">
                         Belum ada riwayat perubahan harga untuk aset ini.
                       </td>
                     </tr>
@@ -430,10 +433,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex justify-end pt-2 border-t border-slate-200">
             <button
               onClick={onClose}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer"
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition cursor-pointer"
             >
               Tutup Modal
             </button>

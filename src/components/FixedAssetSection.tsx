@@ -464,7 +464,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                 Nilai Buku Aset Tetap &amp; KPR
               </span>
-              <span className="text-xl font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400 block">
+              <span className="text-xl font-black font-mono tabular-nums text-emerald-700 block">
                 {formatterIDR.format(combinedWealth.totalFixedAssetBookValue)}
               </span>
               <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 font-bold block">
@@ -481,8 +481,8 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               <span
                 className={`text-xl font-black font-mono tabular-nums block ${
                   combinedWealth.totalFixedAssetNetChange >= 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
                 }`}
               >
                 {combinedWealth.totalFixedAssetNetChange >= 0 ? '+' : ''}
@@ -523,11 +523,11 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
         </div>
       )}
 
-      {/* FIXED ASSETS & KPR REGISTRY */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+      {/* Fixed assets and KPR registry */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
-            <Building2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <Building2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <div>
               <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                 Daftar Aset Tetap, Properti KPR &amp; Penyusutan
@@ -569,7 +569,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               <button
                 type="button"
                 onClick={openAddModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Tambah Aset Tetap
@@ -630,9 +630,9 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                             className={`text-[11px] font-bold ${
                               asset.isKprLinked
                                 ? val.isPaidOff
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-amber-600 dark:text-amber-400'
-                                : 'text-blue-600 dark:text-blue-400'
+                                  ? 'text-emerald-700'
+                                  : 'text-amber-700'
+                                : 'text-blue-700'
                             }`}
                           >
                             · {fundingLabel}
@@ -713,7 +713,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                             onClick={() => setConfirmDeleteId(asset.id)}
                             title={
                               val.isKprActive
-                                ? 'KPR masih aktif — kelola atau lunasi fasilitas KPR melalui tab Perhitungan Utang & KPR.'
+                                ? 'KPR masih aktif. Kelola atau lunasi fasilitas KPR melalui tab Perhitungan Utang & KPR.'
                                 : 'Hapus aset tetap ini'
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition cursor-pointer"
@@ -757,26 +757,26 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                     </div>
                   )}
 
-                  {/* 4 Numeric Valuation Metrics */}
+                  {/* 4 numeric valuation metrics */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                      <span className="text-xs font-semibold text-slate-600 block">
                         Basis Diakui
                       </span>
-                      <span className="font-mono tabular-nums font-extrabold text-slate-900 dark:text-slate-100 mt-0.5 block">
+                      <span className="font-mono tabular-nums font-bold text-slate-900 mt-0.5 block">
                         {formatterIDR.format(val.basisValue)}
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                      <span className="text-xs font-semibold text-slate-600 block">
                         Efek Laju ({val.elapsedDays} hr)
                       </span>
                       <span
-                        className={`font-mono tabular-nums font-extrabold mt-0.5 block ${
+                        className={`font-mono tabular-nums font-bold mt-0.5 block ${
                           val.autoAdjustment >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-emerald-700'
+                            : 'text-rose-700'
                         }`}
                       >
                         {val.autoAdjustment >= 0 ? '+' : ''}
@@ -784,15 +784,15 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+                      <span className="text-xs font-semibold text-slate-600 block">
                         Revaluasi Manual ({(asset.manualAdjustments || []).length})
                       </span>
                       <span
-                        className={`font-mono tabular-nums font-extrabold mt-0.5 block ${
+                        className={`font-mono tabular-nums font-bold mt-0.5 block ${
                           val.manualNetAdjustment >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-emerald-700'
+                            : 'text-rose-700'
                         }`}
                       >
                         {val.manualNetAdjustment >= 0 ? '+' : ''}
@@ -800,11 +800,11 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                    <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
+                      <span className="text-xs font-semibold text-emerald-700 block">
                         Nilai Buku Bersih
                       </span>
-                      <span className="font-mono tabular-nums font-black text-emerald-700 dark:text-emerald-300 text-sm mt-0.5 block">
+                      <span className="font-mono tabular-nums font-black text-emerald-700 text-sm mt-0.5 block">
                         {formatterIDR.format(val.currentBookValue)}
                       </span>
                     </div>
@@ -816,19 +816,19 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
         )}
       </div>
 
-      {/* MODAL 1: TAMBAH / BELI ASET TETAP BARU */}
+      {/* Modal 1: Add or buy fixed asset */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="font-black text-slate-900 dark:text-slate-100 text-sm uppercase tracking-wider flex items-center gap-2">
+        <div className="fixed inset-0 bg-slate-950/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-blue-600" />
                 Catat / Beli Aset Tetap Baru
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1050,19 +1050,19 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
         </div>
       )}
 
-      {/* MODAL 2: EDIT ASET TETAP */}
+      {/* Modal 2: Edit fixed asset */}
       {editingAsset && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md p-6 space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="font-black text-slate-900 dark:text-slate-100 text-sm uppercase tracking-wider flex items-center gap-2">
+        <div className="fixed inset-0 bg-slate-950/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <Edit2 className="h-4 w-4 text-blue-600" />
                 Edit Detail Aset Tetap
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingAssetId(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1125,7 +1125,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 disabled:opacity-60"
                   />
                   {editingAsset.isKprLinked && (
-                    <span className="text-[10px] text-slate-400 mt-1 block">
+                    <span className="text-xs text-slate-500 mt-1 block">
                       Mengikuti harga properti KPR
                     </span>
                   )}
@@ -1178,24 +1178,24 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
         </div>
       )}
 
-      {/* MODAL 3: REVALUASI MANUAL & PENYESUAIAN LAJU TAHUNAN */}
+      {/* Modal 3: Manual revaluation and annual rate adjustment */}
       {revalAsset && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="fixed inset-0 bg-slate-950/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-black text-slate-900 dark:text-slate-100 text-sm uppercase tracking-wider flex items-center gap-2">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <SlidersHorizontal className="h-4 w-4 text-blue-600" />
                   Revaluasi &amp; Laju Nilai: {revalAsset.name}
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-600 mt-0.5">
                   Sesuaikan persentase otomatis tahunan atau catat penambahan/penyusutan nilai manual.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setRevalAssetId(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1206,22 +1206,22 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               const depPreview = calculateAssetDepreciation(revalAsset, debts, todayStr);
               return (
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 grid grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-3 gap-3 text-xs">
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-xs font-semibold text-slate-600 block">
                         Basis Diakui
                       </span>
-                      <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                      <span className="font-mono tabular-nums font-bold text-slate-900">
                         {formatterIDR.format(liveVal.basisValue)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-xs font-semibold text-slate-600 block">
                         Total Penyesuaian
                       </span>
                       <span
                         className={`font-mono tabular-nums font-bold ${
-                          liveVal.totalNetValueChange >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                          liveVal.totalNetValueChange >= 0 ? 'text-emerald-700' : 'text-rose-700'
                         }`}
                       >
                         {liveVal.totalNetValueChange >= 0 ? '+' : ''}
@@ -1229,10 +1229,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-xs font-semibold text-slate-600 block">
                         Nilai Buku Kini
                       </span>
-                      <span className="font-mono tabular-nums font-black text-blue-600 dark:text-blue-400">
+                      <span className="font-mono tabular-nums font-bold text-blue-700">
                         {formatterIDR.format(liveVal.currentBookValue)}
                       </span>
                     </div>
@@ -1319,8 +1319,8 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                   onClick={() => setAdjType('appreciation')}
                   className={`py-2 px-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
                     adjType === 'appreciation'
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
                   }`}
                 >
                   <TrendingUp className="h-3.5 w-3.5" />
@@ -1342,31 +1342,31 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Nominal Penyesuaian (Rp)
                   </label>
                   <FormattedNumberInput
                     value={adjAmount}
                     onChange={(_, numVal) => setAdjAmount(numVal)}
                     placeholder="Contoh: 5.000.000"
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-mono tabular-nums font-bold text-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Tanggal Penyesuaian
                   </label>
                   <input
                     type="date"
                     value={adjDate}
                     onChange={(e) => setAdjDate(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-bold text-slate-800 dark:text-slate-100"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-bold text-slate-800"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Keterangan / Alasan Penyesuaian
                 </label>
                 <input
@@ -1393,26 +1393,26 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                 Riwayat Revaluasi Manual ({(revalAsset.manualAdjustments || []).length})
               </span>
               {(revalAsset.manualAdjustments || []).length === 0 ? (
-                <p className="text-[11px] text-slate-400 italic">
+                <p className="text-xs text-slate-500 italic">
                   Belum ada catatan penyesuaian manual untuk aset ini.
                 </p>
               ) : (
-                <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
+                <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
                   {(revalAsset.manualAdjustments || []).map((adj) => (
                     <div
                       key={adj.id}
-                      className="p-2.5 flex items-center justify-between gap-2 bg-slate-50/40 dark:bg-slate-800/30"
+                      className="p-2.5 flex items-center justify-between gap-2 bg-slate-50/40"
                     >
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                        <p className="font-bold text-slate-800 truncate">
                           {adj.note}
                         </p>
-                        <span className="text-[10px] font-mono text-slate-400">{adj.date}</span>
+                        <span className="text-xs font-mono text-slate-500">{adj.date}</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span
-                          className={`font-mono tabular-nums font-black ${
-                            adj.type === 'appreciation' ? 'text-emerald-600' : 'text-rose-600'
+                          className={`font-mono tabular-nums font-bold ${
+                            adj.type === 'appreciation' ? 'text-emerald-700' : 'text-rose-700'
                           }`}
                         >
                           {adj.type === 'appreciation' ? '+' : '-'}
@@ -1422,7 +1422,7 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteAdjustment(revalAsset.id, adj.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer"
                             title="Hapus penyesuaian"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

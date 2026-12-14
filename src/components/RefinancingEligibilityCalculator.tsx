@@ -359,7 +359,7 @@ export const RefinancingEligibilityCalculator: React.FC<
         {isLoading && (
           <div aria-busy="true" className="space-y-5 animate-pulse">
             <div className="text-xs text-slate-500 flex items-center gap-2">
-              <Globe className="h-3.5 w-3.5 text-slate-400" />
+              <Globe className="h-3.5 w-3.5 text-slate-500" />
               <span>
                 Menelusuri benchmark suku bunga pasar terkini via Google Search Grounding...
               </span>
@@ -507,7 +507,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                 </div>
                 <div className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
                   {portfolioAnalysis.weightedAvgCurrentApr.toFixed(1)}%
-                  <span className="text-slate-400 mx-1.5">→</span>
+                  <span className="text-slate-500 mx-1.5">→</span>
                   <span className="text-emerald-700">
                     {portfolioAnalysis.weightedAvgMarketApr.toFixed(1)}%
                   </span>
@@ -764,7 +764,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                                 />
                                 <span className="text-[11px] text-slate-500">%</span>
                               </div>
-                              <div className="text-[10px] text-slate-400 font-mono tabular-nums mt-0.5">
+                              <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                                 Pasar {item.marketRangeLow.toFixed(1)}–
                                 {item.marketRangeHigh.toFixed(1)}%
                               </div>
@@ -782,7 +782,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                                   ? `+${formatterIDR.format(item.netSavings)}`
                                   : formatterIDR.format(item.netSavings)}
                               </div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">
+                              <div className="text-xs text-slate-500 mt-0.5">
                                 {repaymentMode === 'same-term' &&
                                 item.monthlyCashflowSavings > 0
                                   ? `-${formatterIDR.format(item.monthlyCashflowSavings)}/bln`
@@ -796,7 +796,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                             <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
                               {item.breakEvenMonths !== null
                                 ? `${item.breakEvenMonths} bln`
-                                : '—'}
+                                : '-'}
                             </td>
 
                             <td className="py-3 px-4 whitespace-nowrap">
@@ -923,16 +923,16 @@ export const RefinancingEligibilityCalculator: React.FC<
                       className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 underline underline-offset-2 decoration-slate-300 hover:decoration-slate-600 transition-colors max-w-xs truncate"
                       title={src.title}
                     >
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-xs text-slate-500">
                         [{idx + 1}]
                       </span>
                       <span className="truncate">{src.title}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                      <ExternalLink className="h-3 w-3 shrink-0 text-slate-500" />
                     </a>
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-500">
                   Pencarian pasar selesai dilakukan pada {marketData.asOfDate}.
                 </p>
               )}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { InvestmentAsset, Transaction } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { parseLocalDate } from '../utils/accountingEngine';
@@ -13,7 +14,7 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
-  Sparkles,
+  BarChart3,
   ExternalLink,
   AlertTriangle,
   Check,
@@ -404,6 +405,8 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
   );
   const [yieldPrepopulatedFromAi, setYieldPrepopulatedFromAi] = useState<boolean>(false);
 
+  useEscapeClose(isOpen, onClose);
+
   // Sync selected asset when modal opens or row asset changes
   useEffect(() => {
     if (!isOpen) return;
@@ -696,8 +699,8 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
       : selectedAsset?.name || 'Aset Terpilih';
 
   return (
-    <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-5xl w-full shadow-xl overflow-hidden my-6">
+    <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50 overflow-y-auto">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-5xl w-full shadow-xl overflow-hidden my-6">
         {/* Header */}
         <div className="px-6 py-5 bg-slate-900 text-white flex items-center justify-between gap-4 border-b border-slate-800">
           <div className="flex items-center gap-3 min-w-0">
@@ -717,7 +720,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
             type="button"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer shrink-0"
+            className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -762,7 +765,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   value={tickerInput}
                   onChange={(e) => setTickerInput(e.target.value.toUpperCase())}
                   placeholder="Otomatis via AI / isi mis. BBCA"
-                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-sm font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
@@ -773,9 +776,9 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                     onClick={handleFetchAiYield}
                     disabled={aiYieldStatus === 'loading'}
                     title="Ambil rata-rata dividend yield pasar terkini menggunakan Gemini AI berdasarkan ticker aset"
-                    className="px-3.5 py-2.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3.5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <Sparkles
+                    <BarChart3
                       className={`h-3.5 w-3.5 ${
                         aiYieldStatus === 'loading' ? 'animate-spin' : ''
                       }`}
@@ -801,7 +804,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
             {/* Clean unboxed historical provenance metadata */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 pt-2 border-t border-slate-200/80">
               <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                <Info className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <Info className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
                 Basis Tren Historis ({assetLabel})
               </span>
               <span aria-hidden="true">·</span>
@@ -826,12 +829,12 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
             )}
 
             {aiYieldStatus === 'success' && aiYieldResult && (
-              <div className="p-3.5 bg-white border border-indigo-200 rounded-lg space-y-2">
+              <div className="p-3.5 bg-white border border-blue-200 rounded-lg space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    <span className="inline-flex items-center gap-1 font-bold text-indigo-700">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                      Data Pasar AI ({aiYieldResult.tickerUsed})
+                    <span className="inline-flex items-center gap-1 font-bold text-blue-700">
+                      <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                      Data Pasar ({aiYieldResult.tickerUsed})
                     </span>
                     <span aria-hidden="true" className="text-slate-300">·</span>
                     <span className="font-mono tabular-nums text-emerald-700 font-semibold">
@@ -856,7 +859,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   <button
                     type="button"
                     onClick={applyAiGrowthAndFrequency}
-                    className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Check className="h-3.5 w-3.5" />
                     Terapkan Juga Growth &amp; Frekuensi
@@ -876,7 +879,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                         href={src.uri}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
+                        className="inline-flex items-center gap-1 text-blue-700 hover:underline"
                       >
                         {src.title}
                         <ExternalLink className="h-3 w-3" />
@@ -950,7 +953,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   onChange={(e) => setHorizonYears(Number(e.target.value))}
                   className="w-full accent-emerald-600 cursor-pointer mt-2"
                 />
-                <div className="flex justify-between text-[11px] text-slate-400 font-mono tabular-nums mt-0.5">
+                <div className="flex justify-between text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                   <span>1 thn</span>
                   <span>15 thn</span>
                   <span>30 thn</span>
@@ -1078,7 +1081,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
 
           {investments.length === 0 ? (
             <div className="p-8 text-center bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-              <Coins className="h-8 w-8 text-slate-400 mx-auto" />
+              <Coins className="h-8 w-8 text-slate-500 mx-auto" />
               <p className="text-sm font-semibold text-slate-700">
                 Belum ada aset investasi tercatat untuk disimulasikan.
               </p>
@@ -1131,7 +1134,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   <span className="text-xs font-semibold text-slate-600 block">
                     Dividen Tahun ke-{simulation.safeHorizon}
                   </span>
-                  <div className="text-lg font-extrabold text-indigo-700 font-mono tabular-nums mt-1">
+                  <div className="text-lg font-extrabold text-blue-700 font-mono tabular-nums mt-1">
                     {formatterIDR.format(simulation.lastRow.dripAnnualNetDividend)}
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-1">
@@ -1145,7 +1148,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4 text-emerald-600" />
+                      <TrendingUp className="h-4 w-4 text-emerald-700" />
                       Perbandingan Pertumbuhan Kekayaan: DRIP vs Dividen Tunai
                     </h4>
                     <p className="text-xs text-slate-500">
@@ -1266,7 +1269,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                             <td className="py-2.5 px-4 text-right font-bold text-emerald-700">
                               {formatterIDR.format(row.dripTotalValue)}
                             </td>
-                            <td className="py-2.5 px-4 text-right text-emerald-600">
+                            <td className="py-2.5 px-4 text-right text-emerald-700">
                               {formatterIDR.format(row.dripAnnualNetDividend)}
                             </td>
                             <td className="py-2.5 px-4 text-right text-slate-700">

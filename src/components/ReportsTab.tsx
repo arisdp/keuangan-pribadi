@@ -106,7 +106,6 @@ import {
   Scale, 
   Layers, 
   HelpCircle,
-  Sparkles,
   ArrowUpRight,
   ArrowDownRight,
   RefreshCw,
@@ -569,7 +568,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     [sankeyPeriodIndex, periodFilter]
   );
 
-  // --- 1. CASHFLOW STATEMENT CALCULATIONS (Standardized 3-Activity Engine) ---
+  // Cashflow statement calculations (standardized 3-activity engine)
   const cashflowData = useMemo(() => {
     return calculateCashFlowStatement(filteredTxs, accounts);
   }, [filteredTxs, accounts]);
@@ -578,12 +577,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     return syncKprDebtsToFixedAssets(fixedAssets, debts);
   }, [fixedAssets, debts]);
 
-  // --- 2. BALANCE SHEET CALCULATIONS ---
+  // Balance sheet calculations
   const balanceSheetData = useMemo(() => {
     return calculateBalanceSheet(accounts, emergencyTransactions, investments, debts, syncedFixedAssets, journalLines, coaList);
   }, [accounts, emergencyTransactions, investments, debts, syncedFixedAssets, journalLines, coaList]);
 
-  // --- 3. BUDGET VS REALIZATION CALCULATIONS (O(M_currentMonth + B) via Map Bucket) ---
+  // Budget vs realization calculations via month map bucket
   const baseBudgetVsRealization = useMemo(() => {
     const currentMonthEntries =
       sankeyPeriodIndex.byMonth.get(sankeyPeriodIndex.currentLocalMonth) ?? [];
@@ -642,7 +641,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       } else {
         if (usagePercent > 100) {
           status = 'Over Budget';
-          statusBg = 'bg-rose-100 text-rose-800 border-rose-300 font-extrabold animate-pulse';
+          statusBg = 'bg-rose-100 text-rose-800 border-rose-300 font-extrabold';
         } else if (usagePercent >= 90) {
           status = 'Kritis';
           statusBg = 'bg-rose-50 text-rose-700 border-rose-200';
@@ -718,7 +717,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     }));
   }, [budgetVsRealization]);
 
-  // --- 4. ADVANCED ANALYTICS CALCULATIONS (O(1) Month Map Bucket Lookups) ---
+  // Advanced analytics calculations (month map bucket lookups)
   // A. YoY Comparison (Current Month vs Same Month Last Year via Map O(1) lookup)
   const yoyComparisonData = useMemo(() => {
     const now = new Date();
@@ -755,7 +754,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       .slice(0, 5);
   }, [sankeyPeriodIndex]);
 
-  // C. Daily Expense Heatmap (Last 30 Days — inspect only current & previous month buckets)
+  // Daily expense heatmap (last 30 days, current and previous month buckets)
   const heatmapData = useMemo(() => {
     const data = [];
     const now = new Date();
@@ -844,7 +843,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* MODAL EKSPOR LAPORAN PDF TERSTRUKTUR (NERACA & LABA-RUGI BULANAN) */}
       {showExportModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
           onClick={() => !isExporting && setShowExportModal(false)}
         >
           <div
@@ -1142,8 +1141,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               onClick={() => onChangeUiMode('advanced')}
               className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Buka Adjusting Entries &amp; AI COA (Mode Usaha / Audit)</span>
+              <Sliders className="h-3.5 w-3.5 text-blue-700" />
+              <span>Buka Adjusting Entries &amp; Audit COA (Mode Usaha / Audit)</span>
             </button>
           )}
         </div>
@@ -1614,7 +1613,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* VIEW 2: REPORT - NERACA (BALANCE SHEET) */}
       {activeReport === 'balance-sheet' && (
         <div className="space-y-6 animate-fadeIn">
-          {/* Balance Status Banner — driven by Total Debit = Total Kredit from journal lines */}
+          {/* Balance status banner driven by Total Debit = Total Kredit from journal lines */}
           <div
             className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
               balanceSheetData.isBalanced === null
@@ -1625,22 +1624,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             }`}
           >
             <div className="flex items-center gap-3">
-              <ShieldCheck className={`h-6 w-6 shrink-0 ${balanceSheetData.isBalanced === null ? 'text-slate-500' : balanceSheetData.isBalanced ? 'text-emerald-600' : 'text-rose-500'}`} />
+              <ShieldCheck className={`h-6 w-6 shrink-0 ${balanceSheetData.isBalanced === null ? 'text-slate-500' : balanceSheetData.isBalanced ? 'text-emerald-700' : 'text-rose-700'}`} />
               <div>
                 <p className="font-extrabold text-xs uppercase tracking-wider">
                   {balanceSheetData.isBalanced === null
                     ? 'Keseimbangan belum diverifikasi tanpa jurnal'
                     : balanceSheetData.isBalanced
-                    ? 'Neraca Seimbang — Persamaan Dasar Akuntansi (Aset = Kewajiban + Ekuitas)'
-                    : '⚠️ Neraca Tidak Seimbang — Periksa Jurnal Entri Anda'}
+                    ? 'Neraca Seimbang: Persamaan Dasar Akuntansi (Aset = Kewajiban + Ekuitas)'
+                    : 'Neraca Tidak Seimbang: Periksa Jurnal Entri Anda'}
                 </p>
                 {balanceSheetData.totalDebits !== undefined && balanceSheetData.totalCredits !== undefined ? (
-                  <p className="text-xs mt-1 font-mono">
+                  <p className="text-xs mt-1 font-mono tabular-nums">
                     <span className="text-blue-700 font-bold">Total Debit: {formatterIDR.format(balanceSheetData.totalDebits)}</span>
                     <span className="mx-2 text-slate-400">|</span>
-                    <span className="text-purple-700 font-bold">Total Kredit: {formatterIDR.format(balanceSheetData.totalCredits)}</span>
+                    <span className="text-slate-700 font-bold">Total Kredit: {formatterIDR.format(balanceSheetData.totalCredits)}</span>
                     {balanceSheetData.isBalanced === false && (
-                      <span className="ml-2 text-rose-600 font-bold">
+                      <span className="ml-2 text-rose-700 font-bold">
                         Selisih: {formatterIDR.format(Math.abs(balanceSheetData.totalDebits - balanceSheetData.totalCredits))}
                       </span>
                     )}
@@ -1652,8 +1651,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 )}
               </div>
             </div>
-            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-500' : balanceSheetData.isBalanced ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-              {balanceSheetData.isBalanced === null ? 'NOT VERIFIED' : balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
+            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-600' : balanceSheetData.isBalanced ? 'bg-emerald-700' : 'bg-rose-700'}`}>
+              {balanceSheetData.isBalanced === null ? 'NOT VERIFIED' : balanceSheetData.isBalanced ? 'BALANCED' : 'UNBALANCED'}
             </span>
           </div>
 
@@ -1881,13 +1880,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
 
-          {/* COA TRIAL BALANCE — Neraca Saldo Buku Besar per Akun COA */}
+          {/* COA Trial Balance */}
           {journalLines.length > 0 && (
             isPersonalMode && !showTrialBalanceInPersonal ? (
               <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className={`px-2 py-0.5 text-[10px] font-black rounded-lg uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
-                    {balanceSheetData.isBalanced ? 'Trial Balance Seimbang ✓' : 'Trial Balance Perlu Cek'}
+                  <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${balanceSheetData.isBalanced ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                    {balanceSheetData.isBalanced ? 'Trial Balance Seimbang' : 'Trial Balance Perlu Cek'}
                   </span>
                   <span className="text-xs text-slate-600 font-medium">
                     Tabel Debit/Kredit Buku Besar COA diringkas pada Mode Personal.
@@ -1902,13 +1901,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </button>
               </div>
             ) : (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-extrabold text-xs uppercase tracking-wider text-amber-300">
-                    Neraca Saldo COA — Buku Besar per Akun (Trial Balance)
+                    Neraca Saldo COA: Buku Besar per Akun (Trial Balance)
                   </h3>
-                  <p className="text-[10px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-300 mt-0.5">
                     Total Debit harus sama dengan Total Kredit sesuai prinsip double-entry.
                   </p>
                 </div>
@@ -1917,13 +1916,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowTrialBalanceInPersonal(false)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
                     >
                       Sembunyikan
                     </button>
                   )}
-                  <span className={`px-2 py-0.5 text-[10px] font-black rounded-lg uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>
-                    {balanceSheetData.isBalanced ? 'BALANCED ✓' : 'UNBALANCED ✗'}
+                  <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`}>
+                    {balanceSheetData.isBalanced ? 'BALANCED' : 'UNBALANCED'}
                   </span>
                 </div>
               </div>
@@ -1932,12 +1931,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-[10px] w-16">Kode</th>
-                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-[10px]">Nama Akun</th>
-                      <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-[10px] w-20">Kategori</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-blue-600 uppercase tracking-wider text-[10px] w-32">Total Debit</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-purple-600 uppercase tracking-wider text-[10px] w-32">Total Kredit</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-[10px] w-32">Saldo Akhir</th>
+                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs w-16">Kode</th>
+                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Nama Akun</th>
+                      <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-20">Kategori</th>
+                      <th className="px-4 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs w-32">Total Debit</th>
+                      <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-32">Total Kredit</th>
+                      <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs w-32">Saldo Akhir</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1970,11 +1969,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           {sorted.map((row) => {
                             const coa = coaList.find(c => c.code === row.coaCode);
                             const coaName = coa?.name || DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || `COA ${row.coaCode}`;
-                            const catName = coa?.category || '—';
+                            const catName = coa?.category || '-';
                             const isCredit = coa?.normalBalance === 'Kredit';
                             return (
                               <tr key={row.coaCode} className="hover:bg-slate-50 transition">
-                                <td className="px-4 py-2 font-mono text-slate-500 font-bold whitespace-nowrap">
+                                <td className="px-4 py-2 font-mono text-slate-600 font-bold whitespace-nowrap">
                                   <div className="inline-flex items-center gap-2">
                                     <CoaIconBadge
                                       coa={coa}
@@ -1988,18 +1987,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                 </td>
                                 <td className="px-4 py-2 text-slate-700 font-semibold">{coaName}</td>
                                 <td className="px-4 py-2 text-center">
-                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>
+                                  <span className={`px-1.5 py-0.5 rounded text-xs font-bold uppercase ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>
                                     {catName}
                                   </span>
                                 </td>
-                                <td className="px-4 py-2 text-right font-mono text-blue-700 font-semibold">
-                                  {row.debitTotal > 0 ? formatterIDR.format(row.debitTotal) : '—'}
+                                <td className="px-4 py-2 text-right font-mono tabular-nums text-blue-700 font-semibold">
+                                  {row.debitTotal > 0 ? formatterIDR.format(row.debitTotal) : '-'}
                                 </td>
-                                <td className="px-4 py-2 text-right font-mono text-purple-700 font-semibold">
-                                  {row.creditTotal > 0 ? formatterIDR.format(row.creditTotal) : '—'}
+                                <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-700 font-semibold">
+                                  {row.creditTotal > 0 ? formatterIDR.format(row.creditTotal) : '-'}
                                 </td>
-                                <td className={`px-4 py-2 text-right font-mono font-black ${
-                                  row.balance > 0 ? (isCredit ? 'text-rose-700' : 'text-emerald-700') : row.balance < 0 ? 'text-rose-500' : 'text-slate-400'
+                                <td className={`px-4 py-2 text-right font-mono tabular-nums font-black ${
+                                  row.balance > 0 ? (isCredit ? 'text-rose-700' : 'text-emerald-700') : row.balance < 0 ? 'text-rose-700' : 'text-slate-500'
                                 }`}>
                                   {row.balance !== 0 ? formatterIDR.format(row.balance) : '0'}
                                 </td>
@@ -2008,14 +2007,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           })}
                           <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
                             <td colSpan={3} className="px-4 py-3 uppercase tracking-wider">GRAND TOTAL</td>
-                            <td className="px-4 py-3 text-right font-mono text-blue-300">
+                            <td className="px-4 py-3 text-right font-mono tabular-nums text-blue-300">
                               {formatterIDR.format(grandDebit)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-purple-300">
+                            <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-200">
                               {formatterIDR.format(grandCredit)}
                             </td>
-                            <td className={`px-4 py-3 text-right font-mono ${Math.abs(grandDebit - grandCredit) < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {Math.abs(grandDebit - grandCredit) < 1 ? 'BALANCE ✓' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
+                            <td className={`px-4 py-3 text-right font-mono tabular-nums ${Math.abs(grandDebit - grandCredit) < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {Math.abs(grandDebit - grandCredit) < 1 ? 'BALANCE' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
                             </td>
                           </tr>
                         </>
@@ -2083,7 +2082,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
 
-          {/* RECHARTS VISUALIZATION CHART (FULL WIDTH — TANPA DUPLIKASI TREN 6 BULAN) */}
+          {/* Budget visualization chart */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">

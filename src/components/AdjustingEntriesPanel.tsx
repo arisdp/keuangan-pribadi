@@ -299,40 +299,39 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* HEADER & NON-CASH ACCOUNTING PRINCIPLE BANNER */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-3.5">
-            <div className="p-3 rounded-xl bg-slate-900 dark:bg-blue-600 text-white shrink-0">
+            <div className="p-3 rounded-lg bg-slate-900 text-white shrink-0">
               <BookOpenCheck className="h-5 w-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+                <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                   Adjusting Entries (Jurnal Penyesuaian Otomatis)
                 </h3>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
                   Jurnal Non-Kas + Sinkron Neraca
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+              <p className="text-xs text-slate-600 font-medium mt-1">
                 Menghitung akrual bunga utang berjalan berdasarkan durasi tanpa mengubah saldo kas/bank. Portofolio investasi finansial dinilai otomatis secara Mark-to-Market (COA 1580 ↔ 3300 OCI), bukan depresiasi garis lurus.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
               <Calendar className="h-4 w-4 text-slate-500 shrink-0" />
               <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase text-slate-400 leading-none">
+                <span className="text-xs font-bold text-slate-600 leading-none">
                   Tanggal Cutoff
                 </span>
                 <input
                   type="date"
                   value={cutoffDate}
                   onChange={(e) => setCutoffDate(e.target.value || todayStr)}
-                  className="bg-transparent text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none mt-0.5"
+                  className="bg-transparent text-xs font-mono font-bold text-slate-800 focus:outline-none mt-0.5"
                 />
               </div>
             </div>
@@ -341,7 +340,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
               type="button"
               onClick={handleApplySelected}
               disabled={selectedDrafts.length === 0}
-              className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white text-xs font-extrabold transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 flex items-center gap-2"
+              className="px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-extrabold transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 flex items-center gap-2"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>Terapkan Jurnal ({selectedDrafts.length})</span>
@@ -349,65 +348,62 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           </div>
         </div>
 
-        {/* 3 SUMMARY METRICS */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl border border-blue-200/80 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider">
+          <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-1">
+            <div className="flex items-center justify-between text-xs font-bold text-blue-700">
               <span>Nilai Wajar Investasi (MTM Otomatis)</span>
-              <Scale className="h-4 w-4 text-blue-600" />
+              <Scale className="h-4 w-4 text-blue-700" />
             </div>
-            <p className={`text-xl font-black font-mono tabular-nums ${investmentMtmSummary.unrealizedDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+            <p className={`text-xl font-black font-mono tabular-nums ${investmentMtmSummary.unrealizedDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
               {investmentMtmSummary.unrealizedDelta >= 0 ? '+' : ''}
               {formatterIDR.format(investmentMtmSummary.unrealizedDelta)}
             </p>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               COA 1580 ↔ 3300 OCI · {investmentMtmSummary.activeCount} aset aktif (bukan depresiasi 5%/thn)
             </p>
           </div>
 
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-600">
               <span>Akrual Bunga Utang Terpilih</span>
-              <Percent className="h-4 w-4 text-rose-600" />
+              <Percent className="h-4 w-4 text-rose-700" />
             </div>
-            <p className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="text-xl font-black font-mono tabular-nums text-slate-900">
               {formatterIDR.format(summaryTotals.interestTotal)}
             </p>
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               Dr 5810 Beban Bunga Akrual · Cr 2390 Utang Bunga Akrual
             </p>
           </div>
 
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-600">
               <span>Penyesuaian Periode {periodKey}</span>
-              <Scale className="h-4 w-4 text-emerald-600" />
+              <Scale className="h-4 w-4 text-emerald-700" />
             </div>
-            <p className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="text-xl font-black font-mono tabular-nums text-slate-900">
               {formatterIDR.format(summaryTotals.postedPeriodTotal)}
             </p>
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               {postedAdjustments.filter((tx) => tx.adjustmentPeriodKey === periodKey).length} entri non-kas terposting periode ini
             </p>
           </div>
         </div>
 
-        {/* PERSONAL INVESTMENT ACCOUNTING POLICY BANNER */}
-        <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60 flex items-start gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
-          <Info className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-900">
+          <Info className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-bold">
               Standar Akuntansi Investasi Pribadi Aktif: Mark-to-Market (1580 ↔ 3300 OCI)
             </p>
-            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
-              Aset investasi finansial tidak disusutkan garis lurus. Cukup perbarui harga pasar di tab <strong>Investasi &amp; Portofolio</strong> — selisih nilai wajar otomatis tercatat ke COA <code>1580</code> &amp; <code>3300</code> sehingga Neraca selalu seimbang tanpa mencemari Laba-Rugi. Jika masih ada entri depresiasi investasi lama di riwayat bawah, Anda tetap dapat membaliknya (Reverse).
+            <p className="text-xs text-emerald-800 leading-relaxed">
+              Aset investasi finansial tidak disusutkan garis lurus. Cukup perbarui harga pasar di tab <strong>Investasi &amp; Portofolio</strong>, maka selisih nilai wajar otomatis tercatat ke COA <code>1580</code> &amp; <code>3300</code> sehingga Neraca selalu seimbang tanpa mencemari Laba-Rugi. Jika masih ada entri depresiasi investasi lama di riwayat bawah, Anda tetap dapat membaliknya (Reverse).
             </p>
           </div>
         </div>
 
-        {/* FILTER CONTROLS */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-fit">
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg w-fit">
             {[
               { id: 'all', label: `Semua Akrual Utang (${drafts.length})` },
               {
@@ -419,10 +415,10 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterType(tab.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   filterType === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    ? 'bg-white text-blue-700 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {tab.label}
@@ -431,22 +427,21 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           </div>
         </div>
 
-        {/* PREVIEW TABLE OR EMPTY STATE */}
         {filteredDrafts.length === 0 ? (
-          <div className="py-10 px-4 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
-            <Info className="h-8 w-8 text-slate-400 mx-auto" />
-            <h4 className="text-sm font-extrabold text-slate-700 dark:text-slate-200">
+          <div className="py-10 px-4 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50 space-y-2">
+            <Info className="h-8 w-8 text-slate-500 mx-auto" />
+            <h4 className="text-sm font-extrabold text-slate-700">
               Belum Ada Utang Berbunga Aktif untuk Akrual Bunga
             </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-xs text-slate-600 max-w-md mx-auto">
               Tambahkan pinjaman atau KPR berbunga untuk menghitung akrual bunga berjalan secara otomatis. Penyusutan Aset Tetap dikelola di tab Investasi &amp; Aset Tetap.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                   <th className="py-2.5 px-3 w-10 text-center">
                     <input
                       type="checkbox"
@@ -470,7 +465,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                   <th className="py-2.5 px-3 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {filteredDrafts.map((item) => {
                   const isChecked = Boolean(selectedIds[item.id]);
                   const isDep = item.type === 'investment_depreciation';
@@ -479,10 +474,10 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                       key={item.id}
                       className={`transition-colors ${
                         item.alreadyPostedThisPeriod
-                          ? 'bg-slate-50/60 dark:bg-slate-800/30 opacity-75'
+                          ? 'bg-slate-50 opacity-75'
                           : isChecked
-                          ? 'bg-blue-50/40 dark:bg-blue-950/20'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          ? 'bg-blue-50/40'
+                          : 'hover:bg-slate-50'
                       }`}
                     >
                       <td className="py-2.5 px-3 text-center">
@@ -492,7 +487,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                           disabled={item.adjustmentAmount <= 0 || item.alreadyPostedThisPeriod}
                           title={
                             item.alreadyPostedThisPeriod
-                              ? 'Sudah diposting pada periode ini — hapus jurnal terkait terlebih dahulu jika ingin memposting ulang.'
+                              ? 'Sudah diposting pada periode ini. Hapus jurnal terkait terlebih dahulu jika ingin memposting ulang.'
                               : undefined
                           }
                           onChange={(e) =>
@@ -507,23 +502,23 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                       <td className="py-2.5 px-3 min-w-[240px]">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                            className={`text-xs font-bold px-1.5 py-0.5 rounded ${
                               isDep
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
                             }`}
                           >
                             {isDep ? 'Depresiasi Aset' : 'Akrual Bunga'}
                           </span>
-                          <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                          <span className="font-extrabold text-slate-900 truncate">
                             {item.targetName}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
-                          Dr <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{item.coaDebitCode}</span> {item.coaDebitName} · Cr{' '}
-                          <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{item.coaCreditCode}</span> {item.coaCreditName}
+                        <div className="text-xs text-slate-600 mt-0.5 font-medium">
+                          Dr <span className="font-mono font-bold text-slate-700">{item.coaDebitCode}</span> {item.coaDebitName} · Cr{' '}
+                          <span className="font-mono font-bold text-slate-700">{item.coaCreditCode}</span> {item.coaCreditName}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                        <div className="text-xs text-slate-500 font-mono mt-0.5">
                           Acuan tgl: {item.startDate} &rarr; {item.cutoffDate}
                         </div>
                       </td>
@@ -539,7 +534,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                               [item.id]: Math.max(0, parseInt(e.target.value) || 0),
                             }))
                           }
-                          className="w-20 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-right font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100"
+                          className="w-20 px-2 py-1 rounded-lg border border-slate-200 bg-white text-right font-mono tabular-nums font-bold text-slate-800"
                         />
                       </td>
                       <td className="py-2.5 px-3 text-right">
@@ -555,31 +550,31 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                               [item.id]: Math.max(0, parseFloat(e.target.value) || 0),
                             }))
                           }
-                          className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-right font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100"
+                          className="w-16 px-2 py-1 rounded-lg border border-slate-200 bg-white text-right font-mono tabular-nums font-bold text-slate-800"
                         />
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-700 whitespace-nowrap">
                         {formatterIDR.format(item.baseBalance)}
                       </td>
                       <td
                         className={`py-2.5 px-3 text-right font-mono tabular-nums font-black whitespace-nowrap ${
-                          isDep ? 'text-amber-700 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
+                          isDep ? 'text-amber-700' : 'text-rose-700'
                         }`}
                       >
                         {isDep ? '-' : '+'}
                         {formatterIDR.format(item.adjustmentAmount)}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 whitespace-nowrap">
                         {formatterIDR.format(item.projectedBalance)}
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         {item.alreadyPostedThisPeriod ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-bold">
                             <CheckCircle2 className="h-3 w-3" />
                             Terposting ({item.periodKey})
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-bold">
                             <Clock className="h-3 w-3" />
                             Siap Posting
                           </span>
@@ -594,16 +589,15 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
         )}
       </div>
 
-      {/* HISTORY OF POSTED ADJUSTING ENTRIES */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
-            <History className="h-4.5 w-4.5 text-slate-600 dark:text-slate-300" />
+            <History className="h-4.5 w-4.5 text-slate-600" />
             <div>
-              <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+              <h4 className="text-sm font-extrabold text-slate-900">
                 Riwayat Jurnal Penyesuaian Non-Kas Terposting ({postedAdjustments.length})
               </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Pembalikan jurnal akan menghapus entri non-kas dan otomatis memulihkan saldo aset/utang sebelum penyesuaian.
               </p>
             </div>
@@ -611,15 +605,15 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
         </div>
 
         {postedAdjustments.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-            <FileSpreadsheet className="h-7 w-7 text-slate-300 mx-auto mb-2" />
+          <div className="py-8 text-center text-xs text-slate-600">
+            <FileSpreadsheet className="h-7 w-7 text-slate-400 mx-auto mb-2" />
             Belum ada jurnal penyesuaian yang diposting.
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <tr className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                   <th className="py-2.5 px-3">Tanggal</th>
                   <th className="py-2.5 px-3">Kategori & Keterangan</th>
                   <th className="py-2.5 px-3">Pasangan COA</th>
@@ -628,30 +622,30 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                   <th className="py-2.5 px-3 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {postedAdjustments.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  <tr key={tx.id} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-slate-600 whitespace-nowrap">
                       {tx.date}
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className="font-extrabold text-slate-800 dark:text-slate-100 block">{tx.category}</span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{tx.description}</span>
+                      <span className="font-extrabold text-slate-800 block">{tx.category}</span>
+                      <span className="text-xs text-slate-600">{tx.description}</span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-2.5 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                       Dr {tx.coaDebitCode || '-'} / Cr {tx.coaCreditCode || '-'}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                       {tx.adjustmentDurationDays ?? '-'} hr · {tx.adjustmentRatePct ?? '-'}%
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-black text-slate-900 whitespace-nowrap">
                       {formatterIDR.format(tx.amount)}
                     </td>
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setReverseConfirmTx(tx)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer"
                       >
                         <RotateCcw className="h-3 w-3" />
                         Balikkan
@@ -665,29 +659,28 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
         )}
       </div>
 
-      {/* IN-APP REVERSE CONFIRMATION MODAL */}
       {reverseConfirmTx && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
+              <div className="p-2.5 rounded-lg bg-rose-100 text-rose-700 shrink-0">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+                <h4 className="font-extrabold text-sm text-slate-900">
                   Balikkan Jurnal Penyesuaian?
                 </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   Entri <strong>{reverseConfirmTx.description}</strong> senilai{' '}
                   <span className="font-mono font-bold">{formatterIDR.format(reverseConfirmTx.amount)}</span> akan dihapus dan saldo aset investasi, aset tetap, atau utang terkait akan dikembalikan seperti semula.
                 </p>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setReverseConfirmTx(null)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
               >
                 Batal
               </button>
@@ -697,7 +690,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                   onReverseAdjustment(reverseConfirmTx.id);
                   setReverseConfirmTx(null);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer"
+                className="px-4 py-2 rounded-lg text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer"
               >
                 Ya, Balikkan Jurnal
               </button>

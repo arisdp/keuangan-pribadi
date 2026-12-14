@@ -2,7 +2,7 @@ import React from 'react';
 import { Account, Debt, FixedAsset, FixedAssetAdjustment, InvestmentAsset, InvestmentGoal, Transaction } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend, BarChart, Bar } from 'recharts';
-import { TrendingUp, Wallet, ArrowUpRight, ArrowDownLeft, Info, Activity, Landmark, Edit2, Check, X, BarChart2, Layers, Plus, Calculator, RefreshCw, Coins, Sparkles, History, FileSpreadsheet, FileText, Download, DollarSign, Percent, Gift, Target, AlertTriangle } from 'lucide-react';
+import { TrendingUp, Wallet, ArrowUpRight, ArrowDownLeft, Info, Activity, Landmark, Edit2, Check, X, BarChart2, Layers, Plus, Calculator, RefreshCw, Coins, History, FileSpreadsheet, FileText, Download, DollarSign, Percent, Gift, Target, AlertTriangle } from 'lucide-react';
 import { AIDiversificationModal } from './AIDiversificationModal';
 import { PriceHistoryModal } from './PriceHistoryModal';
 import { InvestmentSimulationCalculator } from './InvestmentSimulationCalculator';
@@ -249,7 +249,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         (tx.category || '').toLowerCase() === 'penjualan investasi')
   );
 
-  // --- Calculate Chronological Forward Portfolio Growth Trend (cost basis & priceHistory accurate) ---
+  // Calculate chronological forward portfolio growth trend (cost basis & priceHistory accurate)
   const formatCompactIDR = (value: number) => {
     if (value >= 1000000000) {
       return `Rp ${(value / 1000000000).toFixed(1)} M`;
@@ -462,7 +462,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       const fullDate = data.fullDate || label;
 
       return (
-        <div className="bg-slate-900/95 backdrop-blur-md border border-slate-800 text-white p-4 rounded-xl shadow-2xl text-xs space-y-3 font-medium min-w-[280px]">
+        <div className="bg-slate-900 border border-slate-800 text-white p-4 rounded-xl shadow-lg text-xs space-y-3 font-medium min-w-[280px]">
           <div className="border-b border-slate-800 pb-2">
             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Detail Portofolio Bulanan</p>
             <p className="text-[12px] font-bold text-slate-100 mt-0.5">{fullDate}</p>
@@ -758,7 +758,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       case 'Saham':
         return 'bg-blue-50 text-blue-700 border-blue-100';
       case 'Reksadana':
-        return 'bg-purple-50 text-purple-700 border-purple-100';
+        return 'bg-slate-100 text-slate-700 border-slate-200';
       case 'Logam Mulia (Emas)':
         return 'bg-amber-50 text-amber-700 border-amber-100';
       case 'Cryptocurrency':
@@ -817,70 +817,70 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Coins className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-          <span className="font-extrabold text-sm text-slate-800 dark:text-slate-100">
+          <span className="font-bold text-sm text-slate-900">
             Fitur Lanjutan Investasi
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* AI Diversification Button */}
+          {/* Diversification analysis button */}
           <button
             onClick={() => setIsAiModalOpen(true)}
-            className="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
           >
-            <Sparkles className="h-4 w-4" />
-            Analisis Diversifikasi AI
+            <BarChart2 className="h-4 w-4" />
+            Analisis Diversifikasi
           </button>
 
-          {/* Price History Button */}
+          {/* Price history button */}
           <button
             onClick={() => setIsHistoryModalOpen(true)}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-extrabold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
           >
-            <History className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <History className="h-4 w-4 text-blue-600" />
             Riwayat Harga Unit
           </button>
 
-          {/* Target Goals Jump Button */}
+          {/* Target goals jump button */}
           <button
             onClick={() => {
               const el = document.getElementById('investment-goals-section');
               if (el) el.scrollIntoView({ behavior: 'smooth' });
             }}
-            className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/60 dark:text-indigo-300 font-extrabold text-xs rounded-xl border border-indigo-200 dark:border-indigo-800 transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs rounded-lg border border-blue-200 transition flex items-center gap-1.5 cursor-pointer"
           >
             <Target className="h-4 w-4" />
             Target Investasi
           </button>
 
-          {/* Inflation Calculator Jump Button */}
+          {/* Inflation calculator jump button */}
           <button
             onClick={() => {
               const el = document.getElementById('inflation-calculator-section');
               if (el) el.scrollIntoView({ behavior: 'smooth' });
             }}
-            className="px-3 py-2 bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:hover:bg-teal-950/60 dark:text-teal-300 font-extrabold text-xs rounded-xl border border-teal-200 dark:border-teal-800 transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg border border-slate-200 transition flex items-center gap-1.5 cursor-pointer"
           >
-            <Calculator className="h-4 w-4" />
+            <Calculator className="h-4 w-4 text-blue-600" />
             Kalkulator Inflasi
           </button>
 
-          {/* Simulation Calculator Button */}
+          {/* Simulation calculator button */}
           <button
             onClick={() => setIsSimulationModalOpen(true)}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-extrabold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
           >
-            <Calculator className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <Calculator className="h-4 w-4 text-emerald-700" />
             Kalkulator Simulasi
           </button>
 
-          {/* Dividend Reinvestment (DRIP) Calculator Button */}
+          {/* Dividend reinvestment (DRIP) calculator button */}
           <button
             onClick={() => {
               setDripInitialAssetId(investments[0]?.id || 'all');
               setIsDripModalOpen(true);
             }}
-            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap shrink-0"
+            className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className="h-4 w-4" />
             Kalkulator DRIP Dividen
@@ -889,7 +889,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
           {/* Export CSV */}
           <button
             onClick={() => exportInvestmentsToCSV(investments, syncedFixedAssets, debts)}
-            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60 dark:text-emerald-300 font-extrabold text-xs rounded-xl border border-emerald-200 dark:border-emerald-800 transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs rounded-lg border border-emerald-200 transition flex items-center gap-1.5 cursor-pointer"
           >
             <FileSpreadsheet className="h-4 w-4" />
             Ekspor CSV
@@ -1329,28 +1329,28 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-emerald-600" />
+              <TrendingUp className="h-5 w-5 text-emerald-700" />
               <div>
                 <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-2">
                   <span>Grafik Tren Pergerakan Harga Satuan & Growth Aset</span>
-                  <span className="text-[9px] bg-emerald-100 text-emerald-800 font-black px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span className="text-xs bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-md border border-emerald-200">
                     LineChart (Recharts)
                   </span>
                 </h4>
-                <p className="text-[10px] text-slate-500 font-medium">
+                <p className="text-xs text-slate-600 font-medium">
                   Visualisasi perubahan nilai per unit dan pertumbuhan total portofolio investasi dari waktu ke waktu
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Toggle Mode: Harga Satuan vs Total Valuasi */}
-              <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
+              {/* Toggle mode: unit price vs total valuation */}
+              <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200 text-xs font-semibold">
                 <button
                   onClick={() => setLineChartMode('unitPrice')}
                   className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                     lineChartMode === 'unitPrice'
-                      ? 'bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-emerald-700 text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -1360,7 +1360,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                   onClick={() => setLineChartMode('valuation')}
                   className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                     lineChartMode === 'valuation'
-                      ? 'bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-emerald-700 text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -1368,14 +1368,14 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                 </button>
               </div>
 
-              {/* Filter Aset */}
+              {/* Filter asset */}
               <div className="flex items-center gap-1.5">
                 <select
                   value={selectedPriceChartAssetId}
                   onChange={(e) => setSelectedPriceChartAssetId(e.target.value)}
-                  className="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-xs"
+                  className="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="all">🌐 Semua Instrumen</option>
+                  <option value="all">Semua Instrumen</option>
                   {investments.map(inv => (
                     <option key={inv.id} value={inv.id}>{inv.name}</option>
                   ))}
@@ -1383,10 +1383,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
                 <button
                   onClick={() => setIsHistoryModalOpen(true)}
-                  className="flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold transition shadow-xs cursor-pointer"
+                  className="flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold transition cursor-pointer"
                   title="Lihat & Input Riwayat Perubahan Harga"
                 >
-                  <History className="h-3.5 w-3.5 text-emerald-600" />
+                  <History className="h-3.5 w-3.5 text-emerald-700" />
                   <span className="hidden md:inline">Log Harga</span>
                 </button>
               </div>
@@ -1503,7 +1503,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                           `${formatterIDR.format(value)}${lineChartMode === 'unitPrice' ? ' / Unit' : ''}`,
                           name
                         ]}
-                        labelFormatter={(label) => `📅 Tanggal: ${label}`}
+                        labelFormatter={(label) => `Tanggal: ${label}`}
                         contentStyle={{ background: '#0f172a', color: '#fff', borderRadius: '10px', fontSize: '11px', border: '1px solid #334155' }}
                       />
                       <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
@@ -1663,21 +1663,21 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                                 ? 'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200'
                                 : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
                             }`}>
-                              {isTrendUp ? '📈 Naik ' : isTrendDown ? '📉 Turun ' : '➖ Stabil '}
+                              {isTrendUp ? 'Naik ' : isTrendDown ? 'Turun ' : 'Stabil '}
                               {isTrendUp ? `+${trendPctVsPrev.toFixed(1)}%` : `${trendPctVsPrev.toFixed(1)}%`}
                             </span>
 
-                            {/* Tooltip Riwayat & Tren Pergerakan Harga */}
-                            <div className="absolute left-0 bottom-full mb-1.5 hidden group-hover:block w-64 p-3 bg-slate-900/95 text-white text-[10px] rounded-xl shadow-2xl z-50 pointer-events-none backdrop-blur-xs border border-slate-700/80">
-                              <div className="font-extrabold text-blue-300 border-b border-slate-700 pb-1 mb-1.5 flex justify-between items-center">
-                                <span>📊 Indikator Tren Harga Satuan</span>
-                                <span className="text-[9px] text-slate-400 font-mono">1 {unitName}</span>
+                            {/* Tooltip riwayat & tren pergerakan harga */}
+                            <div className="absolute left-0 bottom-full mb-1.5 hidden group-hover:block w-64 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-lg z-50 pointer-events-none border border-slate-700">
+                              <div className="font-bold text-blue-300 border-b border-slate-700 pb-1 mb-1.5 flex justify-between items-center">
+                                <span>Indikator Tren Harga Satuan</span>
+                                <span className="text-xs text-slate-300 font-mono">1 {unitName}</span>
                               </div>
                               <div className="space-y-1.5">
                                 <div className="flex justify-between items-center text-slate-200">
                                   <span>Arah Pergerakan:</span>
-                                  <span className={`font-mono font-black ${isTrendUp ? 'text-emerald-400' : isTrendDown ? 'text-rose-400' : 'text-slate-300'}`}>
-                                    {isTrendUp ? '📈 Tren Naik (Bullish)' : isTrendDown ? '📉 Tren Turun (Bearish)' : '➖ Harga Stabil'}
+                                  <span className={`font-mono font-bold ${isTrendUp ? 'text-emerald-400' : isTrendDown ? 'text-rose-400' : 'text-slate-300'}`}>
+                                    {isTrendUp ? 'Tren Naik (Bullish)' : isTrendDown ? 'Tren Turun (Bearish)' : 'Harga Stabil'}
                                   </span>
                                 </div>
                                 <div className="flex justify-between items-center text-slate-300">
@@ -1800,32 +1800,32 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                           const unitPriceGainLossPct = avgBuyPrice > 0 ? ((currentPrice - avgBuyPrice) / avgBuyPrice) * 100 : 0;
                           return (
                             <div>
-                              <span className={`font-mono text-xs font-black block ${
-                                gain >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                              <span className={`font-mono tabular-nums text-xs font-bold block ${
+                                gain >= 0 ? 'text-emerald-700' : 'text-rose-700'
                               }`}>
                                 {gain >= 0 ? '+' : ''}{gainPercent.toFixed(2)}%
                               </span>
-                              <span className={`text-[10px] font-bold block ${
-                                gain >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                              <span className={`text-xs font-semibold block ${
+                                gain >= 0 ? 'text-emerald-700' : 'text-rose-700'
                               }`}>
                                 {gain >= 0 ? '+' : ''}{formatterIDR.format(gain)}
                               </span>
 
                               {metrics.isGold && (
-                                <span className={`inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                <span className={`inline-block mt-0.5 text-xs font-semibold px-1.5 py-0.5 rounded ${
                                   metrics.isBreakEvenReached
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-amber-100 text-amber-800'
                                 }`}>
                                   {metrics.isBreakEvenReached
-                                    ? '✓ Untung Pasti (Buyback > Avg)'
+                                    ? 'Untung Pasti (Buyback > Avg)'
                                     : `BEP +${formatterIDR.format(metrics.gapToBreakEvenPerUnit)}/${unitName}`}
                                 </span>
                               )}
 
-                              {/* Visual Indicator & Tooltip for Per-Unit P/L */}
+                              {/* Visual indicator & tooltip for per-unit P/L */}
                               <div className="relative group inline-block mt-1">
-                                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-black font-mono border cursor-help ${
+                                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-bold font-mono border cursor-help ${
                                   unitPriceGainLoss >= 0
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : 'bg-rose-50 text-rose-700 border-rose-200'
@@ -1835,7 +1835,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                                 </span>
 
                                 {/* Tooltip */}
-                                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block w-60 p-2.5 bg-slate-900/95 text-white text-[10px] rounded-xl shadow-xl z-50 pointer-events-none backdrop-blur-xs border border-slate-700/50">
+                                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block w-60 p-2.5 bg-slate-900 text-white text-xs rounded-xl shadow-lg z-50 pointer-events-none border border-slate-700">
                                   <div className="font-extrabold text-blue-300 border-b border-slate-700 pb-1 mb-1.5 flex justify-between items-center">
                                     <span>{metrics.isGold ? `Kenaikan Pasti per ${unitName}` : `P/L per ${unitName}`}</span>
                                     <span className="text-[9px] text-slate-400">{metrics.isGold ? 'Dual Harga Emas' : 'Harga Satuan'}</span>
@@ -1983,7 +1983,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
       {/* MODAL 1: EDIT DETAIL INSTRUMEN ASET */}
       {editingAssetId && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-slate-950/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
@@ -2164,9 +2164,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         </div>
       )}
 
-      {/* MODAL 2: QUICK UPDATE HARGA SATUAN / DUAL-HARGA EMAS HARI INI */}
+      {/* Modal 2: Quick update unit price / dual gold price today */}
       {updatePriceAssetId && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-slate-950/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200">
             {(() => {
               const inv = investments.find(i => i.id === updatePriceAssetId);
@@ -2208,9 +2208,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                     </p>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-1">
+                      <label className="block text-xs font-bold text-blue-700 mb-1">
                         {isGold
-                          ? `Harga Jual / Buyback per 1 ${unitName} Hari Ini (Rp) — Basis Valuasi & Profit`
+                          ? `Harga Jual / Buyback per 1 ${unitName} Hari Ini (Rp): Basis Valuasi & Profit`
                           : `Harga Per 1 ${unitName} Hari Ini (Rp)`}
                       </label>
                       <FormattedNumberInput
@@ -2222,8 +2222,8 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
                     {isGold && (
                       <div>
-                        <label className="block text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-1">
-                          Harga Beli Pasar per 1 {unitName} Hari Ini (Rp) — Referensi Spread &amp; Beli Lagi
+                        <label className="block text-xs font-bold text-amber-800 mb-1">
+                          Harga Beli Pasar per 1 {unitName} Hari Ini (Rp): Referensi Spread &amp; Beli Lagi
                         </label>
                         <FormattedNumberInput
                           value={quickMarketBuyPrice}
@@ -2261,10 +2261,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                         </span>
                       </div>
                       {isGold && avgBuyPrice > 0 && (
-                        <div className={`pt-1 text-[10px] font-sans font-bold ${gapToBep <= 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        <div className={`pt-1 text-xs font-sans font-bold ${gapToBep <= 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
                           {gapToBep <= 0
-                            ? '✅ Harga Jual (Buyback) sudah melampaui Harga Beli Rata-Rata — posisi untung pasti!'
-                            : `⏳ Butuh kenaikan Harga Buyback +${formatterIDR.format(gapToBep)}/${unitName} lagi untuk balik modal (BEP).`}
+                            ? 'Harga Jual (Buyback) sudah melampaui Harga Beli Rata-Rata (posisi untung pasti).'
+                            : `Butuh kenaikan Harga Buyback +${formatterIDR.format(gapToBep)}/${unitName} lagi untuk balik modal (BEP).`}
                         </div>
                       )}
                     </div>
@@ -2291,9 +2291,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         </div>
       )}
 
-      {/* MODAL 3: TOP UP / BELI LAGI (KALKULATOR AVERAGE BUY PRICE DCA) */}
+      {/* Modal 3: Top up / buy more (DCA average buy price calculator) */}
       {topUpAssetId && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-slate-950/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
@@ -2500,7 +2500,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
       {/* MODAL 4: CATAT DIVIDEN / BUNGA */}
       {logDividendAssetId && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-slate-950/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">

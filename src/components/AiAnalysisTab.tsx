@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal, AppUiMode } from '../types';
-import { Sparkles, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Percent, PiggyBank, Wallet, Calendar, Scale, Zap, Layers, ArrowRight, GitMerge } from 'lucide-react';
+import { Activity, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Percent, PiggyBank, Wallet, Calendar, Scale, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { classifyTransaction, getAccountCreditBill, getCreditAccounts, isInternalTransfer, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../utils/accountingEngine';
 import { computeEffectiveAprForDebt } from '../utils/debtStrategyAnalytics';
@@ -282,7 +282,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     setCleanupCategoryFilter(externalCleanupTarget);
   }, [externalCleanupTarget]);
 
-  // --- ANOMALY DETECTION STATES ---
+  // Anomaly detection states
   const [anomalyLoading, setAnomalyLoading] = useState(false);
   const [anomalyResult, setAnomalyResult] = useState<{
     status: string;
@@ -302,12 +302,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   } | null>(null);
   const [anomalyError, setAnomalyError] = useState<string | null>(null);
 
-  // --- MONTHLY COMPARISON STATES ---
+  // Monthly comparison states
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareResult, setCompareResult] = useState<AIMonthlyComparisonResult | null>(null);
   const [compareError, setCompareError] = useState<string | null>(null);
 
-  // --- 3-MONTH TREND & SAVINGS RECOMMENDATIONS STATES ---
+  // 3-month trend and savings recommendations states
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendResult, setTrendResult] = useState<{
     currentMonthName: string;
@@ -338,13 +338,13 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   } | null>(null);
   const [trendError, setTrendError] = useState<string | null>(null);
 
-  // --- CATEGORY CONSOLIDATION SCANNER STATES ---
+  // Category consolidation scanner states
   const [consolidationLoading, setConsolidationLoading] = useState(false);
   const [consolidationResult, setConsolidationResult] = useState<AICategoryConsolidationResult | null>(null);
   const [consolidationError, setConsolidationError] = useState<string | null>(null);
   const [appliedGroupIds, setAppliedGroupIds] = useState<string[]>([]);
 
-  // --- TWO-CATEGORY AREA CHART COMPARISON STATES ---
+  // Two-category area chart comparison states
   const [compareTwoCategoriesEnabled, setCompareTwoCategoriesEnabled] = useState<boolean>(false);
   const [primaryComparisonCategory, setPrimaryComparisonCategory] = useState<string>('');
   const [anomalyComparisonCategory, setAnomalyComparisonCategory] = useState<string>('');
@@ -612,7 +612,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     }
   };
 
-  // --- AUTOMATIC WEEKLY & MONTHLY EXPENSE AUDIT WITH SPIKE NOTIFICATIONS ---
+  // Automatic weekly and monthly expense audit with spike notifications
   const weeklyMonthlyAudit = React.useMemo(() => {
     const expenseTxs = transactions.filter((t) => isOperatingExpense(t));
     if (expenseTxs.length === 0) {
@@ -712,7 +712,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
     };
   }, [transactions]);
 
-  // --- DEBT STRUCTURE ANALYSIS & PAYOFF STRATEGY STATES ---
+  // Debt structure analysis and payoff strategy states
   const [extraDebtPayoff, setExtraDebtPayoff] = useState<number>(500000);
 
   const debtAnalysis = React.useMemo(() => {
@@ -807,18 +807,14 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Introduction Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 text-white p-6 rounded-2xl shadow-lg relative overflow-hidden">
-        {/* Decorative ambient background elements */}
-        <div className="absolute right-0 top-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl" />
-        <div className="absolute left-1/3 bottom-0 w-60 h-60 bg-blue-500/10 rounded-full blur-2xl" />
-
+      <div className="bg-slate-900 text-white p-6 rounded-2xl border border-slate-800 relative overflow-hidden">
         <div className="relative space-y-4 max-w-3xl">
-          <div className="inline-flex items-center gap-2 bg-blue-500/20 text-blue-300 px-3 py-1 rounded-full text-xs font-semibold">
-            <Sparkles className="h-3.5 w-3.5 animate-pulse text-blue-400" />
-            Asisten Analis Keuangan AI Gemini
+          <div className="inline-flex items-center gap-2 bg-blue-500/20 text-blue-200 px-3 py-1 rounded-md text-xs font-semibold">
+            <Activity className="h-3.5 w-3.5 text-blue-300" />
+            Asisten Analis Keuangan
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-            Analisis Pengeluaran Otomatis & Rekomendasi Anggaran Cerdas
+            Analisis Pengeluaran & Rekomendasi Anggaran
           </h2>
           <p className="text-xs sm:text-sm text-blue-200 leading-relaxed">
             Asisten AI kami akan membaca seluruh log transaksi bulanan Anda, membandingkan pengeluaran riil terhadap batas anggaran kategori, menilai rasio hutang serta target dana darurat, dan merancang strategi disiplin finansial terbaik yang dirancang khusus untuk kondisi keuangan Anda.
@@ -840,7 +836,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-blue-600" />
+                  <Activity className="h-4 w-4 text-blue-600" />
                   Mulai Analisis AI
                 </>
               )}
@@ -852,7 +848,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 handleRunMonthlyComparison();
               }}
               disabled={compareLoading}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
             >
               {compareLoading ? (
                 <>
@@ -861,7 +857,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 </>
               ) : (
                 <>
-                  <Calendar className="h-4 w-4 text-indigo-200" />
+                  <Calendar className="h-4 w-4 text-blue-200" />
                   Komparasi Bulanan
                 </>
               )}
@@ -894,7 +890,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 handleRun3MonthTrend();
               }}
               disabled={trendLoading}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-slate-800 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0 disabled:cursor-not-allowed"
             >
               {trendLoading ? (
                 <>
@@ -952,10 +948,10 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </div>
       </div>
 
-      {/* NAVIGASI 4 SUB-TAB ANALISIS AI */}
+      {/* Navigasi sub-tab analisis */}
       <div className="bg-white p-1.5 rounded-2xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
         {([
-          { id: 'insights', label: 'Wawasan & Analisis', icon: Sparkles },
+          { id: 'insights', label: 'Wawasan & Analisis', icon: Activity },
           { id: 'anomalies', label: 'Anomali & Pembersihan', icon: AlertTriangle },
           { id: 'projections', label: 'Proyeksi & Tren', icon: TrendingUp },
           { id: 'strategy', label: 'Strategi & Target', icon: ShieldCheck },
@@ -1063,7 +1059,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </>
       )}
 
-      {/* AI FINANCIAL GOAL TRACKER (STRATEGI & TARGET) */}
+      {/* Financial goal tracker */}
       {aiSubTab === 'strategy' && (
         <AiFinancialGoalTrackerCard
           transactions={transactions}
@@ -1113,7 +1109,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
           {anomalyView === 'charts' && (
             <>
-          {/* TREN ANOMALI PENGELUARAN PER KATEGORI & HEATMAP KEPARAHAN */}
+          {/* Tren anomali pengeluaran per kategori */}
           <CategoryAnomalyTrendChart
             transactions={transactions}
             budgets={budgets}
@@ -1129,11 +1125,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             }}
           />
 
-          {/* PERBANDINGAN DUA KATEGORI DALAM SATU AREA CHART */}
+          {/* Perbandingan dua kategori dalam satu area chart */}
           <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-rose-500 text-white rounded-xl shadow-sm shrink-0">
+            <div className="p-2.5 bg-blue-600 text-white rounded-xl shrink-0">
               <ArrowRightLeft className="h-5 w-5" />
             </div>
             <div>
@@ -1172,7 +1168,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 space-y-1.5">
-                    <label className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">
+                    <label className="text-xs font-semibold text-blue-700 block">
                       Kategori Utama (Baseline)
                     </label>
                     <select
@@ -1195,7 +1191,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-1.5">
-                    <label className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300 block">
+                    <label className="text-xs font-semibold text-rose-700 block">
                       Kategori Anomali (Pembanding)
                     </label>
                     <select
@@ -1205,7 +1201,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                     >
                       {twoCategoryComparisonData.allExpenseCategories.map((cat) => (
                         <option key={`anomaly-${cat}`} value={cat}>
-                          {twoCategoryComparisonData.anomalyCategorySet.has(cat) ? `⚠ ${cat} (Anomali)` : cat}
+                          {twoCategoryComparisonData.anomalyCategorySet.has(cat) ? `${cat} (Anomali)` : cat}
                         </option>
                       ))}
                     </select>
@@ -1276,7 +1272,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         )}
       </div>
 
-      {/* DISTRIBUSI PROPORSI ANOMALI BERDASARKAN KATEGORI UTAMA & INSIGHT OTOMATIS */}
+      {/* Distribusi proporsi anomali dan insight otomatis */}
       <AnomalyDistributionPieChart
         transactions={transactions}
         masterCategories={masterCategories}
@@ -1311,14 +1307,14 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         onBatchReassignTransactionCategories={onBatchReassignTransactionCategories}
       />
 
-      {/* PEMINDAI EFISIENSI & REKOMENDASI PENGGABUNGAN KATEGORI MASTER */}
+      {/* Pemindai efisiensi dan rekomendasi penggabungan kategori */}
       <div
         id="category-consolidation-section"
         className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-start gap-3">
-            <div className="p-3 bg-gradient-to-tr from-amber-500 to-orange-500 text-white rounded-xl shadow-sm shrink-0">
+            <div className="p-3 bg-amber-600 text-white rounded-xl shrink-0">
               <GitMerge className="h-6 w-6" />
             </div>
             <div>
@@ -1326,7 +1322,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">
                   Pemindai Efisiensi & Penggabungan Kategori Master
                 </h3>
-                <span className="px-2.5 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-[10px] font-black rounded-full uppercase">
+                <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 text-xs font-bold rounded-md">
                   AI Category Optimizer
                 </span>
               </div>
@@ -1339,7 +1335,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           <button
             onClick={handleRunCategoryConsolidation}
             disabled={consolidationLoading || categoryFragmentationMetrics.totalScannedTx === 0}
-            className="flex items-center justify-center gap-2 bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 font-extrabold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shadow-sm shrink-0 disabled:cursor-not-allowed"
+            className="flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white disabled:bg-slate-200 disabled:text-slate-500 font-bold px-4 py-2.5 rounded-xl text-xs transition cursor-pointer shrink-0 disabled:cursor-not-allowed"
           >
             {consolidationLoading ? (
               <>
@@ -1358,20 +1354,20 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         {/* Live Metrics Preview from Current Transactions */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-xl">
-            <span className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Total Transaksi Terpindai
             </span>
             <span className="text-lg font-black text-slate-800 dark:text-slate-100 font-mono mt-0.5 block">
-              {categoryFragmentationMetrics.totalScannedTx} <span className="text-xs font-bold text-slate-400 font-sans">Transaksi</span>
+              {categoryFragmentationMetrics.totalScannedTx} <span className="text-xs font-bold text-slate-500 font-sans">Transaksi</span>
             </span>
           </div>
 
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-xl">
-            <span className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Kategori Unik Terdeteksi
             </span>
             <span className="text-lg font-black text-slate-800 dark:text-slate-100 font-mono mt-0.5 block">
-              {categoryFragmentationMetrics.uniqueCategoriesCount} <span className="text-xs font-bold text-slate-400 font-sans">dari {masterCategoryNames.length} Master</span>
+              {categoryFragmentationMetrics.uniqueCategoriesCount} <span className="text-xs font-bold text-slate-500 font-sans">dari {masterCategoryNames.length} Master</span>
             </span>
           </div>
 
@@ -1380,7 +1376,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70'
               : 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70'
           }`}>
-            <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Kategori Spesifik di Luar Master
             </span>
             <div className="flex items-baseline justify-between mt-0.5">
@@ -1392,7 +1388,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 {categoryFragmentationMetrics.nonMasterCount} <span className="text-xs font-bold font-sans">Kategori</span>
               </span>
               {categoryFragmentationMetrics.nonMasterCount > 0 && (
-                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                <span className="text-xs font-bold text-amber-700">
                   Perlu Konsolidasi
                 </span>
               )}
@@ -1431,7 +1427,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
         {consolidationLoading && (
           <div className="p-8 text-center flex flex-col items-center justify-center space-y-3 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl">
-            <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-amber-700" />
             <div className="space-y-1">
               <p className="font-bold text-slate-800 dark:text-slate-100 text-xs">
                 Sedang Memindai Seluruh Transaksi & Mencocokkan Kategori Master...
@@ -1446,7 +1442,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         {consolidationResult && !consolidationLoading && (
           <div className="space-y-4 animate-fadeIn">
             {/* Summary & Batch Merge Bar */}
-            <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50/60 dark:from-amber-950/30 dark:to-orange-950/20 border border-amber-200/80 dark:border-amber-800/60 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">
                   <span>Hasil Pemindaian AI</span>
@@ -1468,7 +1464,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 <button
                   onClick={handleApplyAllConsolidations}
                   disabled={consolidationResult.consolidationGroups.every((g) => appliedGroupIds.includes(g.id))}
-                  className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-100 dark:disabled:bg-emerald-950/50 text-white disabled:text-emerald-700 dark:disabled:text-emerald-300 font-extrabold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition cursor-pointer shrink-0 shadow-xs disabled:cursor-default"
+                  className="flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-100 text-white disabled:text-emerald-700 font-bold px-4 py-2.5 rounded-xl text-xs transition cursor-pointer shrink-0 disabled:cursor-default"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {consolidationResult.consolidationGroups.every((g) => appliedGroupIds.includes(g.id))
@@ -1480,7 +1476,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
             {consolidationResult.consolidationGroups.length === 0 ? (
               <div className="p-5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-xl flex items-center gap-3 text-xs text-emerald-900 dark:text-emerald-200 font-semibold">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                 <span>
                   Struktur kategori transaksi Anda sudah sangat efisien dan konsisten dengan Master Kategori. Tidak diperlukan penggabungan saat ini.
                 </span>
@@ -1510,11 +1506,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
-                            <span className="px-2 py-0.5 bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-extrabold rounded-full uppercase">
+                            <span className="px-2 py-0.5 bg-slate-200/80 text-slate-700 text-xs font-bold rounded-md">
                               {txTypeLabel}
                             </span>
                             <span
-                              className={`px-2 py-0.5 text-[10px] font-extrabold rounded-full uppercase ${
+                              className={`px-2 py-0.5 text-xs font-bold rounded-md ${
                                 group.confidence === 'high'
                                   ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'
                                   : 'bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200'
@@ -1542,7 +1538,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                                 }
                               >
                                 <span className="font-bold text-rose-800 dark:text-rose-200">{src.name}</span>
-                                <span className="ml-1.5 text-[10px] font-mono text-rose-600 dark:text-rose-300">
+                                <span className="ml-1.5 text-xs font-mono text-rose-700">
                                   ({src.txCount}x &bull; {formatterIDR.format(src.totalAmount)})
                                 </span>
                               </div>
@@ -1550,14 +1546,14 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                           </div>
 
                           <div className="flex items-center justify-center shrink-0">
-                            <ArrowRight className="h-4 w-4 text-amber-500 rotate-90 sm:rotate-0" />
+                            <ArrowRight className="h-4 w-4 text-amber-700 rotate-90 sm:rotate-0" />
                           </div>
 
                           <div className="shrink-0">
-                            <span className="text-[9px] font-extrabold text-slate-400 uppercase block mb-0.5">
+                            <span className="text-xs font-semibold text-slate-600 block mb-0.5">
                               Kategori Master Target
                             </span>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-black shadow-xs">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-bold">
                               <Layers className="h-3.5 w-3.5" />
                               {group.targetMasterCategory}
                             </span>
@@ -1570,7 +1566,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                       </div>
 
                       <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold text-slate-400">
+                        <span className="text-xs font-semibold text-slate-500">
                           {group.sourceCategories.length} kategori akan disatukan
                         </span>
                         {onConsolidateCategories && (
@@ -1601,7 +1597,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </>
       )}
 
-      {/* ANALISIS VISUAL OVERLIMIT TREND CHART (PROYEKSI & TREN) */}
+      {/* Analisis visual overlimit trend chart */}
       {aiSubTab === 'projections' && (
         <OverlimitTrendChart
           accounts={accounts}
@@ -1611,7 +1607,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         />
       )}
 
-      {/* SIMULASI WHAT-IF TABUNGAN (STRATEGI & TARGET) */}
+      {/* Simulasi what-if tabungan */}
       {aiSubTab === 'strategy' && (
         <WhatIfSavingsSimulator
           transactions={transactions}
@@ -1621,18 +1617,18 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         />
       )}
 
-      {/* AUTOMATIC WEEKLY & MONTHLY EXPENSE AUDIT & LONJAKAN ANOMALI CARD (ANOMALI — CHARTS VIEW) */}
+      {/* Audit pengeluaran mingguan dan bulanan */}
       {aiSubTab === 'anomalies' && anomalyView === 'charts' && (
       <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-gradient-to-tr from-amber-500 to-rose-500 text-white rounded-xl shadow-sm">
+            <div className="p-3 bg-amber-600 text-white rounded-xl">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
               <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
                 Audit Otomatis Pengeluaran Mingguan & Bulanan
-                <span className="px-2.5 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-[10px] font-black rounded-full uppercase">
+                <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 text-xs font-bold rounded-md">
                   Real-time Audit Engine
                 </span>
               </h3>
@@ -1643,24 +1639,24 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
 
           {weeklyMonthlyAudit.spikes.length > 0 ? (
-            <div className="px-3.5 py-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl flex items-center gap-2 text-rose-800 dark:text-rose-200 font-extrabold text-xs animate-pulse">
+            <div className="px-3.5 py-2 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-800 font-bold text-xs">
               <AlertTriangle className="h-4 w-4 text-rose-600" />
               <span>Peringatan: {weeklyMonthlyAudit.spikes.length} Lonjakan Kategori Ditemukan!</span>
             </div>
           ) : (
             <div className="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center gap-2 text-emerald-800 dark:text-emerald-200 font-extrabold text-xs">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
               <span>Pengeluaran Mingguan Stabil & Normal</span>
             </div>
           )}
         </div>
 
-        {/* NOTIFIKASI LONJAKAN PENGELUARAN (SPIKE NOTIFICATIONS) */}
+        {/* Notifikasi lonjakan pengeluaran */}
         {weeklyMonthlyAudit.spikes.length > 0 && (
-          <div className="p-4 bg-gradient-to-br from-rose-50 to-amber-50/50 dark:from-rose-950/30 dark:to-amber-950/20 border-2 border-rose-300 dark:border-rose-800 rounded-2xl space-y-3 shadow-sm">
-            <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-black text-xs uppercase tracking-wider">
-              <AlertTriangle className="h-5 w-5 text-rose-600 animate-bounce" />
-              <span>NOTIFIKASI PERINGATAN: LONJAKAN PENGELUARAN TIDAK LAZIM</span>
+          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl space-y-3">
+            <div className="flex items-center gap-2 text-rose-900 font-bold text-xs">
+              <AlertTriangle className="h-5 w-5 text-rose-700" />
+              <span>Peringatan Lonjakan Pengeluaran</span>
             </div>
             <p className="text-xs text-rose-800 dark:text-rose-300 font-medium leading-relaxed">
               Ditemukan pengeluaran pada kategori di bawah ini yang melonjak lebih dari <strong>30%</strong> dibandingkan rata-rata mingguan sebelumnya. Harap periksa apakah transaksi ini direncanakan atau memerlukan evaluasi!
@@ -1671,24 +1667,24 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 <div key={idx} className="p-3.5 bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 rounded-xl shadow-2xs space-y-2">
                   <div className="flex items-center justify-between">
                     <strong className="text-slate-800 dark:text-slate-100 text-xs font-black">{spike.category}</strong>
-                    <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[10px] rounded-md">
+                    <span className="px-2 py-0.5 bg-rose-600 text-white font-bold text-xs rounded-md">
                       +{spike.spikePercentage}% LONJAKAN
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-bold border-t border-slate-100 dark:border-slate-700/60 pt-1.5">
                     <div>
-                      <span className="text-[9px] text-slate-400 block uppercase">7 Hari Terakhir</span>
+                      <span className="text-xs text-slate-500 block">7 Hari Terakhir</span>
                       <span className="text-rose-600 dark:text-rose-400 font-mono">{formatterIDR.format(spike.curWeekCatAmount)}</span>
                     </div>
                     <div>
-                      <span className="text-[9px] text-slate-400 block uppercase">Rata-Rata Mingguan Lalu</span>
+                      <span className="text-xs text-slate-500 block">Rata-Rata Mingguan Lalu</span>
                       <span className="text-slate-600 dark:text-slate-300 font-mono">{formatterIDR.format(spike.prevWeekCatAvg)}</span>
                     </div>
                   </div>
 
-                  <p className="text-[10px] text-slate-600 dark:text-slate-300 font-medium bg-rose-50/60 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-100 dark:border-rose-900/60">
-                    💡 <strong>Notifikasi Audit:</strong> Pengeluaran minggu ini naik {formatterIDR.format(spike.diffWeekAmount)} dibanding rata-rata. Pertimbangkan untuk membatasi pengeluaran kategori ini di sisa minggu.
+                  <p className="text-xs text-slate-600 font-medium bg-rose-50/60 p-2 rounded-lg border border-rose-100">
+                    <strong>Notifikasi Audit:</strong> Pengeluaran minggu ini naik {formatterIDR.format(spike.diffWeekAmount)} dibanding rata-rata. Pertimbangkan untuk membatasi pengeluaran kategori ini di sisa minggu.
                   </p>
                 </div>
               ))}
@@ -1696,51 +1692,51 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         )}
 
-        {/* SUMMARY COMPARISON METRICS (WEEKLY & MONTHLY) */}
+        {/* Ringkasan perbandingan mingguan dan bulanan */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Pengeluaran 7 Hari Terakhir
             </span>
             <span className="text-base font-black text-slate-800 dark:text-slate-100 font-mono block">
               {formatterIDR.format(weeklyMonthlyAudit.currentWeekTotal)}
             </span>
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               Avg Mingguan Lalu: {formatterIDR.format(weeklyMonthlyAudit.prevWeekAvgTotal)}
             </span>
           </div>
 
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Deviasi Pengeluaran Mingguan
             </span>
             <div className="flex items-center gap-1.5">
               <span className={`text-base font-black font-mono ${
-                weeklyMonthlyAudit.currentWeekTotal > weeklyMonthlyAudit.prevWeekAvgTotal ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                weeklyMonthlyAudit.currentWeekTotal > weeklyMonthlyAudit.prevWeekAvgTotal ? 'text-rose-700' : 'text-emerald-700'
               }`}>
                 {weeklyMonthlyAudit.currentWeekTotal > weeklyMonthlyAudit.prevWeekAvgTotal ? '+' : ''}
                 {formatterIDR.format(weeklyMonthlyAudit.currentWeekTotal - weeklyMonthlyAudit.prevWeekAvgTotal)}
               </span>
             </div>
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               {weeklyMonthlyAudit.currentWeekTotal > weeklyMonthlyAudit.prevWeekAvgTotal ? 'Melonjak dibanding minggu lalu' : 'Hemat dibanding minggu lalu'}
             </span>
           </div>
 
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Pengeluaran 30 Hari Terakhir
             </span>
             <span className="text-base font-black text-slate-800 dark:text-slate-100 font-mono block">
               {formatterIDR.format(weeklyMonthlyAudit.currentMonthTotal)}
             </span>
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               Avg Bulanan Lalu: {formatterIDR.format(weeklyMonthlyAudit.prevMonthAvgTotal)}
             </span>
           </div>
 
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-600 block">
               Status Audit Otomatis
             </span>
             <div className="text-sm font-extrabold pt-0.5">
@@ -1749,27 +1745,27 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                   <AlertTriangle className="h-4 w-4" /> Perlu Perhatian
                 </span>
               ) : (
-                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <span className="text-emerald-700 flex items-center gap-1">
                   <ShieldCheck className="h-4 w-4" /> Terkendali Safe
                 </span>
               )}
             </div>
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               Audit transaksi diperbarui otomatis
             </span>
           </div>
         </div>
 
-        {/* AUDIT TABLE BREAKDOWN BY CATEGORY */}
+        {/* Tabel rincian audit per kategori */}
         <div className="space-y-3">
           <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
             <span>Hasil Audit Rincian per Kategori Pengeluaran</span>
-            <span className="text-[11px] font-normal text-slate-400">{weeklyMonthlyAudit.categoryAudit.length} Kategori Diaudit</span>
+            <span className="text-xs font-normal text-slate-500">{weeklyMonthlyAudit.categoryAudit.length} Kategori Diaudit</span>
           </h4>
 
           <div className="overflow-x-auto border border-slate-200 dark:border-slate-700/80 rounded-xl">
             <table className="w-full text-left text-xs font-medium">
-              <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                 <tr>
                   <th className="py-2.5 px-3">Kategori</th>
                   <th className="py-2.5 px-3 font-mono">Minggu Ini (7 Hari)</th>
@@ -1789,11 +1785,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                     <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400">{formatterIDR.format(item.prevMonthCatAvg)}</td>
                     <td className="py-2.5 px-3 text-center">
                       {item.isSpike ? (
-                        <span className="px-2.5 py-0.5 bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 font-black text-[10px] rounded-full uppercase inline-flex items-center gap-1">
+                        <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 font-bold text-xs rounded-md inline-flex items-center gap-1">
                           <AlertTriangle className="h-3 w-3 text-rose-600" /> Lonjakan +{item.spikePercentage}%
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200 font-bold text-[10px] rounded-full uppercase">
+                        <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-md">
                           Wajar / Normal
                         </span>
                       )}
@@ -1807,7 +1803,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       </div>
       )}
 
-      {/* ANALISIS ARUS KAS BULANAN OTOMATIS & STRATEGI UTANG AI (STRATEGI & TARGET) */}
+      {/* Analisis arus kas bulanan dan strategi utang */}
       {aiSubTab === 'strategy' && (
         <>
       <AiCashflowDebtAllocationCard
@@ -1829,17 +1825,17 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         }}
       />
 
-      {/* PENASEHAT AI STRATEGI PELUNASAN UTANG (TERINTEGRASI DENGAN SIMULATOR TAB UTANG) */}
+      {/* Strategi pelunasan utang */}
       <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-gradient-to-tr from-rose-600 via-amber-600 to-amber-500 text-white rounded-2xl shadow-sm">
+            <div className="p-3 bg-amber-600 text-white rounded-xl">
               <Scale className="h-6 w-6" />
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2 flex-wrap">
                 <span>Penasehat AI Strategi Pelunasan Utang</span>
-                <span className="px-2.5 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-[10px] font-black rounded-full uppercase border border-amber-300 dark:border-amber-800">
+                <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-xs font-bold rounded-md border border-amber-300">
                   Terhubung ke Simulator Utang
                 </span>
               </h3>
@@ -1868,8 +1864,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </div>
 
         {debtAnalysis.activeDebts.length === 0 ? (
-          <div className="p-8 bg-gradient-to-br from-emerald-50/80 to-teal-50/40 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800/80 rounded-2xl text-center space-y-3">
-            <div className="inline-flex p-3 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 rounded-full">
+          <div className="p-8 bg-emerald-50/70 border border-emerald-200 rounded-2xl text-center space-y-3">
+            <div className="inline-flex p-3 bg-emerald-100 text-emerald-700 rounded-full">
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h4 className="font-black text-base text-slate-900 dark:text-slate-100 uppercase tracking-wide">
@@ -1911,26 +1907,26 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </>
       )}
 
-      {/* MONTHLY COMPARISON & 3-MONTH TREND RESULTS (WAWASAN & ANALISIS) */}
+      {/* Perbandingan bulanan dan hasil tren 3 bulan */}
       {aiSubTab === 'insights' && (
         <>
       {compareResult && (
-        <div className="bg-white p-6 rounded-2xl border border-indigo-200 shadow-md space-y-6 animate-fadeIn">
+        <div className="bg-white p-6 rounded-2xl border border-blue-200 shadow-xs space-y-6 animate-fadeIn">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-indigo-100 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-blue-100 pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-indigo-100 text-indigo-700 rounded-xl">
+              <div className="p-2.5 bg-blue-50 text-blue-700 rounded-xl">
                 <Calendar className="h-6 w-6" />
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2 flex-wrap">
                   <span>Komparasi Pengeluaran Bulanan: {compareResult.currentMonthName || 'Bulan Ini'} vs {compareResult.previousMonthName || 'Bulan Lalu'}</span>
                   {(compareResult as any).isFallback ? (
-                    <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black rounded-full uppercase">
+                    <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-md">
                       Mode Estimasi Lokal (Non-AI)
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 text-[10px] font-black rounded-full uppercase">
+                    <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-bold rounded-md">
                       Gemini AI Model
                     </span>
                   )}
@@ -1949,7 +1945,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 : 'bg-blue-50 text-blue-800 border-blue-200'
             }`}>
               {compareResult.trendStatus === 'Penghematan' ? (
-                <ArrowDownRight className="h-4 w-4 text-emerald-600" />
+                <ArrowDownRight className="h-4 w-4 text-emerald-700" />
               ) : compareResult.trendStatus === 'Meningkat' ? (
                 <ArrowUpRight className="h-4 w-4 text-rose-600" />
               ) : (
@@ -1962,7 +1958,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           {/* Key KPI Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Total {compareResult.previousMonthName || 'Bulan Lalu'}
               </span>
               <span className="text-lg font-black text-slate-700 font-mono block">
@@ -1970,11 +1966,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1">
-              <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider block">
+            <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200 space-y-1">
+              <span className="text-xs font-semibold text-blue-700 block">
                 Total {compareResult.currentMonthName || 'Bulan Ini'}
               </span>
-              <span className="text-lg font-black text-indigo-900 font-mono block">
+              <span className="text-lg font-black text-blue-900 font-mono block">
                 {formatterIDR.format(compareResult.totalCurrentMonthExpense || 0)}
               </span>
             </div>
@@ -1986,7 +1982,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
                 : 'bg-slate-50 border-slate-200 text-slate-800'
             }`}>
-              <span className="text-[10px] font-bold uppercase tracking-wider block opacity-70">
+              <span className="text-xs font-semibold block opacity-80">
                 Selisih & Perubahan (%)
               </span>
               <div className="flex items-center gap-2">
@@ -2036,12 +2032,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               {compareResult.topSavingsCategory && (
                 <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2">
                   <div className="flex items-center gap-2 text-emerald-800 font-black text-xs uppercase tracking-wider">
-                    <TrendingDown className="h-4 w-4 text-emerald-600" />
+                    <TrendingDown className="h-4 w-4 text-emerald-700" />
                     <span>Penghematan Terbesar</span>
                   </div>
                   <div className="flex justify-between items-baseline pt-1">
                     <strong className="text-slate-800 text-sm">{compareResult.topSavingsCategory.category}</strong>
-                    <span className="text-emerald-600 font-mono font-bold text-xs">
+                    <span className="text-emerald-700 font-mono font-bold text-xs">
                       -{formatterIDR.format(compareResult.topSavingsCategory.savingsAmount)}
                     </span>
                   </div>
@@ -2068,7 +2064,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                     <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 hover:bg-slate-100/50 transition">
                       <div className="flex justify-between items-center">
                         <strong className="text-slate-800 text-sm">{cat.category}</strong>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
                           isUp ? 'bg-rose-100 text-rose-700' :
                           isDown ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'
                         }`}>
@@ -2078,16 +2074,16 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
                       <div className="grid grid-cols-3 gap-2 text-xs font-bold pt-1 border-t border-slate-200">
                         <div>
-                          <span className="text-[10px] text-slate-400 block uppercase">Bulan Lalu</span>
+                          <span className="text-xs text-slate-500 block">Bulan Lalu</span>
                           <span className="text-slate-600 font-mono">{formatterIDR.format(cat.previousMonthAmount)}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 block uppercase">Bulan Ini</span>
-                          <span className="text-indigo-900 font-mono">{formatterIDR.format(cat.currentMonthAmount)}</span>
+                          <span className="text-xs text-slate-500 block">Bulan Ini</span>
+                          <span className="text-blue-900 font-mono">{formatterIDR.format(cat.currentMonthAmount)}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 block uppercase">Selisih</span>
-                          <span className={`font-mono ${isUp ? 'text-rose-600' : isDown ? 'text-emerald-600' : 'text-slate-500'}`}>
+                          <span className="text-xs text-slate-500 block">Selisih</span>
+                          <span className={`font-mono ${isUp ? 'text-rose-700' : isDown ? 'text-emerald-700' : 'text-slate-600'}`}>
                             {isUp ? '+' : ''}{formatterIDR.format(cat.differenceAmount)}
                           </span>
                         </div>
@@ -2107,8 +2103,8 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
           {/* Actionable Recommendations */}
           {compareResult.actionableRecommendations && compareResult.actionableRecommendations.length > 0 && (
-            <div className="p-4 bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-xl text-xs leading-relaxed space-y-2">
-              <strong className="block font-bold text-indigo-900 text-xs uppercase tracking-wider">
+            <div className="p-4 bg-blue-50 border border-blue-200 text-slate-900 rounded-xl text-xs leading-relaxed space-y-2">
+              <strong className="block font-bold text-blue-900 text-xs">
                 Rekomendasi Taktis AI untuk Bulan Depan:
               </strong>
               <ul className="list-disc list-inside space-y-1 font-medium">
@@ -2132,7 +2128,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </div>
       )}
 
-      {/* 3-MONTH SPENDING TREND & SAVINGS RECOMMENDATIONS CARD */}
+      {/* Tren pengeluaran 3 bulan dan rekomendasi penghematan */}
       {trendResult && (
         <div className="bg-white p-6 rounded-2xl border border-emerald-200 shadow-md space-y-6 animate-fadeIn">
           {/* Header */}
@@ -2144,7 +2140,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               <div>
                 <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
                   <span>Analisis Tren 3 Bulan ({trendResult.currentMonthName || 'Bulan Ini'} vs Rata-Rata {trendResult.threeMonthsRangeName || '3 Bulan Terakhir'})</span>
-                  <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-full uppercase">
+                  <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-md">
                     Gemini AI Model
                   </span>
                 </h3>
@@ -2162,7 +2158,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                 : 'bg-blue-50 text-blue-800 border-blue-200'
             }`}>
               {trendResult.trendStatus === 'Penghematan' ? (
-                <ArrowDownRight className="h-4 w-4 text-emerald-600" />
+                <ArrowDownRight className="h-4 w-4 text-emerald-700" />
               ) : trendResult.trendStatus === 'Meningkat' ? (
                 <ArrowUpRight className="h-4 w-4 text-rose-600" />
               ) : (
@@ -2175,7 +2171,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           {/* Key KPI Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Total Bulan Ini ({trendResult.currentMonthName})
               </span>
               <span className="text-base font-black text-slate-800 font-mono block">
@@ -2184,7 +2180,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Rata-Rata 3 Bulan Terakhir
               </span>
               <span className="text-base font-black text-slate-700 font-mono block">
@@ -2195,7 +2191,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             <div className={`p-4 rounded-xl border space-y-1 ${
               trendResult.totalDifference > 0 ? 'bg-rose-50/70 border-rose-200' : 'bg-emerald-50/70 border-emerald-200'
             }`}>
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Selisih vs Rata-Rata
               </span>
               <span className={`text-base font-black font-mono block ${
@@ -2206,7 +2202,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1">
-              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-emerald-700 block">
                 Perubahan % vs Rata-Rata
               </span>
               <span className="text-base font-black text-emerald-900 font-mono block">
@@ -2219,7 +2215,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           {trendResult.overallTrendSummary && (
             <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-100 text-xs text-slate-700 space-y-1">
               <p className="font-extrabold text-emerald-900 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
-                <Sparkles className="h-4 w-4 text-emerald-600" /> Ringkasan Analisis Tren AI:
+                <Activity className="h-4 w-4 text-emerald-700" /> Ringkasan Analisis Tren:
               </p>
               <p className="leading-relaxed font-medium text-slate-700">
                 {trendResult.overallTrendSummary}
@@ -2231,19 +2227,19 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           {trendResult.topSavingsRecommendations && trendResult.topSavingsRecommendations.length > 0 && (
             <div className="space-y-3 pt-2">
               <h4 className="font-black text-slate-800 text-xs uppercase tracking-wider flex items-center gap-2">
-                <PiggyBank className="h-4 w-4 text-emerald-600" />
+                <PiggyBank className="h-4 w-4 text-emerald-700" />
                 Rekomendasi Utama Penghematan Anggaran
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {trendResult.topSavingsRecommendations.map((rec, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50/40 border border-emerald-200 space-y-2">
+                  <div key={idx} className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-bold text-xs text-slate-800">{rec.title}</span>
-                      <span className="text-[10px] bg-emerald-600 text-white font-extrabold px-2 py-0.5 rounded-full shrink-0">
+                      <span className="text-xs bg-emerald-700 text-white font-bold px-2 py-0.5 rounded-md shrink-0">
                         Potensi Hemat: {formatterIDR.format(rec.potentialSavingsAmount)}
                       </span>
                     </div>
-                    <span className="text-[10px] font-extrabold text-emerald-700 bg-white/80 border border-emerald-200 px-2 py-0.5 rounded uppercase inline-block">
+                    <span className="text-xs font-bold text-emerald-700 bg-white border border-emerald-200 px-2 py-0.5 rounded inline-block">
                       Kategori: {rec.category}
                     </span>
                     <p className="text-xs text-slate-600 leading-relaxed font-medium">
@@ -2259,12 +2255,12 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           {trendResult.categoryAnalyses && trendResult.categoryAnalyses.length > 0 && (
             <div className="space-y-3 pt-2">
               <h4 className="font-black text-slate-800 text-xs uppercase tracking-wider flex items-center gap-2">
-                <Wallet className="h-4 w-4 text-emerald-600" />
+                <Wallet className="h-4 w-4 text-emerald-700" />
                 Rincian Kategori vs Rata-Rata 3 Bulan & Batas Anggaran
               </h4>
               <div className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                     <tr>
                       <th className="py-2.5 px-3">Kategori</th>
                       <th className="py-2.5 px-3 font-mono">Bulan Ini</th>
@@ -2285,7 +2281,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                           {cat.budgetLimit > 0 ? formatterIDR.format(cat.budgetLimit) : '-'}
                         </td>
                         <td className={`py-2.5 px-3 font-mono font-bold ${
-                          cat.budgetDiff < 0 ? 'text-rose-600' : 'text-emerald-600'
+                          cat.budgetDiff < 0 ? 'text-rose-700' : 'text-emerald-700'
                         }`}>
                           {cat.budgetLimit > 0 ? (
                             cat.budgetDiff < 0 
@@ -2294,7 +2290,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                           ) : '-'}
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                          <span className={`px-2 py-0.5 rounded text-xs font-bold ${
                             cat.status === 'Membengkak' ? 'bg-rose-100 text-rose-700' :
                             cat.status === 'Hemat' ? 'bg-emerald-100 text-emerald-700' :
                             'bg-blue-100 text-blue-700'
@@ -2314,7 +2310,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           {/* General Tips */}
           {trendResult.generalTips && trendResult.generalTips.length > 0 && (
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
-              <span className="font-extrabold text-slate-700 uppercase tracking-wider block text-[10px]">
+              <span className="font-bold text-slate-700 block text-xs">
                 Tips Taktis Penghematan Lainnya:
               </span>
               <ul className="list-disc list-inside space-y-1 text-slate-600 font-medium">
@@ -2340,7 +2336,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         </>
       )}
 
-      {/* ANOMALY DETECTION RESULTS CARD (ANOMALI — CHARTS VIEW) */}
+      {/* Hasil deteksi anomali */}
       {aiSubTab === 'anomalies' && anomalyView === 'charts' && (
         <>
       {anomalyResult && (
@@ -2353,7 +2349,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               <div>
                 <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
                   <span>Hasil Deteksi Anomali & Transaksi Tidak Wajar</span>
-                  <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-black rounded-full uppercase">
+                  <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 text-xs font-bold rounded-md">
                     Gemini AI Model
                   </span>
                 </h3>
@@ -2395,7 +2391,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="font-black text-slate-800 text-sm">{anom.category}</span>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
                           anom.severity === 'high'
                             ? 'bg-rose-600 text-white'
                             : anom.severity === 'medium'
@@ -2409,11 +2405,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
                     <div className="grid grid-cols-2 gap-2 text-xs font-bold pt-1 border-t border-slate-200/60">
                       <div>
-                        <span className="text-[10px] text-slate-400 block uppercase">Bulan Ini</span>
+                        <span className="text-xs text-slate-500 block">Bulan Ini</span>
                         <span className="text-rose-600 font-mono">{formatterIDR.format(anom.currentMonthAmount)}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 block uppercase">Rata-Rata 3 Bln</span>
+                        <span className="text-xs text-slate-500 block">Rata-Rata 3 Bln</span>
                         <span className="text-slate-600 font-mono">{formatterIDR.format(anom.previousAverageAmount)}</span>
                       </div>
                     </div>
@@ -2431,7 +2427,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             </div>
           ) : (
             <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-xs font-semibold flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
               <span>Tidak terdeteksi anomali pengeluaran ekstrem. Pengeluaran Anda terpantau wajar dan stabil!</span>
             </div>
           )}
@@ -2475,24 +2471,24 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       {loading && (
         <div className="p-12 text-center flex flex-col items-center justify-center space-y-4 bg-white border border-slate-200 rounded-2xl shadow-sm">
           <div className="relative flex items-center justify-center">
-            <div className="absolute w-12 h-12 rounded-full border-4 border-blue-100 animate-ping" />
+            <div className="w-12 h-12 rounded-full border-4 border-blue-100" />
             <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
           </div>
           <div className="space-y-1.5 max-w-sm">
             <h4 className="font-bold text-slate-800 text-sm">Sedang Membaca Alur Keuangan Anda</h4>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Menghitung rasio pengeluaran aktual terhadap limit bulanan, memetakan pelunasan utang, serta memformulasikan tips kedisiplinan...
             </p>
           </div>
         </div>
       )}
 
-      {/* AI RESULT DISPLAY */}
+      {/* Tampilan hasil analisis */}
       {result && !loading && (
         <div className="space-y-6">
           {(result as any).isFallback && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
               <span>
                 <strong>Mode Estimasi Lokal (Non-AI):</strong> Kunci Gemini AI sedang tidak aktif/terbatas. Ringkasan di bawah dihitung secara deterministik dari data transaksi Anda tanpa mengarang angka fiktif.
               </span>
@@ -2520,9 +2516,9 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                     <div key={item.category} className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 hover:bg-slate-100/50 transition">
                       <div className="flex justify-between items-center">
                         <strong className="text-slate-800 text-sm">{item.category}</strong>
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
-                          isOver ? 'bg-rose-100 text-rose-600' :
-                          isWarn ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+                        <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
+                          isOver ? 'bg-rose-100 text-rose-700' :
+                          isWarn ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'
                         }`}>
                           {item.status} ({item.percentageOfTotal}%)
                         </span>
@@ -2547,7 +2543,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                       <div>
                         <h4 className="font-bold text-slate-800 text-sm">{sug.category}</h4>
                         <div className="flex gap-4 mt-1 text-[11px] font-bold">
-                          <span className="text-slate-400">Semula: <strong className="text-slate-600">{formatterIDR.format(sug.currentBudget)}</strong></span>
+                          <span className="text-slate-500">Semula: <strong className="text-slate-700">{formatterIDR.format(sug.currentBudget)}</strong></span>
                           <span className="text-blue-600">Saran AI: <strong className="text-blue-700">{formatterIDR.format(sug.recommendedBudget)}</strong></span>
                         </div>
                       </div>
@@ -2561,7 +2557,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                             message: `Batas anggaran untuk "${sug.category}" berhasil disesuaikan menjadi ${formatterIDR.format(sug.recommendedBudget)}.`,
                           });
                         }}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold uppercase px-3 py-1.5 rounded-lg transition cursor-pointer"
+                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer"
                       >
                         Terapkan
                       </button>
@@ -2594,7 +2590,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             {/* Emergency Fund Advisor */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
               <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-1.5">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 text-emerald-700" />
                 Saran Dana Darurat
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
@@ -2605,7 +2601,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             {/* Investment Portfolio Advisor */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
               <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-1.5">
-                <TrendingUp className="h-5 w-5 text-indigo-600" />
+                <TrendingUp className="h-5 w-5 text-blue-600" />
                 Saran Alokasi Investasi
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
@@ -2640,11 +2636,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       {!result && !loading && (
         <div className="p-12 text-center flex flex-col items-center justify-center space-y-4 bg-white border border-slate-200 rounded-2xl shadow-sm">
           <div className="p-4 bg-blue-50 text-blue-600 rounded-full">
-            <Sparkles className="h-8 w-8 animate-bounce" />
+            <Activity className="h-8 w-8" />
           </div>
           <div className="space-y-1.5 max-w-sm">
             <h4 className="font-bold text-slate-800 text-sm">Menunggu Perintah Analisis</h4>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Silakan pastikan Anda sudah memasukkan transaksi dan anggaran bulanan di tab sebelumnya, lalu klik tombol analisis di atas untuk meminta saran taktis dari AI Gemini.
             </p>
           </div>

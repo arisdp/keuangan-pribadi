@@ -182,7 +182,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     }
   }, [isPersonalMode, activeSubTab]);
 
-  // --- SUB-TAB 1: MONTHLY CLOSING STATE ---
+  // Sub-tab 1: Monthly closing state
   const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>(defaultPeriodKey);
   const [showReopenBox, setShowReopenBox] = useState<boolean>(false);
   const [reopenReasonInput, setReopenReasonInput] = useState<string>('');
@@ -318,7 +318,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       accountId: '',
       type: isOut ? 'expense' : 'income',
       category: isOut ? 'Pengeluaran Kas Kecil' : 'Pengisian Kas Kecil (Imprest)',
-      description: `[Sub-Ledger Kas Kecil ${entry.entryNumber}] ${entry.payee} — ${entry.purpose}`,
+      description: `[Sub-Ledger Kas Kecil ${entry.entryNumber}] ${entry.payee}: ${entry.purpose}`,
       amount: amt,
       isAdjustment: true,
       adjustmentType: 'subledger_posting',
@@ -350,7 +350,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       accountId: '',
       type: isDebitExpense ? 'expense' : 'income',
       category: 'Penyesuaian Rekonsiliasi Pihak',
-      description: `[Rekonsiliasi ${rec.reconciliationNumber}] ${rec.partyName} — ${rec.differenceReason || 'Penyesuaian selisih saldo'}`,
+      description: `[Rekonsiliasi ${rec.reconciliationNumber}] ${rec.partyName}: ${rec.differenceReason || 'Penyesuaian selisih saldo'}`,
       amount: absAmt,
       isAdjustment: true,
       adjustmentType: 'subledger_posting',
@@ -379,7 +379,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       accountId: '',
       type: 'expense',
       category: 'Beban & Potongan Pajak (TDS/PPh)',
-      description: `[TDS/PPh ${rec.tdsRecordNumber}] ${rec.payeeName} — ${rec.natureOfPayment}${rec.challanBankReference ? ` (NTPN: ${rec.challanBankReference})` : ''}`,
+      description: `[TDS/PPh ${rec.tdsRecordNumber}] ${rec.payeeName}: ${rec.natureOfPayment}${rec.challanBankReference ? ` (NTPN: ${rec.challanBankReference})` : ''}`,
       amount: amt,
       isAdjustment: true,
       adjustmentType: 'subledger_posting',
@@ -589,7 +589,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     }));
   };
 
-  // --- SUB-TAB 2: SOURCE DOCUMENT FILING STATE ---
+  // Sub-tab 2: Source document filing state
   const documentTypeOptions = useMemo(
     () =>
       referenceCatalog?.documentTypes && referenceCatalog.documentTypes.length > 0
@@ -799,7 +799,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       .sort((a, b) => b.documentDate.localeCompare(a.documentDate));
   }, [sourceDocuments, docSearch, docAvailFilter]);
 
-  // --- SUB-TAB 3: AUDIT PREPARATION (10 SECTIONS) STATE ---
+  // Sub-tab 3: Audit preparation (10 sections) state
   const auditSectionOptions = useMemo(
     () =>
       referenceCatalog?.auditSections && referenceCatalog.auditSections.length > 0
@@ -1006,7 +1006,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     });
   }, [auditPreparationItems, auditSectionFilter, auditStatusFilter]);
 
-  // --- EXPORT HANDLERS ---
+  // Export handlers
   const handleExportClosingCsv = () => {
     const listToExport = monthlyClosings.length > 0 ? monthlyClosings : [closingForm];
     const csv = buildMonthlyClosingCSV(listToExport);
@@ -1116,16 +1116,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* HERO HEADER */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 rounded-2xl p-6 text-white shadow-lg border border-slate-700/60 space-y-4">
+      <div className="bg-slate-900 rounded-xl p-6 text-white shadow-xs border border-slate-700/60 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Audit-Ready Bookkeeping Pipeline
               </span>
-              <span className="text-[11px] font-mono text-slate-300">
+              <span className="text-xs font-mono text-slate-300">
                 PostgreSQL Persisted · Period Lock Aktif
               </span>
             </div>
@@ -1134,7 +1133,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               <span>Tutup Buku Bulanan, Arsip Dokumen &amp; Paket Siap Audit</span>
             </h2>
             <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
-              Rekonsiliasi adalah inti pembukuan — laporan keuangan hanya mengikuti angka yang sudah terbukti.
+              Rekonsiliasi adalah inti pembukuan, karena laporan keuangan hanya mengikuti angka yang sudah terbukti.
               Lengkapi gerbang tutup buku sebelum mengunci periode, indeks seluruh bukti sumber, dan siapkan 10 seksi kertas kerja audit.
             </p>
           </div>
@@ -1369,9 +1368,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         )}
       </div>
 
-      {/* ===================================================================== */}
-      {/* SUB-TAB 1: MONTHLY CLOSING & STATEMENTS                               */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 1: Monthly closing and statements */}
       {activeSubTab === 'closing' && (
         <div className="space-y-5">
           {/* PERIOD CONTROL BAR */}
@@ -1477,7 +1474,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                       : 'bg-rose-100 text-rose-800'
                   }`}
                 >
-                  Neraca Saldo: {liveSnapshot.trialBalanceBalanced ? 'Seimbang ✓' : 'Tidak Seimbang!'}
+                  Neraca Saldo: {liveSnapshot.trialBalanceBalanced ? 'Seimbang' : 'Tidak Seimbang'}
                 </span>
                 <span
                   className={`px-2.5 py-1 rounded-full font-bold ${
@@ -1980,7 +1977,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                             {mc.status}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-slate-500">{mc.closingDate || '—'}</td>
+                        <td className="px-4 py-2.5 font-mono text-slate-600">{mc.closingDate || '-'}</td>
                         <td className="px-4 py-2.5 text-right">
                           <button
                             type="button"
@@ -2056,9 +2053,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* SUB-TAB 2: SOURCE DOCUMENT & FILING REGISTER                          */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 2: Source document and filing register */}
       {activeSubTab === 'documents' && (
         <div className="space-y-5">
           {/* KPI STRIP */}
@@ -2117,7 +2112,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="space-y-1">
                 <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
-                  Tautkan ke Transaksi (Opsional — Isi Otomatis)
+                  Tautkan ke Transaksi (Opsional, Isi Otomatis)
                 </label>
                 <select
                   value={docLinkedTxId}
@@ -2439,7 +2434,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                             </div>
                             {doc.linkedTransactionId && (
                               <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-mono font-bold">
-                                Tertaut Transaksi ✓
+                                Tertaut Transaksi
                               </span>
                             )}
                           </td>
@@ -2521,21 +2516,18 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* SUB-TAB 3: AUDIT PREPARATION (10 SECTIONS CHECKLIST)                  */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 3: Audit preparation checklist */}
       {activeSubTab === 'audit-prep' && (
         <div className="space-y-5">
-          {/* READINESS BAR + TEMPLATE LOADER */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1">
                 <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-indigo-600" />
+                  <BookOpen className="h-4 w-4 text-blue-700" />
                   <span>Kesiapan Berkas Audit Pribadi (10 Seksi Standar)</span>
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Susun berkas secara bertahap sepanjang tahun. Dokumen permanen &amp; pajak harus berupa dokumen asli yang berlaku — bukan sekadar tangkapan layar.
+                <p className="text-xs text-slate-600">
+                  Susun berkas secara bertahap sepanjang tahun. Dokumen permanen &amp; pajak harus berupa dokumen asli yang berlaku, bukan sekadar tangkapan layar.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2545,12 +2537,12 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   max={2099}
                   value={auditFiscalYear}
                   onChange={(e) => setAuditFiscalYear(e.target.value)}
-                  className="w-20 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800"
+                  className="w-20 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800"
                 />
                 <button
                   type="button"
                   onClick={handleLoadStandardAuditTemplate}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>Muat Template 10 Seksi (FY {auditFiscalYear})</span>
@@ -2558,7 +2550,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 <button
                   type="button"
                   onClick={handleExportAuditCsv}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold cursor-pointer"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   <span>Ekspor CSV (19 Kolom)</span>
@@ -2566,17 +2558,16 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
             </div>
 
-            {/* PROGRESS METER + KPI */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-slate-600">
                   Kelengkapan Berkas: {auditSummary.done} / {auditSummary.total} item selesai
                 </span>
-                <span className="font-mono text-indigo-700 font-black">{auditSummary.readinessPct}%</span>
+                <span className="font-mono text-blue-700 font-black tabular-nums">{auditSummary.readinessPct}%</span>
               </div>
               <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
+                  className="h-full bg-emerald-600 transition-all duration-300"
                   style={{ width: `${auditSummary.readinessPct}%` }}
                 />
               </div>
@@ -2923,7 +2914,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                             <td className="px-3.5 py-2.5 align-top">
                               <div className="font-mono font-bold text-slate-700">{item.periodCovered}</div>
                               <div className="text-[10px] text-slate-500 font-mono truncate max-w-[160px]" title={item.referenceLocation}>
-                                {item.referenceLocation || '—'}
+                                {item.referenceLocation || '-'}
                               </div>
                               <div className="text-[10px] text-slate-400">
                                 Diterima: {item.receivedDate || 'Belum'}
@@ -3020,9 +3011,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           </div>
         </div>
       )}
-      {/* ===================================================================== */}
-      {/* SUB-TAB 2: DAY BOOK (DAILY CASH, BANK & DIGITAL BOOK)                 */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 2: Day Book */}
       {activeSubTab === 'day-book' && (
         <DayBookRegisterPanel
           selectedPeriodKey={liveSnapshot.periodKey}
@@ -3037,9 +3026,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         />
       )}
 
-      {/* ===================================================================== */}
-      {/* SUB-TAB 3: PETTY CASH REGISTER (IMPREST & PHYSICAL COUNT)             */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 3: Petty Cash Register */}
       {activeSubTab === 'petty-cash' && (
         <PettyCashRegisterPanel
           selectedPeriodKey={liveSnapshot.periodKey}
@@ -3056,9 +3043,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         />
       )}
 
-      {/* ===================================================================== */}
-      {/* SUB-TAB 4: PARTY LEDGER RECONCILIATION (BANK, CARDS & CREDITORS)      */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 4: Party Ledger Reconciliation */}
       {activeSubTab === 'party-recon' && (
         <PartyLedgerReconPanel
           selectedPeriodKey={liveSnapshot.periodKey}
@@ -3074,9 +3059,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         />
       )}
 
-      {/* ===================================================================== */}
-      {/* SUB-TAB 5: TDS BOOKING & PAYMENT (BUKTI POTONG PAJAK / PPh)           */}
-      {/* ===================================================================== */}
+      {/* Sub-tab 5: TDS Booking & Payment */}
       {activeSubTab === 'tds' && (
         <TdsRegisterPanel
           selectedPeriodKey={liveSnapshot.periodKey}

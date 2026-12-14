@@ -16,7 +16,6 @@ import {
   Edit2,
   Trash2,
   ArrowUpRight,
-  Sparkles,
   Info,
   DollarSign,
   Layers,
@@ -340,24 +339,24 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
   ).length;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-6">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
       
-      {/* Header & Main Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+      {/* Header and main summary */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-xl shadow-md">
+          <div className="p-3 bg-blue-600 text-white rounded-xl">
             <Target className="h-6 w-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 Target & Goals Investasi Spesifik
               </h3>
-              <span className="px-2.5 py-0.5 bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-extrabold text-[10px] rounded-full uppercase">
+              <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-xs rounded-md uppercase">
                 {goals.length} Target
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <p className="text-xs text-slate-600 font-medium">
               Pantau akumulasi portofolio, persentase ketercapaian, dan pengingat tanggal jatuh tempo.
             </p>
           </div>
@@ -365,61 +364,61 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
 
         <button
           onClick={handleOpenAddModal}
-          className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer uppercase tracking-wider"
+          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition flex items-center gap-2 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           Tambah Target Baru
         </button>
       </div>
 
-      {/* Summary Scorecards */}
+      {/* Summary scorecards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Total Target */}
-        <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 space-y-1">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+        {/* Total target */}
+        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-1">
+          <span className="text-xs font-semibold text-slate-600 block">
             Total Target Investasi
           </span>
-          <span className="text-xl font-black text-slate-800 dark:text-slate-100 font-mono">
+          <span className="text-xl font-black text-slate-900 font-mono tabular-nums">
             {formatterIDR.format(totalTargetValue)}
           </span>
-          <div className="text-[11px] text-slate-500 font-medium flex items-center justify-between pt-1">
+          <div className="text-xs text-slate-600 font-medium flex items-center justify-between pt-1">
             <span>Tercapai:</span>
-            <span className="font-bold text-emerald-600 font-mono">
+            <span className="font-bold text-emerald-700 font-mono tabular-nums">
               {formatterIDR.format(totalAccumulatedValue)}
             </span>
           </div>
         </div>
 
-        {/* Overall Progress */}
-        <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 space-y-2">
-          <div className="flex justify-between items-center text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+        {/* Overall progress */}
+        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+          <div className="flex justify-between items-center text-xs font-semibold text-slate-600">
             <span>Total Ketercapaian Goals</span>
-            <span className="font-mono text-blue-600 dark:text-blue-400 font-black text-xs">
+            <span className="font-mono tabular-nums text-blue-700 font-bold text-xs">
               {overallCompletionPct.toFixed(1)}%
             </span>
           </div>
-          <div className="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+          <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
             <div
-              className="bg-gradient-to-r from-blue-500 to-indigo-600 h-full rounded-full transition-all duration-500"
+              className="bg-blue-600 h-full rounded-full transition-all duration-500"
               style={{ width: `${overallCompletionPct}%` }}
             />
           </div>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-            Sisa kekurang modal akumulasi: <strong className="font-mono text-slate-700 dark:text-slate-200">{formatterIDR.format(Math.max(0, totalTargetValue - totalAccumulatedValue))}</strong>
+          <p className="text-xs text-slate-600 font-medium">
+            Sisa kekurang modal akumulasi: <strong className="font-mono tabular-nums text-slate-800">{formatterIDR.format(Math.max(0, totalTargetValue - totalAccumulatedValue))}</strong>
           </p>
         </div>
 
-        {/* Goal Statuses */}
-        <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 flex flex-col justify-between">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+        {/* Goal statuses */}
+        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-slate-600 block">
             Status Target
           </span>
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pt-1">
-            <span className="flex items-center gap-1.5 text-emerald-600">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-700 pt-1">
+            <span className="flex items-center gap-1.5 text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
               {completedGoalsCount} Target Selesai
             </span>
-            <span className="flex items-center gap-1.5 text-blue-600">
+            <span className="flex items-center gap-1.5 text-blue-700">
               <Clock className="h-4 w-4" />
               {goals.length - completedGoalsCount} Dalam Proses
             </span>
@@ -427,14 +426,14 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
         </div>
       </div>
 
-      {/* Goal Cards Grid */}
+      {/* Goal cards grid */}
       {goals.length === 0 ? (
-        <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 space-y-3">
-          <Target className="h-10 w-10 text-slate-300 mx-auto" />
-          <p className="text-xs text-slate-500 font-bold">Belum ada target investasi yang dibuat.</p>
+        <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-3">
+          <Target className="h-10 w-10 text-slate-400 mx-auto" />
+          <p className="text-xs text-slate-600 font-semibold">Belum ada target investasi yang dibuat.</p>
           <button
             onClick={handleOpenAddModal}
-            className="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl shadow-sm hover:bg-blue-700 transition"
+            className="px-4 py-2 bg-blue-600 text-white font-semibold text-xs rounded-lg hover:bg-blue-700 transition cursor-pointer"
           >
             Buat Target Investasi Pertama
           </button>
@@ -460,64 +459,64 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
             return (
               <div
                 key={goal.id}
-                className={`p-5 rounded-2xl border transition-all duration-200 flex flex-col justify-between space-y-4 shadow-xs relative overflow-hidden ${
+                className={`p-5 rounded-xl border transition-all duration-200 flex flex-col justify-between space-y-4 relative overflow-hidden ${
                   isCompleted
-                    ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800'
+                    ? 'bg-emerald-50/40 border-emerald-200'
                     : dueInfo.status === 'urgent' || dueInfo.status === 'overdue'
-                    ? 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800'
-                    : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80 hover:border-blue-300'
+                    ? 'bg-amber-50/40 border-amber-200'
+                    : 'bg-white border-slate-200 hover:border-blue-300'
                 }`}
               >
-                {/* Top Badge & Category */}
+                {/* Top badge and category */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-1 bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 font-extrabold text-[10px] rounded-lg uppercase tracking-wider">
+                    <span className="px-2.5 py-1 bg-slate-100 text-slate-700 font-bold text-xs rounded-md uppercase tracking-wider">
                       {goal.category || 'Investasi'}
                     </span>
 
-                    {/* Due Date Badge */}
+                    {/* Due date badge */}
                     {isCompleted ? (
-                      <span className="px-2.5 py-1 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px] rounded-lg flex items-center gap-1 uppercase">
+                      <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-md flex items-center gap-1">
                         <CheckCircle2 className="h-3.5 w-3.5" /> Target Terpenuhi
                       </span>
                     ) : dueInfo.status === 'overdue' ? (
-                      <span className="px-2.5 py-1 bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300 font-extrabold text-[10px] rounded-lg flex items-center gap-1 uppercase">
+                      <span className="px-2.5 py-1 bg-rose-100 text-rose-800 font-bold text-xs rounded-md flex items-center gap-1">
                         <AlertTriangle className="h-3.5 w-3.5" /> {dueInfo.label}
                       </span>
                     ) : dueInfo.status === 'urgent' ? (
-                      <span className="px-2.5 py-1 bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-extrabold text-[10px] rounded-lg flex items-center gap-1 uppercase animate-pulse">
+                      <span className="px-2.5 py-1 bg-amber-100 text-amber-800 font-bold text-xs rounded-md flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" /> {dueInfo.label}
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-extrabold text-[10px] rounded-lg flex items-center gap-1 uppercase">
+                      <span className="px-2.5 py-1 bg-blue-50 text-blue-700 font-bold text-xs rounded-md flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" /> {dueInfo.label}
                       </span>
                     )}
                   </div>
 
-                  <h4 className="font-extrabold text-sm text-slate-800 dark:text-slate-100 line-clamp-1">
+                  <h4 className="font-bold text-sm text-slate-900 line-clamp-1">
                     {goal.title}
                   </h4>
 
                   {goal.notes && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 font-medium">
+                    <p className="text-xs text-slate-600 line-clamp-2 font-medium">
                       {goal.notes}
                     </p>
                   )}
 
                   {linkedAsset && (
-                    <div className="p-2 bg-blue-50/70 dark:bg-blue-950/40 rounded-lg text-[10px] text-blue-800 dark:text-blue-300 font-semibold flex items-center justify-between">
+                    <div className="p-2 bg-blue-50/70 rounded-lg text-xs text-blue-800 font-semibold flex items-center justify-between">
                       <span>Aset Terhubung:</span>
                       <span className="font-bold">{linkedAsset.name}</span>
                     </div>
                   )}
 
-                  {/* PREDIKSI DURASI WAKTU HINGGA MENCAPAI TARGET */}
+                  {/* Duration prediction to reach target */}
                   {!isCompleted && (
-                    <div className="p-3 bg-gradient-to-br from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] font-black uppercase text-indigo-900 dark:text-indigo-300">
+                    <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold text-blue-900">
                         <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                          <Clock className="h-3.5 w-3.5 text-blue-700" />
                           Prediksi Waktu Target:
                         </span>
                         {(() => {
@@ -528,7 +527,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                             goal.annualReturnRate ?? 10
                           );
                           return (
-                            <span className="bg-indigo-600 text-white font-mono px-2 py-0.5 rounded text-[10px]">
+                            <span className="bg-blue-600 text-white font-mono px-2 py-0.5 rounded text-xs">
                               {dur.months === 0
                                 ? 'Selesai'
                                 : dur.months >= 999
@@ -549,12 +548,12 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                           goal.annualReturnRate ?? 10
                         );
                         return (
-                          <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300 space-y-0.5">
+                          <div className="text-xs font-medium text-slate-700 space-y-0.5">
                             <div className="flex justify-between">
-                              <span className="text-[10px] text-slate-500">Target Tercapai:</span>
-                              <strong className="text-indigo-700 dark:text-indigo-300 font-bold">{dur.targetReachedDateStr}</strong>
+                              <span className="text-xs text-slate-600">Target Tercapai:</span>
+                              <strong className="text-blue-700 font-bold">{dur.targetReachedDateStr}</strong>
                             </div>
-                            <div className="flex justify-between text-[10px] text-slate-500 pt-0.5 border-t border-indigo-100 dark:border-indigo-900/60">
+                            <div className="flex justify-between text-xs text-slate-600 pt-0.5 border-t border-blue-100">
                               <span>Top-up: {formatterIDR.format(goal.monthlyContribution ?? 1000000)}/bln</span>
                               <span>Return: {goal.annualReturnRate ?? 10}%/thn</span>
                             </div>
@@ -565,60 +564,60 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                   )}
                 </div>
 
-                {/* Progress Bar & Amounts */}
+                {/* Progress bar and amounts */}
                 <div className="space-y-2">
                   <div className="flex justify-between items-end">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Terkumpul</span>
-                      <span className="font-mono font-black text-sm text-slate-800 dark:text-slate-100">
+                      <span className="text-xs text-slate-600 font-semibold block">Terkumpul</span>
+                      <span className="font-mono tabular-nums font-bold text-sm text-slate-900">
                         {formatterIDR.format(currentVal)}
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Target</span>
-                      <span className="font-mono font-bold text-xs text-slate-600 dark:text-slate-300">
+                      <span className="text-xs text-slate-600 font-semibold block">Target</span>
+                      <span className="font-mono tabular-nums font-bold text-xs text-slate-700">
                         {formatterIDR.format(goal.targetAmount)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Progress Bar */}
-                  <div className="w-full bg-slate-100 dark:bg-slate-700 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200/60 dark:border-slate-600/60">
+                  {/* Progress bar */}
+                  <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         isCompleted
-                          ? 'bg-emerald-500'
+                          ? 'bg-emerald-600'
                           : progressPct >= 75
-                          ? 'bg-blue-500'
+                          ? 'bg-blue-600'
                           : progressPct >= 40
-                          ? 'bg-indigo-500'
-                          : 'bg-amber-500'
+                          ? 'bg-blue-500'
+                          : 'bg-amber-600'
                       }`}
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>
 
-                  <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                    <span className="font-mono text-blue-600 dark:text-blue-400">{progressPct.toFixed(1)}% Tercapai</span>
+                  <div className="flex justify-between items-center text-xs font-semibold text-slate-600">
+                    <span className="font-mono tabular-nums text-blue-700">{progressPct.toFixed(1)}% Tercapai</span>
                     {isCompleted ? (
-                      <span className="text-emerald-600 font-extrabold">Selesai!</span>
+                      <span className="text-emerald-700 font-bold">Selesai</span>
                     ) : (
-                      <span>Sisa: <strong className="font-mono text-slate-700 dark:text-slate-200">{formatterIDR.format(remainingVal)}</strong></span>
+                      <span>Sisa: <strong className="font-mono tabular-nums text-slate-800">{formatterIDR.format(remainingVal)}</strong></span>
                     )}
                   </div>
                 </div>
 
-                {/* Target Date Detail & Actions */}
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-                  <div className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
-                    <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                    <span>Jatuh Tempo: <strong className="text-slate-700 dark:text-slate-300 font-bold">{goal.targetDate}</strong></span>
+                {/* Target date detail and actions */}
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <div className="text-xs text-slate-600 font-medium flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Jatuh Tempo: <strong className="text-slate-800 font-bold">{goal.targetDate}</strong></span>
                   </div>
 
                   <div className="flex items-center gap-1">
                     {goal.linkedAssetId ? (
                       <span
-                        className="px-2 py-1 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-lg text-[10px] font-bold border border-blue-200/70 dark:border-blue-800/60"
+                        className="px-2 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-semibold border border-blue-200"
                         title="Saldo target ini tersinkron otomatis dari aset portofolio terhubung. Catat pembelian baru di menu Transaksi atau Portofolio."
                       >
                         Sinkron Aset
@@ -629,7 +628,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                           setTopUpGoal(goal);
                           setTopUpAmount(0);
                         }}
-                        className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded-lg text-[10px] font-extrabold transition cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-md text-xs font-bold transition cursor-pointer flex items-center gap-1"
                         title="Tambah Modal Saldo Target"
                       >
                         <Plus className="h-3 w-3" /> Top Up
@@ -637,14 +636,14 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                     )}
                     <button
                       onClick={() => handleOpenEditModal(goal)}
-                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer"
+                      className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                       title="Edit Target"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => handleDeleteGoal(goal.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition cursor-pointer"
+                      className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                       title="Hapus Target"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -658,19 +657,19 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
         </div>
       )}
 
-      {/* Modal 1: Add / Edit Goal */}
+      {/* Modal 1: Add / Edit goal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 border border-slate-200 shadow-xl space-y-4">
             
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
                 <Target className="h-5 w-5 text-blue-600" />
                 {editingGoal ? 'Edit Target Investasi' : 'Tambah Target Investasi Baru'}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -680,7 +679,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
               
               {/* Title */}
               <div className="space-y-1">
-                <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-600">
                   Nama Target Investasi
                 </label>
                 <input
@@ -688,60 +687,60 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder="Contoh: Beli Emas 100 Gram, Dana Pensiun, DP Rumah"
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 />
               </div>
 
-              {/* Target Amount & Current Amount */}
+              {/* Target amount and current amount */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-slate-600">
                     Target Dana (Rp)
                   </label>
                   <FormattedNumberInput
                     value={formTargetAmount}
                     onChange={(val) => setFormTargetAmount(typeof val === 'number' ? val : parseFloat(val) || 0)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-mono tabular-nums font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-slate-600">
                     Saldo Terkumpul Saat Ini (Rp)
                   </label>
                   <FormattedNumberInput
                     value={formCurrentAmount}
                     onChange={(val) => setFormCurrentAmount(typeof val === 'number' ? val : parseFloat(val) || 0)}
                     disabled={!!formLinkedAssetId}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-mono tabular-nums font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
                   />
                 </div>
               </div>
 
-              {/* Target Date & Category */}
+              {/* Target date and category */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-slate-600">
                     Tanggal Jatuh Tempo (Target Date)
                   </label>
                   <input
                     type="date"
                     value={formTargetDate}
                     onChange={(e) => setFormTargetDate(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-slate-600">
                     Kategori Instrumen
                   </label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {Array.from(
                       new Set([
@@ -760,26 +759,26 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                 </div>
               </div>
 
-              {/* Monthly Top-up Contribution & Annual Return Rate (For Duration Prediction) */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
-                  <Clock className="h-3.5 w-3.5 text-indigo-600" />
+              {/* Monthly top-up contribution and annual return rate */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700">
+                  <Clock className="h-3.5 w-3.5 text-blue-600" />
                   <span>Parameter Prediksi Durasi Waktu</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-slate-600">
                       Kontribusi Top-up Bulanan (Rp)
                     </label>
                     <FormattedNumberInput
                       value={formMonthlyContribution}
                       onChange={(val) => setFormMonthlyContribution(typeof val === 'number' ? val : parseFloat(val) || 0)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                    <label className="block text-xs font-semibold text-slate-600">
                       Asumsi Return Investasi (% / Tahun)
                     </label>
                     <div className="relative">
@@ -790,15 +789,15 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                         max="100"
                         value={formAnnualReturnRate}
                         onChange={(e) => setFormAnnualReturnRate(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-8"
+                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 pr-8"
                       />
-                      <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">%</span>
+                      <span className="absolute right-3 top-2 text-xs font-bold text-slate-500">%</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Live Prediction Preview */}
-                <div className="p-2 bg-indigo-50/80 dark:bg-indigo-950/60 rounded-lg text-[10px] text-indigo-900 dark:text-indigo-200 font-medium flex items-center justify-between">
+                {/* Live prediction preview */}
+                <div className="p-2 bg-blue-50 rounded-lg text-xs text-blue-900 font-medium flex items-center justify-between">
                   <span>Hasil Estimasi Durasi:</span>
                   {(() => {
                     const dur = calculateInvestmentDuration(
@@ -808,7 +807,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                       formAnnualReturnRate
                     );
                     return (
-                      <span className="font-bold font-mono">
+                      <span className="font-bold font-mono tabular-nums">
                         {dur.months === 0
                           ? 'Sudah Tercapai'
                           : dur.months >= 999
@@ -820,10 +819,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                 </div>
               </div>
 
-              {/* Linked Asset */}
+              {/* Linked asset */}
               {investments.length > 0 && (
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-slate-600">
                     Hubungkan dengan Aset Portofolio (Opsional)
                   </label>
                   <select
@@ -836,16 +835,16 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                         if (linked) setFormCurrentAmount(getInvestmentEffectiveMarketValue(linked));
                       }
                     }}
-                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">-- Tanpa Hubungkan Aset Spesifik --</option>
                     {investments.map((inv) => (
                       <option key={inv.id} value={inv.id}>
-                        {inv.name} ({inv.category}) — {formatterIDR.format(getInvestmentEffectiveMarketValue(inv))}
+                        {inv.name} ({inv.category}) - {formatterIDR.format(getInvestmentEffectiveMarketValue(inv))}
                       </option>
                     ))}
                   </select>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Jika dihubungkan, saldo terkumpul target akan disinkronkan otomatis dengan saldo valuasinya.
                   </p>
                 </div>
@@ -853,7 +852,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
 
               {/* Notes */}
               <div className="space-y-1">
-                <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-600">
                   Catatan Tambahan / Strategi Target
                 </label>
                 <textarea
@@ -861,22 +860,22 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="Misal: Alokasikan 20% gaji bulanan ke reksadana saham setiap tanggal 25"
                   rows={2}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              {/* Submit Buttons */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+              {/* Submit buttons */}
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm cursor-pointer"
+                  className="px-5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
                 >
                   {editingGoal ? 'Simpan Perubahan' : 'Buat Target'}
                 </button>
@@ -887,18 +886,18 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
         </div>
       )}
 
-      {/* Modal 2: Quick Top-Up Goal Modal */}
+      {/* Modal 2: Quick top-up goal modal */}
       {topUpGoal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wider flex items-center gap-1.5">
-                <Plus className="h-4 w-4 text-emerald-600" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
+                <Plus className="h-4 w-4 text-emerald-700" />
                 Tambah Modal Target: {topUpGoal.title}
               </h3>
               <button
                 onClick={() => setTopUpGoal(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -906,22 +905,22 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
 
             <form onSubmit={handleExecuteTopUp} className="space-y-3 text-xs">
               <div className="space-y-1">
-                <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-slate-600">
                   Nominal Tambahan Modal (Rp)
                 </label>
                 <FormattedNumberInput
                   value={topUpAmount}
                   onChange={(val) => setTopUpAmount(typeof val === 'number' ? val : parseFloat(val) || 0)}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 font-mono font-bold text-emerald-600 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 font-mono tabular-nums font-bold text-emerald-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
-              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-xl space-y-1 font-mono text-[11px]">
-                <div className="flex justify-between text-slate-600 dark:text-slate-300">
+              <div className="p-3 bg-emerald-50/70 rounded-xl space-y-1 font-mono tabular-nums text-xs">
+                <div className="flex justify-between text-slate-600">
                   <span>Saldo Saat Ini:</span>
                   <span>{formatterIDR.format(topUpGoal.currentAmount)}</span>
                 </div>
-                <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-300 pt-1 border-t border-emerald-200/60">
+                <div className="flex justify-between font-bold text-emerald-700 pt-1 border-t border-emerald-200/60">
                   <span>Proyeksi Saldo Baru:</span>
                   <span>{formatterIDR.format(topUpGoal.currentAmount + topUpAmount)}</span>
                 </div>
@@ -931,13 +930,13 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setTopUpGoal(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer"
                 >
                   Simpan Akumulasi
                 </button>
@@ -947,35 +946,35 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
         </div>
       )}
 
-      {/* In-App Delete Confirmation Modal */}
+      {/* In-app delete confirmation modal */}
       {deleteConfirmGoalId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 bg-rose-100 text-rose-600 rounded-xl shrink-0">
+              <div className="p-2.5 bg-rose-100 text-rose-700 rounded-xl shrink-0">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="font-extrabold text-sm text-slate-800 dark:text-white">
+                <h4 className="font-bold text-sm text-slate-900">
                   Hapus Target Investasi?
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   Apakah Anda yakin ingin menghapus target investasi ini? Riwayat progres target ini akan dihapus.
                 </p>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmGoalId(null)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 transition cursor-pointer"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={confirmDeleteGoal}
-                className="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer shadow-xs"
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer"
               >
                 Ya, Hapus
               </button>

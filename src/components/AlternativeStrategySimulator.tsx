@@ -24,7 +24,7 @@ import {
   CheckCircle2,
   BarChart3,
   LineChart as LineChartIcon,
-  Sparkles,
+  Target,
 } from 'lucide-react';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { formatterIDR } from '../utils/formatters';
@@ -412,7 +412,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
               <div className="space-y-2.5 pt-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative w-40">
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-600">
                       Rp
                     </span>
                     <FormattedNumberInput
@@ -488,7 +488,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
               <div className="space-y-2.5 pt-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative w-40">
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-600">
                       Rp
                     </span>
                     <FormattedNumberInput
@@ -618,7 +618,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
           {altMilestoneAlert.isQualified && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-emerald-950">
               <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
+                <Target className="h-4 w-4 text-emerald-700 shrink-0" />
                 <span className="truncate font-semibold">
                   {altMilestoneAlert.toastTitle} · Lunas penuh {altMilestoneAlert.payoffDateLabel}
                 </span>
@@ -939,7 +939,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                   </span>
                   <span aria-hidden="true">→</span>
                   <span>
-                    Bln 6 <strong className="text-teal-700">{simulatorDtiProjection.projectedDtiMonth6.toFixed(1)}%</strong>
+                    Bln 6 <strong className="text-blue-700">{simulatorDtiProjection.projectedDtiMonth6.toFixed(1)}%</strong>
                   </span>
                   <span aria-hidden="true">→</span>
                   <span>

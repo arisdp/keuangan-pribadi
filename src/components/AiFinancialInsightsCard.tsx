@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../apiClient';
 import {
+  Activity,
   AlertTriangle,
   Flame,
   PiggyBank,
   RefreshCw,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { CategoryBudget, SavingsGoal, Transaction } from '../types';
@@ -133,13 +133,13 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
     if (type === 'habit_pattern') {
       return {
         label: 'Pola Kebiasaan',
-        icon: <TrendingUp className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />,
+        icon: <TrendingUp className="h-4 w-4 text-amber-700 shrink-0" />,
         accentText: 'text-amber-700 dark:text-amber-400',
       };
     }
     return {
       label: idx === 2 ? 'Saran Target Tabungan' : 'Saran Penghematan',
-      icon: <PiggyBank className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />,
+      icon: <PiggyBank className="h-4 w-4 text-emerald-700 shrink-0" />,
       accentText: 'text-emerald-700 dark:text-emerald-400',
     };
   };
@@ -153,7 +153,7 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Activity className="h-4 w-4 text-blue-600 shrink-0" />
             <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               AI Financial Insights
             </h3>

@@ -229,35 +229,35 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
+      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="category-drilldown-modal-title"
     >
       <div
-        className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto"
+        className="w-full max-w-3xl bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-600 text-white shrink-0">
+            <div className="p-2.5 rounded-lg bg-blue-600 text-white shrink-0">
               <PieChartIcon className="h-5 w-5" />
             </div>
             <div>
               <h3
                 id="category-drilldown-modal-title"
-                className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100"
+                className="text-base sm:text-lg font-extrabold text-slate-900"
               >
                 Rincian Sub-Kategori: {categoryKey}
               </h3>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
                 <span>{breakdownSubtitle}</span>
                 <span aria-hidden="true">·</span>
                 <span>{windowRangeLabel}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
+                <span className="font-mono tabular-nums font-bold text-slate-700">
                   {totalTxCount} transaksi ({formatterIDR.format(totalAmount)})
                 </span>
               </div>
@@ -268,7 +268,7 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
             type="button"
             onClick={onClose}
             aria-label="Tutup modal rincian kategori"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+            className="p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -277,17 +277,17 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
         {/* Optional Group Scope Switcher when leaf category belongs to a multi-item hierarchy group */}
         {!isOthersBucket && groupContext && (
           <div className="px-5 sm:px-6 pt-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-600">
               Mode Pengelompokan:
             </span>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
               <button
                 type="button"
                 onClick={() => setBreakdownMode('descriptions')}
                 className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   breakdownMode === 'descriptions'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Deskripsi &amp; Merchant
@@ -297,8 +297,8 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
                 onClick={() => setBreakdownMode('siblings')}
                 className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   breakdownMode === 'siblings'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Grup: {groupContext.groupName}
@@ -310,7 +310,7 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
         {/* Body */}
         <div className="p-5 sm:p-6">
           {slices.length === 0 ? (
-            <div className="py-10 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-600">
               Tidak ada data pengeluaran untuk rincian kategori ini pada rentang waktu yang dipilih.
             </div>
           ) : (
@@ -338,14 +338,14 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
                         if (!active || !payload || payload.length === 0) return null;
                         const item = payload[0].payload as SubCategorySlice;
                         return (
-                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 shadow-lg text-xs space-y-1">
-                            <div className="font-bold text-slate-900 dark:text-slate-100">
+                          <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-lg text-xs space-y-1">
+                            <div className="font-bold text-slate-900">
                               {item.name}
                             </div>
-                            <div className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+                            <div className="font-mono tabular-nums font-bold text-slate-800">
                               {formatterIDR.format(item.value)} ({item.percentage}%)
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-slate-600">
                               {item.count} transaksi
                             </div>
                           </div>
@@ -357,23 +357,23 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
               </div>
 
               {/* Right: Ranked Breakdown Table */}
-              <div className="md:col-span-7 overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <div className="md:col-span-7 overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
                       <th className="py-2.5 px-3">Sub-Kategori / Pos</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Transaksi</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Nominal</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Porsi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  <tbody className="divide-y divide-slate-100">
                     {slices.map((slice) => (
                       <tr
                         key={slice.name}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                        className="hover:bg-slate-50 transition-colors"
                       >
-                        <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-100 max-w-[200px] truncate">
+                        <td className="py-2.5 px-3 font-medium text-slate-800 max-w-[200px] truncate">
                           <span className="inline-flex items-center gap-2">
                             <span
                               className="w-2.5 h-2.5 rounded-xs shrink-0"
@@ -382,13 +382,13 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
                             <span className="truncate">{slice.name}</span>
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                           {slice.count}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
                           {formatterIDR.format(slice.value)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                           {slice.percentage}%
                         </td>
                       </tr>

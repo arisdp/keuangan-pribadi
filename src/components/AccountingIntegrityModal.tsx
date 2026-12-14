@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { Account, Transaction } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
 import { toLocalYYYYMMDD } from '../utils/accountingEngine';
@@ -24,7 +25,6 @@ import {
   RefreshCw,
   Scale,
   ListChecks,
-  Sparkles,
   ArrowRightLeft,
   Calculator,
   PlusCircle,
@@ -40,7 +40,6 @@ import {
   Wand2,
   Activity,
   TrendingUp,
-  Zap,
   BarChart3,
 } from 'lucide-react';
 
@@ -83,6 +82,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
   defaultTab = 'audit',
 }) => {
   const [activeTab, setActiveTab] = useState<'audit' | 'auto-reconcile' | 'manual-reconcile' | 'change-log'>(defaultTab);
+  useEscapeClose(isOpen, onClose);
   const [customActualBalances, setCustomActualBalances] = useState<Record<string, number>>({});
   const [reconciliationConfirmed, setReconciliationConfirmed] = useState(false);
   const [reconciliationEvidenceNote, setReconciliationEvidenceNote] = useState('');
@@ -373,7 +373,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     return Math.min(1.0, tokenRatio * 0.75 + keywordBonus);
   };
 
-  // Smart AI Auto-Fix suggestions based on name similarity
+  // Auto-fix suggestions based on name similarity
   const smartFixSuggestions = useMemo(() => {
     const suggestions: Array<{
       accountId: string;
@@ -1240,8 +1240,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-8 space-y-0">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
+      <div className="bg-white rounded-xl max-w-4xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8 space-y-0">
         {/* Modal Header */}
         <div className="p-6 bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800">
           <div className="flex items-center gap-3">
@@ -1297,14 +1297,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 onClick={() => setActiveTab('auto-reconcile')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'auto-reconcile'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-emerald-700 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 2. Auto-Reconcile
                 {proposedAdjustmentEntries.length > 0 && (
-                  <span className="px-1.5 py-0.2 bg-rose-500 text-white text-[9px] font-black rounded-full">
+                  <span className="px-1.5 py-0.5 bg-rose-600 text-white text-xs font-bold rounded-md">
                     {proposedAdjustmentEntries.length}
                   </span>
                 )}
@@ -1314,8 +1314,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 onClick={() => setActiveTab('manual-reconcile')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'manual-reconcile'
-                    ? 'bg-purple-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-blue-700 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Link className="h-3.5 w-3.5" />
@@ -1326,8 +1326,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 onClick={() => setActiveTab('change-log')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'change-log'
-                    ? 'bg-amber-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-amber-700 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
@@ -1346,8 +1346,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
         {/* Modal Body */}
         <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-          {/* HEALTH INTEGRITY DASHBOARD PROGRESS BAR */}
-          <div className="p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl border border-slate-700/80 shadow-lg space-y-4">
+          <div className="p-5 bg-slate-900 text-white rounded-xl border border-slate-700/80 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
               <div className="flex items-center gap-3">
                 <div
@@ -1625,16 +1624,15 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             </div>
           )}
 
-          {/* TAB 2: AUTO-RECONCILIATION & JURNAL PENYESUAIAN */}
           {activeTab === 'auto-reconcile' && (
             <div className="space-y-6">
               {/* Informational Header */}
-              <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-850 border border-blue-200 dark:border-slate-700 rounded-2xl space-y-2">
-                <div className="flex items-center gap-2 text-blue-900 dark:text-blue-300 font-extrabold text-sm">
-                  <RefreshCw className="h-5 w-5 text-blue-600 animate-spin-slow" />
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
+                <div className="flex items-center gap-2 text-blue-900 font-extrabold text-sm">
+                  <RefreshCw className="h-5 w-5 text-blue-700" />
                   <span>Sistem Rekonsiliasi Otomatis Akhir Bulan (Auto-Reconciliation Engine)</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   Sistem membandingkan saldo buku besar (GL) dari riwayat transaksi ter-rekam dengan fisik saldo kas sebenarnya di rekening bank / dompet. Jika ditemukan selisih, sistem secara otomatis mengusulkan <strong>Entri Penyesuaian (Adjustment Entries)</strong> sesuai standar akuntansi dual-entry.
                 </p>
               </div>
@@ -1744,9 +1742,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       type="button"
                       onClick={handleExecuteAutoReconciliation}
                       disabled={!reconciliationConfirmed}
-                      className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl font-extrabold text-xs shadow-md hover:brightness-110 transition flex items-center gap-2 cursor-pointer"
+                      className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-extrabold text-xs shadow-xs transition flex items-center gap-2 cursor-pointer"
                     >
-                      <Sparkles className="h-4 w-4 text-amber-300" />
+                      <FileCheck2 className="h-4 w-4 text-emerald-100" />
                       <span>Eksekusi Jurnal Penyesuaian ({proposedAdjustmentEntries.length})</span>
                     </button>
                   )}
@@ -1808,31 +1806,29 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             </div>
           )}
 
-          {/* TAB 3: REKONSILIASI MANUAL COA & RELASI AKUN */}
           {activeTab === 'manual-reconcile' && (
             <div className="space-y-6">
-              <div className="p-4 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 rounded-2xl space-y-2">
-                <div className="flex items-center gap-2 text-purple-900 dark:text-purple-300 font-extrabold text-sm">
-                  <Link className="h-5 w-5 text-purple-600" />
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
+                <div className="flex items-center gap-2 text-blue-900 font-extrabold text-sm">
+                  <Link className="h-5 w-5 text-blue-700" />
                   <span>Rekonsiliasi Manual & Pemindaian Otomatis COA</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   Pindai COA duplikat atau tidak terpakai, gabungkan ke COA induk secara otomatis, dan sesuaikan relasi ID antara Akun Rekening dengan Master COA secara permanen.
                 </p>
               </div>
 
-              {/* AUTO SCANNER & MERGE CARD */}
-              <div className="p-4 bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 text-white rounded-2xl border border-purple-800/60 shadow-lg space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-purple-800/40 pb-3">
+              <div className="p-4 bg-slate-900 text-white rounded-xl border border-slate-700 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700 pb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-purple-500/20 text-purple-300 rounded-xl border border-purple-500/30">
-                      <Sparkles className="h-5 w-5" />
+                    <div className="p-2 bg-blue-600/20 text-blue-300 rounded-lg border border-blue-500/30">
+                      <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div>
                       <h4 className="text-sm font-extrabold text-white">Hasil Pemindaian Otomatis COA</h4>
-                      <p className="text-[11px] text-purple-200">
+                      <p className="text-xs text-slate-300">
                         {scanResult.totalDuplicates === 0 && scanResult.totalUnused === 0
-                          ? 'Tidak ditemukan duplikat atau COA yatim. Master COA Anda sangat bersih!'
+                          ? 'Tidak ditemukan duplikat atau COA yatim. Master COA Anda sudah bersih.'
                           : `Terdeteksi ${scanResult.totalDuplicates} COA duplikat dan ${scanResult.totalUnused} COA tidak terpakai.`}
                         {lastScannedAt ? ` · Dipindai ${lastScannedAt}` : ''}
                       </p>
@@ -1843,7 +1839,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     <button
                       type="button"
                       onClick={handleManualRescan}
-                      className="px-3.5 py-2 bg-slate-800/80 hover:bg-slate-700/90 border border-purple-500/40 text-purple-100 text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${isRescanning ? 'animate-spin' : ''}`} />
                       <span>Pindai Ulang</span>
@@ -1852,9 +1848,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       <button
                         type="button"
                         onClick={handleAutoMergeAndCleanup}
-                        className="px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-md transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-lg shadow-xs transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
                       >
-                        <RefreshCw className="h-4 w-4 animate-spin-slow" />
+                        <RefreshCw className="h-4 w-4" />
                         <span>Gabung Duplikat & Bersihkan COA Otomatis</span>
                       </button>
                     )}
@@ -1955,23 +1951,23 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 </div>
               )}
 
-              {/* SMART AI AUTO-FIX RECOMMENDATIONS */}
+              {/* Account-to-COA name similarity suggestions */}
               {smartFixSuggestions.length > 0 && (
-                <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-slate-800 dark:to-slate-850 border border-amber-300 dark:border-amber-800/70 rounded-2xl space-y-3 animate-fadeIn">
+                <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl space-y-3 animate-fadeIn">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-500/30">
+                      <div className="p-2 bg-amber-100 text-amber-700 rounded-lg border border-amber-200">
                         <Wand2 className="h-5 w-5" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-amber-950 dark:text-amber-200 uppercase tracking-wider flex items-center gap-2">
-                          <span>Rekomendasi Auto-Fix AI ({smartFixSuggestions.length} Akun Belum Terhubung)</span>
-                          <span className="px-2 py-0.5 bg-amber-500 text-white text-[9px] font-black rounded-full">
+                        <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-2">
+                          <span>Rekomendasi Pemetaan COA ({smartFixSuggestions.length} Akun Belum Terhubung)</span>
+                          <span className="px-2 py-0.5 bg-amber-700 text-white text-xs font-bold rounded-md">
                             Kemiripan Nama
                           </span>
                         </h4>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                          Sistem kecerdasan AI mendeteksi kemiripan nama akun dengan Master COA untuk perbaikan relasi cepat 1-klik.
+                        <p className="text-xs text-slate-600">
+                          Sistem mendeteksi kemiripan nama akun dengan Master COA untuk perbaikan relasi cepat 1-klik.
                         </p>
                       </div>
                     </div>
@@ -1979,10 +1975,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     <button
                       type="button"
                       onClick={handleApplyAllSmartFixes}
-                      className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-extrabold rounded-xl shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                      className="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white text-xs font-extrabold rounded-lg shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                     >
-                      <Zap className="h-4 w-4 fill-current text-amber-200" />
-                      <span>Terapkan Semua Saran Auto-Fix ({smartFixSuggestions.length})</span>
+                      <CheckCircle2 className="h-4 w-4 text-amber-100" />
+                      <span>Terapkan Semua Saran ({smartFixSuggestions.length})</span>
                     </button>
                   </div>
 
@@ -2264,7 +2260,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               <button
                 type="button"
                 onClick={handleHarmonizeClick}
-                className="flex-1 sm:flex-initial px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl font-extrabold text-xs shadow-md hover:from-emerald-700 hover:to-teal-700 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-extrabold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" />
                 <span>Otomatis Daftarkan & Harmoniskan COA</span>
@@ -2276,9 +2272,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 type="button"
                 onClick={handleExecuteAutoReconciliation}
                 disabled={!reconciliationConfirmed}
-                className="flex-1 sm:flex-initial px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl font-extrabold text-xs shadow-md hover:brightness-110 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-extrabold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Sparkles className="h-4 w-4 text-amber-300" />
+                <FileCheck2 className="h-4 w-4 text-emerald-100" />
                 <span>Eksekusi Auto-Reconciliation ({proposedAdjustmentEntries.length})</span>
               </button>
             )}
@@ -2288,26 +2284,26 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
       {/* In-App Confirmation Modal for Clearing Logs */}
       {showClearLogsConfirm && (
-        <div className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-[70] bg-slate-950/60 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 bg-rose-100 text-rose-600 rounded-xl shrink-0">
+              <div className="p-2.5 bg-rose-100 text-rose-700 rounded-lg shrink-0">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="font-extrabold text-sm text-slate-800 dark:text-white">
+                <h4 className="font-extrabold text-sm text-slate-900">
                   Bersihkan Riwayat Log?
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   Apakah Anda yakin ingin membersihkan seluruh riwayat log perubahan master data? Tindakan ini tidak dapat dibatalkan.
                 </p>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setShowClearLogsConfirm(false)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 transition cursor-pointer"
+                className="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
               >
                 Batal
               </button>

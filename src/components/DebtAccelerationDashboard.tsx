@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import {
-  Zap,
+  Activity,
   Flame,
   Snowflake,
   TrendingDown,
@@ -106,7 +106,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-emerald-700 shrink-0" />
+            <Activity className="h-4 w-4 text-emerald-700 shrink-0" />
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
               Acceleration Dashboard · Simulasi Percepatan Utang
             </h2>
@@ -174,7 +174,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-44">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-600">
                 Rp
               </span>
               <FormattedNumberInput
@@ -263,7 +263,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
             Estimasi Bebas Utang
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-lg font-bold font-mono tabular-nums text-slate-900">
-            <CalendarCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+            <CalendarCheck className="h-4 w-4 text-emerald-700 shrink-0" />
             <span>{selectedResult.payoffDateLabel}</span>
           </div>
           <div className="mt-0.5 text-xs text-slate-500">
@@ -287,7 +287,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
       {/* Warning if any debt hits 50-year cap */}
       {(baseline.capped || selectedResult.capped) && (
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
           <span>
             Sebagian utang memiliki cicilan minimum yang lebih kecil dari bunga bulanan sehingga simulasi dibatasi hingga 50 tahun. Tambahkan pembayaran ekstra untuk mempercepat pengurangan pokok.
           </span>
@@ -599,7 +599,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
               <div>
                 <div className="text-[11px] font-sans text-slate-500">Utang #1 Lunas</div>
                 <div className="font-semibold text-slate-700">
-                  {avalanche.firstDebtPayoffMonth ? `Bln ke-${avalanche.firstDebtPayoffMonth}` : '—'}
+                  {avalanche.firstDebtPayoffMonth ? `Bln ke-${avalanche.firstDebtPayoffMonth}` : '-'}
                 </div>
               </div>
             </div>
@@ -645,7 +645,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
               <div>
                 <div className="text-[11px] font-sans text-slate-500">Utang #1 Lunas</div>
                 <div className="font-semibold text-slate-700">
-                  {snowball.firstDebtPayoffMonth ? `Bln ke-${snowball.firstDebtPayoffMonth}` : '—'}
+                  {snowball.firstDebtPayoffMonth ? `Bln ke-${snowball.firstDebtPayoffMonth}` : '-'}
                 </div>
               </div>
             </div>

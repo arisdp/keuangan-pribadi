@@ -245,18 +245,16 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* REAL-TIME BUDGET VS ACTUAL COMPARISON DASHBOARD */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-6 rounded-2xl text-white shadow-xl border border-slate-700/60 space-y-6">
-        {/* Header and Control Toolbar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-700/60 pb-5">
+      <div className="bg-slate-900 p-6 rounded-2xl text-white shadow-xs border border-slate-800 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-2xl text-blue-400 shadow-inner">
+            <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-400">
               <BarChart3 className="h-6 w-6" />
             </div>
             <div>
               <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2">
                 Grafik Perbandingan Real-Time Anggaran vs Pengeluaran
-                <span className="text-[10px] font-extrabold bg-blue-500/30 text-blue-300 border border-blue-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2.5 py-0.5 rounded-md">
                   Disiplin Keuangan
                 </span>
               </h3>
@@ -266,20 +264,17 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
             </div>
           </div>
 
-          {/* Month & Category Type Selectors & Mode Fokus Controls */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Primary Add Budget Modal Trigger */}
             <button
               type="button"
               onClick={() => setIsAddBudgetModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 max-sm:min-h-[44px] rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               title="Buka modal untuk menambah batas anggaran bulanan baru"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
               <span>Tambah Anggaran</span>
             </button>
 
-            {/* Alert Batas 90% Toggle Button */}
             <button
               type="button"
               onClick={() => {
@@ -287,32 +282,30 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                 setIsFocusModeActive(nextState);
                 if (nextState) setIsFocusModalOpen(true);
               }}
-              className={`px-3 py-1.5 rounded-xl border text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 max-sm:min-h-[44px] rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                 isFocusModeActive
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30 shadow-xs'
-                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30'
+                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
               title="Toggle Alert Peringatan 90% Batas Anggaran"
             >
-              <ShieldAlert className={`h-4 w-4 ${isFocusModeActive ? 'text-amber-400 animate-pulse' : 'text-slate-500'}`} />
+              <ShieldAlert className={`h-4 w-4 ${isFocusModeActive ? 'text-amber-400' : 'text-slate-400'}`} />
               <span>Alert Batas 90%: {isFocusModeActive ? 'AKTIF' : 'NONAKTIF'}</span>
             </button>
 
-            {/* Peringatan Pop-up Button if active alerts exist */}
             {isFocusModeActive && focusAlertCategories.length > 0 && (
               <button
                 type="button"
                 onClick={() => setIsFocusModalOpen(true)}
-                className="px-3 py-1.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white rounded-xl font-extrabold text-xs shadow-md border border-rose-400/40 transition flex items-center gap-1.5 animate-bounce cursor-pointer"
+                className="px-3 py-1.5 max-sm:min-h-[44px] bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs border border-rose-400/40 transition flex items-center gap-1.5 cursor-pointer"
               >
                 <AlertTriangle className="h-4 w-4 text-white" />
                 <span>Pop-Up Peringatan ({focusAlertCategories.length})</span>
               </button>
             )}
 
-            {/* Month picker */}
             <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <span className="text-[11px] font-bold text-slate-400">Bulan:</span>
+              <span className="text-xs font-bold text-slate-300">Bulan:</span>
               <input
                 type="month"
                 value={selectedMonth}
@@ -321,15 +314,14 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               />
             </div>
 
-            {/* Type selector */}
             <div className="flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700">
               <button
                 type="button"
                 onClick={() => setFilterType('expense')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`px-2.5 py-1 max-sm:min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
                   filterType === 'expense'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Pengeluaran
@@ -337,10 +329,10 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterType('saving')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`px-2.5 py-1 max-sm:min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
                   filterType === 'saving'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Tabungan
@@ -348,10 +340,10 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterType('investment')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`px-2.5 py-1 max-sm:min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
                   filterType === 'investment'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Investasi
@@ -359,10 +351,10 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterType('all')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                className={`px-2.5 py-1 max-sm:min-h-[44px] rounded-lg text-xs font-bold transition cursor-pointer ${
                   filterType === 'all'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Semua
@@ -371,54 +363,53 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           </div>
         </div>
 
-        {/* SUMMARY METRIC CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-2xl space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-xl space-y-1">
+            <span className="text-xs font-bold text-slate-300 block">
               Total Limit Anggaran
             </span>
             <div className="text-lg font-black text-white">
               {formatterIDR.format(summaryMetrics.totalLimit)}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-300">
               Batas alokasi {filterType === 'all' ? 'semua' : filterType}
             </p>
           </div>
 
-          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-2xl space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-xl space-y-1">
+            <span className="text-xs font-bold text-slate-300 block">
               Realisasi Aktual ({selectedMonth})
             </span>
             <div className={`text-lg font-black ${summaryMetrics.totalSpent > summaryMetrics.totalLimit ? 'text-rose-400' : 'text-emerald-400'}`}>
               {formatterIDR.format(summaryMetrics.totalSpent)}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] font-bold">
-              <span className={`px-1.5 py-0.2 rounded ${summaryMetrics.overallPercentage >= 100 ? 'bg-rose-500/30 text-rose-300' : 'bg-emerald-500/30 text-emerald-300'}`}>
+            <div className="flex items-center gap-1.5 text-xs font-bold">
+              <span className={`px-1.5 py-0.5 rounded ${summaryMetrics.overallPercentage >= 100 ? 'bg-rose-500/30 text-rose-200' : 'bg-emerald-500/30 text-emerald-200'}`}>
                 {summaryMetrics.overallPercentage}% Terpakai
               </span>
             </div>
           </div>
 
-          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-2xl space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-xl space-y-1">
+            <span className="text-xs font-bold text-slate-300 block">
               Sisa Anggaran / Defisit
             </span>
-            <div className={`text-lg font-black ${summaryMetrics.remainingTotal < 0 ? 'text-rose-400' : 'text-teal-300'}`}>
+            <div className={`text-lg font-black ${summaryMetrics.remainingTotal < 0 ? 'text-rose-400' : 'text-emerald-300'}`}>
               {summaryMetrics.remainingTotal < 0 ? `Defisit -${formatterIDR.format(Math.abs(summaryMetrics.remainingTotal))}` : formatterIDR.format(summaryMetrics.remainingTotal)}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-300">
               {summaryMetrics.remainingTotal < 0 ? 'Melebihi alokasi total' : 'Saldo aman tersisa'}
             </p>
           </div>
 
-          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-2xl space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+          <div className="p-4 bg-slate-800/70 border border-slate-700/80 rounded-xl space-y-1">
+            <span className="text-xs font-bold text-slate-300 block">
               Status Disiplin
             </span>
             <div className="flex items-center gap-2 pt-0.5">
               {summaryMetrics.overBudgetCount > 0 ? (
                 <div className="flex items-center gap-1.5 text-rose-400 font-extrabold text-sm">
-                  <AlertTriangle className="h-5 w-5 shrink-0 animate-bounce text-rose-400" />
+                  <AlertTriangle className="h-5 w-5 shrink-0 text-rose-400" />
                   <span>{summaryMetrics.overBudgetCount} Kategori Overbudget</span>
                 </div>
               ) : (
@@ -428,18 +419,17 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                 </div>
               )}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-300">
               {summaryMetrics.overBudgetCount > 0 ? 'Perlu evaluasi pengeluaran' : 'Semua kategori dalam batas limit'}
             </p>
           </div>
         </div>
 
-        {/* BAR CHART COMPARISON */}
         {chartData.length === 0 ? (
           <div className="p-8 text-center bg-slate-800/40 rounded-xl border border-slate-700/50 space-y-2">
-            <Info className="h-8 w-8 text-slate-500 mx-auto" />
-            <p className="text-sm font-semibold text-slate-300">Belum ada kategori anggaran terdaftar.</p>
-            <p className="text-xs text-slate-400">Tambahkan limit anggaran kategori di bawah untuk mengaktifkan grafik perbandingan real-time ini.</p>
+            <Info className="h-8 w-8 text-slate-400 mx-auto" />
+            <p className="text-sm font-semibold text-slate-200">Belum ada kategori anggaran terdaftar.</p>
+            <p className="text-xs text-slate-300">Tambahkan limit anggaran kategori di bawah untuk mengaktifkan grafik perbandingan real-time ini.</p>
           </div>
         ) : (
           <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-700/50 space-y-3">
@@ -513,7 +503,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                                 </span>
                               </div>
                               <div className="pt-1 flex items-center justify-between">
-                                <span className="text-[10px] text-slate-400 uppercase font-bold">Penyerapan:</span>
+                                <span className="text-xs text-slate-300 font-bold">Penyerapan:</span>
                                 {(() => {
                                   const isGoal = data.type === 'saving' || data.type === 'investment';
                                   const badgeClass = isGoal
@@ -539,7 +529,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                                     ? 'Waspada'
                                     : 'Aman';
                                   return (
-                                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${badgeClass}`}>
+                                    <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${badgeClass}`}>
                                       {pct}% ({badgeText})
                                     </span>
                                   );
@@ -578,7 +568,6 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         )}
       </div>
 
-      {/* SARAN OTOMATIS REBALANCING ANGGARAN */}
       <BudgetRebalancingCard
         budgets={budgets}
         transactions={transactions}
@@ -586,7 +575,6 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         selectedMonthStr={selectedMonth}
       />
 
-      {/* COMPACT LIQUIDITY CONTEXT STRIP (SINGLE SOURCE OF TRUTH FROM ACCOUNTS TAB) */}
       <div className="bg-white px-5 py-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4 text-xs">
           <div className="flex items-center gap-2 text-slate-700 font-bold">
@@ -619,8 +607,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         )}
       </div>
 
-      {/* PENGATURAN BATAS ANGGARAN KATEGORI (UNIFIED EDITABLE + REALISASI) */}
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-blue-600" />
@@ -628,7 +615,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
                 Batas Anggaran &amp; Penyerapan per Kategori
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-600">
                 Ubah limit bulanan langsung di kartu kategori atau klik Tambah Anggaran ({budgets.length} kategori terdaftar).
               </p>
             </div>
@@ -636,7 +623,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           <button
             type="button"
             onClick={() => setIsAddBudgetModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 max-sm:min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             <span>Tambah Anggaran</span>
@@ -662,7 +649,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                     ? 'bg-amber-500'
                     : usage.status === 'unset'
                       ? 'bg-slate-300'
-                      : 'bg-emerald-600';
+                      : 'bg-emerald-700';
 
               const statusTextClass =
                 usage.status === 'danger'
@@ -726,7 +713,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                             <span>{statusLabel}</span>
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums text-[11px] text-slate-400">
+                          <span className="font-mono tabular-nums text-xs text-slate-500">
                             {selectedMonth}
                           </span>
                         </div>
@@ -735,7 +722,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
                     <div className="flex items-center space-x-2 shrink-0">
                       <div className="relative">
-                        <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">
+                        <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">
                           Rp
                         </span>
                         <FormattedNumberInput
@@ -748,7 +735,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteBudgetCategory(b.category)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                        className="p-1.5 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded transition cursor-pointer"
                         title="Hapus Kategori"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -788,7 +775,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                       <span
                         className={`font-semibold ${
                           usage.limit <= 0
-                            ? 'text-slate-400'
+                            ? 'text-slate-500'
                             : usage.isOver
                               ? 'text-rose-700'
                               : 'text-emerald-700'
@@ -808,7 +795,6 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         </div>
       </div>
 
-      {/* ADD BUDGET MODAL */}
       <AddBudgetModal
         isOpen={isAddBudgetModalOpen}
         onClose={() => setIsAddBudgetModalOpen(false)}
@@ -818,22 +804,20 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         onAddBudgetCategory={onAddBudgetCategory}
       />
 
-      {/* MODE FOKUS POP-UP WARNING MODAL (TAMPIL APABILA ADA KATEGORI MENCAPAI >= 90% ANGGARAN) */}
       {isFocusModeActive && isFocusModalOpen && focusAlertCategories.length > 0 && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 border-2 border-rose-500/80 rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden space-y-0">
-            {/* Modal Header */}
-            <div className="p-5 bg-gradient-to-r from-rose-600 via-amber-600 to-rose-700 text-white flex items-center justify-between">
+        <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50 animate-fadeIn">
+          <div className="bg-white border border-rose-300 rounded-2xl max-w-lg w-full shadow-lg overflow-hidden space-y-0">
+            <div className="p-5 bg-rose-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-white/20 backdrop-blur-xs rounded-2xl border border-white/30 shadow-inner">
-                  <ShieldAlert className="h-6 w-6 text-white animate-bounce" />
+                <div className="p-2.5 bg-white/15 rounded-xl border border-white/25">
+                  <ShieldAlert className="h-6 w-6 text-white" />
                 </div>
                 <div>
                   <h3 className="font-black text-base uppercase tracking-wider flex items-center gap-2">
-                    PERINGATAN ALERT BATAS 90%!
+                    Peringatan Alert Batas 90%
                   </h3>
                   <p className="text-xs text-rose-100 font-medium">
-                    {focusAlertCategories.length} Kategori telah menyerap &ge;90% dari batas anggaran!
+                    {focusAlertCategories.length} Kategori telah menyerap &ge;90% dari batas anggaran.
                   </p>
                 </div>
               </div>
@@ -841,64 +825,61 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFocusModalOpen(false)}
-                className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-full transition cursor-pointer"
+                className="p-2 max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-lg transition cursor-pointer"
                 title="Tutup Pop-up Peringatan"
               >
                 <AlertTriangle className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl text-xs text-rose-800 dark:text-rose-200 font-medium leading-relaxed">
-                🚨 <strong>Perhatian Keuangan:</strong> Alert Batas 90% aktif dan mendeteksi bahwa pengeluaran pada kategori di bawah ini telah mendekati atau melampaui <strong>90% batas limit anggaran bulanan</strong>. Mohon batasi transaksi tambahan agar tidak membengkak!
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-medium leading-relaxed">
+                <strong>Perhatian Keuangan:</strong> Alert Batas 90% aktif dan mendeteksi bahwa pengeluaran pada kategori di bawah ini telah mendekati atau melampaui <strong>90% batas limit anggaran bulanan</strong>. Mohon batasi transaksi tambahan agar tidak membengkak.
               </div>
 
-              {/* List of High Alert Categories */}
               <div className="space-y-3">
                 {focusAlertCategories.map((cat, idx) => (
                   <div
                     key={idx}
-                    className={`p-4 rounded-2xl border transition space-y-2.5 ${
+                    className={`p-4 rounded-xl border transition space-y-2.5 ${
                       cat.percentage >= 100
-                        ? 'bg-rose-50/80 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800'
-                        : 'bg-amber-50/80 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800'
+                        ? 'bg-rose-50/80 border-rose-300'
+                        : 'bg-amber-50/80 border-amber-300'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <h4 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">{cat.category}</h4>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                        <h4 className="font-extrabold text-sm text-slate-900">{cat.category}</h4>
+                        <span className="text-xs font-semibold text-slate-600">
                           Limit: {formatterIDR.format(cat.limit)}
                         </span>
                       </div>
 
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wide border shadow-xs ${
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold border ${
                           cat.percentage >= 100
-                            ? 'bg-rose-600 text-white border-rose-700'
-                            : 'bg-amber-500 text-slate-950 border-amber-600'
+                            ? 'bg-rose-700 text-white border-rose-800'
+                            : 'bg-amber-700 text-white border-amber-800'
                         }`}
                       >
-                        {cat.percentage}% {cat.percentage >= 100 ? 'MELEBIHI LIMIT' : 'SANGAT KRITIS'}
+                        {cat.percentage}% {cat.percentage >= 100 ? 'Melebihi Limit' : 'Kritis'}
                       </span>
                     </div>
 
-                    {/* Progress Bar */}
-                    <div className="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+                    <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          cat.percentage >= 100 ? 'bg-rose-600' : 'bg-amber-500'
+                          cat.percentage >= 100 ? 'bg-rose-600' : 'bg-amber-600'
                         }`}
                         style={{ width: `${Math.min(100, cat.percentage)}%` }}
                       ></div>
                     </div>
 
                     <div className="flex items-center justify-between text-xs font-bold pt-1">
-                      <span className="text-slate-700 dark:text-slate-300">
-                        Terpakai: <strong className="font-mono text-slate-900 dark:text-slate-100">{formatterIDR.format(cat.actualSpent)}</strong>
+                      <span className="text-slate-700">
+                        Terpakai: <strong className="font-mono text-slate-900">{formatterIDR.format(cat.actualSpent)}</strong>
                       </span>
-                      <span className={cat.remaining < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'}>
+                      <span className={cat.remaining < 0 ? 'text-rose-700' : 'text-amber-700'}>
                         {cat.remaining < 0
                           ? `Over -${formatterIDR.format(Math.abs(cat.remaining))}`
                           : `Sisa Hanya ${formatterIDR.format(cat.remaining)}`}
@@ -909,12 +890,11 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setIsFocusModeActive(false)}
-                className="text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer"
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer max-sm:min-h-[44px]"
               >
                 Nonaktifkan Alert Batas 90%
               </button>
@@ -922,10 +902,10 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFocusModalOpen(false)}
-                className="w-full sm:w-auto px-6 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-extrabold text-xs rounded-xl shadow-md transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-6 py-2.5 max-sm:min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Saya Mengerti & Mengontrol Pengeluaran
+                Saya Mengerti &amp; Mengontrol Pengeluaran
               </button>
             </div>
           </div>

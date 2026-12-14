@@ -45,8 +45,8 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
       }}
       className={`relative p-4 sm:p-5 rounded-2xl border transition-colors ${
         hasSevereSpike
-          ? 'bg-rose-50/75 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80'
-          : 'bg-amber-50/75 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/80'
+          ? 'bg-rose-50/75 border-rose-200'
+          : 'bg-amber-50/75 border-amber-200'
       }`}
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -64,8 +64,8 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
               <h3
                 className={`text-sm font-extrabold tracking-tight ${
                   hasSevereSpike
-                    ? 'text-rose-950 dark:text-rose-100'
-                    : 'text-amber-950 dark:text-amber-100'
+                    ? 'text-rose-950'
+                    : 'text-amber-950'
                 }`}
               >
                 Peringatan Lonjakan Pengeluaran &gt; 30% ({anomalies.length} Kategori)
@@ -73,8 +73,8 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
               <span
                 className={`text-xs font-medium ${
                   hasSevereSpike
-                    ? 'text-rose-700 dark:text-rose-300'
-                    : 'text-amber-800 dark:text-amber-300'
+                    ? 'text-rose-700'
+                    : 'text-amber-800'
                 }`}
               >
                 · Periode {formatAnomalyMonthLabelID(referenceYM)} vs rata-rata 3 bln
@@ -87,7 +87,7 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
                   {idx > 0 && (
                     <span
                       aria-hidden="true"
-                      className="text-slate-400 dark:text-slate-500"
+                      className="text-slate-500"
                     >
                       ·
                     </span>
@@ -95,8 +95,8 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
                   <span
                     className={`font-medium ${
                       hasSevereSpike
-                        ? 'text-rose-900 dark:text-rose-200'
-                        : 'text-amber-900 dark:text-amber-200'
+                        ? 'text-rose-900'
+                        : 'text-amber-900'
                     }`}
                   >
                     <strong className="font-bold">{anom.category}</strong>{' '}
@@ -107,7 +107,7 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
                 </React.Fragment>
               ))}
               {remainingCount > 0 && (
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span className="text-xs font-semibold text-slate-600">
                   +{remainingCount} kategori lainnya
                 </span>
               )}
@@ -119,10 +119,10 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
           <button
             type="button"
             onClick={onOpenSmartCleanup}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold text-white transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 max-sm:min-h-[44px] rounded-lg text-xs font-bold text-white transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               hasSevereSpike
                 ? 'bg-rose-600 hover:bg-rose-700'
-                : 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-amber-700 hover:bg-amber-800'
             }`}
           >
             <span>Tinjau &amp; Smart Cleanup</span>
@@ -133,7 +133,7 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
             type="button"
             onClick={onDismiss}
             aria-label="Tutup sementara peringatan anomali"
-            className="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300/80 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1"
+            className="px-3 py-2 max-sm:min-h-[44px] rounded-lg text-xs font-semibold border border-slate-300/80 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1"
           >
             <X className="h-3.5 w-3.5" />
             <span>Tutup Sementara</span>

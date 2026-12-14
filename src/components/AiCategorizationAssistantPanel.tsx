@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Sparkles,
+  SlidersHorizontal,
   ChevronDown,
   ChevronUp,
   CheckCircle2,
@@ -186,7 +186,7 @@ export const AiCategorizationAssistantPanel: React.FC<
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4 text-indigo-600 shrink-0" />
+            <Wand2 className="h-4 w-4 text-blue-600 shrink-0" />
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">
               AI Categorization Assistant · Pencocokan Pola Deskripsi
             </h3>
@@ -227,7 +227,7 @@ export const AiCategorizationAssistantPanel: React.FC<
               aria-expanded={isExpanded}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {isExpanded
                   ? 'Tutup Asisten'
@@ -372,7 +372,7 @@ export const AiCategorizationAssistantPanel: React.FC<
                               <span aria-hidden="true">·</span>
                               <span className="inline-flex items-center gap-1 text-slate-500">
                                 <AlertCircle className="h-3 w-3 shrink-0" />
-                                <span>Belum ada histori deskripsi serupa — pilih kategori manual</span>
+                                <span>Belum ada histori deskripsi serupa, pilih kategori manual</span>
                               </span>
                             </>
                           )}
@@ -384,9 +384,9 @@ export const AiCategorizationAssistantPanel: React.FC<
                     <div className="flex items-center justify-between lg:justify-end gap-3 pl-7 lg:pl-0 shrink-0">
                       <div className="text-right font-mono tabular-nums">
                         <div className={`text-xs font-bold ${confMeta.textClass}`}>
-                          {item.proposedCategory ? `${item.confidencePct}%` : '—'}
+                          {item.proposedCategory ? `${item.confidencePct}%` : '-'}
                         </div>
-                        <div className="text-[10px] font-sans text-slate-500">
+                        <div className="text-xs font-sans text-slate-500">
                           {item.proposedCategory ? confMeta.label : 'Manual'}
                         </div>
                       </div>

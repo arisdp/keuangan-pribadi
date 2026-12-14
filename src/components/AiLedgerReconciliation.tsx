@@ -3,7 +3,6 @@ import { Transaction, Account, JournalLine } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
 import { areJournalLinesBalanced } from '../utils/accountingLedger';
 import { 
-  Sparkles, 
   CheckCircle2, 
   AlertTriangle, 
   RefreshCw, 
@@ -207,14 +206,14 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-600 text-white rounded-2xl shadow-sm">
+          <div className="p-3 bg-blue-600 text-white rounded-xl">
             <FileCheck className="h-6 w-6" />
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2">
+            <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
               <span>Rekonsiliasi Jurnal & Audit Akuntansi Bulanan</span>
-              <span className="px-2.5 py-0.5 bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 text-[10px] font-black rounded-full uppercase border border-purple-300 dark:border-purple-800">
-                AI Ledger Audit
+              <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-bold rounded-md border border-blue-200">
+                Audit Jurnal
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -225,7 +224,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
 
         {/* Month Selector Filter */}
         <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-          <Calendar className="h-4 w-4 text-purple-600 ml-1.5" />
+          <Calendar className="h-4 w-4 text-blue-600 ml-1.5" />
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
@@ -244,37 +243,37 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-slate-600 block">
             Total Transaksi Diperiksa
           </span>
           <span className="text-xl font-black text-slate-900 dark:text-slate-100 font-mono block">
             {auditResult.totalTxsScanned} Transaksi
           </span>
-          <span className="text-[10px] text-slate-500 font-medium">100% Entri Terscan</span>
+          <span className="text-xs text-slate-500 font-medium">100% Entri Terscan</span>
         </div>
 
         <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-slate-600 block">
             Total Debit Jurnal
           </span>
           <span className="text-xl font-black text-rose-600 dark:text-rose-400 font-mono block">
             {formatterIDR.format(auditResult.totalDebits)}
           </span>
-          <span className="text-[10px] text-slate-500 font-medium">Dari journal lines</span>
+          <span className="text-xs text-slate-500 font-medium">Dari journal lines</span>
         </div>
 
         <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-slate-600 block">
             Total Kredit Jurnal
           </span>
-          <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono block">
+          <span className="text-xl font-black text-emerald-700 font-mono block">
             {formatterIDR.format(auditResult.totalCredits)}
           </span>
-          <span className="text-[10px] text-slate-500 font-medium">Dari journal lines</span>
+          <span className="text-xs text-slate-500 font-medium">Dari journal lines</span>
         </div>
 
         <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
-          <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-slate-600 block">
             Status Keseimbangan Jurnal
           </span>
           <div className="pt-0.5">
@@ -288,7 +287,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
               </span>
             )}
           </div>
-          <span className="text-[10px] text-slate-500 font-medium block pt-0.5">
+          <span className="text-xs text-slate-500 font-medium block pt-0.5">
             {auditResult.anomalies.length} temuan audit
           </span>
         </div>
@@ -297,7 +296,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       {/* Success Notification */}
       {reconcileSuccess && (
         <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-emerald-900 dark:text-emerald-200 text-xs font-medium animate-fadeIn">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+          <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
           <div>
             <strong>Rekonsiliasi Sukses!</strong> Kategori yang belum terdaftar telah secara otomatis disinkronkan ke dalam Master Chart of Accounts (COA).
           </div>
@@ -308,7 +307,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-            <Scale className="h-4 w-4 text-purple-600" />
+            <Scale className="h-4 w-4 text-blue-600" />
             <span>Daftar Temuan Audit Akuntansi ({auditResult.anomalies.length} Anomali)</span>
           </h4>
 
@@ -317,7 +316,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
               type="button"
               onClick={handleRunReconciliation}
               disabled={isReconciling}
-              className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-extrabold text-xs rounded-xl shadow-xs hover:from-purple-700 hover:to-indigo-700 transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${isReconciling ? 'animate-spin' : ''}`} />
               <span>{isReconciling ? 'Memproses Rekonsiliasi...' : 'Jalankan Harmonisasi Jurnal Auto'}</span>
@@ -327,7 +326,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
 
         {auditResult.anomalies.length === 0 ? (
           <div className="p-8 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-center space-y-2">
-            <ShieldCheck className="h-10 w-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
+            <ShieldCheck className="h-10 w-10 text-emerald-700 mx-auto" />
             <h5 className="font-extrabold text-sm text-emerald-900 dark:text-emerald-200 uppercase tracking-wide">
               Buku Besar 100% Sempurna & Rapi!
             </h5>
@@ -349,7 +348,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`px-2 py-0.5 text-[9px] font-black rounded-full uppercase ${
+                      className={`px-2 py-0.5 text-xs font-bold rounded-md ${
                         item.type === 'critical'
                           ? 'bg-rose-200 text-rose-900 dark:bg-rose-900 dark:text-rose-100'
                           : 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-100'

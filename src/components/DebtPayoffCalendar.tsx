@@ -394,7 +394,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                 >
                   <CheckCircle2
                     className={`h-3.5 w-3.5 shrink-0 ${
-                      isSelectedMilestone ? 'text-emerald-200' : 'text-emerald-600'
+                      isSelectedMilestone ? 'text-emerald-200' : 'text-emerald-700'
                     }`}
                   />
                   <span className="font-mono tabular-nums opacity-75">#{idx + 1}</span>
@@ -505,7 +505,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                             ? 'text-blue-700 underline underline-offset-2'
                             : hasEvents
                             ? 'text-slate-900'
-                            : 'text-slate-400'
+                            : 'text-slate-500'
                         }`}
                       >
                         {cell.day}
@@ -514,7 +514,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                       {hasMilestone ? (
                         <CheckCircle2
                           aria-hidden="true"
-                          className="h-3.5 w-3.5 text-emerald-600 shrink-0"
+                          className="h-3.5 w-3.5 text-emerald-700 shrink-0"
                         />
                       ) : hasPriority ? (
                         strategy === 'avalanche' ? (
@@ -534,7 +534,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                           {formatCompactRp(dayTotal)}
                         </div>
                         <div
-                          className={`text-[10px] font-semibold truncate ${
+                          className={`text-xs font-semibold truncate ${
                             hasMilestone
                               ? 'text-emerald-700'
                               : hasPriority
@@ -559,7 +559,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
           {/* Compact Semantic Legend (Paired Icons + Text, No Hue-Only Signaling) */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
               <span>Milestone Lunas (Saldo Rp 0)</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -631,7 +631,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                       <div className="text-xs font-mono tabular-nums font-bold text-slate-900">
                         {formatterIDR.format(ev.totalPayment)}
                       </div>
-                      <div className="text-[10px] text-slate-500">Bln ke-{ev.monthIndex}</div>
+                      <div className="text-xs text-slate-500">Bln ke-{ev.monthIndex}</div>
                     </div>
                   </div>
 
@@ -647,7 +647,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                       <span className="text-slate-500">Ekstra/Rollover</span>
                       <span
                         className={`font-mono tabular-nums font-semibold ${
-                          ev.extraPaymentApplied > 0 ? 'text-blue-700' : 'text-slate-400'
+                          ev.extraPaymentApplied > 0 ? 'text-blue-700' : 'text-slate-500'
                         }`}
                       >
                         {ev.extraPaymentApplied > 0
@@ -676,7 +676,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-xs text-slate-500">
                       {ev.isDefaultDueDay
                         ? 'Tanggal default (tgl 25 · belum diatur)'
                         : `Jatuh tempo rutin tgl ${ev.dueDay}`}

@@ -22,7 +22,7 @@ import {
   GitCommit,
   AlertTriangle,
   CheckCircle2,
-  Zap,
+  Activity,
   Calendar,
   Search,
   RotateCcw,
@@ -851,7 +851,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
       {/* Sankey Chart Render */}
       {!sankeyGraph || sankeyGraph.nodes.length === 0 ? (
         <div className="p-10 text-center bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-          <GitCommit className="h-9 w-9 text-slate-400 mx-auto" />
+          <GitCommit className="h-9 w-9 text-slate-500 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">
             Belum ada transaksi arus kas pada periode {periodRangeLabel}.
           </p>
@@ -1020,7 +1020,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                   <strong className="font-sans">
                     {(hoveredLink.source as CustomSankeyNode).name}
                   </strong>
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-500" />
                   <strong className="font-sans">
                     {(hoveredLink.target as CustomSankeyNode).name}
                   </strong>
@@ -1089,7 +1089,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   {!pinnedDetails.isResidualNode && pinnedDetails.entries.length > 0 && (
                     <div className="relative">
-                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <Search className="h-3.5 w-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={drilldownSearch}
@@ -1116,7 +1116,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
 
               {pinnedDetails.isResidualNode ? (
                 <div className="p-4 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 flex items-start gap-2.5">
-                  <Info className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <Info className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="font-semibold text-slate-900">
                       Ringkasan Surplus Kas Periode {periodRangeLabel}
@@ -1260,13 +1260,13 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
       {/* Leak Alerts Section */}
       <div className="space-y-3 pt-2 border-t border-slate-200">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-          <Zap className="h-4 w-4 text-amber-500" />
+          <Activity className="h-4 w-4 text-amber-700" />
           <span>Hasil Analisis Kebocoran Arus Kas ({periodRangeLabel})</span>
         </h4>
 
         {leaks.length === 0 ? (
           <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3 text-emerald-900 text-xs font-medium">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <div>
               <strong>Arus Kas Sangat Efisien!</strong> Tidak terdeteksi adanya kebocoran signifikan
               pada periode ini. Alokasi operasional dan pertumbuhan aset berjalan sesuai norma CFP.

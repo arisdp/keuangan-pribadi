@@ -7,7 +7,7 @@ import {
   AlertTriangle,
   RotateCcw,
   Check,
-  Sparkles,
+  Target,
 } from 'lucide-react';
 import { Debt, Transaction } from '../types';
 import { formatterIDR } from '../utils/formatters';
@@ -61,9 +61,9 @@ function tierColorClasses(tier: DtiHealthTier): {
       };
     case 'healthy':
       return {
-        text: 'text-teal-700',
-        accentBg: 'bg-teal-50',
-        border: 'border-teal-200',
+        text: 'text-blue-700',
+        accentBg: 'bg-blue-50',
+        border: 'border-blue-200',
       };
     case 'warning':
       return {
@@ -207,7 +207,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 onClick={() => setPreviewMode('simulator')}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   previewMode === 'simulator'
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-emerald-700 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -405,13 +405,13 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
           </div>
 
           {/* Compact Zone Key */}
-          <div className="mt-3 pt-3 border-t border-slate-200 w-full flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-medium text-slate-600">
+          <div className="mt-3 pt-3 border-t border-slate-200 w-full flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-xs bg-emerald-500 inline-block" />
               0–20%
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-teal-500 inline-block" />
+              <span className="w-2 h-2 rounded-xs bg-blue-600 inline-block" />
               20–30%
             </span>
             <span className="inline-flex items-center gap-1">
@@ -472,7 +472,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                   ? impact.currentDtiRatio > 30
                     ? `+${formatterIDR.format(impact.excessOverHealthy)}/bln`
                     : `${formatterIDR.format(impact.remainingHealthyRoom)}/bln`
-                  : '—'}
+                  : '-'}
               </div>
               <div className="mt-0.5 text-[11px] text-slate-500">
                 {impact.currentDtiRatio > 30
@@ -531,7 +531,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
               {impact.nextTargetDebtName && impact.hasIncome ? (
                 <>
                   <div className="mt-1 flex items-center gap-1.5 text-base font-bold font-mono tabular-nums text-emerald-700">
-                    <Sparkles className="h-4 w-4 shrink-0" />
+                    <Target className="h-4 w-4 shrink-0" />
                     <span>
                       {impact.currentDtiRatio.toFixed(1)}% →{' '}
                       {impact.projectedDtiAfterNextPayoff.toFixed(1)}%
@@ -577,7 +577,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
               </div>
               <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums pt-0.5">
                 <div className="rounded-md bg-white border border-emerald-200/70 px-2.5 py-2">
-                  <div className="text-[10px] font-sans font-medium text-slate-500">
+                  <div className="text-xs font-sans font-medium text-slate-500">
                     Bulan 1
                   </div>
                   <div className="font-bold text-slate-900">
@@ -585,15 +585,15 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                   </div>
                 </div>
                 <div className="rounded-md bg-white border border-emerald-200/70 px-2.5 py-2">
-                  <div className="text-[10px] font-sans font-medium text-slate-500">
+                  <div className="text-xs font-sans font-medium text-slate-500">
                     Bulan 6
                   </div>
-                  <div className="font-bold text-teal-700">
+                  <div className="font-bold text-blue-700">
                     {simulatorDtiProjection.projectedDtiMonth6.toFixed(1)}%
                   </div>
                 </div>
                 <div className="rounded-md bg-white border border-emerald-200/70 px-2.5 py-2">
-                  <div className="text-[10px] font-sans font-medium text-slate-500">
+                  <div className="text-xs font-sans font-medium text-slate-500">
                     Bulan 12
                   </div>
                   <div className="font-bold text-emerald-700">
@@ -675,7 +675,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
           {/* No Income Warning */}
           {!impact.hasIncome && impact.totalMonthlyDebtObligations > 0 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
               <span>
                 Catat transaksi pemasukan bulanan atau gunakan simulasi pendapatan di atas agar rasio DTI dapat dihitung secara presisi.
               </span>

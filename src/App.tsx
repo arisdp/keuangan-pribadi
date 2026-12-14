@@ -147,15 +147,12 @@ import {
   Settings, 
   PiggyBank, 
   Activity, 
-  Sparkles, 
   Coins, 
   Menu, 
   X,
   CreditCard,
   LogOut,
   HelpCircle,
-  Sun,
-  Moon,
   Shield,
   ShieldCheck,
   BookOpen,
@@ -184,19 +181,20 @@ const generateUniqueId = (prefix: string): string => {
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const scrollWorkspaceToTop = () => {
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // --- 1. CURRENT USER SESSION ---
+  // Current user session
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = secureStorage.getItem('fin_current_user');
     return saved ? JSON.parse(saved) : null;
   });
 
-  // --- 2. CORE STATES (IN-MEMORY, AUTHORITATIVELY HYDRATED FROM POSTGRESQL) ---
+  // Core domain states hydrated from PostgreSQL
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
@@ -210,7 +208,7 @@ export default function App() {
   });
   const [emergencyTransactions, setEmergencyTransactions] = useState<EmergencyFundTransaction[]>([]);
 
-  // --- MASTER DATA & CONFIG STATES (POSTGRESQL BACKED) ---
+  // Master data and configuration states
   const [masterCategories, setMasterCategories] = useState<CategoryNode[]>(DEFAULT_CATEGORY_HIERARCHY);
   const [coaList, setCoaList] = useState<AccountCOA[]>(() => [...DEFAULT_COA_LIST]);
   const [masterChangeLogs, setMasterChangeLogs] = useState<MasterChangeLog[]>([]);
@@ -262,7 +260,7 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // --- RECURRING TRANSACTIONS STATE ---
+  // Recurring transactions
   const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([]);
 
   // Sync recurring transactions to Service Worker (sw.js) for local push notifications (due <= 3 days)
@@ -290,7 +288,7 @@ export default function App() {
     }
   }, [recurringTransactions]);
 
-  // --- SAVINGS GOALS (GOAL TRACKER) STATE ---
+  // Savings goals
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
 
   const handleAddSavingsGoal = (newGoal: Omit<SavingsGoal, 'id'>) => {
@@ -319,7 +317,7 @@ export default function App() {
     );
   };
 
-  // --- PostgreSQL Authoritative Sync State ---
+  // PostgreSQL sync state
   const [loadingPg, setLoadingPg] = useState<boolean>(false);
   const [isPgHydrated, setIsPgHydrated] = useState<boolean>(false);
   const [pgHydrationError, setPgHydrationError] = useState<string | null>(null);
@@ -456,7 +454,7 @@ export default function App() {
       groupName: 'Ringkasan & Analisis',
       items: [
         { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-        { id: 'ai-analysis', label: 'Asisten Cerdas AI', icon: Sparkles, isAi: true, badge: 'AI' },
+        { id: 'ai-analysis', label: 'Analisis & Audit Pengeluaran', icon: Activity, isAi: true },
         { id: 'reports', label: 'Laporan & Akuntansi', icon: BookOpen },
       ],
     },
@@ -493,6 +491,18 @@ export default function App() {
   const [pendingPayDebtId, setPendingPayDebtId] = useState<string | null>(null);
   const [pendingReportId, setPendingReportId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        mobileMenuTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [mobileMenuOpen]);
   const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
     'Ringkasan & Analisis': true,
     'Operasional Harian': true,
@@ -547,7 +557,7 @@ export default function App() {
   }, [accounts, transactions]);
   const startupIntegrityCheckedUserRef = useRef<string | null>(null);
 
-  // --- CENTRALIZED COA & LEDGER ANOMALY SCAN STATE (LIFTED) ---
+  // Centralized COA and ledger anomaly scan state
   const [coaScanResult, setCoaScanResult] = useState<CoaScanResult>(() =>
     scanCoaDuplicatesAndUnused(DEFAULT_COA_LIST, [], [])
   );
@@ -562,7 +572,7 @@ export default function App() {
     setCoaScanResult(scanCoaDuplicatesAndUnused(coaList, accounts, transactions));
   }, [coaList, accounts, transactions, showIntegrityModal, activeTab]);
 
-  // --- AUTOMATIC DATA INTEGRITY VALIDATION ON APPLICATION LOAD (POST-POSTGRES HYDRATION) ---
+  // Validate data integrity after PostgreSQL hydration
   useEffect(() => {
     if (!currentUser || !isPgHydrated || (accounts.length === 0 && transactions.length === 0)) return;
     if (startupIntegrityCheckedUserRef.current === currentUser.username) return;
@@ -1257,7 +1267,7 @@ export default function App() {
     }
   }, [currentUser, loadingPg, isPgHydrated, fixedAssets, debts]);
 
-  // --- 2. CORE ACTION HANDLERS ---
+  // Core action handlers
 
   // Add a standard log transaction
   const handleAddTransaction = (newTx: Omit<Transaction, 'id'> & {
@@ -1574,7 +1584,7 @@ export default function App() {
       })
     );
 
-    // --- INTERCONNECTED LOGIC ---
+    // Interconnected accounting handlers
 
     // 1. DANA DARURAT Integration (Single entry with bidirectional link)
     if (resolvedEmergencyTxId && (isEmergencyAddition || isEmergencyReduction)) {
@@ -2348,7 +2358,7 @@ export default function App() {
     );
   };
 
-  // Batch Update Transaction Categories (AI Cleanup — respects Period Lock AC3)
+  // Batch update transaction categories while respecting Period Lock AC3
   const handleBatchUpdateCategories = (updates: { id: string; category: string }[]) => {
     if (!updates || updates.length === 0) return;
     const updateMap = new Map(updates.map(u => [u.id, u.category]));
@@ -2376,7 +2386,7 @@ export default function App() {
     }
   };
 
-  // Update Account details via centralized accounting engine (protects startingBalance if closed periods exist — AC3)
+  // Update account details via accounting engine; protects startingBalance when closed periods exist (AC3)
   const handleUpdateAccountBalance = (accountId: string, newStartingBalance: number, newName?: string) => {
     const existing = accounts.find((acc) => acc.id === accountId);
     const hasLockedClosing = monthlyClosings.some(
@@ -3288,7 +3298,7 @@ export default function App() {
     });
   };
 
-  // --- ADJUSTING ENTRIES HANDLERS (NON-CASH JOURNAL + BALANCE SYNC — AC3 Period Lock & Immutable Reversal) ---
+  // Adjusting entries handlers with Period Lock AC3 and immutable reversal
   const handleApplyAdjustingEntries = (entries: AdjustingEntryDraft[]) => {
     if (!entries || entries.length === 0) return;
 
@@ -3388,7 +3398,7 @@ export default function App() {
 
   /**
    * AC3 Audit-Grade Immutable Reversing Entry:
-   * Never deletes the original adjusting entry — instead posts a balanced reversing journal
+   * Never deletes the original adjusting entry; posts a balanced reversing journal instead
    * entry with swapped COA Debit/Credit codes and restores the linked asset/debt balance.
    */
   const handleReverseAdjustingEntry = (txId: string) => {
@@ -4989,34 +4999,31 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 dark:bg-slate-950 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-slate-50 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900">
       
-      {/* SIDEBAR FOR DESKTOP */}
-      <aside className="hidden lg:flex lg:h-full w-full min-w-0 bg-slate-900 text-white flex-col border-r border-slate-800/80 overflow-hidden">
+      <aside aria-label="Navigasi samping" className="hidden lg:flex lg:h-full w-full min-w-0 bg-slate-900 text-white flex-col border-r border-slate-800/80 overflow-hidden">
         <div className="p-6 flex items-center gap-3 border-b border-slate-800 shrink-0">
-          <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center font-bold text-white shadow-sm">N</div>
-          <span className="text-xl font-bold tracking-tight text-white">Nusantara Wealth</span>
+          <div className="w-8 h-8 bg-blue-600 rounded-md flex items-center justify-center font-bold text-white">N</div>
+          <span className="text-lg font-bold tracking-tight text-white">Nusantara Wealth</span>
         </div>
         
-        <nav className="flex-1 min-h-0 px-3 py-4 space-y-4 overflow-y-auto">
+        <nav aria-label="Menu utama" className="flex-1 min-h-0 px-3 py-4 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
             const isOpen = openNavGroups[group.groupName] ?? true;
-            const hasActiveChild = group.items.some((item) => item.id === activeTab);
 
             return (
               <div key={group.groupName} className="space-y-1">
                 <button
+                  type="button"
+                  aria-expanded={isOpen}
                   onClick={() => toggleNavGroup(group.groupName)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hover:text-slate-200 transition cursor-pointer group"
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group"
                 >
-                  <span className="flex items-center gap-1.5 truncate">
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hasActiveChild ? 'bg-blue-500 shadow-xs' : 'bg-slate-600'}`} />
-                    {group.groupName}
-                  </span>
+                  <span className="truncate">{group.groupName}</span>
                   {isOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 shrink-0" />
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 shrink-0" />
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   )}
                 </button>
 
@@ -5028,6 +5035,8 @@ export default function App() {
                       return (
                         <button
                           key={tab.id}
+                          type="button"
+                          aria-current={isActive ? 'page' : undefined}
                           onClick={() => {
                             setActiveTab(tab.id);
                             setAiNavTooltipPos(null);
@@ -5061,10 +5070,10 @@ export default function App() {
                               setAiNavTooltipPos(null);
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-all duration-150 cursor-pointer text-left ${
+                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 text-left ${
                             isActive
-                              ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                              : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                              ? 'bg-blue-600 text-white font-semibold'
+                              : 'text-slate-300 hover:text-white hover:bg-slate-800'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -5073,34 +5082,23 @@ export default function App() {
                                 isActive
                                   ? 'text-white'
                                   : tab.isAi
-                                  ? 'text-blue-400'
+                                  ? 'text-blue-300'
                                   : 'text-slate-400'
                               }`}
+                              aria-hidden="true"
                             />
                             <span className="truncate">{tab.label}</span>
                           </div>
-                          {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 ? (
+                          {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
                             <span
-                              className={`px-1.5 py-0.5 text-[9px] font-black rounded whitespace-nowrap shrink-0 ${
+                              className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${
                                 isActive
-                                  ? 'bg-amber-400 text-slate-950'
-                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                  ? 'bg-amber-300 text-slate-950'
+                                  : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
                               }`}
                             >
-                              {anomalyDetectionResult.anomalies.length} Anomali
+                              {anomalyDetectionResult.anomalies.length}
                             </span>
-                          ) : (
-                            tab.badge && (
-                              <span
-                                className={`px-1.5 py-0.5 text-[9px] font-black rounded ${
-                                  isActive
-                                    ? 'bg-blue-700 text-white'
-                                    : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-                                }`}
-                              >
-                                {tab.badge}
-                              </span>
-                            )
                           )}
                         </button>
                       );
@@ -5123,14 +5121,15 @@ export default function App() {
               <div className="space-y-1 pt-2 border-t border-slate-800/80">
                 <button
                   type="button"
+                  aria-expanded={isSystemOpen}
                   onClick={() => toggleNavGroup(systemGroupName)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider hover:text-slate-200 transition cursor-pointer group"
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group"
                 >
                   <span className="truncate">{systemGroupName}</span>
                   {isSystemOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 shrink-0" />
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-300 shrink-0" />
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   )}
                 </button>
 
@@ -5210,35 +5209,36 @@ export default function App() {
           </div>
         )}
 
-        {/* UI Mode Switcher (Personal Ringkas vs Usaha / Audit Lengkap) */}
         <div className="px-3.5 pb-2 pt-1 shrink-0 space-y-1.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
+          <div className="text-xs font-semibold text-slate-300 px-1 flex items-center justify-between">
             <span>Mode Tampilan</span>
-            <span className={appUiMode === 'personal' ? 'text-emerald-400' : 'text-amber-400'}>
+            <span className={appUiMode === 'personal' ? 'text-emerald-300' : 'text-blue-300'}>
               {appUiMode === 'personal' ? 'Ringkas' : 'Lengkap'}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-800/90 border border-slate-700/60">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-800 border border-slate-700">
             <button
               type="button"
+              aria-pressed={appUiMode === 'personal'}
               onClick={() => setAppUiMode('personal')}
               title="Mode Personal Ringkas: fokus keuangan pribadi, sembunyikan fitur akuntansi perusahaan/COA"
-              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${
                 appUiMode === 'personal'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-emerald-700 text-white'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               Personal
             </button>
             <button
               type="button"
+              aria-pressed={appUiMode === 'advanced'}
               onClick={() => setAppUiMode('advanced')}
               title="Mode Usaha & Audit Lengkap: tampilkan COA, Buku Besar, Adjusting Entries, 7-Pilar Audit Pack & Diagnostik DB"
-              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${
                 appUiMode === 'advanced'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               Usaha / Audit
@@ -5289,24 +5289,25 @@ export default function App() {
         </div>
       </aside>
 
-      {/* MAIN CONTAINER (FLUID CSS GRID SHELL) */}
-      <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-screen lg:min-h-0 lg:h-full min-w-0 w-full">
+      <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-dvh lg:min-h-0 lg:h-full min-w-0 w-full">
         
-        {/* Clean Workspace Header */}
-        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 sticky top-0 z-20 transition-colors duration-200 gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="min-h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8 py-2 shrink-0 sticky top-0 z-20 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={mobileMenuTriggerRef}
               type="button"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 bg-slate-100 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer shrink-0"
-              title="Buka Navigasi"
-              aria-label="Buka Navigasi"
+              className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3 py-2 bg-slate-100 rounded-lg text-slate-800 hover:bg-slate-200 border border-slate-200 shrink-0 text-xs font-semibold"
+              aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+              <span>Menu</span>
             </button>
             
-            <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-800 dark:text-slate-100 tracking-tight truncate hidden sm:block">
-              {activeTab === 'dashboard' && 'Ringkasan Keuangan: Dashboard'}
+            <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight truncate">
+              {activeTab === 'dashboard' && 'Ringkasan Keuangan'}
               {activeTab === 'transactions' && 'Pencatatan Transaksi & Mutasi'}
               {activeTab === 'accounts' && 'Master Akun & Rekening Keuangan'}
               {activeTab === 'budget' && 'Rencana Anggaran & Batas Kategori'}
@@ -5314,49 +5315,40 @@ export default function App() {
               {activeTab === 'debts' && 'Perhitungan Utang & Simulasi KPR'}
               {activeTab === 'investments' && 'Investasi & Manajemen Portofolio'}
               {activeTab === 'reports' && (appUiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan Standar (PSAK)')}
-              {activeTab === 'ai-analysis' && 'Saran & Analisis Cerdas AI'}
+              {activeTab === 'ai-analysis' && 'Analisis & Audit Pengeluaran'}
               {activeTab === 'master-categories' && 'Master Data & Konfigurasi Keuangan'}
             </h1>
-
-            {/* Quick Responsive Nav Dropdown for Compact Screens */}
-            <div className="block sm:hidden md:block lg:hidden shrink-0">
-              <select
-                value={activeTab}
-                onChange={(e) => {
-                  setActiveTab(e.target.value);
-                  scrollWorkspaceToTop();
-                }}
-                className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-              >
-                {NAV_GROUPS.map((group) => (
-                  <optgroup key={group.groupName} label={group.groupName}>
-                    {group.items.map((tab) => (
-                      <option key={tab.id} value={tab.id}>
-                        {tab.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
           </div>
 
-          {/* Right Zone: Quiet Liquid Balance Summary */}
           <div className="flex items-center shrink-0">
             <div className="text-right">
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold leading-tight">
+              <p className="text-xs text-slate-600 font-medium leading-tight">
                 Total Kas &amp; Bank
               </p>
-              <p className="text-xs sm:text-sm font-black text-blue-600 dark:text-blue-400 font-mono tabular-nums">
+              <p className="text-xs sm:text-sm font-bold text-blue-700 font-mono tabular-nums">
                 {formatCurrencyIDR(calculateTotalLiquidCash(accounts))}
               </p>
             </div>
           </div>
         </header>
 
-        {/* MOBILE DRAWER NAVIGATION */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 sticky top-16 z-20 shadow-xl max-h-[82vh] overflow-y-auto">
+          <div className="lg:hidden fixed inset-0 top-16 z-30 flex flex-col">
+            <div
+              className="fixed inset-0 top-16 bg-slate-950/50"
+              aria-hidden="true"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                mobileMenuTriggerRef.current?.focus();
+              }}
+            />
+            <div
+              id="mobile-nav-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu navigasi utama"
+              className="relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
+            >
             {NAV_GROUPS.map((group) => (
               <div key={group.groupName} className="space-y-1">
                 <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
@@ -5400,20 +5392,14 @@ export default function App() {
                           <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : tab.isAi ? 'text-blue-400' : 'text-slate-400'}`} />
                           <span className="truncate">{tab.label}</span>
                         </div>
-                        {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 ? (
+                        {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
                           <span
-                            className={`px-1.5 py-0.5 text-[9px] font-black rounded whitespace-nowrap shrink-0 ${
-                              isActive ? 'bg-amber-400 text-slate-950' : 'bg-amber-500/20 text-amber-300'
+                            className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${
+                              isActive ? 'bg-amber-300 text-slate-950' : 'bg-amber-500/20 text-amber-200'
                             }`}
                           >
-                            {anomalyDetectionResult.anomalies.length} Anomali
+                            {anomalyDetectionResult.anomalies.length}
                           </span>
-                        ) : (
-                          tab.badge && (
-                            <span className={`px-1.5 py-0.5 text-[9px] font-black rounded ${isActive ? 'bg-blue-700 text-white' : 'bg-blue-500/20 text-blue-300'}`}>
-                              {tab.badge}
-                            </span>
-                          )
                         )}
                       </button>
 
@@ -5498,32 +5484,34 @@ export default function App() {
                     <Shield className="h-4 w-4 text-blue-400 shrink-0" />
                     <span>Backup</span>
                   </button>
-                  <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60 space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between px-1">
+                  <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 space-y-2">
+                    <div className="text-xs font-semibold text-slate-300 flex items-center justify-between px-1">
                       <span>Mode Tampilan</span>
-                      <span className={appUiMode === 'personal' ? 'text-emerald-400' : 'text-amber-400'}>
+                      <span className={appUiMode === 'personal' ? 'text-emerald-300' : 'text-blue-300'}>
                         {appUiMode === 'personal' ? 'Personal' : 'Usaha / Audit'}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-1">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
+                        aria-pressed={appUiMode === 'personal'}
                         onClick={() => setAppUiMode('personal')}
-                        className={`py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${
                           appUiMode === 'personal'
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-900/60 text-slate-400 hover:text-white'
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-slate-900 text-slate-300 hover:text-white'
                         }`}
                       >
                         Personal
                       </button>
                       <button
                         type="button"
+                        aria-pressed={appUiMode === 'advanced'}
                         onClick={() => setAppUiMode('advanced')}
-                        className={`py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${
                           appUiMode === 'advanced'
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-slate-900/60 text-slate-400 hover:text-white'
+                            ? 'bg-blue-700 text-white'
+                            : 'bg-slate-900 text-slate-300 hover:text-white'
                         }`}
                       >
                         Usaha / Audit
@@ -5561,30 +5549,29 @@ export default function App() {
                   setMobileMenuOpen(false);
                   handleLogout();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 transition cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-rose-200 hover:text-white bg-rose-500/15 hover:bg-rose-700 border border-rose-500/30 transition"
               >
-                <LogOut className="h-4 w-4 shrink-0" />
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Keluar</span>
               </button>
+            </div>
             </div>
           </div>
         )}
 
-        {/* VIEW BODY CONTENT (FLUID 12-COLUMN RESPONSIVE CSS GRID) */}
         <main
           ref={mainScrollRef}
-          className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50 dark:bg-slate-950 transition-colors duration-200"
+          className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
         >
-          <div className="w-full max-w-[1440px] mx-auto grid grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
-            {/* Render Active Tab with Smooth Fade-in Transition */}
+          <div className="w-full max-w-[1440px] mx-auto">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
-                initial={{ opacity: 0, y: 12 }}
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.22, ease: 'easeInOut' }}
-                className="col-span-12 min-w-0 w-full"
+                exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: 'easeInOut' }}
+                className="min-w-0 w-full"
               >
                 {activeTab === 'dashboard' && (
                   <DashboardTab
@@ -5879,7 +5866,7 @@ export default function App() {
 
         {/* LOGOUT CONFIRMATION MODAL */}
         {showLogoutModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
               <div className="flex items-center gap-3.5">
                 <div className="p-3 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl shrink-0">
@@ -5918,7 +5905,7 @@ export default function App() {
 
         {/* RESET DATA MODAL */}
         {showResetDataModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 animate-fadeIn">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
               <div className="flex items-center gap-3.5">
                 <div className="p-3 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl shrink-0">

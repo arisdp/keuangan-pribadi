@@ -13,7 +13,7 @@ import {
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Sparkles, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
@@ -339,7 +339,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   };
 
-  // --- AI DATA CLEANUP STATES ---
+  // Transaction data cleanup states.
   const [isCleanupModalOpen, setIsCleanupModalOpen] = useState<boolean>(false);
   const [isAnalyzingCleanup, setIsAnalyzingCleanup] = useState<boolean>(false);
   const [cleanupSuggestions, setCleanupSuggestions] = useState<Array<{
@@ -1115,11 +1115,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     const isStockCategory = category === 'Saham' || category === 'Investasi Saham' || newInvestmentCategory === 'Saham';
     if (isStockCategory && isInvBuy) {
       if (invUnitName === 'Lot' && (isNaN(parsedQty) || parsedQty < 1)) {
-        setStockValidationError("⚠️ Transaksi Saham wajib minimal 1 Lot (100 lembar saham). Silakan masukkan kuantitas minimal 1 Lot.");
+        setStockValidationError("Transaksi Saham wajib minimal 1 Lot (100 lembar saham). Silakan masukkan kuantitas minimal 1 Lot.");
         return;
       }
       if (invUnitName === 'Lembar' && (isNaN(parsedQty) || parsedQty < 100)) {
-        setStockValidationError("⚠️ Transaksi Saham wajib minimal 100 lembar (1 Lot). Silakan masukkan kuantitas minimal 100 lembar.");
+        setStockValidationError("Transaksi Saham wajib minimal 100 lembar (1 Lot). Silakan masukkan kuantitas minimal 100 lembar.");
         return;
       }
     }
@@ -1615,20 +1615,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             )}
           </div>
 
-          {/* AI Natural Language Input Section */}
-          <div className="mb-5 p-3.5 bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950 rounded-xl text-white shadow-md border border-indigo-700/50 space-y-3">
+          <div className="mb-5 p-3.5 bg-slate-900 rounded-xl text-white border border-slate-800 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-blue-400 animate-pulse" />
+                <SlidersHorizontal className="h-4 w-4 text-blue-400" />
                 <span className="text-xs font-black tracking-tight text-white">Input Bahasa Alami (Gemini AI)</span>
               </div>
-              <span className="text-[9px] bg-blue-500/20 text-blue-300 font-extrabold px-2 py-0.5 rounded-full border border-blue-400/30 uppercase tracking-wider">
+              <span className="text-xs bg-blue-500/20 text-blue-200 font-bold px-2 py-0.5 rounded-md border border-blue-400/30">
                 Otomatis
               </span>
             </div>
             
-            <p className="text-[11px] text-slate-300 leading-snug">
-              Ketik transaksi dalam bahasa biasa (misal: <em className="text-blue-200">"Beli kopi starbucks 45rb pakai OVO"</em> atau <em className="text-blue-200">"Gaji 12 juta masuk Mandiri"</em>) lalu AI Gemini akan otomatis mengkategorikan & mengisi jumlahnya!
+            <p className="text-xs text-slate-300 leading-snug">
+              Ketik transaksi dalam bahasa biasa (misal: <em className="text-blue-200">"Beli kopi starbucks 45rb pakai OVO"</em> atau <em className="text-blue-200">"Gaji 12 juta masuk Mandiri"</em>) lalu AI Gemini akan otomatis mengkategorikan dan mengisi jumlahnya.
             </p>
 
             <form onSubmit={handleParseNaturalLanguageTx} className="space-y-2">
@@ -1643,12 +1642,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <button
                   type="submit"
                   disabled={isParsingNaturalTx || !naturalLanguageInput.trim()}
-                  className="absolute right-1 top-1 bottom-1 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md text-[11px] font-extrabold transition flex items-center gap-1 cursor-pointer"
+                  className="absolute right-1 top-1 bottom-1 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                 >
                   {isParsingNaturalTx ? (
                     <RefreshCw className="h-3 w-3 animate-spin" />
                   ) : (
-                    <Sparkles className="h-3 w-3" />
+                    <ArrowUpRight className="h-3 w-3" />
                   )}
                   <span>{isParsingNaturalTx ? 'Analisis...' : 'Isi Form'}</span>
                 </button>
@@ -1712,7 +1711,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </div>
             </div>
 
-            {/* Jenis Penerimaan (AC6 — SOP Trap #1: Pisahkan Penerimaan Kas Non-Pendapatan) */}
+            {/* Jenis Penerimaan (AC6: Pisahkan Penerimaan Kas Non-Pendapatan) */}
             {type === 'income' &&
               (uiMode === 'advanced' || receiptType !== 'operating_income' ? (
                 <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
@@ -1725,10 +1724,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     className="w-full bg-white border border-emerald-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="operating_income">Penghasilan / Gaji / Usaha (Masuk Laba-Rugi 4xxx)</option>
-                    <option value="receivable_collection">Pelunasan Piutang (Kredit 1150 — Bukan Laba)</option>
-                    <option value="customer_advance">Uang Muka / Dana Titipan (Kredit 2190 — Bukan Laba)</option>
-                    <option value="loan_proceeds">Pencairan Pinjaman / Utang (Kredit 2300 — Bukan Laba)</option>
-                    <option value="capital_injection">Setoran Modal Pribadi (Kredit 3100 — Bukan Laba)</option>
+                    <option value="receivable_collection">Pelunasan Piutang (Kredit 1150, Bukan Laba)</option>
+                    <option value="customer_advance">Uang Muka / Dana Titipan (Kredit 2190, Bukan Laba)</option>
+                    <option value="loan_proceeds">Pencairan Pinjaman / Utang (Kredit 2300, Bukan Laba)</option>
+                    <option value="capital_injection">Setoran Modal Pribadi (Kredit 3100, Bukan Laba)</option>
                   </select>
                   {receiptType !== 'operating_income' && (
                     <p className="text-[10px] text-emerald-800 leading-snug">
@@ -1747,7 +1746,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       onChange={(e) => setReceiptType(e.target.value as ReceiptType)}
                       className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
-                      <option value="operating_income">Penghasilan / Gaji (Default — Masuk Pemasukan)</option>
+                      <option value="operating_income">Penghasilan / Gaji (Default, Masuk Pemasukan)</option>
                       <option value="receivable_collection">Pelunasan Piutang Teman/Klien (Bukan Penghasilan)</option>
                       <option value="customer_advance">Uang Muka / Dana Titipan (Bukan Penghasilan)</option>
                       <option value="loan_proceeds">Pencairan Pinjaman / Utang (Bukan Penghasilan)</option>
@@ -1801,14 +1800,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <div className="flex items-center gap-2">
                   <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Kategori</label>
                   {isSuggestingCategory && (
-                    <span className="flex items-center gap-1 text-[10px] text-blue-600 font-bold bg-blue-50 px-1.5 py-0.5 rounded-full animate-pulse">
-                      <Sparkles className="h-3 w-3" />
-                      AI Menganalisis...
+                    <span className="flex items-center gap-1 text-xs text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md">
+                      <RefreshCw className="h-3 w-3 animate-spin" />
+                      Menganalisis...
                     </span>
                   )}
                 </div>
                 {masterCoaDescriptionSuggestion && (
-                  <span className="text-[10px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
+                  <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                     <Award className="h-3 w-3 text-blue-600" />
                     Saran Kategori &amp; COA
                   </span>
@@ -1869,11 +1868,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </div>
               )}
 
-              {/* Unified Category & COA Keyword Match Recommendation Banner */}
               {masterCoaDescriptionSuggestion && (
-                <div className="mt-2 p-2.5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                <div className="mt-2 p-2.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 text-blue-900 font-medium min-w-0">
-                    <Sparkles className="h-4 w-4 text-blue-600 shrink-0 animate-pulse" />
+                    <Tag className="h-4 w-4 text-blue-600 shrink-0" />
                     <div className="truncate text-[11px]">
                       <span className="font-extrabold text-blue-800">Rekomendasi Kategori:</span>{' '}
                       <span className="font-bold">{masterCoaDescriptionSuggestion.category}</span>{' '}
@@ -2034,7 +2032,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           const isKpr = d.category === 'KPR / Properti' || Boolean((d as Debt).kprScheme);
                           return (
                             <option key={d.id} value={d.id}>
-                              {isKpr ? '[KPR] ' : ''}{d.name} — Sisa: {formatterIDR.format(d.balance)}
+                              {isKpr ? '[KPR] ' : ''}{d.name} (Sisa: {formatterIDR.format(d.balance)})
                             </option>
                           );
                         })}
@@ -2457,8 +2455,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Biaya Broker &amp; PPh Final Penjualan — Opsional (Rp)
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    Biaya Broker &amp; PPh Final Penjualan (Opsional, Rp)
                   </label>
                   <FormattedNumberInput
                     placeholder="Contoh: 35.000 (0,25% fee + 0,1% PPh Final saham)"
@@ -2631,19 +2629,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                 )}
 
-                {/* Saham Minimum Lot Notice */}
                 {invUnitName === 'Lot' && (
-                  <p className="text-[10px] text-indigo-700 bg-indigo-100/60 p-2 rounded-lg font-medium">
-                    💡 <span className="font-bold">Info Saham:</span> 1 Lot = 100 lembar saham. Minimal transaksi adalah 1 Lot. Harga satuan diisi harga per lembar.
+                  <p className="text-xs text-blue-800 bg-blue-50 p-2 rounded-lg font-medium border border-blue-100">
+                    <span className="font-bold">Info Saham:</span> 1 Lot = 100 lembar saham. Minimal transaksi adalah 1 Lot. Harga satuan diisi harga per lembar.
                   </p>
                 )}
 
-                {/* Dynamic Summary Breakdown Banner */}
                 {parseFloat(invQuantity) > 0 && parseFloat(invUnitPrice) > 0 && (
-                  <div className="bg-white p-2.5 rounded-lg border border-indigo-100 text-[11px] space-y-1">
+                  <div className="bg-white p-2.5 rounded-lg border border-blue-100 text-xs space-y-1">
                     <div className="flex justify-between items-center text-slate-600 font-medium">
                       <span>Rincian Pembelian:</span>
-                      <span className="font-bold text-indigo-700">
+                      <span className="font-bold text-blue-700">
                         {invUnitName === 'Lot'
                           ? `${invQuantity} Lot (${parseFloat(invQuantity) * 100} Lembar)`
                           : `${invQuantity} ${invUnitName}`}
@@ -2655,24 +2651,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         {formatterIDR.format(parseFloat(invUnitPrice))}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center pt-1 border-t border-slate-100 text-indigo-900 font-black">
+                    <div className="flex justify-between items-center pt-1 border-t border-slate-100 text-slate-900 font-black">
                       <span>Total Hasil Perhitungan:</span>
-                      <span className="text-sm text-indigo-600">
+                      <span className="text-sm text-blue-700">
                         {formatterIDR.format(
                           (invUnitName === 'Lot' ? parseFloat(invQuantity) * 100 : parseFloat(invQuantity)) *
                             parseFloat(invUnitPrice)
                         )}
                       </span>
                     </div>
-                    <div className="mt-1 pt-1.5 border-t border-dashed border-indigo-100 text-[10px] text-indigo-700/90 leading-relaxed font-medium">
-                      💡 <span className="font-bold">Sistem Investasi DCA:</span> Pembelian baru ini akan memperbarui <span className="font-bold">Harga Pasar Terkini</span> dan secara otomatis menghitung ulang <span className="font-bold">Harga Rata-Rata Beli (DCA)</span> portofolio Anda.
+                    <div className="mt-1 pt-1.5 border-t border-dashed border-blue-100 text-xs text-blue-800 leading-relaxed font-medium">
+                      <span className="font-bold">Sistem Investasi DCA:</span> Pembelian baru ini akan memperbarui <span className="font-bold">Harga Pasar Terkini</span> dan secara otomatis menghitung ulang <span className="font-bold">Harga Rata-Rata Beli (DCA)</span> portofolio Anda.
                     </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Keterangan */}
             <div>
               <div className="flex justify-between items-end mb-1">
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Keterangan / Memo</label>
@@ -2680,9 +2675,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   type="button" 
                   onClick={handleSuggestCategory}
                   disabled={!description.trim() || isSuggestingCategory}
-                  className="flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-700 font-bold bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center gap-1 text-xs text-blue-700 hover:text-blue-800 font-bold bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Sparkles className="h-3 w-3" />
+                  <Tag className="h-3 w-3" />
                   Auto-Kategori
                 </button>
               </div>
@@ -2721,9 +2716,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* Live Warning Block */}
             {liveWarning && (
               <div id="live-budget-warning" className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-rose-700 space-y-1 animate-slide-in">
-                <div className="flex items-center gap-1.5 font-bold text-[10px] uppercase tracking-wider text-rose-800">
-                  <AlertTriangle className="h-4 w-4 animate-pulse text-rose-600 shrink-0" />
-                  Over-Budget Terdeteksi!
+                <div className="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider text-rose-800">
+                  <AlertTriangle className="h-4 w-4 text-rose-700 shrink-0" />
+                  Over-Budget Terdeteksi
                 </div>
                 <p className="text-[10px] text-rose-600 font-medium">
                   Pengeluaran ini akan melebihi sisa anggaran kategori <span className="font-bold">{category}</span> sebesar <span className="font-extrabold">{formatterIDR.format(liveWarning.exceeded)}</span>.
@@ -2966,10 +2961,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               <button
                 type="button"
                 onClick={handleEnablePushNotifications}
-                className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-lg transition cursor-pointer shadow-xs"
+                className="flex items-center gap-1.5 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold px-3 py-2 max-sm:min-h-[44px] rounded-lg transition cursor-pointer"
                 title="Aktifkan & Tes Pemberitahuan Push Lokal Service Worker (Tagihan <= 3 Hari)"
               >
-                <BellRing className="h-4 w-4 animate-bounce" />
+                <BellRing className="h-4 w-4" />
                 <span>Pengingat Push SW</span>
               </button>
 
@@ -3007,20 +3002,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         : 'bg-slate-50/80 border-slate-200 opacity-60'
                     }`}
                   >
-                    {/* Due Notification Warning Badge if <= 3 days */}
                     {isDueSoon && (
-                      <div className="mb-2.5 p-1.5 px-2.5 bg-gradient-to-r from-amber-500 to-rose-600 text-white rounded-lg flex items-center justify-between gap-1.5 text-[10px] font-black uppercase tracking-wider shadow-xs animate-pulse">
+                      <div className="mb-2.5 p-1.5 px-2.5 bg-rose-700 text-white rounded-lg flex items-center justify-between gap-1.5 text-xs font-bold">
                         <div className="flex items-center gap-1.5">
                           <Bell className="h-3.5 w-3.5" />
                           <span>
                             {daysUntilDue === 0
-                              ? '⚠️ Jatuh Tempo Hari Ini!'
+                              ? 'Jatuh Tempo Hari Ini'
                               : daysUntilDue === 1
-                              ? '⏰ Jatuh Tempo Besok!'
-                              : `⏰ Jatuh Tempo Dalam ${daysUntilDue} Hari`}
+                              ? 'Jatuh Tempo Besok'
+                              : `Jatuh Tempo Dalam ${daysUntilDue} Hari`}
                           </span>
                         </div>
-                        <span className="text-[9px] bg-white/20 px-1.5 py-0.5 rounded font-mono">SW Push Ready</span>
+                        <span className="text-xs bg-white/20 px-1.5 py-0.5 rounded font-mono">SW Push Ready</span>
                       </div>
                     )}
 
@@ -3186,18 +3180,18 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       handleRunCleanupAI();
                     }
                   }}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition border cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 max-sm:min-h-[44px] rounded-lg text-xs font-bold transition border cursor-pointer ${
                     uncategorizedTransactions.length > 0
-                      ? 'bg-gradient-to-r from-amber-500 via-indigo-600 to-blue-600 text-white border-amber-400/80 shadow-sm hover:brightness-110'
-                      : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                      ? 'bg-blue-600 text-white border-blue-700 hover:bg-blue-700'
+                      : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
                   }`}
                   title="Gunakan AI Gemini untuk meninjau & mengategori transaksi 'Lainnya'"
                 >
-                  <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-300" />
+                  <Tag className="h-3.5 w-3.5" />
                   <span>Kategori AI ({uncategorizedTransactions.length} "Lainnya")</span>
                 </button>
               </div>
-              <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+              <p className="text-xs text-slate-600 font-medium mt-0.5">
                 Gunakan pencarian teks dan filter kategori untuk menemukan catatan keuangan secara cepat.
               </p>
             </div>
@@ -3795,15 +3789,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               transition={{ duration: 0.25, ease: 'easeOut' }}
               className={`p-3.5 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-3 shadow-md ${
                 actionBanner.type === 'add'
-                  ? 'bg-emerald-600 text-white border-emerald-700'
-                  : 'bg-rose-600 text-white border-rose-700'
+                  ? 'bg-emerald-700 text-white border-emerald-800'
+                  : 'bg-rose-700 text-white border-rose-800'
               }`}
             >
               <div className="flex items-center gap-2.5">
                 {actionBanner.type === 'add' ? (
-                  <CheckCircle2 className="h-4.5 w-4.5 text-emerald-200 shrink-0 animate-bounce" />
+                  <CheckCircle2 className="h-4.5 w-4.5 text-emerald-200 shrink-0" />
                 ) : (
-                  <Trash2 className="h-4.5 w-4.5 text-rose-200 shrink-0 animate-pulse" />
+                  <Trash2 className="h-4.5 w-4.5 text-rose-200 shrink-0" />
                 )}
                 <span>{actionBanner.message}</span>
               </div>
@@ -3865,7 +3859,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           <div className="flex items-center gap-1.5">
                             <span>{tx.date}</span>
                             {isNewlyAdded && (
-                              <span className="px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider bg-blue-600 text-white rounded-md animate-pulse shadow-xs shrink-0">
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white rounded-md shrink-0">
                                 BARU
                               </span>
                             )}
@@ -3959,10 +3953,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="pointer-events-auto bg-slate-900/95 backdrop-blur-md text-white p-4 rounded-xl border border-rose-500/30 shadow-2xl flex items-start gap-3 animate-slide-in transition-all duration-300"
+            className="pointer-events-auto bg-slate-900 text-white p-4 rounded-xl border border-rose-500/30 shadow-lg flex items-start gap-3 animate-slide-in transition-all duration-300"
             id={`toast-alert-${toast.id}`}
           >
-            <div className="p-1.5 bg-rose-500/20 text-rose-400 rounded-lg shrink-0 mt-0.5 animate-pulse">
+            <div className="p-1.5 bg-rose-500/20 text-rose-400 rounded-lg shrink-0 mt-0.5">
               <AlertTriangle className="h-4.5 w-4.5" />
             </div>
             <div className="flex-1 space-y-1">
@@ -4003,10 +3997,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         ))}
       </div>
 
-      {/* MODAL TAMBAH / EDIT TRANSAKSI BERULANG */}
       {showRecModal && (
-        <div className="fixed inset-0 z-[999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[999] bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-lg border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Repeat className="h-5 w-5 text-blue-600" />
@@ -4181,22 +4174,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
       )}
 
-      {/* AI TRANSACTION CLEANUP & AUTO-CATEGORIZATION MODAL */}
       {isCleanupModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-5 border border-slate-200 shadow-lg max-h-[90vh] flex flex-col overflow-hidden">
             
-            {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-tr from-amber-500 to-indigo-600 text-white rounded-xl shadow-md">
-                  <Sparkles className="h-5 w-5 animate-pulse" />
+                <div className="p-2 bg-blue-600 text-white rounded-xl">
+                  <SlidersHorizontal className="h-5 w-5" />
                 </div>
                 <div>
                   <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
-                    Pembersihan & Auto-Kategorisasi Transaksi AI Gemini
+                    Pembersihan &amp; Auto-Kategorisasi Transaksi AI Gemini
                   </h3>
-                  <p className="text-xs text-slate-400 font-medium">
+                  <p className="text-xs text-slate-600 font-medium">
                     Meninjau {uncategorizedTransactions.length} transaksi yang dikategorikan "Lainnya" atau tanpa kategori.
                   </p>
                 </div>
@@ -4204,49 +4195,48 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               <button
                 onClick={() => setIsCleanupModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 font-bold text-xs p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 font-bold text-xs p-2 max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg hover:bg-slate-100 transition cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            {/* Content Body */}
             <div className="flex-1 overflow-y-auto space-y-4 pr-1">
               {cleanupSuccessNotice && (
                 <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2.5 animate-fadeIn">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   <p className="font-bold">{cleanupSuccessNotice}</p>
                 </div>
               )}
 
               {isAnalyzingCleanup ? (
-                <div className="py-12 text-center space-y-4 bg-gradient-to-b from-indigo-50/50 to-white rounded-2xl border border-indigo-100">
-                  <RefreshCw className="h-8 w-8 text-indigo-600 animate-spin mx-auto" />
+                <div className="py-12 text-center space-y-4 bg-slate-50 rounded-2xl border border-slate-200">
+                  <RefreshCw className="h-8 w-8 text-blue-600 animate-spin mx-auto" />
                   <div className="space-y-1">
                     <p className="font-bold text-slate-800 text-sm">AI Gemini Sedang Menganalisis Transaksi...</p>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    <p className="text-xs text-slate-600 max-w-md mx-auto">
                       AI sedang mengevaluasi deskripsi, nominal, dan konteks belanja untuk menemukan kategori paling presisi.
                     </p>
                   </div>
                 </div>
               ) : uncategorizedTransactions.length === 0 ? (
-                <div className="py-10 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 text-slate-500">
-                  <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
-                  <p className="font-bold text-slate-800 text-sm">Semua Transaksi Sudah Berkategori Rapi!</p>
-                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                <div className="py-10 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 text-slate-600">
+                  <CheckCircle2 className="h-10 w-10 text-emerald-700 mx-auto" />
+                  <p className="font-bold text-slate-800 text-sm">Semua Transaksi Sudah Berkategori Rapi</p>
+                  <p className="text-xs text-slate-600 max-w-md mx-auto">
                     Tidak ditemukan transaksi dengan kategori "Lainnya" atau tanpa kategori. Semua catatan keuangan Anda sudah dikelompokkan dengan baik.
                   </p>
                 </div>
               ) : cleanupSuggestions.length === 0 ? (
-                <div className="py-8 text-center space-y-3 bg-indigo-50/40 rounded-2xl border border-indigo-100">
-                  <Sparkles className="h-8 w-8 text-indigo-600 mx-auto" />
-                  <p className="font-bold text-slate-800 text-sm">Siap Memulai Analisis AI</p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                <div className="py-8 text-center space-y-3 bg-blue-50/40 rounded-2xl border border-blue-100">
+                  <SlidersHorizontal className="h-8 w-8 text-blue-600 mx-auto" />
+                  <p className="font-bold text-slate-800 text-sm">Siap Memulai Analisis Kategori</p>
+                  <p className="text-xs text-slate-600 max-w-md mx-auto">
                     Klik tombol di bawah ini untuk memulai pembersihan otomatis {uncategorizedTransactions.length} transaksi yang perlu ditinjau.
                   </p>
                   <button
                     onClick={handleRunCleanupAI}
-                    className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:brightness-110 text-white font-bold rounded-xl text-xs shadow-md transition cursor-pointer"
+                    className="px-4 py-2 max-sm:min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition cursor-pointer"
                   >
                     Mulai Analisis AI Gemini
                   </button>
@@ -4269,7 +4259,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
                     <button
                       onClick={handleRunCleanupAI}
-                      className="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-extrabold cursor-pointer"
+                      className="flex items-center gap-1 text-xs text-blue-700 hover:text-blue-800 font-bold cursor-pointer"
                     >
                       <RefreshCw className="h-3 w-3" />
                       Analisis Ulang
@@ -4286,7 +4276,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           key={item.id || idx}
                           className={`p-3.5 rounded-xl border transition-all ${
                             item.selected
-                              ? 'bg-white border-indigo-200 shadow-xs'
+                              ? 'bg-white border-blue-200 shadow-xs'
                               : 'bg-slate-50 border-slate-200 opacity-60'
                           }`}
                         >
@@ -4306,22 +4296,22 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="font-extrabold text-xs text-slate-800">{originalTx.description || 'Tanpa Keterangan'}</span>
                                   <span className="font-mono font-bold text-xs text-slate-600">{formatterIDR.format(originalTx.amount)}</span>
-                                  <span className="text-[10px] text-slate-400">({originalTx.date})</span>
+                                  <span className="text-xs text-slate-500">({originalTx.date})</span>
                                 </div>
 
                                 <div className="flex items-center gap-2 text-xs flex-wrap">
-                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded font-semibold text-[10px]">
+                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded font-semibold text-xs">
                                     Kategori Lama: {item.originalCategory}
                                   </span>
-                                  <span className="text-slate-400 font-bold">→</span>
-                                  <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-md font-bold text-xs shadow-2xs flex items-center gap-1">
-                                    <Sparkles className="h-3 w-3 text-emerald-600" />
+                                  <span className="text-slate-500 font-bold">→</span>
+                                  <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-md font-bold text-xs flex items-center gap-1">
+                                    <CheckCircle2 className="h-3 w-3 text-emerald-700" />
                                     {item.suggestedCategory}
                                   </span>
                                 </div>
 
-                                <p className="text-[11px] text-indigo-900/80 italic bg-indigo-50/50 p-1.5 rounded-md border border-indigo-100/60 mt-1">
-                                  💡 {item.reason}
+                                <p className="text-xs text-slate-700 bg-blue-50/50 p-1.5 rounded-md border border-blue-100 mt-1">
+                                  {item.reason}
                                 </p>
                               </div>
                             </div>
@@ -4334,12 +4324,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               )}
             </div>
 
-            {/* Footer Buttons */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsCleanupModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl transition cursor-pointer text-xs"
+                className="px-4 py-2 max-sm:min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition cursor-pointer text-xs"
               >
                 Batal
               </button>
@@ -4349,7 +4338,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   type="button"
                   onClick={handleApplyCleanupBatch}
                   disabled={cleanupSuggestions.filter(s => s.selected).length === 0}
-                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 disabled:opacity-40 text-white font-extrabold rounded-xl transition cursor-pointer text-xs uppercase tracking-wider shadow-md flex items-center gap-1.5"
+                  className="px-5 py-2 max-sm:min-h-[44px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase tracking-wider flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   Terapkan ({cleanupSuggestions.filter(s => s.selected).length} Perubahan)
@@ -4361,10 +4350,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
       )}
 
-      {/* IN-APP CONFIRMATION MODAL: DELETE RECURRING */}
       {deleteRecurringConfirm && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-lg border border-slate-200 space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-rose-100 text-rose-600 rounded-xl shrink-0">
                 <AlertTriangle className="h-5 w-5" />

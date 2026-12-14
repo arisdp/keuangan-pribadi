@@ -846,7 +846,7 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
 
           <div className="space-y-1">
             <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-              Overlimit Trend Chart — Analisis 6 Bulan & Kontrol Batas Kredit
+              Overlimit Trend Chart: Analisis 6 Bulan & Kontrol Batas Kredit
             </h3>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className={`font-semibold ${statusMeta.textClass}`}>{statusMeta.label}</span>
@@ -953,8 +953,8 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
               activeScope.totalRemaining < 0
                 ? 'text-rose-600 dark:text-rose-400'
                 : activeScope.utilizationPct >= 75
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-amber-700'
+                : 'text-emerald-700'
             }`}
           >
             {activeScope.totalRemaining < 0
@@ -982,13 +982,13 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
             {activeScope.netMonthlyBurn > 0 ? (
               <ArrowUpRight className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             ) : (
-              <ArrowDownRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <ArrowDownRight className="h-4 w-4 text-emerald-700 shrink-0" />
             )}
             <span
               className={`text-lg font-bold font-mono tabular-nums ${
                 activeScope.netMonthlyBurn > 0
                   ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-emerald-700'
               }`}
             >
               {activeScope.netMonthlyBurn > 0 ? '+' : ''}
@@ -1031,9 +1031,9 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
             {activeScope.riskStatus === 'overlimit' ? (
               <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             ) : activeScope.sixMonthEscalation.isEscalating || activeScope.riskStatus !== 'healthy' ? (
-              <TrendingUp className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <TrendingUp className="h-4 w-4 text-amber-700 shrink-0" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
             )}
             <span
               className={`text-xs font-bold ${
@@ -1172,8 +1172,8 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                                 isOver
                                   ? 'text-rose-600 dark:text-rose-400'
                                   : isWarn
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-700'
                               }`}
                             >
                               {isOver ? 'Overlimit' : isWarn ? 'Waspada' : 'Aman'}
@@ -1363,8 +1363,8 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                                 isOver
                                   ? 'text-rose-600 dark:text-rose-400'
                                   : isWarn
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-700'
                               }`}
                             >
                               {isOver ? 'Overlimit' : isWarn ? 'Waspada' : 'Aman'}
@@ -1656,8 +1656,8 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                         card.remainingLimit < 0
                           ? 'text-rose-600 dark:text-rose-400'
                           : card.utilizationPct >= 75
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-amber-700'
+                          : 'text-emerald-700'
                       }`}
                     >
                       {card.remainingLimit < 0
@@ -1670,7 +1670,7 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                           card.utilizationPct > 100
                             ? 'text-rose-600 dark:text-rose-400'
                             : card.utilizationPct >= 75
-                            ? 'text-amber-600 dark:text-amber-400'
+                            ? 'text-amber-700'
                             : 'text-slate-900 dark:text-slate-100'
                         }`}
                       >
@@ -1686,17 +1686,17 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                           Overlimit {formatterIDR.format(card.overlimitAmount)}
                         </div>
                       ) : card.riskStatus === 'rising-risk' ? (
-                        <div className="text-amber-600 dark:text-amber-400 font-semibold">
+                        <div className="text-amber-700 font-semibold">
                           {card.estimatedDaysToOverlimit !== null
                             ? `Berisiko tembus ~${card.estimatedDaysToOverlimit} hari lagi`
                             : 'Mendekati batas limit'}
                         </div>
                       ) : card.riskStatus === 'recurring-history' ? (
-                        <div className="text-amber-600 dark:text-amber-400 font-semibold">
+                        <div className="text-amber-700 font-semibold">
                           Pernah overlimit ({card.overlimitEventsCount}x)
                         </div>
                       ) : (
-                        <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <div className="text-emerald-700 font-semibold">
                           Terkendali
                         </div>
                       )}
@@ -1770,7 +1770,7 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                       <span className="font-bold text-slate-900 dark:text-slate-100">
                         {item.category}
                       </span>
-                      <span aria-hidden="true" className="text-slate-400">
+                      <span aria-hidden="true" className="text-slate-500">
                         ·
                       </span>
                       <span className="text-slate-500 dark:text-slate-400 font-mono tabular-nums">
@@ -1779,7 +1779,7 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                     </div>
                     <div className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                       Total Kredit: <strong>{formatterIDR.format(item.totalSpend)}</strong>
-                      <span aria-hidden="true" className="mx-1.5 text-slate-400">
+                      <span aria-hidden="true" className="mx-1.5 text-slate-500">
                         ·
                       </span>
                       Saran Batas:{' '}
@@ -1831,13 +1831,13 @@ export const CreditOverlimitTrendAnalyzer: React.FC<CreditOverlimitTrendAnalyzer
                   <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                     {ev.date}
                   </span>
-                  <span aria-hidden="true" className="text-slate-400">
+                  <span aria-hidden="true" className="text-slate-500">
                     ·
                   </span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
                     {ev.accountName}
                   </span>
-                  <span aria-hidden="true" className="text-slate-400">
+                  <span aria-hidden="true" className="text-slate-500">
                     ·
                   </span>
                   <span className="text-slate-500 dark:text-slate-400">

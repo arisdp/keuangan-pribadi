@@ -3,7 +3,7 @@ import { apiFetch } from '../apiClient';
 import {
   AlertTriangle,
   CheckCircle2,
-  Sparkles,
+  SlidersHorizontal,
   ArrowRight,
   ChevronDown,
   ChevronUp,
@@ -615,7 +615,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
     columnKey: SmartCleanupSortKey
   ) => {
     if (activeConfig.key !== columnKey) {
-      return <ArrowUpDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />;
+      return <ArrowUpDown className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
     }
     return activeConfig.direction === 'asc' ? (
       <ArrowUp className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -633,7 +633,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-amber-600 text-white shrink-0">
-            <Sparkles className="h-5 w-5" />
+            <SlidersHorizontal className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -669,7 +669,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               type="button"
               disabled={aiLoadingAll}
               onClick={() => requestAiCategorySuggestions(anomalies, 'all')}
-              className="px-3.5 py-2 rounded-lg text-xs font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
             >
               {aiLoadingAll ? (
                 <>
@@ -695,7 +695,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 type="button"
                 disabled={totalSelectedCount === 0}
                 onClick={handleApplyAllSmartCleanup}
-                className="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                className="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 text-white transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
               >
                 Terapkan Semua Smart Cleanup ({totalSelectedCount} ·{' '}
                 {formatterIDR.format(totalSelectedAmount)})
@@ -827,7 +827,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 aria-label="Tanggal mulai filter Smart Cleanup"
                 className="px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
               />
-              <span className="text-slate-400 font-semibold">s/d</span>
+              <span className="text-slate-500 font-semibold">s/d</span>
               <input
                 type="date"
                 value={customEndDate}
@@ -915,7 +915,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       {displayedAnomalies.length === 0 ? (
         <div className="p-5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <div>
               <p className="font-bold text-emerald-900 dark:text-emerald-200">
                 {activeCategoryFilter
@@ -1004,7 +1004,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                         className={`h-4 w-4 shrink-0 ${
                           isSevere
                             ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-amber-600 dark:text-amber-400'
+                            : 'text-amber-700'
                         }`}
                       />
                       <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
@@ -1071,11 +1071,11 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               ? 'Suggested Category (AI)'
                               : 'Saran Smart Cleanup'}
                           </span>
-                          <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <ArrowRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                           <span
                             className={
                               aiSuggestion
-                                ? 'text-indigo-700 dark:text-indigo-300'
+                                ? 'text-blue-700'
                                 : 'text-blue-700 dark:text-blue-300'
                             }
                           >
@@ -1105,7 +1105,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                                   [anom.category]: aiSuggestion.suggestedCategory,
                                 }))
                               }
-                              className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer whitespace-nowrap ml-1"
+                              className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer whitespace-nowrap ml-1"
                             >
                               Gunakan Saran AI
                             </button>
@@ -1125,7 +1125,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                           onClick={() =>
                             requestAiCategorySuggestions([anom], anom.anomalyKey)
                           }
-                          className="px-3 py-2 rounded-lg text-xs font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+                          className="px-3 py-2 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50/80 hover:bg-blue-100 text-blue-700 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
                         >
                           {isAnalyzingThis ? (
                             <>
@@ -1163,7 +1163,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                             type="button"
                             disabled={selectedCount === 0}
                             onClick={() => handleApplyCleanup(anom)}
-                            className="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                            className="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-500 text-white transition cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                           >
                             Terapkan Kategori Ini ({selectedCount})
                           </button>

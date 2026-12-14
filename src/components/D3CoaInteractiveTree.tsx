@@ -14,7 +14,6 @@ import {
   RotateCcw,
   Tag,
   CheckCircle2,
-  Sparkles,
   Info,
   ArrowRight,
   GripVertical,
@@ -199,7 +198,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
           const catType = d.target?.data?.categoryType;
           if (catType === 'Asset') return '#10b981';
           if (catType === 'Liability') return '#ef4444';
-          if (catType === 'Equity') return '#8b5cf6';
+          if (catType === 'Equity') return '#64748b';
           if (catType === 'Income') return '#3b82f6';
           if (catType === 'Expense') return '#f59e0b';
           return '#cbd5e1';
@@ -237,7 +236,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
           const catType = d.data?.categoryType;
           if (catType === 'Asset') return '#10b981';
           if (catType === 'Liability') return '#f43f5e';
-          if (catType === 'Equity') return '#a855f7';
+          if (catType === 'Equity') return '#64748b';
           if (catType === 'Income') return '#3b82f6';
           if (catType === 'Expense') return '#f59e0b';
           return '#e2e8f0';
@@ -255,7 +254,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
           const catType = d.data?.categoryType;
           if (catType === 'Asset') return '#10b981';
           if (catType === 'Liability') return '#f43f5e';
-          if (catType === 'Equity') return '#a855f7';
+          if (catType === 'Equity') return '#64748b';
           if (catType === 'Income') return '#3b82f6';
           if (catType === 'Expense') return '#f59e0b';
           return '#3b82f6';
@@ -352,14 +351,14 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
     <div className="space-y-4">
       {/* Toast Notification Banner */}
       {toastMessage && (
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-3.5 rounded-2xl shadow-lg border border-emerald-400 flex items-center justify-between gap-3 text-xs font-extrabold animate-slide-in">
+        <div className="bg-emerald-700 text-white p-3.5 rounded-xl shadow-md border border-emerald-600 flex items-center justify-between gap-3 text-xs font-extrabold animate-slide-in">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-200 shrink-0" />
             <span>{toastMessage}</span>
           </div>
           <button
             onClick={() => setToastMessage(null)}
-            className="text-emerald-200 hover:text-white transition cursor-pointer text-xs uppercase"
+            className="text-emerald-100 hover:text-white transition cursor-pointer text-xs uppercase"
           >
             Tutup
           </button>
@@ -368,36 +367,35 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
 
       {/* Main Split Layout: Drawer + D3 Canvas */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT DRAWER: Draggable Transaction Pills */}
-        <div className="lg:col-span-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+        <div className="lg:col-span-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-xl">
+              <div className="p-2 bg-blue-100 text-blue-700 rounded-lg">
                 <Move className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
                   Drag Transaksi ke Tree
                 </h4>
-                <p className="text-[10px] text-slate-500 font-medium">
+                <p className="text-xs text-slate-600 font-medium">
                   Tarik transaksi di bawah dan lepas pada node COA untuk mere-kategorisasi
                 </p>
               </div>
             </div>
-            <span className="text-[10px] bg-slate-100 dark:bg-slate-800 font-bold px-2 py-0.5 rounded-full text-slate-600 dark:text-slate-300">
+            <span className="text-xs bg-slate-100 font-bold px-2 py-0.5 rounded-md text-slate-700">
               {transactions.length} Tx
             </span>
           </div>
 
           {/* Search Tx Input */}
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
             <input
               type="text"
               placeholder="Cari transaksi untuk di-drag..."
               value={searchTxQuery}
               onChange={(e) => setSearchTxQuery(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -412,19 +410,19 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
                   setDraggedTxId(tx.id);
                 }}
                 onDragEnd={() => setDraggedTxId(null)}
-                className={`p-3 bg-slate-50 dark:bg-slate-800/80 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-slate-200 dark:border-slate-700 rounded-xl transition cursor-grab active:cursor-grabbing flex items-center justify-between gap-2 group shadow-2xs ${
+                className={`p-3 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-lg transition cursor-grab active:cursor-grabbing flex items-center justify-between gap-2 group shadow-2xs ${
                   draggedTxId === tx.id ? 'opacity-40 border-dashed border-blue-500' : ''
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <GripVertical className="h-4 w-4 text-slate-300 dark:text-slate-600 group-hover:text-blue-500 shrink-0" />
+                  <GripVertical className="h-4 w-4 text-slate-400 group-hover:text-blue-600 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                    <p className="text-xs font-bold text-slate-800 truncate">
                       {tx.description || tx.category}
                     </p>
-                    <p className="text-[10px] text-slate-500 flex items-center gap-1">
-                      <Tag className="h-3 w-3 text-slate-400" />
-                      <span className="font-semibold text-blue-600 dark:text-blue-400">{tx.category}</span>
+                    <p className="text-xs text-slate-600 flex items-center gap-1">
+                      <Tag className="h-3 w-3 text-slate-500" />
+                      <span className="font-semibold text-blue-700">{tx.category}</span>
                       <span>• {tx.date}</span>
                     </p>
                   </div>
@@ -432,10 +430,10 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
 
                 <div className="text-right shrink-0">
                   <span
-                    className={`text-xs font-extrabold font-mono ${
+                    className={`text-xs font-extrabold font-mono tabular-nums ${
                       tx.type === 'income'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
+                        ? 'text-emerald-700'
+                        : 'text-rose-700'
                     }`}
                   >
                     {formatterIDR.format(tx.amount)}
@@ -445,17 +443,16 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
             ))}
 
             {filteredDrawerTxs.length === 0 && (
-              <p className="text-xs text-center text-slate-400 py-6">
+              <p className="text-xs text-center text-slate-500 py-6">
                 Tidak ada transaksi yang cocok dengan pencarian.
               </p>
             )}
           </div>
         </div>
 
-        {/* RIGHT D3 TREE VIEWPORT */}
         <div
           ref={containerRef}
-          className="lg:col-span-8 bg-slate-950 rounded-2xl border border-slate-800 shadow-xl overflow-hidden relative flex flex-col min-h-[620px]"
+          className="lg:col-span-8 bg-slate-950 rounded-xl border border-slate-800 shadow-xs overflow-hidden relative flex flex-col min-h-[620px]"
         >
           {/* Header Controls */}
           <div className="p-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3 text-white">
@@ -470,7 +467,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
               <button
                 type="button"
                 onClick={handleResetZoom}
-                className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-extrabold transition cursor-pointer flex items-center gap-1 border border-slate-700"
+                className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 border border-slate-700"
                 title="Reset Tampilan Tree ke Tengah"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -480,7 +477,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
           </div>
 
           {/* Legend Banner */}
-          <div className="bg-slate-900/80 px-4 py-2 border-b border-slate-800 flex flex-wrap items-center gap-4 text-[10px] font-bold text-slate-300">
+          <div className="bg-slate-900 px-4 py-2 border-b border-slate-800 flex flex-wrap items-center gap-4 text-xs font-bold text-slate-300">
             <span className="text-slate-400 uppercase font-extrabold">Legenda COA:</span>
             <span className="flex items-center gap-1 text-emerald-400">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> 1000 Aset
@@ -488,8 +485,8 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
             <span className="flex items-center gap-1 text-rose-400">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> 2000 Kewajiban
             </span>
-            <span className="flex items-center gap-1 text-purple-400">
-              <span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block" /> 3000 Ekuitas
+            <span className="flex items-center gap-1 text-slate-300">
+              <span className="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block" /> 3000 Ekuitas
             </span>
             <span className="flex items-center gap-1 text-blue-400">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block" /> 4000 Pendapatan
@@ -500,7 +497,7 @@ export const D3CoaInteractiveTree: React.FC<D3CoaInteractiveTreeProps> = ({
           </div>
 
           {/* SVG Canvas */}
-          <div className="flex-1 w-full h-[540px] relative bg-radial from-slate-900 to-slate-950">
+          <div className="flex-1 w-full h-[540px] relative bg-slate-950">
             <svg ref={svgRef} className="w-full h-full select-none"></svg>
           </div>
         </div>

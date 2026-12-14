@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 import { logger } from '../utils/logger';
 import {
   Shield,
@@ -14,7 +15,6 @@ import {
   HardDrive,
   RefreshCw,
   X,
-  Sparkles,
   Database,
   RotateCcw
 } from 'lucide-react';
@@ -106,6 +106,8 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
   const [isImporting, setIsImporting] = useState<boolean>(false);
   const [restoreSuccessNotice, setRestoreSuccessNotice] = useState<string | null>(null);
   const [restoreErrorNotice, setRestoreErrorNotice] = useState<string | null>(null);
+
+  useEscapeClose(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -207,13 +209,13 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-5 border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
+      <div className="bg-white rounded-xl max-w-2xl w-full p-6 space-y-5 border border-slate-200 shadow-xl max-h-[90vh] flex flex-col overflow-hidden">
         
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-indigo-600 text-white rounded-xl shadow-md">
+            <div className="p-2.5 bg-blue-600 text-white rounded-lg">
               <Shield className="h-5 w-5" />
             </div>
             <div>
@@ -221,11 +223,11 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 <h3 className="font-extrabold text-slate-800 text-sm sm:text-base uppercase tracking-wide">
                   Backup & Pemulihan Data Terenkripsi
                 </h3>
-                <span className="px-2 py-0.5 bg-indigo-100 text-indigo-800 rounded font-black text-[10px] uppercase">
+                <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded font-bold text-xs uppercase">
                   AES-256-GCM
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium">
+              <p className="text-xs text-slate-600 font-medium">
                 Simpan cadangan data lokal terenkripsi atau pulihkan data keuangan Anda secara aman.
               </p>
             </div>
@@ -233,9 +235,10 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 font-bold text-xs p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+            aria-label="Tutup modal backup"
+            className="text-slate-500 hover:text-slate-700 font-bold text-xs p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
           >
-            ✕
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -274,7 +277,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 : 'text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-500 activeTab === 'reset' ? 'text-white' : ''" />
+            <AlertCircle className={`h-4 w-4 shrink-0 ${activeTab === 'reset' ? 'text-white' : 'text-rose-600'}`} />
             <span className="truncate">3. Reset (Zona Bahaya)</span>
           </button>
         </div>
@@ -282,59 +285,58 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
         {/* Tab Content Body */}
         <div className="flex-1 overflow-y-auto pr-1 space-y-4">
           
-          {/* TAB 1: BACKUP EXPORT */}
           {activeTab === 'backup' && (
             <form onSubmit={handleExportBackup} className="space-y-4">
               
               {backupSuccessNotice && (
                 <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2.5 animate-fadeIn">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   <p className="font-bold">{backupSuccessNotice}</p>
                 </div>
               )}
 
               {backupErrorNotice && (
                 <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2.5 animate-fadeIn">
-                  <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                  <AlertCircle className="h-5 w-5 text-rose-700 shrink-0" />
                   <p className="font-bold">{backupErrorNotice}</p>
                 </div>
               )}
 
               {/* Data Summary Grid */}
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
+                <span className="text-xs font-extrabold text-slate-600 uppercase tracking-wider block">
                   Ringkasan Komponen Data yang Di-Backup:
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-medium text-slate-700">
-                  <div className="p-2 bg-white rounded-lg border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <span>Transaksi:</span>
-                    <span className="font-mono font-bold text-blue-600">{appData.transactions.length}</span>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">{appData.transactions.length}</span>
                   </div>
-                  <div className="p-2 bg-white rounded-lg border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <span>Master Akun:</span>
-                    <span className="font-mono font-bold text-blue-600">{appData.accounts.length}</span>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">{appData.accounts.length}</span>
                   </div>
-                  <div className="p-2 bg-white rounded-lg border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <span>Batas Anggaran:</span>
-                    <span className="font-mono font-bold text-blue-600">{appData.budgets.length}</span>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">{appData.budgets.length}</span>
                   </div>
-                  <div className="p-2 bg-white rounded-lg border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <span>Catatan Utang:</span>
-                    <span className="font-mono font-bold text-blue-600">{appData.debts.length}</span>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">{appData.debts.length}</span>
                   </div>
-                  <div className="p-2 bg-white rounded-lg border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <span>Portofolio Investasi:</span>
-                    <span className="font-mono font-bold text-blue-600">{appData.investments.length}</span>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">{appData.investments.length}</span>
                   </div>
-                  <div className="p-2 bg-white rounded-lg border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-2 bg-white rounded-lg border border-slate-200 flex items-center justify-between">
                     <span>Target Menabung:</span>
-                    <span className="font-mono font-bold text-blue-600">{appData.savingsGoals.length}</span>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">{appData.savingsGoals.length}</span>
                   </div>
                 </div>
               </div>
 
               {/* Opt-in Toggle for Account / Card / PayLater Numbers */}
-              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/70 transition cursor-pointer">
+              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeSensitiveAccountNumbers}
@@ -343,16 +345,16 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 />
                 <div className="space-y-0.5 text-xs">
                   <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
-                    <Lock className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
                     <span>Sertakan nomor rekening, kartu kredit &amp; ID PayLater</span>
-                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                    <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
                       {accountsWithLocalNumbersCount} akun
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-500 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     {includeSensitiveAccountNumbers
                       ? 'Nomor rekening, kartu, dan ID PayLater akan ikut dienkripsi AES-256-GCM dalam file backup ini dan dipulihkan kembali ke database terenkripsi saat Restore.'
-                      : 'Secara default dinonaktifkan demi keamanan ekstra — file backup hanya menyertakan saldo awal & pembukuan tanpa nomor rekening/kartu.'}
+                      : 'Secara default dinonaktifkan demi keamanan ekstra, sehingga file backup hanya menyertakan saldo awal & pembukuan tanpa nomor rekening/kartu.'}
                   </p>
                 </div>
               </label>
@@ -363,7 +365,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                   Kata Sandi Enkripsi Backup
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                     <Key className="h-4 w-4" />
                   </div>
                   <input
@@ -373,19 +375,19 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                     value={passphrase}
                     onChange={(e) => setPassphrase(e.target.value)}
                     placeholder="Masukkan kata sandi rahasia (contoh: RahasiaKeluarga2026)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-10 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-10 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassphrase(!showPassphrase)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     {showPassphrase ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="text-[10px] text-slate-400 font-medium">
-                  🔒 File JSON akan dienkripsi dengan standar <strong className="text-slate-600 font-bold">AES-256-GCM (PBKDF2 SHA-256)</strong>. Catat kata sandi ini karena dibutuhkan untuk restore di kemudian hari.
+                <p className="text-xs text-slate-600 font-medium">
+                  File JSON akan dienkripsi dengan standar <strong className="text-slate-700 font-bold">AES-256-GCM (PBKDF2 SHA-256)</strong>. Catat kata sandi ini karena dibutuhkan untuk restore di kemudian hari.
                 </p>
               </div>
 
@@ -394,7 +396,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 <button
                   type="submit"
                   disabled={isExporting}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 disabled:opacity-50 text-white font-extrabold rounded-xl transition cursor-pointer text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-extrabold rounded-lg transition cursor-pointer text-xs uppercase tracking-wider shadow-xs flex items-center justify-center gap-2"
                 >
                   {isExporting ? (
                     <>
@@ -413,20 +415,19 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
             </form>
           )}
 
-          {/* TAB 2: RESTORE IMPORT */}
           {activeTab === 'restore' && (
             <form onSubmit={handleExecuteRestore} className="space-y-4">
               
               {restoreSuccessNotice && (
                 <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2.5 animate-fadeIn">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   <p className="font-bold">{restoreSuccessNotice}</p>
                 </div>
               )}
 
               {restoreErrorNotice && (
                 <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2.5 animate-fadeIn">
-                  <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                  <AlertCircle className="h-5 w-5 text-rose-700 shrink-0" />
                   <p className="font-bold">{restoreErrorNotice}</p>
                 </div>
               )}
@@ -436,7 +437,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
                   Pilih File Backup Terenkripsi (.json)
                 </label>
-                <div className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 text-center bg-slate-50/50 hover:bg-blue-50/30 transition cursor-pointer relative">
+                <div className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center bg-slate-50 hover:bg-blue-50/40 transition cursor-pointer relative">
                   <input
                     type="file"
                     accept=".json"
@@ -448,8 +449,8 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                     {restoreFile ? (
                       <div className="space-y-0.5">
                         <p className="font-extrabold text-xs text-slate-800">{restoreFile.name}</p>
-                        <p className="text-[10px] text-slate-400">
-                          {(restoreFile.size / 1024).toFixed(1)} KB — File Siap Dekripsi
+                        <p className="text-xs text-slate-600">
+                          {(restoreFile.size / 1024).toFixed(1)} KB (File Siap Dekripsi)
                         </p>
                       </div>
                     ) : (
@@ -457,7 +458,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                         <p className="font-bold text-xs text-slate-700">
                           Klik untuk memilih file backup atau seret ke sini
                         </p>
-                        <p className="text-[10px] text-slate-400">Hanya menerima format file backup terenkripsi .json</p>
+                        <p className="text-xs text-slate-500">Hanya menerima format file backup terenkripsi .json</p>
                       </div>
                     )}
                   </div>
@@ -470,7 +471,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                   Kata Sandi Dekripsi
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                     <Key className="h-4 w-4" />
                   </div>
                   <input
@@ -480,13 +481,13 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                     value={restorePassphrase}
                     onChange={(e) => setRestorePassphrase(e.target.value)}
                     placeholder="Masukkan kata sandi yang digunakan saat membuat backup"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-10 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-10 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowRestorePassphrase(!showRestorePassphrase)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     {showRestorePassphrase ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -494,8 +495,8 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
               </div>
 
               {/* Warning Box */}
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 flex items-start gap-2">
-                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
                 <p>
                   <strong className="font-extrabold">Perhatian:</strong> Memulihkan data dari file backup akan menggantikan data aktif Anda saat ini dengan data hasil cadangan.
                 </p>
@@ -506,7 +507,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 <button
                   type="submit"
                   disabled={isImporting || !restoreFile}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 disabled:opacity-40 text-white font-extrabold rounded-xl transition cursor-pointer text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-extrabold rounded-lg transition cursor-pointer text-xs uppercase tracking-wider shadow-xs flex items-center justify-center gap-2"
                 >
                   {isImporting ? (
                     <>
@@ -525,11 +526,10 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
             </form>
           )}
 
-          {/* TAB 3: RESET DATA (ZONA BAHAYA) */}
           {activeTab === 'reset' && (
-            <div className="space-y-4 p-5 bg-rose-50/60 border border-rose-200 rounded-2xl animate-fadeIn">
+            <div className="space-y-4 p-5 bg-rose-50 border border-rose-200 rounded-xl animate-fadeIn">
               <div className="flex items-start gap-3.5">
-                <div className="p-3 bg-rose-100 text-rose-600 rounded-2xl shrink-0">
+                <div className="p-3 bg-rose-100 text-rose-700 rounded-xl shrink-0">
                   <AlertCircle className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
@@ -542,17 +542,17 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 bg-white border border-rose-200/80 rounded-xl space-y-2 text-xs font-medium text-slate-700">
-                <span className="font-extrabold text-slate-800 block text-[11px] uppercase tracking-wider">
+              <div className="p-3.5 bg-white border border-rose-200 rounded-xl space-y-2 text-xs font-medium text-slate-700">
+                <span className="font-extrabold text-slate-800 block text-xs uppercase tracking-wider">
                   Rekomendasi Keamanan:
                 </span>
-                <p className="text-slate-600 leading-relaxed text-[11px]">
+                <p className="text-slate-600 leading-relaxed text-xs">
                   Sebelum melakukan reset, disarankan untuk mengunduh <strong>Backup File (.json)</strong> di Tab 1 terlebih dahulu agar data dapat dipulihkan sewaktu-waktu jika diperlukan.
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-rose-200/80 flex items-center justify-between gap-3">
-                <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">
+              <div className="pt-3 border-t border-rose-200 flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-rose-700 uppercase tracking-wider">
                   Memerlukan Konfirmasi "HAPUS"
                 </span>
                 <button
@@ -561,7 +561,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                     onClose();
                     if (onOpenResetModal) onOpenResetModal();
                   }}
-                  className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl transition cursor-pointer shadow-md flex items-center gap-2"
+                  className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-lg transition cursor-pointer shadow-xs flex items-center gap-2"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>Buka Konfirmasi Reset Data</span>

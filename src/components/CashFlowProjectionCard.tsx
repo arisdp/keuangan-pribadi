@@ -343,35 +343,33 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
   const hasNegativeProjection = projectionRows.some((r) => r.projectedBalance < 0);
 
   return (
-    <section className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+    <section className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-blue-600 text-white shrink-0">
             <TrendingUp className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                 Proyeksi Arus Kas 3 Bulan Ke Depan (Cash Flow Projection)
               </h3>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-slate-500">
                 · {activeRecurringCount} jadwal rutin · {activeDebtCount} kewajiban utang
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
               Simulasi saldo kas likuid selama 90 hari ke depan dari pendapatan rutin, tren pengeluaran historis, dan jadwal cicilan utang.
             </p>
           </div>
         </div>
 
-        {/* Scope & Calculation Controls */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <select
             value={effectiveAccountId}
             onChange={(e) => setSelectedAccountId(e.target.value)}
             aria-label="Pilih cakupan rekening proyeksi arus kas"
-            className="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+            className="px-3 py-2 max-sm:min-h-[44px] rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
           >
             <option value="all">Semua Rekening Likuid ({liquidAccounts.length})</option>
             {liquidAccounts.map((acc) => (
@@ -385,10 +383,10 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
             type="button"
             onClick={() => setIncludeVariableHistory((prev) => !prev)}
             aria-pressed={includeVariableHistory}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-3 py-2 max-sm:min-h-[44px] rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               includeVariableHistory
-                ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                ? 'bg-blue-50 border-blue-200 text-blue-700'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             }`}
           >
             <CalendarRange className="h-3.5 w-3.5" />
@@ -400,10 +398,10 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
               type="button"
               onClick={() => setIncludeDebtInSingleAccount((prev) => !prev)}
               aria-pressed={includeDebtInSingleAccount}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-3 py-2 max-sm:min-h-[44px] rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                 includeDebtInSingleAccount
-                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
-                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
               {includeDebtInSingleAccount ? 'Termasuk Cicilan Utang' : 'Tanpa Cicilan Utang'}
@@ -413,26 +411,25 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
       </div>
 
       {liquidAccounts.length === 0 ? (
-        <div className="py-10 px-4 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
-          <Wallet className="h-7 w-7 text-slate-400 mx-auto" />
-          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+        <div className="py-10 px-4 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-2">
+          <Wallet className="h-7 w-7 text-slate-500 mx-auto" />
+          <p className="text-sm font-bold text-slate-700">
             Belum Ada Rekening Kas Likuid
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
             Tambahkan rekening Kas, Bank, atau e-Wallet untuk menjalankan proyeksi saldo 3 bulan ke depan.
           </p>
         </div>
       ) : (
         <>
-          {/* Deficit Warning Banner */}
           {firstDeficitRow && (
-            <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/30 flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/70 flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
-                <p className="font-bold text-rose-900 dark:text-rose-200">
+                <p className="font-bold text-rose-900">
                   Peringatan Risiko Defisit Kas pada {firstDeficitRow.stepLabel}
                 </p>
-                <p className="text-rose-800 dark:text-rose-300">
+                <p className="text-rose-800">
                   Saldo diproyeksikan turun ke{' '}
                   <span className="font-mono tabular-nums font-bold">
                     {formatterIDR.format(firstDeficitRow.projectedBalance)}
@@ -443,26 +440,25 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
             </div>
           )}
 
-          {/* 4-Column KPI Summary */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Saldo Kas Likuid Saat Ini
               </span>
-              <span className="text-base font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100 block">
+              <span className="text-base font-extrabold font-mono tabular-nums text-slate-900 block">
                 {formatterIDR.format(startingBalance)}
               </span>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Est. Arus Kas Bersih / Bln
               </span>
               <span
                 className={`text-base font-extrabold font-mono tabular-nums block ${
                   avgNetCashFlowPerMonth >= 0
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
                 }`}
               >
                 {avgNetCashFlowPerMonth >= 0 ? '+' : ''}
@@ -470,11 +466,11 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
               </span>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1">
+              <span className="text-xs font-semibold text-slate-600 block">
                 Total Cicilan Utang (3 Bln)
               </span>
-              <span className="text-base font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100 block">
+              <span className="text-base font-extrabold font-mono tabular-nums text-slate-900 block">
                 {formatterIDR.format(totalThreeMonthDebtPayments)}
               </span>
             </div>
@@ -482,15 +478,15 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
             <div
               className={`p-3.5 rounded-xl border space-y-1 ${
                 monthThreeEndingBalance < 0
-                  ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/50 dark:bg-rose-950/20'
-                  : 'border-blue-200 dark:border-blue-800/70 bg-blue-50/50 dark:bg-blue-950/20'
+                  ? 'border-rose-200 bg-rose-50/50'
+                  : 'border-blue-200 bg-blue-50/50'
               }`}
             >
               <span
-                className={`text-[11px] font-semibold block ${
+                className={`text-xs font-semibold block ${
                   monthThreeEndingBalance < 0
-                    ? 'text-rose-700 dark:text-rose-300'
-                    : 'text-blue-700 dark:text-blue-300'
+                    ? 'text-rose-700'
+                    : 'text-blue-700'
                 }`}
               >
                 Proyeksi Saldo Bulan +3
@@ -498,8 +494,8 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
               <span
                 className={`text-base font-extrabold font-mono tabular-nums block ${
                   monthThreeEndingBalance < 0
-                    ? 'text-rose-700 dark:text-rose-200'
-                    : 'text-blue-800 dark:text-blue-200'
+                    ? 'text-rose-700'
+                    : 'text-blue-800'
                 }`}
               >
                 {formatterIDR.format(monthThreeEndingBalance)}
@@ -537,41 +533,41 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
                     if (!active || !payload || payload.length === 0) return null;
                     const row = payload[0].payload as ProjectionRow;
                     return (
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 shadow-lg text-xs space-y-2 min-w-[250px]">
-                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-                          <span className="font-extrabold text-slate-900 dark:text-slate-100">
+                      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-lg text-xs space-y-2 min-w-[250px]">
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-1.5">
+                          <span className="font-extrabold text-slate-900">
                             {row.stepLabel} ({row.ym})
                           </span>
-                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="text-xs font-semibold text-slate-500">
                             {row.isCurrentAnchor ? 'Posisi Awal' : 'Proyeksi'}
                           </span>
                         </div>
 
                         {!row.isCurrentAnchor && (
                           <div className="space-y-1">
-                            <div className="flex justify-between gap-4 text-emerald-700 dark:text-emerald-400 font-semibold">
+                            <div className="flex justify-between gap-4 text-emerald-700 font-semibold">
                               <span>Est. Pemasukan:</span>
                               <span className="font-mono tabular-nums">
                                 +{formatterIDR.format(row.inflow)}
                               </span>
                             </div>
-                            <div className="flex justify-between gap-4 text-amber-700 dark:text-amber-400 font-semibold">
+                            <div className="flex justify-between gap-4 text-amber-700 font-semibold">
                               <span>Est. Pengeluaran:</span>
                               <span className="font-mono tabular-nums">
                                 -{formatterIDR.format(row.operatingOutflow)}
                               </span>
                             </div>
-                            <div className="flex justify-between gap-4 text-rose-600 dark:text-rose-400 font-semibold">
+                            <div className="flex justify-between gap-4 text-rose-700 font-semibold">
                               <span>Cicilan Utang:</span>
                               <span className="font-mono tabular-nums">
                                 -{formatterIDR.format(row.debtPayment)}
                               </span>
                             </div>
                             <div
-                              className={`flex justify-between gap-4 font-bold pt-1 border-t border-slate-100 dark:border-slate-800 ${
+                              className={`flex justify-between gap-4 font-bold pt-1 border-t border-slate-100 ${
                                 row.netCashFlow >= 0
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-emerald-700'
+                                  : 'text-rose-700'
                               }`}
                             >
                               <span>Arus Kas Bersih:</span>
@@ -583,7 +579,7 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
                           </div>
                         )}
 
-                        <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex justify-between gap-4 font-extrabold text-blue-700 dark:text-blue-300">
+                        <div className="pt-1 border-t border-slate-100 flex justify-between gap-4 font-extrabold text-blue-700">
                           <span>Saldo Akhir Proyeksi:</span>
                           <span className="font-mono tabular-nums">
                             {formatterIDR.format(row.projectedBalance)}
@@ -630,11 +626,10 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
             </ResponsiveContainer>
           </div>
 
-          {/* 3-Month Forward Projection Breakdown Table */}
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-600">
                   <th className="py-2.5 px-3 whitespace-nowrap">Bulan</th>
                   <th className="py-2.5 px-3 text-right whitespace-nowrap">Saldo Awal</th>
                   <th className="py-2.5 px-3 text-right whitespace-nowrap">Est. Pemasukan</th>
@@ -644,32 +639,32 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
                   <th className="py-2.5 px-3 text-right whitespace-nowrap">Proyeksi Saldo Akhir</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-slate-100">
                 {projectionRows.slice(1).map((row) => (
                   <tr
                     key={row.ym}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                    className="hover:bg-slate-50/80 transition-colors"
                   >
-                    <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <td className="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
                       {row.stepLabel}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                       {formatterIDR.format(row.startingBalance)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-emerald-700 whitespace-nowrap">
                       +{formatterIDR.format(row.inflow)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-amber-700 whitespace-nowrap">
                       -{formatterIDR.format(row.operatingOutflow)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-rose-700 whitespace-nowrap">
                       -{formatterIDR.format(row.debtPayment)}
                     </td>
                     <td
                       className={`py-2.5 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
                         row.netCashFlow >= 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'text-emerald-700'
+                          : 'text-rose-700'
                       }`}
                     >
                       {row.netCashFlow >= 0 ? '+' : ''}
@@ -678,8 +673,8 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
                     <td
                       className={`py-2.5 px-3 text-right font-mono tabular-nums font-extrabold whitespace-nowrap ${
                         row.projectedBalance < 0
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-blue-700 dark:text-blue-300'
+                          ? 'text-rose-700'
+                          : 'text-blue-700'
                       }`}
                     >
                       {formatterIDR.format(row.projectedBalance)}
