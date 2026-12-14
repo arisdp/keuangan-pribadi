@@ -101,6 +101,129 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
+  function getGeminiErrorStatus(error: any): number {
+    const rawStatus = Number(error?.status ?? error?.code ?? 0);
+    if (Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus < 600) {
+      return rawStatus;
+    }
+    const msg = String(error?.message || "").toLowerCase();
+    if (msg.includes("503") || msg.includes("unavailable") || msg.includes("overloaded")) return 503;
+    if (msg.includes("429") || msg.includes("resource_exhausted") || msg.includes("quota")) return 429;
+    if (msg.includes("403") || msg.includes("permission_denied")) return 403;
+    if (msg.includes("api_key_invalid")) return 400;
+    return 500;
+  }
+
+  function isTransientGeminiError(error: any): boolean {
+    const status = getGeminiErrorStatus(error);
+    if ([429, 500, 502, 503, 504].includes(status)) return true;
+    const msg = String(error?.message || "").toLowerCase();
+    return (
+      msg.includes("unavailable") ||
+      msg.includes("overloaded") ||
+      msg.includes("high demand") ||
+      msg.includes("timeout") ||
+      msg.includes("econnreset") ||
+      msg.includes("fetch failed")
+    );
+  }
+
+  async function generateContentWithRetry(
+    ai: GoogleGenAI,
+    request: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
+    options?: { maxRetries?: number; baseDelayMs?: number; fallbackModel?: string }
+  ) {
+    const maxRetries = options?.maxRetries ?? 2;
+    const baseDelayMs = options?.baseDelayMs ?? 600;
+    const fallbackModel =
+      options?.fallbackModel !== undefined
+        ? options.fallbackModel
+        : request.model !== "gemini-3.5-flash-lite"
+          ? "gemini-3.5-flash-lite"
+          : undefined;
+
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return await ai.models.generateContent(request);
+      } catch (err: any) {
+        lastError = err;
+        if (!isTransientGeminiError(err) || attempt === maxRetries) {
+          break;
+        }
+        const jitter = Math.floor(Math.random() * 250);
+        const delayMs = baseDelayMs * Math.pow(2, attempt) + jitter;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+
+    if (
+      fallbackModel &&
+      fallbackModel !== request.model &&
+      isTransientGeminiError(lastError)
+    ) {
+      try {
+        const fallbackConfig = request.config ? { ...request.config } : undefined;
+        if (fallbackConfig && "thinkingConfig" in fallbackConfig) {
+          delete (fallbackConfig as any).thinkingConfig;
+        }
+        return await ai.models.generateContent({
+          ...request,
+          model: fallbackModel,
+          ...(fallbackConfig ? { config: fallbackConfig } : {}),
+        });
+      } catch (fallbackErr) {
+        lastError = fallbackErr;
+      }
+    }
+
+    throw lastError;
+  }
+
+  function handleGeminiRouteError(
+    res: express.Response,
+    label: string,
+    error: any,
+    defaultMessage: string,
+    options?: { includeCode?: boolean; fallbackStatus?: number }
+  ) {
+    const detectedStatus = getGeminiErrorStatus(error);
+    const status =
+      detectedStatus >= 400 && detectedStatus < 600
+        ? detectedStatus
+        : options?.fallbackStatus ?? 500;
+    const safeErr = formatSafeServerError(error);
+
+    if (status === 503 || status === 429) {
+      console.log(`[${label}] Upstream transient HTTP ${status}:`, safeErr);
+    } else {
+      console.error(`[${label} Error]:`, safeErr);
+    }
+
+    let message = defaultMessage;
+    let code = "GEMINI_UPSTREAM_ERROR";
+    if (status === 503) {
+      message =
+        "Layanan AI Gemini sedang padat sementara (HTTP 503). Silakan klik Coba Lagi beberapa saat lagi.";
+      code = "GEMINI_UNAVAILABLE";
+    } else if (status === 429) {
+      message =
+        "Batas permintaan layanan AI Gemini sementara tercapai (HTTP 429). Silakan coba lagi sebentar lagi.";
+      code = "GEMINI_RATE_LIMITED";
+    } else if (status === 403 || status === 400) {
+      const rawMsg = String(error?.message || "").toLowerCase();
+      if (rawMsg.includes("api_key") || rawMsg.includes("permission_denied")) {
+        message =
+          "Kunci API Gemini tidak valid atau belum memiliki izin. Periksa GEMINI_API_KEY di Settings > Secrets.";
+        code = "GEMINI_API_KEY_INVALID";
+      }
+    }
+
+    return res.status(status).json(
+      options?.includeCode ? { error: message, code } : { error: message }
+    );
+  }
+
   // Helper fallback generators when Gemini API key is missing or quota/rate-limit error occurs
   function generateFallbackWeeklyInsights(transactions: any[], _budgets: any[], _debts: any[]) {
     const todayStr = toLocalYYYYMMDD();
@@ -572,7 +695,7 @@ Struktur JSON respons yang wajib Anda berikan:
 
 Pastikan respons Anda adalah murni JSON yang valid yang dapat langsung di-parse dengan JSON.parse().`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -657,7 +780,7 @@ Aturan Keparahan (severity):
 
 Pastikan respons Anda adalah murni JSON valid.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -755,7 +878,7 @@ Aturan trendStatus:
 
 Pastikan respons Anda adalah murni JSON yang valid yang dapat di-parse langsung dengan JSON.parse().`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -852,7 +975,7 @@ Berikan respons dalam format JSON murni yang valid tanpa tambahan markdown denga
 
 Pastikan respons murni JSON valid.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -908,7 +1031,7 @@ Harap berikan respons berupa JSON dengan format:
 
 Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -995,7 +1118,7 @@ Harap berikan respons dalam format JSON murni yang valid sesuai struktur berikut
 
 Pastikan respons murni JSON yang dapat langsung di-parse dengan JSON.parse().`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -1069,7 +1192,7 @@ Harap berikan respons dalam format JSON murni dengan struktur berikut:
 
 Pastikan respons adalah murni JSON valid yang dapat langsung di-parse dengan JSON.parse().`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -1143,7 +1266,7 @@ Harap berikan respons dalam format JSON murni dengan struktur berikut:
 
 Pastikan respons murni JSON valid yang dapat di-parse dengan JSON.parse().`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -1210,7 +1333,7 @@ Kembalikan respon JSON murni dengan format berikut:
 
 Pastikan respons murni JSON valid.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -1593,7 +1716,7 @@ Aturan Ketat:
   ]
 }`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -1679,7 +1802,7 @@ Tugas Anda:
 3. Berikan 1 catatan praktis singkat yang relevan dengan pola kategori yang sedang dipilih.
 Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di atas saja, jangan mengarang angka.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -1743,14 +1866,12 @@ Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di
         }),
       });
     } catch (error: any) {
-      console.error("[AI Income Statement Summary Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal menghubungi layanan AI untuk merangkum performa laporan.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Income Statement Summary",
+        error,
+        "Gagal menghubungi layanan AI untuk merangkum performa laporan."
+      );
     }
   });
 
@@ -1819,7 +1940,7 @@ Aturan Perhitungan:
 4. Lakukan hal yang sama untuk target terdekat (nearestGoal), bandingkan dengan targetDate jika tersedia untuk menentukan status ("Lebih Cepat", "Tepat Waktu", "Melewati Tenggat", "Tanpa Tenggat", atau "Perlu Alokasi Rutin").
 5. Seluruh angka dalam penjelasan harus akurat mengikuti data di atas.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -1902,14 +2023,12 @@ Aturan Perhitungan:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Savings Projection Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal menghubungi layanan AI untuk memproyeksikan tanggal target tabungan.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Savings Projection",
+        error,
+        "Gagal menghubungi layanan AI untuk memproyeksikan tanggal target tabungan."
+      );
     }
   });
 
@@ -1969,7 +2088,7 @@ Tugas:
 4. Tentukan frekuensi pembagian hasil yang paling lazim ('monthly', 'quarterly', atau 'annually').
 5. Tuliskan rationale singkat (maksimal 2 kalimat) yang jelas dan faktual dalam Bahasa Indonesia dengan menyebutkan ticker hasil ekstraksi.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -2057,14 +2176,12 @@ Tugas:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Estimate Asset Yield Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal mengambil estimasi yield pasar dari layanan AI.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Estimate Asset Yield",
+        error,
+        "Gagal mengambil estimasi yield pasar dari layanan AI."
+      );
     }
   });
 
@@ -2154,7 +2271,7 @@ Aturan Ketat:
 4. Tuliskan \`rationale\` singkat (1 kalimat dalam Bahasa Indonesia) yang menyebut contoh kata kunci/deskripsi transaksi nyata yang menjadi dasar saran.
 5. Tentukan \`confidence\` ('high', 'medium', atau 'low').`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -2271,14 +2388,12 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Smart Cleanup Suggest Categories Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal meminta saran kategori AI dari layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Smart Cleanup Suggest Categories",
+        error,
+        "Gagal meminta saran kategori AI dari layanan Gemini."
+      );
     }
   });
 
@@ -2353,7 +2468,7 @@ Tugas Anda:
    - \`rootCauseHint\`: 1 kalimat tajam yang menyebut sub-kategori atau pola deskripsi transaksi nyata pemicu lonjakan.
    - \`actionSteps\`: tepat 2 atau 3 langkah tindakan praktis & spesifik (bukan nasihat klise) untuk menekan pengeluaran pada kategori tersebut bulan depan.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -2491,14 +2606,12 @@ Tugas Anda:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Anomaly Auto Insights Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal menghasilkan Insight Otomatis AI dari layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Anomaly Auto Insights",
+        error,
+        "Gagal menghasilkan Insight Otomatis AI dari layanan Gemini."
+      );
     }
   });
 
@@ -2563,7 +2676,7 @@ ${recentMessages
 
 Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di atas.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: contentsPayload,
         config: {
@@ -2621,14 +2734,12 @@ Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di a
         }),
       });
     } catch (error: any) {
-      console.error("[AI Anomaly History Chat Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal memproses pertanyaan riwayat anomali melalui layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Anomaly History Chat",
+        error,
+        "Gagal memproses pertanyaan riwayat anomali melalui layanan Gemini."
+      );
     }
   });
 
@@ -2693,7 +2804,7 @@ Aturan Ketat:
 6. \`headlineSummary\`: 1-2 kalimat ringkasan keseluruhan kebutuhan anggaran bulan depan dibanding rata-rata 3 bulan terakhir.
 7. \`macroInflationNote\`: 1 kalimat catatan singkat mengenai pos yang paling terdampak tren kenaikan harga.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -2815,14 +2926,12 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Budget Projection Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal memproses proyeksi anggaran AI melalui layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Budget Projection",
+        error,
+        "Gagal memproses proyeksi anggaran AI melalui layanan Gemini."
+      );
     }
   });
 
@@ -2886,7 +2995,7 @@ Aturan Ketat:
 - \`metricLabel\`: label angka singkat untuk tampilan tabular (mis. "Rp 2.450.000 · 38%" atau "+24% vs rata-rata 3 bln" atau "Target hemat Rp 300.000/bln").
 - \`category\`: nama kategori utama yang paling relevan dari input.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -2972,14 +3081,12 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Financial Insights Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal memuat AI Financial Insights dari layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Financial Insights",
+        error,
+        "Gagal memuat AI Financial Insights dari layanan Gemini."
+      );
     }
   });
 
@@ -3048,7 +3155,7 @@ Aturan Ketat:
 5. Sebutkan \`suggestedTrimCategory\` (pilih persis dari \`trimCandidateCategories\` jika menyarankan realokasi, atau string kosong jika surplus sudah mencukupi) dan \`suggestedTrimAmount\` (kelipatan Rp 10.000).
 6. Tulis \`actionAdvice\` (1-2 kalimat Bahasa Indonesia) yang menyebut nilai Rupiah konkret dan cara menutup kekurangan bulanan.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -3164,14 +3271,12 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Financial Goal Tracker Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal memproses saran Goal Tracker AI dari layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Financial Goal Tracker",
+        error,
+        "Gagal memproses saran Goal Tracker AI dari layanan Gemini."
+      );
     }
   });
 
@@ -3245,7 +3350,7 @@ Aturan Ketat:
 4. Hitung \`recommendedExtraMonthly\` (kelipatan Rp 50.000, realistis dan aman terhadap \`freeMonthlySurplus\`; jika surplus <= 0, sarankan nominal konservatif Rp 100.000 - Rp 250.000 dari efisiensi pos konsumtif).
 5. Berikan \`strategyHeadline\` (judul singkat 5-10 kata), \`strategyRationale\` (2-3 kalimat Bahasa Indonesia lugas tanpa angka fiktif), dan tepat 3 \`actionSteps\` konkret yang langsung dapat dijalankan pengguna.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -3370,14 +3475,12 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Debt Strategy Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal memproses analisis strategi utang AI melalui layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Debt Strategy",
+        error,
+        "Gagal memproses analisis strategi utang AI melalui layanan Gemini."
+      );
     }
   });
 
@@ -3450,7 +3553,7 @@ Aturan Ketat:
 4. Berikan 2–3 \`expenseOptimizationIdeas\` yang merujuk pada kategori nyata dari \`topExpenseCategories\` (jika daftar kategori kosong, berikan saran umum penghematan arus kas dengan \`suggestedMonthlySaving\` realistis kelipatan Rp 25.000).
 5. Berikan tepat 3 \`monthlyExecutionPlan\` singkat, praktis, dan berurutan yang bisa langsung dilakukan bulan ini.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -3556,14 +3659,12 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Cashflow Debt Allocation Error]:", formatSafeServerError(error));
-      const status =
-        typeof error?.status === "number" && error.status >= 400
-          ? error.status
-          : 500;
-      return res.status(status).json({
-        error: "Gagal memproses analisis arus kas & alokasi utang melalui layanan Gemini.",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Cashflow Debt Allocation",
+        error,
+        "Gagal memproses analisis arus kas & alokasi utang melalui layanan Gemini."
+      );
     }
   });
 
@@ -3676,7 +3777,7 @@ Aturan Ketat:
    - \`estimatedInterestImpactText\`: ringkasan metrik singkat (maks 8 kata, misal: "Hemat bunga Rp 4,2 jt · 6 bln lebih cepat").
    - \`actionSteps\`: tepat 2–3 langkah praktis dan spesifik yang dapat langsung diterapkan bulan ini.`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -3787,17 +3888,13 @@ Aturan Ketat:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Debt Interest Savings Tip Error]:", formatSafeServerError(error));
-      const rawStatus = typeof error?.status === "number" ? error.status : 502;
-      const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 502;
-      const message =
-        status === 429
-          ? "Batas permintaan layanan Gemini sementara tercapai. Silakan coba lagi sebentar lagi."
-          : "Gagal memproses rekomendasi penghematan bunga melalui layanan Gemini. Silakan coba lagi.";
-      return res.status(status).json({
-        error: message,
-        code: status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_UPSTREAM_ERROR",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Debt Interest Savings Tip",
+        error,
+        "Gagal memproses rekomendasi penghematan bunga melalui layanan Gemini. Silakan coba lagi.",
+        { includeCode: true, fallbackStatus: 502 }
+      );
     }
   });
 
@@ -3911,7 +4008,7 @@ Tugas Anda:
   ]
 }`;
 
-      const response = await ai.models.generateContent({
+      const response = await generateContentWithRetry(ai, {
         model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
@@ -4034,17 +4131,13 @@ Tugas Anda:
         }),
       });
     } catch (error: any) {
-      console.error("[AI Debt Refinancing Rates Error]:", formatSafeServerError(error));
-      const rawStatus = typeof error?.status === "number" ? error.status : 502;
-      const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 502;
-      const message =
-        status === 429
-          ? "Batas permintaan layanan pencarian suku bunga pasar sementara tercapai. Silakan coba lagi sebentar lagi."
-          : "Gagal mengambil suku bunga pasar melalui Gemini Search Grounding. Silakan coba lagi.";
-      return res.status(status).json({
-        error: message,
-        code: status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_UPSTREAM_ERROR",
-      });
+      return handleGeminiRouteError(
+        res,
+        "AI Debt Refinancing Rates",
+        error,
+        "Gagal mengambil suku bunga pasar melalui Gemini Search Grounding. Silakan coba lagi.",
+        { includeCode: true, fallbackStatus: 502 }
+      );
     }
   });
 

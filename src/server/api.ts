@@ -995,16 +995,18 @@ apiRouter.post('/auth/register', async (req, res) => {
     const cleanEmail = String(email || '').trim();
 
     if (!cleanUsername || !cleanPassword || !cleanFullName) {
-      dbLogger.warn('Registration rejected: missing required fields', { action: 'auth_register' });
+      dbLogger.info('Registration rejected: missing required fields', { action: 'auth_register' });
       return res.status(400).json({ error: 'Username, password, dan nama lengkap wajib diisi' });
     }
     if (cleanPassword.length < 6) {
       return res.status(400).json({ error: 'Password minimal 6 karakter demi keamanan akun.' });
     }
 
-    const conditions = [eq(users.username, cleanUsername)];
-    if (cleanEmail) {
-      conditions.push(eq(users.email, cleanEmail));
+    const lowerUsername = cleanUsername.toLowerCase();
+    const lowerEmail = cleanEmail.toLowerCase();
+    const conditions = [sql`lower(trim(${users.username})) = ${lowerUsername}`];
+    if (lowerEmail) {
+      conditions.push(sql`lower(trim(${users.email})) = ${lowerEmail}`);
     }
 
     await ensureTablesExist();
@@ -1016,7 +1018,7 @@ apiRouter.post('/auth/register', async (req, res) => {
     }
 
     if (existingUser && existingUser.length > 0) {
-      dbLogger.warn('Registration rejected: duplicate account identifier', { action: 'auth_register' });
+      dbLogger.info('Registration rejected: duplicate account identifier', { action: 'auth_register' });
       return res.status(400).json({
         error: 'Username atau Email sudah terdaftar dalam sistem',
         details: 'Akun dengan data tersebut sudah terdaftar. Silakan gunakan akun lain atau login.'
@@ -1090,16 +1092,17 @@ apiRouter.post('/auth/login', async (req, res) => {
     const cleanPassword = String(password || '').trim();
 
     if (!cleanIdentifier || !cleanPassword) {
-      dbLogger.warn('Login rejected: missing credentials', { action: 'auth_login' });
+      dbLogger.info('Login rejected: missing credentials', { action: 'auth_login' });
       return res.status(400).json({ error: 'Username/Email dan Password wajib diisi' });
     }
 
+    const lowerIdentifier = cleanIdentifier.toLowerCase();
     let foundUsers: any[] = [];
     try {
       foundUsers = await db.select().from(users).where(
         or(
-          eq(users.username, cleanIdentifier),
-          eq(users.email, cleanIdentifier)
+          sql`lower(trim(${users.username})) = ${lowerIdentifier}`,
+          sql`lower(trim(${users.email})) = ${lowerIdentifier}`
         )
       );
     } catch (queryErr: any) {
@@ -1110,8 +1113,8 @@ apiRouter.post('/auth/login', async (req, res) => {
       try {
         foundUsers = await db.select().from(users).where(
           or(
-            eq(users.username, cleanIdentifier),
-            eq(users.email, cleanIdentifier)
+            sql`lower(trim(${users.username})) = ${lowerIdentifier}`,
+            sql`lower(trim(${users.email})) = ${lowerIdentifier}`
           )
         );
       } catch (retryErr: any) {
@@ -1124,14 +1127,14 @@ apiRouter.post('/auth/login', async (req, res) => {
     }
 
     if (!foundUsers || foundUsers.length === 0) {
-      dbLogger.warn('Login failed: invalid credentials', { action: 'auth_login' });
+      dbLogger.info('Login rejected: invalid credentials', { action: 'auth_login' });
       return res.status(401).json({ error: 'Username/Email atau Password tidak cocok' });
     }
 
     const u = foundUsers[0];
     const { valid: passwordValid, needsRehash } = await verifyPasswordAsync(cleanPassword, u.passwordHash, u.password);
     if (!passwordValid) {
-      dbLogger.warn('Login failed: invalid credentials', { action: 'auth_login' });
+      dbLogger.info('Login rejected: invalid credentials', { action: 'auth_login' });
       return res.status(401).json({ error: 'Username/Email atau Password tidak cocok' });
     }
 
@@ -1179,16 +1182,17 @@ apiRouter.post('/auth/forgot-password', async (req, res) => {
     const cleanIdentifier = String(identifier || '').trim();
 
     if (!cleanIdentifier) {
-      dbLogger.warn('Forgot password request missing identifier', { action: 'auth_forgot_password' });
+      dbLogger.info('Forgot password request missing identifier', { action: 'auth_forgot_password' });
       return res.status(400).json({ error: 'Username atau Email wajib diisi' });
     }
 
+    const lowerIdentifier = cleanIdentifier.toLowerCase();
     let foundUsers: any[] = [];
     try {
       foundUsers = await db.select({ id: users.id }).from(users).where(
         or(
-          eq(users.username, cleanIdentifier),
-          eq(users.email, cleanIdentifier)
+          sql`lower(trim(${users.username})) = ${lowerIdentifier}`,
+          sql`lower(trim(${users.email})) = ${lowerIdentifier}`
         )
       );
     } catch (queryErr: any) {
