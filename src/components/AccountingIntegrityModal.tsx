@@ -1254,25 +1254,25 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             </div>
             <div>
               <h3 className="text-base font-extrabold flex items-center gap-2">
-                <span>Integritas Akuntansi & Auto-Reconciliation</span>
+                <span>Pemeriksaan Pembukuan &amp; Rekonsiliasi</span>
                 <span
-                  className={`px-2.5 py-0.5 text-[10px] font-black rounded-full uppercase border ${
+                  className={`px-2.5 py-0.5 text-xs font-bold rounded-md border ${
                     isIntegrityValid
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                       : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   }`}
                 >
                   {isIntegrityValid
-                    ? 'COA & Buku Besar Valid 100%'
+                    ? 'Buku Besar & COA Sesuai'
                     : categoryAudit.unmappedCategories.length > 0 && !ledgerAudit.isLedgerClean
-                    ? 'Anomali COA & Buku Besar'
+                    ? 'Selisih COA & Buku Besar'
                     : categoryAudit.unmappedCategories.length > 0
-                    ? 'Anomali COA Terdeteksi'
-                    : 'Anomali Buku Besar'}
+                    ? 'Ada COA Belum Terpetakan'
+                    : 'Ada Selisih Buku Besar'}
                 </span>
               </h3>
-              <p className="text-xs text-slate-400 font-medium">
-                Pemeriksaan Hirarki Buku Besar (GL), Verifikasi COA & Sistem Rekonsiliasi Otomatis
+              <p className="text-xs text-slate-300 font-medium">
+                Cek kesesuaian buku besar, daftar akun (COA), dan selisih saldo rekening
               </p>
             </div>
           </div>
@@ -1630,10 +1630,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
                 <div className="flex items-center gap-2 text-blue-900 font-extrabold text-sm">
                   <RefreshCw className="h-5 w-5 text-blue-700" />
-                  <span>Sistem Rekonsiliasi Otomatis Akhir Bulan (Auto-Reconciliation Engine)</span>
+                  <span>Rekonsiliasi Otomatis Akhir Bulan</span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Sistem membandingkan saldo buku besar (GL) dari riwayat transaksi ter-rekam dengan fisik saldo kas sebenarnya di rekening bank / dompet. Jika ditemukan selisih, sistem secara otomatis mengusulkan <strong>Entri Penyesuaian (Adjustment Entries)</strong> sesuai standar akuntansi dual-entry.
+                  Bandingkan saldo di buku besar dengan saldo sebenarnya di rekening bank atau dompet Anda. Jika ada selisih, sistem akan menyiapkan <strong>jurnal penyesuaian</strong> otomatis.
                 </p>
               </div>
 
@@ -1811,10 +1811,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
                 <div className="flex items-center gap-2 text-blue-900 font-extrabold text-sm">
                   <Link className="h-5 w-5 text-blue-700" />
-                  <span>Rekonsiliasi Manual & Pemindaian Otomatis COA</span>
+                  <span>Rekonsiliasi Manual &amp; Cek Daftar Akun (COA)</span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Pindai COA duplikat atau tidak terpakai, gabungkan ke COA induk secara otomatis, dan sesuaikan relasi ID antara Akun Rekening dengan Master COA secara permanen.
+                  Cari akun COA yang ganda atau tidak terpakai, gabungkan ke akun induk, lalu sesuaikan pemetaan rekening Anda.
                 </p>
               </div>
 
@@ -1825,7 +1825,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-extrabold text-white">Hasil Pemindaian Otomatis COA</h4>
+                      <h4 className="text-sm font-extrabold text-white">Hasil Pemeriksaan COA</h4>
                       <p className="text-xs text-slate-300">
                         {scanResult.totalDuplicates === 0 && scanResult.totalUnused === 0
                           ? 'Tidak ditemukan duplikat atau COA yatim. Master COA Anda sudah bersih.'

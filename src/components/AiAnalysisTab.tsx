@@ -1319,15 +1319,15 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">
-                  Pemindai Efisiensi & Penggabungan Kategori Master
+                <h3 className="font-extrabold text-slate-800 text-base">
+                  Rapikan &amp; Gabungkan Kategori Serupa
                 </h3>
                 <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 text-xs font-bold rounded-md">
-                  AI Category Optimizer
+                  Perapian Kategori
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-relaxed">
-                Memindai seluruh transaksi untuk mendeteksi kategori yang terlalu spesifik (seperti merek kopi, ojol, e-commerce satuan) dan merekomendasikan penggabungan ke kategori master agar laporan & anggaran jauh lebih ringkas.
+              <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed">
+                Cari kategori yang terlalu rinci (seperti nama merek kopi, ojek online, atau toko tertentu) lalu gabungkan ke kategori utama agar laporan dan anggaran lebih ringkas.
               </p>
             </div>
           </div>
@@ -1833,14 +1833,14 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               <Scale className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2 flex-wrap">
-                <span>Penasehat AI Strategi Pelunasan Utang</span>
+              <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2 flex-wrap">
+                <span>Strategi Pelunasan Utang</span>
                 <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-xs font-bold rounded-md border border-amber-300">
                   Terhubung ke Simulator Utang
                 </span>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Analisis kategorisasi AI dan rekomendasi metode Avalanche vs Snowball. Untuk simulasi jadwal &amp; proyeksi DTI mendetail, gunakan Simulator di tab <strong>Utang &amp; Cicilan</strong>.
+              <p className="text-xs text-slate-600 font-medium">
+                Bandingkan metode Avalanche dan Snowball untuk utang aktif Anda. Untuk jadwal cicilan yang lebih rinci, buka tab <strong>Utang &amp; Cicilan KPR</strong>.
               </p>
             </div>
           </div>
@@ -1868,11 +1868,11 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             <div className="inline-flex p-3 bg-emerald-100 text-emerald-700 rounded-full">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h4 className="font-black text-base text-slate-900 dark:text-slate-100 uppercase tracking-wide">
-              Bebas Utang! Portofolio Liabilitas Anda Bersih
+            <h4 className="font-bold text-base text-slate-900">
+              Tidak ada utang aktif saat ini
             </h4>
-            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed font-medium">
-              Selamat! Saat ini Anda tidak memiliki catatan kewajiban utang aktif. Pertahankan disiplin keuangan ini dengan memperbesar porsi dana darurat dan alokasi investasi rutin bulanan.
+            <p className="text-xs text-slate-600 max-w-lg mx-auto leading-relaxed font-medium">
+              Saat ini tidak ada catatan kewajiban utang yang berjalan. Anda bisa mengalihkan kelebihan kas bulanan ke dana darurat atau investasi rutin.
             </p>
           </div>
         ) : (
@@ -2475,9 +2475,9 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
           </div>
           <div className="space-y-1.5 max-w-sm">
-            <h4 className="font-bold text-slate-800 text-sm">Sedang Membaca Alur Keuangan Anda</h4>
+            <h4 className="font-bold text-slate-800 text-sm">Memproses ringkasan keuangan Anda</h4>
             <p className="text-xs text-slate-500">
-              Menghitung rasio pengeluaran aktual terhadap limit bulanan, memetakan pelunasan utang, serta memformulasikan tips kedisiplinan...
+              Membandingkan pengeluaran dengan anggaran bulanan, menghitung sisa cicilan, dan menyusun saran penyesuaian...
             </p>
           </div>
         </div>
@@ -2496,7 +2496,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           )}
           {/* 1. Executive Summary */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-            <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider mb-3">Ringkasan Eksekutif Keuangan</h3>
+            <h3 className="font-bold text-slate-800 text-sm mb-3">Ringkasan Kondisi Keuangan</h3>
             <p className="text-slate-600 text-sm leading-relaxed font-medium">
               {result.summary}
             </p>
@@ -2506,7 +2506,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             
             {/* 2. Category Expense Analysis */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Analisis Kategori Pengeluaran Aktual</h3>
+              <h3 className="font-bold text-slate-800 text-sm">Pengeluaran per Kategori</h3>
               <div className="space-y-3.5 max-h-[420px] overflow-y-auto pr-1">
                 {result.analysis.map((item) => {
                   const isOver = item.status.toLowerCase().includes('berlebih') || item.status.toLowerCase().includes('over');
@@ -2613,7 +2613,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
 
           {/* 5. Habits / Discipline Tips */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Tips Disiplin Finansial Untuk Anda</h3>
+            <h3 className="font-bold text-slate-800 text-sm">Saran Pengelolaan Keuangan</h3>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {result.disciplineTips.map((tip, idx) => (
@@ -2639,9 +2639,9 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             <Activity className="h-8 w-8" />
           </div>
           <div className="space-y-1.5 max-w-sm">
-            <h4 className="font-bold text-slate-800 text-sm">Menunggu Perintah Analisis</h4>
+            <h4 className="font-bold text-slate-800 text-sm">Belum ada analisis yang dijalankan</h4>
             <p className="text-xs text-slate-500">
-              Silakan pastikan Anda sudah memasukkan transaksi dan anggaran bulanan di tab sebelumnya, lalu klik tombol analisis di atas untuk meminta saran taktis dari AI Gemini.
+              Pastikan transaksi dan anggaran bulanan sudah terisi, lalu klik tombol analisis di atas untuk melihat ringkasan dan saran penyesuaian.
             </p>
           </div>
         </div>

@@ -385,7 +385,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
           <div className="flex items-center gap-2 mb-4 justify-between">
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-blue-600" />
-              <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">Pencatatan Penyetoran / Mutasi</h3>
+              <h3 className="font-semibold text-slate-800 text-sm">Catat Setoran atau Penarikan</h3>
             </div>
           </div>
 
@@ -421,7 +421,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
 
             {/* List Log */}
             <div className="md:col-span-2 space-y-3 max-h-96 overflow-y-auto pr-1">
-              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Riwayat Pencatatan</h4>
+              <h4 className="text-xs font-bold text-slate-600 mb-2">Riwayat Transaksi Dana Darurat</h4>
               {transactions.length === 0 ? (
                 <div className="text-center py-12 text-slate-500 text-xs">
                   Belum ada catatan mutasi dana darurat.

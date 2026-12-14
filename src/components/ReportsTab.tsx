@@ -801,11 +801,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <div className="flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-blue-600 shrink-0" />
             <h2 className="text-xl font-black text-slate-800 tracking-tight">
-              Pusat Laporan Keuangan & Akuntansi (Standardized Accounting)
+              Laporan Keuangan &amp; Pembukuan
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed max-w-2xl">
-            Akses laporan keuangan standar (Arus Kas, Neraca, Chart of Accounts, dan Analisis Budget vs Realisasi) secara real-time.
+            Lihat laporan arus kas, neraca, daftar akun (COA), dan perbandingan anggaran terhadap pengeluaran Anda.
           </p>
         </div>
 

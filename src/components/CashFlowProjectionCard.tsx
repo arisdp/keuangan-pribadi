@@ -352,14 +352,14 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
-                Proyeksi Arus Kas 3 Bulan Ke Depan (Cash Flow Projection)
+                Perkiraan Arus Kas 3 Bulan ke Depan
               </h3>
               <span className="text-xs font-medium text-slate-500">
-                · {activeRecurringCount} jadwal rutin · {activeDebtCount} kewajiban utang
+                · {activeRecurringCount} jadwal rutin · {activeDebtCount} cicilan aktif
               </span>
             </div>
             <p className="text-xs text-slate-600 font-medium mt-0.5">
-              Simulasi saldo kas likuid selama 90 hari ke depan dari pendapatan rutin, tren pengeluaran historis, dan jadwal cicilan utang.
+              Perkiraan saldo kas 90 hari ke depan berdasarkan pemasukan rutin, kebiasaan belanja, dan jadwal cicilan.
             </p>
           </div>
         </div>

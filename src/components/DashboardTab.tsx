@@ -401,7 +401,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
   return (
     <motion.section
       variants={cardVariants}
-      aria-label="Snapshot Keuangan dan Neraca Kekayaan Bersih"
+      aria-label="Posisi Keuangan Saat Ini"
       className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -411,12 +411,12 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           </div>
           <div>
             <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
-              Snapshot Keuangan &amp; Neraca Bersih
+              Posisi Keuangan Saat Ini
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              {asOfDate ? `Posisi per ${asOfDate}` : 'Real-time'}
+              {asOfDate ? `Per ${asOfDate}` : 'Terkini'}
               <span aria-hidden="true"> · </span>
-              Kas Likuid, Investasi &amp; Aset Tetap − Kewajiban
+              Kas, investasi, dan aset tetap dikurangi total kewajiban
             </p>
           </div>
         </div>
@@ -1399,13 +1399,13 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
           <div>
             <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
               {showProjection
-                ? 'Trend Net Worth (6 Bulan Historis & Proyeksi +3 Bulan)'
-                : 'Trend Net Worth (6 Bulan Terakhir)'}
+                ? 'Perkembangan Kekayaan Bersih (6 Bulan & Perkiraan 3 Bulan)'
+                : 'Perkembangan Kekayaan Bersih (6 Bulan Terakhir)'}
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
               {showProjection
-                ? 'Kombinasi tren regresi 6 bulan dan surplus arus kas bulanan untuk memprediksi 3 bulan ke depan'
-                : 'Perkembangan Kekayaan Bersih, Total Aset & Total Kewajiban dari riwayat transaksi historis'}
+                ? 'Menggabungkan tren 6 bulan terakhir dan surplus kas bulanan untuk memperkirakan 3 bulan ke depan'
+                : 'Perubahan kekayaan bersih, total aset, dan total kewajiban dari riwayat transaksi Anda'}
             </p>
           </div>
         </div>
@@ -1752,10 +1752,10 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
           </div>
           <div className="space-y-0.5">
             <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
-              Wawasan AI
+              Prioritas Minggu Ini
             </h2>
             <p className="text-xs text-slate-500 font-medium">
-              3 prioritas keuangan utama minggu ini · {result.weekRangeLabel} · Dianalisis {lastAnalyzedAt}
+              3 hal keuangan yang perlu diperhatikan · {result.weekRangeLabel} · Diperbarui {lastAnalyzedAt}
             </p>
           </div>
         </div>
@@ -2920,10 +2920,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Wallet className="h-5 w-5 text-blue-600 shrink-0" aria-hidden="true" />
-            Ikhtisar &amp; Analisis Finansial
+            Ringkasan Keuangan
           </h2>
           <p className="text-xs text-slate-500 font-medium">
-            Kelola kekayaan bersih, pengeluaran mingguan, progres anggaran, dan dampak inflasi Anda.
+            Pantau saldo bersih, pengeluaran, anggaran, dan target tabungan Anda.
           </p>
         </div>
 
@@ -3204,7 +3204,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                  Pintas Cepat Modul & Alat Khusus
+                  Akses Cepat
                 </h3>
                 <p className="text-[11px] text-slate-500 font-medium">
                   Akses langsung kalkulator pajak, anggaran, utang, investasi, dan laporan akuntansi lengkap di tab khususnya.
@@ -3665,7 +3665,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
                 <div>
                   <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">
-                    Target Tabungan (Goal Tracker)
+                    Target Tabungan
                   </h3>
                   <p className="text-xs text-slate-600 font-medium">Progres visual kedekatan menuju target nominal impian Anda</p>
                 </div>
@@ -3882,7 +3882,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
                 <div>
                   <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">
-                    Indikator Target Dana Darurat
+                    Progres Dana Darurat
                   </h3>
                   <p className="text-xs text-slate-600 font-medium">
                     Target Profil Anda: {emergencyFundIdealMetrics.targetMonths} Bulan ({emergencyFundIdealMetrics.usingConfiguredBasis ? 'Basis Profil Dana Darurat' : 'Basis Pengeluaran Bulan Ini'})

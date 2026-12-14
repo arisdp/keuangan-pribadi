@@ -453,33 +453,33 @@ export default function App() {
     {
       groupName: 'Ringkasan & Analisis',
       items: [
-        { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-        { id: 'ai-analysis', label: 'Analisis & Audit Pengeluaran', icon: Activity, isAi: true },
-        { id: 'reports', label: 'Laporan & Akuntansi', icon: BookOpen },
+        { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard },
+        { id: 'ai-analysis', label: 'Analisis Pengeluaran', icon: Activity, isAi: true },
+        { id: 'reports', label: 'Laporan & Pembukuan', icon: BookOpen },
       ],
     },
     {
-      groupName: 'Operasional Harian',
+      groupName: 'Aktivitas Harian',
       items: [
         { id: 'transactions', label: appUiMode === 'personal' ? 'Transaksi & Mutasi' : 'Jurnal Transaksi', icon: ArrowRightLeft },
       ],
     },
     {
-      groupName: 'Perencanaan & Anggaran',
+      groupName: 'Perencanaan',
       items: [
-        { id: 'budget', label: 'Rencana Anggaran', icon: Settings },
+        { id: 'budget', label: 'Anggaran Bulanan', icon: Settings },
         { id: 'emergency-fund', label: 'Dana Darurat', icon: PiggyBank },
       ],
     },
     {
-      groupName: 'Portofolio & Utang',
+      groupName: 'Aset & Kewajiban',
       items: [
         { id: 'investments', label: 'Investasi & Portofolio', icon: TrendingUp },
-        { id: 'debts', label: 'Perhitungan Utang & KPR', icon: CreditCard },
+        { id: 'debts', label: 'Utang & Cicilan KPR', icon: CreditCard },
       ],
     },
     {
-      groupName: 'Master Data & Konfigurasi Keuangan',
+      groupName: 'Pengaturan Data',
       items: [
         { id: 'accounts', label: 'Master Akun & Rekening', icon: Coins },
         { id: 'master-categories', label: appUiMode === 'personal' ? 'Master Kategori' : 'Master Kategori & COA', icon: FolderTree },
@@ -5308,15 +5308,15 @@ export default function App() {
             
             <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight truncate">
               {activeTab === 'dashboard' && 'Ringkasan Keuangan'}
-              {activeTab === 'transactions' && 'Pencatatan Transaksi & Mutasi'}
-              {activeTab === 'accounts' && 'Master Akun & Rekening Keuangan'}
-              {activeTab === 'budget' && 'Rencana Anggaran & Batas Kategori'}
-              {activeTab === 'emergency-fund' && 'Kalkulator & Dana Darurat'}
-              {activeTab === 'debts' && 'Perhitungan Utang & Simulasi KPR'}
-              {activeTab === 'investments' && 'Investasi & Manajemen Portofolio'}
-              {activeTab === 'reports' && (appUiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan Standar (PSAK)')}
-              {activeTab === 'ai-analysis' && 'Analisis & Audit Pengeluaran'}
-              {activeTab === 'master-categories' && 'Master Data & Konfigurasi Keuangan'}
+              {activeTab === 'transactions' && 'Transaksi & Mutasi'}
+              {activeTab === 'accounts' && 'Rekening & Dompet'}
+              {activeTab === 'budget' && 'Anggaran Bulanan'}
+              {activeTab === 'emergency-fund' && 'Dana Darurat'}
+              {activeTab === 'debts' && 'Utang & Cicilan KPR'}
+              {activeTab === 'investments' && 'Investasi & Portofolio'}
+              {activeTab === 'reports' && (appUiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan (PSAK)')}
+              {activeTab === 'ai-analysis' && 'Analisis Pengeluaran'}
+              {activeTab === 'master-categories' && 'Kategori & Pengaturan Data'}
             </h1>
           </div>
 

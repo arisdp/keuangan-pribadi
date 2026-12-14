@@ -131,10 +131,10 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-base font-bold text-slate-900 tracking-tight">
-            Spending Trends · Pengeluaran vs Anggaran (6 Bulan Terakhir)
+            Tren Pengeluaran vs Anggaran (6 Bulan Terakhir)
           </h2>
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
-            Bandingkan total pengeluaran bulanan dengan batas anggaran selama 6 bulan terakhir untuk mengidentifikasi pola konsumsi jangka panjang.
+            Bandingkan pengeluaran bulanan dengan batas anggaran selama 6 bulan terakhir untuk melihat pola belanja Anda.
           </p>
         </div>
 

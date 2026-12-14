@@ -266,13 +266,13 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
           </div>
           <div>
             <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-              <span>Proyeksi Rasio Likuiditas &amp; Solvabilitas (6 Bulan Ke Depan)</span>
+              <span>Perkiraan Likuiditas 6 Bulan ke Depan</span>
               <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-bold rounded-md border border-blue-200">
-                Current Ratio Forecast
+                Rasio Lancar
               </span>
             </h3>
             <p className="text-xs text-slate-600 font-medium">
-              Simulasi tren Rasio Lancar (Current Ratio = Aset Lancar / Kewajiban Jangka Pendek) untuk menjaga kesehatan solvabilitas jangka menengah.
+              Perbandingan aset lancar terhadap kewajiban jangka pendek untuk melihat daya tahan kas Anda dalam 6 bulan ke depan.
             </p>
           </div>
         </div>
@@ -337,7 +337,7 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-blue-600" />
             <h4 className="text-xs font-bold uppercase text-slate-800">
-              Simulasi Skenario "What-If" Arus Kas Bulanan
+              Simulasi Perubahan Arus Kas Bulanan
             </h4>
           </div>
 

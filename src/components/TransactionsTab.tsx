@@ -2950,7 +2950,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <Repeat className="h-5 w-5 text-blue-600 shrink-0" />
-                <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">Jadwal Transaksi Rutin (Otomatisasi Bulanan)</h3>
+                <h3 className="font-extrabold text-slate-800 text-sm">Jadwal Transaksi Rutin</h3>
               </div>
               <p className="text-xs text-slate-400 mt-1">
                 Jadwalkan pengeluaran atau pemasukan tetap (Gaji, Langganan, Tagihan Wi-Fi) agar otomatis tercatat &amp; siap dengan pemberitahuan push lokal (sw.js).
@@ -3144,7 +3144,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Histori Jurnal Transaksi</h3>
+                <h3 className="font-bold text-slate-800 text-sm">Riwayat Transaksi</h3>
                 <button
                   type="button"
                   onClick={() => {

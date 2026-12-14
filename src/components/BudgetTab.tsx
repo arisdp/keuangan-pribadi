@@ -253,13 +253,13 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
             </div>
             <div>
               <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2">
-                Grafik Perbandingan Real-Time Anggaran vs Pengeluaran
+                Perbandingan Anggaran vs Pengeluaran
                 <span className="text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2.5 py-0.5 rounded-md">
-                  Disiplin Keuangan
+                  Pantauan Bulanan
                 </span>
               </h3>
               <p className="text-xs text-slate-300 font-medium mt-0.5">
-                Pantau deviasi antara batas limit anggaran bulanan dan realisasi transaksi aktual secara langsung.
+                Bandingkan batas anggaran bulanan dengan total pengeluaran Anda secara langsung.
               </p>
             </div>
           </div>
@@ -813,11 +813,11 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                   <ShieldAlert className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-black text-base uppercase tracking-wider flex items-center gap-2">
-                    Peringatan Alert Batas 90%
+                  <h3 className="font-bold text-base flex items-center gap-2">
+                    Peringatan Batas Anggaran (90%)
                   </h3>
                   <p className="text-xs text-rose-100 font-medium">
-                    {focusAlertCategories.length} Kategori telah menyerap &ge;90% dari batas anggaran.
+                    {focusAlertCategories.length} kategori sudah terpakai &ge;90% dari batas anggaran.
                   </p>
                 </div>
               </div>

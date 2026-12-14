@@ -1053,7 +1053,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             <div className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-blue-600" />
               <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
-                Alokasi Diversifikasi Portofolio (Pie Chart)
+                Alokasi Portofolio Investasi
               </h3>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
@@ -1587,7 +1587,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
           <div className="flex items-center gap-2">
             <Coins className="h-5 w-5 text-blue-600" />
             <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
-              Daftar Kepemilikan & Perhitungan Harga Satuan Investasi
+              Daftar Aset &amp; Harga Satuan Investasi
             </h3>
           </div>
           <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-3 py-1 rounded-full border border-slate-200 uppercase">
@@ -1926,8 +1926,8 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <Activity className="h-5 w-5 text-blue-600" />
-          <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">
-            Histori Mutasi Investasi Jurnal
+          <h3 className="font-semibold text-slate-800 text-sm">
+            Riwayat Transaksi Investasi
           </h3>
         </div>
 

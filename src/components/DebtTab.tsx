@@ -1117,7 +1117,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm sm:text-base font-black tracking-tight text-white">
-                  Kapasitas Pembayaran Utang (Debt Service Ratio)
+                  Kapasitas Cicilan Utang (DSR)
                 </h3>
                 <span
                   className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider border ${
@@ -1686,7 +1686,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-black tracking-tight text-white">
-                  Model Perhitungan KPR (Kredit Pemilikan Rumah)
+                  Simulasi Cicilan KPR
                 </h3>
                 <span className="text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                   Sinkron Otomatis ke Daftar Hutang
@@ -2254,7 +2254,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
             <form onSubmit={handleAddDebtSubmit} className="p-5 space-y-4">
               <div>
-                <h3 className="font-bold text-slate-800 text-sm">Catat Kewajiban Hutang Baru</h3>
+                <h3 className="font-bold text-slate-800 text-sm">Tambah Catatan Utang Baru</h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   Pilih penyedia pinjaman untuk hitung bunga &amp; cicilan tenor otomatis, atau pilih Custom untuk input manual.
                 </p>
