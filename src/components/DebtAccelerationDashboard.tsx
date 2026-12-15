@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import {
   Activity,
-  Flame,
+  TrendingUp,
   Snowflake,
   TrendingDown,
   Clock,
@@ -79,7 +79,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
-              Acceleration Dashboard · Bebas Utang Aktif
+              Dasbor Percepatan Utang · Bebas Utang Aktif
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
               Saat ini tidak ada saldo utang aktif yang perlu dipercepat pelunasannya. Jika Anda menambahkan pinjaman atau tagihan kartu kredit baru, simulasi penghematan bunga Avalanche dan Snowball akan aktif otomatis di sini.
@@ -108,7 +108,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-emerald-700 shrink-0" />
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
-              Acceleration Dashboard · Simulasi Percepatan Utang
+              Simulasi Percepatan Pelunasan Utang
             </h2>
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
@@ -137,7 +137,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Flame className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+            <TrendingUp className="h-3.5 w-3.5 text-rose-600 shrink-0" />
             <span>Avalanche</span>
           </button>
           <button
@@ -167,7 +167,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
             >
               Tambahan Pembayaran Bulanan (Ekstra)
             </label>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Otomatis digabungkan dengan cicilan minimum ({formatterIDR.format(simulation.totalMinPayment)}/bln) dan rollover utang yang lunas.
             </p>
           </div>
@@ -218,7 +218,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
             onChange={(e) => onChangeExtraPayment(Number(e.target.value))}
             className="w-full accent-slate-900 cursor-pointer"
           />
-          <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
+          <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-500">
             <span>Rp 0</span>
             <span>Ekstra aktif: {formatterIDR.format(extraPayment)}/bln</span>
             <span>{formatterIDR.format(sliderMax)}</span>
@@ -317,7 +317,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
                 Baseline vs {strategyLabel}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-4 h-0.5 border-t-2 border-dashed border-slate-400 inline-block" />
                 <span>Tanpa Ekstra (Baseline)</span>
@@ -423,14 +423,14 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-800">
-                Cumulative Interest Saved · Total Bunga Dihindari
+                Total Bunga Dihemat (Kumulatif)
               </h3>
               <span className="text-xs font-mono tabular-nums font-bold text-emerald-700">
                 +{formatterIDR.format(selectedResult.interestSaved)}
                 {interestAvoidedPct > 0 ? ` (${interestAvoidedPct}%)` : ''}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-4 h-0.5 border-t-2 border-dashed border-slate-400 inline-block" />
                 <span>Bunga Baseline</span>
@@ -574,37 +574,37 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Flame className="h-4 w-4 text-rose-600 shrink-0" />
+                <TrendingUp className="h-4 w-4 text-rose-600 shrink-0" />
                 <span className="text-xs font-bold text-slate-900">
                   Metode Avalanche · Bunga Tertinggi
                 </span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-500">
                 {strategy === 'avalanche' ? 'Aktif' : 'Pilih'}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 pt-1 font-mono tabular-nums text-xs">
               <div>
-                <div className="text-[11px] font-sans text-slate-500">Hemat Bunga</div>
+                <div className="text-xs font-sans text-slate-500">Hemat Bunga</div>
                 <div className="font-bold text-emerald-700">
                   {formatCompactRp(avalanche.interestSaved)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-sans text-slate-500">Durasi Lunas</div>
+                <div className="text-xs font-sans text-slate-500">Durasi Lunas</div>
                 <div className="font-bold text-slate-900">
                   {formatDurationMonths(avalanche.monthsToPayoff)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-sans text-slate-500">Utang #1 Lunas</div>
+                <div className="text-xs font-sans text-slate-500">Utang #1 Lunas</div>
                 <div className="font-semibold text-slate-700">
                   {avalanche.firstDebtPayoffMonth ? `Bln ke-${avalanche.firstDebtPayoffMonth}` : '-'}
                 </div>
               </div>
             </div>
             {simulation.avalancheVsSnowballInterestDiff > 0 && (
-              <p className="text-[11px] text-emerald-700 font-medium">
+              <p className="text-xs text-emerald-700 font-medium">
                 Lebih hemat bunga {formatterIDR.format(simulation.avalancheVsSnowballInterestDiff)} dibanding Snowball.
               </p>
             )}
@@ -625,25 +625,25 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
                   Metode Snowball · Saldo Terkecil
                 </span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-500">
                 {strategy === 'snowball' ? 'Aktif' : 'Pilih'}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 pt-1 font-mono tabular-nums text-xs">
               <div>
-                <div className="text-[11px] font-sans text-slate-500">Hemat Bunga</div>
+                <div className="text-xs font-sans text-slate-500">Hemat Bunga</div>
                 <div className="font-bold text-emerald-700">
                   {formatCompactRp(snowball.interestSaved)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-sans text-slate-500">Durasi Lunas</div>
+                <div className="text-xs font-sans text-slate-500">Durasi Lunas</div>
                 <div className="font-bold text-slate-900">
                   {formatDurationMonths(snowball.monthsToPayoff)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-sans text-slate-500">Utang #1 Lunas</div>
+                <div className="text-xs font-sans text-slate-500">Utang #1 Lunas</div>
                 <div className="font-semibold text-slate-700">
                   {snowball.firstDebtPayoffMonth ? `Bln ke-${snowball.firstDebtPayoffMonth}` : '-'}
                 </div>
@@ -652,7 +652,7 @@ export const DebtAccelerationDashboard: React.FC<DebtAccelerationDashboardProps>
             {snowball.firstDebtPayoffMonth !== null &&
               avalanche.firstDebtPayoffMonth !== null &&
               snowball.firstDebtPayoffMonth < avalanche.firstDebtPayoffMonth && (
-                <p className="text-[11px] text-blue-700 font-medium">
+                <p className="text-xs text-blue-700 font-medium">
                   Menutup utang pertama {avalanche.firstDebtPayoffMonth - snowball.firstDebtPayoffMonth} bulan lebih cepat untuk momentum psikologis.
                 </p>
               )}

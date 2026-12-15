@@ -470,7 +470,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <Scale className="h-4 w-4 text-blue-700" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <h3 className="text-xs font-black text-slate-800">
               {editingId ? 'Edit Rekonsiliasi Pihak' : 'Tambah Rekonsiliasi Pihak Baru'}
             </h3>
           </div>
@@ -487,7 +487,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Jenis Pihak (Master)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Jenis Pihak (Master)</label>
             <select
               value={partyType}
               onChange={(e) => setPartyType(e.target.value)}
@@ -501,7 +501,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Nama Pihak / Bank / Kreditur *</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Nama Pihak / Bank / Kreditur *</label>
             <input
               type="text"
               value={partyName}
@@ -512,7 +512,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">NPWP / PAN / VAT</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">NPWP / PAN / VAT</label>
             <input
               type="text"
               value={partyPanVat}
@@ -522,7 +522,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Frekuensi Rekonsiliasi</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Frekuensi Rekonsiliasi</label>
             <select
               value={reconciliationFrequency}
               onChange={(e) => setReconciliationFrequency(e.target.value as PartyReconciliationFrequency)}
@@ -536,7 +536,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Periode Mulai</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Periode Mulai</label>
             <input
               type="date"
               value={periodStart}
@@ -545,7 +545,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Periode Akhir</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Periode Akhir</label>
             <input
               type="date"
               value={periodEnd}
@@ -554,7 +554,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Saldo Buku Besar (Ledger Balance)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Saldo Buku Besar (Ledger Balance)</label>
             <input
               type="number"
               step="0.01"
@@ -564,7 +564,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Saldo Rekening Koran / Statement</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Saldo Rekening Koran / Statement</label>
             <input
               type="number"
               step="0.01"
@@ -575,7 +575,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Selisih (Ledger − Statement)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Selisih (Ledger − Statement)</label>
             <div
               className={`w-full rounded-xl px-3 py-2 text-xs font-mono font-black border ${
                 Math.abs(liveDifference) >= 0.01
@@ -587,7 +587,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             </div>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Konfirmasi Dikirim?</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Konfirmasi Dikirim?</label>
             <select
               value={confirmationSent}
               onChange={(e) => setConfirmationSent(e.target.value as YesNoFlag)}
@@ -598,7 +598,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Konfirmasi</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Tanggal Konfirmasi</label>
             <input
               type="date"
               value={confirmationDate}
@@ -607,7 +607,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Status Konfirmasi</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Status Konfirmasi</label>
             <select
               value={confirmationStatus}
               onChange={(e) => setConfirmationStatus(e.target.value as PartyConfirmationStatus)}
@@ -621,7 +621,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            <label className="block text-xs font-bold text-slate-600 mb-1">
               Alasan Selisih (Difference Reason)
             </label>
             <input
@@ -633,7 +633,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Perlu Jurnal Penyesuaian?</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Perlu Jurnal Penyesuaian?</label>
             <select
               value={adjustmentRequired}
               onChange={(e) => setAdjustmentRequired(e.target.value as YesNoFlag)}
@@ -644,7 +644,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Status Alur Kerja</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Status Alur Kerja</label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as AuditWorkflowStatus)}
@@ -674,7 +674,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
           {showAdvancedRecon && (
             <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Missing Invoices</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Missing Invoices</label>
                 <input
                   type="text"
                   value={missingInvoices}
@@ -684,7 +684,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Missing Receipts/Payments</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Missing Receipts/Payments</label>
                 <input
                   type="text"
                   value={missingReceiptsPayments}
@@ -694,7 +694,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Duplicate Entries</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Duplicate Entries</label>
                 <input
                   type="text"
                   value={duplicateEntries}
@@ -704,7 +704,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Credit/Debit Notes</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Credit/Debit Notes</label>
                 <input
                   type="text"
                   value={creditDebitNotes}
@@ -714,7 +714,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Unadjusted Advances</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Unadjusted Advances</label>
                 <input
                   type="text"
                   value={unadjustedAdvances}
@@ -724,7 +724,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Reviewed By</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Reviewed By</label>
                 <input
                   type="text"
                   value={reviewedBy}
@@ -733,7 +733,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Adjustment Entry Ref</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Adjustment Entry Ref</label>
                 <input
                   type="text"
                   value={adjustmentEntry}
@@ -743,7 +743,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Adjustment Date</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Adjustment Date</label>
                 <input
                   type="date"
                   value={adjustmentDate}
@@ -752,7 +752,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Adjusted By</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Adjusted By</label>
                 <input
                   type="text"
                   value={adjustedBy}
@@ -761,7 +761,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Catatan (Notes)</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Catatan (Notes)</label>
                 <input
                   type="text"
                   value={notes}
@@ -801,7 +801,7 @@ export const PartyLedgerReconPanel: React.FC<PartyLedgerReconPanelProps> = ({
       </form>
 
       {/* TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

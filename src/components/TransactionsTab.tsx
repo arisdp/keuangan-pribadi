@@ -13,7 +13,7 @@ import {
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, Flame, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
@@ -1593,19 +1593,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       <div className="space-y-6 lg:col-span-1">
         
         {/* Input Transaksi Baru */}
-        <div id="tx-input-form-card" className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div id="tx-input-form-card" className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <PlusCircle className="h-5 w-5 text-blue-600" />
-              <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">Input Transaksi</h3>
+              <h3 className="font-semibold text-slate-800 text-sm uppercase">Input Transaksi</h3>
             </div>
             {allDebts.filter((d) => d.balance > 0).length > 0 && (
               <button
                 type="button"
                 onClick={() => activateDebtPaymentMode()}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 transition cursor-pointer border ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
                   isDebtPayMode
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
                     : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                 }`}
               >
@@ -1656,7 +1656,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {naturalTxParseNotice && (
               <div
-                className={`p-2.5 rounded-lg text-[11px] flex items-start gap-2 animate-fade-in border ${
+                className={`p-2.5 rounded-lg text-xs flex items-start gap-2 animate-fade-in border ${
                   naturalTxParseIsFallback
                     ? 'bg-amber-950/60 border-amber-500/50 text-amber-200'
                     : 'bg-blue-950/60 border-blue-500/40 text-blue-200'
@@ -1675,7 +1675,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           <form onSubmit={handleAddTxSubmit} className="space-y-4">
             {/* Tipe Transaksi */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Tipe Transaksi</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tipe Transaksi</label>
               <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
                 {(['expense', 'income', 'saving', 'investment'] as TransactionType[]).map((t) => (
                   <button
@@ -1699,10 +1699,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         setCategory(cats[0]);
                       }
                     }}
-                    className={`text-[10px] py-1.5 rounded-md font-bold uppercase transition ${
+                    className={`text-xs py-1.5 rounded-md font-bold transition ${
                       type === t 
-                        ? 'bg-white text-blue-600 shadow-sm' 
-                        : 'text-slate-500 hover:text-slate-800'
+                        ? 'bg-white text-blue-700 shadow-xs' 
+                        : 'text-slate-600 hover:text-slate-800'
                     }`}
                   >
                     {t === 'expense' ? 'Keluar' : t === 'income' ? 'Masuk' : t === 'saving' ? 'Nabung' : 'Invest'}
@@ -1715,8 +1715,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {type === 'income' &&
               (uiMode === 'advanced' || receiptType !== 'operating_income' ? (
                 <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
-                  <label className="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
-                    Sifat Penerimaan Kas (Receipt Type)
+                  <label className="block text-xs font-bold text-emerald-900">
+                    Sifat Penerimaan Kas
                   </label>
                   <select
                     value={receiptType}
@@ -1730,7 +1730,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     <option value="capital_injection">Setoran Modal Pribadi (Kredit 3100, Bukan Laba)</option>
                   </select>
                   {receiptType !== 'operating_income' && (
-                    <p className="text-[10px] text-emerald-800 leading-snug">
+                    <p className="text-xs text-emerald-800 leading-snug">
                       Kas bertambah di rekening, tetapi <strong>tidak menggelembungkan Laba-Rugi maupun estimasi PPh 21</strong>.
                     </p>
                   )}
@@ -1752,7 +1752,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       <option value="loan_proceeds">Pencairan Pinjaman / Utang (Bukan Penghasilan)</option>
                       <option value="capital_injection">Setoran Modal Pribadi (Bukan Penghasilan)</option>
                     </select>
-                    <p className="text-[10px] text-slate-500 leading-snug">
+                    <p className="text-xs text-slate-500 leading-snug">
                       Biarkan default untuk gaji/bonus/hasil usaha. Ubah hanya jika kas masuk berasal dari pelunasan piutang, titipan, atau pinjaman.
                     </p>
                   </div>
@@ -1761,9 +1761,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Tanggal */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Tanggal</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
               <div className="relative">
-                <Calendar className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Calendar className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
                 <input
                   type="date"
                   value={date}
@@ -1776,7 +1776,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Akun Sumber/Penerima */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Akun Keuangan</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Akun Keuangan</label>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
@@ -1798,7 +1798,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2">
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Kategori</label>
+                  <label className="block text-xs font-semibold text-slate-600">Kategori</label>
                   {isSuggestingCategory && (
                     <span className="flex items-center gap-1 text-xs text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md">
                       <RefreshCw className="h-3 w-3 animate-spin" />
@@ -1849,7 +1849,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Single Unified Category -> Auto-Mapped COA Read-only Indicator */}
               {category && (
-                <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600">
+                <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Layers className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                     <span className="truncate">
@@ -1862,7 +1862,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </span>
                     </span>
                   </div>
-                  <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-500 shrink-0">
+                  <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-xs font-bold text-slate-600 shrink-0">
                     {selectedCategoryCoaInfo.reportName === 'Neraca (Posisi Keuangan)' ? 'Neraca' : 'Laba-Rugi'}
                   </span>
                 </div>
@@ -1872,14 +1872,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <div className="mt-2 p-2.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 text-blue-900 font-medium min-w-0">
                     <Tag className="h-4 w-4 text-blue-600 shrink-0" />
-                    <div className="truncate text-[11px]">
+                    <div className="truncate text-xs">
                       <span className="font-extrabold text-blue-800">Rekomendasi Kategori:</span>{' '}
                       <span className="font-bold">{masterCoaDescriptionSuggestion.category}</span>{' '}
-                      <span className="font-mono text-[10px] bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-bold">
+                      <span className="font-mono text-xs bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-bold">
                         COA {masterCoaDescriptionSuggestion.coaCode}
                       </span>{' '}
                       {masterCoaDescriptionSuggestion.count > 0 && (
-                        <span className="text-[10px] text-blue-600 font-bold">
+                        <span className="text-xs text-blue-700 font-bold">
                           ({masterCoaDescriptionSuggestion.count}x terpakai)
                         </span>
                       )}
@@ -1891,7 +1891,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       setCategory(masterCoaDescriptionSuggestion.category);
                       setHasManuallySelectedCategory(true);
                     }}
-                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[10px] rounded-lg transition shrink-0 cursor-pointer shadow-xs flex items-center gap-1"
+                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition shrink-0 cursor-pointer shadow-xs flex items-center gap-1"
                   >
                     Pilih Kategori
                   </button>
@@ -1901,11 +1901,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               {/* Top Frequent Unified Categories Quick Chips */}
               {masterCoaCategoryAutosuggestions.length > 0 && (
                 <div className="mt-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                     <span className="flex items-center gap-1 text-slate-600">
-                      <Flame className="h-3 w-3 text-amber-500 fill-amber-500" /> Kategori Terpopuler ({type.toUpperCase()})
+                      <TrendingUp className="h-3.5 w-3.5 text-amber-700" /> Kategori Terpopuler ({type.toUpperCase()})
                     </span>
-                    <span className="text-[9px] text-slate-400 font-normal">Sudah Terhubung ke COA</span>
+                    <span className="text-xs text-slate-500 font-normal">Sudah Terhubung ke COA</span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {masterCoaCategoryAutosuggestions.slice(0, 6).map((item) => {
@@ -1919,7 +1919,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             setHasManuallySelectedCategory(true);
                           }}
                           title={`Otomatis masuk ke COA [${item.coaCode}] ${item.coaName}`}
-                          className={`text-[11px] px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                          className={`text-xs px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1.5 cursor-pointer ${
                             isSelected
                               ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                               : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700'
@@ -1928,7 +1928,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           <span>{item.categoryName}</span>
                           {uiMode === 'advanced' && (
                             <span
-                              className={`text-[9px] font-mono font-black px-1 py-0.2 rounded ${
+                              className={`text-xs font-mono font-bold px-1 py-0.2 rounded ${
                                 isSelected ? 'bg-blue-700 text-blue-100' : 'bg-slate-200 text-slate-700'
                               }`}
                             >
@@ -1937,7 +1937,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           )}
                           {item.count > 0 && (
                             <span
-                              className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold ${
+                              className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
                                 isSelected ? 'bg-blue-800 text-blue-100' : 'bg-slate-200 text-slate-600'
                               }`}
                             >
@@ -1975,20 +1975,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               return (
                 <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 space-y-3 animate-slide-in">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase text-emerald-900">
-                      <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-900">
+                      <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
                       Pembayaran Cicilan Hutang &amp; KPR
                     </div>
-                    <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                       1 Proses Terintegrasi
                     </span>
                   </div>
-                  <p className="text-[11px] text-emerald-800/90 leading-snug">
+                  <p className="text-xs text-emerald-800/90 leading-snug">
                     Mencatat pengeluaran jurnal, memotong saldo rekening sumber, dan mengurangi sisa pokok hutang/KPR secara bersamaan tanpa duplikasi.
                   </p>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
                       Pilih Hutang / KPR yang Dibayar atau Dilunasi
                     </label>
                     {activeDebtsList.length === 0 ? (
@@ -2041,17 +2041,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
 
                   {selectedDebtObj && (
-                    <div className="bg-white rounded-xl border border-emerald-200/80 p-3 space-y-2.5 text-[11px]">
+                    <div className="bg-white rounded-xl border border-emerald-200/80 p-3 space-y-2.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           {(selectedDebtObj.category === 'KPR / Properti' || Boolean((selectedDebtObj as Debt).kprScheme)) && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-indigo-100 text-indigo-700 rounded text-[9px] font-extrabold uppercase shrink-0">
-                              <Home className="h-2.5 w-2.5" /> KPR
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-bold shrink-0">
+                              <Home className="h-3 w-3" /> KPR
                             </span>
                           )}
                           <span className="font-extrabold text-slate-800 truncate">{selectedDebtObj.name}</span>
                         </div>
-                        <span className="text-[10px] font-bold text-slate-500">
+                        <span className="text-xs font-bold text-slate-500">
                           Bunga {selectedDebtObj.interestRate}% • Jth Tempo Tgl {selectedDebtObj.dueDay || '-'}
                         </span>
                       </div>
@@ -2067,7 +2067,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           creditAccountCoaCode: srcCoa.code,
                         });
                         return (
-                          <div className="text-[10px] font-mono tabular-nums text-indigo-700 bg-indigo-50/70 border border-indigo-100 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                          <div className="text-xs font-mono tabular-nums text-blue-700 bg-blue-50/70 border border-blue-100 rounded-lg px-2.5 py-1.5 space-y-0.5">
                             <div>
                               Skema KPR: <strong>{schemePreview.phaseLabel} ({schemePreview.activeAnnualRate}%/thn)</strong> · Bulan ke-{schemePreview.elapsedMonths}
                             </div>
@@ -2078,10 +2078,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         );
                       })()}
 
-                      <div className="grid grid-cols-2 gap-2 text-[10px]">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="bg-slate-50 p-2 rounded-lg">
                           <span className="text-slate-500 block font-semibold">Sisa Pokok Saat Ini</span>
-                          <strong className="text-rose-600 font-mono text-xs">
+                          <strong className="text-rose-700 font-mono text-xs">
                             {formatterIDR.format(selectedDebtObj.balance)}
                           </strong>
                         </div>
@@ -2112,7 +2112,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                   : `Pembayaran Cicilan Hutang: ${selectedDebtObj.name}`
                               );
                             }}
-                            className="flex-1 py-1.5 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[10px] font-extrabold transition cursor-pointer"
+                            className="flex-1 py-1.5 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold transition cursor-pointer"
                           >
                             Isi Cicilan ({formatterIDR.format(Math.min(selectedDebtObj.minPayment, selectedDebtObj.balance))})
                           </button>
@@ -2133,14 +2133,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 : `Pelunasan Penuh Hutang: ${selectedDebtObj.name}`
                             );
                           }}
-                          className="flex-1 py-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold transition cursor-pointer"
+                          className="flex-1 py-1.5 px-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold transition cursor-pointer"
                         >
                           Lunasi Penuh ({formatterIDR.format(selectedDebtObj.balance)})
                         </button>
                       </div>
 
                       {canSplitLoan && (
-                        <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-[10px]">
+                        <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
                           <div className="flex items-center justify-between gap-2">
                             <label className="flex items-center gap-2 cursor-pointer">
                               <input
@@ -2169,7 +2169,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 onClick={() =>
                                   setInterestPortion(String(estimateMonthlyDebtInterest(selectedDebtObj, parsedPayAmt)))
                                 }
-                                className="px-2 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-[10px] font-bold text-indigo-700 transition cursor-pointer whitespace-nowrap shrink-0"
+                                className="px-2 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-blue-700 transition cursor-pointer whitespace-nowrap shrink-0"
                               >
                                 Hitung Otomatis
                               </button>
@@ -2202,7 +2202,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       )}
 
                       {parsedPayAmt > 0 && (
-                        <div className="pt-2 border-t border-slate-100 space-y-1 text-[10px]">
+                        <div className="pt-2 border-t border-slate-100 space-y-1 text-xs">
                           {sourceAccObj && (
                             <div className="flex justify-between gap-2">
                               <span className="text-slate-500 font-semibold">Saldo {sourceAccObj.name}:</span>
@@ -2262,7 +2262,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       )}
 
                       {(isInsufficientSource || isOverDebtBalance || isSameCardAccount) && (
-                        <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-[10px] font-bold text-rose-700 flex items-start gap-1.5">
+                        <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-xs font-bold text-rose-700 flex items-start gap-1.5">
                           <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
                           <span>
                             {isSameCardAccount
@@ -2282,13 +2282,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* 2. Penerimaan Hutang Baru */}
             {type === 'income' && category === 'Penerimaan Utang Baru' && (
               <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-3 animate-slide-in">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-blue-800">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-blue-800">
                   <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0" />
                   Pencatatan Hutang Baru
                 </div>
                 <div className="space-y-2.5 text-xs">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Nama Hutang / Kreditur</label>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Nama Hutang / Kreditur</label>
                     <input
                       type="text"
                       placeholder="e.g. Pinjaman Bank Mandiri"
@@ -2300,7 +2300,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Bunga APR (%)</label>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Bunga APR (%)</label>
                       <input
                         type="number"
                         placeholder="e.g. 12"
@@ -2311,7 +2311,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Cicilan Min/Bulan (Rp)</label>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Cicilan Min/Bulan (Rp)</label>
                       <FormattedNumberInput
                         placeholder="e.g. 400.000"
                         value={newDebtMinPayment}
@@ -2323,7 +2323,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Tujuan Hutang</label>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Tujuan Hutang</label>
                       <select
                         value={newDebtPurpose}
                         onChange={(e) => setNewDebtPurpose(e.target.value as 'productive' | 'consumptive')}
@@ -2334,7 +2334,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Kategori Hutang</label>
+                      <label className="block text-xs font-bold text-slate-600 mb-1">Kategori Hutang</label>
                       <select
                         value={newDebtCategory}
                         onChange={(e) => setNewDebtCategory(e.target.value)}
@@ -2347,7 +2347,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
                       Tujuan Pencairan
                     </label>
                     <select
@@ -2366,7 +2366,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                   {newDebtDisbursementMode !== 'cash' && (
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      <label className="block text-xs font-bold text-slate-600 mb-1">
                         Akun COA Tujuan
                       </label>
                       <select
@@ -2393,13 +2393,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* 3. Beli / Tambah Investasi Baru */}
             {(type === 'investment' || category === 'Beli Investasi Baru') && (
               <div className="bg-emerald-50/40 p-4 rounded-xl border border-emerald-100 space-y-3 animate-slide-in">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-emerald-800">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-emerald-800">
+                  <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
                   Koneksi Pembelian Investasi
                 </div>
                 <div className="space-y-2.5 text-xs">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Nama Aset / Saham / Reksadana</label>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Nama Aset / Saham / Reksadana</label>
                     <input
                       type="text"
                       placeholder="e.g. Saham BBRI, Emas Antam, dsb."
@@ -2410,7 +2410,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Kategori Aset</label>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Kategori Aset</label>
                     <select
                       value={newInvestmentCategory}
                       onChange={(e) => setNewInvestmentCategory(e.target.value)}
@@ -2428,14 +2428,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* 4. Likuidasi / Penjualan Investasi */}
             {type === 'income' && category === 'Penjualan Investasi' && (
               <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-100 space-y-3 animate-slide-in">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-amber-800">
-                  <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-amber-800">
+                  <ShieldCheck className="h-4 w-4 text-amber-700 shrink-0" />
                   Koneksi Likuidasi Investasi
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pilih Aset Investasi yang Dijual</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Pilih Aset Investasi yang Dijual</label>
                   {investments.length === 0 ? (
-                    <div className="text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded-lg border border-rose-100 font-medium">
+                    <div className="text-xs text-rose-700 bg-rose-50 px-3 py-2 rounded-lg border border-rose-100 font-medium">
                       Belum ada portofolio investasi yang aktif. Tambahkan investasi melalui menu "Investasi & Portofolio" atau "Beli Investasi Baru".
                     </div>
                   ) : (
@@ -2455,7 +2455,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
                     Biaya Broker &amp; PPh Final Penjualan (Opsional, Rp)
                   </label>
                   <FormattedNumberInput
@@ -2464,7 +2464,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     onChange={(val) => setInvSellFeeOrTax(val)}
                     className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-700 font-semibold"
                   />
-                  <p className="text-[10px] text-amber-800/80 mt-1">
+                  <p className="text-xs text-amber-800 mt-1">
                     Masukkan <strong>dana bersih yang masuk ke rekening</strong> pada kolom Nominal di atas; biaya/pajak ini otomatis dicatat ke COA 5910 agar perhitungan untung/rugi dan sisa unit tetap presisi.
                   </p>
                 </div>
@@ -2473,13 +2473,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* 5. Perhitungan Satuan Investasi (Kuantitas x Harga Satuan) */}
             {(type === 'investment' || category === 'Beli Investasi Baru' || category === 'Penjualan Investasi' || linkedInvestmentId !== '') && (
-              <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 space-y-3 animate-slide-in">
+              <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-3 animate-slide-in">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-indigo-800">
-                    <Coins className="h-4 w-4 text-indigo-600 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-blue-800">
+                    <Coins className="h-4 w-4 text-blue-600 shrink-0" />
                     Perhitungan Satuan Investasi
                   </div>
-                  <span className="text-[10px] bg-indigo-100 text-indigo-700 font-semibold px-2 py-0.5 rounded-full">
+                  <span className="text-xs bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
                     Otomatis Hitung Nominal
                   </span>
                 </div>
@@ -2487,13 +2487,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                   {/* Satuan */}
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
                       Jenis Satuan
                     </label>
                     <select
                       value={invUnitName}
                       onChange={(e) => handleUnitPriceOrQtyChange(invUnitPrice, invQuantity, e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 font-semibold"
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
                     >
                       {investmentUnitOptions.map((u) => (
                         <option key={u.value} value={u.value}>{u.label}</option>
@@ -2506,7 +2506,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
                   {/* Kuantitas */}
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
                       Jumlah ({invUnitName})
                     </label>
                     <input
@@ -2516,14 +2516,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       placeholder={invUnitName === 'Lot' ? 'Min 1' : 'e.g. 10'}
                       value={invQuantity}
                       onChange={(e) => handleUnitPriceOrQtyChange(invUnitPrice, e.target.value, invUnitName)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 font-semibold"
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
                     />
                   </div>
 
                   {/* Harga Satuan dengan Tooltip Rumus */}
                   <div>
                     <div className="flex items-center gap-1.5 mb-1">
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      <label className="block text-xs font-bold text-slate-600">
                         {isGoldBuyContext
                           ? `Harga Beli / ${invUnitName || 'Gram'} (Rp)`
                           : isGoldSellContext
@@ -2531,15 +2531,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           : `Harga per ${invUnitName === 'Lot' ? 'Lembar' : invUnitName} (Rp)`}
                       </label>
                       <div className="relative group inline-block">
-                        <Info className="h-3.5 w-3.5 text-indigo-500 hover:text-indigo-700 cursor-help" />
-                        <div className="absolute right-0 sm:left-1/2 sm:-translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block w-64 p-2.5 bg-slate-900 text-white text-[10px] rounded-xl shadow-xl z-50 pointer-events-none border border-slate-700">
-                          <div className="font-extrabold text-indigo-300 border-b border-slate-700 pb-1 mb-1">
-                            📐 Rumus Otomatis Total Nominal
+                        <Info className="h-3.5 w-3.5 text-blue-600 hover:text-blue-700 cursor-help" />
+                        <div className="absolute right-0 sm:left-1/2 sm:-translate-x-1/2 bottom-full mb-1.5 hidden group-hover:block w-64 p-2.5 bg-slate-900 text-white text-xs rounded-xl shadow-lg z-50 pointer-events-none border border-slate-700">
+                          <div className="font-extrabold text-blue-300 border-b border-slate-700 pb-1 mb-1">
+                            Rumus Otomatis Total Nominal
                           </div>
                           <p className="text-slate-200 font-medium leading-relaxed">
                             <strong className="text-white">Total Nominal</strong> = Harga Satuan × Jumlah Unit {invUnitName === 'Lot' ? '× 100 (1 Lot = 100 Lembar)' : ''}
                           </p>
-                          <div className="mt-1.5 bg-slate-800 p-1.5 rounded text-[9px] font-mono text-indigo-200">
+                          <div className="mt-1.5 bg-slate-800 p-1.5 rounded text-xs font-mono text-blue-200">
                             {invUnitName === 'Lot'
                               ? 'Contoh: 2 Lot x Rp 5.000 x 100 = Rp 1.000.000'
                               : `Contoh: 10 ${invUnitName} x Rp 50.000 = Rp 500.000`}
@@ -2557,7 +2557,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       }
                       value={invUnitPrice}
                       onChange={(val) => handleUnitPriceOrQtyChange(val, invQuantity, invUnitName)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 font-semibold"
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
                     />
                   </div>
                 </div>
@@ -2566,7 +2566,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 {isGoldBuyContext && (
                   <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl space-y-2">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <label className="block text-[10px] font-extrabold text-amber-900 uppercase tracking-wider">
+                      <label className="block text-xs font-bold text-amber-900">
                         Harga Jual / Buyback Emas Hari Ini per {invUnitName || 'Gram'} (Opsional · Basis Penilaian Kenaikan)
                       </label>
                       {parseFloat(invUnitPrice) > 0 && parseFloat(invBuybackUnitPrice) > 0 && (() => {
@@ -2575,7 +2575,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         const spread = buyPx - sellPx;
                         const spreadPct = buyPx > 0 ? (spread / buyPx) * 100 : 0;
                         return (
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
                             Spread: {formatterIDR.format(spread)} ({spreadPct.toFixed(1)}%)
                           </span>
                         );
@@ -2587,14 +2587,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       onChange={(val) => setInvBuybackUnitPrice(val)}
                       className="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800 font-bold"
                     />
-                    <p className="text-[10px] text-amber-800 leading-relaxed">
+                    <p className="text-xs text-amber-800 leading-relaxed">
                       <strong>Dual-Harga Emas:</strong> Kolom <strong>Harga Beli</strong> di atas digunakan menghitung <em>Harga Beli Rata-Rata (Avg Price)</em> dan kas keluar, sedangkan <strong>Harga Jual (Buyback)</strong> digunakan menilai valuasi &amp; kenaikan pasti emas Anda.
                     </p>
                   </div>
                 )}
 
                 {isGoldSellContext && selectedSellAsset && (
-                  <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg text-[10px] text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                  <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                     <span>
                       <strong>Referensi Emas:</strong> Avg Beli{' '}
                       <strong className="font-mono">
@@ -2610,8 +2610,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
                 {/* Validation Alert for Stock Lot Rule */}
                 {stockValidationError && (
-                  <div className="bg-rose-50 border border-rose-200 p-2.5 rounded-lg text-rose-800 text-[11px] font-bold flex items-center gap-2 animate-shake">
-                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <div className="bg-rose-50 border border-rose-200 p-2.5 rounded-lg text-rose-800 text-xs font-bold flex items-center gap-2 animate-shake">
+                    <AlertTriangle className="h-4 w-4 text-rose-700 shrink-0" />
                     <span>{stockValidationError}</span>
                   </div>
                 )}
@@ -2620,8 +2620,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 {(category === 'Saham' || category === 'Investasi Saham' || newInvestmentCategory === 'Saham') &&
                   parseFloat(invQuantity) > 0 &&
                   ((invUnitName === 'Lot' && parseFloat(invQuantity) < 1) || (invUnitName === 'Lembar' && parseFloat(invQuantity) < 100)) && (
-                  <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-lg text-amber-800 text-[11px] font-medium flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-lg text-amber-800 text-xs font-medium flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
                     <div>
                       <strong className="font-extrabold block">Aturan Minimal Transaksi Saham:</strong>
                       Pembelian saham wajib minimal <span className="font-bold underline">1 Lot (100 lembar)</span>. Kuantitas yang Anda masukkan ({invQuantity} {invUnitName}) kurang dari batas minimum.
@@ -2670,7 +2670,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             <div>
               <div className="flex justify-between items-end mb-1">
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Keterangan / Memo</label>
+                <label className="block text-xs font-semibold text-slate-600">Keterangan / Memo</label>
                 <button 
                   type="button" 
                   onClick={handleSuggestCategory}
@@ -2682,7 +2682,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </button>
               </div>
               <div className="relative">
-                <FileText className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <FileText className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
                 <input
                   type="text"
                   placeholder="Contoh: Beli saham BBRI / Emas 5 gram"
@@ -2700,9 +2700,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Jumlah Transaksi */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Total Nominal (Rupiah)</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Total Nominal (Rupiah)</label>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">Rp</span>
+                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
                 <FormattedNumberInput
                   placeholder="0"
                   value={amount}
@@ -2716,20 +2716,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* Live Warning Block */}
             {liveWarning && (
               <div id="live-budget-warning" className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-rose-700 space-y-1 animate-slide-in">
-                <div className="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider text-rose-800">
+                <div className="flex items-center gap-1.5 font-bold text-xs uppercase text-rose-800">
                   <AlertTriangle className="h-4 w-4 text-rose-700 shrink-0" />
                   Over-Budget Terdeteksi
                 </div>
-                <p className="text-[10px] text-rose-600 font-medium">
+                <p className="text-xs text-rose-700 font-medium">
                   Pengeluaran ini akan melebihi sisa anggaran kategori <span className="font-bold">{category}</span> sebesar <span className="font-extrabold">{formatterIDR.format(liveWarning.exceeded)}</span>.
                 </p>
-                <div className="grid grid-cols-2 gap-2 pt-1.5 text-[9px] font-mono border-t border-rose-100 mt-1">
+                <div className="grid grid-cols-2 gap-2 pt-1.5 text-xs font-mono border-t border-rose-100 mt-1">
                   <div>
-                    <span className="text-rose-500 block">Sisa Anggaran:</span>
+                    <span className="text-rose-700 block">Sisa Anggaran:</span>
                     <span className="font-black text-rose-700">{formatterIDR.format(liveWarning.sisa)}</span>
                   </div>
                   <div>
-                    <span className="text-rose-500 block">Kelebihan:</span>
+                    <span className="text-rose-700 block">Kelebihan:</span>
                     <span className="font-black text-rose-700">-{formatterIDR.format(liveWarning.exceeded)}</span>
                   </div>
                 </div>
@@ -2755,15 +2755,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               const isNegativeProjected = delta < 0 && projectedAcc.currentBalance < 0;
 
               return (
-                <div className={`rounded-xl border p-3 text-[11px] space-y-1.5 ${
+                <div className={`rounded-xl border p-3 text-xs space-y-1.5 ${
                   isNegativeProjected
                     ? 'bg-rose-50/70 border-rose-200'
                     : 'bg-slate-50 border-slate-200'
                 }`}>
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                     <span>Pratinjau Dampak Saldo ({selectedAcc.name})</span>
                     <span className={`font-mono tabular-nums font-extrabold ${
-                      delta >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                      delta >= 0 ? 'text-emerald-700' : 'text-rose-700'
                     }`}>
                       {delta >= 0 ? '+' : ''}
                       {formatterIDR.format(delta)}
@@ -2780,7 +2780,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </span>
                   </div>
                   {isCredit && (
-                    <div className="flex items-center justify-between gap-2 text-[10px] pt-1 border-t border-slate-200/80">
+                    <div className="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-200/80">
                       <span className="text-slate-500 font-semibold">Tagihan Terpakai:</span>
                       <span className="font-mono tabular-nums font-bold text-rose-700">
                         {formatterIDR.format(currentBill)} &rarr; {formatterIDR.format(projectedBill)}
@@ -2788,7 +2788,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </div>
                   )}
                   {isNegativeProjected && (
-                    <p className="text-[10px] text-rose-700 font-semibold pt-0.5 font-mono tabular-nums">
+                    <p className="text-xs text-rose-700 font-semibold pt-0.5 font-mono tabular-nums">
                       {isCredit
                         ? `Status: Overlimit (melebihi limit sebesar ${formatterIDR.format(Math.abs(projectedAcc.currentBalance))}) · Transaksi tetap diizinkan.`
                         : 'Nominal melebihi saldo kas rekening saat ini.'}
@@ -2800,7 +2800,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             <button
               type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs uppercase tracking-wider transition cursor-pointer"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
             >
               Simpan Transaksi
             </button>
@@ -2808,16 +2808,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
 
         {/* Transfer Rekening (Mutasi Dana) */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center gap-2 mb-4">
             <ArrowLeftRight className="h-5 w-5 text-blue-600" />
-            <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider">Mutasi Dana (Transfer)</h3>
+            <h3 className="font-semibold text-slate-800 text-sm uppercase">Mutasi Dana (Transfer)</h3>
           </div>
 
           <form onSubmit={handleTransferSubmit} className="space-y-4">
             {/* Rekening Asal */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Rekening Asal</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Rekening Asal</label>
               <select
                 value={fromAccount}
                 onChange={(e) => setFromAccount(e.target.value)}
@@ -2838,7 +2838,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Rekening Tujuan */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Rekening Tujuan</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Rekening Tujuan</label>
               <select
                 value={toAccount}
                 onChange={(e) => setToAccount(e.target.value)}
@@ -2859,9 +2859,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Nominal Transfer */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nominal Transfer</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Nominal Transfer</label>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">Rp</span>
+                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
                 <FormattedNumberInput
                   placeholder="0"
                   value={transferAmount}
@@ -2874,7 +2874,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Deskripsi */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Keterangan / Catatan</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Keterangan / Catatan</label>
               <input
                 type="text"
                 placeholder="Contoh: Isi saldo dompet tunai dari bank"
@@ -2898,16 +2898,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               const isInsufficient = projectedSource.currentBalance < 0;
 
               return (
-                <div className={`rounded-xl border p-3 text-[11px] space-y-1.5 ${
+                <div className={`rounded-xl border p-3 text-xs space-y-1.5 ${
                   isInsufficient ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200'
                 }`}>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="text-xs font-bold text-slate-600">
                     Pratinjau Proyeksi Saldo Mutasi
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-600 font-medium truncate">Asal ({sourceAcc.name}):</span>
                     <span className={`font-mono tabular-nums font-bold shrink-0 ${
-                      isInsufficient ? 'text-rose-700' : 'text-rose-600'
+                      isInsufficient ? 'text-rose-700' : 'text-rose-700'
                     }`}>
                       {formatterIDR.format(sourceAcc.currentBalance)} &rarr; {formatterIDR.format(projectedSource.currentBalance)}
                     </span>
@@ -2919,7 +2919,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </span>
                   </div>
                   {isCreditAccount(destAcc) && (
-                    <div className="flex items-center justify-between gap-2 text-[10px] pt-1 border-t border-slate-200/80">
+                    <div className="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-200/80">
                       <span className="text-slate-500 font-semibold">Sisa Tagihan {destAcc.name}:</span>
                       <span className="font-mono tabular-nums font-bold text-slate-800">
                         {formatterIDR.format(getAccountCreditBill(destAcc))} &rarr; {formatterIDR.format(getAccountCreditBill(projectedDest))}
@@ -2932,7 +2932,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             <button
               type="submit"
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs uppercase tracking-wider transition cursor-pointer"
+              className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
             >
               Lakukan Transfer
             </button>
@@ -2945,15 +2945,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       <div className="lg:col-span-2 space-y-6">
         
         {/* RECURRING TRANSACTIONS MANAGEMENT CARD */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm animate-fadeIn">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs animate-fadeIn">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
             <div>
               <div className="flex items-center gap-2">
                 <Repeat className="h-5 w-5 text-blue-600 shrink-0" />
                 <h3 className="font-extrabold text-slate-800 text-sm">Jadwal Transaksi Rutin</h3>
               </div>
-              <p className="text-xs text-slate-400 mt-1">
-                Jadwalkan pengeluaran atau pemasukan tetap (Gaji, Langganan, Tagihan Wi-Fi) agar otomatis tercatat &amp; siap dengan pemberitahuan push lokal (sw.js).
+              <p className="text-xs text-slate-500 mt-1">
+                Jadwalkan pengeluaran atau pemasukan tetap (Gaji, Langganan, Tagihan Wi-Fi) agar otomatis tercatat dan siap dengan pengingat jatuh tempo.
               </p>
             </div>
 
@@ -2962,15 +2962,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 type="button"
                 onClick={handleEnablePushNotifications}
                 className="flex items-center gap-1.5 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold px-3 py-2 max-sm:min-h-[44px] rounded-lg transition cursor-pointer"
-                title="Aktifkan & Tes Pemberitahuan Push Lokal Service Worker (Tagihan <= 3 Hari)"
+                title="Aktifkan & Tes Pemberitahuan Push Lokal (Tagihan <= 3 Hari)"
               >
                 <BellRing className="h-4 w-4" />
-                <span>Pengingat Push SW</span>
+                <span>Aktifkan Pengingat</span>
               </button>
 
               <button
                 onClick={handleOpenAddRecModal}
-                className="flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0 shadow-sm"
+                className="flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0 shadow-xs"
               >
                 <PlusCircle className="h-4 w-4" />
                 + Jadwal Baru
@@ -2979,7 +2979,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           </div>
 
           {recurringTransactions.length === 0 ? (
-            <div className="text-center py-6 bg-slate-50/50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
+            <div className="text-center py-6 bg-slate-50/50 rounded-xl border border-dashed border-slate-200 text-slate-500 text-xs">
               Belum ada jadwal transaksi rutin. Klik tombol "+ Jadwal Baru" untuk membuat jadwal pengeluaran/pemasukan bulanan.
             </div>
           ) : (
@@ -2996,9 +2996,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     key={rec.id}
                     className={`p-4 rounded-xl border transition-all duration-300 ${
                       isDueSoon
-                        ? 'bg-amber-50/40 border-amber-300/80 shadow-sm ring-1 ring-amber-200'
+                        ? 'bg-amber-50/40 border-amber-300/80 shadow-xs ring-1 ring-amber-200'
                         : rec.isActive
-                        ? 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md'
+                        ? 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-xs'
                         : 'bg-slate-50/80 border-slate-200 opacity-60'
                     }`}
                   >
@@ -3014,7 +3014,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               : `Jatuh Tempo Dalam ${daysUntilDue} Hari`}
                           </span>
                         </div>
-                        <span className="text-xs bg-white/20 px-1.5 py-0.5 rounded font-mono">SW Push Ready</span>
+                        <span className="text-xs bg-white/20 px-1.5 py-0.5 rounded font-mono">Pengingat Aktif</span>
                       </div>
                     )}
 
@@ -3032,14 +3032,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-extrabold text-xs text-slate-800">{rec.title}</span>
                             <span
-                              className={`text-[9px] px-2 py-0.5 rounded font-black uppercase tracking-wider ${
-                                isIncome ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
+                              className={`text-xs px-2 py-0.5 rounded font-bold ${
+                                isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'
                               }`}
                             >
                               {rec.category}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                          <div className="flex items-center gap-1.5 text-xs text-slate-500">
                             {acc && <AccountBrandBadge account={acc} size="xs" />}
                             <span className="truncate max-w-[180px]" title={rec.description || accName}>
                               {rec.description || accName}
@@ -3049,7 +3049,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </div>
 
                       <span
-                        className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 ${
+                        className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 ${
                           rec.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
                         }`}
                       >
@@ -3058,19 +3058,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </div>
 
                     <div className="flex items-baseline justify-between mb-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 font-mono">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase">Nominal:</span>
-                      <span className={`text-sm font-black ${isIncome ? 'text-emerald-600' : 'text-slate-800'}`}>
+                      <span className="text-xs text-slate-500 font-bold">Nominal:</span>
+                      <span className={`text-sm font-black ${isIncome ? 'text-emerald-700' : 'text-slate-800'}`}>
                         {isIncome ? '+' : '-'}{formatterIDR.format(rec.amount)}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 font-semibold mb-3 border-t border-slate-100 pt-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 font-semibold mb-3 border-t border-slate-100 pt-2">
                       <span className="flex items-center gap-1 text-slate-600">
-                        <Clock className="h-3 w-3 text-blue-500" />
+                        <Clock className="h-3 w-3 text-blue-600" />
                         Tgl {rec.dayOfMonth} Bulanan ({accName})
                       </span>
                       {rec.lastProcessedDate && (
-                        <span className="text-slate-400 font-mono text-[9px]">
+                        <span className="text-slate-500 font-mono text-xs">
                           Terakhir: {rec.lastProcessedDate}
                         </span>
                       )}
@@ -3089,19 +3089,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             });
                           }
                         }}
-                        className="flex-1 flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold py-1.5 px-2 rounded-lg transition cursor-pointer"
+                        className="flex-1 flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold py-1.5 px-2 rounded-lg transition cursor-pointer"
                         title="Eksekusi transaksi ini ke jurnal transaksi sekarang"
                       >
-                        <Play className="h-3 w-3 fill-emerald-600" />
-                        Jalankan Now
+                        <Play className="h-3 w-3 fill-emerald-700" />
+                        Catat Sekarang
                       </button>
 
                       <button
                         onClick={() => onToggleRecurringTransaction && onToggleRecurringTransaction(rec.id)}
-                        className={`p-1.5 rounded-lg border text-[10px] transition cursor-pointer ${
+                        className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
                           rec.isActive
                             ? 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200'
-                            : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200'
+                            : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200'
                         }`}
                         title={rec.isActive ? 'Nonaktifkan Jadwal' : 'Aktifkan Jadwal'}
                       >
@@ -3110,7 +3110,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
                       <button
                         onClick={() => handleEditRec(rec)}
-                        className="p-1.5 rounded-lg border bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200 text-[10px] transition cursor-pointer"
+                        className="p-1.5 rounded-lg border bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200 text-xs transition cursor-pointer"
                         title="Edit Jadwal"
                       >
                         Edit
@@ -3118,7 +3118,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
                       <button
                         onClick={() => setDeleteRecurringConfirm({ id: rec.id, title: rec.title })}
-                        className="p-1.5 rounded-lg border bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200 text-[10px] transition cursor-pointer"
+                        className="p-1.5 rounded-lg border bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200 text-xs transition cursor-pointer"
                         title="Hapus Jadwal"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -3140,7 +3140,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         />
 
         {/* HISTORI JURNAL TRANSAKSI CARD */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -3198,7 +3198,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           
           <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
             <div className="relative flex-1 min-w-[150px]">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-500" />
               <input
                 type="text"
                 placeholder="Cari deskripsi, kategori, akun..."
@@ -3209,7 +3209,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 font-bold text-xs"
+                  className="absolute right-2 top-2 text-slate-500 hover:text-slate-700 font-bold text-xs"
                   title="Hapus pencarian"
                 >
                   ✕
@@ -3273,56 +3273,56 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         {hasActiveFilters && (
           <div className="bg-blue-50/80 p-3 rounded-xl border border-blue-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-extrabold text-blue-900 uppercase tracking-wider flex items-center gap-1">
+              <span className="text-xs font-bold text-blue-900 flex items-center gap-1">
                 <SlidersHorizontal className="h-3 w-3 text-blue-600" /> Filter Aktif:
               </span>
 
               {(filterStartDate || filterEndDate) && (
-                <span className="text-[11px] text-emerald-800 font-bold bg-emerald-100/80 px-2.5 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>📅 Tanggal: {filterStartDate || 'Awal'} s/d {filterEndDate || 'Hari Ini'}</span>
+                <span className="text-xs text-emerald-800 font-bold bg-emerald-100/80 px-2.5 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>Tanggal: {filterStartDate || 'Awal'} s/d {filterEndDate || 'Hari Ini'}</span>
                   <button onClick={() => { setFilterStartDate(''); setFilterEndDate(''); }} className="text-emerald-700 hover:text-emerald-900 font-black cursor-pointer">✕</button>
                 </span>
               )}
 
               {(filterMinAmount || filterMaxAmount) && (
-                <span className="text-[11px] text-amber-800 font-bold bg-amber-100/80 px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>💵 Nominal: {filterMinAmount ? `≥ Rp ${parseInt(filterMinAmount).toLocaleString('id-ID')}` : ''} {filterMinAmount && filterMaxAmount ? '-' : ''} {filterMaxAmount ? `≤ Rp ${parseInt(filterMaxAmount).toLocaleString('id-ID')}` : ''}</span>
+                <span className="text-xs text-amber-800 font-bold bg-amber-100/80 px-2.5 py-0.5 rounded-full border border-amber-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>Nominal: {filterMinAmount ? `≥ Rp ${parseInt(filterMinAmount).toLocaleString('id-ID')}` : ''} {filterMinAmount && filterMaxAmount ? '-' : ''} {filterMaxAmount ? `≤ Rp ${parseInt(filterMaxAmount).toLocaleString('id-ID')}` : ''}</span>
                   <button onClick={() => { setFilterMinAmount(''); setFilterMaxAmount(''); }} className="text-amber-700 hover:text-amber-900 font-black cursor-pointer">✕</button>
                 </span>
               )}
 
               {selectedCategories.length > 0 && (
-                <span className="text-[11px] text-blue-800 font-bold bg-blue-100/90 px-2.5 py-0.5 rounded-full border border-blue-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>🏷️ {selectedCategories.length} Kategori ({selectedCategories.slice(0, 2).join(', ')}{selectedCategories.length > 2 ? ` +${selectedCategories.length - 2}` : ''})</span>
+                <span className="text-xs text-blue-800 font-bold bg-blue-100/90 px-2.5 py-0.5 rounded-full border border-blue-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>{selectedCategories.length} Kategori ({selectedCategories.slice(0, 2).join(', ')}{selectedCategories.length > 2 ? ` +${selectedCategories.length - 2}` : ''})</span>
                   <button onClick={() => setSelectedCategories([])} className="text-blue-700 hover:text-blue-900 font-black cursor-pointer" title="Kosongkan kategori">✕</button>
                 </span>
               )}
 
               {filterCategory !== 'all' && selectedCategories.length === 0 && (
-                <span className="text-[11px] text-blue-800 font-bold bg-blue-100/90 px-2.5 py-0.5 rounded-full border border-blue-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>🏷️ Kategori: {filterCategory}</span>
+                <span className="text-xs text-blue-800 font-bold bg-blue-100/90 px-2.5 py-0.5 rounded-full border border-blue-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>Kategori: {filterCategory}</span>
                   <button onClick={() => setFilterCategory('all')} className="text-blue-700 hover:text-blue-900 font-black cursor-pointer">✕</button>
                 </span>
               )}
 
               {filterAccountId !== 'all' && (
-                <span className="text-[11px] text-indigo-800 font-bold bg-indigo-100/80 px-2.5 py-0.5 rounded-full border border-indigo-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>💳 Akun: {accounts.find(a => a.id === filterAccountId)?.name || filterAccountId}</span>
-                  <button onClick={() => setFilterAccountId('all')} className="text-indigo-700 hover:text-indigo-900 font-black cursor-pointer">✕</button>
+                <span className="text-xs text-blue-800 font-bold bg-blue-100/80 px-2.5 py-0.5 rounded-full border border-blue-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>Akun: {accounts.find(a => a.id === filterAccountId)?.name || filterAccountId}</span>
+                  <button onClick={() => setFilterAccountId('all')} className="text-blue-700 hover:text-blue-900 font-black cursor-pointer">✕</button>
                 </span>
               )}
 
               {filterType !== 'all' && (
-                <span className="text-[11px] text-purple-800 font-bold bg-purple-100/80 px-2.5 py-0.5 rounded-full border border-purple-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>📊 Tipe: {filterType}</span>
-                  <button onClick={() => setFilterType('all')} className="text-purple-700 hover:text-purple-900 font-black cursor-pointer">✕</button>
+                <span className="text-xs text-slate-800 font-bold bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>Tipe: {filterType}</span>
+                  <button onClick={() => setFilterType('all')} className="text-slate-700 hover:text-slate-900 font-black cursor-pointer">✕</button>
                 </span>
               )}
 
               {searchQuery && (
-                <span className="text-[11px] text-cyan-800 font-bold bg-cyan-100/80 px-2.5 py-0.5 rounded-full border border-cyan-300 flex items-center gap-1.5 shadow-2xs">
-                  <span>🔍 Cari: "{searchQuery}"</span>
-                  <button onClick={() => setSearchQuery('')} className="text-cyan-700 hover:text-cyan-900 font-black cursor-pointer">✕</button>
+                <span className="text-xs text-blue-800 font-bold bg-blue-100/80 px-2.5 py-0.5 rounded-full border border-blue-300 flex items-center gap-1.5 shadow-2xs">
+                  <span>Cari: "{searchQuery}"</span>
+                  <button onClick={() => setSearchQuery('')} className="text-blue-700 hover:text-blue-900 font-black cursor-pointer">✕</button>
                 </span>
               )}
             </div>
@@ -3340,7 +3340,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         {/* Multi-Criteria Filter Controls Panel */}
         <div className="bg-slate-50/90 p-4 rounded-xl border border-slate-200/80 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3">
-            <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
               <Filter className="h-4 w-4 text-blue-600" />
               Filter Lanjutan Multi-Kriteria (Tanggal, Nominal & Multi-Kategori)
             </span>
@@ -3360,16 +3360,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* Rentang Tanggal Box */}
             <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider flex items-center gap-1">
+                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5 text-blue-600" /> Rentang Tanggal
                 </label>
                 {(filterStartDate || filterEndDate) && (
-                  <button onClick={() => { setFilterStartDate(''); setFilterEndDate(''); }} className="text-[10px] text-rose-600 hover:underline font-bold">Reset</button>
+                  <button onClick={() => { setFilterStartDate(''); setFilterEndDate(''); }} className="text-xs text-rose-700 hover:underline font-bold">Reset</button>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-[9px] font-bold text-slate-400 block mb-0.5">Mulai:</span>
+                  <span className="text-xs font-semibold text-slate-500 block mb-0.5">Mulai:</span>
                   <input
                     type="date"
                     value={filterStartDate}
@@ -3378,7 +3378,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[9px] font-bold text-slate-400 block mb-0.5">Selesai:</span>
+                  <span className="text-xs font-semibold text-slate-500 block mb-0.5">Selesai:</span>
                   <input
                     type="date"
                     value={filterEndDate}
@@ -3396,7 +3396,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     setFilterStartDate(todayStr);
                     setFilterEndDate(todayStr);
                   }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   Hari Ini
                 </button>
@@ -3410,7 +3410,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     setFilterStartDate(toLocalYYYYMMDD(d));
                     setFilterEndDate(todayStr);
                   }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   7 Hari
                 </button>
@@ -3424,7 +3424,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     setFilterStartDate(toLocalYYYYMMDD(d));
                     setFilterEndDate(todayStr);
                   }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   30 Hari
                 </button>
@@ -3437,7 +3437,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     setFilterStartDate(`${year}-${month}-01`);
                     setFilterEndDate(toLocalYYYYMMDD(today));
                   }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   Bulan Ini
                 </button>
@@ -3447,16 +3447,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             {/* Rentang Nominal Box */}
             <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider flex items-center gap-1">
-                  <DollarSign className="h-3.5 w-3.5 text-emerald-600" /> Rentang Nominal (Rp)
+                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                  <DollarSign className="h-3.5 w-3.5 text-emerald-700" /> Rentang Nominal (Rp)
                 </label>
                 {(filterMinAmount || filterMaxAmount) && (
-                  <button onClick={() => { setFilterMinAmount(''); setFilterMaxAmount(''); }} className="text-[10px] text-rose-600 hover:underline font-bold">Reset</button>
+                  <button onClick={() => { setFilterMinAmount(''); setFilterMaxAmount(''); }} className="text-xs text-rose-700 hover:underline font-bold">Reset</button>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-[9px] font-bold text-slate-400 block mb-0.5">Min (Rp):</span>
+                  <span className="text-xs font-semibold text-slate-500 block mb-0.5">Min (Rp):</span>
                   <input
                     type="number"
                     placeholder="Contoh: 50000"
@@ -3466,7 +3466,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   />
                 </div>
                 <div>
-                  <span className="text-[9px] font-bold text-slate-400 block mb-0.5">Max (Rp):</span>
+                  <span className="text-xs font-semibold text-slate-500 block mb-0.5">Max (Rp):</span>
                   <input
                     type="number"
                     placeholder="Contoh: 1000000"
@@ -3481,28 +3481,28 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => { setFilterMinAmount(''); setFilterMaxAmount('100000'); }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   &lt; 100rb
                 </button>
                 <button
                   type="button"
                   onClick={() => { setFilterMinAmount('100000'); setFilterMaxAmount('1000000'); }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   100rb - 1Jt
                 </button>
                 <button
                   type="button"
                   onClick={() => { setFilterMinAmount('1000000'); setFilterMaxAmount('5000000'); }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   1Jt - 5Jt
                 </button>
                 <button
                   type="button"
                   onClick={() => { setFilterMinAmount('5000000'); setFilterMaxAmount(''); }}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-[10px] font-bold text-slate-600 cursor-pointer transition"
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-xs font-bold text-slate-600 cursor-pointer transition"
                 >
                   &gt; 5Jt
                 </button>
@@ -3511,13 +3511,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Account & Single Category Quick Select Box */}
             <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs space-y-2 lg:col-span-1 md:col-span-2">
-              <label className="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider flex items-center gap-1">
-                <Wallet className="h-3.5 w-3.5 text-indigo-600" /> Filter Akun Keuangan
+              <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                <Wallet className="h-3.5 w-3.5 text-blue-600" /> Filter Akun Keuangan
               </label>
               <select
                 value={filterAccountId}
                 onChange={(e) => setFilterAccountId(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-700"
+                className="w-full bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-700"
               >
                 <option value="all">Semua Akun Keuangan</option>
                 {accounts.map(acc => (
@@ -3526,7 +3526,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </option>
                 ))}
               </select>
-              <p className="text-[10px] text-slate-400 font-medium leading-tight pt-1">
+              <p className="text-xs text-slate-500 font-medium leading-tight pt-1">
                 Gunakan panel kriteria untuk menyaring pencatatan transaksi secara presisi.
               </p>
             </div>
@@ -3535,13 +3535,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           {/* Quick Multi-Category Pills Strip */}
           <div className="space-y-2 pt-1 border-t border-slate-200/80">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                <Tag className="h-3 w-3 text-blue-500" /> Pilih Kategori (Klik untuk menambah / mengurangi filter multi-kategori):
+              <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                <Tag className="h-3 w-3 text-blue-600" /> Pilih Kategori (Klik untuk menambah / mengurangi filter multi-kategori):
               </span>
               {selectedCategories.length > 0 && (
                 <button
                   onClick={() => setSelectedCategories([])}
-                  className="text-[10px] text-rose-600 font-extrabold hover:underline cursor-pointer"
+                  className="text-xs text-rose-700 font-bold hover:underline cursor-pointer"
                 >
                   Reset Semua Kategori Terpilih ({selectedCategories.length}) ✕
                 </button>
@@ -3579,7 +3579,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   >
                     {isSelected ? <CheckSquare className="h-3 w-3 text-white" /> : <Square className="h-3 w-3 text-slate-300" />}
                     <span>{cat}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                    <span className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
                       isSelected ? 'bg-blue-800 text-white' : 'bg-slate-100 text-slate-600'
                     }`}>
                       {count}
@@ -3592,24 +3592,24 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
           {/* Expandable Multi-Category Checklist Panel */}
           {showMultiCategoryPanel && (
-            <div className="bg-white p-4 rounded-xl border border-blue-200 shadow-sm space-y-4 animate-in fade-in duration-200">
+            <div className="bg-white p-4 rounded-xl border border-blue-200 shadow-xs space-y-4 animate-in fade-in duration-200">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <div className="flex items-center gap-2">
                   <Tag className="h-4 w-4 text-blue-600" />
-                  <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-slate-800">
                     Checklist Banyak Kategori Sekaligus ({selectedCategories.length} Terpilih)
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setSelectedCategories(allCategories)}
-                    className="text-[11px] font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 cursor-pointer"
+                    className="text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 cursor-pointer"
                   >
                     Pilih Semua ({allCategories.length})
                   </button>
                   <button
                     onClick={() => setSelectedCategories([])}
-                    className="text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
+                    className="text-xs font-bold text-slate-600 hover:text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 cursor-pointer"
                   >
                     Kosongkan
                   </button>
@@ -3617,16 +3617,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                {/* 🔴 Pengeluaran Group */}
+                {/* Pengeluaran Group */}
                 <div className="space-y-2 bg-rose-50/40 p-3 rounded-lg border border-rose-100">
                   <div className="flex items-center justify-between border-b border-rose-200/60 pb-1.5">
-                    <span className="font-extrabold text-rose-800 text-[11px] uppercase tracking-wider flex items-center gap-1">
-                      🔴 Pengeluaran ({groupedCategories.expense.length})
+                    <span className="font-bold text-rose-800 text-xs flex items-center gap-1">
+                      Pengeluaran ({groupedCategories.expense.length})
                     </span>
                     <button
                       type="button"
                       onClick={() => toggleSelectAllCategoryGroup(groupedCategories.expense)}
-                      className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
+                      className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
                     >
                       {groupedCategories.expense.every(c => selectedCategories.includes(c)) ? 'Kosongkan' : 'Pilih Semua'}
                     </button>
@@ -3651,23 +3651,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             />
                             <span>{cat}</span>
                           </div>
-                          <span className="text-[10px] text-slate-400 font-semibold">({count})</span>
+                          <span className="text-xs text-slate-500 font-semibold">({count})</span>
                         </label>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* 🟢 Pemasukan Group */}
+                {/* Pemasukan Group */}
                 <div className="space-y-2 bg-emerald-50/40 p-3 rounded-lg border border-emerald-100">
                   <div className="flex items-center justify-between border-b border-emerald-200/60 pb-1.5">
-                    <span className="font-extrabold text-emerald-800 text-[11px] uppercase tracking-wider flex items-center gap-1">
-                      🟢 Pemasukan ({groupedCategories.income.length})
+                    <span className="font-bold text-emerald-800 text-xs flex items-center gap-1">
+                      Pemasukan ({groupedCategories.income.length})
                     </span>
                     <button
                       type="button"
                       onClick={() => toggleSelectAllCategoryGroup(groupedCategories.income)}
-                      className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                      className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                     >
                       {groupedCategories.income.every(c => selectedCategories.includes(c)) ? 'Kosongkan' : 'Pilih Semua'}
                     </button>
@@ -3692,23 +3692,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             />
                             <span>{cat}</span>
                           </div>
-                          <span className="text-[10px] text-slate-400 font-semibold">({count})</span>
+                          <span className="text-xs text-slate-500 font-semibold">({count})</span>
                         </label>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* 🔵 Tabungan & Investasi Group */}
+                {/* Tabungan & Investasi Group */}
                 <div className="space-y-2 bg-blue-50/40 p-3 rounded-lg border border-blue-100">
                   <div className="flex items-center justify-between border-b border-blue-200/60 pb-1.5">
-                    <span className="font-extrabold text-blue-800 text-[11px] uppercase tracking-wider flex items-center gap-1">
-                      🔵 Tabungan & Investasi ({groupedCategories.saving.concat(groupedCategories.investment).length})
+                    <span className="font-bold text-blue-800 text-xs flex items-center gap-1">
+                      Tabungan & Investasi ({groupedCategories.saving.concat(groupedCategories.investment).length})
                     </span>
                     <button
                       type="button"
                       onClick={() => toggleSelectAllCategoryGroup(groupedCategories.saving.concat(groupedCategories.investment))}
-                      className="text-[10px] font-bold text-blue-700 hover:underline cursor-pointer"
+                      className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
                     >
                       {groupedCategories.saving.concat(groupedCategories.investment).every(c => selectedCategories.includes(c)) ? 'Kosongkan' : 'Pilih Semua'}
                     </button>
@@ -3733,7 +3733,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             />
                             <span>{cat}</span>
                           </div>
-                          <span className="text-[10px] text-slate-400 font-semibold">({count})</span>
+                          <span className="text-xs text-slate-500 font-semibold">({count})</span>
                         </label>
                       );
                     })}
@@ -3751,7 +3751,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               Menampilkan <span className="font-extrabold text-blue-700">{filteredTransactions.length}</span> dari <span className="font-bold">{transactions.length}</span> transaksi
             </span>
             {filteredTransactions.length > 0 && (
-              <div className="flex items-center gap-3 text-[11px] font-mono border-l border-blue-200 pl-3">
+              <div className="flex items-center gap-3 text-xs font-mono border-l border-blue-200 pl-3">
                 <span className="text-emerald-700 font-bold">
                   Masuk: +{formatterIDR.format(filteredIncomeTotal)}
                 </span>
@@ -3772,7 +3772,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 setFilterType('all');
                 setSearchQuery('');
               }}
-              className="text-[10px] text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 transition cursor-pointer bg-white hover:bg-blue-100 px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs"
+              className="text-xs text-blue-700 hover:text-blue-800 font-bold flex items-center gap-1 transition cursor-pointer bg-white hover:bg-blue-100 px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs"
             >
               Reset Filter
             </button>
@@ -3814,12 +3814,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         {/* Transaction Table */}
         <div className="overflow-x-auto">
           {filteredTransactions.length === 0 ? (
-            <div className="text-center py-12 text-slate-400 text-sm">
+            <div className="text-center py-12 text-slate-500 text-sm">
               Tidak ada jurnal transaksi yang cocok dengan kriteria filter.
             </div>
           ) : (
             <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold text-[10px] border-b border-slate-100">
+              <thead className="bg-slate-50 text-slate-600 uppercase font-semibold text-xs border-b border-slate-100">
                 <tr>
                   <th className="py-3 px-4">Tanggal</th>
                   <th className="py-3 px-4">Akun</th>
@@ -3859,7 +3859,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           <div className="flex items-center gap-1.5">
                             <span>{tx.date}</span>
                             {isNewlyAdded && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white rounded-md shrink-0">
+                              <span className="px-1.5 py-0.5 text-xs font-bold uppercase bg-blue-600 text-white rounded-md shrink-0">
                                 BARU
                               </span>
                             )}
@@ -3867,7 +3867,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-slate-700 whitespace-nowrap">
                           {tx.isAdjustment ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">
                               Non-Kas / Penyesuaian
                             </span>
                           ) : acc ? (
@@ -3899,7 +3899,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             const coaInfo = resolveTransactionCoaCodes(tx, accounts, storedCoaList, kprCoaMapping);
                             if ((tx.coaDebitCode && tx.coaCreditCode) || coaInfo.isKprRelated) {
                               return (
-                                <div className="mt-0.5 text-[10px] font-mono tabular-nums text-slate-500 truncate">
+                                <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 truncate">
                                   Dr {coaInfo.debitCode} · Cr {coaInfo.creditCode}
                                 </div>
                               );
@@ -3907,7 +3907,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             return null;
                           })()}
                           {(tx.unitPrice || tx.units) && (
-                            <div className="flex items-center gap-1 mt-0.5 text-[10px] text-indigo-600 font-bold">
+                            <div className="flex items-center gap-1 mt-0.5 text-xs text-blue-700 font-bold">
                               <Coins className="h-3 w-3 shrink-0" />
                               <span>
                                 {tx.units
@@ -3922,16 +3922,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           )}
                         </td>
                         <td className={`py-3.5 px-4 font-mono font-bold text-right text-sm whitespace-nowrap ${
-                          tx.type === 'income' ? 'text-emerald-600' :
-                          tx.type === 'expense' ? 'text-rose-600' :
-                          tx.type === 'saving' ? 'text-blue-600' : 'text-purple-600'
+                          tx.type === 'income' ? 'text-emerald-700' :
+                          tx.type === 'expense' ? 'text-rose-700' :
+                          tx.type === 'saving' ? 'text-blue-700' : 'text-blue-700'
                         }`}>
                           {tx.type === 'income' ? '+' : '-'} {formatterIDR.format(tx.amount)}
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <button
                             onClick={() => handleDeleteTx(tx)}
-                            className="p-1.5 hover:bg-rose-50 rounded text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                            className="p-1.5 hover:bg-rose-50 rounded text-slate-500 hover:text-rose-700 transition cursor-pointer"
                             title="Hapus Transaksi"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -3961,23 +3961,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             </div>
             <div className="flex-1 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-rose-400">
+                <span className="text-xs font-black uppercase text-rose-400">
                   {toast.title}
                 </span>
                 <button
                   onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-                  className="text-slate-400 hover:text-white transition text-[10px] uppercase font-extrabold px-2 py-0.5 bg-slate-800 rounded cursor-pointer"
+                  className="text-slate-300 hover:text-white transition text-xs font-bold px-2 py-0.5 bg-slate-800 rounded cursor-pointer"
                 >
                   Tutup
                 </button>
               </div>
-              <p className="text-[11px] text-slate-200 leading-relaxed font-semibold">
+              <p className="text-xs text-slate-200 leading-relaxed font-semibold">
                 {toast.message}
               </p>
               
               {/* Detail Anggaran */}
               {toast.limit !== undefined && toast.spent !== undefined && toast.over !== undefined && (
-                <div className="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1 text-[10px] font-mono">
+                <div className="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1 text-xs font-mono">
                   <div className="flex justify-between text-slate-400">
                     <span>Batas Anggaran:</span>
                     <span className="text-slate-200 font-bold">{formatterIDR.format(toast.limit)}</span>
@@ -3999,17 +3999,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
       {showRecModal && (
         <div className="fixed inset-0 z-[999] bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-lg border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-lg border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Repeat className="h-5 w-5 text-blue-600" />
-                <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
+                <h3 className="font-extrabold text-slate-800 text-sm uppercase">
                   {editingRecId ? 'Edit Jadwal Transaksi Rutin' : 'Tambah Jadwal Transaksi Rutin'}
                 </h3>
               </div>
               <button
                 onClick={() => setShowRecModal(false)}
-                className="text-slate-400 hover:text-slate-600 font-bold text-xs p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 font-bold text-xs p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
               >
                 ✕
               </button>
@@ -4018,7 +4018,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <form onSubmit={handleSaveRecSubmit} className="space-y-4 text-xs">
               {/* Judul Jadwal */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Nama / Judul Jadwal
                 </label>
                 <input
@@ -4033,7 +4033,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Tipe Transaksi */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                   Tipe Transaksi
                 </label>
                 <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
@@ -4046,8 +4046,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         const cats = getCategoriesByType(t);
                         if (cats.length > 0) setRecCategory(cats[0]);
                       }}
-                      className={`text-[10px] py-1.5 rounded-md font-bold uppercase transition ${
-                        recType === t ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                      className={`text-xs py-1.5 rounded-md font-bold transition ${
+                        recType === t ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-800'
                       }`}
                     >
                       {t === 'expense' ? 'Keluar' : t === 'income' ? 'Masuk' : t === 'saving' ? 'Nabung' : 'Invest'}
@@ -4058,7 +4058,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Kategori */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Kategori
                 </label>
                 <select
@@ -4089,11 +4089,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Nominal */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Nominal (Rp)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">Rp</span>
+                  <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">Rp</span>
                   <FormattedNumberInput
                     placeholder="0"
                     value={recAmount}
@@ -4106,7 +4106,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Rekening */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Rekening Sumber / Target
                 </label>
                 <select
@@ -4124,7 +4124,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Tanggal Eksekusi Bulanan */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Jatuh Tempo Bulanan (Tanggal 1 - 28)
                 </label>
                 <select
@@ -4142,7 +4142,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
               {/* Deskripsi */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Catatan Tambahan
                 </label>
                 <input
@@ -4164,7 +4164,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition cursor-pointer text-xs uppercase tracking-wider shadow-sm"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition cursor-pointer text-xs shadow-xs"
                 >
                   Simpan Jadwal
                 </button>
@@ -4176,7 +4176,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
       {isCleanupModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-5 border border-slate-200 shadow-lg max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-xl max-w-3xl w-full p-6 space-y-5 border border-slate-200 shadow-lg max-h-[90vh] flex flex-col overflow-hidden">
             
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <div className="flex items-center gap-3">
@@ -4184,7 +4184,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   <SlidersHorizontal className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
+                  <h3 className="font-extrabold text-slate-800 text-sm uppercase">
                     Pembersihan &amp; Auto-Kategorisasi Transaksi AI Gemini
                   </h3>
                   <p className="text-xs text-slate-600 font-medium">
@@ -4210,7 +4210,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               )}
 
               {isAnalyzingCleanup ? (
-                <div className="py-12 text-center space-y-4 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="py-12 text-center space-y-4 bg-slate-50 rounded-xl border border-slate-200">
                   <RefreshCw className="h-8 w-8 text-blue-600 animate-spin mx-auto" />
                   <div className="space-y-1">
                     <p className="font-bold text-slate-800 text-sm">AI Gemini Sedang Menganalisis Transaksi...</p>
@@ -4220,7 +4220,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                 </div>
               ) : uncategorizedTransactions.length === 0 ? (
-                <div className="py-10 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 text-slate-600">
+                <div className="py-10 text-center space-y-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600">
                   <CheckCircle2 className="h-10 w-10 text-emerald-700 mx-auto" />
                   <p className="font-bold text-slate-800 text-sm">Semua Transaksi Sudah Berkategori Rapi</p>
                   <p className="text-xs text-slate-600 max-w-md mx-auto">
@@ -4228,7 +4228,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </p>
                 </div>
               ) : cleanupSuggestions.length === 0 ? (
-                <div className="py-8 text-center space-y-3 bg-blue-50/40 rounded-2xl border border-blue-100">
+                <div className="py-8 text-center space-y-3 bg-blue-50/40 rounded-xl border border-blue-100">
                   <SlidersHorizontal className="h-8 w-8 text-blue-600 mx-auto" />
                   <p className="font-bold text-slate-800 text-sm">Siap Memulai Analisis Kategori</p>
                   <p className="text-xs text-slate-600 max-w-md mx-auto">
@@ -4338,7 +4338,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   type="button"
                   onClick={handleApplyCleanupBatch}
                   disabled={cleanupSuggestions.filter(s => s.selected).length === 0}
-                  className="px-5 py-2 max-sm:min-h-[44px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-bold rounded-xl transition cursor-pointer text-xs uppercase tracking-wider flex items-center gap-1.5"
+                  className="px-5 py-2 max-sm:min-h-[44px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-white font-bold rounded-xl transition cursor-pointer text-xs flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   Terapkan ({cleanupSuggestions.filter(s => s.selected).length} Perubahan)
@@ -4352,7 +4352,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
       {deleteRecurringConfirm && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-lg border border-slate-200 space-y-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-lg border border-slate-200 space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-rose-100 text-rose-600 rounded-xl shrink-0">
                 <AlertTriangle className="h-5 w-5" />

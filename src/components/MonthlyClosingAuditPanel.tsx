@@ -1120,7 +1120,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Audit-Ready Bookkeeping Pipeline
               </span>
@@ -1142,15 +1142,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             <button
               type="button"
               onClick={handleExportClosingPackPdf}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-black transition cursor-pointer shadow-md"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-black transition cursor-pointer shadow-xs"
             >
-              <FileText className="h-4 w-4 text-rose-600" />
+              <FileText className="h-4 w-4 text-rose-700" />
               <span>Unduh PDF Tutup Buku</span>
             </button>
             <button
               type="button"
               onClick={handleExportFullAuditPackJson}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-black transition cursor-pointer shadow-md"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition cursor-pointer shadow-xs"
             >
               <Download className="h-4 w-4" />
               <span>Paket Audit (JSON)</span>
@@ -1176,17 +1176,17 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Lock className={`h-4 w-4 shrink-0 ${activeSubTab === 'closing' ? 'text-emerald-600' : 'text-emerald-400'}`} />
+              <Lock className={`h-4 w-4 shrink-0 ${activeSubTab === 'closing' ? 'text-emerald-700' : 'text-emerald-400'}`} />
               <div className="min-w-0">
-                <div className="text-[11px] font-black truncate">
+                <div className="text-xs font-black truncate">
                   {isPersonalMode ? '1. Tutup Buku Pribadi' : '1. Tutup Buku'}
                 </div>
-                <div className={`text-[9px] truncate ${activeSubTab === 'closing' ? 'text-slate-500' : 'text-slate-400'}`}>
+                <div className={`text-xs truncate ${activeSubTab === 'closing' ? 'text-slate-600' : 'text-slate-300'}`}>
                   {isPersonalMode ? '6 Gerbang Pribadi & Lock' : '12 Gerbang & Lock'}
                 </div>
               </div>
             </div>
-            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
+            <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
               activeSubTab === 'closing' ? 'bg-emerald-100 text-emerald-800' : 'bg-white/10 text-emerald-300'
             }`}>
               {closedPeriodsCount}
@@ -1205,16 +1205,16 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <BookOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'day-book' ? 'text-sky-600' : 'text-sky-400'}`} />
+                  <BookOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'day-book' ? 'text-blue-700' : 'text-blue-300'}`} />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-black truncate">2. Day Book</div>
-                    <div className={`text-[9px] truncate ${activeSubTab === 'day-book' ? 'text-slate-500' : 'text-slate-400'}`}>
+                    <div className="text-xs font-black truncate">2. Day Book</div>
+                    <div className={`text-xs truncate ${activeSubTab === 'day-book' ? 'text-slate-600' : 'text-slate-300'}`}>
                       Kas, Bank &amp; Digital
                     </div>
                   </div>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
-                  activeSubTab === 'day-book' ? 'bg-sky-100 text-sky-800' : 'bg-white/10 text-sky-300'
+                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
+                  activeSubTab === 'day-book' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
                 }`}>
                   {periodDayBookSummary.reconciledDaysCount}/{periodDayBookSummary.activeDaysCount}
                 </span>
@@ -1230,15 +1230,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Coins className={`h-4 w-4 shrink-0 ${activeSubTab === 'petty-cash' ? 'text-amber-600' : 'text-amber-400'}`} />
+                  <Coins className={`h-4 w-4 shrink-0 ${activeSubTab === 'petty-cash' ? 'text-amber-700' : 'text-amber-300'}`} />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-black truncate">3. Kas Kecil</div>
-                    <div className={`text-[9px] truncate ${activeSubTab === 'petty-cash' ? 'text-slate-500' : 'text-slate-400'}`}>
+                    <div className="text-xs font-black truncate">3. Kas Kecil</div>
+                    <div className={`text-xs truncate ${activeSubTab === 'petty-cash' ? 'text-slate-600' : 'text-slate-300'}`}>
                       Imprest &amp; Opname
                     </div>
                   </div>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
+                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
                   activeSubTab === 'petty-cash' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
                 }`}>
                   {periodPettyCashSummary.totalEntries}
@@ -1255,16 +1255,16 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Users className={`h-4 w-4 shrink-0 ${activeSubTab === 'party-recon' ? 'text-violet-600' : 'text-violet-400'}`} />
+                  <Users className={`h-4 w-4 shrink-0 ${activeSubTab === 'party-recon' ? 'text-blue-700' : 'text-blue-300'}`} />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-black truncate">4. Rekonsiliasi</div>
-                    <div className={`text-[9px] truncate ${activeSubTab === 'party-recon' ? 'text-slate-500' : 'text-slate-400'}`}>
+                    <div className="text-xs font-black truncate">4. Rekonsiliasi</div>
+                    <div className={`text-xs truncate ${activeSubTab === 'party-recon' ? 'text-slate-600' : 'text-slate-300'}`}>
                       Bank &amp; Kreditur
                     </div>
                   </div>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
-                  activeSubTab === 'party-recon' ? 'bg-violet-100 text-violet-800' : 'bg-white/10 text-violet-300'
+                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
+                  activeSubTab === 'party-recon' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
                 }`}>
                   {periodPartyReconSummary.doneCount}/{periodPartyReconSummary.totalParties}
                 </span>
@@ -1280,16 +1280,16 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Receipt className={`h-4 w-4 shrink-0 ${activeSubTab === 'tds' ? 'text-orange-600' : 'text-orange-400'}`} />
+                  <Receipt className={`h-4 w-4 shrink-0 ${activeSubTab === 'tds' ? 'text-amber-700' : 'text-amber-300'}`} />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-black truncate">5. Pajak (TDS)</div>
-                    <div className={`text-[9px] truncate ${activeSubTab === 'tds' ? 'text-slate-500' : 'text-slate-400'}`}>
+                    <div className="text-xs font-black truncate">5. Pajak (TDS)</div>
+                    <div className={`text-xs truncate ${activeSubTab === 'tds' ? 'text-slate-600' : 'text-slate-300'}`}>
                       PPh &amp; NTPN
                     </div>
                   </div>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
-                  activeSubTab === 'tds' ? 'bg-orange-100 text-orange-800' : 'bg-white/10 text-orange-300'
+                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
+                  activeSubTab === 'tds' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
                 }`}>
                   {periodTdsSummary.recordCount}
                 </span>
@@ -1307,17 +1307,17 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <FolderOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'documents' ? 'text-blue-600' : 'text-blue-400'}`} />
+              <FolderOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'documents' ? 'text-blue-700' : 'text-blue-300'}`} />
               <div className="min-w-0">
-                <div className="text-[11px] font-black truncate">
+                <div className="text-xs font-black truncate">
                   {isPersonalMode ? '2. Arsip Bukti' : '6. Arsip Dok'}
                 </div>
-                <div className={`text-[9px] truncate ${activeSubTab === 'documents' ? 'text-slate-500' : 'text-slate-400'}`}>
+                <div className={`text-xs truncate ${activeSubTab === 'documents' ? 'text-slate-600' : 'text-slate-300'}`}>
                   YYYY/MM/PARTY
                 </div>
               </div>
             </div>
-            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
+            <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
               activeSubTab === 'documents' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
             }`}>
               {verifiedDocsCount}/{sourceDocuments.length}
@@ -1334,18 +1334,18 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <FileCheck2 className={`h-4 w-4 shrink-0 ${activeSubTab === 'audit-prep' ? 'text-indigo-600' : 'text-indigo-400'}`} />
+              <FileCheck2 className={`h-4 w-4 shrink-0 ${activeSubTab === 'audit-prep' ? 'text-blue-700' : 'text-blue-300'}`} />
               <div className="min-w-0">
-                <div className="text-[11px] font-black truncate">
+                <div className="text-xs font-black truncate">
                   {isPersonalMode ? '3. Checklist Audit' : '7. Paket Audit'}
                 </div>
-                <div className={`text-[9px] truncate ${activeSubTab === 'audit-prep' ? 'text-slate-500' : 'text-slate-400'}`}>
+                <div className={`text-xs truncate ${activeSubTab === 'audit-prep' ? 'text-slate-600' : 'text-slate-300'}`}>
                   10 Seksi &amp; Query
                 </div>
               </div>
             </div>
-            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black font-mono shrink-0 ${
-              activeSubTab === 'audit-prep' ? 'bg-indigo-100 text-indigo-800' : 'bg-white/10 text-indigo-300'
+            <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
+              activeSubTab === 'audit-prep' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
             }`}>
               {auditSummary.readinessPct}%
             </span>
@@ -1353,7 +1353,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         </div>
 
         {isPersonalMode && onChangeUiMode && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px] text-slate-300">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs text-slate-300">
             <span>
               <strong>Mode Personal Ringkas aktif:</strong> Fokus pada Tutup Buku Pribadi, Arsip Bukti &amp; Checklist Audit.
             </span>
@@ -1372,10 +1372,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
       {activeSubTab === 'closing' && (
         <div className="space-y-5">
           {/* PERIOD CONTROL BAR */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Calendar className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
+              <Calendar className="h-4 w-4 text-emerald-700 shrink-0" />
+              <span className="text-xs font-black text-slate-700">
                 Periode Tutup Buku:
               </span>
               <button
@@ -1398,7 +1398,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               >
                 &rarr;
               </button>
-              <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+              <span className="text-xs font-mono text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
                 {closingForm.closingNumber} · {liveSnapshot.periodStart} s.d. {liveSnapshot.periodEnd}
               </span>
             </div>
@@ -1435,13 +1435,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
           {/* LOCK STATUS OR READINESS BANNER */}
           {isSelectedPeriodLocked ? (
-            <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="p-2 bg-emerald-600 text-white rounded-xl shrink-0">
+                <div className="p-2 bg-emerald-700 text-white rounded-lg shrink-0">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div className="space-y-0.5">
-                  <div className="text-xs font-black text-emerald-950 uppercase tracking-wider">
+                  <div className="text-xs font-black text-emerald-950">
                     Periode {closingForm.closingNumber} Ditutup &amp; Terkunci (Done)
                   </div>
                   <p className="text-xs text-emerald-800">
@@ -1462,7 +1462,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </button>
             </div>
           ) : (
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 font-black font-mono">
                   Gerbang: {gateEval.passedGates}/{gateEval.totalGates} Lulus
@@ -1501,9 +1501,9 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
           {/* REOPEN REASON DRAWER */}
           {showReopenBox && isSelectedPeriodLocked && (
-            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-3">
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-3">
               <div className="text-xs font-black text-amber-900 flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <AlertTriangle className="h-4 w-4 text-amber-700" />
                 <span>Konfirmasi Buka Kembali Periode {closingForm.closingNumber}</span>
               </div>
               <input
@@ -1535,15 +1535,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           {/* 6 AUTO-COMPUTED PERIOD SNAPSHOT KPI CARDS */}
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Pendapatan Periode</div>
+              <div className="text-xs font-bold text-slate-600">Pendapatan Periode</div>
               <div className="text-sm font-black font-mono tabular-nums text-emerald-700 mt-1">
                 {formatterIDR.format(isSelectedPeriodLocked ? closingForm.revenue : liveSnapshot.revenue)}
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">{liveSnapshot.periodTxCount} transaksi</div>
+              <div className="text-xs text-slate-500 mt-0.5">{liveSnapshot.periodTxCount} transaksi</div>
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Surplus / Laba Bersih</div>
+              <div className="text-xs font-bold text-slate-600">Surplus / Laba Bersih</div>
               <div
                 className={`text-sm font-black font-mono tabular-nums mt-1 ${
                   (isSelectedPeriodLocked ? closingForm.netProfitLoss : liveSnapshot.netProfitLoss) >= 0
@@ -1555,14 +1555,14 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   isSelectedPeriodLocked ? closingForm.netProfitLoss : liveSnapshot.netProfitLoss
                 )}
               </div>
-              <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+              <div className="text-xs font-mono text-slate-500 mt-0.5">
                 MoM: {liveSnapshot.momNetProfitDelta >= 0 ? '+' : ''}
                 {formatterIDR.format(liveSnapshot.momNetProfitDelta)}
               </div>
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Penyusutan Tercatat</div>
+              <div className="text-xs font-bold text-slate-600">Penyusutan Tercatat</div>
               <div className="text-sm font-black font-mono tabular-nums text-slate-800 mt-1">
                 {formatterIDR.format(
                   isSelectedPeriodLocked
@@ -1570,13 +1570,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     : liveSnapshot.depreciationRecorded
                 )}
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-xs text-slate-500 mt-0.5">
                 Akrual bunga: {formatterIDR.format(liveSnapshot.accruedInterestRecorded)}
               </div>
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Utang &amp; Tagihan</div>
+              <div className="text-xs font-bold text-slate-600">Utang &amp; Tagihan</div>
               <div className="text-sm font-black font-mono tabular-nums text-rose-700 mt-1">
                 {formatterIDR.format(
                   isSelectedPeriodLocked
@@ -1584,13 +1584,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     : liveSnapshot.payablesOutstanding
                 )}
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-xs text-slate-500 mt-0.5">
                 Jangka pendek: {formatterIDR.format(liveSnapshot.shortTermPayables)}
               </div>
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Modal Kerja Likuid</div>
+              <div className="text-xs font-bold text-slate-600">Modal Kerja Likuid</div>
               <div
                 className={`text-sm font-black font-mono tabular-nums mt-1 ${
                   (isSelectedPeriodLocked ? closingForm.workingCapital : liveSnapshot.workingCapital) >= 0
@@ -1602,11 +1602,11 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   isSelectedPeriodLocked ? closingForm.workingCapital : liveSnapshot.workingCapital
                 )}
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">Kas likuid − kewajiban pendek</div>
+              <div className="text-xs text-slate-500 mt-0.5">Kas likuid − kewajiban pendek</div>
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Arus Kas Periode</div>
+              <div className="text-xs font-bold text-slate-600">Arus Kas Periode</div>
               <div
                 className={`text-sm font-black font-mono tabular-nums mt-1 ${
                   (isSelectedPeriodLocked ? closingForm.cashFlowPosition : liveSnapshot.cashFlowPosition) >= 0
@@ -1620,7 +1620,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     : liveSnapshot.cashFlowPosition
                 )}
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-xs text-slate-500 mt-0.5">
                 Kas akhir: {formatterIDR.format(liveSnapshot.liquidCash)}
               </div>
             </div>
@@ -1629,19 +1629,19 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           {/* 12-GATE CHECKLIST + SIGN-OFF FORM */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
             {/* LEFT 2 COLS: RECONCILIATION GATES */}
-            <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">
+                  <h3 className="text-sm font-black text-slate-800">
                     Gerbang Rekonsiliasi &amp; Kelengkapan Tutup Buku
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Jawab setiap gerbang secara berurutan. Periode tidak dapat ditutup (&ldquo;Done&rdquo;) bila ada gerbang yang masih Pending/No.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase">
+                  <label className="text-xs font-extrabold text-slate-600">
                     Entries Completed:
                   </label>
                   <select
@@ -1690,7 +1690,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                           <div className="text-xs font-bold text-slate-800">
                             {idx + 1}. {gate.label}
                           </div>
-                          <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                          <p className="text-xs text-slate-500 mt-0.5 leading-snug">
                             {gate.helper}
                           </p>
                         </div>
@@ -1706,13 +1706,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                                   [gate.key]: opt,
                                 }))
                               }
-                              className={`px-2 py-1 rounded-md text-[10px] font-extrabold border transition cursor-pointer disabled:cursor-not-allowed ${
+                              className={`px-2 py-1 rounded-md text-xs font-extrabold border transition cursor-pointer disabled:cursor-not-allowed ${
                                 val === opt
                                   ? opt === 'Yes'
-                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    ? 'bg-emerald-700 text-white border-emerald-700'
                                     : opt === 'No'
-                                    ? 'bg-rose-600 text-white border-rose-600'
-                                    : 'bg-amber-500 text-white border-amber-500'
+                                    ? 'bg-rose-700 text-white border-rose-700'
+                                    : 'bg-amber-700 text-white border-amber-700'
                                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                               }`}
                             >
@@ -1726,7 +1726,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 })}
               </div>
               {isPersonalMode && (
-                <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
+                <div className="pt-2 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100">
                   <span>
                     Menampilkan 6 gerbang tutup buku pribadi (TDS, Piutang Usaha, Akrual &amp; Pihak Ketiga opsional di Mode Personal).
                   </span>
@@ -1742,15 +1742,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             </div>
 
             {/* RIGHT COL: SIGN-OFF, POSITION NARRATIVE, BLOCKERS & CLOSE BUTTON */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between space-y-4">
               <div className="space-y-3.5">
-                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2.5">
+                <h3 className="text-sm font-black text-slate-800 border-b border-slate-100 pb-2.5">
                   Analisis Posisi &amp; Otorisasi Tutup Buku
                 </h3>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                    <label className="text-xs font-extrabold text-slate-600 block">
                       Open Adjustments
                     </label>
                     <input
@@ -1766,13 +1766,13 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                       }
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 disabled:opacity-60"
                     />
-                    <span className="text-[10px] text-slate-400 block">
+                    <span className="text-xs text-slate-500 block">
                       Deteksi sistem: {liveSnapshot.suggestedOpenAdjustments} tertunda
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                    <label className="text-xs font-extrabold text-slate-600 block">
                       Piutang Terbuka (Rp)
                     </label>
                     <input
@@ -1793,7 +1793,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                    <label className="text-xs font-extrabold text-slate-600 block">
                       Prepared By (Penyusun) *
                     </label>
                     <input
@@ -1807,7 +1807,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                    <label className="text-xs font-extrabold text-slate-600 block">
                       Reviewed By (Peninjau)
                     </label>
                     <input
@@ -1825,7 +1825,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase">
+                    <label className="text-xs font-extrabold text-slate-600">
                       Ringkasan Posisi Keuangan (Financial Position) *
                     </label>
                     {!isSelectedPeriodLocked && (
@@ -1837,7 +1837,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                             financialPosition: liveSnapshot.suggestedFinancialPosition,
                           }))
                         }
-                        className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
                       >
                         Isi Otomatis
                       </button>
@@ -1856,7 +1856,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Catatan Penutupan / Hal Terbuka (Notes)
                   </label>
                   <textarea
@@ -1874,11 +1874,11 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 {/* BLOCKERS PANEL */}
                 {!isSelectedPeriodLocked && !gateEval.canClose && (
                   <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-1.5">
-                    <div className="text-[11px] font-black text-amber-900 flex items-center gap-1.5">
-                      <ShieldAlert className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    <div className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                      <ShieldAlert className="h-3.5 w-3.5 text-amber-700 shrink-0" />
                       <span>Penghalang Tutup Buku ({gateEval.blockers.length})</span>
                     </div>
-                    <ul className="text-[10px] text-amber-800 space-y-0.5 list-disc pl-4 max-h-28 overflow-y-auto">
+                    <ul className="text-xs text-amber-800 space-y-0.5 list-disc pl-4 max-h-28 overflow-y-auto">
                       {gateEval.blockers.map((b, i) => (
                         <li key={i}>{b}</li>
                       ))}
@@ -1900,7 +1900,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     type="button"
                     disabled={!gateEval.canClose}
                     onClick={handleCloseAndLockPeriod}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-black transition cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-sm"
+                    className="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-black transition cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-xs"
                   >
                     <Lock className="h-3.5 w-3.5" />
                     <span>Tutup &amp; Kunci Periode {closingForm.closingNumber} (Done)</span>
@@ -1911,15 +1911,15 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           </div>
 
           {/* MONTHLY CLOSING REGISTER HISTORY */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+              <h3 className="text-xs font-black text-slate-800">
                 Riwayat Register Tutup Buku ({monthlyClosings.length} Periode)
               </h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200">
+                <thead className="bg-slate-50 text-xs font-black uppercase text-slate-600 border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-2.5">Nomor</th>
                     <th className="px-4 py-2.5">Periode</th>
@@ -1934,7 +1934,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 <tbody className="divide-y divide-slate-100">
                   {monthlyClosings.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-6 text-center text-slate-400">
+                      <td colSpan={8} className="px-4 py-6 text-center text-slate-500">
                         Belum ada periode yang disimpan. Lengkapi gerbang di atas lalu simpan atau tutup periode pertama Anda.
                       </td>
                     </tr>
@@ -1965,7 +1965,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                         </td>
                         <td className="px-4 py-2.5 text-center">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-black ${
                               mc.status === 'Done'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : mc.status === 'Blocked'
@@ -1996,20 +1996,20 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           </div>
 
           {/* AC5 (STAGE 13): YEAR-END CLOSING ENTRIES */}
-          <div className="bg-white rounded-2xl border border-indigo-200 shadow-sm p-5 space-y-3">
+          <div className="bg-white rounded-xl border border-blue-200 shadow-xs p-5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-xs font-black text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
-                  <Archive className="h-4 w-4 text-indigo-600" />
+                <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                  <Archive className="h-4 w-4 text-blue-700" />
                   Jurnal Penutup Akhir Tahun Fiskal (Year-End Closing · FY {yearEndClosing.fiscalYear})
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Tahap 13 siklus akuntansi: menutup akumulasi nominal Pendapatan (4xxx) &amp; Beban (5xxx) tahun{' '}
                   {yearEndClosing.fiscalYear} ke Ekuitas / Saldo Laba Ditahan (COA 3200).
                 </p>
               </div>
               {yearEndClosing.alreadyClosed ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-black shrink-0">
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-black shrink-0">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   FY {yearEndClosing.fiscalYear} Sudah Ditutup
                 </span>
@@ -2018,7 +2018,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   type="button"
                   disabled={!onPostAuditJournalTransaction || !yearEndClosing.closingEntryTransaction}
                   onClick={handlePostYearEndClosing}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-black cursor-pointer disabled:cursor-not-allowed shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-black cursor-pointer disabled:cursor-not-allowed shrink-0"
                 >
                   <Lock className="h-3.5 w-3.5" />
                   Posting Jurnal Penutup FY {yearEndClosing.fiscalYear}
@@ -2027,19 +2027,19 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-[10px] font-bold uppercase text-slate-500">Pendapatan Tahunan (4xxx)</div>
+                <div className="text-xs font-bold text-slate-600">Pendapatan Tahunan (4xxx)</div>
                 <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">
                   {formatterIDR.format(yearEndClosing.totalRevenue)}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-[10px] font-bold uppercase text-slate-500">Beban Tahunan (5xxx)</div>
+                <div className="text-xs font-bold text-slate-600">Beban Tahunan (5xxx)</div>
                 <div className="text-sm font-black font-mono text-rose-700 mt-0.5">
                   {formatterIDR.format(yearEndClosing.totalExpense)}
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
-                <div className="text-[10px] font-bold uppercase text-indigo-700">Transfer ke COA 3200 (Laba Ditahan)</div>
+              <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
+                <div className="text-xs font-bold text-blue-700">Transfer ke COA 3200 (Laba Ditahan)</div>
                 <div
                   className={`text-sm font-black font-mono mt-0.5 ${
                     yearEndClosing.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'
@@ -2059,16 +2059,16 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           {/* KPI STRIP */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Total Arsip Dokumen</div>
+              <div className="text-xs font-bold text-slate-600">Total Arsip Dokumen</div>
               <div className="text-xl font-black font-mono text-slate-900 mt-1">{sourceDocuments.length}</div>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Terverifikasi (Done)</div>
+              <div className="text-xs font-bold text-slate-600">Terverifikasi (Done)</div>
               <div className="text-xl font-black font-mono text-emerald-700 mt-1">{verifiedDocsCount}</div>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">Menunggu / Belum Ada</div>
-              <div className="text-xl font-black font-mono text-amber-600 mt-1">
+              <div className="text-xs font-bold text-slate-600">Menunggu / Belum Ada</div>
+              <div className="text-xl font-black font-mono text-amber-700 mt-1">
                 {
                   sourceDocuments.filter(
                     (d) =>
@@ -2079,7 +2079,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[10px] font-bold text-slate-500 uppercase">
+              <div className="text-xs font-bold text-slate-600">
                 Cakupan Transaksi ({liveSnapshot.periodKey})
               </div>
               <div className="text-xl font-black font-mono text-blue-700 mt-1">
@@ -2092,10 +2092,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             {/* ADD / EDIT DOCUMENT FORM */}
             <form
               onSubmit={handleSaveSourceDoc}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5"
+              className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3.5"
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                   <Archive className="h-4 w-4 text-blue-600" />
                   <span>{editingDocId ? 'Edit Dokumen Sumber' : 'Catat & Indeks Dokumen Baru'}</span>
                 </h3>
@@ -2103,7 +2103,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   <button
                     type="button"
                     onClick={resetDocForm}
-                    className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="text-xs text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -2111,7 +2111,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                <label className="text-xs font-extrabold text-slate-600 block">
                   Tautkan ke Transaksi (Opsional, Isi Otomatis)
                 </label>
                 <select
@@ -2130,7 +2130,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Jenis Dokumen *
                   </label>
                   <select
@@ -2146,7 +2146,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Tanggal Dokumen *
                   </label>
                   <input
@@ -2164,7 +2164,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Pihak / Penerbit *
                   </label>
                   <input
@@ -2180,7 +2180,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     No. Dokumen / Invoice
                   </label>
                   <input
@@ -2195,7 +2195,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">Nominal (Rp)</label>
+                  <label className="text-xs font-extrabold text-slate-600 block">Nominal (Rp)</label>
                   <input
                     type="number"
                     min={0}
@@ -2205,7 +2205,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">PPN / Pajak</label>
+                  <label className="text-xs font-extrabold text-slate-600 block">PPN / Pajak</label>
                   <input
                     type="number"
                     min={0}
@@ -2215,7 +2215,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">PPh (TDS)</label>
+                  <label className="text-xs font-extrabold text-slate-600 block">PPh (TDS)</label>
                   <input
                     type="number"
                     min={0}
@@ -2228,7 +2228,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Index Key (YYYY/MM/PARTY)
                   </label>
                   <input
@@ -2239,7 +2239,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Departemen / Pos
                   </label>
                   <select
@@ -2258,7 +2258,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Lokasi Simpan (Fisik / Drive)
                   </label>
                   <input
@@ -2269,7 +2269,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Masa Retensi
                   </label>
                   <input
@@ -2284,7 +2284,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Ketersediaan Dokumen
                   </label>
                   <select
@@ -2300,7 +2300,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Status Verifikasi
                   </label>
                   <select
@@ -2319,7 +2319,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     NPWP / Tax ID Pihak
                   </label>
                   <input
@@ -2331,7 +2331,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Ref Voucher / Jurnal
                   </label>
                   <input
@@ -2345,7 +2345,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase block">Catatan</label>
+                <label className="text-xs font-extrabold text-slate-600 block">Catatan</label>
                 <input
                   type="text"
                   value={docNotes}
@@ -2365,11 +2365,11 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             </form>
 
             {/* SOURCE DOCUMENT REGISTER TABLE */}
-            <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
               <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2 flex-1">
                   <div className="relative flex-1 min-w-[180px]">
-                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-2.5" />
                     <input
                       type="text"
                       value={docSearch}
@@ -2402,7 +2402,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="overflow-x-auto flex-1">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200">
+                  <thead className="bg-slate-50 text-xs font-black uppercase text-slate-600 border-b border-slate-200">
                     <tr>
                       <th className="px-3.5 py-2.5">Ref &amp; Index Key</th>
                       <th className="px-3.5 py-2.5">Dokumen &amp; Pihak</th>
@@ -2414,7 +2414,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   <tbody className="divide-y divide-slate-100">
                     {filteredDocs.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                        <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
                           Belum ada dokumen sumber yang sesuai filter. Catat bukti transaksi atau rekening koran di formulir sebelah kiri.
                         </td>
                       </tr>
@@ -2423,17 +2423,17 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                         <tr key={doc.id} className="hover:bg-slate-50">
                           <td className="px-3.5 py-2.5 align-top">
                             <div className="font-mono font-bold text-slate-800">{doc.documentReference}</div>
-                            <div className="font-mono text-[10px] text-blue-700 font-semibold">{doc.indexKey}</div>
-                            <div className="text-[10px] text-slate-400">{doc.documentDate}</div>
+                            <div className="font-mono text-xs text-blue-700 font-semibold">{doc.indexKey}</div>
+                            <div className="text-xs text-slate-500">{doc.documentDate}</div>
                           </td>
                           <td className="px-3.5 py-2.5 align-top">
                             <div className="font-bold text-slate-800">{doc.partyName}</div>
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {doc.documentType}
                               {doc.documentNumber ? ` · #${doc.documentNumber}` : ''}
                             </div>
                             {doc.linkedTransactionId && (
-                              <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-mono font-bold">
+                              <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-xs font-mono font-bold">
                                 Tertaut Transaksi
                               </span>
                             )}
@@ -2441,18 +2441,18 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                           <td className="px-3.5 py-2.5 align-top text-right font-mono tabular-nums">
                             <div className="font-bold text-slate-800">{formatterIDR.format(doc.amount)}</div>
                             {(doc.tdsAmount || 0) > 0 && (
-                              <div className="text-[10px] text-amber-700">
+                              <div className="text-xs text-amber-700">
                                 PPh: {formatterIDR.format(doc.tdsAmount || 0)}
                               </div>
                             )}
                           </td>
                           <td className="px-3.5 py-2.5 align-top">
-                            <div className="text-[10px] text-slate-600 truncate max-w-[170px]" title={doc.storageLocation}>
+                            <div className="text-xs text-slate-600 truncate max-w-[170px]" title={doc.storageLocation}>
                               {doc.storageLocation}
                             </div>
                             <div className="flex flex-wrap gap-1 mt-1">
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                                className={`px-1.5 py-0.5 rounded text-xs font-extrabold ${
                                   doc.documentAvailability === 'Original on file'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : doc.documentAvailability === 'Copy on file'
@@ -2463,9 +2463,9 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                                 {doc.documentAvailability}
                               </span>
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                                className={`px-1.5 py-0.5 rounded text-xs font-extrabold ${
                                   doc.verificationStatus === 'Done'
-                                    ? 'bg-emerald-600 text-white'
+                                    ? 'bg-emerald-700 text-white'
                                     : doc.verificationStatus === 'Blocked'
                                     ? 'bg-rose-100 text-rose-800'
                                     : 'bg-slate-200 text-slate-700'
@@ -2522,7 +2522,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1">
-                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                <h3 className="text-sm font-black text-slate-800 flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-blue-700" />
                   <span>Kesiapan Berkas Audit Pribadi (10 Seksi Standar)</span>
                 </h3>
@@ -2567,11 +2567,11 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
               <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-emerald-600 transition-all duration-300"
+                  className="h-full bg-emerald-700 transition-all duration-300"
                   style={{ width: `${auditSummary.readinessPct}%` }}
                 />
               </div>
-              <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+              <div className="flex flex-wrap gap-2 pt-1 text-xs">
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
                   Done: {auditSummary.done}
                 </span>
@@ -2596,7 +2596,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 <button
                   type="button"
                   onClick={() => setAuditSectionFilter('ALL')}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                     auditSectionFilter === 'ALL'
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -2609,9 +2609,9 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     key={sec.section}
                     type="button"
                     onClick={() => setAuditSectionFilter(sec.section)}
-                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                       auditSectionFilter === sec.section
-                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        ? 'bg-blue-600 text-white border-blue-600'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
@@ -2626,18 +2626,18 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             {/* ADD / EDIT AUDIT ITEM FORM */}
             <form
               onSubmit={handleSaveAuditItem}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
+              className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3"
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                  <FileText className="h-4 w-4 text-indigo-600" />
+                <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-blue-700" />
                   <span>{editingAuditId ? 'Edit Item Berkas Audit' : 'Tambah Item Berkas Audit'}</span>
                 </h4>
                 {editingAuditId && (
                   <button
                     type="button"
                     onClick={resetAuditForm}
-                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -2645,7 +2645,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                <label className="text-xs font-extrabold text-slate-600 block">
                   Nama Item Audit *
                 </label>
                 <input
@@ -2660,7 +2660,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Seksi Audit (10 Seksi) *
                   </label>
                   <select
@@ -2676,7 +2676,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Periode Cakupan
                   </label>
                   <input
@@ -2690,7 +2690,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                <label className="text-xs font-extrabold text-slate-600 block">
                   Dokumen yang Dibutuhkan
                 </label>
                 <textarea
@@ -2703,7 +2703,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                <label className="text-xs font-extrabold text-slate-600 block">
                   Referensi / Lokasi File (atau Index Key Dokumen)
                 </label>
                 <input
@@ -2722,7 +2722,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Tanggal Diminta *
                   </label>
                   <input
@@ -2734,7 +2734,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Tanggal Diterima
                   </label>
                   <input
@@ -2748,7 +2748,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">Query Raised</label>
+                  <label className="text-xs font-extrabold text-slate-600 block">Query Raised</label>
                   <select
                     value={auditQueryRaised}
                     onChange={(e) => setAuditQueryRaised(e.target.value as 'Yes' | 'No')}
@@ -2759,7 +2759,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">
+                  <label className="text-xs font-extrabold text-slate-600 block">
                     Adjustment Required
                   </label>
                   <select
@@ -2819,7 +2819,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">Status</label>
+                  <label className="text-xs font-extrabold text-slate-600 block">Status</label>
                   <select
                     value={auditStatus}
                     onChange={(e) => setAuditStatus(e.target.value as AuditWorkflowStatus)}
@@ -2833,7 +2833,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-extrabold text-slate-500 uppercase block">Reviewer</label>
+                  <label className="text-xs font-extrabold text-slate-600 block">Reviewer</label>
                   <input
                     type="text"
                     value={auditReviewedBy}
@@ -2846,7 +2846,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Plus className="h-4 w-4" />
                 <span>{editingAuditId ? 'Simpan Perubahan Item' : 'Tambahkan ke Berkas Audit'}</span>
@@ -2854,9 +2854,9 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             </form>
 
             {/* AUDIT PREPARATION CHECKLIST TABLE */}
-            <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
               <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-2">
-                <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                <span className="text-xs font-black text-slate-800">
                   Daftar Kertas Kerja ({filteredAuditItems.length})
                 </span>
                 <select
@@ -2874,7 +2874,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="overflow-x-auto flex-1">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200">
+                  <thead className="bg-slate-50 text-xs font-black uppercase text-slate-600 border-b border-slate-200">
                     <tr>
                       <th className="px-3.5 py-2.5">Seksi &amp; Item Audit</th>
                       <th className="px-3.5 py-2.5">Periode &amp; Lokasi</th>
@@ -2887,7 +2887,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   <tbody className="divide-y divide-slate-100">
                     {filteredAuditItems.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                           Belum ada item berkas audit. Klik &ldquo;Muat Template 10 Seksi&rdquo; di atas untuk memulai cepat.
                         </td>
                       </tr>
@@ -2901,28 +2901,28 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                         return (
                           <tr key={item.id} className="hover:bg-slate-50">
                             <td className="px-3.5 py-2.5 align-top">
-                              <span className="inline-block px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-black uppercase mb-0.5">
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-black mb-0.5">
                                 {item.section}
                               </span>
                               <div className="font-bold text-slate-800">{item.auditItem}</div>
                               {item.documentRequired && (
-                                <div className="text-[10px] text-slate-500 line-clamp-2 mt-0.5">
+                                <div className="text-xs text-slate-500 line-clamp-2 mt-0.5">
                                   {item.documentRequired}
                                 </div>
                               )}
                             </td>
                             <td className="px-3.5 py-2.5 align-top">
                               <div className="font-mono font-bold text-slate-700">{item.periodCovered}</div>
-                              <div className="text-[10px] text-slate-500 font-mono truncate max-w-[160px]" title={item.referenceLocation}>
+                              <div className="text-xs text-slate-500 font-mono truncate max-w-[160px]" title={item.referenceLocation}>
                                 {item.referenceLocation || '-'}
                               </div>
-                              <div className="text-[10px] text-slate-400">
+                              <div className="text-xs text-slate-500">
                                 Diterima: {item.receivedDate || 'Belum'}
                               </div>
                             </td>
                             <td className="px-3.5 py-2.5 align-top text-center font-mono font-bold">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] ${
+                                className={`px-2 py-0.5 rounded-md text-xs ${
                                   item.status === 'Done'
                                     ? 'bg-slate-100 text-slate-600'
                                     : days > 14
@@ -2935,7 +2935,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                             </td>
                             <td className="px-3.5 py-2.5 align-top text-center space-y-1">
                               <div
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                                className={`px-1.5 py-0.5 rounded text-xs font-extrabold ${
                                   item.queryRaised === 'Yes'
                                     ? 'bg-amber-100 text-amber-800'
                                     : 'bg-slate-100 text-slate-500'
@@ -2944,7 +2944,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                                 Query: {item.queryRaised}
                               </div>
                               <div
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                                className={`px-1.5 py-0.5 rounded text-xs font-extrabold ${
                                   item.adjustmentRequired === 'Yes' && item.adjusted !== 'Yes'
                                     ? 'bg-rose-100 text-rose-800'
                                     : 'bg-slate-100 text-slate-500'
@@ -2955,7 +2955,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                             </td>
                             <td className="px-3.5 py-2.5 align-top text-center">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                className={`px-2 py-0.5 rounded-md text-xs font-black ${
                                   item.status === 'Done'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : item.status === 'Blocked'

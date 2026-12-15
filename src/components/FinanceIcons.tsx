@@ -113,28 +113,17 @@ const INNER_ICON_SIZE_CLASSES: Record<FinanceIconSize, string> = {
 };
 
 const TONE_CLASSES: Record<SemanticTone, string> = {
-  emerald:
-    'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/70',
-  teal:
-    'bg-teal-50 text-teal-700 ring-1 ring-teal-200/80 dark:bg-teal-950/60 dark:text-teal-300 dark:ring-teal-800/70',
-  blue:
-    'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800/70',
-  indigo:
-    'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70',
-  violet:
-    'bg-violet-50 text-violet-700 ring-1 ring-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:ring-violet-800/70',
-  amber:
-    'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/70',
-  orange:
-    'bg-orange-50 text-orange-700 ring-1 ring-orange-200/80 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-800/70',
-  rose:
-    'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-800/70',
-  pink:
-    'bg-pink-50 text-pink-700 ring-1 ring-pink-200/80 dark:bg-pink-950/60 dark:text-pink-300 dark:ring-pink-800/70',
-  cyan:
-    'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200/80 dark:bg-cyan-950/60 dark:text-cyan-300 dark:ring-cyan-800/70',
-  slate:
-    'bg-slate-100 text-slate-600 ring-1 ring-slate-200/90 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+  emerald: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80',
+  teal: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80',
+  blue: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80',
+  indigo: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80',
+  violet: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200/90',
+  amber: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80',
+  orange: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80',
+  rose: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80',
+  pink: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80',
+  cyan: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/80',
+  slate: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200/90',
 };
 
 const MrtTrainIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -795,7 +784,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
 
       {open && (
         <div
-          className={`absolute z-50 mt-2 w-[330px] sm:w-[380px] rounded-xl border border-slate-200 bg-white shadow-xl p-3 space-y-2.5 ${
+          className={`absolute z-50 mt-2 w-[330px] sm:w-[380px] rounded-xl border border-slate-200 bg-white shadow-lg p-3 space-y-2.5 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

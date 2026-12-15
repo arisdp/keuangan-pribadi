@@ -309,23 +309,23 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
   return (
     <section
       aria-label="AI Budget Projection"
-      className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5"
+      className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-5"
     >
       {/* Header & Global Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5">
-            <Calculator className="h-5 w-5 text-blue-600 dark:text-blue-400 shrink-0" />
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            <Calculator className="h-5 w-5 text-blue-600 shrink-0" />
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
               AI Budget Projection
             </h3>
           </div>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
             Memprediksi kebutuhan anggaran bulan depan per kategori dari rata-rata pengeluaran 3 bulan terakhir serta tren kenaikan harga historis dan kontekstual AI.
           </p>
           {baseline.categories.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-              <span className="font-medium text-slate-700 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 pt-0.5">
+              <span className="font-medium text-slate-700">
                 Target: {baseline.targetMonthLabel}
               </span>
               <span aria-hidden="true">·</span>
@@ -352,10 +352,10 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
               type="button"
               onClick={() => runProjection(true)}
               disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`}
+                className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : 'text-slate-500'}`}
               />
               {loading ? 'Memproyeksikan AI...' : 'Hitung Ulang Proyeksi AI'}
             </button>
@@ -384,12 +384,12 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
 
       {/* Empty State */}
       {baseline.categories.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-8 text-center space-y-2">
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center space-y-2">
           <Calculator className="h-7 w-7 text-slate-500 mx-auto" />
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+          <p className="text-sm font-semibold text-slate-800">
             Belum ada histori pengeluaran 3 bulan untuk diproyeksikan
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
             Catat transaksi pengeluaran operasional terlebih dahulu agar AI Budget Projection dapat menghitung rata-rata 3 bulan terakhir dan tren kenaikan biaya tiap kategori.
           </p>
         </div>
@@ -397,43 +397,43 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
         <>
           {/* 4-Column KPI Summary Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-1">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1">
+              <div className="text-xs font-medium text-slate-500">
                 Total Proyeksi {baseline.targetMonthLabel}
               </div>
-              <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              <div className="text-lg font-bold font-mono tabular-nums text-slate-900">
                 {formatterIDR.format(summaryStats.totalProjected)}
               </div>
-              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="text-xs font-mono tabular-nums text-slate-500">
                 {baseline.totalCurrentBudget > 0
                   ? `Pagu aktif: ${formatterIDR.format(baseline.totalCurrentBudget)}`
                   : 'Belum ada total pagu aktif'}
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-1">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1">
+              <div className="text-xs font-medium text-slate-500">
                 Rata-rata 3 Bulan Terakhir
               </div>
-              <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              <div className="text-lg font-bold font-mono tabular-nums text-slate-900">
                 {formatterIDR.format(summaryStats.totalAvg)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500">
                 Periode {baseline.basisRangeLabel}
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-1">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1">
+              <div className="text-xs font-medium text-slate-500">
                 Penyesuaian Tren Harga
               </div>
               <div
                 className={`text-lg font-bold font-mono tabular-nums flex items-center gap-1.5 ${
                   summaryStats.blendedPricePct >= 2
-                    ? 'text-amber-700 dark:text-amber-400'
+                    ? 'text-amber-700'
                     : summaryStats.blendedPricePct <= -2
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-900 dark:text-slate-100'
+                    ? 'text-emerald-700'
+                    : 'text-slate-900'
                 }`}
               >
                 {summaryStats.blendedPricePct >= 2 ? (
@@ -448,20 +448,20 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
                   {summaryStats.blendedPricePct}%
                 </span>
               </div>
-              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="text-xs font-mono tabular-nums text-slate-500">
                 Selisih {summaryStats.deltaAmount >= 0 ? '+' : ''}
                 {formatterIDR.format(summaryStats.deltaAmount)} / bln
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-1">
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1">
+              <div className="text-xs font-medium text-slate-500">
                 Kesiapan Budget Kategori
               </div>
-              <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              <div className="text-lg font-bold font-mono tabular-nums text-slate-900">
                 {summaryStats.actionableRows.length} Perlu Aksi
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <div className="text-xs text-slate-500 font-mono tabular-nums">
                 {summaryStats.missingBudgetCount} baru · {summaryStats.updateBudgetCount} ubah limit
               </div>
             </div>
@@ -469,20 +469,20 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
 
           {/* AI Status: Loading Skeleton / Executive Note / Error Banner */}
           {loading && !aiResult ? (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-4 space-y-2 animate-pulse">
-              <div className="h-3.5 w-52 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-3 w-full max-w-2xl bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-3 w-2/3 bg-slate-200 dark:bg-slate-700 rounded" />
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 animate-pulse">
+              <div className="h-3.5 w-52 bg-slate-200 rounded" />
+              <div className="h-3 w-full max-w-2xl bg-slate-200 rounded" />
+              <div className="h-3 w-2/3 bg-slate-200 rounded" />
             </div>
           ) : error ? (
-            <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
-                <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-rose-800">
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold">
                     Penyesuaian AI Gemini belum berhasil dimuat ({error})
                   </p>
-                  <p className="text-rose-700/90 dark:text-rose-300/90 mt-0.5">
+                  <p className="text-rose-700/90 mt-0.5">
                     Tabel di bawah tetap menampilkan kalkulasi historis 3 bulan terakhir dan tren harga lokal agar Anda tetap dapat membuat budget.
                   </p>
                 </div>
@@ -496,25 +496,25 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
               </button>
             </div>
           ) : aiResult ? (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 px-4 py-3.5 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
                 <Activity className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                 <span>Ringkasan Proyeksi AI untuk {baseline.targetMonthLabel}</span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                 {aiResult.headlineSummary}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-500 leading-relaxed">
                 {aiResult.macroInflationNote}
               </p>
             </div>
           ) : null}
 
           {/* Category Projections Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                   <th className="py-3 px-4">Kategori & Tren Kenaikan Harga</th>
                   <th className="py-3 px-3 text-right font-mono tabular-nums">
                     {baseline.monthLabels[0]}
@@ -530,16 +530,16 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
                   <th className="py-3 px-4 text-right">Aksi Budget</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+              <tbody className="divide-y divide-slate-100 text-xs">
                 {visibleRows.map((row) => {
                   const trendToneClass =
                     row.trendDirection === 'rising'
                       ? row.effectiveTrendPct >= 10
-                        ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-amber-700 dark:text-amber-400'
+                        ? 'text-rose-700'
+                        : 'text-amber-700'
                       : row.trendDirection === 'cooling'
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-600 dark:text-slate-400';
+                      ? 'text-emerald-700'
+                      : 'text-slate-600';
 
                   const trendText =
                     row.trendDirection === 'rising'
@@ -551,14 +551,14 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
                   return (
                     <tr
                       key={row.category}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors align-top"
+                      className="hover:bg-slate-50/80 transition-colors align-top"
                     >
                       <td className="py-3.5 px-4 max-w-[300px]">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="font-semibold text-slate-900">
                             {row.category}
                           </span>
-                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+                          <span aria-hidden="true" className="text-slate-300">
                             ·
                           </span>
                           <span
@@ -574,39 +574,39 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
                             {trendText}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+                        <div className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
                           {row.txCount3Months} transaksi · aktif {row.activeMonthsCount}/3 bln
                           {row.hasExistingBudget
                             ? ` · pagu kini ${formatterIDR.format(row.currentBudgetLimit)}`
                             : ' · belum ada budget'}
                         </div>
                         {loading && !aiResult ? (
-                          <div className="h-3 w-48 bg-slate-200 dark:bg-slate-700 rounded mt-1.5 animate-pulse" />
+                          <div className="h-3 w-48 bg-slate-200 rounded mt-1.5 animate-pulse" />
                         ) : (
-                          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                             {row.rationale}
                           </p>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                         {formatterIDR.format(row.monthlyAmounts[0])}
                       </td>
-                      <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                         {formatterIDR.format(row.monthlyAmounts[1])}
                       </td>
-                      <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                         {formatterIDR.format(row.monthlyAmounts[2])}
                       </td>
 
-                      <td className="py-3.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-800 whitespace-nowrap">
                         {formatterIDR.format(row.threeMonthAvg)}
                       </td>
 
                       <td className="py-3.5 px-3 text-right whitespace-nowrap">
                         <div className="inline-flex flex-col items-end gap-1">
                           <div className="relative flex items-center">
-                            <span className="absolute left-2.5 text-[11px] font-mono text-slate-500 pointer-events-none">
+                            <span className="absolute left-2.5 text-xs font-mono text-slate-500 pointer-events-none">
                               Rp
                             </span>
                             <FormattedNumberInput
@@ -615,14 +615,14 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
                               onChange={(_, numVal) =>
                                 handleLimitChange(row.lowerKey, numVal)
                               }
-                              className="w-36 pl-8 pr-2.5 py-1.5 text-right text-xs font-bold font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                              className="w-36 pl-8 pr-2.5 py-1.5 text-right text-xs font-bold font-mono tabular-nums rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                             />
                           </div>
                           {row.hasOverride && (
                             <button
                               type="button"
                               onClick={() => handleResetRowLimit(row.lowerKey)}
-                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline cursor-pointer"
                             >
                               <RotateCcw className="h-3 w-3" />
                               Reset ke {formatterIDR.format(row.aiRecommendedLimit)}
@@ -633,7 +633,7 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         {row.isAlreadyMatched ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap shrink-0">
                             <Check className="h-3.5 w-3.5" />
                             Budget Aktif
                           </span>
@@ -651,7 +651,7 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                               row.needsCreate
                                 ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                                : 'bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
                             }`}
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -672,7 +672,7 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAllRows((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 {showAllRows ? (
                   <>

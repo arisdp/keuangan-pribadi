@@ -11,7 +11,6 @@ import {
   Mail,
   RefreshCw,
   ArrowLeft,
-  ArrowRight,
   Send,
 } from 'lucide-react';
 import { User } from '../types';
@@ -304,9 +303,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
         <div className="my-auto py-12 space-y-10 max-w-md">
           <div className="space-y-4">
-            <h2 className="text-3xl xl:text-[2.125rem] font-bold tracking-tight text-white leading-[1.2] text-balance">
+            <p className="text-3xl xl:text-[2.125rem] font-bold tracking-tight text-white leading-[1.2] text-balance">
               Kelola keuangan pribadi dengan ketepatan buku besar.
-            </h2>
+            </p>
             <p className="text-sm text-slate-300 leading-relaxed">
               Satu ruang kerja tenang untuk memantau arus kas, portofolio investasi, dan rencana
               pelunasan utang Anda secara terukur.
@@ -320,9 +319,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   <span className="text-xs font-mono tabular-nums text-blue-400 font-semibold">
                     {item.index}.
                   </span>
-                  <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                  <p className="text-sm font-semibold text-white">{item.title}</p>
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed pl-7">{item.description}</p>
+                <p className="text-xs text-slate-300 leading-relaxed pl-7">{item.description}</p>
               </div>
             ))}
           </div>
@@ -724,7 +723,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                             Muat Data Simulasi
                           </span>
                           <span className="block text-xs text-slate-600 leading-snug mt-0.5">
-                            Lengkapi contoh transaksi awal untuk menjelajahi fitur aplikasi.
+                            Isi contoh transaksi awal agar Anda bisa langsung mencoba fitur aplikasi.
                           </span>
                         </div>
                       </label>
@@ -749,7 +748,6 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                         ? 'Buat Akun'
                         : 'Masuk'}
                   </span>
-                  {!loading && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </form>
             )}

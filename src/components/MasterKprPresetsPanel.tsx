@@ -394,17 +394,17 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* SECTION 1: STATUS KELENGKAPAN MASTER COA & KATEGORI KPR */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-blue-600 text-white shrink-0">
               <Home className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+              <h3 className="text-base font-extrabold text-slate-900">
                 Konfigurasi Master Data KPR, Suku Bunga & Pemetaan COA
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
                 Kelola pemetaan akun Chart of Accounts (COA) khusus KPR, paket suku bunga, komponen biaya akad awal, serta simulasi jurnal double-entry.
               </p>
             </div>
@@ -421,7 +421,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   message: 'Kode COA KPR dan kategori transaksi KPR telah dipastikan lengkap.',
                 });
               }}
-              className="px-3.5 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 text-blue-700 dark:text-blue-300 text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>
@@ -435,25 +435,25 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* COA KPR Status */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 bg-slate-50/50 dark:bg-slate-800/30">
+          <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <h4 className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
                 <Layers className="h-3.5 w-3.5 text-blue-600" />
                 Kode COA KPR Aktif
               </h4>
-              <span className="text-[11px] font-mono tabular-nums font-bold text-slate-500">
+              <span className="text-xs font-mono tabular-nums font-bold text-slate-600">
                 {kprCoaStatuses.filter((s) => s.exists).length}/{requiredCoaCodes.length} Aktif
               </span>
             </div>
-            <div className="divide-y divide-slate-200/70 dark:divide-slate-700/60">
+            <div className="divide-y divide-slate-200/70">
               {kprCoaStatuses.map((item) => (
                 <div key={item.code} className="py-2 flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0 flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 shrink-0">
+                    <span className="font-mono font-bold text-slate-900 shrink-0">
                       {item.code}
                     </span>
-                    <span className="text-slate-300 dark:text-slate-600">·</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                    <span className="text-slate-300">·</span>
+                    <span className="font-semibold text-slate-700 truncate">
                       {item.coa?.name || 'Belum Terdaftar'}
                     </span>
                   </div>
@@ -472,7 +472,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           {/* Kategori KPR Status */}
           <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <h4 className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
                 Kategori Transaksi KPR
               </h4>
@@ -564,13 +564,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         {/* COA Mapping Dropdown Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 dark:text-slate-200 block">
+            <label className="font-bold text-slate-700 block">
               COA Aset Properti &amp; DP (Debet)
             </label>
             <select
               value={draftCoaMapping.propertyAssetCode}
               onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, propertyAssetCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               {sortedCoas.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -581,13 +581,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 dark:text-slate-200 block">
+            <label className="font-bold text-slate-700 block">
               COA Utang Pokok KPR (Kredit / Pelunasan Debet)
             </label>
             <select
               value={draftCoaMapping.principalLiabilityCode}
               onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, principalLiabilityCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               {sortedCoas.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -598,13 +598,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 dark:text-slate-200 block">
+            <label className="font-bold text-slate-700 block">
               COA Beban Bunga KPR &amp; Akrual (Debet)
             </label>
             <select
               value={draftCoaMapping.interestExpenseCode}
               onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, interestExpenseCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               {sortedCoas.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -615,13 +615,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 dark:text-slate-200 block">
+            <label className="font-bold text-slate-700 block">
               COA Utang Bunga Akrual (Kredit Penyesuaian)
             </label>
             <select
               value={draftCoaMapping.accruedInterestCode}
               onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, accruedInterestCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               {sortedCoas.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -632,13 +632,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 dark:text-slate-200 block">
+            <label className="font-bold text-slate-700 block">
               COA Biaya Provisi, Admin, Appraisal &amp; Notaris
             </label>
             <select
               value={draftCoaMapping.provisiAdminLegalCode}
               onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, provisiAdminLegalCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               {sortedCoas.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -649,13 +649,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 dark:text-slate-200 block">
+            <label className="font-bold text-slate-700 block">
               COA Pajak Properti (BPHTB) &amp; Asuransi KPR
             </label>
             <select
               value={draftCoaMapping.taxInsuranceCode}
               onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, taxInsuranceCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               {sortedCoas.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -667,9 +667,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         </div>
 
         {/* Category Bindings Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100 text-xs">
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 dark:text-slate-300 block">
+            <label className="font-bold text-slate-600 block">
               Kategori Pencairan KPR
             </label>
             <select
@@ -677,7 +677,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               onChange={(e) =>
                 setDraftCoaMapping({ ...draftCoaMapping, disbursementIncomeCategory: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               <option value="Pencairan KPR">Pencairan KPR</option>
               {flatCategoryList
@@ -690,7 +690,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 dark:text-slate-300 block">
+            <label className="font-bold text-slate-600 block">
               Kategori Angsuran Pokok KPR
             </label>
             <select
@@ -698,7 +698,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               onChange={(e) =>
                 setDraftCoaMapping({ ...draftCoaMapping, principalPaymentCategory: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               <option value="Cicilan KPR">Cicilan KPR</option>
               {flatCategoryList
@@ -711,7 +711,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 dark:text-slate-300 block">
+            <label className="font-bold text-slate-600 block">
               Kategori Beban Bunga KPR
             </label>
             <select
@@ -719,7 +719,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               onChange={(e) =>
                 setDraftCoaMapping({ ...draftCoaMapping, interestExpenseCategory: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
               <option value="Beban Bunga KPR">Beban Bunga KPR</option>
               {flatCategoryList
@@ -734,13 +734,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         </div>
 
         {/* Live Double-Entry Journal Simulation Preview */}
-        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+        <div className="pt-4 border-t border-slate-100 space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h5 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+              <h5 className="text-xs font-extrabold text-slate-800">
                 Simulasi Dampak Jurnal Akuntansi KPR (Double-Entry Preview)
               </h5>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Memeriksa keakuratan akun Debit &amp; Kredit sebelum transaksi KPR atau akrual dicatat.
               </p>
             </div>
@@ -748,7 +748,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               <select
                 value={selectedPreviewPreset?.id || ''}
                 onChange={(e) => setPreviewPresetId(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-700"
               >
                 {presets.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -757,23 +757,23 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 ))}
               </select>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-slate-500">Harga Properti:</span>
+                <span className="text-xs font-semibold text-slate-600">Harga Properti:</span>
                 <input
                   type="number"
                   min={50000000}
                   step={50000000}
                   value={samplePropertyPrice}
                   onChange={(e) => setSamplePropertyPrice(Number(e.target.value) || 0)}
-                  className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100"
+                  className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-mono tabular-nums font-bold text-slate-800"
                 />
               </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <tr className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                   <th className="py-2.5 px-3">Peristiwa Jurnal KPR</th>
                   <th className="py-2.5 px-3">Kategori</th>
                   <th className="py-2.5 px-3">Akun Debit (Dr)</th>
@@ -781,22 +781,22 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   <th className="py-2.5 px-3 text-right">Estimasi Nominal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {journalSimulation.lines.map((line) => (
-                  <tr key={line.event} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-100">
+                  <tr key={line.event} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-bold text-slate-800">
                       {line.event}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 font-medium">
+                    <td className="py-2.5 px-3 text-slate-600 font-medium">
                       {line.category}
                     </td>
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-emerald-700 font-bold">
                       {line.debitCode} · {line.debitName}
                     </td>
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-[11px] text-rose-700 dark:text-rose-400 font-bold">
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-rose-700 font-bold">
                       {line.creditCode} · {line.creditName}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 whitespace-nowrap">
                       {formatterIDR.format(line.amount)}
                     </td>
                   </tr>
@@ -808,13 +808,13 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
       </div>
 
       {/* SECTION 3: KATALOG PRESET SKEMA SUKU BUNGA & BIAYA AWAL KPR */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+            <h4 className="text-sm font-extrabold text-slate-900">
               Katalog Preset Skema Bunga &amp; Biaya Akad Awal KPR ({presets.length})
             </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500">
               Setiap preset memuat tenor, DP, struktur bunga, biaya appraisal/provisi/notaris/BPHTB/asuransi, serta override COA opsional untuk Kalkulator KPR.
             </p>
           </div>
@@ -838,7 +838,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   },
                 })
               }
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Bawaan</span>
@@ -855,10 +855,10 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         </div>
 
         {/* PRESETS TABLE */}
-        <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+        <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/70 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <tr className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                 <th className="py-2.5 px-3">Nama Preset &amp; Skema</th>
                 <th className="py-2.5 px-3">Struktur Suku Bunga</th>
                 <th className="py-2.5 px-3 text-right">Tenor / DP</th>
@@ -868,61 +868,61 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 <th className="py-2.5 px-3 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100">
               {presets.map((preset) => {
                 const effCoa = resolveEffectiveKprCoaMapping(draftCoaMapping, preset);
                 const hasOverrides = Boolean(
                   preset.coaMappingOverrides && Object.keys(preset.coaMappingOverrides).length > 0
                 );
                 return (
-                  <tr key={preset.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                  <tr key={preset.id} className="hover:bg-slate-50">
                     <td className="py-3 px-3 min-w-[220px]">
-                      <span className="font-extrabold text-slate-900 dark:text-slate-100 block">
+                      <span className="font-extrabold text-slate-900 block">
                         {preset.name}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                      <span className="text-xs text-slate-500 line-clamp-2">
                         {preset.description}
                       </span>
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
-                      <span className="font-bold text-blue-700 dark:text-blue-400 text-[11px]">
+                      <span className="font-bold text-blue-700 text-xs">
                         {preset.scheme === 'tiered'
                           ? 'Berjenjang'
                           : preset.scheme === 'annuity'
                           ? 'Anuitas'
                           : 'Flat'}
                       </span>
-                      <p className="font-mono tabular-nums text-[11px] font-bold text-slate-800 dark:text-slate-200 mt-0.5">
+                      <p className="font-mono tabular-nums text-xs font-bold text-slate-800 mt-0.5">
                         {preset.scheme === 'tiered'
                           ? `${preset.fixedRate}% (${preset.fixedYears}th) -> ${preset.floatingRate}%`
                           : `${preset.annualRate}% / thn`}
                       </p>
-                      <span className="text-[10px] font-mono tabular-nums text-slate-500">
+                      <span className="text-xs font-mono tabular-nums text-slate-500">
                         Cap {preset.floatingCapRate ?? preset.floatingRate}% · Penalti {preset.earlyRepaymentPenaltyPct ?? 0}%
                       </span>
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                      <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                      <span className="font-bold text-slate-800 block">
                         {preset.tenorYears} Tahun
                       </span>
-                      <span className="text-[11px] text-slate-500">DP {preset.dpPercent}%</span>
+                      <span className="text-xs text-slate-500">DP {preset.dpPercent}%</span>
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                      <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                      <span className="font-bold text-slate-800 block">
                         {preset.provisiPct}% · {formatterIDR.format(preset.adminFee)}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         Appraisal {formatterIDR.format(preset.appraisalFee ?? 0)}
                       </span>
                     </td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
                       {preset.notaryAjbPct}% · {preset.bphtbPct}% · {preset.insurancePct}%
                     </td>
-                    <td className="py-3 px-3 font-mono tabular-nums text-[11px] whitespace-nowrap">
-                      <span className="text-slate-700 dark:text-slate-200 font-bold block">
+                    <td className="py-3 px-3 font-mono tabular-nums text-xs whitespace-nowrap">
+                      <span className="text-slate-700 font-bold block">
                         Utang {effCoa.principalLiabilityCode} · Bunga {effCoa.interestExpenseCode}
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         {hasOverrides ? 'Override Kustom' : 'Mengikuti Master COA'}
                       </span>
                     </td>
@@ -931,7 +931,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => openEditForm(preset)}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition cursor-pointer"
+                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition cursor-pointer"
                           title="Edit Preset"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -957,7 +957,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                               },
                             })
                           }
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 text-slate-600 hover:text-rose-700 transition cursor-pointer"
+                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-slate-600 hover:text-rose-700 transition cursor-pointer"
                           title="Hapus Preset"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -976,7 +976,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <form
             onSubmit={handleSavePreset}
-            className="bg-white border border-slate-200 rounded-xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white border border-slate-200 rounded-xl max-w-2xl w-full p-6 shadow-lg space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h4 className="font-extrabold text-sm text-slate-900">
@@ -993,34 +993,34 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="sm:col-span-2 space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Nama Paket Preset</label>
+                <label className="font-bold text-slate-600 block">Nama Paket Preset</label>
                 <input
                   type="text"
                   required
                   value={formState.name}
                   onChange={(e) => setFormState({ ...formState, name: e.target.value })}
                   placeholder="Misal: KPR Fix 3 Thn 5.88%"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-bold text-slate-800"
                 />
               </div>
 
               <div className="sm:col-span-2 space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Deskripsi Singkat</label>
+                <label className="font-bold text-slate-600 block">Deskripsi Singkat</label>
                 <input
                   type="text"
                   value={formState.description}
                   onChange={(e) => setFormState({ ...formState, description: e.target.value })}
                   placeholder="Keterangan program bunga dan komponen biaya awal"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Skema Bunga</label>
+                <label className="font-bold text-slate-600 block">Skema Bunga</label>
                 <select
                   value={formState.scheme}
                   onChange={(e) => setFormState({ ...formState, scheme: e.target.value as any })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-bold text-slate-800"
                 >
                   <option value="tiered">Berjenjang (Fixed + Floating)</option>
                   <option value="annuity">Anuitas Efektif</option>
@@ -1030,18 +1030,18 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">Tenor (Thn)</label>
+                  <label className="font-bold text-slate-600 block">Tenor (Thn)</label>
                   <input
                     type="number"
                     min={1}
                     max={35}
                     value={formState.tenorYears}
                     onChange={(e) => setFormState({ ...formState, tenorYears: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">DP (%)</label>
+                  <label className="font-bold text-slate-600 block">DP (%)</label>
                   <input
                     type="number"
                     min={0}
@@ -1049,7 +1049,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     step={0.5}
                     value={formState.dpPercent}
                     onChange={(e) => setFormState({ ...formState, dpPercent: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
               </div>
@@ -1057,149 +1057,149 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               {formState.scheme === 'tiered' ? (
                 <>
                   <div className="space-y-1">
-                    <label className="font-bold text-slate-600 dark:text-slate-300 block">Bunga Fixed (%/thn)</label>
+                    <label className="font-bold text-slate-600 block">Bunga Fixed (%/thn)</label>
                     <input
                       type="number"
                       step={0.1}
                       value={formState.fixedRate}
                       onChange={(e) => setFormState({ ...formState, fixedRate: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-600 dark:text-slate-300 block">Masa Fixed (Thn)</label>
+                      <label className="font-bold text-slate-600 block">Masa Fixed (Thn)</label>
                       <input
                         type="number"
                         min={1}
                         max={35}
                         value={formState.fixedYears}
                         onChange={(e) => setFormState({ ...formState, fixedYears: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-600 dark:text-slate-300 block">Floating (%/thn)</label>
+                      <label className="font-bold text-slate-600 block">Floating (%/thn)</label>
                       <input
                         type="number"
                         step={0.1}
                         value={formState.floatingRate}
                         onChange={(e) => setFormState({ ...formState, floatingRate: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                       />
                     </div>
                   </div>
                 </>
               ) : (
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">Suku Bunga Tahunan (%)</label>
+                  <label className="font-bold text-slate-600 block">Suku Bunga Tahunan (%)</label>
                   <input
                     type="number"
                     step={0.1}
                     value={formState.annualRate}
                     onChange={(e) => setFormState({ ...formState, annualRate: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
               )}
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Batas Cap Floating (%/thn)</label>
+                <label className="font-bold text-slate-600 block">Batas Cap Floating (%/thn)</label>
                 <input
                   type="number"
                   step={0.1}
                   value={formState.floatingCapRate ?? 13.5}
                   onChange={(e) => setFormState({ ...formState, floatingCapRate: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Penalti Pelunasan Dipercepat (%)</label>
+                <label className="font-bold text-slate-600 block">Penalti Pelunasan Dipercepat (%)</label>
                 <input
                   type="number"
                   step={0.1}
                   value={formState.earlyRepaymentPenaltyPct ?? 0}
                   onChange={(e) => setFormState({ ...formState, earlyRepaymentPenaltyPct: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
 
-              <div className="sm:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800 font-extrabold text-[11px] uppercase tracking-wider text-slate-500">
+              <div className="sm:col-span-2 pt-2 border-t border-slate-100 font-extrabold text-xs text-slate-600">
                 Komponen Biaya Akad Awal KPR
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Provisi Bank (% Plafon)</label>
+                <label className="font-bold text-slate-600 block">Provisi Bank (% Plafon)</label>
                 <input
                   type="number"
                   step={0.1}
                   value={formState.provisiPct}
                   onChange={(e) => setFormState({ ...formState, provisiPct: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">Biaya Admin (Rp)</label>
+                  <label className="font-bold text-slate-600 block">Biaya Admin (Rp)</label>
                   <input
                     type="number"
                     step={50000}
                     value={formState.adminFee}
                     onChange={(e) => setFormState({ ...formState, adminFee: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">Appraisal (Rp)</label>
+                  <label className="font-bold text-slate-600 block">Appraisal (Rp)</label>
                   <input
                     type="number"
                     step={50000}
                     value={formState.appraisalFee ?? 500000}
                     onChange={(e) => setFormState({ ...formState, appraisalFee: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">Notaris &amp; AJB (% Harga)</label>
+                <label className="font-bold text-slate-600 block">Notaris &amp; AJB (% Harga)</label>
                 <input
                   type="number"
                   step={0.1}
                   value={formState.notaryAjbPct}
                   onChange={(e) => setFormState({ ...formState, notaryAjbPct: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">BPHTB (% Harga)</label>
+                  <label className="font-bold text-slate-600 block">BPHTB (% Harga)</label>
                   <input
                     type="number"
                     step={0.1}
                     value={formState.bphtbPct}
                     onChange={(e) => setFormState({ ...formState, bphtbPct: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 dark:text-slate-300 block">Asuransi (% Plafon)</label>
+                  <label className="font-bold text-slate-600 block">Asuransi (% Plafon)</label>
                   <input
                     type="number"
                     step={0.1}
                     value={formState.insurancePct}
                     onChange={(e) => setFormState({ ...formState, insurancePct: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
               </div>
 
               {/* Optional Per-Preset COA Override */}
-              <div className="sm:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800 font-extrabold text-[11px] uppercase tracking-wider text-slate-500">
+              <div className="sm:col-span-2 pt-2 border-t border-slate-100 font-extrabold text-xs text-slate-600">
                 Override Pemetaan COA Khusus Preset (Opsional)
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">COA Utang Pokok KPR</label>
+                <label className="font-bold text-slate-600 block">COA Utang Pokok KPR</label>
                 <select
                   value={formState.coaMappingOverrides?.principalLiabilityCode || ''}
                   onChange={(e) =>
@@ -1211,7 +1211,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                       },
                     })
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold"
                 >
                   <option value="">Ikuti Master COA ({draftCoaMapping.principalLiabilityCode})</option>
                   {sortedCoas.map((c) => (
@@ -1222,7 +1222,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 dark:text-slate-300 block">COA Beban Bunga / Margin KPR</label>
+                <label className="font-bold text-slate-600 block">COA Beban Bunga / Margin KPR</label>
                 <select
                   value={formState.coaMappingOverrides?.interestExpenseCode || ''}
                   onChange={(e) =>
@@ -1234,7 +1234,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                       },
                     })
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold"
                 >
                   <option value="">Ikuti Master COA ({draftCoaMapping.interestExpenseCode})</option>
                   {sortedCoas.map((c) => (
@@ -1246,7 +1246,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
@@ -1267,7 +1267,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
 
       {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-sm w-full p-5 shadow-lg space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-lg bg-amber-100 text-amber-700 shrink-0">
                 <AlertTriangle className="h-5 w-5" />

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Debt } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
-import { Flame, Snowflake, Target, ShieldAlert, CheckCircle2, TrendingDown, Calendar, ArrowRight, DollarSign, Award, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
+import { TrendingUp, Snowflake, Target, ShieldAlert, CheckCircle2, TrendingDown, Calendar, ArrowRight, DollarSign, Award, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface DebtPrioritySchedulerProps {
   debts: Debt[];
@@ -201,13 +201,13 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-slate-900 text-white rounded-xl">
-            <Flame className="w-6 h-6" />
+            <TrendingUp className="w-6 h-6" />
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               Pemindaian Utang & Penjadwalan Prioritas Pembayaran Bunga Minimal
-              <span className="text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                Interest Optimizer
+              <span className="text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-md">
+                Optimasi Bunga
               </span>
             </h3>
             <p className="text-xs text-slate-600 mt-0.5">
@@ -248,7 +248,7 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
               </div>
               <div>
                 <label className="text-xs font-bold uppercase text-slate-600 block">
-                  Uang Ekstra Pelunasan per Bulan (Buffer Cash)
+                  Dana Ekstra Pelunasan per Bulan
                 </label>
                 <div className="w-48 mt-0.5">
                   <FormattedNumberInput
@@ -272,7 +272,7 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
                     : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <Flame className="w-4 h-4 text-amber-500" />
+                <TrendingUp className="w-4 h-4 text-amber-700" />
                 <span>Avalanche (Bunga APR)</span>
               </button>
 
@@ -328,9 +328,9 @@ export const DebtPriorityScheduler: React.FC<DebtPrioritySchedulerProps> = ({ de
 
           {/* Priority payment schedule table */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            <h4 className="text-xs font-bold uppercase text-slate-700 flex items-center gap-1.5">
               <Target className="w-4 h-4 text-blue-600" />
-              <span>Jadwal Rekomendasi Alokasi Pembayaran Prioritas ({activeStrategy === 'avalanche' ? 'Avalanche Method' : 'Snowball Method'}):</span>
+              <span>Jadwal Rekomendasi Alokasi Pembayaran Prioritas ({activeStrategy === 'avalanche' ? 'Metode Avalanche' : 'Metode Snowball'}):</span>
             </h4>
 
             <div className="overflow-x-auto border border-slate-200 rounded-xl">

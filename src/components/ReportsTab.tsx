@@ -796,7 +796,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   return (
     <div className="space-y-6 animate-fadeIn pb-12" ref={reportRef}>
       {/* HEADER SECTION */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-blue-600 shrink-0" />
@@ -814,7 +814,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
             title="Ekspor Data Laporan Aktif ke Format CSV Spreadsheet"
           >
             <FileSpreadsheet className="h-4 w-4" />
@@ -850,7 +850,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="export-report-modal-title"
-            className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg overflow-hidden shadow-xl"
+            className="bg-white rounded-xl border border-slate-200 w-full max-w-lg overflow-hidden shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -866,7 +866,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   >
                     Ekspor Laporan Keuangan (PDF)
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Ringkasan Neraca &amp; Laporan Laba-Rugi Bulanan format A4 rapi
                   </p>
                 </div>
@@ -876,7 +876,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 aria-label="Tutup modal ekspor"
                 disabled={isExporting}
                 onClick={() => setShowExportModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -946,7 +946,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               {exportPreviewSummary && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/60 divide-y divide-slate-200 text-xs">
                   <div className="px-4 py-3 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                       <span>Bagian I · Ringkasan Neraca Posisi Terkini</span>
                       <span
                         className={
@@ -966,19 +966,19 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Total Aset</span>
+                        <span className="text-xs text-slate-500 block">Total Aset</span>
                         <span className="font-mono tabular-nums font-bold text-slate-900">
                           {formatterIDR.format(exportPreviewSummary.balanceSheet.totalAssets)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Total Kewajiban</span>
+                        <span className="text-xs text-slate-500 block">Total Kewajiban</span>
                         <span className="font-mono tabular-nums font-bold text-rose-700">
                           {formatterIDR.format(exportPreviewSummary.balanceSheet.totalLiabilities)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Ekuitas Bersih</span>
+                        <span className="text-xs text-slate-500 block">Ekuitas Bersih</span>
                         <span className="font-mono tabular-nums font-bold text-emerald-700">
                           {formatterIDR.format(exportPreviewSummary.balanceSheet.equity)}
                         </span>
@@ -987,7 +987,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </div>
 
                   <div className="px-4 py-3 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                       <span>Bagian II · Laba-Rugi {exportPreviewSummary.periodLabel}</span>
                       <span className="font-mono tabular-nums text-slate-500 font-medium">
                         {exportPreviewSummary.monthTxCount} transaksi
@@ -995,19 +995,19 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Pendapatan</span>
+                        <span className="text-xs text-slate-500 block">Pendapatan</span>
                         <span className="font-mono tabular-nums font-bold text-emerald-700">
                           {formatterIDR.format(exportPreviewSummary.totalIncome)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Beban</span>
+                        <span className="text-xs text-slate-500 block">Beban</span>
                         <span className="font-mono tabular-nums font-bold text-rose-700">
                           -{formatterIDR.format(exportPreviewSummary.totalExpense)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Surplus Bersih</span>
+                        <span className="text-xs text-slate-500 block">Surplus Bersih</span>
                         <span
                           className={`font-mono tabular-nums font-bold ${
                             exportPreviewSummary.netSurplus >= 0
@@ -1056,11 +1056,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       )}
 
       {/* NAVIGASI LAPORAN TERSTRUKTUR (4 KATEGORI UTAMA + SUB-LAPORAN RINGKAS) */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-blue-600 shrink-0" />
-            <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+            <span className="text-xs font-extrabold text-slate-800">
               Modul Laporan & Analitik
             </span>
             {isReportPending && (
@@ -1139,7 +1139,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             <button
               type="button"
               onClick={() => onChangeUiMode('advanced')}
-              className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+              className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
             >
               <Sliders className="h-3.5 w-3.5 text-blue-700" />
               <span>Buka Adjusting Entries &amp; Audit COA (Mode Usaha / Audit)</span>
@@ -1410,7 +1410,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         <div className={`space-y-6 animate-fadeIn transition-opacity duration-150 ${isReportPending ? 'opacity-75' : 'opacity-100'}`}>
           {/* Period Filter Bar */}
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
               <Calendar className="h-4 w-4 text-blue-600" />
               Periode Laporan Arus Kas:
             </span>
@@ -1449,58 +1449,58 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* Cashflow Summary Cards */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Arus Kas Operasional</p>
-              <p className={`text-base font-black ${cashflowData.netOperating >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">Arus Kas Operasional</p>
+              <p className={`text-base font-black ${cashflowData.netOperating >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                 {formatterIDR.format(cashflowData.netOperating)}
               </p>
-              <p className="text-[10px] text-slate-400">Pemasukan vs Pengeluaran Rutin</p>
+              <p className="text-xs text-slate-500">Pemasukan vs Pengeluaran Rutin</p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Arus Kas Investasi & Cadangan</p>
-              <p className={`text-base font-black ${cashflowData.netInvesting >= 0 ? 'text-emerald-600' : 'text-blue-600'}`}>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">Arus Kas Investasi & Cadangan</p>
+              <p className={`text-base font-black ${cashflowData.netInvesting >= 0 ? 'text-emerald-700' : 'text-blue-700'}`}>
                 {formatterIDR.format(cashflowData.netInvesting)}
               </p>
-              <p className="text-[10px] text-slate-400">Investasi & Dana Darurat</p>
+              <p className="text-xs text-slate-500">Investasi & Dana Darurat</p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Arus Kas Pendanaan</p>
-              <p className={`text-base font-black ${cashflowData.netFinancing >= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">Arus Kas Pendanaan</p>
+              <p className={`text-base font-black ${cashflowData.netFinancing >= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
                 {formatterIDR.format(cashflowData.netFinancing)}
               </p>
-              <p className="text-[10px] text-slate-400">Pinjaman Baru & Cicilan Utang</p>
+              <p className="text-xs text-slate-500">Pinjaman Baru & Cicilan Utang</p>
             </div>
 
-            <div className="bg-blue-600 text-white p-5 rounded-xl shadow-md space-y-1">
-              <p className="text-[10px] text-blue-200 font-extrabold uppercase tracking-wider">Perubahan Kas Bersih</p>
+            <div className="bg-blue-600 text-white p-5 rounded-xl shadow-xs space-y-1">
+              <p className="text-xs text-blue-100 font-extrabold">Perubahan Kas Bersih</p>
               <p className="text-lg font-black font-mono">
                 {cashflowData.netCashChange >= 0 ? '+' : ''}{formatterIDR.format(cashflowData.netCashChange)}
               </p>
-              <p className="text-[10px] text-blue-100">Surplus / Defisit Kas Periode Ini</p>
+              <p className="text-xs text-blue-100">Surplus / Defisit Kas Periode Ini</p>
             </div>
           </div>
 
           {/* Detailed Statement Table */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
+              <h3 className="font-extrabold text-slate-800 text-xs">
                 Rincian Laporan Arus Kas (Cash Flow Statement)
               </h3>
-              <span className="text-[10px] text-slate-400 font-mono">Format Standar PSAK</span>
+              <span className="text-xs text-slate-500 font-mono">Format Standar PSAK</span>
             </div>
 
             <div className="divide-y divide-slate-100 text-xs">
               {/* 1. OPERATING ACTIVITIES */}
               <div className="p-4 bg-slate-50/50">
-                <p className="font-extrabold text-slate-800 uppercase text-[11px] mb-2 text-blue-700">
+                <p className="font-extrabold text-xs mb-2 text-blue-700">
                   1. Arus Kas Dari Aktivitas Operasional
                 </p>
                 <div className="space-y-2 pl-3">
                   <div className="flex justify-between text-slate-600">
                     <span>Penerimaan Kas dari Pendapatan & Gaji</span>
-                    <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.operatingInflows)}</span>
+                    <span className="font-mono text-emerald-700 font-bold">+{formatterIDR.format(cashflowData.operatingInflows)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
                     <span>Pengeluaran Kas untuk Beban & Operasional Harian</span>
@@ -1508,7 +1508,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </div>
                   <div className="flex justify-between font-extrabold text-slate-800 border-t border-slate-200 pt-2">
                     <span>Kas Bersih Dari Aktivitas Operasional</span>
-                    <span className={`font-mono ${cashflowData.netOperating >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                    <span className={`font-mono ${cashflowData.netOperating >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                       {formatterIDR.format(cashflowData.netOperating)}
                     </span>
                   </div>
@@ -1517,13 +1517,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
               {/* 2. INVESTING & RESERVE ACTIVITIES */}
               <div className="p-4">
-                <p className="font-extrabold text-slate-800 uppercase text-[11px] mb-2 text-blue-700">
+                <p className="font-extrabold text-xs mb-2 text-blue-700">
                   2. Arus Kas Dari Aktivitas Investasi & Cadangan Aset
                 </p>
                 <div className="space-y-2 pl-3">
                   <div className="flex justify-between text-slate-600">
                     <span>Pencairan / Penjualan Portofolio Investasi</span>
-                    <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.investmentInflows)}</span>
+                    <span className="font-mono text-emerald-700 font-bold">+{formatterIDR.format(cashflowData.investmentInflows)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
                     <span>Pembelian / Setoran Modal ke Portofolio Investasi</span>
@@ -1537,7 +1537,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   )}
                   <div className="flex justify-between text-slate-600">
                     <span>Pencairan Cadangan Dana Darurat</span>
-                    <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.savingInflows)}</span>
+                    <span className="font-mono text-emerald-700 font-bold">+{formatterIDR.format(cashflowData.savingInflows)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
                     <span>Setoran Alokasi Dana Darurat</span>
@@ -1545,7 +1545,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </div>
                   <div className="flex justify-between font-extrabold text-slate-800 border-t border-slate-200 pt-2">
                     <span>Kas Bersih Untuk Aktivitas Investasi & Cadangan</span>
-                    <span className={`font-mono ${cashflowData.netInvesting >= 0 ? 'text-emerald-600' : 'text-blue-600'}`}>
+                    <span className={`font-mono ${cashflowData.netInvesting >= 0 ? 'text-emerald-700' : 'text-blue-700'}`}>
                       {formatterIDR.format(cashflowData.netInvesting)}
                     </span>
                   </div>
@@ -1554,27 +1554,27 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
               {/* 3. FINANCING ACTIVITIES */}
               <div className="p-4 bg-slate-50/50">
-                <p className="font-extrabold text-slate-800 uppercase text-[11px] mb-2 text-blue-700">
+                <p className="font-extrabold text-xs mb-2 text-blue-700">
                   3. Arus Kas Dari Aktivitas Pendanaan / Pembiayaan
                 </p>
                 <div className="space-y-2 pl-3">
                   <div className="flex justify-between text-slate-600">
                     <span>Penerimaan / Pencairan Pinjaman Utang Baru</span>
-                    <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.debtProceedsInflows)}</span>
+                    <span className="font-mono text-emerald-700 font-bold">+{formatterIDR.format(cashflowData.debtProceedsInflows)}</span>
                   </div>
                   {(cashflowData.equityInflows || 0) > 0 && (
                     <div className="flex justify-between text-slate-600">
                       <span>Setoran Modal / Injeksi Ekuitas Awal</span>
-                      <span className="font-mono text-emerald-600 font-bold">+{formatterIDR.format(cashflowData.equityInflows)}</span>
+                      <span className="font-mono text-emerald-700 font-bold">+{formatterIDR.format(cashflowData.equityInflows)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-slate-600">
                     <span>Pembayaran Cicilan Pokok Utang & KPR</span>
-                    <span className="font-mono text-amber-600 font-bold">-{formatterIDR.format(cashflowData.debtPaymentOutflows)}</span>
+                    <span className="font-mono text-amber-700 font-bold">-{formatterIDR.format(cashflowData.debtPaymentOutflows)}</span>
                   </div>
                   <div className="flex justify-between font-extrabold text-slate-800 border-t border-slate-200 pt-2">
                     <span>Kas Bersih Dari Aktivitas Pendanaan</span>
-                    <span className={`font-mono ${cashflowData.netFinancing >= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    <span className={`font-mono ${cashflowData.netFinancing >= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
                       {formatterIDR.format(cashflowData.netFinancing)}
                     </span>
                   </div>
@@ -1588,7 +1588,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     <span className="font-semibold text-slate-700 block">
                       Belanja Non-Kas via Kartu Kredit / PayLater (Terpisah dari Arus Kas Keluar Tunai)
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-xs text-slate-500">
                       Beban diakui di Laba Rugi; arus kas keluar dicatat saat pelunasan tagihan kartu.
                     </span>
                   </div>
@@ -1626,7 +1626,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             <div className="flex items-center gap-3">
               <ShieldCheck className={`h-6 w-6 shrink-0 ${balanceSheetData.isBalanced === null ? 'text-slate-500' : balanceSheetData.isBalanced ? 'text-emerald-700' : 'text-rose-700'}`} />
               <div>
-                <p className="font-extrabold text-xs uppercase tracking-wider">
+                <p className="font-extrabold text-xs">
                   {balanceSheetData.isBalanced === null
                     ? 'Keseimbangan belum diverifikasi tanpa jurnal'
                     : balanceSheetData.isBalanced
@@ -1636,7 +1636,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 {balanceSheetData.totalDebits !== undefined && balanceSheetData.totalCredits !== undefined ? (
                   <p className="text-xs mt-1 font-mono tabular-nums">
                     <span className="text-blue-700 font-bold">Total Debit: {formatterIDR.format(balanceSheetData.totalDebits)}</span>
-                    <span className="mx-2 text-slate-400">|</span>
+                    <span className="mx-2 text-slate-500">|</span>
                     <span className="text-slate-700 font-bold">Total Kredit: {formatterIDR.format(balanceSheetData.totalCredits)}</span>
                     {balanceSheetData.isBalanced === false && (
                       <span className="ml-2 text-rose-700 font-bold">
@@ -1651,7 +1651,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 )}
               </div>
             </div>
-            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase tracking-wider shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-600' : balanceSheetData.isBalanced ? 'bg-emerald-700' : 'bg-rose-700'}`}>
+            <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-600' : balanceSheetData.isBalanced ? 'bg-emerald-700' : 'bg-rose-700'}`}>
               {balanceSheetData.isBalanced === null ? 'NOT VERIFIED' : balanceSheetData.isBalanced ? 'BALANCED' : 'UNBALANCED'}
             </span>
           </div>
@@ -1661,16 +1661,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             {/* LEFT COLUMN: ASET (ASSETS) */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-                <h3 className="font-extrabold text-xs uppercase tracking-wider text-emerald-400">
+                <h3 className="font-extrabold text-xs text-emerald-400">
                   1. ASET / HARTA (ASSETS)
                 </h3>
-                <span className="text-[10px] text-slate-400">Sisi Aktiva</span>
+                <span className="text-xs text-slate-300">Sisi Aktiva</span>
               </div>
 
               <div className="p-4 space-y-4 text-xs">
                 {/* Aset Lancar / Kas */}
                 <div>
-                  <p className="font-bold text-slate-700 uppercase text-[11px] mb-2 border-b pb-1">
+                  <p className="font-bold text-slate-700 text-xs mb-2 border-b pb-1">
                     A. Aset Lancar & Kas Bank
                   </p>
                   <div className="space-y-1.5 pl-2 text-slate-600">
@@ -1687,7 +1687,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       ))}
                     <div className="flex justify-between font-bold text-slate-800 border-t pt-1 mt-1">
                       <span>Total Aset Lancar Likuid</span>
-                      <span className="font-mono text-emerald-600">{formatterIDR.format(balanceSheetData.liquidAssets)}</span>
+                      <span className="font-mono text-emerald-700">{formatterIDR.format(balanceSheetData.liquidAssets)}</span>
                     </div>
                     {(balanceSheetData.receivablesAssets || 0) !== 0 && (
                       <div className="flex justify-between text-slate-600 pt-1">
@@ -1706,7 +1706,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
                 {/* Dana Darurat */}
                 <div>
-                  <p className="font-bold text-slate-700 uppercase text-[11px] mb-2 border-b pb-1">
+                  <p className="font-bold text-slate-700 text-xs mb-2 border-b pb-1">
                     B. Cadangan Dana Darurat
                   </p>
                   <div className="space-y-1.5 pl-2 text-slate-600">
@@ -1719,7 +1719,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
                 {/* Aset Investasi */}
                 <div>
-                  <p className="font-bold text-slate-700 uppercase text-[11px] mb-2 border-b pb-1">
+                  <p className="font-bold text-slate-700 text-xs mb-2 border-b pb-1">
                     C. Aset Investasi & Portofolio
                   </p>
                   <div className="space-y-1.5 pl-2 text-slate-600">
@@ -1731,14 +1731,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     ))}
                     {balanceSheetData.investmentFairValueAdjustment !== undefined &&
                       Math.abs(balanceSheetData.investmentFairValueAdjustment) >= 1 && (
-                        <div className="pt-1.5 mt-1 border-t border-dashed border-slate-200 space-y-1 text-[11px] text-slate-500">
+                        <div className="pt-1.5 mt-1 border-t border-dashed border-slate-200 space-y-1 text-xs text-slate-500">
                           <div className="flex justify-between">
                             <span>Harga Perolehan / Cost Basis (COA 1500)</span>
                             <span className="font-mono">{formatterIDR.format(balanceSheetData.investmentHistoricalCost || 0)}</span>
                           </div>
                           <div className="flex justify-between">
                             <span>Penyesuaian Nilai Pasar / MTM (COA 1580)</span>
-                            <span className={`font-mono font-semibold ${balanceSheetData.investmentFairValueAdjustment >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            <span className={`font-mono font-semibold ${balanceSheetData.investmentFairValueAdjustment >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                               {balanceSheetData.investmentFairValueAdjustment >= 0 ? '+' : ''}
                               {formatterIDR.format(balanceSheetData.investmentFairValueAdjustment)}
                             </span>
@@ -1754,12 +1754,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
                 {/* Aset Tetap & Ekuitas Properti KPR */}
                 <div>
-                  <p className="font-bold text-slate-700 uppercase text-[11px] mb-2 border-b pb-1">
+                  <p className="font-bold text-slate-700 text-xs mb-2 border-b pb-1">
                     D. Aset Tetap &amp; Ekuitas Properti KPR
                   </p>
                   <div className="space-y-2 pl-2 text-slate-600">
                     {syncedFixedAssets.length === 0 ? (
-                      <div className="text-[11px] text-slate-400 italic">
+                      <div className="text-xs text-slate-500 italic">
                         Belum ada aset tetap atau properti KPR tercatat.
                       </div>
                     ) : (
@@ -1776,7 +1776,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                               <span className="block text-slate-700 font-medium truncate">
                                 {fa.name} ({statusText})
                               </span>
-                              <span className="text-[10px] text-slate-400 font-mono tabular-nums block">
+                              <span className="text-xs text-slate-500 font-mono tabular-nums block">
                                 Basis {formatterIDR.format(val.basisValue)} · Penyesuaian{' '}
                                 {val.totalNetValueChange >= 0 ? '+' : ''}
                                 {formatterIDR.format(val.totalNetValueChange)}
@@ -1831,10 +1831,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               {/* EKUITAS / MODAL */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-                  <h3 className="font-extrabold text-xs uppercase tracking-wider text-blue-400">
+                  <h3 className="font-extrabold text-xs text-blue-300">
                     3. EKUITAS / KEKAYAAN BERSIH (EQUITY)
                   </h3>
-                  <span className="text-[10px] text-slate-400">Sisi Pasiva (Modal)</span>
+                  <span className="text-xs text-slate-300">Sisi Pasiva (Modal)</span>
                 </div>
 
                 <div className="p-4 space-y-3 text-xs">
@@ -1849,7 +1849,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       Math.abs(balanceSheetData.investmentUnrealizedOci) >= 1 && (
                         <div className="flex justify-between">
                           <span>Laba/Rugi Belum Terealisasi Investasi (COA 3300 OCI)</span>
-                          <span className={`font-mono font-semibold ${balanceSheetData.investmentUnrealizedOci >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          <span className={`font-mono font-semibold ${balanceSheetData.investmentUnrealizedOci >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                             {balanceSheetData.investmentUnrealizedOci >= 0 ? '+' : ''}
                             {formatterIDR.format(balanceSheetData.investmentUnrealizedOci)}
                           </span>
@@ -1904,7 +1904,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-extrabold text-xs uppercase tracking-wider text-amber-300">
+                  <h3 className="font-extrabold text-xs text-amber-300">
                     Neraca Saldo COA: Buku Besar per Akun (Trial Balance)
                   </h3>
                   <p className="text-xs text-slate-300 mt-0.5">
@@ -2035,70 +2035,70 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         <div className="space-y-6 animate-fadeIn">
           {/* Summary Banner */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Total Batas Anggaran</p>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">Total Batas Anggaran</p>
               <p className="text-base font-black text-slate-800 font-mono">
                 {formatterIDR.format(overallBudgetSummary.totalBudget)}
               </p>
-              <p className="text-[10px] text-slate-400">Target Batas Pengeluaran Bulan Ini</p>
+              <p className="text-xs text-slate-500">Target Batas Pengeluaran Bulan Ini</p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Realisasi Pengeluaran</p>
-              <p className="text-base font-black text-rose-600 font-mono">
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">Realisasi Pengeluaran</p>
+              <p className="text-base font-black text-rose-700 font-mono">
                 {formatterIDR.format(overallBudgetSummary.totalActual)}
               </p>
-              <p className="text-[10px] text-slate-400">Total Pengeluaran Aktual Terjadi</p>
+              <p className="text-xs text-slate-500">Total Pengeluaran Aktual Terjadi</p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Sisa Varian (Penghematan)</p>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">Sisa Varian (Penghematan)</p>
               <p
                 className={`text-base font-black font-mono ${
-                  overallBudgetSummary.totalVariance >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                  overallBudgetSummary.totalVariance >= 0 ? 'text-emerald-700' : 'text-rose-700'
                 }`}
               >
                 {overallBudgetSummary.totalVariance >= 0 ? '+' : ''}{formatterIDR.format(overallBudgetSummary.totalVariance)}
               </p>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-xs text-slate-500">
                 {overallBudgetSummary.totalVariance >= 0 ? 'Surplus / Sisa Anggaran' : 'Over Budget (Sebut Defisit)'}
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-1">
-              <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">% Penyerapan Anggaran</p>
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <p className="text-xs text-slate-600 font-extrabold">% Penyerapan Anggaran</p>
               <p
                 className={`text-base font-black font-mono ${
                   overallBudgetSummary.overallUsage > 100
-                    ? 'text-rose-600'
+                    ? 'text-rose-700'
                     : overallBudgetSummary.overallUsage >= 90
-                    ? 'text-amber-600'
-                    : 'text-emerald-600'
+                    ? 'text-amber-700'
+                    : 'text-emerald-700'
                 }`}
               >
                 {overallBudgetSummary.overallUsage.toFixed(1)}%
               </p>
-              <p className="text-[10px] text-slate-400">Tingkat Efisiensi Keseluruhan</p>
+              <p className="text-xs text-slate-500">Tingkat Efisiensi Keseluruhan</p>
             </div>
           </div>
 
           {/* Budget visualization chart */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
                     <BarChart3 className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
+                    <h3 className="font-extrabold text-slate-800 text-xs">
                       Perbandingan Kategori Anggaran (Budget vs Realisasi)
                     </h3>
-                    <p className="text-[11px] text-slate-400 font-medium">
+                    <p className="text-xs text-slate-500 font-medium">
                       Target batas anggaran vs realisasi pengeluaran per kategori
                     </p>
                   </div>
                 </div>
-                <span className="text-[10px] bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full font-extrabold uppercase">
+                <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md font-extrabold">
                   Recharts Bar
                 </span>
               </div>
@@ -2152,7 +2152,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* Search bar */}
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm max-w-md">
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
               <input
                 type="text"
                 placeholder="Cari kategori anggaran..."
@@ -2166,16 +2166,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* Comparative Table */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
+              <h3 className="font-extrabold text-slate-800 text-xs">
                 Laporan Eksperimen: Perbandingan Budget vs Realisasi Pengeluaran
               </h3>
-              <span className="text-[10px] text-slate-400 font-mono">Bulan Berjalan</span>
+              <span className="text-xs text-slate-500 font-mono">Bulan Berjalan</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-100 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+                  <tr className="bg-slate-100 text-slate-600 font-bold uppercase tracking-wider text-xs border-b border-slate-200">
                     <th className="p-3">Kategori</th>
                     <th className="p-3 text-right">Anggaran (Budget)</th>
                     <th className="p-3 text-right">Realisasi (Actual)</th>
@@ -2196,7 +2196,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       </td>
                       <td
                         className={`p-3 text-right font-mono font-extrabold ${
-                          item.variance >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                          item.variance >= 0 ? 'text-emerald-700' : 'text-rose-700'
                         }`}
                       >
                         {item.variance >= 0 ? '+' : ''}{formatterIDR.format(item.variance)}
@@ -2221,14 +2221,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                               style={{ width: `${Math.min(100, item.usagePercent)}%` }}
                             />
                           </div>
-                          <p className="text-[10px] text-center font-mono font-bold text-slate-500">
+                          <p className="text-xs text-center font-mono font-bold text-slate-600">
                             {item.usagePercent.toFixed(1)}%
                           </p>
                         </div>
                       </td>
                       <td className="p-3 text-center">
                         <span
-                          className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase border ${item.statusBg}`}
+                          className={`px-2.5 py-1 rounded-md text-xs font-extrabold border ${item.statusBg}`}
                         >
                           {item.status}
                         </span>
@@ -2249,7 +2249,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           />
           <MonthlyExpenseD3TrendChart transactions={transactions} />
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
             <h3 className="font-black text-slate-800 text-lg mb-1">Analisis Perbandingan &amp; Intensitas Harian</h3>
             <p className="text-xs font-medium text-slate-500 mb-6">
               Perbandingan pengeluaran Tahun-ke-Tahun (YoY) dan peta intensitas belanja 30 hari terakhir. Proyeksi kas terpadu dapat dipantau di <strong>Dashboard → Tren &amp; Arus Kas</strong> serta <strong>Rasio Kesehatan CFP</strong>.
@@ -2257,9 +2257,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* YoY Comparison */}
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner">
+              <div className="bg-slate-50 p-5 rounded-xl border border-slate-200">
                 <div className="flex items-center gap-2 mb-4">
-                  <BarChart3 className="h-5 w-5 text-indigo-600" />
+                  <BarChart3 className="h-5 w-5 text-blue-700" />
                   <h4 className="font-bold text-slate-700 text-sm">Perbandingan Pengeluaran YoY (Bulan Sama)</h4>
                 </div>
                 <div className="h-64">
@@ -2275,11 +2275,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-3 text-center">Top 5 kategori pengeluaran bulan ini vs bulan yang sama tahun lalu.</p>
+                <p className="text-xs text-slate-500 mt-3 text-center">Top 5 kategori pengeluaran bulan ini vs bulan yang sama tahun lalu.</p>
               </div>
 
               {/* Heatmap Calendar */}
-              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
+              <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 mb-4">
                     <Calendar className="h-5 w-5 text-rose-500" />
@@ -2307,7 +2307,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       })}
                     </div>
                     
-                    <div className="mt-6 flex items-center justify-end gap-2 text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                    <div className="mt-6 flex items-center justify-end gap-2 text-xs text-slate-600 font-bold">
                       <span>Tidak Ada / Sedikit</span>
                       <div className="flex gap-1 mx-2">
                         <div className="w-4 h-4 rounded-sm bg-slate-100"></div>
@@ -2320,7 +2320,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </div>
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-3 text-center">Arahkan kursor pada kotak tanggal untuk melihat nominal pengeluaran harian.</p>
+                <p className="text-xs text-slate-500 mt-3 text-center">Arahkan kursor pada kotak tanggal untuk melihat nominal pengeluaran harian.</p>
               </div>
             </div>
           </div>

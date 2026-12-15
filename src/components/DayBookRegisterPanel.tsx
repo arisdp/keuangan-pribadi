@@ -285,26 +285,26 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
   return (
     <div className="space-y-5 animate-fadeIn">
       {/* TOP BAR */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <Calendar className="h-4 w-4 text-blue-600 shrink-0" />
-          <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
+          <span className="text-xs font-black text-slate-700">
             Tanggal Buku Harian:
           </span>
           <input
             type="date"
             value={selectedDate}
             onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-            className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
-          <span className="text-[11px] font-mono bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg">
+          <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">
             {dailyBook.summary.entryNumber} · {dailyBook.movements.length} Mutasi
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border ${statusBadgeClass(
+            className={`px-2.5 py-1 rounded-md text-xs font-extrabold border ${statusBadgeClass(
               liveReconPreview.overallStatus
             )}`}
           >
@@ -374,7 +374,7 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
           return (
             <div
               key={book.key}
-              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3"
+              className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -476,11 +476,11 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+            <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-700" />
               Baris Kontrol Tutup Hari (Day Summary · {selectedDate})
             </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Status keseluruhan selalu mengikuti buku terburuk. Saldo yang belum dihitung tetap{' '}
               <strong>Unknown</strong> (tidak pernah diisi 0 otomatis).
             </p>
@@ -595,13 +595,13 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
       </form>
 
       {/* MOVEMENT ROWS FOR SELECTED DATE */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
+          <h4 className="text-xs font-black text-slate-700 flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-blue-600" />
             Pergerakan Harian (Movement Rows · {selectedDate})
           </h4>
-          <span className="text-[11px] font-mono text-slate-500">
+          <span className="text-xs font-mono text-slate-500">
             {dailyBook.movements.length} transaksi kas/bank/digital
           </span>
         </div>
@@ -693,12 +693,12 @@ export const DayBookRegisterPanel: React.FC<DayBookRegisterPanelProps> = ({
       </div>
 
       {/* MONTHLY DAY SUMMARY TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
+          <h4 className="text-xs font-black text-slate-700">
             Ringkasan Hari Aktif Periode {selectedPeriodKey} ({monthlySummary.activeDaysCount} Hari)
           </h4>
-          <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+          <div className="flex flex-wrap gap-2 text-xs font-bold">
             <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
               {monthlySummary.reconciledDaysCount} Reconciled
             </span>

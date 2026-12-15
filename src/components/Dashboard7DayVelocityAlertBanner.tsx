@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Flame, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { SevenDayVelocityAlertResult } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
 
@@ -32,7 +32,7 @@ export const Dashboard7DayVelocityAlertBanner: React.FC<
   return (
     <section
       aria-label="Peringatan lonjakan frekuensi anomali 7 hari terakhir"
-      className={`p-4 sm:p-5 rounded-2xl border transition-colors ${
+      className={`p-4 sm:p-5 rounded-xl border transition-colors ${
         hasHighSeverity
           ? 'bg-rose-50/75 border-rose-200'
           : 'bg-amber-50/75 border-amber-200'
@@ -45,7 +45,7 @@ export const Dashboard7DayVelocityAlertBanner: React.FC<
               hasHighSeverity ? 'bg-rose-600' : 'bg-amber-600'
             }`}
           >
-            <Flame className="h-5 w-5" />
+            <AlertTriangle className="h-5 w-5" />
           </div>
 
           <div className="space-y-2 min-w-0 flex-1">
@@ -124,7 +124,7 @@ export const Dashboard7DayVelocityAlertBanner: React.FC<
                   <button
                     type="button"
                     onClick={() => onOpenCategoryInSmartCleanup(item.category)}
-                    className={`text-[11px] font-bold hover:underline cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center ${
+                    className={`text-xs font-bold hover:underline cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center ${
                       hasHighSeverity
                         ? 'text-rose-700'
                         : 'text-amber-800'

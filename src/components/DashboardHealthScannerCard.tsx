@@ -194,7 +194,7 @@ export const DashboardHealthScannerCard: React.FC<DashboardHealthScannerCardProp
   };
 
   return (
-    <section className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+    <section className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-start sm:items-center gap-3">
           <div

@@ -42,7 +42,7 @@ const STATUS_META: Record<
   { barFill: string; label: string; textClass: string }
 > = {
   under: {
-    barFill: '#0f766e',
+    barFill: '#047857',
     label: 'Sesuai Anggaran',
     textClass: 'text-emerald-700',
   },
@@ -254,7 +254,7 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
             <span className="font-semibold text-slate-900">
               Batas anggaran pengeluaran belum ditetapkan.
             </span>{' '}
-            Atur anggaran kategori pengeluaran agar garis perbandingan anggaran tampil pada grafik Spending Trends.
+            Atur anggaran kategori pengeluaran agar garis perbandingan anggaran tampil pada grafik Tren Pengeluaran.
           </div>
           <button
             type="button"
@@ -300,7 +300,7 @@ export const SpendingTrendsSection: React.FC<SpendingTrendsSectionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-teal-700 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700 inline-block" />
                 <span>Pengeluaran Sesuai Target</span>
               </span>
               <span className="inline-flex items-center gap-1.5">

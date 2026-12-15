@@ -407,7 +407,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {/* 1. Summary Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Liquid (Aset Lancar) */}
-        <div className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md hover:border-blue-300/90 motion-reduce:transition-none motion-reduce:transform-none">
+        <div className="group bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex items-center space-x-4 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-sm hover:border-blue-300/90 motion-reduce:transition-none motion-reduce:transform-none">
           <div className="p-3 bg-blue-50 text-blue-600 rounded-lg shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-blue-100/80 motion-reduce:transition-none motion-reduce:transform-none">
             <Wallet className="h-6 w-6" />
           </div>
@@ -454,7 +454,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         <div className="lg:col-span-2 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
+              <h3 className="font-bold text-slate-800 text-sm uppercase flex items-center gap-2">
                 <span>Daftar Rekening, Kredit &amp; PayLater</span>
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">Kelola rekening bank, dompet digital, tunai, kartu kredit, serta limit PayLater Anda.</p>
@@ -539,7 +539,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 <div 
                   key={acc.id} 
                   onClick={() => setSelectedAccountId(isSelected ? null : acc.id)}
-                  className={`group bg-gradient-to-br ${cardBg} p-5 rounded-2xl border shadow-xs relative flex flex-col justify-between min-h-[12rem] h-auto transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+                  className={`group bg-gradient-to-br ${cardBg} p-5 rounded-xl border shadow-xs relative flex flex-col justify-between min-h-[12rem] h-auto transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none motion-reduce:transform-none ${
                     isCardBusy ? '' : 'hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 cursor-pointer'
                   } ${
                     isTooltipVisible ? 'z-30' : ''
@@ -554,7 +554,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   {/* Subtle top-edge sheen overlay on hover */}
                   <div
                     aria-hidden="true"
-                    className={`pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-b ${sheenAccent} opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    className={`pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-b ${sheenAccent} opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                       isCardBusy ? '' : 'group-hover:opacity-100'
                     }`}
                   />
@@ -563,20 +563,20 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   <div className="relative z-10 flex justify-between items-start gap-2">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded ${badgeColor}`}>
+                        <span className={`text-xs uppercase font-bold px-2 py-0.5 rounded ${badgeColor}`}>
                           {typeLabel}
                         </span>
                         {(() => {
                           const coaMap = getAccountCoaMapping(acc);
                           return (
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={`Terikat pada Master COA: ${coaMap.code} - ${coaMap.name}`}>
-                              <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400" />
+                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={`Terikat pada Master COA: ${coaMap.code} - ${coaMap.name}`}>
+                              <CheckCircle2 className="h-3 w-3 text-emerald-400" />
                               COA {coaMap.code}
                             </span>
                           );
                         })()}
                         {isSelected && (
-                          <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-600 text-white">
+                          <span className="text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white">
                             Aktif
                           </span>
                         )}
@@ -630,8 +630,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               className="bg-slate-900 border border-slate-700/80 rounded text-slate-100 px-2 py-1 text-xs font-mono focus:outline-none focus:border-blue-500 w-full"
                               placeholder="Nomor Rekening (Terenkripsi di DB)"
                             />
-                            <p className="text-[9px] text-slate-400 flex items-center gap-1">
-                              <Lock className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
+                            <p className="text-xs text-slate-400 flex items-center gap-1">
+                              <Lock className="h-3 w-3 text-emerald-400 shrink-0" />
                               Terenkripsi AES-256-GCM di database (sinkron lintas perangkat)
                             </p>
                           </div>
@@ -663,17 +663,17 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   )}
                                 </button>
                                 <span
-                                  className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-emerald-300/90 bg-emerald-500/15 border border-emerald-400/25 px-1.5 py-0.5 rounded"
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-300/90 bg-emerald-500/15 border border-emerald-400/25 px-1.5 py-0.5 rounded"
                                   title="Nomor rekening disimpan terenkripsi AES-256-GCM di database server dan sinkron di semua perangkat"
                                 >
-                                  <Lock className="h-2.5 w-2.5" />
+                                  <Lock className="h-3 w-3" />
                                   Terenkripsi
                                 </span>
                               </>
                             )}
                           </div>
                         ) : (
-                          <p className="text-[10px] text-slate-500 italic">Dompet fisik / non-rekening</p>
+                          <p className="text-xs text-slate-400 italic">Dompet fisik / non-rekening</p>
                         )}
                       </div>
                     ) : (
@@ -688,8 +688,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 className="bg-slate-900 border border-slate-700/80 rounded text-rose-200 px-2 py-1 text-xs font-mono focus:outline-none focus:border-blue-500 w-full"
                                 placeholder={acc.type === 'paylater' ? 'ID Akun / VA PayLater (Terenkripsi)' : 'Nomor Kartu Kredit (Terenkripsi)'}
                               />
-                              <p className="text-[9px] text-slate-400 flex items-center gap-1">
-                                <Lock className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
+                              <p className="text-xs text-slate-400 flex items-center gap-1">
+                                <Lock className="h-3 w-3 text-emerald-400 shrink-0" />
                                 Terenkripsi AES-256-GCM di database (sinkron lintas perangkat)
                               </p>
                             </div>
@@ -723,10 +723,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     )}
                                   </button>
                                   <span
-                                    className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-emerald-300/90 bg-emerald-500/15 border border-emerald-400/25 px-1.5 py-0.5 rounded shrink-0"
+                                    className="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-300/90 bg-emerald-500/15 border border-emerald-400/25 px-1.5 py-0.5 rounded shrink-0"
                                     title="Nomor kartu / ID PayLater disimpan terenkripsi AES-256-GCM di database server dan sinkron di semua perangkat"
                                   >
-                                    <Lock className="h-2.5 w-2.5" />
+                                    <Lock className="h-3 w-3" />
                                     Terenkripsi
                                   </span>
                                 </>
@@ -757,7 +757,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 }}
                                 aria-expanded={isTooltipVisible}
                                 aria-label={`Peringatan overlimit ${acc.name}. Klik untuk detail status.`}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white border border-rose-400/80 text-[10px] font-extrabold uppercase tracking-wider shadow-sm transition cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white border border-rose-400/80 text-xs font-extrabold uppercase shadow-xs transition cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
                               >
                                 <AlertTriangle className="h-3 w-3 shrink-0" />
                                 <span>Overlimit</span>
@@ -767,7 +767,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 <div
                                   role="tooltip"
                                   onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-rose-500/80 shadow-2xl text-xs space-y-2.5 animate-fadeIn cursor-default"
+                                  className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-rose-500/80 shadow-lg text-xs space-y-2.5 animate-fadeIn cursor-default"
                                 >
                                   <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
                                     <div className="flex items-center gap-1.5 text-rose-400 font-bold">
@@ -788,11 +788,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     </button>
                                   </div>
 
-                                  <p className="text-[11px] text-slate-300 leading-relaxed font-normal">
+                                  <p className="text-xs text-slate-300 leading-relaxed font-normal">
                                     Pemakaian <strong className="text-white">{acc.name}</strong> telah melebihi plafon limit kredit yang tersedia sehingga sisa limit bernilai negatif. Kondisi ini berisiko menimbulkan denda overlimit dan beban bunga tambahan.
                                   </p>
 
-                                  <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px]">
+                                  <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1 text-xs">
                                     <div className="flex justify-between gap-3">
                                       <span className="text-slate-400">Plafon Limit</span>
                                       <span className="font-mono tabular-nums text-slate-200">
@@ -829,7 +829,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                         initiatePayment(acc);
                                         setPaymentAmount(displayOverlimitAmount.toString());
                                       }}
-                                      className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition cursor-pointer text-center whitespace-nowrap shrink-0"
+                                      className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer text-center whitespace-nowrap shrink-0"
                                     >
                                       Bayar Selisih Overlimit ({formatterIDR.format(displayOverlimitAmount)})
                                     </button>
@@ -842,7 +842,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         
                         {/* Custom visual progress bar for used limit */}
                         <div className="space-y-1">
-                          <div className="flex justify-between text-[10px] font-bold text-slate-400">
+                          <div className="flex justify-between text-xs font-bold text-slate-400">
                             <span>Batas Pemakaian</span>
                             <span className={`font-mono tabular-nums ${isOverlimit || usedLimitPercent >= 90 ? 'text-rose-400' : usedLimitPercent >= 75 ? 'text-amber-400' : 'text-slate-300'}`}>
                               {usedLimitPercent.toFixed(0)}% Terpakai{isOverlimit ? ' · Overlimit' : ''}
@@ -859,25 +859,25 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         </div>
 
                         {isOverlimit && (
-                          <p className="text-[10px] font-semibold text-rose-300 font-mono tabular-nums">
+                          <p className="text-xs font-semibold text-rose-300 font-mono tabular-nums">
                             Melebihi batas limit sebesar {formatterIDR.format(displayOverlimitAmount)}
                           </p>
                         )}
 
                         {/* Credit stats list */}
-                        <div className="grid grid-cols-3 gap-2 text-[10px] pt-1 font-semibold text-slate-400">
+                        <div className="grid grid-cols-3 gap-2 text-xs pt-1 font-semibold text-slate-400">
                           <div>
-                            <span className="block text-[8px] text-slate-500 uppercase tracking-widest">Sisa Limit</span>
+                            <span className="block text-xs text-slate-400">Sisa Limit</span>
                             <span className={`font-mono tabular-nums text-xs ${isOverlimit ? 'text-rose-400 font-bold' : 'text-slate-200'}`}>
                               {formatterIDR.format(acc.currentBalance)}
                             </span>
                           </div>
                           <div className="text-center">
-                            <span className="block text-[8px] text-slate-500 uppercase tracking-widest font-bold">Hutang Terpakai</span>
+                            <span className="block text-xs text-slate-400 font-bold">Hutang Terpakai</span>
                             <span className="text-rose-300 font-mono tabular-nums text-xs block">{formatterIDR.format(accountCreditBill)}</span>
                           </div>
                           <div className="text-right">
-                            <span className="block text-[8px] text-slate-500 uppercase tracking-widest font-bold">Jatuh Tempo</span>
+                            <span className="block text-xs text-slate-400 font-bold">Jatuh Tempo</span>
                             <span className="text-amber-300 font-mono tabular-nums text-xs block">{acc.dueDay ? `Tgl ${acc.dueDay}` : '-'}</span>
                           </div>
                         </div>
@@ -888,14 +888,14 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           const isSyncedWithLedger = Math.abs(recon.usedLimit - recon.ledgerLiability) < 1;
                           const hasSharedCoaControl = Math.abs(recon.coaControlLiability - recon.ledgerLiability) >= 1;
                           return (
-                            <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-[10px]">
+                            <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-xs">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                                  <Calendar className="h-3 w-3 text-slate-500" />
+                                <span className="text-xs font-bold text-slate-400 flex items-center gap-1">
+                                  <Calendar className="h-3 w-3 text-slate-400" />
                                   Awal Buku: {acc.openingDate || 'Belum diset'}
                                 </span>
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${
+                                  className={`px-1.5 py-0.5 rounded text-xs font-bold ${
                                     isSyncedWithLedger
                                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                                       : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
@@ -911,27 +911,27 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               </div>
                               {uiMode === 'advanced' ? (
                                 <>
-                                  <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-[9px]">
+                                  <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-xs">
                                     <div>
-                                      <span className="text-slate-500 block">Hutang Awal</span>
+                                      <span className="text-slate-400 block">Hutang Awal</span>
                                       <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
                                     </div>
                                     <div className="text-center">
-                                      <span className="text-slate-500 block">Tagihan (Used)</span>
+                                      <span className="text-slate-400 block">Tagihan</span>
                                       <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
                                     </div>
                                     <div className="text-right">
-                                      <span className="text-slate-500 block">Sub-Ledger COA</span>
+                                      <span className="text-slate-400 block">Buku Besar</span>
                                       <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
                                     </div>
                                   </div>
                                   {hasSharedCoaControl && (
-                                    <p className="text-[8px] font-mono text-slate-400">
+                                    <p className="text-xs font-mono text-slate-400">
                                       Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
                                     </p>
                                   )}
                                   {acc.openingBalanceEntryId && (
-                                    <p className="text-[8px] font-mono text-slate-500 truncate">
+                                    <p className="text-xs font-mono text-slate-400 truncate">
                                       ID Jurnal Awal: {acc.openingBalanceEntryId}
                                     </p>
                                   )}
@@ -939,28 +939,28 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               ) : (
                                 <details
                                   onClick={(e) => e.stopPropagation()}
-                                  className="text-[9px] text-slate-400"
+                                  className="text-xs text-slate-400"
                                 >
                                   <summary className="cursor-pointer hover:text-slate-200 font-semibold select-none">
-                                    Detail Akuntansi (Sub-Ledger COA)
+                                    Detail Akuntansi (Buku Besar COA)
                                   </summary>
                                   <div className="mt-1.5 space-y-1">
                                     <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5">
                                       <div>
-                                        <span className="text-slate-500 block">Hutang Awal</span>
+                                        <span className="text-slate-400 block">Hutang Awal</span>
                                         <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
                                       </div>
                                       <div className="text-center">
-                                        <span className="text-slate-500 block">Tagihan</span>
+                                        <span className="text-slate-400 block">Tagihan</span>
                                         <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
                                       </div>
                                       <div className="text-right">
-                                        <span className="text-slate-500 block">Buku Besar</span>
+                                        <span className="text-slate-400 block">Buku Besar</span>
                                         <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
                                       </div>
                                     </div>
                                     {hasSharedCoaControl && (
-                                      <p className="text-[8px] font-mono text-slate-400">
+                                      <p className="text-xs font-mono text-slate-400">
                                         Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
                                       </p>
                                     )}
@@ -996,7 +996,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sumber Pembayaran</label>
+                        <label className="block text-xs font-bold text-slate-400 mb-1">Sumber Pembayaran</label>
                         <select
                           value={sourceAccountId}
                           onChange={(e) => setSourceAccountId(e.target.value)}
@@ -1015,7 +1015,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Jumlah Bayar</label>
+                          <label className="block text-xs font-bold text-slate-400 mb-1">Jumlah Bayar</label>
                           <FormattedNumberInput
                             value={paymentAmount}
                             onChange={(val) => setPaymentAmount(val)}
@@ -1029,13 +1029,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setPaymentAmount(accountCreditBill.toString()); }}
-                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded text-[10px] font-semibold h-7"
+                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded text-xs font-semibold h-7"
                           >
                             Lunas
                           </button>
                           <button
                             type="submit"
-                            className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded text-[10px] font-bold h-7 cursor-pointer flex items-center gap-1"
+                            className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded text-xs font-bold h-7 cursor-pointer flex items-center gap-1"
                           >
                             <Check className="h-3 w-3" /> Bayar
                           </button>
@@ -1053,7 +1053,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         const projectedBill = getAccountCreditBill(projectedCard);
 
                         return (
-                          <div className="bg-slate-950/90 border border-slate-800 rounded-lg p-2 space-y-1 text-[10px]">
+                          <div className="bg-slate-950/90 border border-slate-800 rounded-lg p-2 space-y-1 text-xs">
                             <div className="flex justify-between gap-2">
                               <span className="text-slate-400">Saldo {sourceAcc.name}:</span>
                               <span className={`font-mono tabular-nums font-bold ${projectedSource.currentBalance < 0 ? 'text-rose-400' : 'text-slate-200'}`}>
@@ -1077,14 +1077,14 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     <div className="flex justify-between items-end border-t border-slate-850/80 pt-3 mt-2">
                       {!isCreditOrPaylater ? (
                         <div>
-                          <p className="text-[8px] text-slate-500 uppercase font-bold tracking-widest">Saldo Saat Ini</p>
+                          <p className="text-xs text-slate-400 font-bold">Saldo Saat Ini</p>
                           <p className="font-mono font-bold text-slate-100 text-base leading-tight mt-0.5">
                             {formatterIDR.format(acc.currentBalance)}
                           </p>
                         </div>
                       ) : (
                         <div>
-                          <p className="text-[8px] text-slate-500 uppercase font-bold tracking-widest">Total Limit {acc.type === 'paylater' ? 'PayLater' : 'Kartu'}</p>
+                          <p className="text-xs text-slate-400 font-bold">Total Limit {acc.type === 'paylater' ? 'PayLater' : 'Kartu'}</p>
                           <p className="font-mono font-bold text-rose-300 text-base leading-tight mt-0.5">
                             {formatterIDR.format(acc.creditLimit || 0)}
                           </p>
@@ -1096,10 +1096,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           <button
                             onClick={(e) => { e.stopPropagation(); initiatePayment(acc); }}
                             disabled={accountCreditBill <= 0}
-                            className={`text-[10px] font-bold py-1 px-2.5 rounded-lg transition-all duration-150 shrink-0 ${
+                            className={`text-xs font-bold py-1 px-2.5 rounded-lg transition-all duration-150 shrink-0 ${
                               accountCreditBill > 0
-                                ? 'bg-rose-600 hover:bg-rose-500 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-sm cursor-pointer'
-                                : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                ? 'bg-rose-600 hover:bg-rose-500 hover:-translate-y-0.5 active:translate-y-0 text-white shadow-xs cursor-pointer'
+                                : 'bg-slate-800 text-slate-400 cursor-not-allowed'
                             }`}
                             title="Bayar tagihan ini untuk memulihkan limit"
                           >
@@ -1112,7 +1112,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             className="flex flex-wrap items-center gap-1.5 bg-slate-900 p-1.5 rounded-lg border border-slate-800"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide px-1 shrink-0">
+                            <span className="text-xs font-bold text-slate-400 px-1 shrink-0">
                               {isCreditOrPaylater ? 'Limit:' : 'Saldo:'}
                             </span>
                             <FormattedNumberInput
@@ -1124,7 +1124,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             />
                             {isCreditOrPaylater && (
                               <>
-                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide px-1 shrink-0">
+                                <span className="text-xs font-bold text-slate-400 px-1 shrink-0">
                                   Hutang Awal:
                                 </span>
                                 <FormattedNumberInput
@@ -1134,7 +1134,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   className="bg-slate-950 border border-slate-850 rounded text-slate-100 px-2 py-1 text-xs font-mono w-24 focus:outline-none focus:border-blue-500 font-bold"
                                   placeholder="0"
                                 />
-                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide px-1 shrink-0">
+                                <span className="text-xs font-bold text-slate-400 px-1 shrink-0">
                                   Tgl Awal:
                                 </span>
                                 <input
@@ -1142,19 +1142,19 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   value={tempOpeningDate}
                                   onChange={(e) => setTempOpeningDate(e.target.value)}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="bg-slate-950 border border-slate-850 rounded text-slate-100 px-2 py-1 text-[11px] font-mono focus:outline-none focus:border-blue-500"
+                                  className="bg-slate-950 border border-slate-850 rounded text-slate-100 px-2 py-1 text-xs font-mono focus:outline-none focus:border-blue-500"
                                 />
                               </>
                             )}
                             <button
                               onClick={(e) => { e.stopPropagation(); saveEditing(acc.id); }}
-                              className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 shrink-0"
+                              className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-2 py-1.5 rounded cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 shrink-0"
                             >
                               Simpan
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); setEditingId(null); }}
-                              className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold px-2 py-1.5 rounded cursor-pointer transition-colors duration-150 shrink-0"
+                              className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-2 py-1.5 rounded cursor-pointer transition-colors duration-150 shrink-0"
                             >
                               Batal
                             </button>
@@ -1162,7 +1162,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         ) : (
                           <button
                             onClick={(e) => { e.stopPropagation(); startEditing(acc); }}
-                            className="text-[10px] bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white font-bold py-1 px-2.5 rounded-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shrink-0"
+                            className="text-xs bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white font-bold py-1 px-2.5 rounded-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shrink-0"
                             title={isCreditOrPaylater ? "Ubah nama & limit" : "Ubah nama & saldo awal"}
                           >
                             Edit Akun
@@ -1197,12 +1197,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
           {/* Selected Account Transactions Panel */}
           {selectedAccount ? (
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 animate-slide-in mt-6">
+            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4 animate-slide-in mt-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
                   <AccountBrandBadge account={selectedAccount} size="md" />
                   <div>
-                    <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">
+                    <h3 className="font-bold text-slate-800 text-sm uppercase">
                       Histori Jurnal: {selectedAccount.name}
                     </h3>
                     <p className="text-xs text-slate-600 mt-0.5">
@@ -1238,7 +1238,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </div>
                 ) : (
                   <table className="w-full text-left text-xs text-slate-600">
-                    <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-semibold text-xs border-b border-slate-100 sticky top-0">
+                    <thead className="bg-slate-50 text-slate-600 uppercase font-semibold text-xs border-b border-slate-100 sticky top-0">
                       <tr>
                         <th className="py-2.5 px-3">Tanggal</th>
                         <th className="py-2.5 px-3">Kategori</th>
@@ -1253,7 +1253,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             {tx.date}
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 text-xs">
                               <CategoryIconBadge
                                 categoryName={tx.category}
                                 transactionType={tx.type}
@@ -1287,15 +1287,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
         {/* Right: Add Account Form */}
         <div>
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
               <Plus className="h-5 w-5 text-blue-600" />
-              <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider">Tambah Akun Baru</h3>
+              <h3 className="font-bold text-slate-800 text-sm uppercase">Tambah Akun Baru</h3>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Nama Akun / Rekening</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Nama Akun / Rekening</label>
                 <input
                   type="text"
                   placeholder={
@@ -1311,7 +1311,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Tipe Akun</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">Tipe Akun</label>
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value as AccountType)}
@@ -1326,7 +1326,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">
                   Ikon Merek / Rekening
                 </label>
                 <div className="flex items-center justify-between gap-2">
@@ -1344,7 +1344,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
               {(type === 'bank' || type === 'credit-card' || type === 'paylater') && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">
                     {type === 'credit-card' ? 'Nomor Kartu Kredit (Opsional)' : type === 'paylater' ? 'ID Akun / Virtual Account (Opsional)' : 'Nomor Rekening'}
                   </label>
                   <input
@@ -1366,8 +1366,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-                  {isSelectedCreditOrPaylater ? 'Limit Kredit / PayLater Maksimal' : 'Saldo Awal (Starting Balance)'}
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                  {isSelectedCreditOrPaylater ? 'Limit Kredit / PayLater Maksimal' : 'Saldo Awal'}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
@@ -1389,7 +1389,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               {isSelectedCreditOrPaylater && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3 text-amber-700" />
                       Saldo Awal Hutang (Pemakaian Berjalan)
                     </label>
@@ -1408,7 +1408,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                    <label className="block text-xs font-bold text-slate-600 mb-1.5">
                       Tanggal Awal Pembukuan Kredit
                     </label>
                     <input
@@ -1423,7 +1423,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3 text-blue-600" />
                       Tanggal Jatuh Tempo Bulanan (1-31)
                     </label>
@@ -1450,7 +1450,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                         <Percent className="h-3 w-3 text-blue-600" />
                         Bunga Setahun (APR %)
                       </label>
@@ -1466,7 +1466,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                         <DollarSign className="h-3 w-3 text-emerald-700" />
                         Cicilan Min Bulanan (Rp)
                       </label>
@@ -1504,12 +1504,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {confirmModal && confirmModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setConfirmModal(null)} />
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-rose-700">
               <div className="p-2 bg-rose-50 rounded-lg">
                 <AlertCircle className="h-5 w-5 text-rose-700" />
               </div>
-              <h4 className="font-black text-slate-800 text-xs uppercase tracking-wider">{confirmModal.title}</h4>
+              <h4 className="font-black text-slate-800 text-xs uppercase">{confirmModal.title}</h4>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
               {confirmModal.message}
@@ -1540,12 +1540,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {alertModal && alertModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setAlertModal(null)} />
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-blue-600">
               <div className="p-2 bg-blue-50 rounded-lg">
                 <Info className="h-5 w-5 text-blue-600" />
               </div>
-              <h4 className="font-black text-slate-800 text-xs uppercase tracking-wider">{alertModal.title}</h4>
+              <h4 className="font-black text-slate-800 text-xs uppercase">{alertModal.title}</h4>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-semibold">
               {alertModal.message}
@@ -1566,11 +1566,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {syncReportModal && syncReportModal.isOpen && syncReportModal.report && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 animate-fadeIn">
           <div className="fixed inset-0 bg-slate-950/60 transition-opacity" onClick={() => setSyncReportModal({ isOpen: false, report: null })} />
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-lg max-w-lg w-full overflow-hidden relative z-10 p-6 space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-lg w-full overflow-hidden relative z-10 p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2 text-emerald-700">
                 <CheckCircle2 className="h-6 w-6" />
-                <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
+                <h3 className="font-extrabold text-slate-800 text-sm uppercase">
                   Hasil Sinkronisasi Manual Akun &amp; COA
                 </h3>
               </div>
@@ -1588,7 +1588,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             </p>
 
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 max-h-60 overflow-y-auto">
-              <div className="text-xs font-bold text-slate-600 uppercase tracking-wider flex justify-between border-b border-slate-200 pb-1.5">
+              <div className="text-xs font-bold text-slate-600 uppercase flex justify-between border-b border-slate-200 pb-1.5">
                 <span>Akun Rekening</span>
                 <span>Terkoneksi Master COA</span>
               </div>

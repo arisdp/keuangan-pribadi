@@ -152,7 +152,7 @@ export const FixedAssetDepreciationDetail: React.FC<FixedAssetDepreciationDetail
     <div className="px-4 py-3.5 bg-slate-50/75 border-t border-slate-200/80 space-y-3">
       {/* Progress Bar Durasi Nilai Buku */}
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 font-bold text-slate-700">
             <Clock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             <span>
@@ -198,7 +198,7 @@ export const FixedAssetDepreciationDetail: React.FC<FixedAssetDepreciationDetail
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
             Perolehan{' '}
             <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -220,7 +220,7 @@ export const FixedAssetDepreciationDetail: React.FC<FixedAssetDepreciationDetail
       </div>
 
       {/* Rincian Akumulasi Penyusutan & Nilai Buku */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 text-[11px]">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 text-xs">
         <div className="space-y-0.5">
           <span className="text-slate-500 block">Basis Nilai Buku</span>
           <span className="font-mono tabular-nums font-bold text-slate-900 block">
@@ -271,7 +271,7 @@ export const FixedAssetDepreciationDetail: React.FC<FixedAssetDepreciationDetail
       </div>
 
       {/* Footer Info / Aksi Posting Inline */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs">
         <span className="text-slate-500">
           Status: <strong className={statusTextTone}>{lifecycle.lifecycleStatus}</strong>
           {lifecycle.pendingDepreciationAmount > 0 && (
@@ -296,7 +296,7 @@ export const FixedAssetDepreciationDetail: React.FC<FixedAssetDepreciationDetail
                 e.stopPropagation();
                 onSyncFixedAssetDepreciation(asset.id);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className="h-3 w-3" />
               <span>Catat Penyusutan Nilai</span>
@@ -402,7 +402,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
     <motion.section
       variants={cardVariants}
       aria-label="Posisi Keuangan Saat Ini"
-      className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"
+      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
@@ -448,7 +448,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
 
       {/* Unified 3-Column Executive Snapshot Strip: Total Saldo Bersih, Total Aset & Total Kewajiban */}
       <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 border-b border-slate-100 pb-5">
-        {/* 1. Total Saldo Bersih (Net Worth) */}
+        {/* 1. Total Kekayaan Bersih */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -456,7 +456,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           className="pb-4 md:pb-0 md:pr-5 space-y-1"
         >
           <span className="text-xs font-bold text-slate-500 block">
-            Total Saldo Bersih (Net Worth)
+            Total Kekayaan Bersih
           </span>
           <div
             className={`text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight ${
@@ -470,7 +470,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               duration={0.85}
             />
           </div>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-xs text-slate-500 font-medium">
             {netWorth >= 0 ? (
               <>
                 Aset − Kewajiban · Ekuitas bersih{' '}
@@ -503,7 +503,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               delay={0.06}
             />
           </div>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-xs text-slate-500 font-medium">
             Kas &amp; bank, dana darurat, investasi, dan aset tetap bersih
           </p>
         </motion.div>
@@ -529,7 +529,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               delay={0.12}
             />
           </div>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-xs text-slate-500 font-medium">
             {totalDebts > 0 ? (
               <>
                 Pinjaman, KPR &amp; tagihan kredit ·{' '}
@@ -556,7 +556,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 font-medium">
           <span>Komposisi Bruto Aset Aktif</span>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-slate-600 font-medium">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 font-medium">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block shrink-0" />
               Kas Likuid{' '}
@@ -570,7 +570,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600 inline-block shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block shrink-0" />
               Investasi{' '}
               <span className="font-mono tabular-nums font-bold text-slate-800">
                 <AnimatedKpiNumber
@@ -611,7 +611,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{ duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-indigo-600 h-full origin-left"
+              className="bg-blue-600 h-full origin-left"
               style={{ width: `${investPct}%` }}
               title={`Investasi: ${investPct.toFixed(1)}%`}
             />
@@ -652,7 +652,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 <Wallet className="h-3.5 w-3.5 text-blue-600" />
                 Kas Likuid
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-slate-400">
+              <span className="font-mono tabular-nums text-xs text-slate-400">
                 <AnimatedKpiNumber
                   value={liquidPct}
                   precision={1}
@@ -670,7 +670,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 duration={0.8}
               />
             </div>
-            <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
+            <div className="text-xs text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Kas &amp; Bank ({liquidAccounts.length})</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -697,7 +697,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center justify-between w-full text-[11px] font-bold text-blue-600 pt-1">
+          <span className="inline-flex items-center justify-between w-full text-xs font-bold text-blue-600 pt-1">
             <span>Lihat rincian item</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
@@ -716,10 +716,10 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
               <span className="flex items-center gap-1.5">
-                <TrendingUp className="h-3.5 w-3.5 text-indigo-600" />
+                <TrendingUp className="h-3.5 w-3.5 text-blue-600" />
                 Aset Investasi
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-slate-400">
+              <span className="font-mono tabular-nums text-xs text-slate-400">
                 <AnimatedKpiNumber
                   value={investPct}
                   precision={1}
@@ -737,7 +737,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 duration={0.8}
               />
             </div>
-            <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
+            <div className="text-xs text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Instrumen Aktif</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -762,7 +762,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center justify-between w-full text-[11px] font-bold text-indigo-600 pt-1">
+          <span className="inline-flex items-center justify-between w-full text-xs font-bold text-blue-600 pt-1">
             <span>Lihat rincian item</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
@@ -784,7 +784,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 <Building2 className="h-3.5 w-3.5 text-amber-600" />
                 Aset Tetap (Net)
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-slate-400">
+              <span className="font-mono tabular-nums text-xs text-slate-400">
                 <AnimatedKpiNumber
                   value={fixedPct}
                   precision={1}
@@ -802,7 +802,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 duration={0.8}
               />
             </div>
-            <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
+            <div className="text-xs text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Nilai Dasar / Ekuitas</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -833,7 +833,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center justify-between w-full text-[11px] font-bold text-amber-700 pt-1">
+          <span className="inline-flex items-center justify-between w-full text-xs font-bold text-amber-700 pt-1">
             <span>
               Rincian ({fixedAssetRows.length} aset
               {batchAssetDepreciation.pendingCount > 0
@@ -861,7 +861,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 <CreditCard className="h-3.5 w-3.5 text-rose-600" />
                 Total Kewajiban
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-rose-600 font-bold">
+              <span className="font-mono tabular-nums text-xs text-rose-600 font-bold">
                 <AnimatedKpiNumber
                   value={
                     totalCurrentAssets > 0
@@ -885,7 +885,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 format={(v) => (v > 0 ? `-${formatValue(v)}` : formatValue(0))}
               />
             </div>
-            <div className="text-[11px] text-slate-500 space-y-0.5 pt-1">
+            <div className="text-xs text-slate-500 space-y-0.5 pt-1">
               <div className="flex justify-between gap-2">
                 <span>Pinjaman &amp; KPR</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -912,7 +912,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center justify-between w-full text-[11px] font-bold text-rose-600 pt-1">
+          <span className="inline-flex items-center justify-between w-full text-xs font-bold text-rose-600 pt-1">
             <span>Lihat rincian item</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
@@ -929,7 +929,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           aria-labelledby="net-worth-modal-title"
         >
           <div
-            className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg overflow-hidden flex flex-col max-h-[85vh]"
+            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden flex flex-col max-h-[85vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -940,7 +940,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                     activeNetWorthModal === 'liquid'
                       ? 'bg-blue-50 text-blue-600'
                       : activeNetWorthModal === 'investment'
-                      ? 'bg-indigo-50 text-indigo-600'
+                      ? 'bg-blue-50 text-blue-600'
                       : activeNetWorthModal === 'fixed'
                       ? 'bg-amber-50 text-amber-700'
                       : 'bg-rose-50 text-rose-600'
@@ -963,7 +963,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
                     {activeNetWorthModal === 'liquid' &&
-                      `${liquidAccounts.length} rekening likuid aktif · Dana Darurat tergabung ke likuiditas`}
+                      `${liquidAccounts.length} rekening kas aktif, termasuk dana darurat`}
                     {activeNetWorthModal === 'investment' &&
                       `${investments.length} instrumen aktif · Nilai pasar & imbal hasil terkini`}
                     {activeNetWorthModal === 'fixed' &&
@@ -978,7 +978,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
 
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-right hidden sm:block">
-                  <span className="text-[11px] font-semibold text-slate-400 block">
+                  <span className="text-xs font-semibold text-slate-400 block">
                     Total Kategori
                   </span>
                   <span
@@ -1010,7 +1010,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
                   {liquidAccounts.length === 0 && totalEmergency <= 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500">
-                      Belum ada rekening likuid atau saldo dana darurat terdaftar.
+                      Belum ada rekening kas atau dana darurat yang terdaftar.
                     </div>
                   ) : (
                     <>
@@ -1025,7 +1025,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                               <span className="font-bold text-slate-800 block truncate">
                                 {acc.name}
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-xs text-slate-500">
                                 {acc.type === 'e-wallet'
                                   ? 'Dompet Digital'
                                   : acc.type === 'cash'
@@ -1042,7 +1042,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                       <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs bg-slate-50/70">
                         <div className="min-w-0">
                           <span className="font-bold text-slate-800 block">Dana Darurat</span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-xs text-slate-500">
                             Cadangan likuid khusus kondisi darurat
                           </span>
                         </div>
@@ -1076,7 +1076,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                             <span className="font-bold text-slate-800 block truncate">
                               {inv.name}
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               {inv.category}
                               {inv.quantity || inv.units
                                 ? ` · ${inv.quantity ?? inv.units} ${inv.unitName || 'unit'}`
@@ -1088,7 +1088,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                               {formatValue(marketValue)}
                             </span>
                             <span
-                              className={`font-mono tabular-nums text-[11px] font-semibold ${
+                              className={`font-mono tabular-nums text-xs font-semibold ${
                                 gain >= 0 ? 'text-emerald-600' : 'text-rose-600'
                               }`}
                             >
@@ -1111,7 +1111,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                         <div className="text-xs font-extrabold text-slate-900">
                           {batchAssetDepreciation.pendingCount} Aset Siap Posting Jurnal Penyusutan
                         </div>
-                        <p className="text-[11px] text-slate-600 font-medium">
+                        <p className="text-xs text-slate-600 font-medium">
                           {uiMode === 'advanced'
                             ? 'Akumulasi draft penyusutan non-kas (Dr 5960 / Cr 1690): '
                             : 'Akumulasi estimasi penyusutan nilai aset tetap: '}
@@ -1182,7 +1182,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                                   <span className="font-bold text-slate-800 block truncate">
                                     {asset.name}
                                   </span>
-                                  <span className="text-[11px] text-slate-500 block">
+                                  <span className="text-xs text-slate-500 block">
                                     {asset.category} · Dasar{' '}
                                     <span className="font-mono tabular-nums font-semibold text-slate-700">
                                       {formatValue(val.basisValue)}
@@ -1218,7 +1218,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                                         onSyncFixedAssetDepreciation(asset.id);
                                       }}
                                       title={dep.draftAdjustment.note}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
                                     >
                                       <RefreshCw className="h-3 w-3" />
                                       <span>
@@ -1270,7 +1270,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                                 <span className="font-bold text-slate-800 block truncate">
                                   {debt.name}
                                 </span>
-                                <span className="text-[11px] text-slate-500">
+                                <span className="text-xs text-slate-500">
                                   {debt.category} · Bunga {debt.interestRate}%/thn
                                 </span>
                               </div>
@@ -1295,7 +1295,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                                   <span className="font-bold text-slate-800 block truncate">
                                     {acc.name}
                                   </span>
-                                  <span className="text-[11px] text-slate-500">
+                                  <span className="text-xs text-slate-500">
                                     {acc.type === 'credit-card'
                                       ? 'Tagihan Kartu Kredit'
                                       : 'Tagihan PayLater'}
@@ -1389,7 +1389,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
   return (
     <motion.div
       variants={cardVariants}
-      className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4"
+      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
@@ -1414,7 +1414,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
           {/* Ringkasan Historis 6 Bulan / Proyeksi +3 Bulan */}
           <div className="flex items-center gap-4">
             <div className="text-left lg:text-right">
-              <span className="text-[11px] font-semibold text-slate-500 block">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Perubahan 6 Bulan
               </span>
               <div className="flex items-center gap-1 lg:justify-end">
@@ -1440,7 +1440,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
 
             {showProjection && (
               <div className="text-left lg:text-right border-l border-slate-200 pl-4">
-                <span className="text-[11px] font-semibold text-blue-600 block">
+                <span className="text-xs font-semibold text-blue-600 block">
                   Proyeksi +3 Bulan
                 </span>
                 <div className="flex items-center gap-1.5 lg:justify-end">
@@ -1542,20 +1542,20 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
                           {point.monthLabel}
                         </span>
                         <span
-                          className={`text-[10px] font-bold ${
+                          className={`text-xs font-bold ${
                             point.isProjection ? 'text-blue-600' : 'text-slate-400'
                           }`}
                         >
                           {point.isProjection ? 'Proyeksi 3 Bulan' : 'Realisasi Historis'}
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                      <span className="text-xs font-mono tabular-nums text-slate-400">
                         s.d. {point.cutoffDate}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
                       <span className="text-slate-600 font-semibold">
-                        {point.isProjection ? 'Est. Net Worth' : 'Net Worth'}
+                        {point.isProjection ? 'Perkiraan Kekayaan Bersih' : 'Kekayaan Bersih'}
                       </span>
                       <span
                         className={`font-mono tabular-nums font-black ${
@@ -1582,7 +1582,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
                       </span>
                     </div>
                     {point.isProjection && (
-                      <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-500">
+                      <div className="pt-1 border-t border-slate-100 text-xs text-slate-500">
                         Laju campuran:{' '}
                         <span className="font-mono tabular-nums font-bold text-slate-700">
                           {trendResult.blendedMonthlyGrowth >= 0 ? '+' : ''}
@@ -1601,7 +1601,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
             <Line
               type="monotone"
               dataKey="netWorth"
-              name="Net Worth (Bersih)"
+              name="Kekayaan Bersih"
               stroke={currentNetWorth >= 0 ? '#0f172a' : '#dc2626'}
               strokeWidth={3}
               dot={{ r: 4, fill: '#ffffff', strokeWidth: 2 }}
@@ -1634,7 +1634,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
                 <Line
                   type="monotone"
                   dataKey="projectedNetWorth"
-                  name="Proyeksi Net Worth (+3 Bln)"
+                  name="Perkiraan Kekayaan Bersih (+3 Bln)"
                   stroke={trendResult.projectedNetWorth3M >= 0 ? '#0f172a' : '#dc2626'}
                   strokeWidth={2.5}
                   strokeDasharray="6 4"
@@ -1673,7 +1673,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
       </div>
 
       {showProjection && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
           <span>
             Basis proyeksi: Regresi tren 6 bln (
             <span className="font-mono tabular-nums font-bold text-slate-700">
@@ -1742,7 +1742,7 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
     <motion.section
       variants={cardVariants}
       aria-label="Wawasan AI Prioritas Mingguan"
-      className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"
+      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-5"
     >
       {/* Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
@@ -1764,7 +1764,7 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
           {/* Skor Tren Mingguan & Ringkasan Perbandingan 7 Hari */}
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <div>
-              <span className="text-[11px] font-medium text-slate-500 block">
+              <span className="text-xs font-medium text-slate-500 block">
                 Skor Tren Mingguan
               </span>
               <span className={`font-bold ${trendScoreTone}`}>
@@ -1773,7 +1773,7 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
               </span>
             </div>
             <div className="border-l border-slate-200 pl-4">
-              <span className="text-[11px] font-medium text-slate-500 block">
+              <span className="text-xs font-medium text-slate-500 block">
                 Pengeluaran 7 Hari
               </span>
               <span className="font-mono tabular-nums font-bold text-slate-900">
@@ -1786,7 +1786,7 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
               </span>
             </div>
             <div className="border-l border-slate-200 pl-4">
-              <span className="text-[11px] font-medium text-slate-500 block">
+              <span className="text-xs font-medium text-slate-500 block">
                 vs Minggu Sebelumnya
               </span>
               <span className={`font-mono tabular-nums font-bold ${weekDeltaTone}`}>
@@ -1839,7 +1839,7 @@ export const WawasanAI: React.FC<WawasanAIProps> = ({
                 className="p-4 sm:p-5 flex flex-col justify-between gap-4 hover:bg-white transition-colors"
               >
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 text-xs">
                     <span className={`inline-flex items-center gap-1.5 font-bold ${urgencyStyle}`}>
                       {item.severity === 'high' ? (
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -2916,7 +2916,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-6">
       {/* Top Header Bar with Title, Time Range Filter, and Focus Mode Toggle */}
-      <motion.div variants={cardVariants} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 bg-white p-4 sm:p-4.5 rounded-2xl shadow-xs border">
+      <motion.div variants={cardVariants} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 bg-white p-4 sm:p-4.5 rounded-xl shadow-xs border">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Wallet className="h-5 w-5 text-blue-600 shrink-0" aria-hidden="true" />
@@ -2930,7 +2930,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
           {/* Kontrol Filter Rentang Waktu */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shadow-2xs overflow-x-auto max-w-full scrollbar-none">
-            <span className="text-[10px] font-extrabold uppercase text-slate-500 px-2 tracking-wider flex items-center gap-1 shrink-0">
+            <span className="text-xs font-extrabold uppercase text-slate-500 px-2 tracking-wider flex items-center gap-1 shrink-0">
               <Calendar className="h-3.5 w-3.5 text-blue-600" /> Filter:
             </span>
             {[
@@ -3058,7 +3058,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {(upcomingPayments.length > 0 || budgetAlerts.length > 0) && (
         <div className="space-y-2.5">
           {upcomingPayments.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="p-2 bg-amber-100 text-amber-800 rounded-xl shrink-0">
                   <Bell className="h-4 w-4" />
@@ -3072,7 +3072,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       <span key={`up-${p.type}-${p.id}`} className="inline-flex items-center gap-1.5">
                         <strong className="font-bold">{p.name}</strong>
                         <span className="font-mono tabular-nums font-semibold">{formatValue(p.amount)}</span>
-                        <span className="text-[11px] font-bold text-rose-700">
+                        <span className="text-xs font-bold text-rose-700">
                           · {p.daysLeft < 0 ? `Lewat ${Math.abs(p.daysLeft)} hr` : p.daysLeft === 0 ? 'Hari ini' : `Sisa ${p.daysLeft} hr`}
                         </span>
                       </span>
@@ -3092,7 +3092,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           )}
 
           {budgetAlerts.length > 0 && (
-            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="p-2 bg-rose-100 text-rose-700 rounded-xl shrink-0">
                   <AlertTriangle className="h-4 w-4" />
@@ -3127,7 +3127,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       )}
 
       {/* NAVIGASI SUB-TAB DASHBOARD (3 FOKUS UTAMA AGAR RINGKAS & MUDAH DIBACA) */}
-      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
+      <div className="bg-white p-1.5 rounded-xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
         {([
           { id: 'overview', label: 'Ringkasan Utama', icon: Wallet },
           { id: 'trends', label: 'Tren & Arus Kas', icon: TrendingUp },
@@ -3200,13 +3200,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           />
 
           {/* Pintas Cepat ke Modul Khusus & Laporan Mendalam */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
                   Akses Cepat
                 </h3>
-                <p className="text-[11px] text-slate-500 font-medium">
+                <p className="text-xs text-slate-500 font-medium">
                   Akses langsung kalkulator pajak, anggaran, utang, investasi, dan laporan akuntansi lengkap di tab khususnya.
                 </p>
               </div>
@@ -3272,7 +3272,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           />
 
           {/* Distribusi Kategori Pengeluaran (1 Grafik Terpadu: Donut / Batang) */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
@@ -3352,7 +3352,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Total</span>
+                    <span className="text-xs font-bold uppercase text-slate-400 tracking-wider">Total</span>
                     <span className="text-xs font-black text-slate-900 font-mono tabular-nums">
                       {formatCompactValue(totalPeriodExpense)}
                     </span>
@@ -3369,7 +3369,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         <span className="text-slate-700 font-semibold truncate">{item.name}</span>
                       </div>
                       <div className="flex items-center gap-3 font-mono tabular-nums shrink-0">
-                        <span className="text-[11px] font-bold text-slate-500">{item.pct}%</span>
+                        <span className="text-xs font-bold text-slate-500">{item.pct}%</span>
                         <span className="text-slate-900 font-bold">{formatValue(item.value)}</span>
                       </div>
                     </div>
@@ -3435,7 +3435,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-medium">
                   <span>Merah = Melebihi anggaran (≥100%) · Kuning = Mendekati batas (≥80%)</span>
                   <button
                     type="button"
@@ -3450,7 +3450,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
 
           {/* Prediksi Arus Kas & Estimasi Saldo Akhir Bulan Mendatang */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div className="flex items-start gap-3">
                 <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100 shrink-0">
@@ -3469,26 +3469,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
               <div className="flex flex-wrap items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-600 text-[11px]">Masuk:</span>
+                  <span className="font-bold text-slate-600 text-xs">Masuk:</span>
                   <input
                     type="number"
                     value={forecastIncomeAdjPct}
                     onChange={(e) => setForecastIncomeAdjPct(Number(e.target.value) || 0)}
                     className="w-14 px-1.5 py-1 bg-white border border-slate-200 rounded-lg font-mono font-bold text-slate-800 text-xs text-center focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
-                  <span className="font-mono text-slate-400 text-[11px]">%</span>
+                  <span className="font-mono text-slate-400 text-xs">%</span>
                 </div>
                 <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3">
-                  <span className="font-bold text-slate-600 text-[11px]">Keluar:</span>
+                  <span className="font-bold text-slate-600 text-xs">Keluar:</span>
                   <input
                     type="number"
                     value={forecastExpenseAdjPct}
                     onChange={(e) => setForecastExpenseAdjPct(Number(e.target.value) || 0)}
                     className="w-14 px-1.5 py-1 bg-white border border-slate-200 rounded-lg font-mono font-bold text-slate-800 text-xs text-center focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
-                  <span className="font-mono text-slate-400 text-[11px]">%</span>
+                  <span className="font-mono text-slate-400 text-xs">%</span>
                 </div>
-                <label className="flex items-center gap-1.5 border-l border-slate-200 pl-3 cursor-pointer font-bold text-slate-600 text-[11px]">
+                <label className="flex items-center gap-1.5 border-l border-slate-200 pl-3 cursor-pointer font-bold text-slate-600 text-xs">
                   <input
                     type="checkbox"
                     checked={forecastIncludeUpcomingBills}
@@ -3502,19 +3502,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide block">Kas & Bank Saat Ini</span>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wide block">Kas & Bank Saat Ini</span>
                 <p className="text-base font-black text-slate-900 font-mono tabular-nums">{formatValue(cashFlowForecast.currentLiquidCash)}</p>
               </div>
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide block">Estimasi Akhir Bulan Ini</span>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wide block">Estimasi Akhir Bulan Ini</span>
                 <p className="text-base font-black text-blue-700 font-mono tabular-nums">{formatValue(cashFlowForecast.projectedEndOfCurrentMonthBalance)}</p>
               </div>
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide block">Estimasi Akhir {cashFlowForecast.nextMonthLabel}</span>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wide block">Estimasi Akhir {cashFlowForecast.nextMonthLabel}</span>
                 <p className="text-base font-black text-emerald-700 font-mono tabular-nums">{formatValue(cashFlowForecast.projectedEndOfNextMonthBalance)}</p>
               </div>
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide block">Net Arus Kas {cashFlowForecast.nextMonthLabel}</span>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wide block">Net Arus Kas {cashFlowForecast.nextMonthLabel}</span>
                 <p className={`text-base font-black font-mono tabular-nums ${cashFlowForecast.forecastNextMonthNetCashFlow >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {cashFlowForecast.forecastNextMonthNetCashFlow >= 0 ? '+' : ''}{formatValue(cashFlowForecast.forecastNextMonthNetCashFlow)}
                 </p>
@@ -3525,7 +3525,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                   <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider">Grafik Proyeksi</h4>
-                  <div className="flex items-center gap-1 bg-slate-200/80 p-0.5 rounded-lg text-[11px] font-bold">
+                  <div className="flex items-center gap-1 bg-slate-200/80 p-0.5 rounded-lg text-xs font-bold">
                     <button
                       type="button"
                       onClick={() => setForecastChartView('trend')}
@@ -3579,7 +3579,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider">
                     Estimasi Saldo Per Rekening ({cashFlowForecast.nextMonthLabel})
                   </h4>
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500">
                     {cashFlowForecast.accountEstimations.length} Rekening
                   </span>
                 </div>
@@ -3588,11 +3588,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <div key={acc.id} className="p-3 bg-white rounded-xl border border-slate-200 flex justify-between items-center text-xs">
                       <div className="min-w-0">
                         <span className="font-bold text-slate-800 block truncate">{acc.name}</span>
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase">{acc.type}</span>
+                        <span className="text-xs text-slate-400 font-semibold uppercase">{acc.type}</span>
                       </div>
                       <div className="text-right font-mono tabular-nums shrink-0">
                         <span className="font-bold text-slate-900 block">{formatValue(acc.projectedEndingBalance)}</span>
-                        <span className={`text-[10px] font-bold block ${acc.estimatedChange >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        <span className={`text-xs font-bold block ${acc.estimatedChange >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                           {acc.estimatedChange >= 0 ? '+' : ''}{formatValue(acc.estimatedChange)}
                         </span>
                       </div>
@@ -3621,7 +3621,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               onOpenReports={() => navigateToReport('financial-ratios')}
               onAddTransaction={() => onQuickAction('transactions')}
             />
-            <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="bg-white px-5 py-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2.5">
                 <Target className={`h-4 w-4 shrink-0 ${budgetDisciplineSummary.isHealthy ? 'text-emerald-600' : 'text-amber-600'}`} />
                 <span className="font-bold text-slate-800">Disiplin Anggaran Bulan Ini:</span>
@@ -3655,7 +3655,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         
         <div
           ref={savingsGoalsSectionRef}
-          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 animate-fadeIn transition-all duration-300 hover:border-emerald-300 flex flex-col justify-between"
+          className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4 animate-fadeIn transition-all duration-300 hover:border-emerald-300 flex flex-col justify-between"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -3873,7 +3873,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           )}
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 animate-fadeIn transition-all duration-300 hover:border-amber-300 flex flex-col justify-between">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4 animate-fadeIn transition-all duration-300 hover:border-amber-300 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
@@ -3948,7 +3948,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       )}
 
       {dashboardSubTab === 'trends' && (
-      <div id="cashflow-calendar-section" className="bg-white p-6 rounded-2xl border border-slate-200 space-y-6">
+      <div id="cashflow-calendar-section" className="bg-white p-6 rounded-xl border border-slate-200 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -4004,7 +4004,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 setCalYear(actualYear);
                 setSelectedDateStr(systemTodayStr);
               }}
-              className="text-[10px] font-bold bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg border border-blue-100 transition cursor-pointer"
+              className="text-xs font-bold bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg border border-blue-100 transition cursor-pointer"
               title="Kembali ke Hari Ini"
             >
               Hari Ini ({actualDay} {INDONESIAN_MONTHS[actualMonth - 1]})
@@ -4101,7 +4101,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <div className="flex justify-between items-center w-full">
                       <span className={`text-xs font-bold ${
                         isTodaySimulated 
-                          ? 'bg-amber-500 text-white w-5 h-5 rounded-full flex items-center justify-center font-mono text-[10px] font-black' 
+                          ? 'bg-amber-500 text-white w-5 h-5 rounded-full flex items-center justify-center font-mono text-xs font-black' 
                           : isSelected 
                           ? 'text-blue-700 font-mono font-black' 
                           : 'text-slate-600 font-mono font-bold'
@@ -4112,7 +4112,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         <span className="w-1.5 h-1.5 bg-blue-600 rounded-full absolute top-2.5 right-2.5" />
                       )}
                       {isTodaySimulated && !isSelected && (
-                        <span className="text-[10px] font-bold text-amber-700 uppercase font-mono">KINI</span>
+                        <span className="text-xs font-bold text-amber-700 uppercase font-mono">KINI</span>
                       )}
                     </div>
 
@@ -4220,7 +4220,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs">{tx.category}</span>
                             <span className="text-[9px] text-slate-300 font-semibold">•</span>
-                            <span className="inline-flex items-center gap-1 text-[10px] text-slate-600 font-semibold">
+                            <span className="inline-flex items-center gap-1 text-xs text-slate-600 font-semibold">
                               {matchedAcc && <AccountBrandBadge account={matchedAcc} size="xs" />}
                               <span>{accountName}</span>
                             </span>
@@ -4253,7 +4253,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
       {showGoalModal && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-lg border border-slate-200 space-y-5">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-lg border border-slate-200 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
                 <Target className="h-4 w-4 text-emerald-700" />
@@ -4375,7 +4375,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
       {depositGoalItem && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-lg border border-slate-200 space-y-5">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-lg border border-slate-200 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-extrabold text-slate-800 text-sm">Setor Dana Tabungan</h3>

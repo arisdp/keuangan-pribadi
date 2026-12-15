@@ -94,7 +94,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
             : 'Kritis',
       },
       {
-        name: 'Beban Utang (DTI)',
+        name: 'Beban Cicilan (DTI)',
         Aktual: Number(Math.min(100, metrics.dtiRatio).toFixed(1)),
         'Standar CFP': 30,
         actualLabel: `${metrics.dtiRatio.toFixed(1)}%`,
@@ -150,7 +150,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
   const savingsBadge = getStatusStyle(metrics.savingsStatus);
 
   return (
-    <section className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+    <section className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-start sm:items-center gap-3">
           <div className="p-2.5 rounded-xl bg-slate-900 text-white shrink-0">
@@ -162,11 +162,11 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                 Rasio Kesehatan Keuangan
               </h2>
               <span className="text-xs font-mono tabular-nums font-bold text-slate-500">
-                · Real-Time CFP · Skor {metrics.healthScore}/100
+                · Standar Perencanaan Keuangan · Skor {metrics.healthScore}/100
               </span>
             </div>
             <p className="text-xs text-slate-600 font-medium mt-0.5">
-              Evaluasi otomatis Rasio Likuiditas, Beban Utang terhadap Pendapatan (DTI), dan Rasio Tabungan bulan berjalan terhadap tolok ukur Certified Financial Planner.
+              Evaluasi otomatis kesiapan kas darurat (Likuiditas), beban cicilan terhadap pemasukan (DTI), dan porsi tabungan bulan ini sesuai standar perencanaan keuangan.
             </p>
           </div>
         </div>
@@ -177,7 +177,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
             onClick={onOpenReports}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 max-sm:min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>Lihat Analisis CFP Lengkap</span>
+            <span>Lihat Laporan Kesehatan Lengkap</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         )}
@@ -189,7 +189,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
             Belum Ada Data Transaksi untuk Menghitung Rasio Kesehatan Keuangan
           </p>
           <p className="text-xs text-slate-600 max-w-lg mx-auto">
-            Catat transaksi pemasukan, pengeluaran, tabungan, atau kewajiban cicilan Anda agar rasio likuiditas, DTI, dan rasio tabungan dapat dibandingkan dengan standar CFP.
+            Catat transaksi pemasukan, pengeluaran, tabungan, atau kewajiban cicilan Anda agar kesiapan kas, beban cicilan (DTI), dan rasio tabungan dapat dibandingkan dengan target ideal.
           </p>
           {onAddTransaction && (
             <button
@@ -237,7 +237,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                   </span>
                 </div>
                 <div className="flex justify-between gap-1 text-slate-500">
-                  <span>Standar CFP:</span>
+                  <span>Target Ideal:</span>
                   <span className="font-mono tabular-nums font-bold text-slate-700">
                     &ge; 1.50x
                   </span>
@@ -249,7 +249,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-600">
-                    Beban Utang (DTI)
+                    Beban Cicilan (DTI)
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${dtiBadge.badge}`}
@@ -277,7 +277,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                   </span>
                 </div>
                 <div className="flex justify-between gap-1 text-slate-500">
-                  <span>Batas CFP:</span>
+                  <span>Batas Ideal:</span>
                   <span className="font-mono tabular-nums font-bold text-slate-700">
                     &le; 30.0%
                   </span>
@@ -317,7 +317,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                   </span>
                 </div>
                 <div className="flex justify-between gap-1 text-slate-500">
-                  <span>Target CFP:</span>
+                  <span>Target Ideal:</span>
                   <span className="font-mono tabular-nums font-bold text-slate-700">
                     &ge; 20.0%
                   </span>
@@ -329,11 +329,11 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
           <div className="lg:col-span-5 p-4 rounded-xl border border-slate-200 bg-slate-50/40 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-2">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Aktual vs Standar Benchmark CFP
+                <h3 className="text-xs font-bold text-slate-700">
+                  Kondisi Anda vs Target Ideal
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Perbandingan persentase rasio bulan ini terhadap standar CFP
+                  Perbandingan persentase rasio bulan ini terhadap standar perencanaan keuangan
                 </p>
               </div>
             </div>
@@ -380,7 +380,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                             </span>
                           </div>
                           <div className="flex justify-between gap-4 text-slate-500">
-                            <span>Standar CFP:</span>
+                            <span>Target Ideal:</span>
                             <span className="font-mono tabular-nums font-bold text-slate-800">
                               {row.targetLabel}
                             </span>
@@ -393,7 +393,7 @@ export const DashboardFinancialHealthPanel: React.FC<DashboardFinancialHealthPan
                     wrapperStyle={{ fontSize: '11px', fontWeight: 700, paddingTop: '6px' }}
                   />
                   <Bar dataKey="Aktual" name="Aktual Anda" fill="#2563eb" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="Standar CFP" name="Standar CFP" fill="#94a3b8" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Standar CFP" name="Target Ideal" fill="#94a3b8" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

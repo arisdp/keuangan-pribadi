@@ -788,9 +788,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-800">
           <span className="flex items-center gap-1.5">
             {isIncome ? (
-              <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
             ) : (
-              <ArrowDownRight className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <ArrowDownRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
             )}
             <span>{title}</span>
           </span>
@@ -800,7 +800,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         </div>
 
         {categories.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-500">
+          <div className="rounded-lg border border-dashed border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-500">
             {isCategoryFilterActive
               ? 'Tidak ada transaksi kategori terpilih pada kelompok ini.'
               : isIncome
@@ -846,7 +846,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       {isCatExpanded ? (
                         <ChevronDown className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                       ) : (
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                       )}
                       <CategoryIconBadge
                         categoryName={cat.category}
@@ -856,7 +856,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         coaList={coaList}
                         size="xs"
                       />
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-blue-700 shrink-0">
+                      <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
                         [{coaInfo.coaCode}]
                       </span>
                       <span
@@ -866,7 +866,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       >
                         {cat.category}
                       </span>
-                      <span className="text-[10px] text-slate-500 shrink-0">
+                      <span className="text-xs text-slate-500 shrink-0">
                         · {cat.transactions.length} transaksi · {cat.percentage.toFixed(0)}%
                       </span>
                     </div>
@@ -877,7 +877,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
                   {isCatExpanded && (
                     <div className="bg-slate-50/50">
-                      <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 leading-snug">
+                      <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
                         <span className="font-mono font-bold text-blue-700">
                           [{coaInfo.coaCode}] {coaInfo.coaName}
                         </span>
@@ -887,21 +887,21 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       </div>
 
                       {cat.transactions.length === 0 ? (
-                        <div className="px-3 py-2.5 text-[11px] text-slate-500">
+                        <div className="px-3 py-2.5 text-xs text-slate-500">
                           Tidak ada rincian transaksi untuk kategori ini.
                         </div>
                       ) : (
                         <div className="overflow-x-auto max-h-60 overflow-y-auto">
                           <table className="w-full text-left border-collapse">
                             <thead>
-                              <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600">
                                 <th className="py-1.5 px-3 whitespace-nowrap">Tanggal</th>
                                 <th className="py-1.5 px-3">Deskripsi</th>
                                 <th className="py-1.5 px-3 whitespace-nowrap">Akun / Sumber</th>
                                 <th className="py-1.5 px-3 text-right whitespace-nowrap">Nominal</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 text-[11px] bg-white">
+                            <tbody className="divide-y divide-slate-100 text-xs bg-white">
                               {cat.transactions.map((tx) => {
                                 const accountLabel = tx.isAdjustment
                                   ? 'Jurnal Non-Kas'
@@ -997,7 +997,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     {isExpanded ? (
                       <ChevronDown className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                     ) : (
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                     )}
                     <CategoryIconBadge
                       categoryName={cat.category}
@@ -1007,7 +1007,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       coaList={coaList}
                       size="xs"
                     />
-                    <span className="font-mono tabular-nums text-[11px] font-bold text-blue-700 shrink-0">
+                    <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
                       [{coaInfo.coaCode}]
                     </span>
                     <span
@@ -1017,13 +1017,13 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     >
                       {cat.category}
                     </span>
-                    <span className="text-[11px] text-slate-400 shrink-0">
+                    <span className="text-xs text-slate-500 shrink-0">
                       · {txCount} trx
                     </span>
                   </span>
                   <span className="font-mono tabular-nums font-bold text-slate-900 shrink-0">
                     {formatterIDR.format(cat.amount)}{' '}
-                    <span className="text-[10px] font-normal text-slate-400">
+                    <span className="text-xs font-normal text-slate-500">
                       ({cat.percentage.toFixed(0)}%)
                     </span>
                   </span>
@@ -1038,7 +1038,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
               {isExpanded && (
                 <div className="border-t border-slate-200 bg-white rounded-b-xl overflow-hidden">
-                  <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 leading-snug">
+                  <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
                     <span className="font-mono font-bold text-blue-700">
                       [{coaInfo.coaCode}] {coaInfo.coaName}
                     </span>
@@ -1046,21 +1046,21 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     {coaInfo.reportExplanation}
                   </div>
                   {txCount === 0 ? (
-                    <div className="px-3 py-2.5 text-[11px] text-slate-500">
+                    <div className="px-3 py-2.5 text-xs text-slate-500">
                       Tidak ada rincian transaksi untuk kategori ini.
                     </div>
                   ) : (
                     <div className="max-h-60 overflow-y-auto overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
                             <th className="py-2 px-3 whitespace-nowrap">Tanggal</th>
                             <th className="py-2 px-3">Deskripsi</th>
                             <th className="py-2 px-3 whitespace-nowrap">Akun / Sumber</th>
                             <th className="py-2 px-3 text-right whitespace-nowrap">Nominal</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 text-[11px]">
+                        <tbody className="divide-y divide-slate-100 text-xs">
                           {cat.transactions.map((tx) => {
                             const accountLabel = tx.isAdjustment
                               ? 'Jurnal Non-Kas'
@@ -1107,7 +1107,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
   return (
     <div className={`space-y-6 animate-fadeIn transition-opacity duration-150 ${isPending ? 'opacity-75' : 'opacity-100'}`}>
       {/* Header, Period & Multi-Select Category Filter, 4-KPI Summary Strip */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+      <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1138,7 +1138,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               aria-label="Filter rentang waktu Laporan Laba-Rugi"
               className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200"
             >
-              <span className="pl-2 pr-1 text-slate-400 hidden sm:inline-flex items-center">
+              <span className="pl-2 pr-1 text-slate-500 hidden sm:inline-flex items-center">
                 <Calendar className="h-3.5 w-3.5" />
               </span>
               {PERIOD_OPTIONS.map((opt) => {
@@ -1184,13 +1184,13 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               </button>
 
               {isCategoryDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-[320px] sm:w-[390px] bg-white border border-slate-200 rounded-2xl shadow-xl z-40 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-[320px] sm:w-[390px] bg-white border border-slate-200 rounded-xl shadow-lg z-40 overflow-hidden">
                   <div className="p-3 border-b border-slate-100 space-y-2.5 bg-slate-50/70">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-slate-900">
                         Filter Multi-Pilih Kategori
                       </span>
-                      <span className="text-[11px] font-semibold text-slate-500">
+                      <span className="text-xs font-semibold text-slate-500">
                         {selectedFilterCategories.length === 0
                           ? 'Menampilkan semua'
                           : `${selectedFilterCategories.length} dipilih`}
@@ -1198,7 +1198,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     </div>
 
                     <div className="relative">
-                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2.5" />
+                      <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-2.5" />
                       <input
                         type="text"
                         value={categorySearchQuery}
@@ -1210,14 +1210,14 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         <button
                           type="button"
                           onClick={() => setCategorySearchQuery('')}
-                          className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          className="absolute right-2.5 top-2 text-slate-500 hover:text-slate-700 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       <button
                         type="button"
                         onClick={() => selectAllByKind('income')}
@@ -1247,11 +1247,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                   <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 p-2 space-y-2">
                     {/* Income Group */}
                     <div className="pt-1">
-                      <p className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                      <p className="px-2 pb-1 text-xs font-extrabold text-emerald-700">
                         Pendapatan Operasional (4xxx)
                       </p>
                       {visibleIncomeOptions.length === 0 ? (
-                        <p className="px-2 py-1.5 text-[11px] text-slate-400">
+                        <p className="px-2 py-1.5 text-xs text-slate-500">
                           Tidak ada kategori pendapatan yang cocok.
                         </p>
                       ) : (
@@ -1283,13 +1283,13 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate leading-tight">{opt.categoryName}</p>
-                                    <p className="text-[10px] text-slate-400 font-mono truncate">
+                                    <p className="text-xs text-slate-500 font-mono truncate">
                                       [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
                                     </p>
                                   </div>
                                 </div>
                                 {opt.periodTotal > 0 && (
-                                  <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-700 shrink-0">
+                                  <span className="font-mono tabular-nums text-xs font-bold text-emerald-700 shrink-0">
                                     {formatterIDR.format(opt.periodTotal)}
                                   </span>
                                 )}
@@ -1302,11 +1302,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
                     {/* Expense Group */}
                     <div className="pt-2">
-                      <p className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
+                      <p className="px-2 pb-1 text-xs font-extrabold text-amber-700">
                         Beban & Pengeluaran Operasional (5xxx)
                       </p>
                       {visibleExpenseOptions.length === 0 ? (
-                        <p className="px-2 py-1.5 text-[11px] text-slate-400">
+                        <p className="px-2 py-1.5 text-xs text-slate-500">
                           Tidak ada kategori pengeluaran yang cocok.
                         </p>
                       ) : (
@@ -1338,13 +1338,13 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate leading-tight">{opt.categoryName}</p>
-                                    <p className="text-[10px] text-slate-400 font-mono truncate">
+                                    <p className="text-xs text-slate-500 font-mono truncate">
                                       [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
                                     </p>
                                   </div>
                                 </div>
                                 {opt.periodTotal > 0 && (
-                                  <span className="font-mono tabular-nums text-[11px] font-bold text-amber-700 shrink-0">
+                                  <span className="font-mono tabular-nums text-xs font-bold text-amber-700 shrink-0">
                                     {formatterIDR.format(opt.periodTotal)}
                                   </span>
                                 )}
@@ -1414,11 +1414,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       }`}
                       title="Klik untuk hapus dari filter"
                     >
-                      <span className="font-mono text-[10px] font-bold text-blue-700">
+                      <span className="font-mono text-xs font-bold text-blue-700">
                         [{coaCode}]
                       </span>
                       <span>{catName}</span>
-                      <X className="h-3 w-3 text-slate-400" />
+                      <X className="h-3 w-3 text-slate-500" />
                     </button>
                   );
                 })}
@@ -1432,7 +1432,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               </button>
             </div>
             {singleSelectedSeries && (
-              <p className="text-[11px] text-slate-600">
+              <p className="text-xs text-slate-600">
                 <span className="font-mono font-bold text-blue-700">
                   [{singleSelectedSeries.coaInfo.coaCode}] {singleSelectedSeries.coaInfo.coaName}
                 </span>
@@ -1441,7 +1441,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               </p>
             )}
             {selectedFilterCategories.length > MAX_VISUAL_SERIES && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Menampilkan {MAX_VISUAL_SERIES} kategori dengan nominal terbesar pada grafik; KPI dan tabel tetap menghitung seluruh {selectedFilterCategories.length} kategori terpilih.
               </p>
             )}
@@ -1474,7 +1474,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               type="button"
               onClick={() => setAiRefreshNonce((prev) => prev + 1)}
               disabled={aiLoading || !hasAnyTransactionsInRange}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-[11px] font-bold text-slate-700 transition cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-slate-700 transition cursor-pointer shrink-0"
               title="Perbarui analisis ringkasan AI untuk filter aktif"
             >
               <RefreshCw className={`h-3 w-3 ${aiLoading ? 'animate-spin text-blue-600' : ''}`} />
@@ -1500,7 +1500,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               <button
                 type="button"
                 onClick={() => setAiRefreshNonce((prev) => prev + 1)}
-                className="px-2.5 py-1 rounded-md bg-white border border-rose-200 hover:bg-rose-100 text-[11px] font-bold text-rose-700 transition cursor-pointer shrink-0"
+                className="px-2.5 py-1 rounded-md bg-white border border-rose-200 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer shrink-0"
               >
                 Coba Lagi
               </button>
@@ -1518,7 +1518,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                   {aiSummary.keyDrivers.map((driver, idx) => (
                     <li
                       key={`ai-driver-${idx}`}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 leading-snug"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 leading-snug"
                     >
                       {driver}
                     </li>
@@ -1526,7 +1526,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 </ul>
               )}
               {aiSummary.actionableNote && (
-                <p className="text-[11px] text-slate-700 font-medium pt-0.5">
+                <p className="text-xs text-slate-700 font-medium pt-0.5">
                   <span className="font-bold text-blue-700">Catatan:</span>{' '}
                   {aiSummary.actionableNote}
                 </p>
@@ -1538,13 +1538,13 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         {/* 4-KPI Period Summary Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-xs font-bold text-slate-600">
               Total Pendapatan ({activePeriodMeta.label})
             </p>
             <p className="text-lg font-black text-emerald-700 font-mono tabular-nums mt-1">
               {formatterIDR.format(filteredSeries.totalIncome6M)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               {isCategoryFilterActive
                 ? 'Pendapatan kategori terpilih'
                 : 'Akumulasi pendapatan operasional'}
@@ -1552,13 +1552,13 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-xs font-bold text-slate-600">
               Total Pengeluaran ({activePeriodMeta.label})
             </p>
             <p className="text-lg font-black text-amber-700 font-mono tabular-nums mt-1">
               {formatterIDR.format(filteredSeries.totalExpense6M)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               {isCategoryFilterActive
                 ? 'Pengeluaran kategori terpilih'
                 : 'Beban operasional & bunga pinjaman'}
@@ -1566,7 +1566,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-xs font-bold text-slate-600">
               Akumulasi Laba / Rugi ({activePeriodMeta.label})
             </p>
             <p
@@ -1577,14 +1577,14 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               {filteredSeries.netProfitLoss6M < 0 ? '-' : '+'}
               {formatterIDR.format(Math.abs(filteredSeries.netProfitLoss6M))}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               {filteredSeries.surplusMonthsCount} bln surplus ·{' '}
               {filteredSeries.deficitMonthsCount} bln defisit
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-xs font-bold text-slate-600">
               Rata-rata Margin Bersih
             </p>
             <p
@@ -1594,7 +1594,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
             >
               {filteredSeries.avgMarginPct6M.toFixed(1)}%
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Rasio Laba Bersih terhadap Pendapatan
             </p>
           </div>
@@ -1602,7 +1602,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
       </div>
 
       {/* Recharts Line Chart: Net Profit Trend OR Multi-Category Comparison Trend */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+      <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-black text-slate-900">
@@ -1623,7 +1623,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {hoveredMonthPoint && (
-              <span className="text-[11px] font-semibold text-blue-700">
+              <span className="text-xs font-semibold text-blue-700">
                 Sorotan {hoveredMonthPoint.monthLabel}: {hoveredActiveCategorySet.size} kategori aktif
               </span>
             )}
@@ -1645,7 +1645,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     {latestTrendPoint.momDeltaAmount < 0 ? '-' : '+'}
                     {formatterIDR.format(Math.abs(latestTrendPoint.momDeltaAmount))}
                     {latestTrendPoint.momGrowthPct !== null && (
-                      <span className="font-semibold text-[11px]">
+                      <span className="font-semibold text-xs">
                         ({latestTrendPoint.momGrowthPct >= 0 ? '+' : ''}
                         {latestTrendPoint.momGrowthPct.toFixed(1)}%)
                       </span>
@@ -1730,7 +1730,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-md text-xs space-y-2 min-w-[260px]">
                         <div className="font-black text-slate-900 border-b border-slate-100 pb-1 flex items-center justify-between gap-2">
                           <span>{pt.fullMonthLabel}</span>
-                          <span className="text-[10px] font-semibold text-slate-500">
+                          <span className="text-xs font-semibold text-slate-500">
                             {pt.txCount} transaksi
                           </span>
                         </div>
@@ -1746,7 +1746,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                       className="w-2.5 h-2.5 rounded-full shrink-0"
                                       style={{ backgroundColor: s.color }}
                                     />
-                                    <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
+                                    <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
                                       [{s.coaInfo.coaCode}]
                                     </span>
                                     <span className="font-semibold text-slate-800 truncate max-w-[130px]">
@@ -1757,7 +1757,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                     {formatterIDR.format(val)}
                                   </span>
                                 </div>
-                                <div className="flex items-center justify-between text-[10px] pl-4 text-slate-500">
+                                <div className="flex items-center justify-between text-xs pl-4 text-slate-500">
                                   <span>MoM:</span>
                                   {!mom || mom.delta === null ? (
                                     <span>Periode awal</span>
@@ -1791,7 +1791,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-md text-xs space-y-1.5 min-w-[235px]">
                       <div className="font-black text-slate-900 border-b border-slate-100 pb-1 flex items-center justify-between gap-2">
                         <span>{pt.fullMonthLabel}</span>
-                        <span className="text-[10px] font-semibold text-slate-500">
+                        <span className="text-xs font-semibold text-slate-500">
                           {pt.txCount} transaksi
                         </span>
                       </div>
@@ -1811,7 +1811,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       <div className="flex items-center justify-between gap-4">
                         <span className="text-slate-600">Perubahan MoM:</span>
                         {momDelta === null ? (
-                          <span className="text-slate-400 font-medium">Periode awal</span>
+                          <span className="text-slate-500 font-medium">Periode awal</span>
                         ) : (
                           <span
                             className={`font-mono tabular-nums font-bold ${
@@ -1826,7 +1826,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center justify-between gap-4 text-[11px] text-slate-500 border-t border-slate-100 pt-1">
+                      <div className="flex items-center justify-between gap-4 text-xs text-slate-500 border-t border-slate-100 pt-1">
                         <span>Margin Bersih:</span>
                         <span className="font-mono tabular-nums font-semibold">
                           {pt.marginPct.toFixed(1)}%
@@ -1977,7 +1977,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               return (
                 <div
                   key={`line-legend-${s.dataKey}`}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all duration-150 ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-all duration-150 ${
                     !isSeriesActiveInHoveredMonth
                       ? 'opacity-30 border-slate-200 bg-white'
                       : hoveredMonthPoint
@@ -1989,12 +1989,12 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: s.color }}
                   />
-                  <span className="font-mono text-[10px] font-bold text-slate-500">
+                  <span className="font-mono text-xs font-bold text-slate-500">
                     [{s.coaInfo.coaCode}]
                   </span>
                   <span className="truncate max-w-[140px]">{s.categoryName}</span>
                   {hoveredSeriesVal !== null && (
-                    <span className="font-mono tabular-nums text-[10px] font-bold text-slate-900 pl-0.5">
+                    <span className="font-mono tabular-nums text-xs font-bold text-slate-900 pl-0.5">
                       {formatterIDR.format(hoveredSeriesVal)}
                     </span>
                   )}
@@ -2006,7 +2006,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
       </div>
 
       {/* Recharts Bar Chart: 3-Series OR Per-Category Grouped Bars */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+      <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-black text-slate-900">
@@ -2022,7 +2022,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           </div>
 
           {activeChartSeries.length === 0 && (
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600 shrink-0">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
                 Pendapatan
@@ -2093,7 +2093,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-md text-xs space-y-1.5 min-w-[250px]">
                         <div className="font-black text-slate-900 border-b border-slate-100 pb-1 flex items-center justify-between gap-2">
                           <span>{pt.fullMonthLabel}</span>
-                          <span className="text-[10px] font-semibold text-slate-500">
+                          <span className="text-xs font-semibold text-slate-500">
                             {pt.txCount} transaksi
                           </span>
                         </div>
@@ -2109,7 +2109,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   className="w-2.5 h-2.5 rounded-xs shrink-0"
                                   style={{ backgroundColor: s.color }}
                                 />
-                                <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
+                                <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
                                   [{s.coaInfo.coaCode}]
                                 </span>
                                 <span className="text-slate-700 font-medium truncate max-w-[130px]">
@@ -2131,7 +2131,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-md text-xs space-y-1.5 min-w-[230px]">
                       <div className="font-black text-slate-900 border-b border-slate-100 pb-1 flex items-center justify-between gap-2">
                         <span>{pt.fullMonthLabel}</span>
-                        <span className="text-[10px] font-semibold text-slate-500">
+                        <span className="text-xs font-semibold text-slate-500">
                           {pt.txCount} transaksi
                         </span>
                       </div>
@@ -2160,7 +2160,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                           {formatterIDR.format(Math.abs(pt.netProfitLoss))}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-4 text-[11px] text-slate-500">
+                      <div className="flex items-center justify-between gap-4 text-xs text-slate-500">
                         <span>Margin Laba/Rugi:</span>
                         <span className="font-mono tabular-nums font-semibold">
                           {pt.marginPct.toFixed(1)}%
@@ -2243,14 +2243,14 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
       {/* Interactive Monthly Summary Table + Selected Month Category Breakdown with COA Explanations */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Interactive Monthly Summary Table */}
-        <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="xl:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-black text-slate-900">
                 Tabel Rekap Laba-Rugi per Bulan
                 {isCategoryFilterActive && ' (Terfilter)'}
               </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Klik baris bulan untuk menampilkan rincian kategori, kode COA, dan transaksi pemicunya.
               </p>
             </div>
@@ -2262,7 +2262,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
                   <th className="py-3 px-4">Bulan</th>
                   <th className="py-3 px-4 text-right">Pendapatan</th>
                   <th className="py-3 px-4 text-right">Pengeluaran</th>
@@ -2307,7 +2307,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                             {isRowExpanded ? (
                               <ChevronDown className="h-4 w-4 text-blue-600 shrink-0" />
                             ) : (
-                              <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                              <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
                             )}
                             <div>
                               <p
@@ -2317,7 +2317,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                               >
                                 {m.fullMonthLabel}
                               </p>
-                              <p className="text-[10px] text-slate-400">
+                              <p className="text-xs text-slate-500">
                                 {m.txCount} transaksi
                               </p>
                             </div>
@@ -2346,7 +2346,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         </td>
                         <td className="py-3 px-4 text-center">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                            className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${
                               isLoss
                                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                                 : isProfit
@@ -2368,7 +2368,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   <p className="text-xs font-black text-slate-900">
                                     Rincian Kategori, COA & Transaksi: {m.fullMonthLabel}
                                   </p>
-                                  <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                                  <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                                     {formatterIDR.format(m.totalIncome)} −{' '}
                                     {formatterIDR.format(m.totalExpense)} ={' '}
                                     <span
@@ -2383,7 +2383,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                       {isLoss ? '-' : isProfit ? '+' : ''}
                                       {formatterIDR.format(Math.abs(m.netProfitLoss))}
                                     </span>
-                                    <span className="font-sans text-slate-400 ml-2">
+                                    <span className="font-sans text-slate-500 ml-2">
                                       · Klik kategori untuk buka penjelasan COA & transaksi
                                     </span>
                                   </p>
@@ -2395,7 +2395,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                     e.stopPropagation();
                                     setExpandedTableMonthKey(null);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0"
+                                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-600 transition cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                   Tutup Rincian
                                 </button>
@@ -2441,7 +2441,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                   <td className="py-3 px-4 text-right font-mono tabular-nums">
                     {filteredSeries.avgMarginPct6M.toFixed(1)}%
                   </td>
-                  <td className="py-3 px-4 text-center text-[10px] text-slate-300">
+                  <td className="py-3 px-4 text-center text-xs text-slate-500">
                     Agregat
                   </td>
                 </tr>
@@ -2451,26 +2451,26 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         </div>
 
         {/* Right: Selected Month Category Breakdown + COA & Inline Transaction Drilldown */}
-        <div className="xl:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 space-y-5">
+        <div className="xl:col-span-5 bg-white p-5 rounded-xl border border-slate-200 space-y-5">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+              <p className="text-xs font-bold text-blue-700">
                 Rincian Kategori & COA Bulan Terpilih
               </p>
               <h4 className="text-base font-black text-slate-900 mt-0.5">
                 {selectedMonthData.fullMonthLabel}
               </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 {selectedMonthData.txCount} transaksi tercatat · Klik kategori untuk lihat pos COA & transaksi
               </p>
               {hoveredMonthPoint && (
-                <p className="text-[11px] font-semibold text-blue-700 mt-1">
+                <p className="text-xs font-semibold text-blue-700 mt-1">
                   Menyorot kategori aktif pada {hoveredMonthPoint.fullMonthLabel} ({hoveredActiveCategorySet.size} kategori)
                 </p>
               )}
             </div>
             <span
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border shrink-0 ${
                 selectedMonthData.netProfitLoss > 0
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : selectedMonthData.netProfitLoss < 0
@@ -2490,7 +2490,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
               <span className="flex items-center gap-1.5">
-                <ArrowUpRight className="h-4 w-4 text-emerald-600" />
+                <ArrowUpRight className="h-4 w-4 text-emerald-700" />
                 Pendapatan Operasional (4xxx)
               </span>
               <span className="font-mono tabular-nums text-emerald-700">
@@ -2513,7 +2513,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           <div className="space-y-2.5 pt-2 border-t border-slate-100">
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
               <span className="flex items-center gap-1.5">
-                <ArrowDownRight className="h-4 w-4 text-amber-600" />
+                <ArrowDownRight className="h-4 w-4 text-amber-700" />
                 Beban & Pengeluaran Operasional (5xxx)
               </span>
               <span className="font-mono tabular-nums text-amber-700">
@@ -2555,7 +2555,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 {formatterIDR.format(Math.abs(selectedMonthData.netProfitLoss))}
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 font-mono tabular-nums">
+            <p className="text-xs text-slate-600 font-mono tabular-nums">
               {formatterIDR.format(selectedMonthData.totalIncome)} −{' '}
               {formatterIDR.format(selectedMonthData.totalExpense)} (Margin{' '}
               {selectedMonthData.marginPct.toFixed(1)}%)
@@ -2563,7 +2563,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           </div>
 
           {/* Compact Accounting Guide: How Master Categories & COA connect to this report */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2 text-[11px] text-slate-600">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2 text-xs text-slate-600">
             <div className="flex items-center gap-1.5 font-extrabold text-slate-800">
               <Info className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               <span>Cara Membaca Keterkaitan Kategori & COA di Laporan Ini</span>

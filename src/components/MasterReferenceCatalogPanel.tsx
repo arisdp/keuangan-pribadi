@@ -334,17 +334,17 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
   ];
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-5 animate-fadeIn">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+    <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5 animate-fadeIn">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 bg-blue-600 text-white rounded-lg shadow-xs shrink-0">
             <Database className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">
+            <h3 className="font-extrabold text-slate-800 text-base">
               Master Referensi &amp; Preset (Tersimpan di PostgreSQL)
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Seluruh daftar kategori utang, instrumen &amp; satuan investasi, aset tetap, target tabungan, penyedia pinjaman, dan PTKP/Pajak dikelola dari database tanpa perlu mengubah kode aplikasi.
             </p>
           </div>
@@ -359,7 +359,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             }
             notifySaved('Master referensi dikembalikan ke bawaan standar.');
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer shrink-0"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Reset Bawaan
@@ -376,14 +376,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
               section === t.id
                 ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
             }`}
           >
             {t.icon}
             <span>{t.label}</span>
             <span
-              className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${
-                section === t.id ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+              className={`px-1.5 py-0.2 rounded-md text-xs font-mono ${
+                section === t.id ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
               }`}
             >
               {t.count}
@@ -401,7 +401,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               value={newDebtCat}
               onChange={(e) => setNewDebtCat(e.target.value)}
               placeholder="Tambah kategori utang baru (mis. Pinjaman Koperasi)..."
-              className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
             />
             <button
               type="submit"
@@ -414,7 +414,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             {catalog.debtCategories.map((cat) => (
               <div
                 key={cat}
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 min-w-0"
               >
                 <span className="break-words sm:truncate min-w-0">{cat}</span>
                 {catalog.debtCategories.length > 1 && (
@@ -437,7 +437,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
       {section === 'investment' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Kategori Instrumen Investasi
             </h4>
             <form onSubmit={handleAddInvestmentCategory} className="flex gap-2">
@@ -446,7 +446,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newInvCat}
                 onChange={(e) => setNewInvCat(e.target.value)}
                 placeholder="Mis. Deposito Berjangka / ETF..."
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
               />
               <button
                 type="submit"
@@ -459,7 +459,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {catalog.investmentCategories.map((cat) => (
                 <div
                   key={cat}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700"
                 >
                   <span>{cat}</span>
                   {catalog.investmentCategories.length > 1 && (
@@ -477,7 +477,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Satuan Unit Investasi
             </h4>
             <form onSubmit={handleAddInvestmentUnit} className="flex flex-wrap gap-2">
@@ -486,14 +486,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newInvUnitVal}
                 onChange={(e) => setNewInvUnitVal(e.target.value)}
                 placeholder="Kode (mis. Ounce)"
-                className="w-32 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                className="w-32 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
               />
               <input
                 type="text"
                 value={newInvUnitLabel}
                 onChange={(e) => setNewInvUnitLabel(e.target.value)}
                 placeholder="Label tampilan (opsional)"
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
               />
               <button
                 type="submit"
@@ -506,11 +506,11 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {catalog.investmentUnits.map((u) => (
                 <div
                   key={u.value}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200"
+                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700"
                 >
                   <span>
                     <strong className="font-bold">{u.value}</strong>
-                    {u.label !== u.value && <span className="text-slate-400 ml-1.5">({u.label})</span>}
+                    {u.label !== u.value && <span className="text-slate-500 ml-1.5">({u.label})</span>}
                   </span>
                   {catalog.investmentUnits.length > 1 && (
                     <button
@@ -537,14 +537,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               value={newFixedCatName}
               onChange={(e) => setNewFixedCatName(e.target.value)}
               placeholder="Kategori aset tetap baru (mis. Perabotan / Furnitur)..."
-              className="flex-1 min-w-[200px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+              className="flex-1 min-w-[200px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
             />
             <input
               type="number"
               step="0.5"
               value={newFixedCatRate}
               onChange={(e) => setNewFixedCatRate(e.target.value)}
-              className="w-28 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 dark:text-slate-100"
+              className="w-28 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-800"
               title="Laju tahunan default (%): negatif = penyusutan, positif = apresiasi"
             />
             <button
@@ -558,17 +558,17 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             {catalog.fixedAssetCategories.map((item) => (
               <div
                 key={item.name}
-                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs"
+                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
               >
-                <span className="font-bold text-slate-700 dark:text-slate-200">{item.name}</span>
+                <span className="font-bold text-slate-700">{item.name}</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-slate-400">Laju/thn (%):</span>
+                  <span className="text-xs text-slate-500">Laju/thn (%):</span>
                   <input
                     type="number"
                     step="0.5"
                     value={item.defaultAnnualRatePct}
                     onChange={(e) => handleUpdateFixedAssetRate(item.name, Number(e.target.value) || 0)}
-                    className="w-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-right"
+                    className="w-20 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono font-bold text-right"
                   />
                   {catalog.fixedAssetCategories.length > 1 && (
                     <button
@@ -595,14 +595,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               value={newGoalVal}
               onChange={(e) => setNewGoalVal(e.target.value)}
               placeholder="Kode/Nama kategori (mis. Haji / Umrah)"
-              className="w-56 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+              className="w-56 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
             />
             <input
               type="text"
               value={newGoalLabel}
               onChange={(e) => setNewGoalLabel(e.target.value)}
               placeholder="Label tampilan (opsional)"
-              className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
             />
             <button
               type="submit"
@@ -615,7 +615,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             {catalog.savingsGoalCategories.map((g) => (
               <div
                 key={g.value}
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 min-w-0"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 min-w-0"
               >
                 <span className="break-words sm:truncate min-w-0">{g.label}</span>
                 {catalog.savingsGoalCategories.length > 1 && (
@@ -636,19 +636,19 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
       {/* SECTION 5: LOAN PROVIDER PRESETS */}
       {section === 'loan-providers' && (
         <div className="space-y-4">
-          <form onSubmit={handleAddLoanProvider} className="grid grid-cols-1 md:grid-cols-6 gap-2 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <form onSubmit={handleAddLoanProvider} className="grid grid-cols-1 md:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
             <input
               type="text"
               value={newProviderLabel}
               onChange={(e) => setNewProviderLabel(e.target.value)}
               placeholder="Nama penyedia (mis. Akulaku)"
-              className="md:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+              className="md:col-span-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
               required
             />
             <select
               value={newProviderCategory}
               onChange={(e) => setNewProviderCategory(e.target.value)}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs font-semibold"
+              className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold"
             >
               {catalog.debtCategories.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -661,7 +661,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               onChange={(e) => setNewProviderRate(e.target.value)}
               placeholder="Bunga %/bln"
               title="Bunga flat per bulan (%)"
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono"
+              className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono"
             />
             <input
               type="number"
@@ -670,7 +670,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               onChange={(e) => setNewProviderAdmin(e.target.value)}
               placeholder="Admin %"
               title="Biaya admin (%)"
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono"
+              className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono"
             />
             <button
               type="submit"
@@ -678,21 +678,21 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             >
               <Plus className="h-3.5 w-3.5" /> Tambah
             </button>
-            <div className="md:col-span-3 flex items-center gap-2 text-[11px]">
-              <span className="text-slate-500 font-semibold">Tenor (bln):</span>
+            <div className="md:col-span-3 flex items-center gap-2 text-xs">
+              <span className="text-slate-600 font-semibold">Tenor (bln):</span>
               <input
                 type="text"
                 value={newProviderTenors}
                 onChange={(e) => setNewProviderTenors(e.target.value)}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono"
+                className="flex-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono"
               />
             </div>
-            <div className="md:col-span-3 flex items-center gap-2 text-[11px]">
-              <span className="text-slate-500 font-semibold">Mode Admin:</span>
+            <div className="md:col-span-3 flex items-center gap-2 text-xs">
+              <span className="text-slate-600 font-semibold">Mode Admin:</span>
               <select
                 value={newProviderAdminMode}
                 onChange={(e) => setNewProviderAdminMode(e.target.value as 'deduct_disbursement' | 'add_to_bill')}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold"
+                className="flex-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold"
               >
                 <option value="deduct_disbursement">Dipotong Saat Pencairan</option>
                 <option value="add_to_bill">Ditambahkan ke Tagihan</option>
@@ -704,25 +704,25 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             {catalog.loanProviderPresets.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs"
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-slate-800 dark:text-slate-100">{p.label}</span>
+                    <span className="font-extrabold text-slate-800">{p.label}</span>
                     <span className="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">
                       {p.defaultCategory}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">
+                    <span className="text-xs font-mono text-slate-500">
                       Tenor: {p.tenors.join(', ')} bln
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{p.ruleSummary}</p>
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">{p.ruleSummary}</p>
                 </div>
                 {p.id !== 'custom' && (
                   <button
                     type="button"
                     onClick={() => handleDeleteLoanProvider(p.id)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                    className="p-1.5 text-slate-500 hover:text-rose-700 cursor-pointer shrink-0"
                     title="Hapus preset penyedia"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -737,9 +737,9 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
       {/* SECTION 6: TAX CONFIG & PTKP */}
       {section === 'tax' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
             <label className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">Biaya Jabatan (%)</span>
+              <span className="text-xs font-bold text-slate-600 block">Biaya Jabatan (%)</span>
               <input
                 type="number"
                 step="0.5"
@@ -750,11 +750,11 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     taxConfig: { ...catalog.taxConfig, jabatanRatePct: Number(e.target.value) || 0 },
                   })
                 }
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-bold"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">Maks. Biaya Jabatan/Thn</span>
+              <span className="text-xs font-bold text-slate-600 block">Maks. Biaya Jabatan/Thn</span>
               <input
                 type="number"
                 step="100000"
@@ -765,11 +765,11 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     taxConfig: { ...catalog.taxConfig, jabatanMaxAnnual: Number(e.target.value) || 0 },
                   })
                 }
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-bold"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">Tarif Final UMKM (%)</span>
+              <span className="text-xs font-bold text-slate-600 block">Tarif Final UMKM (%)</span>
               <input
                 type="number"
                 step="0.1"
@@ -780,11 +780,11 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     taxConfig: { ...catalog.taxConfig, umkmFinalRatePct: Number(e.target.value) || 0 },
                   })
                 }
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-bold"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">Norma Freelance NPPN (%)</span>
+              <span className="text-xs font-bold text-slate-600 block">Norma Freelance NPPN (%)</span>
               <input
                 type="number"
                 step="1"
@@ -795,7 +795,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                     taxConfig: { ...catalog.taxConfig, freelanceNormPct: Number(e.target.value) || 0 },
                   })
                 }
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono font-bold"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-bold"
               />
             </label>
           </div>
@@ -806,14 +806,14 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               value={newPtkpCode}
               onChange={(e) => setNewPtkpCode(e.target.value)}
               placeholder="Kode (mis. K/I/0)"
-              className="w-32 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold"
+              className="w-32 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono font-bold"
             />
             <input
               type="text"
               value={newPtkpLabel}
               onChange={(e) => setNewPtkpLabel(e.target.value)}
               placeholder="Keterangan PTKP"
-              className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
             />
             <input
               type="number"
@@ -821,7 +821,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               value={newPtkpValue}
               onChange={(e) => setNewPtkpValue(e.target.value)}
               placeholder="Nominal/Thn"
-              className="w-36 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold"
+              className="w-36 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono font-bold"
             />
             <button
               type="submit"
@@ -835,11 +835,11 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
             {catalog.taxConfig.ptkpList.map((ptkp) => (
               <div
                 key={ptkp.code}
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs"
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
               >
                 <div className="min-w-0">
                   <span className="font-mono font-extrabold text-blue-700 mr-2">{ptkp.code}</span>
-                  <span className="text-slate-600 dark:text-slate-300 truncate">{formatterIDR.format(ptkp.value)}</span>
+                  <span className="text-slate-600 truncate">{formatterIDR.format(ptkp.value)}</span>
                 </div>
                 {catalog.taxConfig.ptkpList.length > 1 && (
                   <button
@@ -860,7 +860,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Document Types */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Jenis Dokumen Sumber ({(catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).length})
             </h4>
             <form
@@ -880,7 +880,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newDocType}
                 onChange={(e) => setNewDocType(e.target.value)}
                 placeholder="Tambah jenis dokumen (mis. Polis Asuransi)"
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
               />
               <button
                 type="submit"
@@ -893,7 +893,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {(catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).map((dt) => (
                 <span
                   key={dt}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                 >
                   <span>{dt}</span>
                   {(catalog.documentTypes || DEFAULT_DOCUMENT_TYPES).length > 1 && (
@@ -919,7 +919,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
 
           {/* Audit Sections */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Seksi Berkas Audit ({(catalog.auditSections || DEFAULT_AUDIT_SECTIONS).length})
             </h4>
             <form
@@ -939,7 +939,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newAuditSection}
                 onChange={(e) => setNewAuditSection(e.target.value)}
                 placeholder="Tambah seksi audit kustom..."
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
               />
               <button
                 type="submit"
@@ -952,7 +952,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {(catalog.auditSections || DEFAULT_AUDIT_SECTIONS).map((sec) => (
                 <span
                   key={sec}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                 >
                   <span>{sec}</span>
                   {(catalog.auditSections || DEFAULT_AUDIT_SECTIONS).length > 1 && (
@@ -978,7 +978,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
 
           {/* TDS / PPh Payment Natures */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Objek Bukti Potong Pajak / TDS ({(catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES).length})
             </h4>
             <form
@@ -998,7 +998,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newTdsNature}
                 onChange={(e) => setNewTdsNature(e.target.value)}
                 placeholder="Tambah objek PPh (mis. Royalti / PPh 23)"
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
               />
               <button
                 type="submit"
@@ -1011,7 +1011,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {(catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES).map((nat) => (
                 <span
                   key={nat}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                 >
                   <span>{nat}</span>
                   {(catalog.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES).length > 1 && (
@@ -1037,7 +1037,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
 
           {/* Day Book Modes */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Mode Pembayaran Day Book ({(catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES).length})
             </h4>
             <form
@@ -1057,7 +1057,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newDayBookMode}
                 onChange={(e) => setNewDayBookMode(e.target.value)}
                 placeholder="Tambah mode pembayaran (mis. BI-FAST)"
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
               />
               <button
                 type="submit"
@@ -1070,7 +1070,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {(catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES).map((m) => (
                 <span
                   key={m}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                 >
                   <span>{m}</span>
                   {(catalog.dayBookModes || DEFAULT_DAY_BOOK_MODES).length > 1 && (
@@ -1096,7 +1096,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
 
           {/* Party Types (Rekonsiliasi Pihak) */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Jenis Pihak Rekonsiliasi ({(catalog.partyTypes || DEFAULT_PARTY_TYPES).length})
             </h4>
             <form
@@ -1116,7 +1116,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newPartyType}
                 onChange={(e) => setNewPartyType(e.target.value)}
                 placeholder="Tambah jenis pihak (mis. Leasing / Fintech)"
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
               />
               <button
                 type="submit"
@@ -1129,7 +1129,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {(catalog.partyTypes || DEFAULT_PARTY_TYPES).map((pt) => (
                 <span
                   key={pt}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                 >
                   <span>{pt}</span>
                   {(catalog.partyTypes || DEFAULT_PARTY_TYPES).length > 1 && (
@@ -1155,7 +1155,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
 
           {/* Petty Cash Supporting Docs */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <h4 className="text-xs font-extrabold text-slate-700">
               Dokumen Pendukung Kas Kecil ({(catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS).length})
             </h4>
             <form
@@ -1175,11 +1175,11 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
                 value={newPettyCashDoc}
                 onChange={(e) => setNewPettyCashDoc(e.target.value)}
                 placeholder="Tambah dokumen pendukung (mis. Struk Parkir / E-Receipt)"
-                className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-2 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah
               </button>
@@ -1188,7 +1188,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
               {(catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS).map((doc) => (
                 <span
                   key={doc}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
                 >
                   <span>{doc}</span>
                   {(catalog.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS).length > 1 && (

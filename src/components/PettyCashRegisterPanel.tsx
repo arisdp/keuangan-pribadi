@@ -484,7 +484,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             <button
               type="button"
               onClick={() => setScopeFilter('period')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
                 scopeFilter === 'period' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
               }`}
             >
@@ -493,7 +493,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             <button
               type="button"
               onClick={() => setScopeFilter('all')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
                 scopeFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
               }`}
             >
@@ -503,7 +503,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+          <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
             <span>Batas Imprest (Rp):</span>
             <input
               type="number"
@@ -527,12 +527,12 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
       {/* FORM INPUT / EDIT */}
       <form
         onSubmit={handleSave}
-        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4"
+        className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <Banknote className="h-4 w-4 text-amber-700" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <h3 className="text-xs font-black text-slate-800">
               {editingId ? 'Edit Entri Kas Kecil' : 'Catat Mutasi / Hitung Fisik Kas Kecil'}
             </h3>
           </div>
@@ -549,7 +549,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Tanggal</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
             <input
               type="date"
               value={entryDate}
@@ -559,7 +559,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Jenis Entri</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Jenis Entri</label>
             <select
               value={entryType}
               onChange={(e) => setEntryType(e.target.value as PettyCashEntryType)}
@@ -572,7 +572,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            <label className="block text-xs font-bold text-slate-600 mb-1">
               {entryType === 'Count' ? 'Nominal Mutasi (0 untuk Opname)' : 'Nominal (Rp)'}
             </label>
             <input
@@ -587,7 +587,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Penerima / Pihak (Payee)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Penerima / Pihak (Payee)</label>
             <input
               type="text"
               value={payee}
@@ -598,7 +598,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Keperluan (Purpose) *</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Keperluan (Purpose) *</label>
             <input
               type="text"
               value={purpose}
@@ -609,7 +609,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Pemegang Kas (Custodian)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Pemegang Kas (Custodian)</label>
             <input
               type="text"
               value={custodian}
@@ -618,7 +618,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Akun Buku Besar</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Akun Buku Besar</label>
             <input
               type="text"
               value={ledgerAccount}
@@ -628,7 +628,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Dokumen Pendukung (Master)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Dokumen Pendukung (Master)</label>
             <select
               value={supportingDocument}
               onChange={(e) => setSupportingDocument(e.target.value)}
@@ -642,7 +642,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Referensi Dokumen</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Referensi Dokumen</label>
             <input
               type="text"
               value={documentReference}
@@ -652,7 +652,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Nomor Voucher</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Nomor Voucher</label>
             <input
               type="text"
               value={voucherNumber}
@@ -662,7 +662,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Disetujui Oleh (Approved By)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Disetujui Oleh (Approved By)</label>
             <input
               type="text"
               value={approvedBy}
@@ -713,7 +713,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             </div>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Entry Verified?</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Entry Verified?</label>
             <select
               value={entryVerified}
               onChange={(e) => setEntryVerified(e.target.value as YesNoFlag)}
@@ -725,7 +725,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+            <label className="block text-xs font-bold text-slate-600 mb-1">
               Catatan Investigasi (Wajib jika Short / Over)
             </label>
             <input
@@ -737,7 +737,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Catatan Tambahan (Notes)</label>
+            <label className="block text-xs font-bold text-slate-600 mb-1">Catatan Tambahan (Notes)</label>
             <input
               type="text"
               value={notes}
@@ -775,7 +775,7 @@ export const PettyCashRegisterPanel: React.FC<PettyCashRegisterPanelProps> = ({
       </form>
 
       {/* REGISTER TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

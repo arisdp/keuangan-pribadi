@@ -4,7 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  Flame,
+  TrendingUp,
   Snowflake,
   ArrowRight,
   ShieldCheck,
@@ -251,7 +251,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
-              Debt Payoff Calendar · Tidak Ada Jadwal Cicilan Aktif
+              Kalender Pelunasan Utang · Tidak Ada Jadwal Cicilan Aktif
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
               Semua kewajiban Anda sudah lunas atau belum ada utang aktif yang tercatat. Tambahkan pinjaman atau tagihan kartu kredit untuk memproyeksikan kalender pembayaran dan milestone bebas utang secara otomatis.
@@ -276,7 +276,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-slate-800 shrink-0" />
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
-              Debt Payoff Calendar · Jadwal Pembayaran &amp; Target Lunas
+              Kalender Pelunasan Utang · Jadwal Pembayaran &amp; Target Lunas
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
@@ -371,9 +371,9 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
               <Flag className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-              <span>Urutan Milestone Lunas (Klik untuk lompat ke tanggal pelunasan)</span>
+              <span>Urutan Target Lunas (Klik untuk lompat ke tanggal pelunasan)</span>
             </span>
-            <span className="font-mono tabular-nums text-[11px] text-slate-500">
+            <span className="font-mono tabular-nums text-xs text-slate-500">
               {projection.milestones.length} target lunas
             </span>
           </div>
@@ -448,7 +448,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
               {WEEKDAY_HEADERS.map((dayName) => (
                 <div
                   key={dayName}
-                  className="py-2 text-[11px] font-semibold text-slate-500 border-r last:border-r-0 border-slate-200/70"
+                  className="py-2 text-xs font-semibold text-slate-500 border-r last:border-r-0 border-slate-200/70"
                 >
                   {dayName}
                 </div>
@@ -518,7 +518,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                         />
                       ) : hasPriority ? (
                         strategy === 'avalanche' ? (
-                          <Flame aria-hidden="true" className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                          <TrendingUp aria-hidden="true" className="h-3.5 w-3.5 text-rose-600 shrink-0" />
                         ) : (
                           <Snowflake
                             aria-hidden="true"
@@ -530,7 +530,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
 
                     {hasEvents && (
                       <div className="space-y-0.5 w-full mt-1">
-                        <div className="text-[11px] font-mono tabular-nums font-bold text-slate-900 truncate">
+                        <div className="text-xs font-mono tabular-nums font-bold text-slate-900 truncate">
                           {formatCompactRp(dayTotal)}
                         </div>
                         <div
@@ -557,14 +557,14 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
           </div>
 
           {/* Compact Semantic Legend (Paired Icons + Text, No Hue-Only Signaling) */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-              <span>Milestone Lunas (Saldo Rp 0)</span>
+              <span>Target Lunas (Saldo Rp 0)</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               {strategy === 'avalanche' ? (
-                <Flame className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                <TrendingUp className="h-3.5 w-3.5 text-rose-600 shrink-0" />
               ) : (
                 <Snowflake className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               )}
@@ -602,16 +602,16 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                       <div className="text-xs font-bold text-slate-900 truncate">
                         {ev.debtName}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
                         {ev.isPayoffMilestone ? (
                           <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
                             <CheckCircle2 className="h-3 w-3 shrink-0" />
-                            <span>Milestone Lunas</span>
+                            <span>Target Lunas</span>
                           </span>
                         ) : ev.isPriorityTarget ? (
                           <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
                             {strategy === 'avalanche' ? (
-                              <Flame className="h-3 w-3 text-rose-600 shrink-0" />
+                              <TrendingUp className="h-3 w-3 text-rose-600 shrink-0" />
                             ) : (
                               <Snowflake className="h-3 w-3 text-blue-600 shrink-0" />
                             )}
@@ -636,7 +636,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                   </div>
 
                   {/* Compact Tabular Payment Allocation Breakdown */}
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] pt-1">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs pt-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-500">Minimum</span>
                       <span className="font-mono tabular-nums text-slate-700">
@@ -686,7 +686,7 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigateToPayDebt(ev.debtId)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-800 hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded"
                       >
                         <span>Catat Bayar</span>
                         <ArrowRight className="h-3 w-3" />

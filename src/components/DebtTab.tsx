@@ -1143,7 +1143,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   Kapasitas Cicilan Utang (DSR)
                 </h3>
                 <span
-                  className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider border ${
+                  className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                     debtCapacitySummary.status === 'danger' || debtCapacitySummary.status === 'no-income'
                       ? 'bg-rose-500/25 text-rose-200 border-rose-400/40'
                       : debtCapacitySummary.status === 'warning'
@@ -1166,7 +1166,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     : 'Risiko Rendah (Sangat Sehat ≤ 20%)'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300 mt-0.5">
+              <p className="text-xs text-slate-300 mt-0.5">
                 Mengukur rasio total cicilan utang bulanan terhadap total pendapatan bulanan Anda (ambang batas sehat maksimal 30%).
               </p>
             </div>
@@ -1176,7 +1176,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <button
               type="button"
               onClick={() => setIsEditingIncome(!isEditingIncome)}
-              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer border border-white/15"
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border border-white/15"
             >
               <Edit3 className="h-3.5 w-3.5" />
               {isEditingIncome ? 'Tutup Edit Pendapatan' : 'Ubah / Simulasi Pendapatan'}
@@ -1186,7 +1186,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 type="button"
                 onClick={() => setCustomMonthlyIncome(null)}
                 title="Kembalikan ke data transaksi otomatis"
-                className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer border border-amber-400/30"
+                className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer border border-amber-400/30"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
@@ -1202,7 +1202,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <p className="text-xs font-extrabold text-blue-950">
                   Simulasi Pendapatan Bulanan (Opsional)
                 </p>
-                <p className="text-[11px] text-blue-700 mt-0.5">
+                <p className="text-xs text-blue-700 mt-0.5">
                   Otomatis dari transaksi: <strong>{formatterIDR.format(debtCapacitySummary.detectedMonthlyIncome)}</strong>. Masukkan angka lain untuk menguji rasio kapasitas bayar Anda.
                 </p>
               </div>
@@ -1220,25 +1220,25 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           {/* 3 Headline Capacity KPI Tiles */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+              <span className="text-xs font-bold text-slate-600 block">
                 Total Cicilan Utang / Bulan
               </span>
               <p className="text-xl font-black text-slate-900 font-mono tabular-nums mt-1">
                 {formatterIDR.format(debtCapacitySummary.totalMinPayment)}
               </p>
-              <span className="text-[10px] text-slate-500 font-semibold mt-1 block">
+              <span className="text-xs text-slate-500 font-medium mt-1 block">
                 Dari {allDebts.filter((d) => d.balance > 0).length} kewajiban aktif berjalan
               </span>
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+              <span className="text-xs font-bold text-slate-600 block">
                 Total Pendapatan Bulanan
               </span>
               <p className="text-xl font-black text-emerald-700 font-mono tabular-nums mt-1">
                 {formatterIDR.format(debtCapacitySummary.effectiveMonthlyIncome)}
               </p>
-              <span className="text-[10px] text-slate-500 font-semibold mt-1 block truncate">
+              <span className="text-xs text-slate-500 font-medium mt-1 block truncate">
                 Basis: {debtCapacitySummary.incomeSourceLabel}
               </span>
             </div>
@@ -1252,7 +1252,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   : 'bg-emerald-50 border-emerald-200'
               }`}
             >
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 block">
+              <span className="text-xs font-bold text-slate-600 block">
                 Rasio Cicilan &amp; Tingkat Risiko
               </span>
               <div className="flex items-baseline gap-2 mt-1">
@@ -1271,11 +1271,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     ? '>100%'
                     : '0.0%'}
                 </p>
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-xs font-bold text-slate-600">
                   (Batas Sehat: ≤ {debtCapacitySummary.healthyLimitPct}%)
                 </span>
               </div>
-              <span className="text-[10px] font-bold text-slate-600 mt-1 block tabular-nums">
+              <span className="text-xs font-semibold text-slate-600 mt-1 block tabular-nums">
                 Plafon Cicilan Sehat (30%): {formatterIDR.format(debtCapacitySummary.healthyMaxInstallment)}/bln
               </span>
             </div>
@@ -1285,15 +1285,15 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           <div className="p-4 rounded-xl bg-slate-50/90 border border-slate-200 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
               <span>Meteran Rasio Beban Cicilan terhadap Pendapatan (0% – 50%+)</span>
-              <div className="flex items-center gap-3 text-[10px] font-extrabold">
+              <div className="flex items-center gap-3 text-xs font-bold">
                 <span className="flex items-center gap-1 text-emerald-700">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> 0–30% Sehat
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" /> 0–30% Sehat
                 </span>
                 <span className="flex items-center gap-1 text-amber-700">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> 30–40% Waspada
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" /> 30–40% Waspada
                 </span>
                 <span className="flex items-center gap-1 text-rose-700">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> &gt;40% Kritis
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" /> &gt;40% Kritis
                 </span>
               </div>
             </div>
@@ -1312,14 +1312,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     ? 'bg-rose-600'
                     : debtCapacitySummary.dtiRatio > 30
                     ? 'bg-amber-600'
-                    : 'bg-emerald-600'
+                    : 'bg-emerald-700'
                 }`}
                 style={{
                   width: `${Math.min(100, Math.max(debtCapacitySummary.dtiRatio > 0 ? 3 : 0, (debtCapacitySummary.dtiRatio / 50) * 100))}%`,
                 }}
               >
                 {debtCapacitySummary.dtiRatio >= 6 && (
-                  <span className="text-[10px] font-black text-white drop-shadow-xs">
+                  <span className="text-xs font-black text-white drop-shadow-xs">
                     {debtCapacitySummary.dtiRatio.toFixed(1)}%
                   </span>
                 )}
@@ -1333,7 +1333,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               />
             </div>
 
-            <div className="flex justify-between text-[10px] font-bold text-slate-500">
+            <div className="flex justify-between text-xs font-semibold text-slate-500">
               <span>0%</span>
               <span>15%</span>
               <span className="text-slate-900 font-black">30% (Batas Sehat)</span>
@@ -1343,7 +1343,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
             {/* Income Allocation Breakdown Bar */}
             {debtCapacitySummary.hasIncome && (
-              <div className="pt-2 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+              <div className="pt-2 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
                   <span className="text-slate-600 font-semibold">Sisa Pendapatan Setelah Cicilan Utang:</span>
                   <span className="font-mono font-extrabold text-slate-900">
@@ -1356,7 +1356,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </span>
                   <span
                     className={`font-mono font-extrabold ${
-                      debtCapacitySummary.dtiRatio > 30 ? 'text-rose-600' : 'text-emerald-600'
+                      debtCapacitySummary.dtiRatio > 30 ? 'text-rose-700' : 'text-emerald-700'
                     }`}
                   >
                     {debtCapacitySummary.dtiRatio > 30
@@ -1379,7 +1379,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             >
               <AlertTriangle
                 className={`h-5 w-5 shrink-0 mt-0.5 ${
-                  debtCapacitySummary.status === 'danger' ? 'text-rose-600' : 'text-amber-600'
+                  debtCapacitySummary.status === 'danger' ? 'text-rose-700' : 'text-amber-700'
                 }`}
               />
               <div className="space-y-1.5 text-xs">
@@ -1390,7 +1390,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   Saat ini total cicilan Anda melampaui batas aman sebesar{' '}
                   <strong className="font-mono">{formatterIDR.format(debtCapacitySummary.excessOverHealthy)}/bulan</strong>. Hal ini berisiko menekan arus kas kebutuhan pokok dan dana darurat.
                 </p>
-                <ul className="list-disc pl-4 space-y-1 text-[11px] font-medium">
+                <ul className="list-disc pl-4 space-y-1 text-xs font-medium">
                   <li>
                     <strong>Hentikan sementara penambahan utang/cicilan konsumtif baru</strong> hingga rasio kembali di bawah 30%.
                   </li>
@@ -1407,7 +1407,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           ) : debtCapacitySummary.status === 'no-income' ? (
             <div className="p-4 rounded-xl border bg-amber-50 border-amber-200 text-amber-950 flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <AlertCircle className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="text-xs space-y-1">
                 <p className="font-extrabold">Pendapatan Bulanan Belum Tercatat untuk Menghitung Rasio</p>
                 <p className="leading-relaxed">
@@ -1417,7 +1417,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           ) : (
             <div className="p-4 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-950 flex items-start gap-3">
-              <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
               <div className="text-xs space-y-1">
                 <p className="font-extrabold">
                   Kapasitas Pembayaran Utang Anda {debtCapacitySummary.status === 'very-healthy' ? 'Sangat Sehat' : 'Terkendali'} (Rasio {debtCapacitySummary.dtiRatio.toFixed(1)}% ≤ 30%)
@@ -1451,7 +1451,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {debtCapacitySummary.projectedWithKprDti.toFixed(1)}%
                 </span>
                 <span
-                  className={`text-[10px] font-sans px-2 py-0.5 rounded-full ${
+                  className={`text-xs font-sans px-2 py-0.5 rounded-full ${
                     debtCapacitySummary.projectedWithKprDti > 30
                       ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
                       : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
@@ -1503,7 +1503,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       )}
 
       {/* NAVIGASI 3 SUB-TAB MANAJEMEN UTANG */}
-      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
+      <div className="bg-white p-1.5 rounded-xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
         {([
           { id: 'overview', label: 'Ringkasan & Daftar Utang', icon: ListOrdered },
           { id: 'simulator', label: 'Simulasi & Strategi', icon: Calculator },
@@ -1620,12 +1620,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
           {/* TREN PENURUNAN & PELUNASAN UTANG TERPADU (HISTORI <-> PROYEKSI SALDO) */}
           <div className="space-y-3">
-            <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white px-5 py-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase">
                   Grafik Tren Penurunan & Pelunasan Utang
                 </h3>
-                <p className="text-[11px] text-slate-500 font-medium">
+                <p className="text-xs text-slate-500 font-medium">
                   Beralih antara tren pelunasan aktual bulanan dan proyeksi penurunan saldo pinjaman.
                 </p>
               </div>
@@ -1703,7 +1703,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="bg-slate-900 px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-2xl text-blue-300 shadow-inner shrink-0">
+            <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-300 shadow-inner shrink-0">
               <Home className="h-6 w-6" />
             </div>
             <div>
@@ -1711,7 +1711,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <h3 className="text-base font-black tracking-tight text-white">
                   Simulasi Cicilan KPR
                 </h3>
-                <span className="text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
                   Sinkron Otomatis ke Daftar Hutang
                 </span>
               </div>
@@ -1727,10 +1727,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           {kprPresets.length > 0 && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                <span className="text-xs font-bold text-slate-700">
                   Pilih Preset Skema & Biaya dari Master Data KPR
                 </span>
-                <span className="text-[11px] text-slate-500 font-medium">
+                <span className="text-xs text-slate-500 font-medium">
                   Klik preset untuk mengisi otomatis tenor, bunga, DP, dan estimasi biaya akad
                 </span>
               </div>
@@ -1761,7 +1761,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-slate-600 block">
                     Nama Properti / Pinjaman KPR
                   </label>
                   <input
@@ -1774,7 +1774,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-slate-600 block">
                     Harga Properti (Rp)
                   </label>
                   <FormattedNumberInput
@@ -1787,10 +1787,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                    <label className="text-xs font-bold text-slate-600">
                       Uang Muka / DP (Rp)
                     </label>
-                    <span className="text-[10px] font-extrabold text-blue-600">
+                    <span className="text-xs font-extrabold text-blue-700">
                       {kprCalculation.dpPercent.toFixed(1)}%
                     </span>
                   </div>
@@ -1817,7 +1817,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
               {/* Scheme Selector */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                <label className="text-xs font-bold text-slate-600 block">
                   Skema Perhitungan Bunga KPR
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1848,7 +1848,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               {/* Tenor & Rate Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-slate-600 block">
                     Tenor (Tahun)
                   </label>
                   <input
@@ -1865,10 +1865,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         key={yr}
                         type="button"
                         onClick={() => setKprTenorYears(yr)}
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded border cursor-pointer transition ${
+                        className={`text-xs font-bold px-1.5 py-0.5 rounded border cursor-pointer transition ${
                           kprTenorYears === yr
                             ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800'
+                            : 'bg-white text-slate-600 border-slate-200 hover:text-slate-800'
                         }`}
                       >
                         {yr}th
@@ -1880,7 +1880,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 {kprScheme === 'tiered' ? (
                   <>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Bunga Fixed (%/thn)
                       </label>
                       <input
@@ -1893,21 +1893,21 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                       <div className="flex items-center gap-1.5 pt-1">
-                        <span className="text-[10px] font-semibold text-slate-500">Masa Fixed:</span>
+                        <span className="text-xs font-semibold text-slate-500">Masa Fixed:</span>
                         <input
                           type="number"
                           min={1}
                           max={kprTenorYears}
                           value={kprFixedYears}
                           onChange={(e) => setKprFixedYears(Math.max(1, Math.min(kprTenorYears, parseInt(e.target.value) || 1)))}
-                          className="w-12 bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-bold text-slate-800 text-center"
+                          className="w-12 bg-white border border-slate-200 rounded px-1.5 py-0.5 text-xs font-bold text-slate-800 text-center"
                         />
-                        <span className="text-[10px] font-semibold text-slate-500">thn</span>
+                        <span className="text-xs font-semibold text-slate-500">thn</span>
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Est. Floating (%/thn)
                       </label>
                       <input
@@ -1919,14 +1919,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         onChange={(e) => setKprFloatingRate(parseFloat(e.target.value) || 0)}
                         className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
-                      <span className="text-[10px] text-slate-400 block pt-1">
+                      <span className="text-xs text-slate-500 block pt-1">
                         Berlaku mulai tahun ke-{Math.min(kprTenorYears, kprFixedYears + 1)}
                       </span>
                     </div>
                   </>
                 ) : (
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-600 block">
                       Suku Bunga Tahunan ({kprScheme === 'flat' ? 'Flat' : 'Efektif'} %/thn)
                     </label>
                     <input
@@ -2004,7 +2004,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-600 block">
                       Tgl Jatuh Tempo / Bln
                     </label>
                   <input
@@ -2017,7 +2017,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-slate-600 block">
                     Sifat Kewajiban
                   </label>
                   <select
@@ -2037,10 +2037,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <Landmark className="h-4 w-4 text-blue-600 shrink-0" />
                     <div>
-                      <span className="text-[11px] font-extrabold text-slate-800 block">
+                      <span className="text-xs font-extrabold text-slate-800 block">
                         Hubungkan KPR dengan Akun Bank (Mutasi Pencairan)
                       </span>
-                      <span className="text-[10px] text-slate-500 block">
+                      <span className="text-xs text-slate-500 block">
                         Otomatis sinkronkan saldo kas bank & catat transaksi pencairan saat KPR disimpan.
                       </span>
                     </div>
@@ -2073,7 +2073,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   <div className="space-y-3 pt-2 border-t border-slate-200">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                        <label className="text-xs font-bold text-slate-600 block">
                           Pilih Akun Bank / Kas
                         </label>
                         <select
@@ -2090,33 +2090,33 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                        <label className="text-xs font-bold text-slate-600 block">
                           Skenario Pencairan KPR
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                           <button
                             type="button"
                             onClick={() => setKprDisbursementMode('direct_asset')}
-                            className={`py-2 px-2.5 rounded-xl text-[10px] font-extrabold border transition cursor-pointer text-left ${
+                            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer text-left ${
                               kprDisbursementMode === 'direct_asset'
-                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                             }`}
                           >
                             <span className="block font-bold">1. Langsung untuk Rumah KPR</span>
-                            <span className="text-[9px] opacity-90 block font-normal">Non-Kas: Dr. Aset 1600 · Cr. Utang 2310</span>
+                            <span className="text-xs opacity-90 block font-normal">Non-Kas: Dr. Aset 1600 · Cr. Utang 2310</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setKprDisbursementMode('cash')}
-                            className={`py-2 px-2.5 rounded-xl text-[10px] font-extrabold border transition cursor-pointer text-left ${
+                            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer text-left ${
                               kprDisbursementMode === 'cash'
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
                                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                             }`}
                           >
                             <span className="block font-bold">2. Diterima ke Rekening Kas</span>
-                            <span className="text-[9px] opacity-90 block font-normal">Kas bertambah: Dr. Kas · Cr. Utang 2310</span>
+                            <span className="text-xs opacity-90 block font-normal">Kas bertambah: Dr. Kas · Cr. Utang 2310</span>
                           </button>
                         </div>
                       </div>
@@ -2129,7 +2129,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         onChange={(e) => setKprPostInitialFees(e.target.checked)}
                         className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 h-3.5 w-3.5 cursor-pointer"
                       />
-                      <span className="text-[11px] text-slate-700 leading-snug">
+                      <span className="text-xs text-slate-700 leading-snug">
                         <strong className="text-slate-900">Catat Sekaligus Jurnal Biaya Akad &amp; DP ke COA:</strong>{' '}
                         Otomatis memposting Uang Muka (COA {effectiveKprCoa.propertyAssetCode}), Provisi/Admin/Appraisal/Notaris (COA {effectiveKprCoa.provisiAdminLegalCode}), dan BPHTB/Asuransi (COA {effectiveKprCoa.taxInsuranceCode}).
                       </span>
@@ -2140,13 +2140,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
 
             {/* KPR CALCULATION SUMMARY & LIVE SYNC IMPACT (RIGHT 5 COLS) */}
-            <div className="lg:col-span-5 flex flex-col justify-between bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 space-y-4">
+            <div className="lg:col-span-5 flex flex-col justify-between bg-slate-900 text-white rounded-xl p-5 border border-slate-800 space-y-4">
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-300">
+                  <span className="text-xs font-bold uppercase text-blue-300">
                     Hasil Estimasi KPR
                   </span>
-                  <span className="text-[10px] font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">
                     Tenor {kprCalculation.tenorMonths} Bulan
                   </span>
                 </div>
@@ -2179,7 +2179,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     </p>
                   )}
                   {kprScheme === 'tiered' && kprFixedYears < kprTenorYears && (
-                    <p className="text-[11px] text-amber-300 font-bold mt-1">
+                    <p className="text-xs text-amber-300 font-bold mt-1">
                       Est. Masa Floating (Thn {kprFixedYears + 1}–{kprTenorYears}):{' '}
                       <span className="font-mono">{formatterIDR.format(kprCalculation.floatingMonthPayment)}/bln</span>
                     </p>
@@ -2188,25 +2188,25 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Pokok Pinjaman (Plafon)</span>
+                    <span className="text-xs text-slate-400 font-bold block">Pokok Pinjaman (Plafon)</span>
                     <span className="font-extrabold text-white font-mono mt-1 block">
                       {formatterIDR.format(kprCalculation.principal)}
                     </span>
                   </div>
                   <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Total Estimasi Bunga</span>
+                    <span className="text-xs text-slate-400 font-bold block">Total Estimasi Bunga</span>
                     <span className="font-extrabold text-rose-400 font-mono mt-1 block">
                       {formatterIDR.format(kprCalculation.totalInterest)}
                     </span>
                   </div>
                   <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Komposisi Bulan ke-1</span>
-                    <span className="text-[11px] font-bold text-slate-200 mt-1 block">
+                    <span className="text-xs text-slate-400 font-bold block">Komposisi Bulan ke-1</span>
+                    <span className="text-xs font-bold text-slate-200 mt-1 block">
                       Pokok {formatterIDR.format(kprCalculation.firstMonthPrincipal)} • Bunga {formatterIDR.format(kprCalculation.firstMonthInterest)}
                     </span>
                   </div>
                   <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Total Pembayaran</span>
+                    <span className="text-xs text-slate-400 font-bold block">Total Pembayaran</span>
                     <span className="font-extrabold text-blue-300 font-mono mt-1 block">
                       {formatterIDR.format(kprCalculation.totalPayment)}
                     </span>
@@ -2214,8 +2214,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 </div>
 
                 {/* Estimasi Biaya Akad & Total Persiapan Awal */}
-                <div className="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3.5 space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-300 border-b border-slate-700/60 pb-1.5">
+                <div className="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-300 border-b border-slate-700/60 pb-1.5">
                     <span>Estimasi Biaya Akad ({activeKprPreset.name})</span>
                     <span className="font-mono text-amber-300">
                       {formatterIDR.format(kprCalculation.closingCosts.totalClosingCosts)}
@@ -2251,18 +2251,18 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       {formatterIDR.format(kprCalculation.totalInitialCashNeeded)}
                     </span>
                   </div>
-                  <div className="pt-1.5 border-t border-slate-700/60 text-[10px] font-mono tabular-nums text-slate-400">
+                  <div className="pt-1.5 border-t border-slate-700/60 text-xs font-mono tabular-nums text-slate-400">
                     Pemetaan COA: Aset {effectiveKprCoa.propertyAssetCode} · Utang {effectiveKprCoa.principalLiabilityCode} · Bunga {effectiveKprCoa.interestExpenseCode} · Legal {effectiveKprCoa.provisiAdminLegalCode} · Pajak {effectiveKprCoa.taxInsuranceCode}
                   </div>
                 </div>
 
                 {/* Live Sync Impact Box */}
                 <div className="bg-blue-950/60 border border-blue-800/60 rounded-xl p-3.5 space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-300">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-blue-300">
                     <TrendingUp className="h-3.5 w-3.5 text-amber-400" />
                     Dampak Sinkronisasi ke Hutang Berjalan
                   </div>
-                  <div className="space-y-1 text-[11px]">
+                  <div className="space-y-1 text-xs">
                     <div className="flex justify-between gap-2">
                       <span className="text-slate-300">Total Akumulasi Hutang:</span>
                       <span className="font-mono font-bold text-white">
@@ -2285,7 +2285,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <button
                   type="button"
                   onClick={handleAddKprDebt}
-                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   Tambah ke Daftar Utang
@@ -2293,7 +2293,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowKprAmortization(!showKprAmortization)}
-                  className="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {showKprAmortization ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                   {showKprAmortization
@@ -2340,23 +2340,23 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Column 1: Add New Debt Only (Payments are centralized in Jurnal Transaksi) */}
         <div className="space-y-6 lg:col-span-1">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="px-5 py-3.5 bg-blue-600 text-white flex items-center gap-2 border-b border-blue-700/40">
               <Plus className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-extrabold uppercase tracking-wider">Tambah Hutang Baru</span>
+              <span className="text-xs font-extrabold uppercase">Tambah Hutang Baru</span>
             </div>
 
             <form onSubmit={handleAddDebtSubmit} className="p-5 space-y-4">
               <div>
                 <h3 className="font-bold text-slate-800 text-sm">Tambah Catatan Utang Baru</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Pilih penyedia pinjaman untuk hitung bunga &amp; cicilan tenor otomatis, atau pilih Custom untuk input manual.
                 </p>
               </div>
 
               {/* Pemilih Aturan Penyedia Pinjaman Otomatis */}
               <div className="space-y-2">
-                <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                <label className="text-xs font-bold text-slate-600 block">
                   Penyedia Pinjaman (Aturan Otomatis)
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -2367,7 +2367,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         key={preset.id}
                         type="button"
                         onClick={() => handleSelectLoanProvider(preset.id)}
-                        className={`px-2 py-2 rounded-lg text-[11px] font-semibold border transition-colors text-center truncate cursor-pointer ${
+                        className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-colors text-center truncate cursor-pointer ${
                           isSelected
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -2378,13 +2378,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 leading-snug">
+                <p className="text-xs text-slate-500 leading-snug">
                   {activeLoanPreset.ruleSummary}
                 </p>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                <label className="text-xs font-bold text-slate-600 block">
                   Nama Hutang / Kreditur
                 </label>
                 <input
@@ -2403,7 +2403,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-slate-600 block">
                     Kategori
                   </label>
                   <select
@@ -2420,7 +2420,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-slate-600 block">
                     Sifat Utang
                   </label>
                   <select
@@ -2437,7 +2437,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               {isPresetLoanMode ? (
                 <div className="space-y-3.5">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-600 block">
                       Nominal Pinjaman Pokok (Rp)
                     </label>
                     <FormattedNumberInput
@@ -2450,7 +2450,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                   {/* Pilihan Jumlah Cicilan / Tenor */}
                   <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-600 block">
                       Pilihan Tenor Cicilan ({activeLoanPreset.shortLabel})
                     </label>
                     <div className="flex flex-wrap gap-1.5">
@@ -2477,7 +2477,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {/* Parameter Tarif Otomatis (Dapat Disunting Sesuai Promo/Tier Akun) */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Bunga / Bln (%)
                       </label>
                       <input
@@ -2490,7 +2490,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Biaya Admin (%)
                       </label>
                       <input
@@ -2503,7 +2503,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Tgl Tempo
                       </label>
                       <input
@@ -2524,17 +2524,17 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       <span className="font-bold text-slate-800">
                         Estimasi {activeLoanPreset.shortLabel} ({loanRuleCalculation.tenorMonths}x)
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] font-semibold text-amber-700">
+                      <span className="font-mono tabular-nums text-xs font-semibold text-amber-700">
                         ~{loanRuleCalculation.effectiveApr.toFixed(1)}% APR efektif
                       </span>
                     </div>
 
                     {loanRuleCalculation.principal <= 0 ? (
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Masukkan nominal pinjaman pokok di atas untuk melihat rincian bunga tenor, dana cair bersih, cicilan/bulan, dan total kewajiban otomatis.
                       </p>
                     ) : (
-                      <div className="space-y-1.5 text-[11px] font-mono tabular-nums">
+                      <div className="space-y-1.5 text-xs font-mono tabular-nums">
                         <div className="flex justify-between gap-2">
                           <span className="font-sans text-slate-500">Pokok Pinjaman</span>
                           <span className="font-semibold text-slate-800">
@@ -2592,7 +2592,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               ) : (
                 <div className="space-y-3.5">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-600 block">
                       Sisa Pokok Hutang (Rp)
                     </label>
                     <FormattedNumberInput
@@ -2605,7 +2605,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Bunga (% APR/Thn)
                       </label>
                       <input
@@ -2620,7 +2620,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-600 block">
                         Tgl Jatuh Tempo
                       </label>
                       <input
@@ -2636,7 +2636,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-slate-600 block">
                       Cicilan Minimum / Bulan (Rp)
                     </label>
                     <FormattedNumberInput
@@ -2655,10 +2655,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     <div className="flex items-start gap-2 min-w-0">
                       <Landmark className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
                       <div>
-                        <span className="text-[11px] font-extrabold text-slate-800 block leading-tight">
+                        <span className="text-xs font-extrabold text-slate-800 block leading-tight">
                           Hubungkan ke Akun Bank
                         </span>
-                        <span className="text-[10px] text-slate-500 block mt-0.5 leading-snug">
+                        <span className="text-xs text-slate-500 block mt-0.5 leading-snug">
                           Catat pengeluaran otomatis pencairan pinjaman &amp; sinkronkan saldo kas saat disimpan.
                         </span>
                       </div>
@@ -2690,7 +2690,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {linkBankEnabled && (
                     <div className="space-y-3 pt-2.5 border-t border-slate-200">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                        <label className="text-xs font-bold text-slate-600 block">
                           Pilih Akun Bank / Kas Terhubung
                         </label>
                         <select
@@ -2710,7 +2710,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                       {/* SKENARIO PENCAIRAN: 2 jalur yang jelas sesuai standar akuntansi */}
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                        <label className="text-xs font-bold text-slate-600 block">
                           Skenario Pencairan Pinjaman
                         </label>
 
@@ -2724,10 +2724,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                         >
-                          <span className={`text-[10px] font-extrabold block ${debtDisbursementMode === 'cash' ? 'text-emerald-700' : 'text-slate-700'}`}>
+                          <span className={`text-xs font-extrabold block ${debtDisbursementMode === 'cash' ? 'text-emerald-700' : 'text-slate-700'}`}>
                             1. Diterima ke Kas / Bank
                           </span>
-                          <span className="text-[9px] text-slate-400 block mt-0.5">
+                          <span className="text-xs text-slate-500 block mt-0.5">
                             Jurnal: Dr. Kas/Bank → Cr. Utang. Saldo akun bertambah.
                           </span>
                         </button>
@@ -2742,10 +2742,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                           }`}
                         >
-                          <span className={`text-[10px] font-extrabold block ${debtDisbursementMode === 'direct_asset' ? 'text-blue-700' : 'text-slate-700'}`}>
+                          <span className={`text-xs font-extrabold block ${debtDisbursementMode === 'direct_asset' ? 'text-blue-700' : 'text-slate-700'}`}>
                             2. Langsung untuk Aset / Biaya (Tidak ke Kas)
                           </span>
-                          <span className="text-[9px] text-slate-400 block mt-0.5">
+                          <span className="text-xs text-slate-500 block mt-0.5">
                             Jurnal: Dr. Aset/Beban → Cr. Utang. Saldo kas tidak berubah.
                           </span>
                         </button>
@@ -2753,7 +2753,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         {/* Sub-pilihan COA untuk skenario 2 (Dinamis dari Master COA DB) */}
                         {debtDisbursementMode === 'direct_asset' && (
                           <div className="pl-3 space-y-1.5 border-l-2 border-blue-200">
-                            <label className="text-[9px] font-bold text-blue-600 uppercase tracking-wider block">
+                            <label className="text-xs font-bold text-blue-700 block">
                               Debit ke Akun COA (Master COA):
                             </label>
                             <div className="grid grid-cols-1 gap-1">
@@ -2762,7 +2762,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                   key={opt.code}
                                   type="button"
                                   onClick={() => setDebtDisbursementCoaCode(opt.code)}
-                                  className={`w-full py-1.5 px-2.5 rounded-lg text-[9px] font-bold border transition cursor-pointer text-left ${
+                                  className={`w-full py-1.5 px-2.5 rounded-lg text-xs font-bold border transition cursor-pointer text-left ${
                                     debtDisbursementCoaCode === opt.code
                                       ? 'bg-blue-600 text-white border-blue-600'
                                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -2776,7 +2776,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               <select
                                 value={debtDisbursementCoaCode}
                                 onChange={(e) => setDebtDisbursementCoaCode(e.target.value)}
-                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[10px] font-semibold text-slate-700 cursor-pointer"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
                               >
                                 {directDisbursementCoaOptions.map((opt) => (
                                   <option key={opt.code} value={opt.code}>
@@ -2805,26 +2805,26 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           ? applyAccountBalanceChange(selectedAcc, cashDelta).currentBalance
                           : selectedAcc.currentBalance;
                         return (
-                          <div className={`border rounded-xl p-2.5 text-[10px] space-y-1 ${debtDisbursementMode === 'cash' ? 'bg-emerald-50 border-emerald-200' : 'bg-blue-50 border-blue-200'}`}>
+                          <div className={`border rounded-xl p-2.5 text-xs space-y-1 ${debtDisbursementMode === 'cash' ? 'bg-emerald-50 border-emerald-200' : 'bg-blue-50 border-blue-200'}`}>
                             <div className="flex justify-between gap-2">
-                              <span className="text-slate-500 font-semibold">Saldo {selectedAcc.name}:</span>
+                              <span className="text-slate-600 font-semibold">Saldo {selectedAcc.name}:</span>
                               <span className="font-mono tabular-nums font-bold text-slate-800">
                                 {formatterIDR.format(selectedAcc.currentBalance)}{' '}
                                 {debtDisbursementMode === 'cash' ? (
-                                  <>→ <span className="text-emerald-600">{formatterIDR.format(projectedBankBal)}</span></>
+                                  <>→ <span className="text-emerald-700">{formatterIDR.format(projectedBankBal)}</span></>
                                 ) : (
-                                  <span className="text-blue-500 italic">(tidak berubah)</span>
+                                  <span className="text-blue-700 italic">(tidak berubah)</span>
                                 )}
                               </span>
                             </div>
                             <div className="flex justify-between gap-2">
-                              <span className="text-slate-500 font-semibold">Total Kewajiban Utang:</span>
+                              <span className="text-slate-600 font-semibold">Total Kewajiban Utang:</span>
                               <span className="font-mono tabular-nums font-bold text-slate-800">
                                 {formatterIDR.format(totalDebtBalance)} →{' '}
-                                <span className="text-rose-600">{formatterIDR.format(totalDebtBalance + parsedLiabilityBal)}</span>
+                                <span className="text-rose-700">{formatterIDR.format(totalDebtBalance + parsedLiabilityBal)}</span>
                               </span>
                             </div>
-                            <div className={`text-[9px] font-semibold mt-1 ${debtDisbursementMode === 'cash' ? 'text-emerald-600' : 'text-blue-600'}`}>
+                            <div className={`text-xs font-semibold mt-1 ${debtDisbursementMode === 'cash' ? 'text-emerald-700' : 'text-blue-700'}`}>
                               {debtDisbursementMode === 'cash'
                                 ? `Jurnal: Dr. ${selectedAcc.name} ${formatterIDR.format(parsedCashInflow)} / Cr. Utang ${formatterIDR.format(parsedLiabilityBal)}`
                                 : `Jurnal: Dr. COA ${debtDisbursementCoaCode} / Cr. Utang ${formatterIDR.format(parsedLiabilityBal)}`}
@@ -2838,7 +2838,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   Simpan &amp; Sinkronkan Hutang
@@ -2847,21 +2847,21 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           </div>
 
           {/* Centralized Payment & Synchronization Info Card */}
-          <div className="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 shadow-sm space-y-3">
+          <div className="bg-slate-900 text-white p-5 rounded-xl border border-slate-800 shadow-xs space-y-3">
             <div className="flex items-center gap-2">
               <Wallet className="h-4 w-4 text-emerald-400 shrink-0" />
-              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-100">
+              <h4 className="font-bold text-xs uppercase text-slate-100">
                 Pembayaran &amp; Pelunasan Terpusat
               </h4>
             </div>
-            <p className="text-[11px] text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-300 leading-relaxed">
               Menu Hutang khusus untuk <strong>perhitungan kapasitas, simulasi &amp; penambahan KPR baru, serta pencatatan hutang baru</strong>. Seluruh pembayaran cicilan hutang maupun KPR dilakukan dalam <strong>satu proses</strong> di menu <strong>Jurnal Transaksi</strong> agar tidak terjadi transaksi ganda.
             </p>
             {onNavigateToPayDebt && (
               <button
                 type="button"
                 onClick={() => onNavigateToPayDebt()}
-                className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-extrabold uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                className="w-full py-2.5 px-3 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Wallet className="h-3.5 w-3.5" />
                 Bayar Cicilan di Jurnal Transaksi →
@@ -2873,14 +2873,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         {/* Strategy Engine & Debt Payoff Priority */}
         <div className="space-y-6 lg:col-span-2">
           {/* Toggle strategy */}
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
-                <h3 className="font-semibold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
+                <h3 className="font-semibold text-slate-800 text-sm uppercase flex items-center gap-2">
                   <ListOrdered className="h-5 w-5 text-blue-600" />
                   Urutan Pelunasan Strategis
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">Pilih simulasi strategi pelunasan utang tercepat & terbaik.</p>
+                <p className="text-xs text-slate-500 mt-1">Pilih simulasi strategi pelunasan utang tercepat & terbaik.</p>
               </div>
 
               {/* Toggle Buttons */}
@@ -2924,13 +2924,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             {/* Combined stats */}
             <div className="grid grid-cols-2 gap-4 mb-6">
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-[10px] uppercase font-bold text-slate-400">Total Akumulasi Hutang</span>
-                <p className="text-base font-bold text-rose-600 font-mono tabular-nums mt-1">
+                <span className="text-xs uppercase font-bold text-slate-500">Total Akumulasi Hutang</span>
+                <p className="text-base font-bold text-rose-700 font-mono tabular-nums mt-1">
                   {formatterIDR.format(totalDebtBalance)}
                 </p>
               </div>
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-[10px] uppercase font-bold text-slate-400">Total Cicilan Minimum Bulanan</span>
+                <span className="text-xs uppercase font-bold text-slate-500">Total Cicilan Minimum Bulanan</span>
                 <p className="text-base font-bold text-slate-800 font-mono tabular-nums mt-1">
                   {formatterIDR.format(totalMinPayment)}
                 </p>
@@ -2940,10 +2940,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             {/* Filter Status Kewajiban (Aktif | Lunas | Semua) */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
               <div>
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-slate-700 uppercase">
                   Daftar Kewajiban &amp; Prioritas Pelunasan
                 </h4>
-                <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                   {orderedDebts.length} aktif · {paidOffDebts.length} lunas / nihil · {allDebts.length} total terdaftar
                 </p>
               </div>
@@ -2986,7 +2986,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
             {/* Ordered payment list & Paid-off liabilities */}
             {allDebts.length === 0 ? (
-              <div className="text-center py-12 text-slate-400 text-sm">
+              <div className="text-center py-12 text-slate-500 text-sm">
                 Hebat! Tidak ada catatan kewajiban terdaftar. Gunakan kalkulator KPR atau formulir Tambah Hutang jika ingin mensimulasikan kewajiban baru.
               </div>
             ) : (
@@ -3041,7 +3041,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                             size={56}
                           />
                           <span
-                            className={`text-[10px] font-black font-mono px-1.5 py-0.5 rounded ${
+                            className={`text-xs font-black font-mono px-1.5 py-0.5 rounded ${
                               index === 0
                                 ? 'bg-rose-100 text-rose-700'
                                 : 'bg-slate-100 text-slate-600'
@@ -3096,13 +3096,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           <div className="flex flex-wrap gap-2 mt-1.5 items-center text-xs font-semibold text-slate-600 uppercase">
                             <span>{d.category}</span>
                             <span className="text-slate-300">•</span>
-                            <span className={d.purpose === 'consumptive' ? 'text-amber-600' : 'text-emerald-600'}>
+                            <span className={d.purpose === 'consumptive' ? 'text-amber-700' : 'text-emerald-700'}>
                               {d.purpose === 'consumptive' ? 'Konsumtif' : 'Produktif'}
                             </span>
                             {(d as Debt).kprScheme && (
                               <>
                                 <span className="text-slate-300">•</span>
-                                <span className="text-indigo-600">
+                                <span className="text-blue-700">
                                   {(d as Debt).kprScheme === 'tiered'
                                     ? 'Fixed → Floating'
                                     : (d as Debt).kprScheme === 'flat'
@@ -3112,7 +3112,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               </>
                             )}
                           </div>
-                          <div className="mt-1.5 text-[11px] text-slate-500 font-mono tabular-nums">
+                          <div className="mt-1.5 text-xs text-slate-500 font-mono tabular-nums">
                             <span>
                               Terlunasi{' '}
                               <strong className="text-emerald-700">
@@ -3131,7 +3131,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       <div className="flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-start gap-2 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100/70">
                         <div className="flex items-center gap-2">
                           <div className="text-right">
-                            <span className="text-xs text-slate-400 font-medium">Sisa Saldo</span>
+                            <span className="text-xs text-slate-500 font-medium">Sisa Saldo</span>
                             <p className="font-bold text-slate-800 text-sm font-mono mt-0.5">
                               {formatterIDR.format(d.balance)}
                             </p>
@@ -3150,7 +3150,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 )
                               }
                               title={`Hapus ${d.name}`}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -3158,21 +3158,21 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </div>
 
                         <div className="text-right sm:mt-1 space-y-0.5">
-                          <span className="text-[10px] text-slate-400 font-bold block">
-                            Bunga: <strong className="text-slate-600 font-mono">{d.interestRate}% APR</strong>
+                          <span className="text-xs text-slate-500 font-semibold block">
+                            Bunga: <strong className="text-slate-700 font-mono">{d.interestRate}% APR</strong>
                           </span>
-                          <span className="text-[10px] text-slate-400 font-bold block">
-                            Min. Bayar: <strong className="text-slate-600 font-mono">{formatterIDR.format(d.minPayment)}</strong>
+                          <span className="text-xs text-slate-500 font-semibold block">
+                            Min. Bayar: <strong className="text-slate-700 font-mono">{formatterIDR.format(d.minPayment)}</strong>
                           </span>
-                          <span className="text-[10px] text-slate-400 font-bold flex items-center justify-end gap-1">
-                            <Calendar className="h-3 w-3 text-amber-500 shrink-0" />
+                          <span className="text-xs text-slate-500 font-semibold flex items-center justify-end gap-1">
+                            <Calendar className="h-3 w-3 text-amber-700 shrink-0" />
                             <span>Tgl Jatuh Tempo:</span>
-                            <strong className="text-amber-600 font-mono">
+                            <strong className="text-amber-700 font-mono">
                               {(d as Debt).dueDate ? (d as Debt).dueDate : d.dueDay ? `Tgl ${d.dueDay}` : '-'}
                             </strong>
                           </span>
                           {dueInfo.status !== 'none' && (
-                            <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded inline-block ${
+                            <span className={`text-xs font-bold px-1.5 py-0.5 rounded inline-block ${
                               dueInfo.status === 'urgent' ? 'bg-rose-100 text-rose-700' :
                               dueInfo.status === 'warning' ? 'bg-amber-100 text-amber-700' :
                               'bg-emerald-100 text-emerald-700'
@@ -3191,7 +3191,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                     .getElementById('kpr-amortization-chart')
                                     ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 rounded-lg text-[10px] font-extrabold transition cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 hover:border-blue-600 rounded-lg text-xs font-bold transition cursor-pointer"
                               >
                                 <BarChart3 className="h-3 w-3" />
                                 Grafik Amortisasi
@@ -3201,7 +3201,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onNavigateToPayDebt(d.isAccount ? `acc-debt-${d.id}` : d.id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 rounded-lg text-[10px] font-extrabold transition cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-700 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-700 rounded-lg text-xs font-bold transition cursor-pointer"
                               >
                                 <Wallet className="h-3 w-3" />
                                 Bayar di Jurnal →
@@ -3305,7 +3305,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                       · {d.isAccount ? 'Nihil / Lunas' : 'Lunas'}
                                     </span>
                                   </div>
-                                  <div className="text-[11px] text-slate-500 font-mono tabular-nums flex flex-wrap items-center gap-1.5">
+                                  <div className="text-xs text-slate-500 font-mono tabular-nums flex flex-wrap items-center gap-1.5">
                                     <span>{d.category}</span>
                                     <span aria-hidden="true">·</span>
                                     {creditAcc ? (
@@ -3334,7 +3334,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                   <div className="text-sm font-bold text-emerald-700">
                                     {formatterIDR.format(0)}
                                   </div>
-                                  <div className="text-[10px] text-slate-500">
+                                  <div className="text-xs text-slate-500">
                                     {d.isAccount ? 'Sisa Tagihan' : 'Sisa Pokok'}
                                   </div>
                                 </div>
@@ -3353,7 +3353,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                       )
                                     }
                                     title={`Hapus ${d.name}`}
-                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                    className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </button>
@@ -3428,13 +3428,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
-                Kalkulator Simulasi "Apa yang Terjadi Jika" (What-If)
-                <span className="text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-md uppercase tracking-wider flex items-center gap-1">
+                Simulasi Percepatan Pelunasan Utang
+                <span className="text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-md flex items-center gap-1">
                   <TrendingUp className="h-3 w-3" /> Percepatan Lunas
                 </span>
               </h3>
               <p className="text-xs text-slate-300 font-medium mt-0.5">
-                Simulasikan dampak pembayaran ekstra atau lump-sum terhadap durasi bebas utang (termasuk KPR aktif) dan penghematan biaya bunga.
+                Simulasikan dampak pembayaran ekstra atau setoran sekaligus terhadap durasi bebas utang (termasuk KPR aktif) dan penghematan biaya bunga.
               </p>
             </div>
           </div>
@@ -3444,13 +3444,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-900/80 p-4 rounded-xl border border-slate-800">
           {/* Target Debt Select */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
+            <label className="text-xs font-bold text-slate-300 block">
               Pilih Utang Target
             </label>
             <select
               value={selectedSimDebtId}
               onChange={(e) => setSelectedSimDebtId(e.target.value)}
-              className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-indigo-500 cursor-pointer"
+              className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="all">Semua Utang Aktif ({allDebts.filter(d => d.balance > 0).length} Utang)</option>
               {allDebts.filter(d => d.balance > 0).map((d) => (
@@ -3463,14 +3463,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
           {/* Extra Monthly Input */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
+            <label className="text-xs font-bold text-slate-300 block">
               Tambahan Cicilan Bulanan
             </label>
             <FormattedNumberInput
               value={simExtraMonthly}
               onChange={(val) => setSimExtraMonthly(typeof val === 'number' ? val : parseFloat(val) || 0)}
               placeholder="0"
-              className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-blue-500"
             />
             {/* Quick preset buttons */}
             <div className="flex gap-1 pt-1 flex-wrap">
@@ -3479,7 +3479,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   key={amt}
                   type="button"
                   onClick={() => setSimExtraMonthly(amt)}
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${
+                  className={`text-xs font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${
                     simExtraMonthly === amt
                       ? 'bg-amber-500 text-slate-950 border-amber-400 font-extrabold'
                       : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
@@ -3493,14 +3493,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
           {/* Lump Sum Extra Input */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
-              Pembayaran Lump-Sum (Bonus/THR)
+            <label className="text-xs font-bold text-slate-300 block">
+              Pembayaran Sekaligus (Bonus/THR)
             </label>
             <FormattedNumberInput
               value={simLumpSum}
               onChange={(val) => setSimLumpSum(typeof val === 'number' ? val : parseFloat(val) || 0)}
               placeholder="0"
-              className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-blue-500"
             />
             {/* Quick preset buttons */}
             <div className="flex gap-1 pt-1 flex-wrap">
@@ -3509,7 +3509,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   key={amt}
                   type="button"
                   onClick={() => setSimLumpSum(amt)}
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${
+                  className={`text-xs font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${
                     simLumpSum === amt
                       ? 'bg-amber-500 text-slate-950 border-amber-400 font-extrabold'
                       : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
@@ -3543,9 +3543,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     boxShadow: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
                   }
             }
-            className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2"
+            className="p-4 bg-slate-900/80 border border-slate-800 rounded-xl space-y-2"
           >
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-bold text-slate-400 block">
               Percepatan Durasi Lunas
             </span>
             <div className="flex items-baseline gap-2">
@@ -3582,15 +3582,15 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     boxShadow: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
                   }
             }
-            className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2"
+            className="p-4 bg-slate-900/80 border border-slate-800 rounded-xl space-y-2"
           >
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-bold text-slate-400 block">
               Penghematan Biaya Bunga
             </span>
             <div className="text-2xl font-black text-emerald-400">
               {formatterIDR.format(simResult.interestSaved)}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               Total bunga skema baru: {formatterIDR.format(simResult.accTotalInterest)} (sebelumnya {formatterIDR.format(simResult.baseTotalInterest)})
             </p>
           </motion.div>
@@ -3614,16 +3614,16 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     boxShadow: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
                   }
             }
-            className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2"
+            className="p-4 bg-slate-900/80 border border-slate-800 rounded-xl space-y-2"
           >
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-bold text-slate-400 block">
               Estimasi Tanggal Bebas Utang
             </span>
             <div className="text-lg font-black text-white flex items-center gap-2">
               <Calendar className="h-5 w-5 text-blue-400 shrink-0" />
               <span>{simResult.accPayoffDateStr}</span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               Versi standar: {simResult.basePayoffDateStr}
             </p>
           </motion.div>
@@ -3641,8 +3641,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           <div className="space-y-2 text-xs">
             {/* Standar bar */}
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] text-slate-400 font-semibold">
-                <span>Pembayaran Standar (Min. Payment)</span>
+              <div className="flex justify-between text-xs text-slate-400 font-semibold">
+                <span>Pembayaran Standar (Cicilan Minimum)</span>
                 <span>{simResult.baseMonths} Bulan</span>
               </div>
               <div className="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
@@ -3652,7 +3652,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
             {/* Simulated bar */}
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] text-amber-300 font-bold">
+              <div className="flex justify-between text-xs text-amber-300 font-bold">
                 <span>Pembayaran Dipercepat (Simulasi)</span>
                 <span>{simResult.accMonths} Bulan</span>
               </div>
@@ -3685,12 +3685,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       {confirmModal && confirmModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setConfirmModal(null)} />
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-rose-700">
               <div className="p-2 bg-rose-50 rounded-lg">
                 <AlertCircle className="h-5 w-5 text-rose-700" />
               </div>
-              <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">{confirmModal.title}</h4>
+              <h4 className="font-bold text-slate-900 text-xs uppercase">{confirmModal.title}</h4>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
               {confirmModal.message}
@@ -3722,12 +3722,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       {alertModal && alertModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setAlertModal(null)} />
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-blue-700">
               <div className="p-2 bg-blue-50 rounded-lg">
                 <Info className="h-5 w-5 text-blue-700" />
               </div>
-              <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">{alertModal.title}</h4>
+              <h4 className="font-bold text-slate-900 text-xs uppercase">{alertModal.title}</h4>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
               {alertModal.message}

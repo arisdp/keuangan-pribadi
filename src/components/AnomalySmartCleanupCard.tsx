@@ -14,7 +14,6 @@ import {
   Calendar,
   RotateCcw,
   Loader2,
-  Wand2,
   X,
   LayoutGrid,
   List,
@@ -618,34 +617,34 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       return <ArrowUpDown className="h-3.5 w-3.5 text-slate-500 shrink-0" />;
     }
     return activeConfig.direction === 'asc' ? (
-      <ArrowUp className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+      <ArrowUp className="h-3.5 w-3.5 text-blue-600 shrink-0" />
     ) : (
-      <ArrowDown className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+      <ArrowDown className="h-3.5 w-3.5 text-blue-600 shrink-0" />
     );
   };
 
   return (
     <section
       id="anomaly-smart-cleanup-section"
-      className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5"
+      className="bg-white p-6 rounded-xl border border-slate-200 space-y-5"
     >
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-amber-600 text-white shrink-0">
             <SlidersHorizontal className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                 Detektor Anomali Pengeluaran (&gt; +30%) &amp; Smart Cleanup
               </h3>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-slate-500">
                 · Periode {periodLabel} · {baselineLabel}
                 {isMultiMonthNormalized ? ' (laju bulanan ternormalisasi)' : ''}
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
               Filter periode waktu untuk menghitung ulang lonjakan kategori, klik baris untuk detail transaksi, atau centang transaksi pemicu untuk dipindahkan ke kategori budget yang tepat.
             </p>
           </div>
@@ -655,8 +654,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
           <span
             className={`text-xs font-bold whitespace-nowrap shrink-0 ${
               anomalies.length > 0
-                ? 'text-amber-700 dark:text-amber-300'
-                : 'text-emerald-700 dark:text-emerald-400'
+                ? 'text-amber-700'
+                : 'text-emerald-700'
             }`}
           >
             {anomalies.length > 0
@@ -678,7 +677,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 </>
               ) : (
                 <>
-                  <Wand2 className="h-3.5 w-3.5" />
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
                   <span>
                     {hasAnyAiSuggestions
                       ? 'Perbarui Suggested Category AI'
@@ -707,10 +706,10 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       {aiError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+          className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
         >
-          <div className="flex items-start gap-2.5 text-rose-800 dark:text-rose-200">
-            <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-rose-800">
+            <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
             <span>{aiError}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -718,7 +717,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               <button
                 type="button"
                 onClick={() => requestAiCategorySuggestions(anomalies, 'all')}
-                className="px-3 py-1.5 rounded-lg font-bold bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg font-bold bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 Coba Lagi
               </button>
@@ -727,7 +726,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               type="button"
               onClick={() => setAiError(null)}
               aria-label="Tutup pesan error saran AI"
-              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 transition cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -736,14 +735,14 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       )}
 
       {/* Period Date-Range Filter Toolbar */}
-      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 mr-1">
+          <span className="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 mr-1">
             <Calendar className="h-3.5 w-3.5 text-slate-500" />
             <span>Filter Periode:</span>
           </span>
 
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
             {(
               [
                 { id: 'latest', label: 'Bulan Terkini' },
@@ -758,8 +757,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 onClick={() => setFilterMode(opt.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   filterMode === opt.id
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {opt.label}
@@ -774,7 +773,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
               aria-label="Pilih bulan analisis anomali"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-800 cursor-pointer"
             >
               {monthOptionsDesc.map((ym) => (
                 <option key={ym} value={ym}>
@@ -790,7 +789,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
                 aria-label="Pilih tahun kuartal"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 cursor-pointer font-mono tabular-nums"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-800 cursor-pointer font-mono tabular-nums"
               >
                 {availableYears.map((yr) => (
                   <option key={yr} value={yr}>
@@ -799,7 +798,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 ))}
               </select>
 
-              <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
                 {([1, 2, 3, 4] as const).map((q) => (
                   <button
                     key={q}
@@ -808,7 +807,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                     className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                       selectedQuarter === q
                         ? 'bg-blue-600 text-white'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     Q{q}
@@ -825,7 +824,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 value={customStartDate}
                 onChange={(e) => setCustomStartDate(e.target.value)}
                 aria-label="Tanggal mulai filter Smart Cleanup"
-                className="px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums border border-slate-200 bg-white text-slate-800"
               />
               <span className="text-slate-500 font-semibold">s/d</span>
               <input
@@ -833,10 +832,10 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 value={customEndDate}
                 onChange={(e) => setCustomEndDate(e.target.value)}
                 aria-label="Tanggal akhir filter Smart Cleanup"
-                className="px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-mono tabular-nums border border-slate-200 bg-white text-slate-800"
               />
               {isCustomRangeInvalid && (
-                <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                <span className="text-rose-700 font-semibold">
                   Tanggal mulai harus &le; tanggal akhir
                 </span>
               )}
@@ -847,7 +846,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
             <button
               type="button"
               onClick={resetDateFilter}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset</span>
@@ -858,7 +857,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
           <div
             role="group"
             aria-label="Mode tampilan daftar transaksi Smart Cleanup"
-            className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-lg shrink-0"
+            className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg shrink-0"
           >
             <button
               type="button"
@@ -866,8 +865,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               aria-pressed={viewMode === 'table'}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -879,8 +878,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               aria-pressed={viewMode === 'grid'}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -892,12 +891,12 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
 
       {/* Active Category Deep-Link Filter Indicator */}
       {activeCategoryFilter && (
-        <div className="px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/70 dark:bg-blue-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5 text-blue-900 dark:text-blue-200">
+        <div className="px-4 py-2.5 rounded-xl border border-blue-200 bg-blue-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-blue-900">
             <span>Menampilkan anomali khusus kategori:</span>
             <strong className="font-extrabold">{activeCategoryFilter}</strong>
             {anomalies.length > displayedAnomalies.length && (
-              <span className="text-blue-700 dark:text-blue-300">
+              <span className="text-blue-700">
                 · ({anomalies.length - displayedAnomalies.length} kategori lain disembunyikan)
               </span>
             )}
@@ -905,7 +904,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
           <button
             type="button"
             onClick={() => setActiveCategoryFilter(null)}
-            className="px-3 py-1 rounded-lg font-bold bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 transition cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3 py-1 rounded-lg font-bold bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             Tampilkan Semua Kategori
           </button>
@@ -913,16 +912,16 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       )}
 
       {displayedAnomalies.length === 0 ? (
-        <div className="p-5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="p-5 rounded-xl border border-emerald-200 bg-emerald-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <div>
-              <p className="font-bold text-emerald-900 dark:text-emerald-200">
+              <p className="font-bold text-emerald-900">
                 {activeCategoryFilter
                   ? `Tidak Ada Lonjakan > 30% untuk "${activeCategoryFilter}" pada Periode ${periodLabel}`
                   : `Pola Pengeluaran ${periodLabel} Terkendali`}
               </p>
-              <p className="text-emerald-800 dark:text-emerald-300 mt-0.5">
+              <p className="text-emerald-800 mt-0.5">
                 {activeCategoryFilter
                   ? `Kategori "${activeCategoryFilter}" tidak melampaui ambang batas +30% dibandingkan ${baselineLabel.toLowerCase()} pada rentang tanggal terpilih.`
                   : `Tidak ada kategori operasional yang mengalami lonjakan > 30% dibandingkan ${baselineLabel.toLowerCase()}.`}
@@ -935,7 +934,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveCategoryFilter(null)}
-                className="px-3.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-lg text-xs font-bold bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 Tampilkan Semua Kategori
               </button>
@@ -944,7 +943,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
               <button
                 type="button"
                 onClick={resetDateFilter}
-                className="px-3.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-lg text-xs font-bold bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 Kembali ke Bulan Terkini
               </button>
@@ -994,7 +993,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
             return (
               <div
                 key={anom.anomalyKey}
-                className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20 space-y-4"
+                className="p-5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-4"
               >
                 {/* Anomaly Metrics Header + 30-Day Spike Frequency Sparkline */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1003,41 +1002,41 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                       <AlertTriangle
                         className={`h-4 w-4 shrink-0 ${
                           isSevere
-                            ? 'text-rose-600 dark:text-rose-400'
+                            ? 'text-rose-700'
                             : 'text-amber-700'
                         }`}
                       />
-                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                      <h4 className="text-sm font-extrabold text-slate-900">
                         {anom.category}
                       </h4>
                       <span
                         className={`text-xs font-mono tabular-nums font-extrabold ${
                           isSevere
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-amber-700 dark:text-amber-300'
+                            ? 'text-rose-700'
+                            : 'text-amber-700'
                         }`}
                       >
                         +{anom.increasePct}% vs rata-rata 3 bln
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
                       <span>
                         {isMultiMonthNormalized ? 'Laju/bln periode:' : 'Periode ini:'}{' '}
-                        <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                        <strong className="font-mono tabular-nums text-slate-800">
                           {formatterIDR.format(anom.currentMonthAmount)}
                         </strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         Rata-rata 3 bln:{' '}
-                        <strong className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                        <strong className="font-mono tabular-nums text-slate-700">
                           {formatterIDR.format(anom.threeMonthAvgAmount)}
                         </strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         Selisih lonjakan:{' '}
-                        <strong className="font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                        <strong className="font-mono tabular-nums text-rose-700">
                           +{formatterIDR.format(anom.excessAmount)}
                         </strong>
                       </span>
@@ -1063,28 +1062,22 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                       aiSuggestion.suggestedCategory.toLowerCase();
 
                   return (
-                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                       <div className="space-y-1 text-xs min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
+                        <div className="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
                           <span>
                             {aiSuggestion
                               ? 'Suggested Category (AI)'
                               : 'Saran Smart Cleanup'}
                           </span>
                           <ArrowRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                          <span
-                            className={
-                              aiSuggestion
-                                ? 'text-blue-700'
-                                : 'text-blue-700 dark:text-blue-300'
-                            }
-                          >
+                          <span className="text-blue-700">
                             {aiSuggestion && !matchesAiChoice
                               ? `${aiSuggestion.suggestedCategory} (dipilih: ${targetCat})`
                               : `Pindahkan ke ${targetCat}`}
                           </span>
                           {aiSuggestion && (
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            <span className="text-xs font-semibold text-slate-500">
                               ·{' '}
                               {aiSuggestion.confidence === 'high'
                                 ? 'Keyakinan Tinggi'
@@ -1105,13 +1098,13 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                                   [anom.category]: aiSuggestion.suggestedCategory,
                                 }))
                               }
-                              className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer whitespace-nowrap ml-1"
+                              className="text-xs font-bold text-blue-600 hover:underline cursor-pointer whitespace-nowrap ml-1"
                             >
                               Gunakan Saran AI
                             </button>
                           )}
                         </div>
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-slate-500">
                           {aiSuggestion
                             ? aiSuggestion.rationale
                             : anom.recommendationReason}
@@ -1134,7 +1127,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                             </>
                           ) : (
                             <>
-                              <Wand2 className="h-3.5 w-3.5" />
+                              <SlidersHorizontal className="h-3.5 w-3.5" />
                               <span>{aiSuggestion ? 'Analisis Ulang AI' : 'Saran AI'}</span>
                             </>
                           )}
@@ -1149,7 +1142,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                             }))
                           }
                           aria-label={`Pilih kategori budget tujuan untuk ${anom.category}`}
-                          className="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                          className="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 cursor-pointer"
                         >
                           {targetOptions.map((opt) => (
                             <option key={opt} value={opt}>
@@ -1174,12 +1167,12 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                 })()}
 
                 {/* Trigger Transactions Table or Compact Grid */}
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden">
+                <div className="border border-slate-200 rounded-xl bg-white overflow-hidden">
                   {viewMode === 'table' ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-500">
                             <th className="py-2 px-3 w-10">
                               <SelectAllCheckbox
                                 allSelected={allSelected}
@@ -1201,9 +1194,9 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               <button
                                 type="button"
                                 onClick={() => handleSortColumn(anom.category, 'date')}
-                                className={`inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                                className={`inline-flex items-center gap-1 hover:text-slate-900 transition cursor-pointer whitespace-nowrap shrink-0 ${
                                   activeSort.key === 'date'
-                                    ? 'text-blue-700 dark:text-blue-300 font-extrabold'
+                                    ? 'text-blue-700 font-extrabold'
                                     : ''
                                 }`}
                               >
@@ -1224,9 +1217,9 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               <button
                                 type="button"
                                 onClick={() => handleSortColumn(anom.category, 'description')}
-                                className={`inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-100 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                                className={`inline-flex items-center gap-1 hover:text-slate-900 transition cursor-pointer whitespace-nowrap shrink-0 ${
                                   activeSort.key === 'description'
-                                    ? 'text-blue-700 dark:text-blue-300 font-extrabold'
+                                    ? 'text-blue-700 font-extrabold'
                                     : ''
                                 }`}
                               >
@@ -1248,9 +1241,9 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               <button
                                 type="button"
                                 onClick={() => handleSortColumn(anom.category, 'amount')}
-                                className={`inline-flex items-center justify-end gap-1 hover:text-slate-900 dark:hover:text-slate-100 transition cursor-pointer whitespace-nowrap shrink-0 ml-auto ${
+                                className={`inline-flex items-center justify-end gap-1 hover:text-slate-900 transition cursor-pointer whitespace-nowrap shrink-0 ml-auto ${
                                   activeSort.key === 'amount'
-                                    ? 'text-blue-700 dark:text-blue-300 font-extrabold'
+                                    ? 'text-blue-700 font-extrabold'
                                     : ''
                                 }`}
                               >
@@ -1263,7 +1256,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        <tbody className="divide-y divide-slate-100">
                           {visibleTriggers.map((item) => {
                             const isChecked = checkedIds.has(item.tx.id);
                             return (
@@ -1278,8 +1271,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                                 }
                                 className={`cursor-pointer transition-colors ${
                                   isChecked
-                                    ? 'bg-blue-50/40 dark:bg-blue-950/20 hover:bg-blue-50/70 dark:hover:bg-blue-950/30'
-                                    : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+                                    ? 'bg-blue-50/40 hover:bg-blue-50/70'
+                                    : 'hover:bg-slate-50/80'
                                 }`}
                               >
                                 <td
@@ -1294,16 +1287,16 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                                     className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                                   />
                                 </td>
-                                <td className="py-2 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                <td className="py-2 px-3 font-mono tabular-nums text-slate-600 whitespace-nowrap">
                                   {item.normalizedDate}
                                 </td>
-                                <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100 max-w-[260px] truncate">
+                                <td className="py-2 px-3 font-medium text-slate-900 max-w-[260px] truncate">
                                   {item.tx.description?.trim() || anom.category}
                                 </td>
-                                <td className="py-2 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
                                   {item.accountName}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
                                   {formatterIDR.format(item.absAmount)}
                                 </td>
                                 <td className="py-2 px-3 text-right whitespace-nowrap">
@@ -1318,7 +1311,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                                       });
                                     }}
                                     aria-label={`Lihat detail transaksi ${item.tx.description || anom.category}`}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
                                   >
                                     <Info className="h-3.5 w-3.5" />
                                     <span>Detail</span>
@@ -1333,8 +1326,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                   ) : (
                     <div>
                       {/* Compact Grid Header Bar (Select-All + Sort Controls) */}
-                      <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <label className="inline-flex items-center gap-2 font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <div className="px-3 py-2 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <label className="inline-flex items-center gap-2 font-bold text-slate-600 cursor-pointer">
                           <SelectAllCheckbox
                             allSelected={allSelected}
                             someSelected={someSelected}
@@ -1344,7 +1337,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                           <span>Pilih Semua ({allTriggerCount})</span>
                         </label>
 
-                        <div className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-wrap items-center gap-2 text-slate-500">
                           <span className="font-semibold">Urutkan:</span>
                           {(
                             [
@@ -1357,10 +1350,10 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               key={col.key}
                               type="button"
                               onClick={() => handleSortColumn(anom.category, col.key)}
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white transition cursor-pointer whitespace-nowrap shrink-0 ${
                                 activeSort.key === col.key
-                                  ? 'text-blue-700 dark:text-blue-300 font-extrabold bg-white dark:bg-slate-800'
-                                  : 'font-semibold hover:text-slate-900 dark:hover:text-slate-100'
+                                  ? 'text-blue-700 font-extrabold bg-white'
+                                  : 'font-semibold hover:text-slate-900'
                               }`}
                             >
                               <span>{col.label}</span>
@@ -1400,8 +1393,8 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               }}
                               className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${
                                 isChecked
-                                  ? 'border-blue-300 dark:border-blue-700 bg-blue-50/45 dark:bg-blue-950/25 hover:bg-blue-50/75 dark:hover:bg-blue-950/35'
-                                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20 hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
+                                  ? 'border-blue-300 bg-blue-50/45 hover:bg-blue-50/75'
+                                  : 'border-slate-200 bg-slate-50/40 hover:bg-slate-100/70'
                               }`}
                             >
                               {/* Top Row: Checkbox + Nominal */}
@@ -1420,7 +1413,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                                     className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                                   />
                                 </div>
-                                <span className="text-xs font-mono tabular-nums font-extrabold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                <span className="text-xs font-mono tabular-nums font-extrabold text-slate-900 whitespace-nowrap">
                                   {formatterIDR.format(item.absAmount)}
                                 </span>
                               </div>
@@ -1428,17 +1421,17 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                               {/* Middle: Deskripsi */}
                               <p
                                 title={displayDesc}
-                                className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate"
+                                className="text-xs font-semibold text-slate-800 truncate"
                               >
                                 {displayDesc}
                               </p>
 
                               {/* Bottom Row: Tanggal + Detail cue */}
-                              <div className="flex items-center justify-between gap-2 text-[11px]">
-                                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-mono tabular-nums text-slate-500">
                                   {item.normalizedDate}
                                 </span>
-                                <span className="font-semibold text-blue-600 dark:text-blue-400">
+                                <span className="font-semibold text-blue-600">
                                   Detail
                                 </span>
                               </div>
@@ -1449,10 +1442,10 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                     </div>
                   )}
 
-                  <div className="px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">
+                  <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-500">
                       Dipilih:{' '}
-                      <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                      <strong className="font-mono tabular-nums text-slate-800">
                         {selectedCount} dari {allTriggerCount} transaksi (
                         {formatterIDR.format(selectedSubtotal)})
                       </strong>
@@ -1462,7 +1455,7 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                       <button
                         type="button"
                         onClick={() => toggleExpandCategory(anom.category)}
-                        className="text-blue-600 dark:text-blue-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        className="text-blue-600 font-semibold hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {isExpanded ? (
                           <>

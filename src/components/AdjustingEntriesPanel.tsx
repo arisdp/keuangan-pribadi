@@ -606,7 +606,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
         {postedAdjustments.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-600">
-            <FileSpreadsheet className="h-7 w-7 text-slate-400 mx-auto mb-2" />
+            <FileSpreadsheet className="h-7 w-7 text-slate-500 mx-auto mb-2" />
             Belum ada jurnal penyesuaian yang diposting.
           </div>
         ) : (
@@ -661,7 +661,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
       {reverseConfirmTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-5 shadow-lg space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-lg bg-rose-100 text-rose-700 shrink-0">
                 <AlertTriangle className="h-5 w-5" />

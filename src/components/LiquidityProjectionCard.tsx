@@ -198,17 +198,17 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
       const roundedRatio = Math.round(ratio * 100) / 100;
 
       let status: 'optimal' | 'adequate' | 'risk' = 'optimal';
-      let statusLabel = 'Sangat Solven (Ideal)';
+      let statusLabel = 'Kas Sangat Aman (Ideal)';
 
       if (accumLiabilities <= 0 && accumLiquidAssets <= 0) {
         status = 'adequate';
         statusLabel = 'Belum Ada Kas & Utang';
       } else if (roundedRatio < 1.0) {
         status = 'risk';
-        statusLabel = 'Bahaya Insolvensi (< 1.0)';
+        statusLabel = 'Kas Kurang dari Tagihan (< 1.0x)';
       } else if (roundedRatio < 1.5) {
         status = 'adequate';
-        statusLabel = 'Cukup Waspada (1.0 - 1.5)';
+        statusLabel = 'Cukup Waspada (1.0x – 1.5x)';
       }
 
       data.push({
@@ -239,26 +239,26 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
     if (riskMonths.length > 0) {
       return {
         type: 'danger',
-        title: 'Peringatan Risiko Likuiditas & Solvabilitas Terdeteksi',
-        message: `Proyeksi menunjukkan Rasio Likuiditas turun di bawah 1.0 pada ${riskMonths.length} bulan ke depan. Aset lancar Anda tidak memadai untuk menutupi kewajiban jangka pendek. Disarankan menekan pengeluaran non-esensial atau menambah cadangan kas.`,
+        title: 'Peringatan: Risiko Kekurangan Kas Jangka Pendek',
+        message: `Proyeksi menunjukkan Rasio Lancar (Likuiditas) turun di bawah 1.0x pada ${riskMonths.length} bulan ke depan. Kas dan dana darurat Anda belum cukup untuk menutup kewajiban jangka pendek. Disarankan menekan pengeluaran non-esensial atau menambah cadangan kas.`,
       };
     } else if (minRatio < 1.5) {
       return {
         type: 'warning',
-        title: 'Rasio Likuiditas Moderat (Waspada)',
-        message: `Rasio likuiditas berada pada rentang 1.0 - 1.5. Solvabilitas keuangan Anda aman, namun disarankan memperbesar alokasi tabungan untuk menjaga daya tahan dari pengeluaran darurat.`,
+        title: 'Daya Tahan Kas Cukup Ketat (Waspada)',
+        message: `Rasio lancar berada pada rentang 1.0x – 1.5x. Kas Anda masih menutup kewajiban jangka pendek, namun disarankan memperbesar tabungan agar lebih tahan menghadapi kebutuhan darurat.`,
       };
     } else {
       return {
         type: 'success',
-        title: 'Solvabilitas Sehat & Prima (Current Ratio > 1.5)',
-        message: `Rasio likuiditas terproyeksi stabil di atas 1.5 selama 6 bulan ke depan. Aset lancar Anda sangat memadai untuk melunasi seluruh kewajiban jangka pendek tanpa mengganggu stabilitas kas.`,
+        title: 'Daya Tahan Kas Sehat & Aman (Rasio Lancar > 1.5x)',
+        message: `Rasio lancar terproyeksi stabil di atas 1.5x selama 6 bulan ke depan. Kas dan dana darurat Anda sangat memadai untuk menutup kewajiban jangka pendek tanpa mengganggu stabilitas arus kas.`,
       };
     }
   }, [projectionData]);
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-blue-600 text-white rounded-xl">
@@ -266,20 +266,20 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
           </div>
           <div>
             <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-              <span>Perkiraan Likuiditas 6 Bulan ke Depan</span>
+              <span>Perkiraan Daya Tahan Kas 6 Bulan ke Depan</span>
               <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-bold rounded-md border border-blue-200">
                 Rasio Lancar
               </span>
             </h3>
             <p className="text-xs text-slate-600 font-medium">
-              Perbandingan aset lancar terhadap kewajiban jangka pendek untuk melihat daya tahan kas Anda dalam 6 bulan ke depan.
+              Perbandingan kas tersedia terhadap tagihan jangka pendek untuk melihat daya tahan kas Anda dalam 6 bulan ke depan.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200">
-          <span className="text-xs text-slate-600 font-bold uppercase tracking-wider">
-            Current Ratio Saat Ini:
+          <span className="text-xs text-slate-600 font-bold">
+            Rasio Lancar Saat Ini:
           </span>
           <span
             className={`text-lg font-black font-mono px-3 py-0.5 rounded-lg text-white ${
@@ -299,11 +299,11 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
         <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 flex items-start gap-3 text-xs text-slate-600">
           <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <h4 className="font-bold uppercase tracking-wider text-slate-800">
+            <h4 className="font-bold text-slate-800">
               Belum Ada Riwayat Arus Kas Bulanan
             </h4>
             <p className="leading-relaxed">
-              Proyeksi arus kas bernilai <strong>Rp 0/bulan</strong> (tanpa angka simulasi dummy) karena belum ada transaksi pemasukan atau pengeluaran yang tercatat. Catat transaksi terlebih dahulu agar rata-rata historis dan proyeksi solvabilitas 6 bulan ke depan dapat dihitung secara akurat.
+              Proyeksi arus kas bernilai <strong>Rp 0/bulan</strong> (tanpa angka simulasi dummy) karena belum ada transaksi pemasukan atau pengeluaran yang tercatat. Catat transaksi terlebih dahulu agar rata-rata historis dan proyeksi ketahanan kas 6 bulan ke depan dapat dihitung secara akurat.
             </p>
           </div>
         </div>
@@ -327,7 +327,7 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
         )}
 
         <div className="space-y-1">
-          <h4 className="font-extrabold text-xs uppercase tracking-wider">{solvencyAdvisory.title}</h4>
+          <h4 className="font-extrabold text-xs">{solvencyAdvisory.title}</h4>
           <p className="leading-relaxed">{solvencyAdvisory.message}</p>
         </div>
       </div>
@@ -336,7 +336,7 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-blue-600" />
-            <h4 className="text-xs font-bold uppercase text-slate-800">
+            <h4 className="text-xs font-bold text-slate-800">
               Simulasi Perubahan Arus Kas Bulanan
             </h4>
           </div>
@@ -409,9 +409,9 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
       </div>
 
       <div className="space-y-2">
-        <h4 className="text-xs font-bold uppercase text-slate-700 flex items-center gap-2">
+        <h4 className="text-xs font-bold text-slate-700 flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-blue-600" />
-          <span>Grafik Tren Proyeksi Current Ratio &amp; Aset Lancar (6 Bulan)</span>
+          <span>Grafik Proyeksi Rasio Lancar &amp; Kas Tersedia (6 Bulan)</span>
         </h4>
 
         <div className="h-72 w-full bg-slate-50/50 p-4 rounded-xl border border-slate-200">
@@ -458,21 +458,21 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
       </div>
 
       <div className="space-y-3">
-        <h4 className="text-xs font-bold uppercase text-slate-700 flex items-center gap-2">
+        <h4 className="text-xs font-bold text-slate-700 flex items-center gap-2">
           <Calendar className="h-4 w-4 text-emerald-700" />
           <span>Tabel Detail Proyeksi Bulanan</span>
         </h4>
 
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left text-xs font-medium">
-            <thead className="bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
+            <thead className="bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-600">
               <tr>
                 <th className="py-2.5 px-3">Bulan</th>
-                <th className="py-2.5 px-3 font-mono text-right">Aset Lancar (Kas)</th>
+                <th className="py-2.5 px-3 font-mono text-right">Kas Tersedia</th>
                 <th className="py-2.5 px-3 font-mono text-right">Kewajiban Jangka Pendek</th>
                 <th className="py-2.5 px-3 font-mono text-right">Arus Kas Net Bulanan</th>
-                <th className="py-2.5 px-3 font-mono text-center">Current Ratio</th>
-                <th className="py-2.5 px-3 text-center">Status Solvabilitas</th>
+                <th className="py-2.5 px-3 font-mono text-center">Rasio Lancar</th>
+                <th className="py-2.5 px-3 text-center">Status Ketahanan Kas</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-800">

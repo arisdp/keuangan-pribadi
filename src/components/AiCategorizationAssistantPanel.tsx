@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Check,
-  Wand2,
 } from 'lucide-react';
 import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
 import { CategoryBudget, Transaction } from '../types';
@@ -186,7 +185,7 @@ export const AiCategorizationAssistantPanel: React.FC<
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4 text-blue-600 shrink-0" />
+            <SlidersHorizontal className="h-4 w-4 text-blue-600 shrink-0" />
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">
               AI Categorization Assistant · Pencocokan Pola Deskripsi
             </h3>
@@ -355,7 +354,7 @@ export const AiCategorizationAssistantPanel: React.FC<
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
                           <span className="font-mono tabular-nums">{item.date}</span>
                           <span aria-hidden="true">·</span>
                           <span>Saat ini: {item.currentCategory}</span>

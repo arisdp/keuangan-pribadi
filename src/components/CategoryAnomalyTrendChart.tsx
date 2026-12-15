@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, Flame, Layers, RotateCcw, Target } from 'lucide-react';
+import { Activity, AlertTriangle, Layers, RotateCcw, Target } from 'lucide-react';
 import { CategoryBudget, Transaction } from '../types';
 import {
   buildCategoryAnomalyTimeline,
@@ -74,15 +74,15 @@ const AnomalyTrendTooltip: React.FC<CustomTooltipProps> = ({
   const visibleMeta = topCategories.filter((m) => activeSeriesKeys.has(m.category));
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 shadow-lg text-xs min-w-[240px] max-w-[320px] space-y-2.5">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2">
-        <span className="font-extrabold text-slate-900 dark:text-slate-100">
+    <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-lg text-xs min-w-[240px] max-w-[320px] space-y-2.5">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
+        <span className="font-extrabold text-slate-900">
           {point.monthLabel}
         </span>
         <span
           className={`font-semibold ${
             point.severityLevel === 'severe'
-              ? 'text-rose-600 dark:text-rose-400'
+              ? 'text-rose-700'
               : point.severityLevel === 'elevated'
               ? 'text-amber-700'
               : 'text-emerald-700'
@@ -109,20 +109,20 @@ const AnomalyTrendTooltip: React.FC<CustomTooltipProps> = ({
                   className="w-2.5 h-2.5 rounded-xs shrink-0"
                   style={{ backgroundColor: meta.color }}
                 />
-                <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                <span className="truncate font-medium text-slate-700">
                   {meta.category}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 font-mono tabular-nums shrink-0">
-                <span className="font-bold text-slate-900 dark:text-slate-100">
+                <span className="font-bold text-slate-900">
                   {formatterIDR.format(rawVal)}
                 </span>
                 {spikePct !== undefined && (
                   <span
-                    className={`text-[11px] font-bold ${
+                    className={`text-xs font-bold ${
                       isSpike
                         ? spikePct >= 60
-                          ? 'text-rose-600 dark:text-rose-400'
+                          ? 'text-rose-700'
                           : 'text-amber-700'
                         : 'text-slate-500'
                     }`}
@@ -136,23 +136,23 @@ const AnomalyTrendTooltip: React.FC<CustomTooltipProps> = ({
         })}
       </div>
 
-      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="pt-2 border-t border-slate-100 space-y-1 text-xs text-slate-500">
         <div className="flex items-center justify-between gap-2">
           <span>Total Pengeluaran Bulan Ini</span>
-          <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+          <span className="font-mono tabular-nums font-bold text-slate-800">
             {formatterIDR.format(point.totalSpending)}
           </span>
         </div>
         {showBudgetLine && point.totalBudget > 0 && (
           <div className="flex items-center justify-between gap-2">
             <span>Total Pagu Budget Bulanan</span>
-            <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-300">
+            <span className="font-mono tabular-nums font-bold text-slate-700">
               {formatterIDR.format(point.totalBudget)}
             </span>
           </div>
         )}
         {point.anomalyCount > 0 && (
-          <div className="text-amber-700 dark:text-amber-300 font-medium pt-0.5">
+          <div className="text-amber-700 font-medium pt-0.5">
             {point.anomalyCount} kategori melonjak &gt; +30% (maks +{point.maxSpikePct}%)
           </div>
         )}
@@ -268,25 +268,25 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
   return (
     <section
       id="category-anomaly-trend-section"
-      className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5"
+      className="bg-white p-6 rounded-xl border border-slate-200 space-y-5"
     >
       {/* Header & Controls */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white shrink-0">
+          <div className="p-2.5 rounded-xl bg-slate-900 text-white shrink-0">
             <Activity className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                 Tren Anomali Pengeluaran per Kategori &amp; Heatmap Keparahan
               </h3>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-slate-500">
                 · {monthWindow} Bulan Terakhir · {timeline.severeMonthsCount} Bulan Tinggi ·{' '}
                 {timeline.elevatedMonthsCount} Bulan Sedang
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
               Pantau lintasan belanja kategori berpemicu anomali terhadap rata-rata 3 bulan sebelumnya dan aktifkan overlay zona keparahan.
             </p>
           </div>
@@ -294,14 +294,14 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* 6M / 12M Segmented Window */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
             <button
               type="button"
               onClick={() => setMonthWindow(6)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 monthWindow === 6
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               6 Bulan
@@ -311,8 +311,8 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
               onClick={() => setMonthWindow(12)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 monthWindow === 12
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               12 Bulan
@@ -326,11 +326,11 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
             aria-pressed={showSeverityHeatmap}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
               showSeverityHeatmap
-                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                ? 'bg-rose-50 border-rose-300 text-rose-700'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             }`}
           >
-            <Flame className="h-3.5 w-3.5 shrink-0" />
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span>Overlay Heatmap Keparahan</span>
           </button>
 
@@ -342,8 +342,8 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
               aria-pressed={showBudgetLine}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                 showBudgetLine
-                  ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300'
-                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  ? 'bg-blue-50 border-blue-300 text-blue-700'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Target className="h-3.5 w-3.5 shrink-0" />
@@ -357,7 +357,7 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
       {hasAnySpending && timeline.topCategories.length > 0 && (
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 mr-1">
+            <span className="text-xs font-bold text-slate-500 inline-flex items-center gap-1 mr-1">
               <Layers className="h-3.5 w-3.5" />
               <span>Kategori Anomali Teratas:</span>
             </span>
@@ -371,8 +371,8 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
                   aria-pressed={isActive}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-2 ${
                     isActive
-                      ? 'bg-slate-900 dark:bg-slate-100 border-slate-900 dark:border-slate-100 text-white dark:text-slate-900'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   <span
@@ -383,7 +383,7 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
                     }}
                   />
                   <span>{meta.category}</span>
-                  <span className="font-mono tabular-nums text-[11px] opacity-80">
+                  <span className="font-mono tabular-nums text-xs opacity-80">
                     {meta.spikeMonthsCount > 0 ? `${meta.spikeMonthsCount}x` : 'stabil'}
                   </span>
                 </button>
@@ -394,7 +394,7 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
               <button
                 type="button"
                 onClick={resetAllCategories}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-600 hover:bg-blue-50 transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Tampilkan Semua</span>
@@ -403,7 +403,7 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
           </div>
 
           {showSeverityHeatmap && (
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 shrink-0">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-amber-500/25 border border-amber-500/50 inline-block" />
                 <span>Zona Sedang (+31%–59%)</span>
@@ -419,17 +419,17 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
 
       {/* Main Chart Viewport or Empty States */}
       {!hasAnySpending ? (
-        <div className="p-8 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 text-center space-y-2 text-xs">
-          <p className="font-bold text-slate-700 dark:text-slate-200">
+        <div className="p-8 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center space-y-2 text-xs">
+          <p className="font-bold text-slate-700">
             Belum Ada Riwayat Pengeluaran Operasional
           </p>
-          <p className="text-slate-500 dark:text-slate-400">
+          <p className="text-slate-500">
             Catat transaksi pengeluaran di beberapa bulan untuk menampilkan tren kategori dan heatmap keparahan anomali.
           </p>
         </div>
       ) : activeCategorySet.size === 0 ? (
-        <div className="p-8 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 text-center space-y-3 text-xs">
-          <p className="font-bold text-slate-700 dark:text-slate-200">
+        <div className="p-8 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center space-y-3 text-xs">
+          <p className="font-bold text-slate-700">
             Semua Kategori Grafik Sedang Disembunyikan
           </p>
           <button
@@ -549,8 +549,8 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
 
       {/* Spike Month Quick-Jump Footer */}
       {anomalyMonths.length > 0 && onSelectMonthForCleanup && (
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-slate-500 dark:text-slate-400">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-500">
             Bulan dengan lonjakan terdeteksi (klik untuk filter Smart Cleanup):
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -559,10 +559,10 @@ export const CategoryAnomalyTrendChart: React.FC<CategoryAnomalyTrendChartProps>
                 key={pt.ym}
                 type="button"
                 onClick={() => onSelectMonthForCleanup(pt.ym)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono tabular-nums font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-md text-xs font-mono tabular-nums font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   pt.severityLevel === 'severe'
-                    ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40'
-                    : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                    ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+                    : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
                 }`}
               >
                 {pt.monthLabel} (+{pt.maxSpikePct}%)

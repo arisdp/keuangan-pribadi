@@ -381,7 +381,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
         className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+          <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
             <Receipt className="h-4 w-4 text-emerald-700" />
             {editingId ? 'Edit Catatan Bukti Potong Pajak (TDS/PPh)' : 'Catat Bukti Potong Pajak / TDS (25 Kolom)'}
           </h4>
@@ -425,7 +425,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Masa Pajak</span>
+            <span className="text-xs font-bold text-slate-600">Masa Pajak</span>
             <input
               type="month"
               value={taxPeriod}
@@ -435,7 +435,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Objek Pajak / Nature</span>
+            <span className="text-xs font-bold text-slate-600">Objek Pajak / Nature</span>
             <select
               value={natureOfPayment}
               onChange={(e) => setNatureOfPayment(e.target.value)}
@@ -450,7 +450,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
           </label>
 
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Pihak Pemotong / Penerima</span>
+            <span className="text-xs font-bold text-slate-600">Pihak Pemotong / Penerima</span>
             <input
               type="text"
               value={payeeName}
@@ -461,7 +461,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">NPWP / NIK (PAN)</span>
+            <span className="text-xs font-bold text-slate-600">NPWP / NIK (PAN)</span>
             <input
               type="text"
               value={payeePan}
@@ -471,7 +471,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Tanggal Pembayaran</span>
+            <span className="text-xs font-bold text-slate-600">Tanggal Pembayaran</span>
             <input
               type="date"
               value={paymentDate}
@@ -481,7 +481,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Ref Transaksi / Bukti Potong</span>
+            <span className="text-xs font-bold text-slate-600">Ref Transaksi / Bukti Potong</span>
             <input
               type="text"
               value={transactionReference}
@@ -492,7 +492,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
           </label>
 
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Bruto / Dasar Pengenaan (Rp)</span>
+            <span className="text-xs font-bold text-slate-600">Bruto / Dasar Pengenaan (Rp)</span>
             <input
               type="number"
               min="0"
@@ -507,7 +507,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Tarif Pajak (%)</span>
+            <span className="text-xs font-bold text-slate-600">Tarif Pajak (%)</span>
             <input
               type="number"
               min="0"
@@ -522,7 +522,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">
+            <span className="text-xs font-bold text-slate-600">
               PPh / TDS Dipotong (Auto: {formatterIDR.format(liveCalc.tdsDeducted)})
             </span>
             <input
@@ -535,7 +535,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Jumlah Disetor (Rp)</span>
+            <span className="text-xs font-bold text-slate-600">Jumlah Disetor (Rp)</span>
             <input
               type="number"
               min="0"
@@ -547,7 +547,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
           </label>
 
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Tanggal Setor (Deposit)</span>
+            <span className="text-xs font-bold text-slate-600">Tanggal Setor (Deposit)</span>
             <input
               type="date"
               value={depositDate}
@@ -556,7 +556,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">NTPN / Kode Billing / Challan</span>
+            <span className="text-xs font-bold text-slate-600">NTPN / Kode Billing / Challan</span>
             <input
               type="text"
               value={challanBankReference}
@@ -566,7 +566,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Tanggal Lapor SPT (Return)</span>
+            <span className="text-xs font-bold text-slate-600">Tanggal Lapor SPT (Return)</span>
             <input
               type="date"
               value={returnFiledDate}
@@ -575,7 +575,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Nomor BPE / Ref SPT</span>
+            <span className="text-xs font-bold text-slate-600">Nomor BPE / Ref SPT</span>
             <input
               type="text"
               value={returnReference}
@@ -586,7 +586,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
           </label>
 
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Akun Buku Besar Pajak</span>
+            <span className="text-xs font-bold text-slate-600">Akun Buku Besar Pajak</span>
             <input
               type="text"
               value={tdsPayableLedger}
@@ -595,7 +595,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Rekonsiliasi Buku Besar</span>
+            <span className="text-xs font-bold text-slate-600">Rekonsiliasi Buku Besar</span>
             <select
               value={ledgerReconciliation}
               onChange={(e) => setLedgerReconciliation(e.target.value as TdsReconciliationStatus)}
@@ -609,7 +609,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Frekuensi Rekonsiliasi</span>
+            <span className="text-xs font-bold text-slate-600">Frekuensi Rekonsiliasi</span>
             <select
               value={reconciliationFrequency}
               onChange={(e) => setReconciliationFrequency(e.target.value as TdsReconciliationFrequency)}
@@ -620,7 +620,7 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[10px] font-bold uppercase text-slate-500">Status Workflow</span>
+            <span className="text-xs font-bold text-slate-600">Status Workflow</span>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as AuditWorkflowStatus)}
@@ -677,9 +677,9 @@ export const TdsRegisterPanel: React.FC<TdsRegisterPanelProps> = ({
       </form>
 
       {/* REGISTER TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
+          <h4 className="text-xs font-black text-slate-700">
             Daftar Bukti Potong Pajak / TDS ({visibleRecords.length})
           </h4>
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">

@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import {
   Sliders,
-  Flame,
+  TrendingUp,
   Snowflake,
   TrendingDown,
   Clock,
@@ -196,7 +196,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
-              Alternative Strategy Simulator · Tidak Ada Utang Aktif
+              Simulasi Strategi Alternatif · Tidak Ada Utang Aktif
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
               Tambahkan pinjaman, KPR, kartu kredit, atau PayLater aktif untuk menguji berbagai skenario pelunasan alternatif seperti dana windfall (THR/bonus) atau variasi cicilan ekstra bulanan.
@@ -275,13 +275,13 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-emerald-700 shrink-0" />
             <h2 className="text-base font-bold text-slate-900 tracking-tight">
-              Alternative Strategy Simulator · Uji Skenario Pelunasan Alternatif
+              Simulasi Strategi Alternatif · Uji Skenario Pelunasan
             </h2>
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
             Aktifkan atau ubah kombinasi cicilan ekstra bulanan, dana windfall sekaligus (THR/bonus), dan kenaikan tahunan untuk membandingkan total bunga dihemat langsung terhadap rencana pelunasan Anda saat ini.
           </p>
-          <div className="text-[11px] text-slate-500 font-medium pt-0.5">
+          <div className="text-xs text-slate-500 font-medium pt-0.5">
             <span>
               Rencana aktif saat ini:{' '}
               <strong className="text-slate-700">
@@ -336,7 +336,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-bold text-slate-800">Metode Strategi Alternatif</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-xs text-slate-500">
                 Uji prioritas bunga tertinggi atau saldo terkecil
               </div>
             </div>
@@ -356,7 +356,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Flame className="h-3 w-3 text-rose-600" />
+                <TrendingUp className="h-3 w-3 text-rose-600" />
                 Avalanche
               </button>
               <button
@@ -385,7 +385,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                   <div className="text-xs font-bold text-slate-800">
                     Variasi Cicilan Ekstra Bulanan
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     Tambahan rutin setiap bulan di atas cicilan minimum
                   </div>
                 </div>
@@ -427,7 +427,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                         key={val}
                         type="button"
                         onClick={() => setAltExtraMonthly(val)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
+                        className={`px-2 py-1 rounded-md text-xs font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
                           altExtraMonthly === val
                             ? 'bg-slate-900 text-white'
                             : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -461,7 +461,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                   <div className="text-xs font-bold text-slate-800">
                     Dana Windfall / Pelunasan Sekaligus
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     Bonus tahunan, THR, atau hasil penjualan aset
                   </div>
                 </div>
@@ -503,7 +503,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                         key={val}
                         type="button"
                         onClick={() => setLumpSumAmount(val)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
+                        className={`px-2 py-1 rounded-md text-xs font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
                           lumpSumAmount === val
                             ? 'bg-slate-900 text-white'
                             : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -517,7 +517,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
 
                 {/* Timing selector for Windfall */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11px] font-medium text-slate-600">
+                  <span className="text-xs font-medium text-slate-600">
                     Waktu Masuk Dana:
                   </span>
                   <div className="flex flex-wrap gap-1">
@@ -526,7 +526,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                         key={opt.month}
                         type="button"
                         onClick={() => setLumpSumMonth(opt.month)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                        className={`px-2 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                           lumpSumMonth === opt.month
                             ? 'bg-emerald-700 text-white'
                             : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -550,7 +550,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                   <div className="text-xs font-bold text-slate-800">
                     Kenaikan Ekstra Tahunan (Step-Up)
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     Otomatis tambah cicilan ekstra setiap kenaikan gaji tahunan
                   </div>
                 </div>
@@ -580,7 +580,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                     key={val}
                     type="button"
                     onClick={() => setAnnualStepUpAmount(val)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
                       annualStepUpAmount === val
                         ? 'bg-slate-900 text-white'
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -602,7 +602,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
             {appliedFlash ? (
               <>
                 <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>Diterapkan ke Acceleration Dashboard</span>
+                <span>Diterapkan ke Dasbor Percepatan Utang</span>
               </>
             ) : (
               <span>
@@ -653,7 +653,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                     : 'Rp 0'}
                 </span>
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
+              <div className="mt-0.5 text-xs text-slate-500">
                 {isAltBetter
                   ? 'Tambahan bunga dihemat'
                   : isAltWorse
@@ -669,7 +669,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
               <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900">
                 {formatterIDR.format(comparison.alternativePlan.interestSavedVsMinimum)}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+              <div className="mt-0.5 text-xs text-slate-500 font-mono tabular-nums">
                 Rencana kini: {formatCompactRp(comparison.currentPlan.interestSavedVsMinimum)}
               </div>
             </div>
@@ -683,7 +683,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                 <span>{comparison.alternativePlan.payoffDateLabel}</span>
               </div>
               <div
-                className={`mt-0.5 text-[11px] font-medium ${
+                className={`mt-0.5 text-xs font-medium ${
                   comparison.additionalMonthsSavedVsCurrent > 0
                     ? 'text-emerald-700'
                     : comparison.additionalMonthsSavedVsCurrent < 0
@@ -706,7 +706,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                     ? 'Perbandingan Total Biaya Bunga & Penghematan'
                     : 'Kurva Penghematan Bunga Kumulatif: Rencana Kini vs Alternatif'}
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Diperbarui secara langsung setiap kali variabel simulasi diubah.
                 </p>
               </div>
@@ -910,7 +910,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
             <div className="grid grid-cols-3 gap-2 pt-1 text-xs border-t border-slate-100">
               {comparison.barComparison.map((row) => (
                 <div key={row.id} className="pt-2 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
                     <span
                       className="w-2.5 h-2.5 rounded-xs inline-block shrink-0"
                       style={{ backgroundColor: barColors[row.id] }}
@@ -920,7 +920,7 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
                   <div className="font-mono tabular-nums font-bold text-slate-900">
                     {formatCompactRp(row.totalInterest)}
                   </div>
-                  <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                  <div className="text-xs text-slate-500 font-mono tabular-nums">
                     Lunas {row.payoffDateLabel}
                   </div>
                 </div>
@@ -929,9 +929,9 @@ export const AlternativeStrategySimulator: React.FC<AlternativeStrategySimulator
 
             {/* Live Linked DTI Impact Preview Strip */}
             {simulatorDtiProjection && simulatorDtiProjection.hasIncome && (
-              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-slate-700">
-                  Dampak ke Gauge DTI (Sinkron Live):
+                  Dampak ke Rasio Cicilan/Pendapatan (DTI):
                 </span>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-600">
                   <span>

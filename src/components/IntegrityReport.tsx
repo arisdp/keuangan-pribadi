@@ -11,7 +11,6 @@ import {
   RefreshCw,
   Search,
   Filter,
-  Wand2,
   Download,
   ExternalLink,
   Layers,
@@ -692,7 +691,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     <div className={`space-y-6 ${className}`}>
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs font-bold animate-fadeIn">
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-3 text-xs font-bold animate-fadeIn">
           <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -796,7 +795,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
 
           <div className="p-4 bg-slate-800/70 rounded-xl border border-slate-700/60 space-y-1">
             <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-              <Wand2 className="h-3.5 w-3.5" />
+              <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Dapat Di-autofix</span>
             </div>
             <div className="text-2xl font-black font-mono tabular-nums text-emerald-400">{metrics.fixableCount}</div>
@@ -819,9 +818,9 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
             <button
               type="button"
               onClick={handleBulkFixAll}
-              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs rounded-lg transition cursor-pointer shrink-0 flex items-center gap-1.5"
+              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs rounded-lg transition cursor-pointer shrink-0 flex items-center gap-1.5"
             >
-              <Wand2 className="h-3.5 w-3.5" />
+              <FileCheck2 className="h-3.5 w-3.5" />
               <span>Perbaiki Semua ({metrics.fixableCount})</span>
             </button>
           </div>
@@ -1052,7 +1051,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
                         : 'bg-emerald-700 hover:bg-emerald-800'
                     }`}
                   >
-                    <Wand2 className="h-3.5 w-3.5" />
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>
                       {item.fixType === 'remove-orphan-tx'
                         ? 'Hapus'

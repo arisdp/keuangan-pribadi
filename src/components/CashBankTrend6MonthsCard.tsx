@@ -42,8 +42,8 @@ type SeriesFocus = 'all' | 'bank' | 'cash' | 'ewallet';
 const SERIES_COLORS = {
   total: '#0f172a',
   bank: '#2563eb',
-  cash: '#0f766e',
-  eWallet: '#6366f1',
+  cash: '#047857',
+  eWallet: '#475569',
   avgLine: '#94a3b8',
 } as const;
 
@@ -107,12 +107,12 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
     <motion.section
       variants={cardVariants}
       aria-label="Tren Saldo Kas dan Bank 6 Bulan Terakhir"
-      className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"
+      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-5"
     >
       {/* Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-teal-50 text-teal-700 shrink-0">
+          <div className="p-2.5 rounded-xl bg-blue-50 text-blue-700 shrink-0">
             <Landmark className="h-5 w-5" />
           </div>
           <div>
@@ -236,9 +236,9 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                   duration={0.75}
                 />
               </div>
-              <div className="flex items-center gap-1 text-[11px] font-medium">
+              <div className="flex items-center gap-1 text-xs font-medium">
                 {trend.momDelta >= 0 ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
                 ) : (
                   <ArrowDownRight className="h-3.5 w-3.5 text-rose-600 shrink-0" />
                 )}
@@ -276,7 +276,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                   </span>
                   <span className="font-mono tabular-nums font-bold text-slate-900">
                     {formatValue(trend.currentBankBalance)}{' '}
-                    <span className="text-slate-400 font-semibold">
+                    <span className="text-slate-500 font-semibold">
                       ({bankSharePct.toFixed(0)}%)
                     </span>
                   </span>
@@ -291,7 +291,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                   </span>
                   <span className="font-mono tabular-nums font-bold text-slate-900">
                     {formatValue(trend.currentCashBalance)}{' '}
-                    <span className="text-slate-400 font-semibold">
+                    <span className="text-slate-500 font-semibold">
                       ({cashSharePct.toFixed(0)}%)
                     </span>
                   </span>
@@ -307,7 +307,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                     </span>
                     <span className="font-mono tabular-nums font-bold text-slate-900">
                       {formatValue(trend.currentEWalletBalance)}{' '}
-                      <span className="text-slate-400 font-semibold">
+                      <span className="text-slate-500 font-semibold">
                         ({eWalletSharePct.toFixed(0)}%)
                       </span>
                     </span>
@@ -337,7 +337,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-slate-500 font-medium">
+              <div className="text-xs text-slate-500 font-medium">
                 Rata-rata 6 bln:{' '}
                 <span className="font-mono tabular-nums font-bold text-slate-800">
                   {formatValue(Math.round(trend.averageTotalBalance))}
@@ -384,7 +384,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
               </div>
 
               {trend.highestPoint && trend.lowestPoint && (
-                <div className="text-[11px] text-slate-500 font-medium">
+                <div className="text-xs text-slate-500 font-medium">
                   Puncak{' '}
                   <span className="font-mono tabular-nums font-bold text-slate-800">
                     {trend.highestPoint.monthLabel} (
@@ -475,11 +475,11 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                               <span className="font-extrabold text-slate-900 block">
                                 {point.fullMonthLabel}
                               </span>
-                              <span className="text-[10px] font-medium text-slate-500">
+                              <span className="text-xs font-medium text-slate-500">
                                 Saldo akhir s.d. {point.cutoffDate}
                               </span>
                             </div>
-                            <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                            <span className="text-xs font-mono tabular-nums text-slate-500">
                               {point.transactionCount} mutasi
                             </span>
                           </div>
@@ -508,25 +508,25 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                             </div>
 
                             <div className="flex items-center justify-between gap-4">
-                              <span className="text-teal-700 font-semibold">Kas Tunai</span>
-                              <span className="font-mono tabular-nums font-bold text-teal-700">
+                              <span className="text-emerald-700 font-semibold">Kas Tunai</span>
+                              <span className="font-mono tabular-nums font-bold text-emerald-700">
                                 {formatValue(point.cashBalance)}
                               </span>
                             </div>
 
                             {trend.hasEWalletAccounts && (
                               <div className="flex items-center justify-between gap-4">
-                                <span className="text-indigo-700 font-semibold">
+                                <span className="text-slate-700 font-semibold">
                                   Dompet Digital
                                 </span>
-                                <span className="font-mono tabular-nums font-bold text-indigo-700">
+                                <span className="font-mono tabular-nums font-bold text-slate-700">
                                   {formatValue(point.eWalletBalance)}
                                 </span>
                               </div>
                             )}
                           </div>
 
-                          <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
+                          <div className="pt-2 border-t border-slate-100 space-y-1 text-xs">
                             <div className="flex items-center justify-between gap-3">
                               <span className="text-slate-500">Mutasi Masuk / Keluar</span>
                               <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -685,18 +685,18 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                     >
                       <td className="py-2.5 px-3.5 font-semibold text-slate-900 whitespace-nowrap">
                         {point.fullMonthLabel}
-                        <span className="block text-[10px] font-mono tabular-nums font-normal text-slate-400">
+                        <span className="block text-xs font-mono tabular-nums font-normal text-slate-500">
                           s.d. {point.cutoffDate}
                         </span>
                       </td>
                       <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-semibold text-blue-700 whitespace-nowrap">
                         {formatValue(point.bankBalance)}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-semibold text-teal-700 whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-semibold text-emerald-700 whitespace-nowrap">
                         {formatValue(point.cashBalance)}
                       </td>
                       {trend.hasEWalletAccounts && (
-                        <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-semibold text-indigo-700 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap">
                           {formatValue(point.eWalletBalance)}
                         </td>
                       )}
@@ -709,7 +709,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                       </td>
                       <td className="py-2.5 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
                         {idx === 0 ? (
-                          <span className="text-slate-400">Basis Awal</span>
+                          <span className="text-slate-500">Basis Awal</span>
                         ) : (
                           <span
                             className={`font-bold ${
@@ -721,7 +721,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
                             {point.deltaFromPrev >= 0 ? '+' : ''}
                             {formatValue(point.deltaFromPrev)}
                             {point.deltaPctFromPrev !== null && (
-                              <span className="text-[10px] font-semibold text-slate-500 ml-1">
+                              <span className="text-xs font-semibold text-slate-500 ml-1">
                                 ({point.deltaPctFromPrev >= 0 ? '+' : ''}
                                 {point.deltaPctFromPrev.toFixed(1)}%)
                               </span>
@@ -737,7 +737,7 @@ export const CashBankTrend6MonthsCard: React.FC<CashBankTrend6MonthsCardProps> =
           )}
 
           {/* Subtle Footer Context */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
             <span>
               Dihitung dari saldo rekening likuid aktif dengan rollback mutasi non-penyesuaian (tidak termasuk limit kartu kredit/PayLater).
             </span>

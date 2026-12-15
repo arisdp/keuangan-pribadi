@@ -37,7 +37,6 @@ import {
   Trash2,
   CheckCheck,
   Download,
-  Wand2,
   Activity,
   TrendingUp,
   BarChart3,
@@ -723,18 +722,18 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
       visibleKeys.length > 0 && visibleKeys.every((k) => selectedAnomalyKeys.has(k));
 
     return (
-      <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+      <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="space-y-0.5 min-w-0">
-            <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <h4 className="text-xs font-extrabold text-slate-800 flex items-center gap-2">
               {scanResult.totalLedgerAnomalies === 0 ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
               ) : (
-                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="h-4 w-4 text-rose-700 shrink-0" />
               )}
               <span>{titleLabel}</span>
             </h4>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <p className="text-xs text-slate-500 font-mono tabular-nums">
               {transactions.length} entri dipindai · {scanResult.ledgerDuplicateIdGroups.length} grup ID duplikat ·{' '}
               {scanResult.ledgerSameDayDuplicateGroups.length} grup identik hari sama · {scanResult.totalLedgerOrphans}{' '}
               transaksi yatim{lastScannedAt ? ` · Dipindai ${lastScannedAt}` : ''}
@@ -745,7 +744,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             <button
               type="button"
               onClick={handleManualRescan}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRescanning ? 'animate-spin' : ''}`} />
               <span>Pindai Ulang</span>
@@ -755,7 +754,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 <button
                   type="button"
                   onClick={toggleSelectAllFilteredAnomalies}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {allVisibleSelected ? 'Batal Pilih Tampak' : `Pilih Semua (${filteredAnomalyRows.length})`}
                 </button>
@@ -766,7 +765,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       setSelectedAnomalyKeys(new Set());
                       setShowCleanupConfirm(false);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 transition cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Kosongkan ({selectedAnomalyKeys.size})
                   </button>
@@ -778,7 +777,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
         {/* Segmented Filter Controls */}
         {scanResult.ledgerAnomalies.length > 0 && (
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg overflow-x-auto">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
             {[
               { id: 'all' as const, label: `Semua (${scanResult.totalLedgerAnomalies})` },
               {
@@ -800,10 +799,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 key={tab.id}
                 type="button"
                 onClick={() => setAnomalyFilterKind(tab.id)}
-                className={`px-3 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   anomalyFilterKind === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {tab.label}
@@ -814,20 +813,20 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
         {/* Populated vs Empty State */}
         {scanResult.ledgerAnomalies.length === 0 ? (
-          <div className="py-5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+          <div className="py-5 px-4 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
             <span>
               Tidak ditemukan entri ID duplikat, duplikasi identik harian, maupun transaksi tanpa referensi akun valid.
             </span>
           </div>
         ) : filteredAnomalyRows.length === 0 ? (
-          <div className="py-5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400 text-center">
+          <div className="py-5 px-4 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500 text-center">
             Tidak ada baris anomali pada kategori filter ini.
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
                 <tr>
                   <th className="py-2.5 px-3 w-9 text-center">
                     <input
@@ -835,7 +834,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       checked={allVisibleSelected}
                       onChange={toggleSelectAllFilteredAnomalies}
                       aria-label="Pilih semua baris anomali tampak"
-                      className="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 accent-blue-600 cursor-pointer"
+                      className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
                     />
                   </th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Tanggal</th>
@@ -844,7 +843,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   <th className="py-2.5 px-3 text-right whitespace-nowrap">Nominal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {filteredAnomalyRows.map((row) => {
                   const tx = row.transaction;
                   const isChecked = selectedAnomalyKeys.has(row.rowKey);
@@ -859,18 +858,18 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       : 'Transaksi Yatim';
                   const kindTextClass =
                     row.kind === 'orphan_transaction'
-                      ? 'text-rose-600 dark:text-rose-400'
+                      ? 'text-rose-700'
                       : row.kind === 'duplicate_id'
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-amber-700 dark:text-amber-400';
+                      ? 'text-rose-700'
+                      : 'text-amber-700';
 
                   return (
                     <tr
                       key={row.rowKey}
                       className={`transition-colors ${
                         isChecked
-                          ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          ? 'bg-blue-50/70'
+                          : 'hover:bg-slate-50'
                       }`}
                     >
                       <td className="py-2.5 px-3 text-center align-top">
@@ -879,27 +878,27 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                           checked={isChecked}
                           onChange={() => toggleAnomalyRow(row.rowKey)}
                           aria-label={`Pilih baris ${tx.description || tx.category}`}
-                          className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 accent-blue-600 cursor-pointer"
+                          className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
                         />
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap align-top">
+                      <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-slate-600 whitespace-nowrap align-top">
                         <div>{row.normalizedDate || tx.date || '-'}</div>
                         {tx.date && row.normalizedDate && tx.date.trim() !== row.normalizedDate && (
-                          <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                          <div className="text-xs text-slate-500">
                             Asli: {tx.date}
                           </div>
                         )}
                       </td>
                       <td className="py-2.5 px-3 align-top min-w-[200px]">
-                        <div className="font-bold text-slate-800 dark:text-slate-100">
+                        <div className="font-bold text-slate-800">
                           {tx.description || tx.category || 'Tanpa Keterangan'}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                        <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
                           <span className={`font-bold ${kindTextClass}`}>{kindLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span>{tx.category}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[10px]">ID: {tx.id || '-'}</span>
+                          <span className="font-mono text-xs">ID: {tx.id || '-'}</span>
                           <span aria-hidden="true">·</span>
                           <span>{row.issueSummary}</span>
                         </div>
@@ -914,7 +913,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                                 setOrphanActionModes((prev) => ({ ...prev, [row.txIndex]: nextMode }));
                                 setShowCleanupConfirm(false);
                               }}
-                              className="px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                              className="px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800"
                             >
                               {accounts.length > 0 && <option value="reassign">Alihkan</option>}
                               <option value="delete">Hapus Baris</option>
@@ -929,7 +928,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                                   }));
                                   setShowCleanupConfirm(false);
                                 }}
-                                className="px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100 max-w-[145px]"
+                                className="px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 max-w-[145px]"
                               >
                                 {accounts.map((acc) => (
                                   <option key={acc.id} value={acc.id}>
@@ -940,18 +939,18 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                             )}
                           </div>
                         ) : (
-                          <div className="text-[11px] text-slate-600 dark:text-slate-300">
-                            <div className="font-semibold text-slate-800 dark:text-slate-100">
+                          <div className="text-xs text-slate-600">
+                            <div className="font-semibold text-slate-800">
                               {accObj ? accObj.name : tx.accountId || '(Tanpa Rekening)'}
                             </div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-slate-500">
                               Salinan dihapus aman · Baris asli tetap tersimpan
                             </div>
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums text-right font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap align-top">
-                        <span className={tx.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : ''}>
+                      <td className="py-2.5 px-3 font-mono tabular-nums text-right font-bold text-slate-900 whitespace-nowrap align-top">
+                        <span className={tx.type === 'income' ? 'text-emerald-700' : ''}>
                           {tx.type === 'income' ? '+' : '-'}
                           {formatterIDR.format(Math.abs(tx.amount || 0))}
                         </span>
@@ -966,13 +965,13 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
         {/* Live Per-Account Balance Impact Preview & Safe Confirmation */}
         {selectedAnomalyRows.length > 0 && onUpdateTransactions && (
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-2.5">
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
               <div>
-                <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                <h5 className="text-xs font-extrabold text-slate-800">
                   Pratinjau Dampak Saldo per Rekening ({selectedAnomalyRows.length} Baris Dipilih)
                 </h5>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   {cleanupPreview.removedDuplicateCount} duplikat dihapus · {cleanupPreview.reassignedOrphanCount}{' '}
                   yatim dialihkan · {cleanupPreview.deletedOrphanCount} yatim dihapus
                 </p>
@@ -981,7 +980,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 <button
                   type="button"
                   onClick={() => setShowCleanupConfirm(true)}
-                  className="px-4 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Bersihkan Aman ({selectedAnomalyRows.length} Baris)
                 </button>
@@ -990,7 +989,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   <button
                     type="button"
                     onClick={() => setShowCleanupConfirm(false)}
-                    className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Batal
                   </button>
@@ -1011,9 +1010,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               const totalProjected = cleanupPreview.accountImpacts.reduce((s, imp) => s + imp.projectedBalance, 0);
               return (
                 <div className="space-y-2.5">
-                  <div className="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900">
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg bg-white">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-100/80 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500 uppercase">
+                      <thead className="bg-slate-100/80 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                         <tr>
                           <th className="py-2 px-3">Rekening Terdampak</th>
                           <th className="py-2 px-3 text-right">Saldo Saat Ini</th>
@@ -1021,59 +1020,59 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                           <th className="py-2 px-3 text-right">Proyeksi Saldo Akhir</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-100">
                         {cleanupPreview.accountImpacts.map((imp) => (
                           <tr key={imp.accountId}>
                             <td className="py-2 px-3">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{imp.accountName}</div>
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                              <div className="font-bold text-slate-800">{imp.accountName}</div>
+                              <div className="text-xs text-slate-500">
                                 {imp.affectedRowCount} baris dipilih
                                 {imp.glAlreadyExcludedCount > 0 &&
                                   ` · ${imp.glAlreadyExcludedCount} duplikat sudah tidak terhitung di saldo`}
                               </div>
                             </td>
-                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                               {formatterIDR.format(imp.currentBalance)}
                             </td>
                             <td
                               className={`py-2 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
                                 imp.netBalanceDelta > 0
-                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  ? 'text-emerald-700'
                                   : imp.netBalanceDelta < 0
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-slate-500 dark:text-slate-400'
+                                  ? 'text-rose-700'
+                                  : 'text-slate-500'
                               }`}
                             >
                               {imp.netBalanceDelta > 0 ? '+' : ''}
                               {formatterIDR.format(imp.netBalanceDelta)}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 whitespace-nowrap">
                               {formatterIDR.format(imp.projectedBalance)}
                             </td>
                           </tr>
                         ))}
                       </tbody>
-                      <tfoot className="bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 text-xs font-extrabold">
+                      <tfoot className="bg-slate-50 border-t border-slate-200 text-xs font-extrabold">
                         <tr>
-                          <td className="py-2 px-3 text-slate-800 dark:text-slate-100">
+                          <td className="py-2 px-3 text-slate-800">
                             Total Dampak ({cleanupPreview.accountImpacts.length} Rekening)
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
                             {formatterIDR.format(totalCurrent)}
                           </td>
                           <td
                             className={`py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap ${
                               totalNetDelta > 0
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-emerald-700'
                                 : totalNetDelta < 0
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-slate-500 dark:text-slate-400'
+                                ? 'text-rose-700'
+                                : 'text-slate-500'
                             }`}
                           >
                             {totalNetDelta > 0 ? '+' : ''}
                             {formatterIDR.format(totalNetDelta)}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
                             {formatterIDR.format(totalProjected)}
                           </td>
                         </tr>
@@ -1082,8 +1081,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   </div>
 
                   {showCleanupConfirm && (
-                    <div className="p-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] text-rose-800 dark:text-rose-200 flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                    <div className="p-2.5 rounded-lg border border-rose-200 bg-rose-50/70 text-xs text-rose-800 flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-rose-700 shrink-0" />
                       <span>
                         Konfirmasi eksekusi: <strong>{cleanupPreview.totalAffectedRows} baris anomali</strong> akan dibersihkan dengan total koreksi bersih{' '}
                         <strong className="font-mono tabular-nums">
@@ -1097,7 +1096,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 </div>
               );
             })() : (
-              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+              <p className="text-xs text-slate-600">
                 Baris terpilih tidak memengaruhi saldo rekening aktif saat ini (entri yatim tanpa rekening valid atau sudah tersinkron di GL).
               </p>
             )}
@@ -1241,12 +1240,12 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-      <div className="bg-white rounded-xl max-w-4xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8 space-y-0">
+      <div className="bg-white rounded-xl max-w-4xl w-full border border-slate-200 shadow-lg overflow-hidden my-8 space-y-0">
         {/* Modal Header */}
         <div className="p-6 bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div
-              className={`p-3 rounded-2xl ${
+              className={`p-3 rounded-xl ${
                 isIntegrityValid ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
               }`}
             >
@@ -1286,7 +1285,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                   activeTab === 'audit'
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <ListChecks className="h-3.5 w-3.5" />
@@ -1337,7 +1336,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
             <button
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-full transition cursor-pointer"
+              className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-full transition cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
@@ -1364,7 +1363,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
                     <span>Tingkat Kesehatan Integrasi Data Akuntansi</span>
                     <span
-                      className={`px-2.5 py-0.5 text-[10px] font-black rounded-full uppercase border ${
+                      className={`px-2.5 py-0.5 text-xs font-black rounded-md border ${
                         healthMetrics.overallHealthScore >= 90
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                           : healthMetrics.overallHealthScore >= 70
@@ -1380,7 +1379,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                         : 'Anomali Tingkat Tinggi'}
                     </span>
                   </h4>
-                  <p className="text-[11px] text-slate-400 font-medium">
+                  <p className="text-xs text-slate-300 font-medium">
                     Visualisasi persentase kelengkapan COA, pemetaan kategori, & keseimbangan saldo GL untuk transparansi audit data.
                   </p>
                 </div>
@@ -1390,7 +1389,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 <div className="text-2xl font-black font-mono text-emerald-400">
                   {healthMetrics.overallHealthScore}%
                 </div>
-                <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                <div className="text-xs font-extrabold text-slate-300">
                   Skor Integritas GL
                 </div>
               </div>
@@ -1413,7 +1412,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     style={{ width: `${healthMetrics.accountCoaPct}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-slate-400 flex justify-between font-mono">
+                <div className="text-xs text-slate-300 flex justify-between font-mono">
                   <span>
                     {healthMetrics.validCoaAccountsCount} dari {healthMetrics.totalAccounts} Akun COA Valid
                   </span>
@@ -1425,20 +1424,20 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               <div className="space-y-1.5 p-3 bg-slate-800/60 rounded-xl border border-slate-700/60">
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-slate-300 flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-purple-400" />
+                    <Layers className="h-3.5 w-3.5 text-blue-300" />
                     <span>Pemetaan Kategori COA</span>
                   </span>
-                  <span className="font-mono text-purple-400 font-extrabold">
+                  <span className="font-mono text-blue-300 font-extrabold">
                     {healthMetrics.categoryMappingPct}%
                   </span>
                 </div>
                 <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
                   <div
-                    className="bg-purple-500 h-full rounded-full transition-all duration-500"
+                    className="bg-blue-400 h-full rounded-full transition-all duration-500"
                     style={{ width: `${healthMetrics.categoryMappingPct}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-slate-400 flex justify-between font-mono">
+                <div className="text-xs text-slate-300 flex justify-between font-mono">
                   <span>
                     {healthMetrics.mappedCatCount} dari {healthMetrics.totalCatCount} Kategori Terdaftar
                   </span>
@@ -1467,7 +1466,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     style={{ width: `${healthMetrics.balanceReconciledPct}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-slate-400 flex justify-between font-mono">
+                <div className="text-xs text-slate-300 flex justify-between font-mono">
                   <span>
                     {healthMetrics.reconciledCount} dari {healthMetrics.totalAccounts} Akun Reconciled
                   </span>
@@ -1479,7 +1478,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
           {/* Success Banner */}
           {reconciliationSuccessMessage && (
-            <div className="p-4 bg-emerald-500 text-white rounded-2xl flex items-center justify-between gap-3 text-xs font-extrabold shadow-lg animate-fadeIn">
+            <div className="p-4 bg-emerald-700 text-white rounded-xl flex items-center justify-between gap-3 text-xs font-extrabold shadow-xs animate-fadeIn">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-100 shrink-0" />
                 <span>{reconciliationSuccessMessage}</span>
@@ -1498,15 +1497,15 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             <div className="space-y-6">
               {/* Status Banner */}
               {isIntegrityValid ? (
-                <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-emerald-900 dark:text-emerald-200 text-xs font-medium">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3 text-emerald-900 text-xs font-medium">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   <div>
                     <strong>Seluruh Struktur Jurnal &amp; Referensi Valid!</strong> Semua {categoryAudit.totalCategoriesInTx} kategori transaksi terdaftar dalam Master COA serta tidak ada entri duplikat maupun transaksi yatim.
                   </div>
                 </div>
               ) : (
-                <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-2xl flex items-center gap-3 text-amber-900 dark:text-amber-200 text-xs font-medium">
-                  <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-center gap-3 text-amber-900 text-xs font-medium">
+                  <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0" />
                   <div>
                     <strong>Anomali Integritas Terdeteksi!</strong>{' '}
                     {categoryAudit.unmappedCategories.length > 0 && (
@@ -1526,14 +1525,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               {/* Unmapped Categories */}
               {categoryAudit.unmappedCategories.length > 0 && (
                 <div className="space-y-3">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  <h4 className="text-xs font-black text-slate-700 flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-700" />
                     <span>Anomali Kategori Belum Terdaftar ({categoryAudit.unmappedCategories.length} Item)</span>
                   </h4>
 
-                  <div className="overflow-x-auto border border-amber-200 dark:border-amber-900/60 rounded-xl bg-amber-50/50 dark:bg-amber-950/20">
+                  <div className="overflow-x-auto border border-amber-200 rounded-xl bg-amber-50/50">
                     <table className="w-full text-left text-xs font-medium">
-                      <thead className="bg-amber-100/60 dark:bg-amber-900/40 border-b border-amber-200 dark:border-amber-800 text-[10px] font-extrabold text-amber-900 dark:text-amber-200 uppercase">
+                      <thead className="bg-amber-100/60 border-b border-amber-200 text-xs font-extrabold text-amber-900 uppercase">
                         <tr>
                           <th className="py-2.5 px-3">Nama Kategori</th>
                           <th className="py-2.5 px-3">Tipe</th>
@@ -1541,18 +1540,18 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                           <th className="py-2.5 px-3 text-right">Total Akumulasi</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-amber-200/60 dark:divide-amber-900/40 text-slate-800 dark:text-slate-200">
+                      <tbody className="divide-y divide-amber-200/60 text-slate-800">
                         {categoryAudit.unmappedCategories.map((item, idx) => (
-                          <tr key={idx} className="hover:bg-amber-100/40 dark:hover:bg-amber-900/20">
-                            <td className="py-2 px-3 font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+                          <tr key={idx} className="hover:bg-amber-100/40">
+                            <td className="py-2 px-3 font-bold text-amber-900 flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-amber-600 inline-block" />
                               {item.name}
                             </td>
-                            <td className="py-2 px-3 uppercase text-[10px] font-extrabold text-slate-500 dark:text-slate-400">
+                            <td className="py-2 px-3 uppercase text-xs font-extrabold text-slate-600">
                               {item.type}
                             </td>
                             <td className="py-2 px-3 text-center font-mono font-bold">{item.count} tx</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
                               {formatterIDR.format(item.totalAmount)}
                             </td>
                           </tr>
@@ -1568,19 +1567,19 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
               {/* Account Balances Ledger Table */}
               <div className="space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                <h4 className="text-xs font-black text-slate-700 flex items-center justify-between">
                   <span className="flex items-center gap-2">
-                    <ListChecks className="h-4 w-4 text-blue-500" />
+                    <ListChecks className="h-4 w-4 text-blue-700" />
                     <span>Audit Saldo Buku Besar (GL) & Log Transaksi ({accountAudit.length} Akun Kas)</span>
                   </span>
                 </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Auto-reconcile kas hanya berlaku untuk kas, bank, dan e-wallet. Saldo kartu kredit/paylater dicatat terpisah sebagai kewajiban.
                 </p>
 
-                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-left text-xs font-medium">
-                    <thead className="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[10px] font-extrabold text-slate-400 uppercase">
+                    <thead className="bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase">
                       <tr>
                         <th className="py-2.5 px-3">Nama Rekening / Akun</th>
                         <th className="py-2.5 px-3">Tipe</th>
@@ -1590,27 +1589,27 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                         <th className="py-2.5 px-3 text-center">Status Audit</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
                       {accountAudit.map((acc) => (
-                        <tr key={acc.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">{acc.name}</td>
-                          <td className="py-2.5 px-3 text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400">
+                        <tr key={acc.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-bold text-slate-900">{acc.name}</td>
+                          <td className="py-2.5 px-3 text-xs font-extrabold uppercase text-slate-600">
                             {acc.type}
                           </td>
                           <td className="py-2.5 px-3 font-mono text-center font-bold">{acc.txCount} tx</td>
-                          <td className="py-2.5 px-3 font-mono text-right font-bold text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 font-mono text-right font-bold text-slate-900">
                             {formatterIDR.format(acc.glCalculatedBalance)}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-right font-bold text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 font-mono text-right font-bold text-slate-900">
                             {formatterIDR.format(acc.actualCashBalance)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             {acc.difference === 0 ? (
-                              <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-black rounded-full border border-emerald-300 dark:border-emerald-800 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-black rounded-md border border-emerald-300 inline-flex items-center gap-1">
                                 <CheckCircle2 className="h-3 w-3" /> Reconciled
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 text-[10px] font-black rounded-full border border-rose-300 dark:border-rose-800 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 bg-rose-100 text-rose-800 text-xs font-black rounded-md border border-rose-300 inline-flex items-center gap-1">
                                 <AlertTriangle className="h-3 w-3" /> Unreconciled
                               </span>
                             )}
@@ -1639,14 +1638,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
               {/* Physical Cash Verification Input Table */}
               <div className="space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Calculator className="h-4 w-4 text-emerald-500" />
+                <h4 className="text-xs font-black text-slate-700 flex items-center gap-2">
+                  <Calculator className="h-4 w-4 text-emerald-700" />
                   <span>1. Verifikasi Saldo Kas Fisik Sebenarnya (End-of-Month Statement)</span>
                 </h4>
 
-                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-left text-xs font-medium">
-                    <thead className="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[10px] font-extrabold text-slate-400 uppercase">
+                    <thead className="bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase">
                       <tr>
                         <th className="py-2.5 px-3">Nama Rekening</th>
                         <th className="py-2.5 px-3 font-mono text-right">Saldo GL Terhitung</th>
@@ -1655,11 +1654,11 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                         <th className="py-2.5 px-3 text-center">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
+                    <tbody className="divide-y divide-slate-100 text-slate-800">
                       {accountAudit.map((acc) => (
-                        <tr key={acc.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">{acc.name}</td>
-                          <td className="py-2.5 px-3 font-mono text-right font-bold text-slate-600 dark:text-slate-400">
+                        <tr key={acc.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-bold text-slate-900">{acc.name}</td>
+                          <td className="py-2.5 px-3 font-mono text-right font-bold text-slate-600">
                             {formatterIDR.format(acc.glCalculatedBalance)}
                           </td>
                           <td className="py-2 px-3 text-right">
@@ -1670,27 +1669,27 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                                 const val = parseFloat(e.target.value) || 0;
                                 setCustomActualBalances((prev) => ({ ...prev, [acc.id]: val }));
                               }}
-                              className="w-36 text-right font-mono font-extrabold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              className="w-36 text-right font-mono font-extrabold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                           </td>
                           <td
                             className={`py-2.5 px-3 font-mono text-right font-extrabold ${
                               acc.difference === 0
-                                ? 'text-slate-400'
+                                ? 'text-slate-500'
                                 : acc.difference > 0
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                ? 'text-emerald-700'
+                                : 'text-rose-700'
                             }`}
                           >
                             {acc.difference > 0 ? `+${formatterIDR.format(acc.difference)}` : formatterIDR.format(acc.difference)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             {acc.difference === 0 ? (
-                              <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-black rounded-full border border-emerald-300 dark:border-emerald-800 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-black rounded-md border border-emerald-300 inline-flex items-center gap-1">
                                 <CheckCircle2 className="h-3 w-3" /> Match 100%
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[10px] font-black rounded-full border border-amber-300 dark:border-amber-800 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs font-black rounded-md border border-amber-300 inline-flex items-center gap-1">
                                 Selisih {formatterIDR.format(Math.abs(acc.difference))}
                               </span>
                             )}
@@ -1703,8 +1702,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               </div>
 
               {proposedAdjustmentEntries.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-800 dark:bg-amber-950/20">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                  <label className="block text-xs font-bold text-slate-700">
                     Catatan bukti pemeriksaan (opsional)
                   </label>
                   <input
@@ -1712,9 +1711,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     value={reconciliationEvidenceNote}
                     onChange={(e) => setReconciliationEvidenceNote(e.target.value)}
                     placeholder="Contoh: mutasi bank tanggal 30/11 telah diperiksa"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
-                  <label className="flex items-start gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <label className="flex items-start gap-2 text-xs font-semibold text-slate-700">
                     <input
                       type="checkbox"
                       checked={reconciliationConfirmed}
@@ -1723,7 +1722,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     />
                     <span>Saya telah memeriksa saldo terhadap bukti rekening dan mengonfirmasi selisih ini.</span>
                   </label>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600">
                     Konfirmasi hanya membuat jurnal penyesuaian; saldo rekening tidak diubah otomatis.
                   </p>
                 </div>
@@ -1732,8 +1731,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               {/* Proposed Adjustment Entries Section */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                    <FileCheck2 className="h-4 w-4 text-blue-500" />
+                  <h4 className="text-xs font-black text-slate-700 flex items-center gap-2">
+                    <FileCheck2 className="h-4 w-4 text-blue-700" />
                     <span>2. Usulan Jurnal Penyesuaian Otomatis ({proposedAdjustmentEntries.length} Entri)</span>
                   </h4>
 
@@ -1755,12 +1754,12 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     {proposedAdjustmentEntries.map((e, idx) => (
                       <div
                         key={idx}
-                        className="p-4 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2"
+                        className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span
-                              className={`px-2.5 py-0.5 text-[10px] font-black uppercase rounded-full ${
+                              className={`px-2.5 py-0.5 text-xs font-black rounded-md ${
                                 e.type === 'income'
                                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                                   : 'bg-rose-100 text-rose-800 border border-rose-300'
@@ -1768,23 +1767,23 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                             >
                               {e.type === 'income' ? 'Penyesuaian Surplus (+)' : 'Penyesuaian Defisit (-)'}
                             </span>
-                            <span className="font-extrabold text-xs text-slate-800 dark:text-slate-100">
+                            <span className="font-extrabold text-xs text-slate-800">
                               Rekening: {e.accountName}
                             </span>
                           </div>
 
-                          <span className="font-mono font-black text-sm text-slate-900 dark:text-slate-100">
+                          <span className="font-mono font-black text-sm text-slate-900">
                             {formatterIDR.format(e.amount)}
                           </span>
                         </div>
 
-                        <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                        <p className="text-xs text-slate-600 font-medium">
                           <strong>Deskripsi:</strong> {e.description}
                         </p>
 
-                        <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-[10px] font-mono text-slate-600 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                        <div className="p-2 bg-slate-100 rounded-lg text-xs font-mono text-slate-600 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                           <span>{e.debitCreditNote}</span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                          <span className="font-bold text-slate-800 tabular-nums">
                             Saldo aplikasi tidak diubah; bukti saldo akhir: {formatterIDR.format(e.actualBalance)}
                           </span>
                         </div>
@@ -1792,12 +1791,12 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     ))}
                   </div>
                 ) : (
-                  <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl space-y-2">
-                    <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
-                    <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                  <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-300 rounded-xl space-y-2">
+                    <CheckCircle2 className="h-8 w-8 text-emerald-700 mx-auto" />
+                    <p className="text-xs font-extrabold text-slate-800">
                       Seluruh Rekening Kas & Bank Ter-rekonsiliasi Sempurna!
                     </p>
-                    <p className="text-[11px] text-slate-500 max-w-md mx-auto">
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
                       Tidak ada selisih saldo antara Buku Besar (GL) dan saldo kas fisik. Tidak diperlukan entri penyesuaian tambahan.
                     </p>
                   </div>
@@ -1861,14 +1860,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-300">COA Duplikat:</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-black ${
                         scanResult.duplicateCodes.length > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300'
                       }`}>
                         {scanResult.duplicateCodes.length} Kelompok
                       </span>
                     </div>
                     {scanResult.duplicateCodes.length > 0 ? (
-                      <div className="text-[11px] text-amber-200 space-y-1">
+                      <div className="text-xs text-amber-200 space-y-1">
                         {scanResult.duplicateCodes.map((d) => (
                           <div key={d.code} className="truncate">
                             • Kode [{d.code}]: {d.items.map((i) => i.name).join(' | ')}
@@ -1876,33 +1875,33 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400">Tidak ada kode COA ganda.</p>
+                      <p className="text-xs text-slate-300">Tidak ada kode COA ganda.</p>
                     )}
                   </div>
 
                   <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-300">COA Tidak Terpakai:</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-black ${
                         scanResult.totalUnused > 0 ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-emerald-500/20 text-emerald-300'
                       }`}>
                         {scanResult.totalUnused} Node
                       </span>
                     </div>
                     {scanResult.totalUnused > 0 ? (
-                      <div className="text-[11px] text-blue-200 truncate">
+                      <div className="text-xs text-blue-200 truncate">
                         • COA: {scanResult.unusedCoas.map((u) => `[${u.code}] ${u.name}`).slice(0, 3).join(', ')}
                         {scanResult.totalUnused > 3 && ` (+${scanResult.totalUnused - 3} lainnya)`}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400">Semua COA terhubung secara aktif.</p>
+                      <p className="text-xs text-slate-300">Semua COA terhubung secara aktif.</p>
                     )}
                   </div>
 
                   <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-300">Anomali Buku Besar:</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-black ${
                         scanResult.totalLedgerAnomalies > 0 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300'
                       }`}>
                         {scanResult.totalLedgerAnomalies} Baris
@@ -1910,7 +1909,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     </div>
                     {scanResult.totalLedgerAnomalies > 0 ? (
                       <div className="space-y-2">
-                        <p className="text-[11px] text-rose-200">
+                        <p className="text-xs text-rose-200">
                           {scanResult.totalLedgerDuplicates} duplikat · {scanResult.totalLedgerOrphans} transaksi yatim siap diseleksi di bawah.
                         </p>
                         {scanResult.totalLedgerDuplicates > 0 && onUpdateTransactions && (
@@ -1923,14 +1922,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                               setSelectedAnomalyKeys(new Set(dupKeys));
                               setShowCleanupConfirm(true);
                             }}
-                            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[10px] font-bold transition cursor-pointer whitespace-nowrap"
+                            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap"
                           >
                             Pilih &amp; Pratinjau Duplikat
                           </button>
                         )}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-400">Tidak ada ID ganda, identik harian, maupun yatim.</p>
+                      <p className="text-xs text-slate-300">Tidak ada ID ganda, identik harian, maupun yatim.</p>
                     )}
                   </div>
                 </div>
@@ -1940,7 +1939,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               {renderUnifiedAnomalyDetailPanel('Detail Anomali & Duplikat Hasil Pemindaian COA & Buku Besar')}
 
               {manualSyncMessage && (
-                <div className="p-3.5 bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-between shadow-sm animate-fadeIn">
+                <div className="p-3.5 bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-between shadow-xs animate-fadeIn">
                   <span className="flex items-center gap-2">
                     <CheckCheck className="h-4 w-4" />
                     {manualSyncMessage}
@@ -1957,10 +1956,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <div className="p-2 bg-amber-100 text-amber-700 rounded-lg border border-amber-200">
-                        <Wand2 className="h-5 w-5" />
+                        <FileCheck2 className="h-5 w-5" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-2">
+                        <h4 className="text-xs font-black text-amber-950 flex items-center gap-2">
                           <span>Rekomendasi Pemetaan COA ({smartFixSuggestions.length} Akun Belum Terhubung)</span>
                           <span className="px-2 py-0.5 bg-amber-700 text-white text-xs font-bold rounded-md">
                             Kemiripan Nama
@@ -1986,21 +1985,21 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     {smartFixSuggestions.map((sugg) => (
                       <div
                         key={sugg.accountId}
-                        className="p-3 bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                        className="p-3 bg-white border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                       >
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-slate-900 dark:text-slate-100">{sugg.accountName}</span>
-                            <span className="text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-500">
+                            <span className="font-extrabold text-slate-900">{sugg.accountName}</span>
+                            <span className="text-xs font-mono uppercase bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">
                               {sugg.accountType}
                             </span>
-                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-full border border-emerald-200">
+                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-md border border-emerald-200">
                               {sugg.confidence}% Cocok
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-slate-600">
                             Disarankan terhubung ke:{' '}
-                            <strong className="text-amber-800 dark:text-amber-300">
+                            <strong className="text-amber-800">
                               [{sugg.suggestedCoaCode}] {sugg.suggestedCoaName}
                             </strong>{' '}
                             ({sugg.suggestedCoaCategory})
@@ -2010,7 +2009,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                         <button
                           type="button"
                           onClick={() => handleApplySingleSmartFix(sugg)}
-                          className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-900/40 dark:hover:bg-amber-900/70 dark:text-amber-200 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 shrink-0"
+                          className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 shrink-0"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>Terapkan Auto-Fix</span>
@@ -2025,29 +2024,29 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-sm">
-                    <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+                    <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-500" />
                     <input
                       type="text"
                       placeholder="Cari nama atau tipe rekening..."
                       value={accountFilterQuery}
                       onChange={(e) => setAccountFilterQuery(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
 
                   <button
                     type="button"
                     onClick={handleSaveManualAccountMappings}
-                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-lg shadow-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
                   >
                     <CheckCheck className="h-4 w-4" />
                     <span>Simpan & Perbarui Relasi Sistem</span>
                   </button>
                 </div>
 
-                <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-left text-xs font-medium">
-                    <thead className="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[10px] font-extrabold text-slate-400 uppercase">
+                    <thead className="bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase">
                       <tr>
                         <th className="py-2.5 px-3">Nama Akun Rekening</th>
                         <th className="py-2.5 px-3">Tipe Rekening</th>
@@ -2055,7 +2054,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                         <th className="py-2.5 px-3">Pilih Pemetaan Master COA</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
+                    <tbody className="divide-y divide-slate-100 text-slate-800">
                       {accounts
                         .filter((acc) =>
                           !accountFilterQuery ||
@@ -2068,24 +2067,24 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                           const isOrphaned = currentMapping.isOrphaned;
 
                           return (
-                            <tr key={acc.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                              <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">
+                            <tr key={acc.id} className="hover:bg-slate-50">
+                              <td className="py-2.5 px-3 font-bold text-slate-900">
                                 {acc.name}
                               </td>
-                              <td className="py-2.5 px-3 uppercase text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              <td className="py-2.5 px-3 uppercase text-xs font-mono text-slate-600">
                                 {acc.type}
                               </td>
                               <td className="py-2.5 px-3">
                                 {isOrphaned ? (
-                                  <span className="px-2 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-bold rounded-full border border-rose-200 inline-flex items-center gap-1">
-                                    <AlertTriangle className="h-3 w-3 text-rose-600" /> COA Terhapus!
+                                  <span className="px-2 py-0.5 bg-rose-100 text-rose-800 text-xs font-bold rounded-md border border-rose-200 inline-flex items-center gap-1">
+                                    <AlertTriangle className="h-3 w-3 text-rose-700" /> COA Terhapus!
                                   </span>
                                 ) : currentMapping.isExplicit ? (
-                                  <span className="px-2 py-0.5 bg-purple-100 text-purple-800 text-[10px] font-bold rounded-full border border-purple-200 inline-flex items-center gap-1">
+                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-800 text-xs font-bold rounded-md border border-slate-200 inline-flex items-center gap-1">
                                     Explicit COA {currentMapping.code}
                                   </span>
                                 ) : (
-                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded-full border border-blue-200 inline-flex items-center gap-1">
+                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-md border border-blue-200 inline-flex items-center gap-1">
                                     Auto COA {currentMapping.code}
                                   </span>
                                 )}
@@ -2097,7 +2096,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                                     const code = e.target.value;
                                     setManualAccountMappings((prev) => ({ ...prev, [acc.id]: code }));
                                   }}
-                                  className="w-full py-1.5 px-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                  className="w-full py-1.5 px-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                                 >
                                   {activeCoaList.map((c) => (
                                     <option key={c.code} value={c.code}>
@@ -2119,10 +2118,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
           {/* TAB 4: LOG RIWAYAT PERUBAHAN MASTER DATA */}
           {activeTab === 'change-log' && (
             <div className="space-y-6">
-              <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl space-y-2">
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-extrabold text-sm">
-                    <History className="h-5 w-5 text-amber-600" />
+                  <div className="flex items-center gap-2 text-amber-900 font-extrabold text-sm">
+                    <History className="h-5 w-5 text-amber-700" />
                     <span>Tabel Log Riwayat Perubahan Master Data</span>
                   </div>
                   {changeLogs.length > 0 && (
@@ -2130,7 +2129,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       <button
                         type="button"
                         onClick={handleExportLogsCSV}
-                        className="text-xs text-amber-700 dark:text-amber-300 hover:text-amber-900 font-bold flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/70 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 transition cursor-pointer"
+                        className="text-xs text-amber-700 hover:text-amber-900 font-bold flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-lg border border-amber-300 transition cursor-pointer"
                         title="Unduh riwayat log perubahan master data ke format CSV"
                       >
                         <Download className="h-3.5 w-3.5" />
@@ -2140,7 +2139,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       <button
                         type="button"
                         onClick={handleClearLogs}
-                        className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-xl border border-rose-200 transition cursor-pointer"
+                        className="text-xs text-rose-700 hover:text-rose-800 font-bold flex items-center gap-1 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg border border-rose-200 transition cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Bersihkan Log</span>
@@ -2148,7 +2147,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   Lacak kapan dan di mana sebuah COA, Akun, atau Kategori terakhir dimodifikasi untuk transparansi audit dan kemudahan perbaikan ketidakkonsistenan data.
                 </p>
               </div>
@@ -2156,20 +2155,20 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               {/* Log Filters */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="relative flex-1 w-full">
-                  <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+                  <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-500" />
                   <input
                     type="text"
                     placeholder="Cari dalam log riwayat..."
                     value={logSearchQuery}
                     onChange={(e) => setLogSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
                 <select
                   value={logFilterAction}
                   onChange={(e) => setLogFilterAction(e.target.value)}
-                  className="w-full sm:w-48 py-1.5 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full sm:w-48 py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="ALL">Semua Aksi</option>
                   <option value="CREATE">CREATE (Tambah)</option>
@@ -2181,9 +2180,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
               </div>
 
               {/* Log Table */}
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left text-xs font-medium">
-                  <thead className="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[10px] font-extrabold text-slate-400 uppercase">
+                  <thead className="bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase">
                     <tr>
                       <th className="py-2.5 px-3">Waktu</th>
                       <th className="py-2.5 px-3">Tipe & Target</th>
@@ -2192,36 +2191,36 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       <th className="py-2.5 px-3">Oleh</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
+                  <tbody className="divide-y divide-slate-100 text-slate-800">
                     {filteredChangeLogs.length > 0 ? (
                       filteredChangeLogs.map((log) => {
                         let badgeColor = 'bg-slate-100 text-slate-700';
                         if (log.action === 'CREATE') badgeColor = 'bg-emerald-100 text-emerald-800 border border-emerald-200';
                         if (log.action === 'UPDATE') badgeColor = 'bg-blue-100 text-blue-800 border border-blue-200';
                         if (log.action === 'DELETE') badgeColor = 'bg-rose-100 text-rose-800 border border-rose-200';
-                        if (log.action === 'RECONCILE') badgeColor = 'bg-purple-100 text-purple-800 border border-purple-200';
+                        if (log.action === 'RECONCILE') badgeColor = 'bg-slate-100 text-slate-800 border border-slate-300';
                         if (log.action === 'SYNC') badgeColor = 'bg-amber-100 text-amber-800 border border-amber-200';
 
                         return (
-                          <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                            <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                          <tr key={log.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                               {log.timestamp}
                             </td>
-                            <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">
-                              <span className="text-[10px] font-mono uppercase bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded mr-1.5 text-slate-700 dark:text-slate-300">
+                            <td className="py-2.5 px-3 font-bold text-slate-900">
+                              <span className="text-xs font-mono uppercase bg-slate-200 px-1.5 py-0.5 rounded mr-1.5 text-slate-700">
                                 {log.targetType}
                               </span>
                               {log.targetName}
                             </td>
                             <td className="py-2.5 px-3">
-                              <span className={`px-2 py-0.5 text-[10px] font-black rounded-full uppercase ${badgeColor}`}>
+                              <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${badgeColor}`}>
                                 {log.action}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 font-medium">
+                            <td className="py-2.5 px-3 text-slate-600 font-medium">
                               {log.details}
                             </td>
-                            <td className="py-2.5 px-3 font-semibold text-slate-400 text-[11px]">
+                            <td className="py-2.5 px-3 font-semibold text-slate-600 text-xs">
                               {log.updatedBy}
                             </td>
                           </tr>
@@ -2229,7 +2228,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                       })
                     ) : (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-400">
+                        <td colSpan={5} className="py-8 text-center text-slate-500">
                           Belum ada riwayat log perubahan master data.
                         </td>
                       </tr>
@@ -2242,8 +2241,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
         </div>
 
         {/* Modal Footer */}
-        <div className="p-5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center sm:text-left">
+        <div className="p-5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs text-slate-600 font-medium text-center sm:text-left">
             <span>Standar Akuntansi Dual-Entry Keuangan Nusantara Wealth</span>
           </div>
 
@@ -2251,7 +2250,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 font-bold text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-200 transition cursor-pointer"
             >
               Tutup
             </button>
@@ -2285,7 +2284,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
       {/* In-App Confirmation Modal for Clearing Logs */}
       {showClearLogsConfirm && (
         <div className="fixed inset-0 z-[70] bg-slate-950/60 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-lg space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-rose-100 text-rose-700 rounded-lg shrink-0">
                 <AlertTriangle className="h-5 w-5" />
