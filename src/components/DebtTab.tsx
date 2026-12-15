@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AccountBrandBadge } from './FinanceIcons';
@@ -182,6 +183,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   onNavigateToPayDebt,
   externalStrategyConfig,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
+
   // Custom Modal/Dialog States to replace window.confirm and window.alert
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -3372,7 +3375,52 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
       {/* Section 3: What-if debt payoff simulator */}
       {debtSubTab === 'simulator' && (
-      <div className="bg-slate-900 p-6 rounded-xl text-white border border-slate-800 space-y-6">
+      <motion.div
+        initial={
+          prefersReducedMotion
+            ? false
+            : {
+                opacity: 0,
+                y: 10,
+                boxShadow:
+                  '0 16px 36px -14px rgba(2, 6, 23, 0.56), 0 4px 12px -4px rgba(15, 23, 42, 0.36)',
+              }
+        }
+        animate={{
+          opacity: 1,
+          y: 0,
+          borderColor: 'rgb(30, 41, 59)',
+          boxShadow:
+            '0 16px 36px -14px rgba(2, 6, 23, 0.56), 0 4px 12px -4px rgba(15, 23, 42, 0.36)',
+        }}
+        whileHover={
+          prefersReducedMotion
+            ? undefined
+            : {
+                y: -4,
+                scale: 1.005,
+                borderColor: 'rgba(251, 191, 36, 0.34)',
+                boxShadow:
+                  '0 26px 56px -16px rgba(2, 6, 23, 0.78), 0 12px 28px -12px rgba(245, 158, 11, 0.18), 0 0 0 1px rgba(251, 191, 36, 0.14)',
+              }
+        }
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : {
+                y: { type: 'spring', stiffness: 290, damping: 26, mass: 0.8 },
+                scale: { type: 'spring', stiffness: 310, damping: 28, mass: 0.78 },
+                boxShadow: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
+                borderColor: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
+                opacity: { duration: 0.24, ease: 'easeOut' },
+              }
+        }
+        className="group relative overflow-hidden border rounded-xl p-6 bg-slate-900 border-slate-800 text-white space-y-6 will-change-transform"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 motion-reduce:transition-none"
+        />
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-amber-500/20 border border-amber-400/30 rounded-xl text-amber-400">
@@ -3476,7 +3524,27 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
         {/* RESULTS COMPARISON DISPLAY */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2">
+          <motion.div
+            whileHover={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    y: -2,
+                    borderColor: 'rgba(251, 191, 36, 0.32)',
+                    boxShadow: '0 14px 28px -12px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(251, 191, 36, 0.1)',
+                  }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : {
+                    y: { type: 'spring', stiffness: 360, damping: 28, mass: 0.7 },
+                    borderColor: { duration: 0.2, ease: 'easeOut' },
+                    boxShadow: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+                  }
+            }
+            className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2"
+          >
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Percepatan Durasi Lunas
             </span>
@@ -3493,9 +3561,29 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <TrendingUp className="h-3 w-3" /> Lunas {simResult.monthsSaved} Bulan Lebih Cepat
               </div>
             )}
-          </div>
+          </motion.div>
 
-          <div className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2">
+          <motion.div
+            whileHover={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    y: -2,
+                    borderColor: 'rgba(52, 211, 153, 0.32)',
+                    boxShadow: '0 14px 28px -12px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(52, 211, 153, 0.1)',
+                  }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : {
+                    y: { type: 'spring', stiffness: 360, damping: 28, mass: 0.7 },
+                    borderColor: { duration: 0.2, ease: 'easeOut' },
+                    boxShadow: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+                  }
+            }
+            className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2"
+          >
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Penghematan Biaya Bunga
             </span>
@@ -3505,9 +3593,29 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <p className="text-[11px] text-slate-400">
               Total bunga skema baru: {formatterIDR.format(simResult.accTotalInterest)} (sebelumnya {formatterIDR.format(simResult.baseTotalInterest)})
             </p>
-          </div>
+          </motion.div>
 
-          <div className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2">
+          <motion.div
+            whileHover={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    y: -2,
+                    borderColor: 'rgba(96, 165, 250, 0.32)',
+                    boxShadow: '0 14px 28px -12px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(96, 165, 250, 0.1)',
+                  }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : {
+                    y: { type: 'spring', stiffness: 360, damping: 28, mass: 0.7 },
+                    borderColor: { duration: 0.2, ease: 'easeOut' },
+                    boxShadow: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+                  }
+            }
+            className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2"
+          >
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Estimasi Tanggal Bebas Utang
             </span>
@@ -3518,7 +3626,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             <p className="text-[11px] text-slate-400">
               Versi standar: {simResult.basePayoffDateStr}
             </p>
-          </div>
+          </motion.div>
         </div>
 
         {/* COMPARISON BAR VISUALIZATION */}
@@ -3570,7 +3678,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
       )}
 
       {/* Custom confirmation modal */}

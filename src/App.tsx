@@ -4285,10 +4285,10 @@ export default function App() {
               ? false
               : {
                 opacity: 0,
-                y: 12,
-                scale: 0.99,
+                y: 10,
+                scale: 0.994,
                 boxShadow:
-                  '0 20px 44px -16px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(15, 23, 42, 0.5)',
+                  '0 18px 40px -16px rgba(2, 6, 23, 0.68), 0 4px 14px -4px rgba(15, 23, 42, 0.46)',
               }
           }
           animate={{
@@ -4297,35 +4297,35 @@ export default function App() {
             scale: 1,
             borderColor: 'rgb(30, 41, 59)',
             boxShadow:
-              '0 20px 44px -16px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(15, 23, 42, 0.5)',
+              '0 18px 40px -16px rgba(2, 6, 23, 0.68), 0 4px 14px -4px rgba(15, 23, 42, 0.46)',
           }}
           whileHover={
             prefersReducedMotion
               ? undefined
               : {
-                y: -6,
-                scale: 1.016,
-                borderColor: 'rgba(96, 165, 250, 0.5)',
+                y: -4,
+                scale: 1.008,
+                borderColor: 'rgba(96, 165, 250, 0.44)',
                 boxShadow:
-                  '0 28px 60px -16px rgba(2, 6, 23, 0.86), 0 12px 28px -10px rgba(59, 130, 246, 0.28), 0 0 0 1px rgba(96, 165, 250, 0.2)',
+                  '0 26px 56px -16px rgba(2, 6, 23, 0.84), 0 12px 28px -12px rgba(59, 130, 246, 0.24), 0 0 0 1px rgba(96, 165, 250, 0.18)',
               }
           }
           whileTap={
             prefersReducedMotion
               ? undefined
               : {
-                y: -2,
-                scale: 1.005,
+                y: -1,
+                scale: 1.002,
               }
           }
           transition={
             prefersReducedMotion
               ? { duration: 0 }
               : {
-                y: { type: 'spring', stiffness: 320, damping: 24, mass: 0.78 },
-                scale: { type: 'spring', stiffness: 340, damping: 25, mass: 0.75 },
-                boxShadow: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
-                borderColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                y: { type: 'spring', stiffness: 290, damping: 26, mass: 0.8 },
+                scale: { type: 'spring', stiffness: 310, damping: 28, mass: 0.78 },
+                boxShadow: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
+                borderColor: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
                 opacity: { duration: 0.24, ease: 'easeOut' },
               }
           }
@@ -4334,7 +4334,7 @@ export default function App() {
           {/* Subtle top-edge sheen highlight revealed softly on card hover */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 motion-reduce:transition-none"
+            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 motion-reduce:transition-none"
           />
 
           {/* Card Header Bar: Identity on left, interactive status selector on top right */}
