@@ -568,12 +568,15 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
     let dripCumulativeDivReinvested = 0;
 
     let cashAssetBalance = baseBalance;
+    let cashUnits = baseUnits;
     let cashDividendsPocketed = 0;
     let cashPendingDividend = 0;
     let cashAnnualDivThisYear = 0;
 
     let projectedUnitPrice = baseUnitPrice;
     let cumulativeDca = 0;
+    const baseAnnualDividendPerUnit =
+      baseUnitPrice * (Math.max(0, annualDividendYieldPct || 0) / 100);
 
     const yearlyRows: YearlyComparisonRow[] = [
       {
@@ -597,28 +600,28 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
         1 + Math.max(0, annualDividendGrowthPct || 0) / 100,
         yearIndex
       );
-      const effectiveYieldRate =
-        (Math.max(0, annualDividendYieldPct || 0) / 100) * divGrowthMultiplier;
-      const monthlyDividendAccrualRate = effectiveYieldRate / 12;
+      // Grow dividend per unit independently from price growth to avoid double-compounding yield
+      const monthlyDividendPerUnit = (baseAnnualDividendPerUnit * divGrowthMultiplier) / 12;
 
       // 1. Capital price growth
       projectedUnitPrice = Math.max(1, projectedUnitPrice * (1 + monthlyPriceRate));
-      dripBalance = dripBalance * (1 + monthlyPriceRate);
-      cashAssetBalance = cashAssetBalance * (1 + monthlyPriceRate);
+      dripBalance = dripUnits * projectedUnitPrice;
+      cashAssetBalance = cashUnits * projectedUnitPrice;
 
       // 2. Monthly DCA contribution (same for both scenarios)
       const safeDca = Math.max(0, monthlyDca || 0);
       if (safeDca > 0) {
         const addedDcaUnits = safeDca / projectedUnitPrice;
-        dripBalance += safeDca;
         dripUnits += addedDcaUnits;
-        cashAssetBalance += safeDca;
+        dripBalance = dripUnits * projectedUnitPrice;
+        cashUnits += addedDcaUnits;
+        cashAssetBalance = cashUnits * projectedUnitPrice;
         cumulativeDca += safeDca;
       }
 
-      // 3. Monthly dividend accrual
-      dripPendingDividend += dripBalance * monthlyDividendAccrualRate;
-      cashPendingDividend += cashAssetBalance * monthlyDividendAccrualRate;
+      // 3. Monthly dividend accrual based on actual units held × DPS
+      dripPendingDividend += dripUnits * monthlyDividendPerUnit;
+      cashPendingDividend += cashUnits * monthlyDividendPerUnit;
 
       // 4. Payout settlement (DRIP reinvests net dividend into new units; Cash pockets net dividend)
       if (m % payoutIntervalMonths === 0 || m === totalMonths) {

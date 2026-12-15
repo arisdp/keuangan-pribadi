@@ -146,13 +146,25 @@ export function calculateLoanFromProviderRule(params: {
   const monthlyInstallment = totalObligation > 0 ? Math.ceil(totalObligation / safeTenor) : 0;
   const flatAnnualRatePct = Number((safeMonthlyRate * 12).toFixed(2));
 
-  // Equivalent effective APR so Avalanche & AI Strategy accurately rank flat-rate fintech loans
+  // Exact actuarial effective APR (IRR) from actual net disbursed cash vs monthly installments,
+  // accurately capturing both flat-to-effective compounding and upfront/add-to-bill admin fees.
   let effectiveApr = 0;
-  if (safeTenor === 1) {
-    const oneMonthCostPct = safeMonthlyRate + (adminFeeMode === 'add_to_bill' ? safeAdminPct : 0);
-    effectiveApr = Number((oneMonthCostPct * 12).toFixed(2));
-  } else if (flatAnnualRatePct > 0) {
-    effectiveApr = Number(((2 * safeTenor * flatAnnualRatePct) / (safeTenor + 1)).toFixed(2));
+  if (netDisbursedAmount > 0 && totalObligation > netDisbursedAmount) {
+    if (safeTenor === 1) {
+      const monthlyEff = (totalObligation - netDisbursedAmount) / netDisbursedAmount;
+      effectiveApr = Number((monthlyEff * 12 * 100).toFixed(2));
+    } else {
+      const exactPmt = totalObligation / safeTenor;
+      let lo = 1e-9;
+      let hi = 2.0; // up to 2400% APR
+      for (let iter = 0; iter < 60; iter++) {
+        const mid = (lo + hi) / 2;
+        const pv = exactPmt * ((1 - Math.pow(1 + mid, -safeTenor)) / mid);
+        if (pv > netDisbursedAmount) lo = mid;
+        else hi = mid;
+      }
+      effectiveApr = Number((((lo + hi) / 2) * 12 * 100).toFixed(2));
+    }
   }
 
   return {

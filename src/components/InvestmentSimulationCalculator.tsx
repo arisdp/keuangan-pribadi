@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { InvestmentAsset } from '../types';
+import { getGoldPricingMetrics } from '../utils/goldPricing';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { X, Calculator, TrendingUp, DollarSign, Calendar, ArrowUpRight, BarChart2, Layers } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
@@ -43,9 +44,9 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
     : 1;
 
   const currentBalance = isAll
-    ? investments.reduce((sum, i) => sum + i.balance, 0)
+    ? investments.reduce((sum, i) => sum + getGoldPricingMetrics(i).currentValuation, 0)
     : targetAsset
-    ? targetAsset.balance
+    ? getGoldPricingMetrics(targetAsset).currentValuation
     : 0;
 
   const currentInitialCap = isAll
