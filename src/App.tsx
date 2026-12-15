@@ -41,6 +41,7 @@ import {
   detectCategorySpendingAnomalies,
 } from './utils/anomalyDetection';
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
+import { SpringGlowCard } from './components/SpringGlowCard';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   AppUiMode,
@@ -4279,63 +4280,10 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 sm:p-6 md:p-8 font-sans">
-        <motion.div
-          initial={
-            prefersReducedMotion
-              ? false
-              : {
-                opacity: 0,
-                y: 10,
-                scale: 0.994,
-                boxShadow:
-                  '0 18px 40px -16px rgba(2, 6, 23, 0.68), 0 4px 14px -4px rgba(15, 23, 42, 0.46)',
-              }
-          }
-          animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            borderColor: 'rgb(30, 41, 59)',
-            boxShadow:
-              '0 18px 40px -16px rgba(2, 6, 23, 0.68), 0 4px 14px -4px rgba(15, 23, 42, 0.46)',
-          }}
-          whileHover={
-            prefersReducedMotion
-              ? undefined
-              : {
-                y: -4,
-                scale: 1.008,
-                borderColor: 'rgba(96, 165, 250, 0.44)',
-                boxShadow:
-                  '0 26px 56px -16px rgba(2, 6, 23, 0.84), 0 12px 28px -12px rgba(59, 130, 246, 0.24), 0 0 0 1px rgba(96, 165, 250, 0.18)',
-              }
-          }
-          whileTap={
-            prefersReducedMotion
-              ? undefined
-              : {
-                y: -1,
-                scale: 1.002,
-              }
-          }
-          transition={
-            prefersReducedMotion
-              ? { duration: 0 }
-              : {
-                y: { type: 'spring', stiffness: 290, damping: 26, mass: 0.8 },
-                scale: { type: 'spring', stiffness: 310, damping: 28, mass: 0.78 },
-                boxShadow: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
-                borderColor: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
-                opacity: { duration: 0.24, ease: 'easeOut' },
-              }
-          }
-          className="group relative max-w-2xl md:max-w-3xl lg:max-w-4xl w-full border rounded-xl p-6 md:p-8 lg:p-9 bg-slate-900 border-slate-800 text-left will-change-transform"
+        <SpringGlowCard
+          accent="blue"
+          className="max-w-2xl md:max-w-3xl lg:max-w-4xl w-full md:p-8 lg:p-9 text-left"
         >
-          {/* Subtle top-edge sheen highlight revealed softly on card hover */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 motion-reduce:transition-none"
-          />
 
           {/* Card Header Bar: Identity on left, interactive status selector on top right */}
           <div className="flex items-start justify-between gap-4 pb-5 mb-6 md:pb-6 md:mb-7 border-b border-slate-800/80">
@@ -4984,7 +4932,7 @@ export default function App() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </SpringGlowCard>
       </div>
     );
   }

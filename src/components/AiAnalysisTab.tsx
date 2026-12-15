@@ -24,6 +24,7 @@ import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
 import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
 import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
 import { AiCashflowDebtAllocationCard } from './AiCashflowDebtAllocationCard';
+import { SpringGlowCard } from './SpringGlowCard';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -807,7 +808,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Introduction Card */}
-      <div className="bg-slate-900 text-white p-6 rounded-xl border border-slate-800 relative overflow-hidden">
+      <SpringGlowCard accent="blue" className="text-white overflow-hidden">
         <div className="relative space-y-4 max-w-3xl">
           <div className="inline-flex items-center gap-2 bg-blue-500/20 text-blue-200 px-3 py-1 rounded-md text-xs font-semibold">
             <Activity className="h-3.5 w-3.5 text-blue-300" />
@@ -946,7 +947,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             )}
           </div>
         </div>
-      </div>
+      </SpringGlowCard>
 
       {/* Navigasi sub-tab analisis */}
       <div className="bg-white p-1.5 rounded-xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
