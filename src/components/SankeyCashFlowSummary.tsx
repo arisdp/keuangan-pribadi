@@ -89,7 +89,7 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
   return (
     <section
       aria-label="Ringkasan Arus Kas Periode"
-      className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5"
+      className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-5"
     >
       {/* Header & Shared Period Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -226,12 +226,12 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
         <div className="p-4 bg-slate-50/70 border border-slate-200 rounded-xl space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-600">Total Pemasukan</span>
-            <ArrowUpRight className="h-4 w-4 text-emerald-600 shrink-0" />
+            <ArrowUpRight className="h-4 w-4 text-emerald-700 shrink-0" />
           </div>
           <div className="text-xl font-extrabold text-emerald-700 font-mono tabular-nums">
             {formatterIDR.format(totalIncome)}
           </div>
-          <div className="flex items-center gap-x-2 text-[11px] text-slate-500">
+          <div className="flex items-center gap-x-2 text-xs text-slate-500">
             <span className="font-mono tabular-nums">{allIncomeEntries.length} transaksi masuk</span>
             <span aria-hidden="true">·</span>
             <span>{periodRangeLabel}</span>
@@ -246,7 +246,7 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
           <div className="text-xl font-extrabold text-rose-700 font-mono tabular-nums">
             {formatterIDR.format(totalExpense)}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500 font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 font-mono tabular-nums">
             <span>{expShare}% dari pemasukan</span>
             <span aria-hidden="true">·</span>
             <span>{allExpenseEntries.length} entri beban</span>
@@ -279,7 +279,7 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
             ) : (
               <TrendingUp
                 className={`h-4 w-4 shrink-0 ${
-                  isSurplus ? 'text-emerald-600' : 'text-slate-400'
+                  isSurplus ? 'text-emerald-700' : 'text-slate-500'
                 }`}
               />
             )}
@@ -295,7 +295,7 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
           >
             {formatSignedIDR(rawNetBalance)}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
             <span>
               {isDeficit
                 ? 'Arus keluar melampaui pemasukan'
@@ -325,12 +325,12 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <Landmark className="h-4 w-4 text-amber-600 shrink-0" />
+            <Landmark className="h-4 w-4 text-amber-700 shrink-0" />
             <div className="min-w-0">
               <span className="text-xs font-semibold text-slate-700 block">
                 Cicilan Pokok Utang
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block truncate">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block truncate">
                 {debtShare}% dari pemasukan · {debtEntries.length} pembayaran pokok
               </span>
             </div>
@@ -347,7 +347,7 @@ export const SankeyCashFlowSummary: React.FC<SankeyCashFlowSummaryProps> = ({
               <span className="text-xs font-semibold text-slate-700 block">
                 Tabungan &amp; Investasi
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block truncate">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block truncate">
                 {savInvShare}% dari pemasukan · {savingEntries.length + investmentEntries.length} entri (Tabungan {formatterIDR.format(totalSaving)} · Investasi {formatterIDR.format(totalInvestment)})
               </span>
             </div>

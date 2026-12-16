@@ -247,7 +247,7 @@ export const RefinancingEligibilityCalculator: React.FC<
   return (
     <section
       aria-label="Refinancing Eligibility Calculator"
-      className="bg-white rounded-2xl border border-slate-200 overflow-hidden"
+      className="bg-white rounded-xl border border-slate-200 overflow-hidden"
     >
       {/* Top Header */}
       <div className="px-6 py-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -700,7 +700,7 @@ export const RefinancingEligibilityCalculator: React.FC<
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                     <th className="py-3 px-4">Kewajiban &amp; Kategori</th>
                     <th className="py-3 px-3 text-right">Sisa Saldo</th>
                     <th className="py-3 px-3 text-right">APR Saat Ini</th>
@@ -731,7 +731,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                               <div className="font-semibold text-slate-900">
                                 {item.debtName}
                               </div>
-                              <div className="text-[11px] text-slate-500 mt-0.5">
+                              <div className="text-xs text-slate-500 mt-0.5">
                                 {item.category} · Sisa ~{item.estimatedRemainingMonths} bln
                               </div>
                             </td>
@@ -762,7 +762,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                                   }
                                   className="w-16 text-right font-mono tabular-nums text-xs font-semibold text-emerald-800 bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-slate-900"
                                 />
-                                <span className="text-[11px] text-slate-500">%</span>
+                                <span className="text-xs text-slate-500">%</span>
                               </div>
                               <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                                 Pasar {item.marketRangeLow.toFixed(1)}–
@@ -836,14 +836,14 @@ export const RefinancingEligibilityCalculator: React.FC<
                                     <p className="text-xs text-slate-600 leading-relaxed">
                                       {item.rationale}
                                     </p>
-                                    <p className="text-[11px] text-slate-500">
+                                    <p className="text-xs text-slate-500">
                                       {item.eligibilityReason}
                                     </p>
                                   </div>
 
                                   <div className="lg:col-span-5 grid grid-cols-2 gap-3 text-xs font-mono tabular-nums border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
                                     <div>
-                                      <div className="text-[11px] font-sans text-slate-500">
+                                      <div className="text-xs font-sans text-slate-500">
                                         Total Bunga Saat Ini
                                       </div>
                                       <div className="font-semibold text-slate-900">
@@ -851,7 +851,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                                       </div>
                                     </div>
                                     <div>
-                                      <div className="text-[11px] font-sans text-slate-500">
+                                      <div className="text-xs font-sans text-slate-500">
                                         Bunga Setelah Refi
                                       </div>
                                       <div className="font-semibold text-emerald-700">
@@ -859,7 +859,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                                       </div>
                                     </div>
                                     <div>
-                                      <div className="text-[11px] font-sans text-slate-500">
+                                      <div className="text-xs font-sans text-slate-500">
                                         Cicilan Saat Ini → Baru
                                       </div>
                                       <div className="font-semibold text-slate-900">
@@ -868,7 +868,7 @@ export const RefinancingEligibilityCalculator: React.FC<
                                       </div>
                                     </div>
                                     <div>
-                                      <div className="text-[11px] font-sans text-slate-500">
+                                      <div className="text-xs font-sans text-slate-500">
                                         Est. Biaya Provisi ({item.refinancingFeePct.toFixed(1)}%)
                                       </div>
                                       <div className="font-semibold text-slate-900">
@@ -903,7 +903,7 @@ export const RefinancingEligibilityCalculator: React.FC<
 
             {/* Grounded Sources Footer */}
             <div className="pt-2 border-t border-slate-100 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span className="font-semibold text-slate-700">
                   Sumber Referensi Suku Bunga Pasar (Google Search Grounding)
                 </span>

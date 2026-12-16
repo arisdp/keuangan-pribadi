@@ -175,7 +175,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full shadow-xl overflow-hidden my-8">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-4xl w-full shadow-lg overflow-hidden my-8">
         {/* Modal Header */}
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">
@@ -205,7 +205,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
         <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
           {/* Risk Profile Selection */}
           <div className="space-y-3">
-            <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+            <label className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block">
               Pilih Profil Risiko Keuangan Anda
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -216,7 +216,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                   subtitle: 'Keamanan Modal Utama',
                   desc: 'Fokus stabilitas (Pasar Uang, Deposito, Sukuk Negara, Emas)',
                   icon: ShieldCheck,
-                  badgeColor: 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400',
+                  badgeColor: 'border-emerald-500/40 bg-emerald-50 text-emerald-700',
                 },
                 {
                   id: 'moderat',
@@ -224,7 +224,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                   subtitle: 'Seimbang & Terukur',
                   desc: 'Pertumbuhan terukur & stabilitas (Saham Bluechip, SBN, Reksadana)',
                   icon: BarChart3,
-                  badgeColor: 'border-blue-500/40 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400',
+                  badgeColor: 'border-blue-500/40 bg-blue-50 text-blue-700',
                 },
                 {
                   id: 'agresif',
@@ -247,8 +247,8 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                     }}
                     className={`p-4 rounded-xl border text-left transition-all cursor-pointer relative ${
                       isSelected
-                        ? 'border-blue-600 dark:border-blue-500 bg-blue-50/70 dark:bg-blue-950/40 ring-2 ring-blue-500/20 shadow-sm'
-                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-850'
+                        ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20 shadow-xs'
+                        : 'border-slate-200 hover:border-slate-300 bg-white'
                     }`}
                   >
                     <div className="flex items-start justify-between mb-2">
@@ -259,9 +259,9 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                         <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
                       )}
                     </div>
-                    <h4 className="font-black text-sm text-slate-900 dark:text-slate-100">{p.title}</h4>
-                    <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400 mb-1">{p.subtitle}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">{p.desc}</p>
+                    <h4 className="font-black text-sm text-slate-900">{p.title}</h4>
+                    <p className="text-xs font-bold text-blue-600 mb-1">{p.subtitle}</p>
+                    <p className="text-xs text-slate-500 leading-relaxed">{p.desc}</p>
                   </button>
                 );
               })}
@@ -293,10 +293,10 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
             <div className="py-12 text-center space-y-4">
               <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
               <div>
-                <p className="font-extrabold text-sm text-slate-800 dark:text-slate-200">
+                <p className="font-extrabold text-sm text-slate-800">
                   Gemini AI sedang mengevaluasi portofolio Anda...
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Menghitung rasio konsentrasi aset, tingkat volatilitas, dan target rebalancing.
                 </p>
               </div>
@@ -305,7 +305,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
 
           {/* Error Message */}
           {error && (
-            <div className="p-4 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-xl flex items-center gap-3 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+            <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-3 text-rose-700 text-xs font-semibold">
               <AlertTriangle className="h-5 w-5 shrink-0 text-rose-500" />
               <span>{error}</span>
             </div>
@@ -315,8 +315,8 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
           {result && !loading && (
             <div className="space-y-6 pt-2 animate-in fade-in duration-300">
               {/* Score & Summary Card */}
-              <div className="p-5 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-                <div className="md:col-span-1 text-center border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 pb-4 md:pb-0 md:pr-4">
+              <div className="p-5 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                <div className="md:col-span-1 text-center border-b md:border-b-0 md:border-r border-slate-200 pb-4 md:pb-0 md:pr-4">
                   <span className="text-xs font-bold text-slate-600 block mb-1">
                     Skor Keselarasan
                   </span>
@@ -327,33 +327,33 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                           ? 'text-emerald-700'
                           : result.alignmentScore >= 60
                           ? 'text-amber-700'
-                          : 'text-rose-600 dark:text-rose-400'
+                          : 'text-rose-600'
                       }`}
                     >
                       {result.alignmentScore}
                     </span>
                     <span className="text-slate-600 text-sm font-bold">/ 100</span>
                   </div>
-                  <p className="text-[11px] font-bold mt-1 text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                  <p className="text-xs font-bold mt-1 text-slate-600 uppercase tracking-wider">
                     Profil {result.riskProfile}
                   </p>
                 </div>
 
                 <div className="md:col-span-3 space-y-1">
-                  <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <BarChart3 className="h-3.5 w-3.5 text-blue-600" />
                     Ringkasan Evaluasi Gemini AI
                   </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     {result.overallSummary}
                   </p>
                 </div>
               </div>
 
               {/* Allocation Comparison Chart */}
-              <div className="p-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="p-5 bg-white rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                  <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-2">
                     <BarChart3 className="h-4 w-4 text-blue-600" />
                     Perbandingan Alokasi Aset (%) (Saat Ini vs Rekomendasi AI)
                   </h4>
@@ -376,12 +376,12 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
 
               {/* Actionable Rebalancing Table */}
               <div className="space-y-3">
-                <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-2">
                   <RefreshCw className="h-4 w-4 text-blue-600" />
                   Rencana Aksi Rebalancing Per Kategori Aset
                 </h4>
 
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-100 text-xs font-bold text-slate-600">
@@ -393,7 +393,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                         <th className="p-3 text-right">Penyesuaian (Rp)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs font-mono">
+                    <tbody className="divide-y divide-slate-200 text-xs font-mono">
                       {result.recommendedBreakdown.map((item, idx) => {
                         const curr = result.currentBreakdown.find((c) => c.category === item.category);
                         const currPct = curr ? curr.percentage : 0;
@@ -402,28 +402,28 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                         return (
                           <tr
                             key={idx}
-                            className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                            className="hover:bg-slate-50 transition-colors"
                           >
-                            <td className="p-3 font-sans font-bold text-slate-900 dark:text-slate-100">
+                            <td className="p-3 font-sans font-bold text-slate-900">
                               {item.category}
                             </td>
-                            <td className="p-3 text-right text-slate-700 dark:text-slate-300 font-semibold">
+                            <td className="p-3 text-right text-slate-700 font-semibold">
                               {formatterIDR.format(currVal)}
                             </td>
-                            <td className="p-3 text-center text-slate-600 dark:text-slate-400 font-bold">
+                            <td className="p-3 text-center text-slate-600 font-bold">
                               {currPct.toFixed(1)}%
                             </td>
-                            <td className="p-3 text-center text-blue-600 dark:text-blue-400 font-extrabold">
+                            <td className="p-3 text-center text-blue-600 font-extrabold">
                               {item.recommendedPercentage.toFixed(1)}%
                             </td>
                             <td className="p-3 text-center">
                               <span
                                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold ${
                                   item.action === 'Beli'
-                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    ? 'bg-emerald-100 text-emerald-800'
                                     : item.action === 'Jual'
-                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-slate-100 text-slate-700'
                                 }`}
                               >
                                 {item.action === 'Beli' && <ArrowUpRight className="h-3 w-3" />}
@@ -436,7 +436,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                                 item.adjustmentAmount > 0
                                   ? 'text-emerald-700'
                                   : item.adjustmentAmount < 0
-                                  ? 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-rose-600'
                                   : 'text-slate-500'
                               }`}
                             >
@@ -453,22 +453,22 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
 
               {/* Risk Assessment & Tactical Steps Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl space-y-2">
-                  <h5 className="text-xs font-black text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2">
+                  <h5 className="text-xs font-black text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4 text-amber-700" />
                     Evaluasi Risiko Konsentrasi
                   </h5>
-                  <p className="text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
+                  <p className="text-xs text-amber-900/80 leading-relaxed">
                     {result.riskAssessment}
                   </p>
                 </div>
 
-                <div className="p-4 bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl space-y-2">
-                  <h5 className="text-xs font-black text-blue-800 dark:text-blue-300 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2">
+                  <h5 className="text-xs font-black text-blue-800 uppercase tracking-wider flex items-center gap-1.5">
                     <CheckCircle className="h-4 w-4 text-blue-600" />
                     Langkah Aksi Taktis
                   </h5>
-                  <ul className="space-y-1.5 text-xs text-blue-900/80 dark:text-blue-200/80">
+                  <ul className="space-y-1.5 text-xs text-blue-900/80">
                     {result.tacticalSteps.map((step, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
                         <ArrowRight className="h-3.5 w-3.5 text-blue-500 shrink-0 mt-0.5" />
@@ -479,11 +479,11 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                 </div>
               </div>
 
-              <div className="pt-2 flex justify-between items-center border-t border-slate-200 dark:border-slate-800">
+              <div className="pt-2 flex justify-between items-center border-t border-slate-200">
                 <button
                   type="button"
                   onClick={handleAnalyze}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-extrabold text-xs rounded-xl transition flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl transition flex items-center gap-2 cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Analisis Ulang
@@ -491,7 +491,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer shadow-sm"
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl transition cursor-pointer shadow-xs"
                 >
                   Selesai
                 </button>

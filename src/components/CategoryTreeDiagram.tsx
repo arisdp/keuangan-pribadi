@@ -197,7 +197,7 @@ export const CategoryTreeDiagram: React.FC<CategoryTreeDiagramProps> = ({
         <div className="flex items-start gap-2">
           <div
             onClick={() => setSelectedNode(node)}
-            className={`flex-1 p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer ${rootTheme} ${
+            className={`flex-1 p-3.5 rounded-xl border transition-all duration-200 cursor-pointer ${rootTheme} ${
               isSelected ? 'ring-2 ring-blue-500 ring-offset-2 shadow-md' : ''
             }`}
           >
@@ -442,7 +442,7 @@ export const CategoryTreeDiagram: React.FC<CategoryTreeDiagramProps> = ({
             </div>
           ) : (
             <div className="py-12 text-center text-slate-500 space-y-2">
-              <PieChart className="h-10 w-10 mx-auto text-slate-400" />
+              <PieChart className="h-10 w-10 mx-auto text-slate-500" />
               <p className="text-xs font-semibold text-slate-600">
                 Pilih salah satu node pada bagan pohon di sebelah kiri untuk melihat rincian detailnya.
               </p>

@@ -153,7 +153,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-budget-modal-title"
-        className="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden"
+        className="w-full max-w-lg rounded-xl bg-white border border-slate-200 shadow-lg overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-200">
@@ -258,7 +258,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
             {/* Quick-Pick Unbudgeted Existing Categories */}
             {filteredSuggestions.length > 0 && (
               <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <div className="flex items-center justify-between text-xs text-slate-500">
                   <span>Pilih dari kategori yang belum dianggarkan:</span>
                   <span className="font-mono tabular-nums">
                     {filteredSuggestions.length} opsi
@@ -313,7 +313,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
                     setLimitValue(String(matchedSuggestion.recentMonthlyAvg));
                     setValidationError('');
                   }}
-                  className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2 cursor-pointer whitespace-nowrap"
+                  className="text-xs font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2 cursor-pointer whitespace-nowrap"
                 >
                   Gunakan rata-rata ({formatterIDR.format(matchedSuggestion.recentMonthlyAvg)})
                 </button>
@@ -335,7 +335,7 @@ export const AddBudgetModal: React.FC<AddBudgetModalProps> = ({
               />
             </div>
             {matchedSuggestion && matchedSuggestion.currentMonthSpent > 0 && (
-              <p className="text-[11px] text-slate-500 font-mono tabular-nums">
+              <p className="text-xs text-slate-500 font-mono tabular-nums">
                 Realisasi bulan berjalan: {formatterIDR.format(matchedSuggestion.currentMonthSpent)}
               </p>
             )}

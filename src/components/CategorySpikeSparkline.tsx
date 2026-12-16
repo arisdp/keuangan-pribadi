@@ -30,23 +30,23 @@ const SparklineTooltip: React.FC<SparklineTooltipProps> = ({ active, payload }) 
   if (!pt) return null;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 shadow-md text-[11px] space-y-0.5 whitespace-nowrap z-50">
-      <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center justify-between gap-3">
+    <div className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 shadow-md text-xs space-y-0.5 whitespace-nowrap z-50">
+      <div className="font-bold text-slate-900 flex items-center justify-between gap-3">
         <span>{pt.dateLabel}</span>
         <span
           className={
             pt.isSpikeDay
-              ? 'text-rose-600 dark:text-rose-400 font-extrabold'
-              : 'text-slate-400 font-medium'
+              ? 'text-rose-600 font-extrabold'
+              : 'text-slate-500 font-medium'
           }
         >
           {pt.isSpikeDay ? 'Lonjakan' : 'Normal'}
         </span>
       </div>
-      <div className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+      <div className="font-mono tabular-nums font-bold text-slate-800">
         {formatterIDR.format(pt.amount)}
       </div>
-      <div className="text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+      <div className="text-slate-500 font-mono tabular-nums">
         7 hr terakhir: {pt.rolling7dSpikeCount}x lonjakan
       </div>
     </div>
@@ -68,10 +68,10 @@ export const CategorySpikeSparkline: React.FC<CategorySpikeSparklineProps> = ({
 
   const labelToneClass =
     patternClassification === 'chronic'
-      ? 'text-rose-600 dark:text-rose-400'
+      ? 'text-rose-600'
       : patternClassification === 'recurring'
-      ? 'text-amber-700 dark:text-amber-300'
-      : 'text-slate-600 dark:text-slate-300';
+      ? 'text-amber-700'
+      : 'text-slate-600';
 
   const spikeBarColor =
     patternClassification === 'chronic' ? '#dc2626' : '#d97706';
@@ -113,7 +113,7 @@ export const CategorySpikeSparkline: React.FC<CategorySpikeSparklineProps> = ({
       </div>
 
       <div className="text-right shrink-0 space-y-0.5">
-        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block whitespace-nowrap">
+        <span className="text-xs font-medium text-slate-500 block whitespace-nowrap">
           Tren Lonjakan 30 Hr
         </span>
         <div className={`text-xs font-bold whitespace-nowrap ${labelToneClass}`}>

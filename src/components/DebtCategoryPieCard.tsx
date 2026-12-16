@@ -148,7 +148,7 @@ export const DebtCategoryPieCard: React.FC<DebtCategoryPieCardProps> = ({
                                 {slice.weightedApr.toFixed(1)}% / thn
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-400 pt-0.5">
+                            <div className="text-xs text-slate-500 pt-0.5">
                               {slice.count} kewajiban aktif · Klik untuk rincian
                             </div>
                           </div>
@@ -160,7 +160,7 @@ export const DebtCategoryPieCard: React.FC<DebtCategoryPieCardProps> = ({
 
                 {/* Center KPI Readout */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
-                  <span className="text-[11px] font-medium text-slate-500">
+                  <span className="text-xs font-medium text-slate-500">
                     {activeSlice ? activeSlice.category : 'Total Kewajiban'}
                   </span>
                   <span className="text-base font-bold text-slate-900 font-mono tabular-nums mt-0.5">
@@ -168,14 +168,14 @@ export const DebtCategoryPieCard: React.FC<DebtCategoryPieCardProps> = ({
                       activeSlice ? activeSlice.balance : composition.totalBalance
                     )}
                   </span>
-                  <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                  <span className="text-xs text-slate-500 font-mono tabular-nums">
                     {activeSlice
                       ? `${activeSlice.percentage.toFixed(1)}% · ${activeSlice.count} item`
                       : `${composition.totalCount} item aktif`}
                   </span>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500 text-center">
+              <p className="text-xs text-slate-500 text-center">
                 Klik potongan diagram atau baris kategori untuk melihat rincian tiap pinjaman.
               </p>
             </div>
@@ -183,7 +183,7 @@ export const DebtCategoryPieCard: React.FC<DebtCategoryPieCardProps> = ({
             {/* Category Breakdown Table (7 cols) */}
             <div className="lg:col-span-7 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                <thead className="border-b border-slate-200 text-xs font-semibold text-slate-500">
                   <tr>
                     <th className="py-2 pr-3">Kategori Hutang</th>
                     <th className="py-2 px-3 text-right font-mono tabular-nums">Rata-rata APR</th>
@@ -215,7 +215,7 @@ export const DebtCategoryPieCard: React.FC<DebtCategoryPieCardProps> = ({
                               <div className="font-semibold text-slate-900 truncate">
                                 {slice.category}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-xs text-slate-500">
                                 {slice.count} kewajiban aktif
                               </div>
                             </div>
@@ -274,11 +274,11 @@ export const DebtCategoryPieCard: React.FC<DebtCategoryPieCardProps> = ({
                       <span className="text-sm font-bold text-slate-900">
                         {formatterIDR.format(item.balance)}
                       </span>
-                      <span className="text-[11px] font-semibold text-slate-600">
+                      <span className="text-xs font-semibold text-slate-600">
                         {item.shareWithinCategoryPct.toFixed(1)}% kategori
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                    <div className="text-xs text-slate-500 font-mono tabular-nums">
                       Bunga {item.effectiveApr.toFixed(1)}% ef. · Cicilan {formatterIDR.format(item.minPayment)}/bln
                     </div>
                   </div>

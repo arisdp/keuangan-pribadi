@@ -47,7 +47,7 @@ function renderAccountTypeIcon(type?: AccountType) {
     case 'cash':
       return <Wallet className="h-4 w-4 text-emerald-700 shrink-0" />;
     case 'bank':
-      return <Building2 className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />;
+      return <Building2 className="h-4 w-4 text-blue-600 shrink-0" />;
     case 'e-wallet':
       return <Smartphone className="h-4 w-4 text-blue-600 shrink-0" />;
     case 'credit-card':
@@ -134,11 +134,11 @@ export const SmartCleanupTransactionDetailModal: React.FC<
       aria-labelledby="smart-cleanup-tx-detail-title"
     >
       <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto"
+        className="w-full max-w-xl bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
           <div className="flex items-start gap-3 min-w-0">
             <div className="p-2.5 rounded-xl bg-blue-600 text-white shrink-0">
               <Receipt className="h-5 w-5" />
@@ -146,14 +146,14 @@ export const SmartCleanupTransactionDetailModal: React.FC<
             <div className="min-w-0">
               <h3
                 id="smart-cleanup-tx-detail-title"
-                className="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate"
+                className="text-base font-extrabold text-slate-900 truncate"
               >
                 {tx.description?.trim() || anomalyCategory}
               </h3>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
                 <span className="font-mono tabular-nums">{item.normalizedDate}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums font-extrabold text-slate-900 dark:text-slate-100">
+                <span className="font-mono tabular-nums font-extrabold text-slate-900">
                   {formatterIDR.format(item.absAmount)}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -176,16 +176,16 @@ export const SmartCleanupTransactionDetailModal: React.FC<
         <div className="p-5 sm:p-6 space-y-5 text-xs">
           {/* Account & Payment Method Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Nama Akun Asal
               </span>
-              <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100 text-sm">
+              <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
                 {renderAccountTypeIcon(account?.type)}
                 <span className="truncate">{accountDisplayName}</span>
               </div>
               {(account?.accountNumber || account?.coaCode || tx.coaCreditCode) && (
-                <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="text-xs font-mono tabular-nums text-slate-500">
                   {account?.accountNumber ? `No. ${maskSensitiveAccountNumber(account.accountNumber, account.type)}` : ''}
                   {account?.accountNumber && (account?.coaCode || tx.coaCreditCode)
                     ? ' · '
@@ -197,14 +197,14 @@ export const SmartCleanupTransactionDetailModal: React.FC<
               )}
             </div>
 
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-1.5">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Metode Pembayaran
               </span>
-              <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+              <div className="font-bold text-slate-900 text-sm">
                 {paymentMethodText}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500">
                 {tx.isAdjustment
                   ? 'Entri Penyesuaian Akuntansi'
                   : tx.linkedDebtId
@@ -217,11 +217,11 @@ export const SmartCleanupTransactionDetailModal: React.FC<
           {/* Previous Category History Section */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 text-xs">
+              <h4 className="font-extrabold text-slate-900 flex items-center gap-1.5 text-xs">
                 <Clock className="h-3.5 w-3.5 text-slate-500" />
                 <span>Riwayat Kategori Sebelumnya</span>
               </h4>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-500">
                 {categoryHistoryList.length > 0
                   ? `${categoryHistoryList.length} perubahan tercatat`
                   : 'Kategori awal'}
@@ -229,22 +229,22 @@ export const SmartCleanupTransactionDetailModal: React.FC<
             </div>
 
             {categoryHistoryList.length > 0 ? (
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800/80">
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
                 {categoryHistoryList.map((entry, idx) => (
                   <div
                     key={`${entry.changedAt}-${idx}`}
                     className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
-                      <span className="text-slate-500 dark:text-slate-400 line-through">
+                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-800">
+                      <span className="text-slate-500 line-through">
                         {entry.fromCategory}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      <span className="text-blue-700 dark:text-blue-300">
+                      <span className="text-blue-700">
                         {entry.toCategory}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums shrink-0">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 font-mono tabular-nums shrink-0">
                       {entry.source && <span>{entry.source}</span>}
                       {entry.source && <span aria-hidden="true">·</span>}
                       <span>{formatHistoryTimestamp(entry.changedAt)}</span>
@@ -253,16 +253,16 @@ export const SmartCleanupTransactionDetailModal: React.FC<
                 ))}
               </div>
             ) : (
-              <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20 text-slate-600 dark:text-slate-300 space-y-1">
+              <div className="p-3.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/40 text-slate-600 space-y-1">
                 <p className="font-medium">
                   Transaksi ini belum pernah dipindahkan dan masih menggunakan kategori awal{' '}
-                  <strong className="text-slate-900 dark:text-slate-100">
+                  <strong className="text-slate-900">
                     {tx.category || anomalyCategory}
                   </strong>
                   .
                 </p>
                 {relatedMasterLogs.length > 0 && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Catatan Master Kategori terkait:{' '}
                     {relatedMasterLogs[0].details}
                   </p>
@@ -272,16 +272,16 @@ export const SmartCleanupTransactionDetailModal: React.FC<
           </div>
 
           {aiSuggestion && (
-            <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/50 dark:bg-blue-950/20 space-y-1">
-              <div className="flex flex-wrap items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
+            <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/50 space-y-1">
+              <div className="flex flex-wrap items-center gap-2 font-bold text-slate-900">
                 <span>Suggested Category (AI):</span>
-                <span className="text-blue-700 dark:text-blue-300">
+                <span className="text-blue-700">
                   {aiSuggestion.suggestedCategory}
                 </span>
                 <span aria-hidden="true" className="text-slate-500">
                   ·
                 </span>
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <span className="text-xs font-semibold text-slate-600">
                   {aiSuggestion.confidence === 'high'
                     ? 'Keyakinan Tinggi'
                     : aiSuggestion.confidence === 'low'
@@ -289,15 +289,15 @@ export const SmartCleanupTransactionDetailModal: React.FC<
                     : 'Keyakinan Sedang'}
                 </span>
               </div>
-              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-slate-600 leading-relaxed">
                 {aiSuggestion.rationale}
               </p>
             </div>
           )}
 
           {/* Cleanup Selection & Single-Transaction Action */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
               <input
                 type="checkbox"
                 checked={isSelectedForCleanup}
@@ -325,7 +325,7 @@ export const SmartCleanupTransactionDetailModal: React.FC<
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 Tutup
               </button>

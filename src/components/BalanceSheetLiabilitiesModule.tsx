@@ -63,20 +63,20 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
     return (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-1.5">
-          <p className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">
+          <p className="font-bold text-slate-800 text-xs uppercase tracking-wide">
             {group.title}
           </p>
-          <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+          <span className="text-xs text-slate-500 font-mono tabular-nums">
             {group.activeCount} aktif · {group.paidCount} lunas
           </span>
         </div>
 
         {group.rows.length === 0 ? (
-          <div className="py-2.5 px-2 text-[11px] text-slate-400 italic">
+          <div className="py-2.5 px-2 text-xs text-slate-500 italic">
             {options.emptyRegisteredText}
           </div>
         ) : visibleRows.length === 0 ? (
-          <div className="py-2.5 px-2 text-[11px] text-slate-500 flex items-center justify-between gap-2">
+          <div className="py-2.5 px-2 text-xs text-slate-500 flex items-center justify-between gap-2">
             <span>
               Tidak ada baris berstatus {statusFilter === 'active' ? 'Aktif' : 'Lunas'} pada kelompok ini.
             </span>
@@ -92,7 +92,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-[10px] font-semibold text-slate-500">
+                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
                   <th className="py-1.5 pr-2">Akun / Pinjaman</th>
                   <th className="py-1.5 px-2 text-right font-mono tabular-nums whitespace-nowrap">
                     {options.isRevolving ? 'Sisa Tagihan' : 'Sisa Pokok'}
@@ -134,7 +134,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                          <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                             {options.isRevolving ? (
                               <>
                                 {row.txCount} transaksi
@@ -180,25 +180,25 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
                               {formatterIDR.format(row.availableLimit ?? 0)}
                             </div>
                             {row.overlimitAmount > 0 && (
-                              <div className="text-[10px] text-rose-600">
+                              <div className="text-xs text-rose-600">
                                 Overlimit {formatterIDR.format(row.overlimitAmount)}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <span className="text-slate-400">-</span>
+                          <span className="text-slate-500">-</span>
                         )
                       ) : row.originalPlafon !== null && row.originalPlafon > 0 ? (
                         <div>
                           <div className="font-medium text-slate-700">
                             {formatterIDR.format(row.originalPlafon)}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-sans">
+                          <div className="text-xs text-slate-500 font-sans">
                             Plafon awal
                           </div>
                         </div>
                       ) : (
-                        <span className="text-[11px] text-slate-400 font-sans">
+                        <span className="text-xs text-slate-500 font-sans">
                           Non-Limit
                         </span>
                       )}
@@ -206,7 +206,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
 
                     <td className="py-2 pl-2 text-right align-top whitespace-nowrap">
                       <span
-                        className={`font-semibold text-[11px] ${
+                        className={`font-semibold text-xs ${
                           row.status === 'active'
                             ? 'text-rose-700'
                             : 'text-emerald-700'
@@ -237,7 +237,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
           <span>{options.subtotalLabel}</span>
           <div className="flex items-center gap-4 font-mono tabular-nums">
             {options.isRevolving && group.subtotalLimit > 0 && (
-              <span className="text-[11px] font-medium text-slate-500">
+              <span className="text-xs font-medium text-slate-500">
                 Limit Tersedia: {formatterIDR.format(group.subtotalAvailableLimit)}
               </span>
             )}
@@ -258,7 +258,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
           <h3 className="font-extrabold text-xs uppercase tracking-wider text-rose-400">
             2. KEWAJIBAN / UTANG (LIABILITIES)
           </h3>
-          <p className="text-[11px] text-slate-400 font-mono tabular-nums mt-0.5">
+          <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
             {structured.totalActiveCount} aktif · {structured.totalPaidCount} lunas · Total {structured.totalCount} pos kewajiban
           </p>
         </div>
@@ -276,7 +276,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === tab.id
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-300 hover:text-white'
@@ -305,7 +305,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
         })}
 
         {Math.abs(structured.creditJournalDelta) >= 1 && statusFilter !== 'paid' && (
-          <div className="py-2 px-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-slate-600 text-[11px]">
+          <div className="py-2 px-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-slate-600 text-xs">
             <span>Penyesuaian Jurnal Kartu Kredit / PayLater (2100/2200)</span>
             <span className="font-mono tabular-nums font-semibold text-rose-600">
               {formatterIDR.format(structured.creditJournalDelta)}
@@ -323,7 +323,7 @@ export const BalanceSheetLiabilitiesModule: React.FC<BalanceSheetLiabilitiesModu
         })}
 
         {Math.abs(otherCurrentLiabilities) >= 1 && (
-          <div className="py-2 px-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-slate-700 text-[11px]">
+          <div className="py-2 px-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-slate-700 text-xs">
             <span>Kewajiban Lancar Lainnya (Utang Pajak PPh/TDS 2150 &amp; Uang Muka 2190)</span>
             <span className="font-mono tabular-nums font-semibold text-rose-700">
               {formatterIDR.format(otherCurrentLiabilities)}

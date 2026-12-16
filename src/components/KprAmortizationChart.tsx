@@ -465,7 +465,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
 
   return (
     <div id="kpr-amortization-chart" className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-5">
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-5">
         {/* Header & Interactive Source Controls */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
@@ -476,7 +476,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
               <h4 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight">
                 Visualisasi Amortisasi KPR Tahunan: Porsi Pokok vs Bunga &amp; Sisa Pokok
               </h4>
-              <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
+              <p className="text-xs text-slate-500 flex flex-wrap items-center gap-1.5">
                 <span className="font-semibold text-slate-700">{activeMeta.label}</span>
                 <span aria-hidden="true">·</span>
                 <span>Skema {activeMeta.schemeLabel}</span>
@@ -503,7 +503,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeVisualSource('calculator')}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   visualSource === 'calculator'
                     ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -514,7 +514,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeVisualSource('saved')}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   visualSource === 'saved'
                     ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -529,7 +529,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                 aria-label="Pilih KPR Aktif Tersimpan"
                 value={resolvedSavedKpr?.id || ''}
                 onChange={(e) => onChangeSavedKprId(e.target.value)}
-                className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-[11px] font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 max-w-[220px] truncate"
+                className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 max-w-[220px] truncate"
               >
                 {activeKprDebts.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -544,7 +544,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                 <button
                   type="button"
                   onClick={() => setChartView('yearly-split')}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                     chartView === 'yearly-split'
                       ? 'bg-white text-blue-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -555,7 +555,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                 <button
                   type="button"
                   onClick={() => setChartView('first-year-monthly')}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                     chartView === 'first-year-monthly'
                       ? 'bg-white text-blue-700 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -596,7 +596,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-500 block">
+                  <span className="text-xs font-semibold text-slate-500 block">
                     {activeMeta.isSaved ? 'Sisa Pokok KPR' : 'Pokok Pinjaman'}
                   </span>
                   <span className="text-sm font-black font-mono tabular-nums text-emerald-700">
@@ -612,7 +612,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
 
               <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-500 block">
+                  <span className="text-xs font-semibold text-slate-500 block">
                     Estimasi Total Bunga
                   </span>
                   <span className="text-sm font-black font-mono tabular-nums text-rose-600">
@@ -628,7 +628,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
 
               <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-500 block">
+                  <span className="text-xs font-semibold text-slate-500 block">
                     Titik Balik Pokok &gt; Bunga
                   </span>
                   <span className="text-sm font-black font-mono tabular-nums text-blue-700">
@@ -639,7 +639,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                       : 'Belum melampaui'}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono tabular-nums font-bold text-slate-600">
+                <span className="text-xs font-mono tabular-nums font-bold text-slate-600">
                   {activeSchedule.yearlySchedule[0]
                     ? `Thn 1: ${activeSchedule.yearlySchedule[0].principalSharePct}% Pokok`
                     : '-'}
@@ -650,7 +650,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Main Recharts Visualization (8 cols) */}
               <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-600 gap-2">
+                <div className="flex flex-wrap items-center justify-between text-xs font-bold text-slate-600 gap-2">
                   <span>
                     {chartView === 'yearly-split'
                       ? 'Total Pokok vs Bunga Tahunan (Batang) & Tren Sisa Pokok (Garis)'
@@ -705,11 +705,11 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                                   <span className="font-black text-slate-800">
                                     Tahun ke-{row.year}
                                   </span>
-                                  <span className="text-[11px] font-semibold text-slate-500">
+                                  <span className="text-xs font-semibold text-slate-500">
                                     {row.phase}
                                   </span>
                                 </div>
-                                <div className="space-y-1 font-mono tabular-nums text-[11px]">
+                                <div className="space-y-1 font-mono tabular-nums text-xs">
                                   <div className="flex items-center justify-between gap-4">
                                     <span className="font-sans text-slate-600">Total Bayar / Thn</span>
                                     <span className="font-extrabold text-slate-900">
@@ -801,9 +801,9 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                               <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-lg text-xs space-y-1.5 min-w-[220px]">
                                 <div className="flex items-center justify-between border-b border-slate-100 pb-1 gap-3">
                                   <span className="font-black text-slate-800">{row.monthLabel}</span>
-                                  <span className="text-[11px] font-semibold text-slate-500">{row.phase}</span>
+                                  <span className="text-xs font-semibold text-slate-500">{row.phase}</span>
                                 </div>
-                                <div className="space-y-1 font-mono tabular-nums text-[11px]">
+                                <div className="space-y-1 font-mono tabular-nums text-xs">
                                   <div className="flex justify-between gap-4">
                                     <span className="font-sans text-slate-600">Cicilan Total</span>
                                     <span className="font-extrabold text-slate-900">
@@ -861,7 +861,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <PieChartIcon className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider">
+                    <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
                       Proporsi Total Tenor ({activeSchedule.tenorYears} Thn)
                     </span>
                   </div>
@@ -900,13 +900,13 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <span className="text-xs font-bold uppercase text-slate-500">Total Bayar</span>
-                    <span className="text-[11px] font-black text-slate-900 font-mono tabular-nums">
+                    <span className="text-xs font-black text-slate-900 font-mono tabular-nums">
                       {formatCompactIDR(activeSchedule.totalPayment)}
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-2 text-[11px]">
+                <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between bg-emerald-50/70 px-2.5 py-2 rounded-lg border border-emerald-100">
                     <span className="font-bold text-emerald-900">
                       Total Pokok (
@@ -934,7 +934,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                   </div>
 
                   {activeSchedule.yearlySchedule[0] && (
-                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                       <span>Porsi Tahun ke-1:</span>
                       <span className="font-mono tabular-nums font-bold text-slate-700">
                         {activeSchedule.yearlySchedule[0].principalSharePct}% Pokok ·{' '}
@@ -946,7 +946,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                   <button
                     type="button"
                     onClick={onToggleAmortizationTable}
-                    className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {showAmortizationTable ? (
                       <>
@@ -974,7 +974,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
             <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
               Jadwal Amortisasi KPR per Tahun ({activeMeta.label})
             </h4>
-            <span className="text-[11px] font-bold text-slate-500 font-mono tabular-nums">
+            <span className="text-xs font-bold text-slate-500 font-mono tabular-nums">
               {activeMeta.isSaved ? 'Sisa Pokok' : 'Plafon'} {formatterIDR.format(activeSchedule.principal)} ·{' '}
               {activeSchedule.tenorYears} Tahun
             </span>
@@ -997,7 +997,7 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                     <td className="px-4 py-2 font-bold text-slate-800 whitespace-nowrap">
                       Thn ke-{row.year}
                     </td>
-                    <td className="px-4 py-2 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                    <td className="px-4 py-2 text-xs font-semibold text-slate-600 whitespace-nowrap">
                       <span
                         className={
                           row.phase.startsWith('Floating') ? 'text-amber-700' : 'text-blue-700'

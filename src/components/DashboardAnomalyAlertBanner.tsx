@@ -43,7 +43,7 @@ export const DashboardAnomalyAlertBanner: React.FC<DashboardAnomalyAlertBannerPr
           setShowTooltip(false);
         }
       }}
-      className={`relative p-4 sm:p-5 rounded-2xl border transition-colors ${
+      className={`relative p-4 sm:p-5 rounded-xl border transition-colors ${
         hasSevereSpike
           ? 'bg-rose-50/75 border-rose-200'
           : 'bg-amber-50/75 border-amber-200'

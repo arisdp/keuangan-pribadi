@@ -4192,16 +4192,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   let typeLabel = 'Pengeluaran';
                   
                   if (tx.type === 'income') {
-                    typeBadgeColor = 'bg-emerald-50 text-emerald-600 border-emerald-100';
-                    icon = <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" />;
+                    typeBadgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                    icon = <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700" />;
                     typeLabel = 'Pemasukan';
                   } else if (tx.type === 'saving') {
-                    typeBadgeColor = 'bg-blue-50 text-blue-600 border-blue-100';
-                    icon = <PiggyBank className="h-3.5 w-3.5 text-blue-500" />;
+                    typeBadgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
+                    icon = <PiggyBank className="h-3.5 w-3.5 text-blue-600" />;
                     typeLabel = 'Tabungan';
                   } else if (tx.type === 'investment') {
-                    typeBadgeColor = 'bg-purple-50 text-purple-600 border-purple-100';
-                    icon = <TrendingUp className="h-3.5 w-3.5 text-purple-500" />;
+                    typeBadgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
+                    icon = <TrendingUp className="h-3.5 w-3.5 text-blue-600" />;
                     typeLabel = 'Investasi';
                   }
 

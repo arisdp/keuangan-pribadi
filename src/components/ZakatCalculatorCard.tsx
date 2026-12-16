@@ -93,7 +93,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
   const zakatProfesiAmount = isProfesiEligible ? Math.round(currentIncome * 0.025) : 0;
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl shrink-0">
@@ -103,7 +103,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
             <h3 className="font-black text-slate-800 text-sm uppercase tracking-wider">
               Kalkulator Zakat Mal &amp; Profesi
             </h3>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
               Hitung potensi zakat wajib 2,5% berdasarkan total aset likuid, investasi, dan penghasilan yang memenuhi nisab.
             </p>
           </div>
@@ -165,12 +165,12 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                 </div>
                 <div className="pt-1.5 space-y-1">
                   {shortTermDueDebt > 0 && (
-                    <div className="flex items-center justify-between text-[11px] text-rose-600 font-bold">
+                    <div className="flex items-center justify-between text-xs text-rose-600 font-bold">
                       <span>Dikurangi Utang Jatuh Tempo (CC/PayLater):</span>
                       <span className="font-mono font-black">-{formatterIDR.format(shortTermDueDebt)}</span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 font-bold uppercase tracking-wider">
+                  <div className="flex items-center justify-between text-xs text-slate-500 font-bold uppercase tracking-wider">
                     <span>Harta Bersih Wajib Zakat (Net):</span>
                     <span className="text-slate-800 font-mono font-black">{formatterIDR.format(realHarta)}</span>
                   </div>
@@ -178,7 +178,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
+                <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                   <span>Total Harta yang Dihitung (IDR)</span>
                   <button
                     type="button"
@@ -198,7 +198,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
+                <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                   <span>Harga Emas Saat Ini (IDR / Gram)</span>
                   <span className="text-xs text-slate-500 font-mono font-semibold">Batas Nisab: 85 Gram Emas</span>
                 </label>
@@ -238,7 +238,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
+                <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                   <span>Penghasilan Bulanan (IDR)</span>
                   <button
                     type="button"
@@ -258,14 +258,14 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider block">
+                <label className="text-xs font-black text-slate-700 uppercase tracking-wider block">
                   Acuan Nisab Zakat Profesi
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setProfesiNisabBasis('baznas_gold')}
-                    className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       profesiNisabBasis === 'baznas_gold'
                         ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                         : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-white'
@@ -276,7 +276,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                   <button
                     type="button"
                     onClick={() => setProfesiNisabBasis('rice_522')}
-                    className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       profesiNisabBasis === 'rice_522'
                         ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                         : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-white'
@@ -289,7 +289,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
 
               {profesiNisabBasis === 'baznas_gold' ? (
                 <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
+                  <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                     <span>Harga Emas Acuan BAZNAS (IDR / Gram)</span>
                     <span className="text-xs text-slate-500 font-mono font-semibold">85g Emas / 12 Bln</span>
                   </label>
@@ -305,7 +305,7 @@ export const ZakatCalculatorCard: React.FC<ZakatCalculatorCardProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
+                  <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex justify-between items-center">
                     <span>Harga Beras Saat Ini (IDR / Kg)</span>
                     <span className="text-xs text-slate-500 font-mono font-semibold">Batas Nisab: 522 Kg Beras / Bln</span>
                   </label>

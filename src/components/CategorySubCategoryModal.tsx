@@ -236,7 +236,7 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
       aria-labelledby="category-drilldown-modal-title"
     >
       <div
-        className="w-full max-w-3xl bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden my-auto"
+        className="w-full max-w-3xl bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

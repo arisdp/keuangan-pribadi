@@ -235,7 +235,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
   }, [grossAnnualIncome, taxProfile, ptkpValue, extraDeductionValue, effectiveTaxConfig, effectiveBrackets]);
 
   return (
-    <div className={`bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6 ${className}`}>
+    <div className={`bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6 ${className}`}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
@@ -448,7 +448,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
               Rincian Perhitungan Lapisan Tarif (UU HPP / PP 55)
             </h4>
           </div>
-          <span className="text-[11px] font-bold text-slate-500">
+          <span className="text-xs font-bold text-slate-500">
             Metode:{' '}
             {taxProfile === 'karyawan'
               ? 'PPh 21 Progresif'
@@ -482,7 +482,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
                 </tr>
               ))}
               <tr className="bg-white font-bold text-slate-900 border-t-2 border-slate-300">
-                <td className="py-2.5 px-3 uppercase text-[11px]" colSpan={2}>
+                <td className="py-2.5 px-3 uppercase text-xs" colSpan={2}>
                   Total Kewajiban Pajak Tahunan
                 </td>
                 <td className="py-2.5 px-3 text-right font-mono text-slate-500">

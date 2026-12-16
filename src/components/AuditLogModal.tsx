@@ -151,7 +151,7 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
       aria-modal="true"
       aria-label="Log Audit Aktivitas Keuangan"
     >
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-lg w-full max-w-4xl max-h-[90vh] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
           <div className="min-w-0">

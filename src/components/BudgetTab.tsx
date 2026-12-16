@@ -245,7 +245,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
   return (
     <div className="space-y-8">
-      <div className="bg-slate-900 p-6 rounded-2xl text-white shadow-xs border border-slate-800 space-y-6">
+      <div className="bg-slate-900 p-6 rounded-xl text-white shadow-xs border border-slate-800 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-400">
@@ -427,7 +427,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
         {chartData.length === 0 ? (
           <div className="p-8 text-center bg-slate-800/40 rounded-xl border border-slate-700/50 space-y-2">
-            <Info className="h-8 w-8 text-slate-400 mx-auto" />
+            <Info className="h-8 w-8 text-slate-500 mx-auto" />
             <p className="text-sm font-semibold text-slate-200">Belum ada kategori anggaran terdaftar.</p>
             <p className="text-xs text-slate-300">Tambahkan limit anggaran kategori di bawah untuk mengaktifkan grafik perbandingan real-time ini.</p>
           </div>
@@ -435,7 +435,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
           <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-700/50 space-y-3">
             <div className="flex items-center justify-between text-xs font-bold text-slate-300 border-b border-slate-800 pb-2">
               <span>Perbandingan Real-Time per Kategori (Nominal Rp)</span>
-              <div className="flex items-center gap-4 text-[11px]">
+              <div className="flex items-center gap-4 text-xs">
                 <span className="flex items-center gap-1.5">
                   <span className="h-3 w-3 rounded-xs bg-slate-500 inline-block"></span> Limit Anggaran
                 </span>
@@ -483,7 +483,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                         const pct = data.percentage;
 
                         return (
-                          <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-xl text-xs space-y-1.5 text-white">
+                          <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-lg text-xs space-y-1.5 text-white">
                             <p className="font-extrabold text-sm border-b border-slate-800 pb-1 text-blue-300">
                               {label}
                             </p>
@@ -806,7 +806,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
       {isFocusModeActive && isFocusModalOpen && focusAlertCategories.length > 0 && (
         <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50 animate-fadeIn">
-          <div className="bg-white border border-rose-300 rounded-2xl max-w-lg w-full shadow-lg overflow-hidden space-y-0">
+          <div className="bg-white border border-rose-300 rounded-xl max-w-lg w-full shadow-lg overflow-hidden space-y-0">
             <div className="p-5 bg-rose-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-white/15 rounded-xl border border-white/25">

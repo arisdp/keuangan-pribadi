@@ -179,7 +179,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
             Memantau rasio cicilan utang bulanan terhadap pendapatan secara otomatis setiap kali utang dilunasi atau transaksi utang baru ditambahkan.
           </p>
-          <div className="text-[11px] text-slate-500 font-medium">
+          <div className="text-xs text-slate-500 font-medium">
             <span>Basis pendapatan: {incomeSourceLabel}</span>
             <span className="mx-1.5 text-slate-300">·</span>
             <span className="font-mono tabular-nums text-slate-700">
@@ -349,7 +349,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 x="24"
                 y="157"
                 textAnchor="middle"
-                className="fill-slate-500 text-[10px] font-mono font-semibold"
+                className="fill-slate-500 text-xs font-mono font-semibold"
               >
                 0%
               </text>
@@ -357,7 +357,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 x="180"
                 y="24"
                 textAnchor="middle"
-                className="fill-slate-900 text-[10px] font-mono font-bold"
+                className="fill-slate-900 text-xs font-mono font-bold"
               >
                 30% Batas
               </text>
@@ -365,7 +365,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 x="256"
                 y="157"
                 textAnchor="middle"
-                className="fill-slate-500 text-[10px] font-mono font-semibold"
+                className="fill-slate-500 text-xs font-mono font-semibold"
               >
                 50%+
               </text>
@@ -396,7 +396,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 : displayedTierLabel}
             </div>
             {isSimulating && (
-              <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+              <div className="text-xs text-slate-500 font-mono tabular-nums">
                 Aktual {impact.currentDtiRatio.toFixed(1)}% →{' '}
                 {isSimulatorLinkedMode ? 'Bln 12' : 'Simulasi'}{' '}
                 {displayedDti.toFixed(1)}%
@@ -450,7 +450,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                     : impact.totalMonthlyDebtObligations
                 )}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+              <div className="mt-0.5 text-xs text-slate-500 font-mono tabular-nums">
                 Plafon sehat 30%: {formatterIDR.format(impact.healthyMaxInstallment)}/bln
               </div>
             </div>
@@ -474,7 +474,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                     : `${formatterIDR.format(impact.remainingHealthyRoom)}/bln`
                   : '-'}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
+              <div className="mt-0.5 text-xs text-slate-500">
                 {impact.currentDtiRatio > 30
                   ? 'Perlu diturunkan agar arus kas lega'
                   : 'Kapasitas aman sebelum melewati 30%'}
@@ -492,7 +492,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                     <TrendingDown className="h-4 w-4 shrink-0" />
                     <span>-{impact.historicalDtiImprovementPoints.toFixed(1)} poin %</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+                  <div className="mt-0.5 text-xs text-slate-500 font-mono tabular-nums">
                     Dari {impact.estimatedPreviousDtiBeforePayoffs.toFixed(1)}% ·{' '}
                     {impact.paidOffDebtCount} utang lunas ({formatterIDR.format(impact.freedMonthlyFromPaidOffDebts)}/bln lega)
                   </div>
@@ -503,7 +503,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                     <TrendingUp className="h-4 w-4 shrink-0" />
                     <span>+{impact.recentNewDebtCount} utang baru (60 hr)</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+                  <div className="mt-0.5 text-xs text-slate-500 font-mono tabular-nums">
                     Penambahan {formatterIDR.format(impact.recentNewDebtAmount)} memengaruhi rasio DTI
                   </div>
                 </>
@@ -514,7 +514,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                       ? formatterIDR.format(impact.recentDebtPaymentTotal)
                       : 'Stabil'}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">
+                  <div className="mt-0.5 text-xs text-slate-500">
                     {impact.recentDebtPaymentTotal > 0
                       ? 'Total cicilan dibayar dalam 60 hari terakhir'
                       : 'DTI otomatis turun begitu utang dilunasi'}
@@ -537,7 +537,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                       {impact.projectedDtiAfterNextPayoff.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                  <div className="mt-0.5 text-xs text-slate-500 truncate">
                     Saat <span className="font-semibold text-slate-700">{impact.nextTargetDebtName}</span> lunas (-
                     {formatterIDR.format(impact.nextTargetMonthlyRelief)}/bln)
                   </div>
@@ -548,7 +548,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                     <ShieldCheck className="h-4 w-4 shrink-0" />
                     <span>0.0%</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">
+                  <div className="mt-0.5 text-xs text-slate-500">
                     Tidak ada cicilan aktif yang membebani pendapatan
                   </div>
                 </>
@@ -563,7 +563,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 <span className="text-xs font-bold text-slate-900">
                   Proyeksi DTI dari Alternative Strategy Simulator
                 </span>
-                <span className="text-[11px] font-semibold text-emerald-800">
+                <span className="text-xs font-semibold text-emerald-800">
                   {simulatorDtiProjection.monthsToHealthyDti === 0
                     ? 'Sudah di zona sehat ≤30%'
                     : simulatorDtiProjection.monthsToHealthyDti !== null
@@ -601,7 +601,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                   </div>
                 </div>
               </div>
-              <div className="text-[11px] text-slate-600">
+              <div className="text-xs text-slate-600">
                 Arus kas bulanan bebas di Bulan 12:{' '}
                 <span className="font-mono tabular-nums font-bold text-emerald-800">
                   {formatterIDR.format(simulatorDtiProjection.monthlyCashFreedMonth12)}/bln
@@ -624,7 +624,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 <span className="text-xs font-bold text-slate-800">
                   Uji Dampak Pelunasan pada Gauge DTI
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   Klik utang untuk melihat jarum DTI turun secara langsung
                 </span>
               </div>
@@ -646,7 +646,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                       {selected && <Check className="h-3 w-3 shrink-0" />}
                       <span className="max-w-[140px] truncate">{item.name}</span>
                       <span
-                        className={`font-mono tabular-nums text-[11px] ${
+                        className={`font-mono tabular-nums text-xs ${
                           selected ? 'text-emerald-100' : 'text-slate-500'
                         }`}
                       >
@@ -657,7 +657,7 @@ export const DebtToIncomeImpactGauge: React.FC<DebtToIncomeImpactGaugeProps> = (
                 })}
               </div>
               {isManualSimulating && (
-                <div className="text-[11px] font-medium text-emerald-800 pt-1">
+                <div className="text-xs font-medium text-emerald-800 pt-1">
                   Melunasi {validSimulatedIds.length} kewajiban terpilih membebaskan{' '}
                   <span className="font-mono tabular-nums font-bold">
                     {formatterIDR.format(impact.simulatedMonthlyCashFreed)}/bln

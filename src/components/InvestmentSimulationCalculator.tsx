@@ -126,7 +126,7 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
 
   return (
     <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-xl max-w-4xl w-full shadow-xl overflow-hidden my-8">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-4xl w-full shadow-lg overflow-hidden my-8">
         {/* Header */}
         <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">

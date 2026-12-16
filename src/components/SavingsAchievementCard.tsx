@@ -456,7 +456,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
   return (
     <section
       aria-label="Pencapaian Tabungan Gabungan"
-      className="bg-white rounded-2xl border border-slate-200 overflow-hidden"
+      className="bg-white rounded-xl border border-slate-200 overflow-hidden"
     >
       <div className="p-5 sm:p-6 border-b border-slate-200">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">

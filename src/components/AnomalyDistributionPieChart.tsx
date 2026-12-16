@@ -38,28 +38,28 @@ const DistributionPieTooltip: React.FC<CustomPieTooltipProps> = ({
   if (!slice) return null;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 shadow-lg text-xs min-w-[210px] space-y-1.5">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+    <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-lg text-xs min-w-[210px] space-y-1.5">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-1.5">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="w-2.5 h-2.5 rounded-xs shrink-0"
             style={{ backgroundColor: slice.color }}
           />
-          <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+          <span className="font-extrabold text-slate-900 truncate">
             {slice.mainCategory}
           </span>
         </div>
-        <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200 shrink-0">
+        <span className="font-mono tabular-nums font-bold text-slate-700 shrink-0">
           {slice.sharePct.toFixed(1)}%
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300">
+      <div className="flex items-center justify-between gap-3 text-slate-600">
         <span>Frekuensi Anomali</span>
         <span
           className={`font-mono tabular-nums font-bold ${
             metricMode === 'frequency'
-              ? 'text-slate-900 dark:text-slate-100'
+              ? 'text-slate-900'
               : ''
           }`}
         >
@@ -67,12 +67,12 @@ const DistributionPieTooltip: React.FC<CustomPieTooltipProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300">
+      <div className="flex items-center justify-between gap-3 text-slate-600">
         <span>Total Selisih Lonjakan</span>
         <span
           className={`font-mono tabular-nums font-bold ${
             metricMode === 'excess'
-              ? 'text-rose-600 dark:text-rose-400'
+              ? 'text-rose-600'
               : ''
           }`}
         >
@@ -80,9 +80,9 @@ const DistributionPieTooltip: React.FC<CustomPieTooltipProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
         <span>Puncak Lonjakan</span>
-        <span className="font-mono tabular-nums font-bold text-rose-600 dark:text-rose-400">
+        <span className="font-mono tabular-nums font-bold text-rose-600">
           +{slice.maxSpikePct}%
         </span>
       </div>
@@ -139,20 +139,20 @@ export const AnomalyDistributionPieChart: React.FC<
   return (
     <section
       id="anomaly-distribution-pie-section"
-      className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5"
+      className="bg-white p-6 rounded-xl border border-slate-200 space-y-5"
     >
       {/* Header & Controls */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-rose-600 text-white shrink-0">
             <PieChartIcon className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
                 Distribusi Anomali per Kategori Utama
               </h3>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-slate-500">
                 · {distribution.periodRangeLabel} ·{' '}
                 <span className="font-mono tabular-nums">
                   {distribution.totalSpikeEvents}
@@ -160,7 +160,7 @@ export const AnomalyDistributionPieChart: React.FC<
                 kejadian lonjakan
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
               Proporsi kategori utama yang paling sering mengalami lonjakan pengeluaran (&gt; +30%) dibandingkan rata-rata 3 bulan sebelumnya.
             </p>
           </div>
@@ -168,7 +168,7 @@ export const AnomalyDistributionPieChart: React.FC<
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Timeframe Segmented Control */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
             {(
               [
                 { value: 1, label: 'Bulan Terkini' },
@@ -182,8 +182,8 @@ export const AnomalyDistributionPieChart: React.FC<
                 onClick={() => setMonthCount(opt.value)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                   monthCount === opt.value
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {opt.label}
@@ -192,14 +192,14 @@ export const AnomalyDistributionPieChart: React.FC<
           </div>
 
           {/* Metric Segmented Control */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
             <button
               type="button"
               onClick={() => setMetricMode('frequency')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 metricMode === 'frequency'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Frekuensi Anomali
@@ -209,8 +209,8 @@ export const AnomalyDistributionPieChart: React.FC<
               onClick={() => setMetricMode('excess')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer whitespace-nowrap shrink-0 ${
                 metricMode === 'excess'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Nominal Lonjakan
@@ -221,14 +221,14 @@ export const AnomalyDistributionPieChart: React.FC<
 
       {/* Empty State or Chart + Breakdown Grid */}
       {chartData.length === 0 ? (
-        <div className="p-6 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="p-6 rounded-xl border border-emerald-200 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
             <div>
-              <p className="font-bold text-emerald-900 dark:text-emerald-200">
+              <p className="font-bold text-emerald-900">
                 Belum Ada Distribusi Anomali pada Periode {distribution.periodRangeLabel}
               </p>
-              <p className="text-emerald-800 dark:text-emerald-300 mt-0.5">
+              <p className="text-emerald-800 mt-0.5">
                 Tidak ditemukan kategori utama yang melonjak melebihi 30% dibanding rata-rata 3 bulan sebelumnya.
               </p>
             </div>
@@ -238,7 +238,7 @@ export const AnomalyDistributionPieChart: React.FC<
             <button
               type="button"
               onClick={() => setMonthCount(12)}
-              className="px-3.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-lg text-xs font-bold bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               Perluas ke 12 Bulan
             </button>
@@ -294,27 +294,27 @@ export const AnomalyDistributionPieChart: React.FC<
 
               {/* Center Metric Readout */}
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-500">
                   {metricMode === 'frequency' ? 'Total Kejadian' : 'Total Lonjakan'}
                 </span>
-                <span className="text-base font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
+                <span className="text-base font-extrabold font-mono tabular-nums text-slate-900 mt-0.5">
                   {metricMode === 'frequency'
                     ? `${distribution.totalSpikeEvents}x`
                     : formatterIDR.format(distribution.totalExcessAmount)}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                <span className="text-xs text-slate-500 font-mono tabular-nums">
                   {chartData.length} kategori utama
                 </span>
               </div>
             </div>
 
             {topProblematic && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 text-center mt-1">
+              <p className="text-xs text-slate-600 text-center mt-1">
                 Paling sering bermasalah:{' '}
-                <strong className="text-slate-900 dark:text-slate-100">
+                <strong className="text-slate-900">
                   {topProblematic.mainCategory}
                 </strong>{' '}
-                <span className="font-mono tabular-nums text-rose-600 dark:text-rose-400 font-bold">
+                <span className="font-mono tabular-nums text-rose-600 font-bold">
                   ({topProblematic.sharePct.toFixed(1)}% · {topProblematic.spikeCount}x)
                 </span>
               </p>
@@ -322,7 +322,7 @@ export const AnomalyDistributionPieChart: React.FC<
           </div>
 
           {/* Right: Main Category Proportion List & Sub-Category Expandable Detail */}
-          <div className="lg:col-span-7 divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="lg:col-span-7 divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
             {chartData.map((slice) => {
               const isSelected = selectedMainCategory === slice.mainCategory;
               return (
@@ -330,8 +330,8 @@ export const AnomalyDistributionPieChart: React.FC<
                   key={slice.mainCategory}
                   className={`transition-colors ${
                     isSelected
-                      ? 'bg-slate-50 dark:bg-slate-800/60'
-                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
+                      ? 'bg-slate-50'
+                      : 'hover:bg-slate-50/70'
                   }`}
                 >
                   <button
@@ -350,27 +350,27 @@ export const AnomalyDistributionPieChart: React.FC<
                           style={{ backgroundColor: slice.color }}
                         />
                         <div className="min-w-0">
-                          <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 block truncate">
+                          <span className="text-xs font-extrabold text-slate-900 block truncate">
                             {slice.mainCategory}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                          <span className="text-xs text-slate-500 block truncate">
                             {slice.subCategories.map((s) => s.category).join(' · ')}
                           </span>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0 space-y-0.5">
-                        <div className="text-xs font-mono tabular-nums font-extrabold text-slate-900 dark:text-slate-100">
+                        <div className="text-xs font-mono tabular-nums font-extrabold text-slate-900">
                           {slice.sharePct.toFixed(1)}%
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="text-xs font-mono tabular-nums text-slate-500">
                           {slice.spikeCount}x · +{formatterIDR.format(slice.totalExcessAmount)}
                         </div>
                       </div>
                     </div>
 
                     {/* Hairline Proportion Bar */}
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-200"
                         style={{
@@ -382,20 +382,20 @@ export const AnomalyDistributionPieChart: React.FC<
                   </button>
 
                   {isSelected && (
-                    <div className="px-4 pb-3 pt-1 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5 text-[11px]">
-                      <span className="font-bold text-slate-600 dark:text-slate-300 block">
+                    <div className="px-4 pb-3 pt-1 border-t border-slate-100 space-y-1.5 text-xs">
+                      <span className="font-bold text-slate-600 block">
                         Rincian Sub-Kategori Penyumbang ({slice.subCategories.length}):
                       </span>
                       <div className="space-y-1">
                         {slice.subCategories.map((sub) => (
                           <div
                             key={sub.category}
-                            className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300"
+                            className="flex items-center justify-between gap-3 text-slate-600"
                           >
                             <span className="truncate font-medium">{sub.category}</span>
                             <span className="font-mono tabular-nums shrink-0">
                               {sub.spikeCount}x · puncak{' '}
-                              <strong className="text-rose-600 dark:text-rose-400">
+                              <strong className="text-rose-600">
                                 +{sub.peakSpikePct}%
                               </strong>{' '}
                               · +{formatterIDR.format(sub.totalExcessAmount)}

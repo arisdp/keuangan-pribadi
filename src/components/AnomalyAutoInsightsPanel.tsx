@@ -202,22 +202,22 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
   return (
     <div
       id="anomaly-auto-insights-panel"
-      className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-4"
+      className="border-t border-slate-200 pt-5 space-y-4"
     >
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Activity className="h-4 w-4 text-blue-600 shrink-0" />
-            <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+            <h4 className="text-sm font-extrabold text-slate-900">
               Insight Otomatis
             </h4>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500">
               · Top {topThree.length} Kategori Utama · {periodRangeLabel}
               {data?.generatedAt ? ` · Diperbarui ${data.generatedAt}` : ''}
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500">
             Saran tindakan otomatis bertenaga AI untuk menekan pengeluaran pada kategori utama yang paling sering melonjak.
           </p>
         </div>
@@ -225,10 +225,10 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
         <div className="flex items-center gap-3 shrink-0">
           {totalMonthlySavingsTarget > 0 && !loading && (
             <div className="text-right">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+              <span className="text-xs text-slate-500 block">
                 Potensi Hemat Total
               </span>
-              <span className="text-xs font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">
+              <span className="text-xs font-mono tabular-nums font-extrabold text-emerald-700">
                 {formatterIDR.format(totalMonthlySavingsTarget)}/bln
               </span>
             </div>
@@ -238,7 +238,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
             type="button"
             disabled={loading}
             onClick={handleManualRefresh}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>{loading ? 'Menganalisis...' : 'Perbarui'}</span>
@@ -249,21 +249,21 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
       {/* Loading Skeleton State */}
       {loading && (
         <div className="space-y-3" aria-busy="true" aria-label="Memuat Insight Otomatis AI">
-          <div className="h-4 w-3/4 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          <div className="h-4 w-3/4 rounded bg-slate-100 animate-pulse" />
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {topThree.map((slice) => (
               <div
                 key={slice.mainCategory}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 space-y-3"
+                className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
-                  <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+                  <div className="h-4 w-32 rounded bg-slate-200 animate-pulse" />
+                  <div className="h-4 w-20 rounded bg-slate-200 animate-pulse" />
                 </div>
-                <div className="h-3.5 w-full rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                <div className="h-3.5 w-full rounded bg-slate-100 animate-pulse" />
                 <div className="space-y-2 pt-1">
-                  <div className="h-3 w-11/12 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                  <div className="h-3 w-4/5 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+                  <div className="h-3 w-11/12 rounded bg-slate-100 animate-pulse" />
+                  <div className="h-3 w-4/5 rounded bg-slate-100 animate-pulse" />
                 </div>
               </div>
             ))}
@@ -275,16 +275,16 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
       {!loading && error && (
         <div
           role="alert"
-          className="p-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+          className="p-4 rounded-xl border border-rose-200 bg-rose-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
         >
-          <div className="flex items-start gap-2.5 text-rose-800 dark:text-rose-200">
-            <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-rose-800">
+            <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={handleManualRefresh}
-            className="px-3 py-1.5 rounded-lg font-bold bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3 py-1.5 rounded-lg font-bold bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             Coba Lagi
           </button>
@@ -295,7 +295,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
       {!loading && !error && data && (
         <div className="space-y-3.5">
           {data.executiveSummary && (
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-700 leading-relaxed">
               {data.executiveSummary}
             </p>
           )}
@@ -323,8 +323,8 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
                     onSelectMainCategory ? 'cursor-pointer' : ''
                   } ${
                     isFocused
-                      ? 'border-slate-400 dark:border-slate-500 bg-slate-50 dark:bg-slate-800/60'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      ? 'border-slate-400 bg-slate-50'
+                      : 'border-slate-200 bg-slate-50/40 hover:bg-slate-50'
                   }`}
                 >
                   <div className="space-y-2.5">
@@ -335,16 +335,16 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
                           className="w-2.5 h-2.5 rounded-xs shrink-0"
                           style={{ backgroundColor: swatchColor }}
                         />
-                        <h5 className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                        <h5 className="text-xs font-extrabold text-slate-900 truncate">
                           {insight.mainCategory}
                         </h5>
                       </div>
 
                       <span
-                        className={`text-[11px] font-bold shrink-0 ${
+                        className={`text-xs font-bold shrink-0 ${
                           insight.priorityLevel === 'high'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-amber-700 dark:text-amber-300'
+                            ? 'text-rose-600'
+                            : 'text-amber-700'
                         }`}
                       >
                         {insight.priorityLevel === 'high'
@@ -354,29 +354,29 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
                     </div>
 
                     {/* Quantitative Context & Target Hemat Row */}
-                    <div className="flex items-center justify-between gap-2 py-2 border-y border-slate-200/70 dark:border-slate-800 text-xs">
-                      <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center justify-between gap-2 py-2 border-y border-slate-200/70 text-xs">
+                      <span className="text-xs font-mono tabular-nums text-slate-500">
                         {matchedSlice ? `${matchedSlice.spikeCount}x lonjakan` : ''}
                         {matchedSlice ? ` · +${matchedSlice.maxSpikePct}% puncak` : ''}
                       </span>
 
                       <div className="text-right shrink-0">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1.5">
+                        <span className="text-xs text-slate-500 mr-1.5">
                           Target hemat
                         </span>
-                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">
+                        <span className="font-mono tabular-nums font-extrabold text-emerald-700">
                           {formatterIDR.format(insight.monthlySavingsTarget)}/bln
                         </span>
                       </div>
                     </div>
 
                     {/* Root Cause Hint */}
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       {insight.rootCauseHint}
                     </p>
 
                     {/* Action Steps */}
-                    <ol className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
+                    <ol className="space-y-1.5 text-xs text-slate-700">
                       {insight.actionSteps.map((step, stepIdx) => (
                         <li key={stepIdx} className="flex items-start gap-2 leading-relaxed">
                           <span className="font-mono tabular-nums font-bold text-slate-500 shrink-0">

@@ -343,7 +343,7 @@ export const CashFlowProjectionCard: React.FC<CashFlowProjectionCardProps> = ({
   const hasNegativeProjection = projectionRows.some((r) => r.projectedBalance < 0);
 
   return (
-    <section className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+    <section className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-blue-600 text-white shrink-0">

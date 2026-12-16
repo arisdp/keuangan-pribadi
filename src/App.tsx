@@ -5848,36 +5848,37 @@ export default function App() {
           username={currentUser ? currentUser.fullName : ''}
         />
 
-        {/* LOGOUT CONFIRMATION MODAL */}
         {showLogoutModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div role="dialog" aria-modal="true" aria-label="Konfirmasi Keluar" className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-lg space-y-5">
               <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl shrink-0">
+                <div className="p-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl shrink-0">
                   <LogOut className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base">Konfirmasi Keluar (Logout)</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <h3 className="font-bold text-slate-900 text-base">Konfirmasi Keluar</h3>
+                  <p className="text-xs text-slate-600 font-medium">
                     Apakah Anda yakin ingin keluar dari akun Nusantara Wealth?
                   </p>
                 </div>
               </div>
 
-              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
-                Pengguna saat ini: <strong className="text-slate-900 dark:text-slate-100 font-black">{currentUser?.fullName || currentUser?.username}</strong>
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
+                Pengguna saat ini: <strong className="text-slate-900 font-bold">{currentUser?.fullName || currentUser?.username}</strong>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
+                  type="button"
                   onClick={() => setShowLogoutModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="px-4 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
+                  type="button"
                   onClick={executeLogout}
-                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-2"
+                  className="px-4 py-2.5 min-h-[44px] rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-2"
                 >
                   <LogOut className="h-4 w-4" />
                   Ya, Keluar Akun
@@ -5887,31 +5888,30 @@ export default function App() {
           </div>
         )}
 
-        {/* RESET DATA MODAL */}
         {showResetDataModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div role="dialog" aria-modal="true" aria-label="Reset Seluruh Data Keuangan" className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-lg space-y-5">
               <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl shrink-0">
+                <div className="p-3 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl shrink-0">
                   <AlertTriangle className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base">Reset Seluruh Data Keuangan</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <h3 className="font-bold text-slate-900 text-base">Reset Seluruh Data Keuangan</h3>
+                  <p className="text-xs text-slate-600 font-medium">
                     Menghapus seluruh transaksi lama, utang, investasi, transaksi berulang, dan target, serta menyisakan data default awal (saldo Rp 0).
                   </p>
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
-                <p className="font-bold text-slate-800 dark:text-slate-200">Yang akan dipertahankan (kondisi awal Rp 0):</p>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 space-y-1">
+                <p className="font-bold text-slate-800">Yang akan dipertahankan (kondisi awal Rp 0):</p>
                 <p>• Akun default (Dompet Tunai, Rekening Bank, Gopay / E-Wallet) saldo Rp 0</p>
                 <p>• Kategori master, COA standar, &amp; anggaran default limit Rp 0</p>
               </div>
 
               <div className="space-y-3">
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                  Untuk mengonfirmasi penghapusan permanen (lokal &amp; cloud), ketik kata <strong className="text-rose-600 font-black">HAPUS</strong> di bawah ini:
+                <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                  Untuk mengonfirmasi penghapusan permanen (lokal &amp; cloud), ketik kata <strong className="text-rose-700 font-bold">HAPUS</strong> di bawah ini:
                 </p>
                 <input
                   type="text"
@@ -5919,25 +5919,27 @@ export default function App() {
                   value={resetConfirmText}
                   onChange={(e) => setResetConfirmText(e.target.value)}
                   disabled={isResettingData}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white uppercase focus:outline-none focus:ring-2 focus:ring-rose-500/50"
+                  className="w-full px-3.5 py-2.5 min-h-[44px] bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-rose-500/50"
                 />
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
+                  type="button"
                   onClick={() => {
                     setShowResetDataModal(false);
                     setResetConfirmText('');
                   }}
                   disabled={isResettingData}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
+                  type="button"
                   disabled={resetConfirmText.trim() !== 'HAPUS' || isResettingData}
                   onClick={executeResetData}
-                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white font-bold text-xs shadow-md transition cursor-pointer disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 min-h-[44px] rounded-lg bg-rose-700 hover:bg-rose-800 disabled:bg-slate-300 text-white font-semibold text-xs transition cursor-pointer disabled:cursor-not-allowed"
                 >
                   {isResettingData ? 'Mereset Data...' : 'Reset Semua Data'}
                 </button>

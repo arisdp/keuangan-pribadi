@@ -401,7 +401,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
   return (
     <div className="space-y-4 animate-fadeIn">
       {/* Top Toolbar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl">
             <Table className="h-5 w-5" />
@@ -429,7 +429,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
           )}
           {/* Year Filter */}
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-            <Filter className="h-3.5 w-3.5 text-slate-400" />
+            <Filter className="h-3.5 w-3.5 text-slate-500" />
             <span className="text-xs font-bold text-slate-600">Tahun:</span>
             <select
               value={selectedYear}
@@ -479,7 +479,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
 
       {/* Search Input */}
       <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
         <input
           type="text"
           placeholder="Cari baris kategori dalam pivot..."
@@ -490,7 +490,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
       </div>
 
       {/* Main Pivot Table */}
-      <div className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto transition-opacity duration-150 ${isPending ? 'opacity-75' : 'opacity-100'}`}>
+      <div className={`bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto transition-opacity duration-150 ${isPending ? 'opacity-75' : 'opacity-100'}`}>
         <table className="w-full text-left border-collapse">
           {/* Table Header */}
           <thead>
@@ -503,7 +503,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
                 Total Jumlah
               </th>
             </tr>
-            <tr className="bg-slate-800 text-slate-200 text-[11px] font-bold border-b border-slate-700">
+            <tr className="bg-slate-800 text-slate-200 text-xs font-bold border-b border-slate-700">
               <th className="py-2 px-4 text-slate-400">Kategori Keuangan</th>
               {monthColumns.map((m) => (
                 <th key={m.key} className="py-2 px-3 text-right font-mono border-l border-slate-700/50 min-w-[120px]">

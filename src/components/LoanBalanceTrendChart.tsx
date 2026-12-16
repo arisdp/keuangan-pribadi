@@ -197,7 +197,7 @@ export const LoanBalanceTrendChart: React.FC<LoanBalanceTrendChartProps> = ({
                   : 'Mode Cicilan Minimum Standar'}
               </span>
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-xs text-slate-500">
               {timeline.hasHistoricalTransactions
                 ? 'Garis sebelum tanda Kini menampilkan riwayat pembayaran aktual'
                 : 'Belum ada histori pembayaran bulan lalu · menampilkan proyeksi mulai bulan ini'}
@@ -240,7 +240,7 @@ export const LoanBalanceTrendChart: React.FC<LoanBalanceTrendChartProps> = ({
                       <div className="bg-slate-900 text-white rounded-lg p-3 shadow-lg border border-slate-800 text-xs space-y-2 min-w-[210px]">
                         <div className="border-b border-slate-700 pb-1.5">
                           <div className="font-bold text-slate-100">{label}</div>
-                          <div className="text-[10px] text-slate-400">{phaseLabel}</div>
+                          <div className="text-xs text-slate-500">{phaseLabel}</div>
                         </div>
                         <div className="space-y-1">
                           {payload.map((entry) => (
@@ -310,11 +310,11 @@ export const LoanBalanceTrendChart: React.FC<LoanBalanceTrendChartProps> = ({
                     style={{ backgroundColor: s.color }}
                   />
                   <span className="font-medium text-slate-800 truncate">{s.name}</span>
-                  <span className="text-[11px] text-slate-400 ml-1.5 font-mono tabular-nums">
+                  <span className="text-xs text-slate-500 ml-1.5 font-mono tabular-nums">
                     ({s.effectiveApr.toFixed(1)}% ef.)
                   </span>
                 </div>
-                <span className="font-mono tabular-nums text-[11px] text-slate-600 shrink-0">
+                <span className="font-mono tabular-nums text-xs text-slate-600 shrink-0">
                   {s.payoffMonths >= 360 ? '>360 bln' : `${s.payoffMonths} bln`}
                 </span>
               </div>

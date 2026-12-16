@@ -33,7 +33,7 @@ export const DebtPaidRadialGauge: React.FC<DebtPaidRadialGaugeProps> = ({
     clampedPct >= 75
       ? 'text-emerald-700'
       : clampedPct >= 40
-      ? 'text-teal-700'
+      ? 'text-emerald-700'
       : clampedPct > 0
       ? 'text-blue-700'
       : 'text-slate-500';

@@ -326,7 +326,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
   }, [monthlyDataList, avgMonthlyExpense]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-rose-600 text-white rounded-xl">
@@ -462,7 +462,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
                   .sort((a, b) => (b[1] as number) - (a[1] as number))
                   .slice(0, 3)
                   .map(([cat, amt]) => (
-                    <div key={cat} className="flex items-center justify-between text-[11px]">
+                    <div key={cat} className="flex items-center justify-between text-xs">
                       <span className="text-slate-300 truncate max-w-[120px]">{cat}:</span>
                       <span className="font-mono font-bold text-slate-100">{formatterIDR.format(amt as number)}</span>
                     </div>

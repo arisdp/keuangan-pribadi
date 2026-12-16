@@ -703,7 +703,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
 
   return (
     <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-xl max-w-5xl w-full shadow-xl overflow-hidden my-6">
+      <div className="bg-white border border-slate-200 rounded-xl max-w-5xl w-full shadow-lg overflow-hidden my-6">
         {/* Header */}
         <div className="px-6 py-5 bg-slate-900 text-white flex items-center justify-between gap-4 border-b border-slate-800">
           <div className="flex items-center gap-3 min-w-0">
@@ -874,7 +874,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   </p>
                 )}
                 {aiYieldResult.sources.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 pt-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 pt-1">
                     <span>Sumber referensi:</span>
                     {aiYieldResult.sources.map((src, idx) => (
                       <a
@@ -916,7 +916,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                       : 'bg-white border-slate-300'
                   }`}
                 />
-                <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-1">
+                <span className="text-xs text-slate-500 font-mono tabular-nums block mt-1">
                   {yieldPrepopulatedFromAi && aiYieldResult
                     ? `Terisi otomatis dari data pasar ${aiYieldResult.tickerUsed}`
                     : `Historis: ${historicalTrend.suggestedDividendYieldPct.toFixed(2)}%/thn`}
@@ -939,7 +939,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   }}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
-                <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-1">
+                <span className="text-xs text-slate-500 font-mono tabular-nums block mt-1">
                   Historis: {historicalTrend.suggestedPriceGrowthPct.toFixed(2)}%/thn
                 </span>
               </div>
@@ -973,7 +973,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   placeholder="Rp 0"
                 />
-                <span className="text-[11px] text-slate-500 block mt-1">
+                <span className="text-xs text-slate-500 block mt-1">
                   Tambahan investasi tiap bulan
                 </span>
               </div>
@@ -1026,7 +1026,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                     <button
                       type="button"
                       onClick={() => setDividendTaxPct(0)}
-                      className={`px-2 py-1.5 text-[11px] font-semibold rounded-lg border cursor-pointer transition whitespace-nowrap ${
+                      className={`px-2 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer transition whitespace-nowrap ${
                         dividendTaxPct === 0
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                           : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -1038,7 +1038,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                     <button
                       type="button"
                       onClick={() => setDividendTaxPct(10)}
-                      className={`px-2 py-1.5 text-[11px] font-semibold rounded-lg border cursor-pointer transition whitespace-nowrap ${
+                      className={`px-2 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer transition whitespace-nowrap ${
                         dividendTaxPct === 10
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                           : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -1066,13 +1066,13 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   }
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
-                <span className="text-[11px] text-slate-500 block mt-1">
+                <span className="text-xs text-slate-500 block mt-1">
                   Asumsi pertumbuhan rasio payout
                 </span>
               </div>
 
               <div className="flex flex-col justify-center bg-white border border-slate-200 rounded-lg px-3.5 py-2.5">
-                <span className="text-[11px] text-slate-500 font-medium">
+                <span className="text-xs text-slate-500 font-medium">
                   Total Modal Disetor ({simulation.safeHorizon} Thn)
                 </span>
                 <span className="text-sm font-bold font-mono tabular-nums text-slate-900 mt-0.5">
@@ -1103,7 +1103,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   <div className="text-lg font-extrabold text-slate-900 font-mono tabular-nums mt-1">
                     {formatterIDR.format(simulation.lastRow.dripTotalValue)}
                   </div>
-                  <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-1">
+                  <span className="text-xs text-slate-500 font-mono tabular-nums block mt-1">
                     Akumulasi dividen diputar: {formatterIDR.format(simulation.dripCumulativeDivReinvested)}
                   </span>
                 </div>
@@ -1115,7 +1115,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   <div className="text-lg font-extrabold text-slate-900 font-mono tabular-nums mt-1">
                     {formatterIDR.format(simulation.lastRow.cashTotalWealth)}
                   </div>
-                  <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-1">
+                  <span className="text-xs text-slate-500 font-mono tabular-nums block mt-1">
                     Aset {formatterIDR.format(simulation.lastRow.cashAssetOnlyValue)} · Kas{' '}
                     {formatterIDR.format(simulation.lastRow.cashCumulativeDividends)}
                   </span>
@@ -1128,7 +1128,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   <div className="text-lg font-extrabold text-emerald-700 font-mono tabular-nums mt-1">
                     +{formatterIDR.format(Math.max(0, simulation.lastRow.dripAdvantage))}
                   </div>
-                  <span className="text-[11px] text-emerald-800 font-mono tabular-nums block mt-1">
+                  <span className="text-xs text-emerald-800 font-mono tabular-nums block mt-1">
                     +{Math.max(0, simulation.extraAdvantagePct).toFixed(2)}% lebih tinggi dari Non-DRIP
                   </span>
                 </div>
@@ -1140,7 +1140,7 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                   <div className="text-lg font-extrabold text-blue-700 font-mono tabular-nums mt-1">
                     {formatterIDR.format(simulation.lastRow.dripAnnualNetDividend)}
                   </div>
-                  <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-1">
+                  <span className="text-xs text-slate-500 font-mono tabular-nums block mt-1">
                     vs Tanpa DRIP: {formatterIDR.format(simulation.lastRow.cashAnnualNetDividend)}/thn
                   </span>
                 </div>

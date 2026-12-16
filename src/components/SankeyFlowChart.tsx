@@ -603,7 +603,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
   };
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
       {/* Header & Optional Standalone Period Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-start gap-3">
@@ -753,7 +753,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
             <span className="w-2.5 h-2.5 rounded-sm bg-sky-600 inline-block" /> Tabungan &amp; Darurat
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="w-2.5 h-2.5 rounded-sm bg-violet-600 inline-block" /> Investasi
+            <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block" /> Investasi
           </span>
           {sankeyData.netDeficit > 0 && (
             <span className="inline-flex items-center gap-1.5 font-medium">
@@ -780,55 +780,55 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
         return (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Total Pemasukan
               </span>
               <span className="text-sm font-bold text-emerald-700 font-mono tabular-nums block mt-0.5">
                 {formatterIDR.format(inc)}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-0.5">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block mt-0.5">
                 {effectiveTxCount} transaksi · {periodRangeLabel}
               </span>
             </div>
 
             <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Pengeluaran Operasional
               </span>
               <span className="text-sm font-bold text-rose-700 font-mono tabular-nums block mt-0.5">
                 {formatterIDR.format(sankeyData.totalExpense)}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-0.5">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block mt-0.5">
                 {expShare}% dari pemasukan
               </span>
             </div>
 
             <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Cicilan Pokok Utang
               </span>
               <span className="text-sm font-bold text-amber-700 font-mono tabular-nums block mt-0.5">
                 {formatterIDR.format(sankeyData.totalDebtPayment)}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-0.5">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block mt-0.5">
                 {debtShare}% dari pemasukan
               </span>
             </div>
 
             <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl">
-              <span className="text-[11px] font-semibold text-slate-500 block">
+              <span className="text-xs font-semibold text-slate-500 block">
                 Tabungan &amp; Investasi
               </span>
               <span className="text-sm font-bold text-sky-700 font-mono tabular-nums block mt-0.5">
                 {formatterIDR.format(savInvTotal)}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-0.5">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block mt-0.5">
                 {savInvShare}% dari pemasukan
               </span>
             </div>
 
             <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl col-span-2 sm:col-span-1">
-              <span className="text-[11px] font-semibold text-slate-500 block">
+              <span className="text-xs font-semibold text-slate-500 block">
                 {isDeficit ? 'Net Defisit' : 'Net Surplus'}
               </span>
               <span
@@ -840,7 +840,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                   ? `-${formatterIDR.format(Math.abs(sankeyData.rawNetBalance))}`
                   : formatterIDR.format(sankeyData.rawNetBalance)}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono tabular-nums block mt-0.5">
+              <span className="text-xs text-slate-500 font-mono tabular-nums block mt-0.5">
                 {netShare}% dari pemasukan
               </span>
             </div>
@@ -995,7 +995,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                         y={nodeHeight / 2}
                         dy="0.35em"
                         textAnchor={(node.x0 || 0) < width / 2 ? 'start' : 'end'}
-                        className="text-[11px] font-bold fill-slate-800 pointer-events-none"
+                        className="text-xs font-bold fill-slate-800 pointer-events-none"
                       >
                         {node.name} ({formatterIDR.format(node.value || 0)})
                       </text>
@@ -1228,7 +1228,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                                   <td className="py-2.5 px-3 text-slate-900 font-medium">
                                     <div>{tx.description || '-'}</div>
                                     {attributionLabel && (
-                                      <span className="text-[11px] text-slate-500">
+                                      <span className="text-xs text-slate-500">
                                         Atribusi: {attributionLabel}
                                       </span>
                                     )}
@@ -1290,7 +1290,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     {leak.title}
                   </span>
-                  <span className="font-mono tabular-nums text-[11px] shrink-0">
+                  <span className="font-mono tabular-nums text-xs shrink-0">
                     {formatterIDR.format(leak.amount)}
                   </span>
                 </div>

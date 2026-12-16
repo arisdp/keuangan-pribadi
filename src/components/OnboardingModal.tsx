@@ -253,7 +253,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-900/60 select-none font-sans">
-      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden flex flex-col transition-all duration-300">
+      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col transition-all duration-300">
         
         <div className={`p-6 ${steps[currentStep].color} text-white relative`}>
           <button 

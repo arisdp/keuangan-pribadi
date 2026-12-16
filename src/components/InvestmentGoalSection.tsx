@@ -429,7 +429,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
       {/* Goal cards grid */}
       {goals.length === 0 ? (
         <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-3">
-          <Target className="h-10 w-10 text-slate-400 mx-auto" />
+          <Target className="h-10 w-10 text-slate-500 mx-auto" />
           <p className="text-xs text-slate-600 font-semibold">Belum ada target investasi yang dibuat.</p>
           <button
             onClick={handleOpenAddModal}
@@ -660,7 +660,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
       {/* Modal 1: Add / Edit goal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 border border-slate-200 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 border border-slate-200 shadow-lg space-y-4">
             
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
@@ -889,7 +889,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
       {/* Modal 2: Quick top-up goal modal */}
       {topUpGoal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-lg space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-1.5">
                 <Plus className="h-4 w-4 text-emerald-700" />
@@ -949,7 +949,7 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
       {/* In-app delete confirmation modal */}
       {deleteConfirmGoalId && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 border border-slate-200 shadow-lg space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 bg-rose-100 text-rose-700 rounded-xl shrink-0">
                 <AlertTriangle className="h-5 w-5" />

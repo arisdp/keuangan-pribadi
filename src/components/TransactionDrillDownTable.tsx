@@ -131,7 +131,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
 
   const renderSortIcon = (field: SortField) => {
     if (sortField !== field) {
-      return <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />;
+      return <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />;
     }
     return sortDirection === 'asc' ? (
       <ArrowUp className="h-3.5 w-3.5 text-blue-600" />
@@ -143,7 +143,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
   return (
     <section
       aria-label={`Rincian Transaksi ${selection.title}`}
-      className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 animate-fadeIn"
+      className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-5 animate-fadeIn"
     >
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -192,7 +192,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
         <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-3">
           <Info
             className={`h-4 w-4 shrink-0 mt-0.5 ${
-              selection.isDeficitNode ? 'text-rose-600' : 'text-emerald-600'
+              selection.isDeficitNode ? 'text-rose-600' : 'text-emerald-700'
             }`}
           />
           <div className="space-y-1.5">
@@ -291,7 +291,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
           {/* Search & Sort Controls Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -305,7 +305,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Hapus kata kunci pencarian"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -331,7 +331,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
                     <ArrowDown className="h-3.5 w-3.5" />
                   )
                 ) : (
-                  <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                  <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
                 )}
               </button>
               <button
@@ -351,7 +351,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
                     <ArrowDown className="h-3.5 w-3.5" />
                   )
                 ) : (
-                  <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                  <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
                 )}
               </button>
             </div>
@@ -420,7 +420,7 @@ export const TransactionDrillDownTable: React.FC<TransactionDrillDownTableProps>
                           <td className="py-2.5 px-3.5 text-slate-900 font-medium">
                             <div>{tx.description || '-'}</div>
                             {attributionLabel && (
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-xs text-slate-500">
                                 Atribusi: {attributionLabel}
                               </span>
                             )}
