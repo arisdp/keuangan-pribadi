@@ -333,23 +333,13 @@ export const DEFAULT_CATEGORY_HIERARCHY: CategoryNode[] = [
         parentId: 'type-income',
         children: [
           {
-            id: 'item-gaji',
-            name: 'Gaji',
-            type: 'item',
-            transactionType: 'income',
-            coaCode: '4100',
-            reportExplanation:
-              'Masuk ke pos Pendapatan Gaji Utama (4100) pada Pendapatan Operasional Laporan Laba-Rugi.',
-            parentId: 'grp-pendapatan-tetap',
-          },
-          {
             id: 'item-gaji-utama',
             name: 'Gaji Utama',
             type: 'item',
             transactionType: 'income',
             coaCode: '4100',
             reportExplanation:
-              'Komponen pendapatan gaji bulanan utama pada akun COA 4100 yang menambah Laba Bersih di Laporan Laba-Rugi.',
+              'Penerimaan gaji bulanan utama pada akun COA 4100 yang menambah Pendapatan Operasional dan Laba Bersih di Laporan Laba-Rugi.',
             parentId: 'grp-pendapatan-tetap',
           },
         ],
@@ -935,18 +925,53 @@ export const DEFAULT_CATEGORY_HIERARCHY: CategoryNode[] = [
   },
 ];
 
+// Legacy category aliases unified into a single canonical master category
+const CANONICAL_CATEGORY_ALIASES: Record<string, string> = {
+  gaji: 'Gaji Utama',
+};
+
+export function normalizeCanonicalCategoryName(name: string | undefined | null): string {
+  const trimmed = String(name || '').trim();
+  if (!trimmed) return '';
+  const alias = CANONICAL_CATEGORY_ALIASES[trimmed.toLowerCase()];
+  return alias || trimmed;
+}
+
 // Merge any newly added system default nodes & backfill COA metadata onto existing stored nodes without overwriting user edits
 export function mergeMissingDefaultCategories(storedNodes: CategoryNode[]): CategoryNode[] {
+  const cloned: CategoryNode[] = JSON.parse(JSON.stringify(storedNodes));
+
+  // Deduplicate legacy "Gaji" when "Gaji Utama" already exists under the same group
+  const pruneLegacyGajiDuplicate = (nodes: CategoryNode[]) => {
+    nodes.forEach((node) => {
+      if (node.children && node.children.length > 0) {
+        const hasGajiUtama = node.children.some(
+          (c) => c.type === 'item' && c.name.toLowerCase().trim() === 'gaji utama'
+        );
+        if (hasGajiUtama) {
+          node.children = node.children.filter(
+            (c) => !(c.type === 'item' && c.name.toLowerCase().trim() === 'gaji')
+          );
+        }
+        pruneLegacyGajiDuplicate(node.children);
+      }
+    });
+  };
+  pruneLegacyGajiDuplicate(cloned);
+
   const existingNames = new Set<string>();
   const collectNames = (nodes: CategoryNode[]) => {
     nodes.forEach((n) => {
-      if (n.name) existingNames.add(n.name.toLowerCase().trim());
+      if (n.name) {
+        const lower = n.name.toLowerCase().trim();
+        existingNames.add(lower);
+        const canonical = normalizeCanonicalCategoryName(n.name).toLowerCase().trim();
+        existingNames.add(canonical);
+      }
       if (n.children) collectNames(n.children);
     });
   };
-  collectNames(storedNodes);
-
-  const cloned: CategoryNode[] = JSON.parse(JSON.stringify(storedNodes));
+  collectNames(cloned);
 
   const mergeBranch = (
     targetParentChildren: CategoryNode[],
@@ -1051,11 +1076,13 @@ export function flattenCategoryHierarchy(
   return result;
 }
 
-// Helper to find a category node by ID or Name
+// Helper to find a category node by ID or Name (including canonical aliases like "Gaji" -> "Gaji Utama")
 export function findCategoryNode(nodes: CategoryNode[], term: string): CategoryNode | null {
   const lower = term.toLowerCase().trim();
+  const canonicalLower = normalizeCanonicalCategoryName(term).toLowerCase().trim();
   for (const node of nodes) {
-    if (node.id === term || node.name.toLowerCase().trim() === lower) {
+    const nodeLower = node.name.toLowerCase().trim();
+    if (node.id === term || nodeLower === lower || nodeLower === canonicalLower) {
       return node;
     }
     if (node.children) {
@@ -1307,19 +1334,24 @@ export function resolveCategoryCoaInfo(
     ? categoryName.replace(/\s*\[\d{4}\]\s*$/, '').trim()
     : categoryName;
   const normalized = cleanedName.toLowerCase().trim();
+  const canonicalNormalized = normalizeCanonicalCategoryName(cleanedName).toLowerCase().trim();
 
   // Prefer leaf (item) matches over group/type matches in masterCategories
   const flat = flattenCategoryHierarchy(masterCategories);
+  const matchesName = (n: { name: string }) => {
+    const nodeLower = n.name.toLowerCase().trim();
+    return nodeLower === normalized || nodeLower === canonicalNormalized;
+  };
   const matchedNode =
-    flat.find((n) => n.type === 'item' && n.name.toLowerCase().trim() === normalized) ||
-    flat.find((n) => n.type !== 'type' && n.name.toLowerCase().trim() === normalized) ||
-    flat.find((n) => n.name.toLowerCase().trim() === normalized);
+    flat.find((n) => n.type === 'item' && matchesName(n)) ||
+    flat.find((n) => n.type !== 'type' && matchesName(n)) ||
+    flat.find((n) => matchesName(n));
 
   // Also check default hierarchy as fallback for explicit explanations on older saved trees
   const defaultFlat = flattenCategoryHierarchy(DEFAULT_CATEGORY_HIERARCHY);
   const defaultNode =
-    defaultFlat.find((n) => n.type === 'item' && n.name.toLowerCase().trim() === normalized) ||
-    defaultFlat.find((n) => n.name.toLowerCase().trim() === normalized);
+    defaultFlat.find((n) => n.type === 'item' && matchesName(n)) ||
+    defaultFlat.find((n) => matchesName(n));
 
   const explicitCode = bracketCoaCode || matchedNode?.coaCode || defaultNode?.coaCode;
   const resolvedCode =

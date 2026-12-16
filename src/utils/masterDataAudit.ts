@@ -3,6 +3,7 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   flattenCategoryHierarchy,
   mergeMissingDefaultCategories,
+  normalizeCanonicalCategoryName,
   resolveCategoryCoaInfo,
 } from '../categoryHierarchy';
 import {
@@ -361,9 +362,14 @@ export function runMasterDataAudit(params: {
   }
 
   // 4. Missing core default categories
-  const existingCatNameSet = new Set(
-    flatCategories.map((n) => normalizeText(n.name))
-  );
+  const existingCatNameSet = new Set<string>();
+  flatCategories.forEach((n) => {
+    const norm = normalizeText(n.name);
+    if (norm) {
+      existingCatNameSet.add(norm);
+      existingCatNameSet.add(normalizeText(normalizeCanonicalCategoryName(n.name)));
+    }
+  });
   const defaultLeaves = flattenCategoryHierarchy(
     DEFAULT_CATEGORY_HIERARCHY
   ).filter((n) => n.type === 'item');
@@ -424,7 +430,8 @@ export function runMasterDataAudit(params: {
     if (!rawCat) continue;
     categorizedTxTotal += 1;
     const norm = normalizeText(rawCat);
-    if (!existingCatNameSet.has(norm)) {
+    const canonicalNorm = normalizeText(normalizeCanonicalCategoryName(rawCat));
+    if (!existingCatNameSet.has(norm) && !existingCatNameSet.has(canonicalNorm)) {
       orphanTransactionCount += 1;
       const existing = orphanCategoryMap.get(norm);
       if (existing) {

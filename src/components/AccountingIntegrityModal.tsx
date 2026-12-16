@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { Account, Transaction } from '../types';
-import { CategoryNode } from '../categoryHierarchy';
+import { CategoryNode, normalizeCanonicalCategoryName } from '../categoryHierarchy';
 import { toLocalYYYYMMDD } from '../utils/accountingEngine';
 import {
   getStoredCoaList,
@@ -257,7 +257,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     const mappedCategories: { name: string; count: number; totalAmount: number; type: string }[] = [];
 
     txCategoryMap.forEach((val, name) => {
-      const isMapped = allMasterCategoryNames.has(name.toLowerCase());
+      const lower = name.toLowerCase();
+      const canonicalLower = normalizeCanonicalCategoryName(name).toLowerCase();
+      const isMapped =
+        allMasterCategoryNames.has(lower) || allMasterCategoryNames.has(canonicalLower);
       if (isMapped) {
         mappedCategories.push({ name, ...val });
       } else {

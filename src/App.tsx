@@ -95,6 +95,7 @@ import {
   CategoryNode,
   DEFAULT_CATEGORY_HIERARCHY,
   mergeMissingDefaultCategories,
+  normalizeCanonicalCategoryName,
   saveStoredCategories
 } from './categoryHierarchy';
 
@@ -5699,7 +5700,21 @@ export default function App() {
                       onUpdateKprCoaMapping={(updated) => setKprCoaMapping(updated)}
                       onResetKprCoaMapping={() => setKprCoaMapping(resetStoredKprCoaMapping())}
                       onUpdateCategories={(newCats) => setMasterCategories(newCats)}
-                      onResetToDefault={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
+                      onResetToDefault={() => {
+                        setMasterCategories(DEFAULT_CATEGORY_HIERARCHY);
+                        setTransactions((prev) =>
+                          prev.map((t) => {
+                            const nextCat = normalizeCanonicalCategoryName(t.category);
+                            return nextCat && nextCat !== t.category ? { ...t, category: nextCat } : t;
+                          })
+                        );
+                        setRecurringTransactions((prev) =>
+                          prev.map((r) => {
+                            const nextCat = normalizeCanonicalCategoryName(r.category);
+                            return nextCat && nextCat !== r.category ? { ...r, category: nextCat } : r;
+                          })
+                        );
+                      }}
                       onOpenBackupModal={() => setShowBackupModal(true)}
                       onUpdateAccounts={(updated) => setAccounts(updated)}
                       uiMode={appUiMode}
@@ -5762,7 +5777,21 @@ export default function App() {
                     onUpdatePettyCashEntries={setPettyCashEntries}
                     onPostAuditJournalTransaction={handlePostAuditJournalTransaction}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
-                    onResetMasterCategories={() => setMasterCategories(DEFAULT_CATEGORY_HIERARCHY)}
+                    onResetMasterCategories={() => {
+                      setMasterCategories(DEFAULT_CATEGORY_HIERARCHY);
+                      setTransactions((prev) =>
+                        prev.map((t) => {
+                          const nextCat = normalizeCanonicalCategoryName(t.category);
+                          return nextCat && nextCat !== t.category ? { ...t, category: nextCat } : t;
+                        })
+                      );
+                      setRecurringTransactions((prev) =>
+                        prev.map((r) => {
+                          const nextCat = normalizeCanonicalCategoryName(r.category);
+                          return nextCat && nextCat !== r.category ? { ...r, category: nextCat } : r;
+                        })
+                      );
+                    }}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
                     onUpdateTransactions={(updated) => setTransactions(updated)}
                     onUpdateInvestments={(updated) => setInvestments(updated)}
