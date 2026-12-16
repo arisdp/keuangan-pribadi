@@ -6,6 +6,7 @@ import {
   useMotionValue,
   useReducedMotion,
   useSpring,
+  useTransform,
 } from 'motion/react';
 import { ChevronDown, Database, ShieldCheck } from 'lucide-react';
 
@@ -50,9 +51,9 @@ const ACCENT_TOKENS: Record<
   {
     surfaceGlow: string;
     borderGlow: string;
-    hoverBorder: string;
-    hoverShadow: string;
-    restShadow: string;
+    shadowGlowRgb: string;
+    ringGlowRgb: string;
+    borderRgb: string;
     sheenClass: string;
     particleSoft: string;
     particleBright: string;
@@ -65,37 +66,33 @@ const ACCENT_TOKENS: Record<
   }
 > = {
   blue: {
-    surfaceGlow: 'rgba(59, 130, 246, 0.16)',
-    borderGlow: 'rgba(96, 165, 250, 0.72)',
-    hoverBorder: 'rgba(96, 165, 250, 0.5)',
-    hoverShadow:
-      '0 28px 60px -16px rgba(2, 6, 23, 0.85), 0 14px 32px -12px rgba(59, 130, 246, 0.3), 0 0 0 1px rgba(96, 165, 250, 0.22)',
-    restShadow:
-      '0 18px 40px -16px rgba(2, 6, 23, 0.65), 0 4px 14px -4px rgba(15, 23, 42, 0.42)',
-    sheenClass: 'via-blue-400/60',
+    surfaceGlow: 'rgba(59, 130, 246, 0.17)',
+    borderGlow: 'rgba(96, 165, 250, 0.78)',
+    shadowGlowRgb: '59, 130, 246',
+    ringGlowRgb: '96, 165, 250',
+    borderRgb: '96, 165, 250',
+    sheenClass: 'via-blue-400/65',
     particleSoft: 'rgba(96, 165, 250, 0.65)',
-    particleBright: 'rgba(186, 230, 253, 0.9)',
+    particleBright: 'rgba(186, 230, 253, 0.92)',
     particleShadow: '0 0 12px 2px rgba(59, 130, 246, 0.55)',
-    orbPrimary: 'rgba(59, 130, 246, 0.2)',
-    orbSecondary: 'rgba(56, 189, 248, 0.14)',
+    orbPrimary: 'rgba(59, 130, 246, 0.22)',
+    orbSecondary: 'rgba(56, 189, 248, 0.15)',
     drawerIconClass: 'text-blue-400',
     drawerActiveBtnClass: 'border-blue-500/45 bg-blue-500/12 text-white',
     drawerBadgeClass: 'bg-blue-500/15 text-blue-300 border-blue-400/25',
   },
   amber: {
-    surfaceGlow: 'rgba(245, 158, 11, 0.15)',
-    borderGlow: 'rgba(251, 191, 36, 0.68)',
-    hoverBorder: 'rgba(251, 191, 36, 0.45)',
-    hoverShadow:
-      '0 28px 60px -16px rgba(2, 6, 23, 0.84), 0 14px 32px -12px rgba(245, 158, 11, 0.24), 0 0 0 1px rgba(251, 191, 36, 0.2)',
-    restShadow:
-      '0 16px 36px -14px rgba(2, 6, 23, 0.58), 0 4px 12px -4px rgba(15, 23, 42, 0.36)',
-    sheenClass: 'via-amber-400/60',
+    surfaceGlow: 'rgba(245, 158, 11, 0.16)',
+    borderGlow: 'rgba(251, 191, 36, 0.74)',
+    shadowGlowRgb: '245, 158, 11',
+    ringGlowRgb: '251, 191, 36',
+    borderRgb: '251, 191, 36',
+    sheenClass: 'via-amber-400/65',
     particleSoft: 'rgba(251, 191, 36, 0.62)',
-    particleBright: 'rgba(254, 243, 199, 0.88)',
+    particleBright: 'rgba(254, 243, 199, 0.9)',
     particleShadow: '0 0 12px 2px rgba(245, 158, 11, 0.52)',
-    orbPrimary: 'rgba(245, 158, 11, 0.18)',
-    orbSecondary: 'rgba(251, 191, 36, 0.12)',
+    orbPrimary: 'rgba(245, 158, 11, 0.2)',
+    orbSecondary: 'rgba(251, 191, 36, 0.13)',
     drawerIconClass: 'text-amber-400',
     drawerActiveBtnClass: 'border-amber-400/45 bg-amber-500/12 text-white',
     drawerBadgeClass: 'bg-amber-500/15 text-amber-300 border-amber-400/25',
@@ -107,26 +104,68 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
   className = '',
   contentClassName = '',
   accent = 'blue',
-  proximityRadius = 160,
+  proximityRadius = 220,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const isPressedRef = useRef(false);
   const [isHovered, setIsHovered] = useState(false);
   const tokens = ACCENT_TOKENS[accent];
 
+  // Pointer & continuous proximity motion values (zero React re-renders per frame)
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const rawProximity = useMotionValue(0);
+  const rawLiftY = useMotionValue(0);
+  const rawScale = useMotionValue(1);
+  const rawRotateX = useMotionValue(0);
+  const rawRotateY = useMotionValue(0);
+  const rawElevation = useMotionValue(0);
 
+  // Calibrated spring physics for buoyant, dynamic proximity lift + tactile settle
   const springX = useSpring(rawX, { stiffness: 280, damping: 24, mass: 0.45 });
   const springY = useSpring(rawY, { stiffness: 280, damping: 24, mass: 0.45 });
-  const glowOpacity = useSpring(rawProximity, { stiffness: 220, damping: 26, mass: 0.5 });
+  const glowOpacity = useSpring(rawProximity, { stiffness: 220, damping: 24, mass: 0.48 });
+  const liftY = useSpring(rawLiftY, { stiffness: 340, damping: 18, mass: 0.68 });
+  const liftScale = useSpring(rawScale, { stiffness: 360, damping: 19, mass: 0.66 });
+  const rotateX = useSpring(rawRotateX, { stiffness: 240, damping: 22, mass: 0.55 });
+  const rotateY = useSpring(rawRotateY, { stiffness: 240, damping: 22, mass: 0.55 });
+  const elevation = useSpring(rawElevation, { stiffness: 260, damping: 24, mass: 0.55 });
+
+  // Dynamic floating shadow + subtle border luminance driven by elevation (0 -> 1)
+  const shadowOffsetY = useTransform(elevation, [0, 1], [16, 32]);
+  const shadowBlur = useTransform(elevation, [0, 1], [36, 68]);
+  const shadowDarkAlpha = useTransform(elevation, [0, 1], [0.58, 0.88]);
+  const glowShadowOffsetY = useTransform(elevation, [0, 1], [6, 16]);
+  const glowShadowBlur = useTransform(elevation, [0, 1], [14, 38]);
+  const glowShadowAlpha = useTransform(elevation, [0, 1], [0.02, 0.32]);
+  const ringAlpha = useTransform(elevation, [0, 1], [0, 0.24]);
+  const borderAccentAlpha = useTransform(elevation, [0, 1], [0, 0.52]);
+
+  const dynamicBoxShadow = useMotionTemplate`0 ${shadowOffsetY}px ${shadowBlur}px -16px rgba(2, 6, 23, ${shadowDarkAlpha}), 0 ${glowShadowOffsetY}px ${glowShadowBlur}px -12px rgba(${tokens.shadowGlowRgb}, ${glowShadowAlpha}), 0 0 0 1px rgba(${tokens.ringGlowRgb}, ${ringAlpha})`;
+  const dynamicBorderColor = useMotionTemplate`color-mix(in srgb, rgba(${tokens.borderRgb}, ${borderAccentAlpha}) 100%, rgb(30, 41, 59))`;
 
   useEffect(() => {
     if (prefersReducedMotion) {
       rawProximity.set(0);
+      rawLiftY.set(0);
+      rawScale.set(1);
+      rawRotateX.set(0);
+      rawRotateY.set(0);
+      rawElevation.set(0);
       return;
     }
+
+    const resetMotion = () => {
+      isPressedRef.current = false;
+      rawProximity.set(0);
+      rawLiftY.set(0);
+      rawScale.set(1);
+      rawRotateX.set(0);
+      rawRotateY.set(0);
+      rawElevation.set(0);
+      setIsHovered(false);
+    };
 
     const handlePointerMove = (e: PointerEvent) => {
       const el = cardRef.current;
@@ -145,28 +184,84 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
       if (dist <= proximityRadius) {
         rawX.set(localX);
         rawY.set(localY);
-        const normalized = 1 - dist / proximityRadius;
-        rawProximity.set(dist === 0 ? 1 : Math.min(0.85, normalized * 0.85));
+
+        const isInside = dist === 0;
+        const linearProx = 1 - dist / proximityRadius;
+        // Smooth ease-out curve so lift begins gently at perimeter and intensifies closer to card
+        const easedProx = 1 - Math.pow(1 - linearProx, 2);
+
+        // Normalized pointer offset from card center clamped to [-1, 1]
+        const normX = Math.max(-1, Math.min(1, (localX - rect.width / 2) / (rect.width / 2)));
+        const normY = Math.max(-1, Math.min(1, (localY - rect.height / 2) / (rect.height / 2)));
+
+        if (isInside) {
+          rawProximity.set(1);
+          if (isPressedRef.current) {
+            rawLiftY.set(-3);
+            rawScale.set(0.998);
+            rawElevation.set(0.65);
+          } else {
+            rawLiftY.set(-10);
+            rawScale.set(1.015);
+            rawElevation.set(1);
+          }
+          // Subtle 3D magnetic tilt toward pointer
+          rawRotateX.set(-normY * 1.65);
+          rawRotateY.set(normX * 1.65);
+        } else {
+          // Pre-hover approach phase: card dynamically begins lifting & leaning toward approaching cursor
+          rawProximity.set(Math.min(0.82, easedProx * 0.82));
+          rawLiftY.set(-easedProx * 4.5);
+          rawScale.set(1 + easedProx * 0.007);
+          rawElevation.set(easedProx * 0.56);
+          rawRotateX.set(-normY * easedProx * 1.1);
+          rawRotateY.set(normX * easedProx * 1.1);
+        }
       } else {
         rawProximity.set(0);
+        rawLiftY.set(0);
+        rawScale.set(1);
+        rawRotateX.set(0);
+        rawRotateY.set(0);
+        rawElevation.set(0);
       }
     };
 
-    const handlePointerLeave = () => {
-      rawProximity.set(0);
-      setIsHovered(false);
+    const handlePointerUpGlobal = () => {
+      if (isPressedRef.current) {
+        isPressedRef.current = false;
+        if (isHovered) {
+          rawLiftY.set(-10);
+          rawScale.set(1.015);
+          rawElevation.set(1);
+        }
+      }
     };
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    document.addEventListener('mouseleave', handlePointerLeave);
+    window.addEventListener('pointerup', handlePointerUpGlobal, { passive: true });
+    document.addEventListener('mouseleave', resetMotion);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('mouseleave', handlePointerLeave);
+      window.removeEventListener('pointerup', handlePointerUpGlobal);
+      document.removeEventListener('mouseleave', resetMotion);
     };
-  }, [prefersReducedMotion, proximityRadius, rawProximity, rawX, rawY]);
+  }, [
+    isHovered,
+    prefersReducedMotion,
+    proximityRadius,
+    rawElevation,
+    rawLiftY,
+    rawProximity,
+    rawRotateX,
+    rawRotateY,
+    rawScale,
+    rawX,
+    rawY,
+  ]);
 
-  const surfaceGlowBg = useMotionTemplate`radial-gradient(420px circle at ${springX}px ${springY}px, ${tokens.surfaceGlow}, transparent 72%)`;
-  const borderGlowBg = useMotionTemplate`radial-gradient(280px circle at ${springX}px ${springY}px, ${tokens.borderGlow}, transparent 68%)`;
+  const surfaceGlowBg = useMotionTemplate`radial-gradient(440px circle at ${springX}px ${springY}px, ${tokens.surfaceGlow}, transparent 72%)`;
+  const borderGlowBg = useMotionTemplate`radial-gradient(300px circle at ${springX}px ${springY}px, ${tokens.borderGlow}, transparent 68%)`;
 
   return (
     <motion.div
@@ -175,50 +270,36 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
         if (!prefersReducedMotion) setIsHovered(true);
       }}
       onMouseLeave={() => setIsHovered(false)}
-      initial={
-        prefersReducedMotion
-          ? false
-          : {
-              opacity: 0,
-              y: 12,
-              scale: 0.992,
-              boxShadow: tokens.restShadow,
-            }
-      }
-      animate={{
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        borderColor: 'rgb(30, 41, 59)',
-        boxShadow: tokens.restShadow,
+      onPointerDown={() => {
+        if (!prefersReducedMotion) {
+          isPressedRef.current = true;
+          rawLiftY.set(-3);
+          rawScale.set(0.998);
+          rawElevation.set(0.65);
+        }
       }}
-      whileHover={
+      onPointerUp={() => {
+        if (!prefersReducedMotion && isPressedRef.current) {
+          isPressedRef.current = false;
+          rawLiftY.set(-10);
+          rawScale.set(1.015);
+          rawElevation.set(1);
+        }
+      }}
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={prefersReducedMotion ? { duration: 0 } : { opacity: { duration: 0.24, ease: 'easeOut' } }}
+      style={
         prefersReducedMotion
           ? undefined
           : {
-              y: -6,
-              scale: 1.012,
-              borderColor: tokens.hoverBorder,
-              boxShadow: tokens.hoverShadow,
-            }
-      }
-      whileTap={
-        prefersReducedMotion
-          ? undefined
-          : {
-              y: -2,
-              scale: 0.997,
-            }
-      }
-      transition={
-        prefersReducedMotion
-          ? { duration: 0 }
-          : {
-              y: { type: 'spring', stiffness: 420, damping: 17, mass: 0.72 },
-              scale: { type: 'spring', stiffness: 440, damping: 18, mass: 0.7 },
-              boxShadow: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
-              borderColor: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-              opacity: { duration: 0.24, ease: 'easeOut' },
+              y: liftY,
+              scale: liftScale,
+              rotateX,
+              rotateY,
+              transformPerspective: 1100,
+              boxShadow: dynamicBoxShadow,
+              borderColor: dynamicBorderColor,
             }
       }
       className={`group relative border rounded-xl p-6 bg-slate-900 border-slate-800 will-change-transform ${className}`}
@@ -353,9 +434,10 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
             }}
           />
 
-          {/* Subtle top-edge sheen highlight on hover */}
-          <div
-            className={`absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent ${tokens.sheenClass} to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300`}
+          {/* Subtle top-edge sheen highlight driven by proximity elevation */}
+          <motion.div
+            style={{ opacity: elevation }}
+            className={`absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent ${tokens.sheenClass} to-transparent`}
           />
         </div>
       )}
