@@ -24,7 +24,11 @@ import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
 import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
 import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
 import { AiCashflowDebtAllocationCard } from './AiCashflowDebtAllocationCard';
-import { BackupDetailsDrawer, SpringGlowCard } from './SpringGlowCard';
+import {
+  BackupDetailsDrawer,
+  MiniSparklineStatsRow,
+  SpringGlowCard,
+} from './SpringGlowCard';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -948,9 +952,76 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           </div>
         </div>
 
+        <MiniSparklineStatsRow
+          className="mt-5 pt-4 border-t border-slate-800/80"
+          items={(() => {
+            const now = new Date();
+            const monthKeys: string[] = [];
+            for (let i = 5; i >= 0; i--) {
+              const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+              monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+            }
+            const incByMonth = new Map<string, number>(monthKeys.map((k) => [k, 0]));
+            const expByMonth = new Map<string, number>(monthKeys.map((k) => [k, 0]));
+
+            transactions.forEach((tx) => {
+              const norm = normalizeLedgerDateYYYYMMDD(tx.date);
+              if (!norm) return;
+              const ym = norm.slice(0, 7);
+              if (!incByMonth.has(ym)) return;
+              const amt = Math.abs(Number(tx.amount) || 0);
+              if (isOperatingIncome(tx)) {
+                incByMonth.set(ym, (incByMonth.get(ym) || 0) + amt);
+              } else if (isOperatingExpense(tx)) {
+                expByMonth.set(ym, (expByMonth.get(ym) || 0) + amt);
+              }
+            });
+
+            const incSeries = monthKeys.map((k) => incByMonth.get(k) || 0);
+            const expSeries = monthKeys.map((k) => expByMonth.get(k) || 0);
+            const netSeries = monthKeys.map((_, idx) => incSeries[idx] - expSeries[idx]);
+
+            const formatMoM = (arr: number[]) => {
+              const curr = arr[arr.length - 1] || 0;
+              const prev = arr[arr.length - 2] || 0;
+              if (prev === 0) return '6 bln';
+              const pct = Math.round(((curr - prev) / Math.abs(prev)) * 100);
+              return `${pct >= 0 ? '+' : ''}${pct}%`;
+            };
+
+            const latestInc = incSeries[incSeries.length - 1] || 0;
+            const latestExp = expSeries[expSeries.length - 1] || 0;
+            const latestNet = netSeries[netSeries.length - 1] || 0;
+
+            return [
+              {
+                label: 'Pemasukan Bulan Ini',
+                value: formatterIDR.format(latestInc),
+                deltaLabel: formatMoM(incSeries),
+                tone: 'emerald' as const,
+                series: incSeries,
+              },
+              {
+                label: 'Pengeluaran Bulan Ini',
+                value: formatterIDR.format(latestExp),
+                deltaLabel: formatMoM(expSeries),
+                tone: 'rose' as const,
+                series: expSeries,
+              },
+              {
+                label: 'Arus Kas Bersih',
+                value: formatterIDR.format(latestNet),
+                deltaLabel: '6 bln',
+                tone: latestNet >= 0 ? ('blue' as const) : ('amber' as const),
+                series: netSeries,
+              },
+            ];
+          })()}
+        />
+
         <BackupDetailsDrawer
           accent="blue"
-          className="mt-5 pt-4 border-t border-slate-800/80"
+          className="mt-3"
           title="Rincian Data Cadangan"
           summaryBadge={`${transactions.length} Tx · ${accounts.length} Rek`}
           metrics={[

@@ -41,7 +41,11 @@ import {
   detectCategorySpendingAnomalies,
 } from './utils/anomalyDetection';
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
-import { BackupDetailsDrawer, SpringGlowCard } from './components/SpringGlowCard';
+import {
+  BackupDetailsDrawer,
+  MiniSparklineStatsRow,
+  SpringGlowCard,
+} from './components/SpringGlowCard';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   AppUiMode,
@@ -4934,9 +4938,78 @@ export default function App() {
             </div>
           </div>
 
+          <MiniSparklineStatsRow
+            className="mt-6 pt-5 border-t border-slate-800/80"
+            items={(() => {
+              const now = new Date();
+              const monthKeys: string[] = [];
+              for (let i = 5; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+              }
+              const txCountByMonth = new Map<string, number>(monthKeys.map((k) => [k, 0]));
+              const incomeByMonth = new Map<string, number>(monthKeys.map((k) => [k, 0]));
+
+              transactions.forEach((tx) => {
+                const ym = String(tx.date || '').slice(0, 7);
+                if (!txCountByMonth.has(ym)) return;
+                txCountByMonth.set(ym, (txCountByMonth.get(ym) || 0) + 1);
+                if (tx.type === 'income') {
+                  incomeByMonth.set(
+                    ym,
+                    (incomeByMonth.get(ym) || 0) + Math.abs(Number(tx.amount) || 0)
+                  );
+                }
+              });
+
+              const txSeries = monthKeys.map((k) => txCountByMonth.get(k) || 0);
+              const incomeSeries = monthKeys.map((k) => incomeByMonth.get(k) || 0);
+
+              // Cumulative emergency balance curve across recent movements
+              const sortedEf = [...emergencyTransactions].sort((a, b) =>
+                String(a.date || '').localeCompare(String(b.date || ''))
+              );
+              const efCumulative: number[] = [];
+              let runningEf = 0;
+              sortedEf.forEach((entry) => {
+                const amt = Math.abs(Number(entry.amount) || 0);
+                runningEf += entry.type === 'reduction' ? -amt : amt;
+                efCumulative.push(Math.max(0, runningEf));
+              });
+              const efSeries =
+                efCumulative.length >= 2
+                  ? efCumulative.slice(-6)
+                  : [0, Math.max(0, totalEmergencyBalance)];
+
+              return [
+                {
+                  label: 'Aktivitas Ledger',
+                  value: `${transactions.length} transaksi`,
+                  deltaLabel: '6 bln',
+                  tone: 'blue' as const,
+                  series: txSeries,
+                },
+                {
+                  label: 'Arus Masuk Bulan Ini',
+                  value: formatCurrencyIDR(incomeSeries[incomeSeries.length - 1] || 0),
+                  deltaLabel: `${accounts.length} rek`,
+                  tone: 'emerald' as const,
+                  series: incomeSeries,
+                },
+                {
+                  label: 'Tren Dana Darurat',
+                  value: formatCurrencyIDR(totalEmergencyBalance),
+                  deltaLabel: `${emergencyTransactions.length} mutasi`,
+                  tone: 'amber' as const,
+                  series: efSeries,
+                },
+              ];
+            })()}
+          />
+
           <BackupDetailsDrawer
             accent="blue"
-            className="mt-6 pt-5 border-t border-slate-800/80"
+            className="mt-3"
             title="Rincian Data Cadangan"
             summaryBadge={`${accounts.length} Rek · ${transactions.length} Tx`}
             metrics={[

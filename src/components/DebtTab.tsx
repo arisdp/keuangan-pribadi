@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BackupDetailsDrawer, SpringGlowCard } from './SpringGlowCard';
+import {
+  BackupDetailsDrawer,
+  MiniSparklineStatsRow,
+  SpringGlowCard,
+} from './SpringGlowCard';
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AccountBrandBadge } from './FinanceIcons';
@@ -3638,6 +3642,66 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           </div>
         </div>
+
+        <MiniSparklineStatsRow
+          items={(() => {
+            const activeDebtsList = allDebts.filter((d) => d.balance > 0);
+            const totalActiveDebt = activeDebtsList.reduce((sum, d) => sum + d.balance, 0);
+            const liquidCash = accounts
+              .filter((a) => !isCreditAccount(a))
+              .reduce((sum, a) => sum + Math.max(0, Number(a.currentBalance) || 0), 0);
+
+            // 6-point debt reduction curve under accelerated simulation
+            const balanceCurve = [0, 1, 2, 3, 4, 5].map((step) => {
+              const progress = step / 5;
+              const eased = Math.pow(progress, 1.15);
+              return Math.max(0, Math.round(totalActiveDebt * (1 - eased)));
+            });
+
+            // 6-point cumulative interest savings trajectory
+            const savingsCurve = [0, 1, 2, 3, 4, 5].map((step) => {
+              const progress = step / 5;
+              return Math.round(simResult.interestSaved * Math.pow(progress, 0.85));
+            });
+
+            // 6-point liquid reserve buffer trend factoring lump sum & monthly savings
+            const startBuf = Math.max(0, liquidCash - simLumpSum);
+            const bufferCurve = [0, 1, 2, 3, 4, 5].map((step) =>
+              Math.max(0, Math.round(startBuf + step * Math.max(0, simExtraMonthly * 0.25)))
+            );
+
+            const interestSavePct =
+              simResult.baseTotalInterest > 0
+                ? Math.round((simResult.interestSaved / simResult.baseTotalInterest) * 100)
+                : 0;
+            const cashCoveragePct =
+              totalActiveDebt > 0 ? Math.min(999, Math.round((liquidCash / totalActiveDebt) * 100)) : 100;
+
+            return [
+              {
+                label: 'Tren Sisa Utang',
+                value: formatterIDR.format(totalActiveDebt),
+                deltaLabel: `${simResult.accMonths} bln`,
+                tone: 'amber' as const,
+                series: balanceCurve,
+              },
+              {
+                label: 'Akumulasi Hemat Bunga',
+                value: formatterIDR.format(simResult.interestSaved),
+                deltaLabel: interestSavePct > 0 ? `-${interestSavePct}%` : '0%',
+                tone: 'emerald' as const,
+                series: savingsCurve,
+              },
+              {
+                label: 'Cakupan Kas Likuid',
+                value: formatterIDR.format(liquidCash),
+                deltaLabel: `${cashCoveragePct}%`,
+                tone: 'blue' as const,
+                series: bufferCurve,
+              },
+            ];
+          })()}
+        />
 
         <BackupDetailsDrawer
           accent="amber"

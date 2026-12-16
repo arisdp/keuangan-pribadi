@@ -618,3 +618,182 @@ export const BackupDetailsDrawer: React.FC<BackupDetailsDrawerProps> = ({
     </div>
   );
 };
+
+export type SparklineTone = 'blue' | 'emerald' | 'amber' | 'rose';
+
+export interface SparklineMiniStatItem {
+  label: string;
+  value: string;
+  deltaLabel?: string;
+  tone?: SparklineTone;
+  series: number[];
+}
+
+const SPARKLINE_TONE_STYLES: Record<
+  SparklineTone,
+  { stroke: string; fillTop: string; dot: string; deltaClass: string }
+> = {
+  blue: {
+    stroke: '#60a5fa',
+    fillTop: 'rgba(96, 165, 250, 0.28)',
+    dot: '#93c5fd',
+    deltaClass: 'text-blue-300',
+  },
+  emerald: {
+    stroke: '#34d399',
+    fillTop: 'rgba(52, 211, 153, 0.28)',
+    dot: '#6ee7b7',
+    deltaClass: 'text-emerald-300',
+  },
+  amber: {
+    stroke: '#fbbf24',
+    fillTop: 'rgba(251, 191, 36, 0.28)',
+    dot: '#fcd34d',
+    deltaClass: 'text-amber-300',
+  },
+  rose: {
+    stroke: '#fb7185',
+    fillTop: 'rgba(251, 113, 133, 0.26)',
+    dot: '#fda4af',
+    deltaClass: 'text-rose-300',
+  },
+};
+
+function buildSparklineGeometry(series: number[], width = 84, height = 28, pad = 3) {
+  const safeSeries =
+    Array.isArray(series) && series.length >= 2
+      ? series.map((v) => (Number.isFinite(v) ? v : 0))
+      : [0, 0];
+  const min = Math.min(...safeSeries);
+  const max = Math.max(...safeSeries);
+  const span = max - min;
+  const innerW = width - pad * 2;
+  const innerH = height - pad * 2;
+
+  const points = safeSeries.map((val, idx) => {
+    const x = pad + (innerW * idx) / (safeSeries.length - 1);
+    const ratio = span === 0 ? 0.5 : (val - min) / span;
+    const y = pad + innerH * (1 - ratio);
+    return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
+  });
+
+  // Smooth monotone-like quadratic curve through midpoints
+  let linePath = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const midX = Number(((prev.x + curr.x) / 2).toFixed(2));
+    const midY = Number(((prev.y + curr.y) / 2).toFixed(2));
+    if (i === 1) {
+      linePath += ` L ${midX} ${midY}`;
+    } else {
+      linePath += ` Q ${prev.x} ${prev.y}, ${midX} ${midY}`;
+    }
+    if (i === points.length - 1) {
+      linePath += ` Q ${curr.x} ${curr.y}, ${curr.x} ${curr.y}`;
+    }
+  }
+
+  const last = points[points.length - 1];
+  const first = points[0];
+  const areaPath = `${linePath} L ${last.x} ${height} L ${first.x} ${height} Z`;
+
+  return { linePath, areaPath, lastPoint: last };
+}
+
+interface MiniSparklineStatsRowProps {
+  items: SparklineMiniStatItem[];
+  className?: string;
+}
+
+export const MiniSparklineStatsRow: React.FC<MiniSparklineStatsRowProps> = ({
+  items,
+  className = '',
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const baseGradId = useId().replace(/:/g, '');
+
+  return (
+    <div className={`grid grid-cols-1 sm:grid-cols-3 gap-2.5 ${className}`}>
+      {items.map((item, idx) => {
+        const tone = item.tone ?? 'blue';
+        const toneStyle = SPARKLINE_TONE_STYLES[tone];
+        const gradId = `${baseGradId}-spark-${idx}`;
+        const { linePath, areaPath, lastPoint } = buildSparklineGeometry(item.series);
+
+        return (
+          <div
+            key={item.label}
+            className="rounded-xl bg-slate-950/60 border border-slate-800/85 px-3.5 py-2.5 flex items-center justify-between gap-3 min-w-0"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[11px] font-medium text-slate-400 truncate">
+                  {item.label}
+                </span>
+                {item.deltaLabel && (
+                  <span
+                    className={`text-[10px] font-mono tabular-nums font-semibold shrink-0 ${toneStyle.deltaClass}`}
+                  >
+                    {item.deltaLabel}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs sm:text-sm font-bold font-mono tabular-nums text-white truncate">
+                {item.value}
+              </div>
+            </div>
+
+            <svg
+              width="84"
+              height="28"
+              viewBox="0 0 84 28"
+              fill="none"
+              aria-hidden="true"
+              className="shrink-0 overflow-visible"
+            >
+              <defs>
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={toneStyle.fillTop} />
+                  <stop offset="100%" stopColor="rgba(15, 23, 42, 0)" />
+                </linearGradient>
+              </defs>
+              <path d={areaPath} fill={`url(#${gradId})`} />
+              <motion.path
+                d={linePath}
+                stroke={toneStyle.stroke}
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={prefersReducedMotion ? false : { pathLength: 0, opacity: 0.4 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : {
+                        pathLength: { duration: 0.65, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] },
+                        opacity: { duration: 0.3, delay: idx * 0.08 },
+                      }
+                }
+              />
+              <motion.circle
+                cx={lastPoint.x}
+                cy={lastPoint.y}
+                r="2.4"
+                fill={toneStyle.dot}
+                initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { delay: 0.45 + idx * 0.08, type: 'spring', stiffness: 420, damping: 20 }
+                }
+              />
+            </svg>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
