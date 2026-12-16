@@ -41,7 +41,7 @@ import {
   detectCategorySpendingAnomalies,
 } from './utils/anomalyDetection';
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
-import { SpringGlowCard } from './components/SpringGlowCard';
+import { BackupDetailsDrawer, SpringGlowCard } from './components/SpringGlowCard';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   AppUiMode,
@@ -4932,6 +4932,31 @@ export default function App() {
               </div>
             </div>
           </div>
+
+          <BackupDetailsDrawer
+            accent="blue"
+            className="mt-6 pt-5 border-t border-slate-800/80"
+            title="Rincian Data Cadangan"
+            summaryBadge={`${accounts.length} Rek · ${transactions.length} Tx`}
+            metrics={[
+              {
+                label: 'Rekening & Transaksi',
+                value: `${accounts.length} rek · ${transactions.length} tx`,
+                hint: `${budgets.length} pos anggaran · ${debts.length} utang`,
+              },
+              {
+                label: 'Dana Darurat & Target',
+                value: formatCurrencyIDR(totalEmergencyBalance),
+                hint: `${emergencyTransactions.length} mutasi · ${savingsGoals.length} target`,
+              },
+              {
+                label: 'Portofolio & Aset Tetap',
+                value: `${investments.length} inv · ${fixedAssets.length} aset`,
+                hint: pgHydrationError ? 'Menunggu sinkronisasi ulang' : 'Cadangan cloud aktif',
+              },
+            ]}
+            footerNote="Snapshot data cadangan terverifikasi otomatis bersama akun Anda dan siap dipulihkan kapan saja."
+          />
         </SpringGlowCard>
       </div>
     );

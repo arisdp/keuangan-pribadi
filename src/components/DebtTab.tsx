@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { SpringGlowCard } from './SpringGlowCard';
+import { BackupDetailsDrawer, SpringGlowCard } from './SpringGlowCard';
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AccountBrandBadge } from './FinanceIcons';
@@ -3638,6 +3638,41 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           </div>
         </div>
+
+        <BackupDetailsDrawer
+          accent="amber"
+          title="Rincian Data Cadangan"
+          summaryBadge={`${allDebts.filter((d) => d.balance > 0).length} Utang Aktif`}
+          metrics={(() => {
+            const liquidCash = accounts
+              .filter((a) => !isCreditAccount(a))
+              .reduce((sum, a) => sum + Math.max(0, Number(a.currentBalance) || 0), 0);
+            const activeDebtsList = allDebts.filter((d) => d.balance > 0);
+            const totalActiveDebt = activeDebtsList.reduce((sum, d) => sum + d.balance, 0);
+            const bufferAfterLumpSum = Math.max(0, liquidCash - simLumpSum);
+            return [
+              {
+                label: 'Cadangan Kas Likuid',
+                value: formatterIDR.format(liquidCash),
+                hint: `${accounts.filter((a) => !isCreditAccount(a)).length} rekening non-kredit`,
+              },
+              {
+                label: 'Sisa Cadangan Pasca Lump-Sum',
+                value: formatterIDR.format(bufferAfterLumpSum),
+                hint:
+                  simLumpSum > 0
+                    ? `Setelah alokasi ${formatterIDR.format(simLumpSum)}`
+                    : 'Belum ada alokasi lump-sum',
+              },
+              {
+                label: 'Total Saldo Utang Tercakup',
+                value: formatterIDR.format(totalActiveDebt),
+                hint: `${activeDebtsList.length} kewajiban · hemat ${formatterIDR.format(simResult.interestSaved)}`,
+              },
+            ];
+          })()}
+          footerNote="Pastikan sisa cadangan kas likuid tetap mencukupi kebutuhan dana darurat sebelum mengeksekusi pembayaran lump-sum."
+        />
       </SpringGlowCard>
       )}
 

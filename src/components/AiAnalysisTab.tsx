@@ -24,7 +24,7 @@ import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
 import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
 import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
 import { AiCashflowDebtAllocationCard } from './AiCashflowDebtAllocationCard';
-import { SpringGlowCard } from './SpringGlowCard';
+import { BackupDetailsDrawer, SpringGlowCard } from './SpringGlowCard';
 
 interface AiAnalysisTabProps {
   transactions: Transaction[];
@@ -947,6 +947,42 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
             )}
           </div>
         </div>
+
+        <BackupDetailsDrawer
+          accent="blue"
+          className="mt-5 pt-4 border-t border-slate-800/80"
+          title="Rincian Data Cadangan"
+          summaryBadge={`${transactions.length} Tx · ${accounts.length} Rek`}
+          metrics={[
+            {
+              label: 'Saldo Dana Darurat',
+              value: formatterIDR.format(emergencyBalance),
+              hint: (() => {
+                const targetMonths =
+                  (emergencyConfig.jobStability === 'low'
+                    ? 9
+                    : emergencyConfig.jobStability === 'medium'
+                      ? 6
+                      : 3) + Math.min(6, Math.max(0, emergencyConfig.dependents || 0));
+                const targetAmount = (emergencyConfig.monthlyExpense || 0) * targetMonths;
+                if (targetAmount <= 0) return `Target ${targetMonths} bulan pengeluaran`;
+                const pct = Math.min(999, Math.round((emergencyBalance / targetAmount) * 100));
+                return `${pct}% dari target ${targetMonths} bulan`;
+              })(),
+            },
+            {
+              label: 'Cakupan Transaksi & Rekening',
+              value: `${transactions.length} transaksi`,
+              hint: `${accounts.length} rekening · ${recurringTransactions.length} rutin`,
+            },
+            {
+              label: 'Portofolio & Kewajiban',
+              value: `${investments.length} investasi · ${debts.length} utang`,
+              hint: `${budgets.length} pos anggaran · ${savingsGoals.length + investmentGoals.length} target`,
+            },
+          ]}
+          footerNote="Seluruh ringkasan di atas mencerminkan snapshot data cadangan terkini yang digunakan sebagai sumber analisis keuangan Anda."
+        />
       </SpringGlowCard>
 
       {/* Navigasi sub-tab analisis */}
