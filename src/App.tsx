@@ -5121,7 +5121,7 @@ export default function App() {
           <span className="text-lg font-bold tracking-tight text-white">Nusantara Wealth</span>
         </div>
 
-        <nav aria-label="Menu utama" className="flex-1 min-h-0 px-3 py-4 space-y-4 overflow-y-auto">
+        <nav aria-label="Menu utama" className="sidebar-scroll flex-1 min-h-0 pl-3 pr-1.5 py-4 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
             const isOpen = openNavGroups[group.groupName] ?? true;
 
@@ -5456,7 +5456,7 @@ export default function App() {
               role="dialog"
               aria-modal="true"
               aria-label="Menu navigasi utama"
-              className="relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
+              className="sidebar-scroll relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
             >
               {NAV_GROUPS.map((group) => (
                 <div key={group.groupName} className="space-y-1">
@@ -5666,7 +5666,7 @@ export default function App() {
 
         <main
           ref={mainScrollRef}
-          className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
+          className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
         >
           <div className="w-full max-w-[1440px] mx-auto">
             <AnimatePresence mode="wait">
