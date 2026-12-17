@@ -2595,7 +2595,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       </div>
                       <FormattedNumberInput
                         value={loanCustomInstallmentInput}
-                        onChange={(val) => setLoanCustomInstallmentInput(val > 0 ? String(val) : '')}
+                        onChange={(val) => setLoanCustomInstallmentInput(Number(val) > 0 ? String(val) : '')}
                         placeholder="Kosongkan untuk hitung otomatis, atau isi nominal tagihan real"
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
