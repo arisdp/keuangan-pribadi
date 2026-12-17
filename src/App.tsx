@@ -43,6 +43,7 @@ import {
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
 import {
   BackupDetailsDrawer,
+  FinancialSummaryModalButton,
   MiniSparklineStatsRow,
   SpringGlowCard,
 } from './components/SpringGlowCard';
@@ -5031,6 +5032,81 @@ export default function App() {
             ]}
             footerNote="Snapshot data cadangan terverifikasi otomatis bersama akun Anda dan siap dipulihkan kapan saja."
           />
+
+          {(() => {
+            const liquidCash = accounts
+              .filter((a) => a.type !== 'credit-card' && a.type !== 'paylater')
+              .reduce((sum, a) => sum + Math.max(0, Number(a.currentBalance) || 0), 0);
+            const totalInvestments = investments.reduce(
+              (sum, inv) => sum + Math.max(0, Number(inv.balance) || 0),
+              0
+            );
+            const totalDebt = debts.reduce(
+              (sum, d) => sum + Math.max(0, Number(d.balance) || 0),
+              0
+            );
+            const totalFixedAssetCost = fixedAssets.reduce(
+              (sum, asset) => sum + Math.max(0, Number(asset.purchasePrice) || 0),
+              0
+            );
+            const netEstimate = liquidCash + totalEmergencyBalance + totalInvestments + totalFixedAssetCost - totalDebt;
+
+            return (
+              <FinancialSummaryModalButton
+                accent="blue"
+                className="mt-2.5"
+                buttonLabel="Buka Ringkasan Data Finansial"
+                buttonBadge={`${accounts.length} Rek · ${transactions.length} Tx`}
+                modalTitle="Ringkasan Data Finansial Akun"
+                modalSubtitle="Ikhtisar posisi kas likuid, dana darurat, portofolio investasi, aset tetap, dan kewajiban tersimpan."
+                highlights={[
+                  {
+                    label: 'Estimasi Kekayaan Bersih',
+                    value: formatCurrencyIDR(netEstimate),
+                    note: 'Akumulasi kas, darurat, investasi & aset dikurangi utang',
+                    tone: netEstimate >= 0 ? 'emerald' : 'rose',
+                  },
+                  {
+                    label: 'Total Kas Likuid',
+                    value: formatCurrencyIDR(liquidCash),
+                    note: `${accounts.length} rekening terdaftar pada buku besar`,
+                    tone: 'blue',
+                  },
+                  {
+                    label: 'Saldo Dana Darurat',
+                    value: formatCurrencyIDR(totalEmergencyBalance),
+                    note: `${emergencyTransactions.length} catatan mutasi dana darurat`,
+                    tone: 'amber',
+                  },
+                  {
+                    label: 'Total Kewajiban Utang',
+                    value: formatCurrencyIDR(totalDebt),
+                    note: `${debts.length} fasilitas utang terdata`,
+                    tone: totalDebt > 0 ? 'rose' : 'emerald',
+                  },
+                ]}
+                breakdownTitle="Komponen Data Finansial Tersimpan"
+                breakdownRows={[
+                  {
+                    label: 'Portofolio Investasi',
+                    value: formatCurrencyIDR(totalInvestments),
+                    meta: `${investments.length} instrumen investasi`,
+                  },
+                  {
+                    label: 'Nilai Perolehan Aset Tetap',
+                    value: formatCurrencyIDR(totalFixedAssetCost),
+                    meta: `${fixedAssets.length} aset tetap terdaftar`,
+                  },
+                  {
+                    label: 'Catatan Transaksi & Anggaran',
+                    value: `${transactions.length} transaksi`,
+                    meta: `${budgets.length} pos anggaran · ${savingsGoals.length} target tabungan`,
+                  },
+                ]}
+                footerNote="Ringkasan mencerminkan data aktual akun Anda yang sedang disinkronkan."
+              />
+            );
+          })()}
         </SpringGlowCard>
       </div>
     );

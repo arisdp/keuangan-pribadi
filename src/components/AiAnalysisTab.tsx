@@ -26,6 +26,7 @@ import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
 import { AiCashflowDebtAllocationCard } from './AiCashflowDebtAllocationCard';
 import {
   BackupDetailsDrawer,
+  FinancialSummaryModalButton,
   MiniSparklineStatsRow,
   SpringGlowCard,
 } from './SpringGlowCard';
@@ -1054,6 +1055,103 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
           ]}
           footerNote="Seluruh ringkasan di atas mencerminkan snapshot data cadangan terkini yang digunakan sebagai sumber analisis keuangan Anda."
         />
+
+        {(() => {
+          const liquidAccounts = accounts.filter(
+            (a) => a.type !== 'credit-card' && a.type !== 'paylater'
+          );
+          const totalLiquidCash = liquidAccounts.reduce(
+            (sum, a) => sum + Math.max(0, Number(a.currentBalance) || 0),
+            0
+          );
+          const totalInvestmentValue = investments.reduce(
+            (sum, inv) => sum + Math.max(0, Number(inv.balance) || 0),
+            0
+          );
+          const activeDebts = debts.filter((d) => Number(d.balance) > 0);
+          const totalDebtBalance = activeDebts.reduce(
+            (sum, d) => sum + Math.max(0, Number(d.balance) || 0),
+            0
+          );
+          const now = new Date();
+          const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+          let monthIncome = 0;
+          let monthExpense = 0;
+          transactions.forEach((tx) => {
+            const norm = normalizeLedgerDateYYYYMMDD(tx.date);
+            if (!norm || !norm.startsWith(currentYm)) return;
+            const amt = Math.abs(Number(tx.amount) || 0);
+            if (isOperatingIncome(tx)) monthIncome += amt;
+            else if (isOperatingExpense(tx)) monthExpense += amt;
+          });
+          const monthNetCashflow = monthIncome - monthExpense;
+
+          return (
+            <FinancialSummaryModalButton
+              accent="blue"
+              className="mt-2.5"
+              buttonLabel="Buka Ringkasan Data Finansial"
+              buttonBadge={`${accounts.length} Rek · ${investments.length} Inv`}
+              modalTitle="Ringkasan Data Finansial Terpadu"
+              modalSubtitle="Potret menyeluruh arus kas bulan berjalan, likuiditas, dana darurat, investasi, dan kewajiban aktif."
+              highlights={[
+                {
+                  label: 'Total Kas Likuid',
+                  value: formatterIDR.format(totalLiquidCash),
+                  note: `${liquidAccounts.length} rekening kas, bank & e-wallet aktif`,
+                  tone: 'blue',
+                },
+                {
+                  label: 'Arus Kas Bersih Bulan Ini',
+                  value: `${monthNetCashflow >= 0 ? '+' : '-'}${formatterIDR.format(Math.abs(monthNetCashflow))}`,
+                  note: `Masuk ${formatterIDR.format(monthIncome)} · Keluar ${formatterIDR.format(monthExpense)}`,
+                  tone: monthNetCashflow >= 0 ? 'emerald' : 'rose',
+                },
+                {
+                  label: 'Dana Darurat & Investasi',
+                  value: formatterIDR.format(emergencyBalance + totalInvestmentValue),
+                  note: `Darurat ${formatterIDR.format(emergencyBalance)} · Portofolio ${formatterIDR.format(totalInvestmentValue)}`,
+                  tone: 'emerald',
+                },
+                {
+                  label: 'Total Kewajiban Utang Aktif',
+                  value: formatterIDR.format(totalDebtBalance),
+                  note: `${activeDebts.length} fasilitas utang masih berjalan`,
+                  tone: totalDebtBalance > 0 ? 'amber' : 'emerald',
+                },
+              ]}
+              breakdownTitle="Ringkasan Rekening & Komponen Finansial"
+              breakdownRows={[
+                {
+                  label: 'Saldo Dana Darurat',
+                  value: formatterIDR.format(emergencyBalance),
+                  meta: `Pengeluaran bulanan acuan: ${formatterIDR.format(emergencyConfig.monthlyExpense || 0)}`,
+                },
+                {
+                  label: 'Total Nilai Portofolio Investasi',
+                  value: formatterIDR.format(totalInvestmentValue),
+                  meta: `${investments.length} aset investasi terdaftar`,
+                },
+                {
+                  label: 'Pemasukan Operasional Bulan Ini',
+                  value: formatterIDR.format(monthIncome),
+                  meta: `Periode ${currentYm}`,
+                },
+                {
+                  label: 'Pengeluaran Operasional Bulan Ini',
+                  value: formatterIDR.format(monthExpense),
+                  meta: `${budgets.length} pos anggaran terpantau`,
+                },
+                {
+                  label: 'Sisa Utang Aktif',
+                  value: formatterIDR.format(totalDebtBalance),
+                  meta: `${savingsGoals.length + investmentGoals.length} target keuangan aktif`,
+                },
+              ]}
+              footerNote="Seluruh angka ditarik langsung secara real-time dari buku besar dan portofolio akun Anda."
+            />
+          );
+        })()}
       </SpringGlowCard>
 
       {/* Navigasi sub-tab analisis */}

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   motion,
@@ -8,7 +9,15 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
-import { ChevronDown, Database, ShieldCheck } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Database,
+  FileBarChart2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 
 export type GlowAccent = 'blue' | 'amber';
 
@@ -63,6 +72,9 @@ const ACCENT_TOKENS: Record<
     drawerIconClass: string;
     drawerActiveBtnClass: string;
     drawerBadgeClass: string;
+    modalBtnClass: string;
+    modalIconWrapClass: string;
+    modalCloseRingClass: string;
   }
 > = {
   blue: {
@@ -80,6 +92,10 @@ const ACCENT_TOKENS: Record<
     drawerIconClass: 'text-blue-400',
     drawerActiveBtnClass: 'border-blue-500/45 bg-blue-500/12 text-white',
     drawerBadgeClass: 'bg-blue-500/15 text-blue-300 border-blue-400/25',
+    modalBtnClass:
+      'bg-blue-500/12 border-blue-400/35 text-blue-100 hover:bg-blue-500/22 hover:border-blue-400/60 hover:text-white focus-visible:ring-blue-400',
+    modalIconWrapClass: 'bg-blue-500/18 border-blue-400/35 text-blue-300',
+    modalCloseRingClass: 'focus-visible:ring-blue-400',
   },
   amber: {
     surfaceGlow: 'rgba(245, 158, 11, 0.16)',
@@ -96,6 +112,10 @@ const ACCENT_TOKENS: Record<
     drawerIconClass: 'text-amber-400',
     drawerActiveBtnClass: 'border-amber-400/45 bg-amber-500/12 text-white',
     drawerBadgeClass: 'bg-amber-500/15 text-amber-300 border-amber-400/25',
+    modalBtnClass:
+      'bg-amber-500/12 border-amber-400/35 text-amber-100 hover:bg-amber-500/22 hover:border-amber-400/60 hover:text-white focus-visible:ring-amber-400',
+    modalIconWrapClass: 'bg-amber-500/18 border-amber-400/35 text-amber-300',
+    modalCloseRingClass: 'focus-visible:ring-amber-400',
   },
 };
 
@@ -112,7 +132,7 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
   const [isHovered, setIsHovered] = useState(false);
   const tokens = ACCENT_TOKENS[accent];
 
-  // Pointer & continuous proximity motion values (zero React re-renders per frame)
+  // Pointer, proximity & directional shadow shift motion values (zero React re-renders per frame)
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const rawProximity = useMotionValue(0);
@@ -121,28 +141,39 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
   const rawRotateX = useMotionValue(0);
   const rawRotateY = useMotionValue(0);
   const rawElevation = useMotionValue(0);
+  const rawShadowX = useMotionValue(0);
+  const rawShadowYShift = useMotionValue(0);
 
-  // Calibrated spring physics for buoyant, dynamic proximity lift + tactile settle
-  const springX = useSpring(rawX, { stiffness: 280, damping: 24, mass: 0.45 });
-  const springY = useSpring(rawY, { stiffness: 280, damping: 24, mass: 0.45 });
-  const glowOpacity = useSpring(rawProximity, { stiffness: 220, damping: 24, mass: 0.48 });
-  const liftY = useSpring(rawLiftY, { stiffness: 340, damping: 18, mass: 0.68 });
-  const liftScale = useSpring(rawScale, { stiffness: 360, damping: 19, mass: 0.66 });
-  const rotateX = useSpring(rawRotateX, { stiffness: 240, damping: 22, mass: 0.55 });
-  const rotateY = useSpring(rawRotateY, { stiffness: 240, damping: 22, mass: 0.55 });
-  const elevation = useSpring(rawElevation, { stiffness: 260, damping: 24, mass: 0.55 });
+  // Calibrated responsive spring physics for snappy scale, lift, tilt & directional shadow shift
+  const springX = useSpring(rawX, { stiffness: 300, damping: 24, mass: 0.42 });
+  const springY = useSpring(rawY, { stiffness: 300, damping: 24, mass: 0.42 });
+  const glowOpacity = useSpring(rawProximity, { stiffness: 250, damping: 24, mass: 0.45 });
+  const liftY = useSpring(rawLiftY, { stiffness: 390, damping: 19, mass: 0.6 });
+  const liftScale = useSpring(rawScale, { stiffness: 440, damping: 21, mass: 0.56 });
+  const rotateX = useSpring(rawRotateX, { stiffness: 270, damping: 21, mass: 0.5 });
+  const rotateY = useSpring(rawRotateY, { stiffness: 270, damping: 21, mass: 0.5 });
+  const elevation = useSpring(rawElevation, { stiffness: 300, damping: 23, mass: 0.5 });
+  const shadowOffsetX = useSpring(rawShadowX, { stiffness: 290, damping: 20, mass: 0.46 });
+  const shadowYShift = useSpring(rawShadowYShift, { stiffness: 290, damping: 20, mass: 0.46 });
 
-  // Dynamic floating shadow + subtle border luminance driven by elevation (0 -> 1)
-  const shadowOffsetY = useTransform(elevation, [0, 1], [16, 32]);
-  const shadowBlur = useTransform(elevation, [0, 1], [36, 68]);
-  const shadowDarkAlpha = useTransform(elevation, [0, 1], [0.58, 0.88]);
-  const glowShadowOffsetY = useTransform(elevation, [0, 1], [6, 16]);
-  const glowShadowBlur = useTransform(elevation, [0, 1], [14, 38]);
-  const glowShadowAlpha = useTransform(elevation, [0, 1], [0.02, 0.32]);
-  const ringAlpha = useTransform(elevation, [0, 1], [0, 0.24]);
-  const borderAccentAlpha = useTransform(elevation, [0, 1], [0, 0.52]);
+  // Directional floating shadow + accent bloom driven by elevation & inverse cursor vector
+  const finalShadowY = useTransform(
+    [elevation, shadowYShift],
+    ([e, shift]: number[]) => 16 + e * 20 + shift
+  );
+  const shadowBlur = useTransform(elevation, [0, 1], [34, 72]);
+  const shadowDarkAlpha = useTransform(elevation, [0, 1], [0.56, 0.9]);
+  const glowShadowX = useTransform(shadowOffsetX, (x) => x * 0.65);
+  const finalGlowY = useTransform(
+    [elevation, shadowYShift],
+    ([e, shift]: number[]) => 6 + e * 12 + shift * 0.55
+  );
+  const glowShadowBlur = useTransform(elevation, [0, 1], [14, 42]);
+  const glowShadowAlpha = useTransform(elevation, [0, 1], [0.02, 0.36]);
+  const ringAlpha = useTransform(elevation, [0, 1], [0, 0.28]);
+  const borderAccentAlpha = useTransform(elevation, [0, 1], [0, 0.56]);
 
-  const dynamicBoxShadow = useMotionTemplate`0 ${shadowOffsetY}px ${shadowBlur}px -16px rgba(2, 6, 23, ${shadowDarkAlpha}), 0 ${glowShadowOffsetY}px ${glowShadowBlur}px -12px rgba(${tokens.shadowGlowRgb}, ${glowShadowAlpha}), 0 0 0 1px rgba(${tokens.ringGlowRgb}, ${ringAlpha})`;
+  const dynamicBoxShadow = useMotionTemplate`${shadowOffsetX}px ${finalShadowY}px ${shadowBlur}px -14px rgba(2, 6, 23, ${shadowDarkAlpha}), ${glowShadowX}px ${finalGlowY}px ${glowShadowBlur}px -10px rgba(${tokens.shadowGlowRgb}, ${glowShadowAlpha}), 0 0 0 1px rgba(${tokens.ringGlowRgb}, ${ringAlpha})`;
   const dynamicBorderColor = useMotionTemplate`color-mix(in srgb, rgba(${tokens.borderRgb}, ${borderAccentAlpha}) 100%, rgb(30, 41, 59))`;
 
   useEffect(() => {
@@ -153,6 +184,8 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
       rawRotateX.set(0);
       rawRotateY.set(0);
       rawElevation.set(0);
+      rawShadowX.set(0);
+      rawShadowYShift.set(0);
       return;
     }
 
@@ -164,6 +197,8 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
       rawRotateX.set(0);
       rawRotateY.set(0);
       rawElevation.set(0);
+      rawShadowX.set(0);
+      rawShadowYShift.set(0);
       setIsHovered(false);
     };
 
@@ -187,7 +222,7 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
 
         const isInside = dist === 0;
         const linearProx = 1 - dist / proximityRadius;
-        // Smooth ease-out curve so lift begins gently at perimeter and intensifies closer to card
+        // Smooth ease-out curve so lift and shadow shift begin gently at perimeter and intensify closer to card
         const easedProx = 1 - Math.pow(1 - linearProx, 2);
 
         // Normalized pointer offset from card center clamped to [-1, 1]
@@ -197,25 +232,32 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
         if (isInside) {
           rawProximity.set(1);
           if (isPressedRef.current) {
-            rawLiftY.set(-3);
-            rawScale.set(0.998);
-            rawElevation.set(0.65);
+            rawLiftY.set(-2);
+            rawScale.set(0.994);
+            rawElevation.set(0.55);
+            rawShadowX.set(-normX * 6);
+            rawShadowYShift.set(-normY * 3);
           } else {
             rawLiftY.set(-10);
-            rawScale.set(1.015);
+            rawScale.set(1.018);
             rawElevation.set(1);
+            // Cast directional shadow opposite to light/cursor position
+            rawShadowX.set(-normX * 16);
+            rawShadowYShift.set(-normY * 8);
           }
           // Subtle 3D magnetic tilt toward pointer
-          rawRotateX.set(-normY * 1.65);
-          rawRotateY.set(normX * 1.65);
+          rawRotateX.set(-normY * 1.75);
+          rawRotateY.set(normX * 1.75);
         } else {
-          // Pre-hover approach phase: card dynamically begins lifting & leaning toward approaching cursor
-          rawProximity.set(Math.min(0.82, easedProx * 0.82));
-          rawLiftY.set(-easedProx * 4.5);
-          rawScale.set(1 + easedProx * 0.007);
-          rawElevation.set(easedProx * 0.56);
-          rawRotateX.set(-normY * easedProx * 1.1);
-          rawRotateY.set(normX * easedProx * 1.1);
+          // Pre-hover approach phase: card dynamically lifts, scales & shifts shadow away from approaching cursor
+          rawProximity.set(Math.min(0.84, easedProx * 0.84));
+          rawLiftY.set(-easedProx * 5);
+          rawScale.set(1 + easedProx * 0.008);
+          rawElevation.set(easedProx * 0.6);
+          rawShadowX.set(-normX * easedProx * 8);
+          rawShadowYShift.set(-normY * easedProx * 4);
+          rawRotateX.set(-normY * easedProx * 1.15);
+          rawRotateY.set(normX * easedProx * 1.15);
         }
       } else {
         rawProximity.set(0);
@@ -224,6 +266,8 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
         rawRotateX.set(0);
         rawRotateY.set(0);
         rawElevation.set(0);
+        rawShadowX.set(0);
+        rawShadowYShift.set(0);
       }
     };
 
@@ -232,7 +276,7 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
         isPressedRef.current = false;
         if (isHovered) {
           rawLiftY.set(-10);
-          rawScale.set(1.015);
+          rawScale.set(1.018);
           rawElevation.set(1);
         }
       }
@@ -256,6 +300,8 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
     rawRotateX,
     rawRotateY,
     rawScale,
+    rawShadowX,
+    rawShadowYShift,
     rawX,
     rawY,
   ]);
@@ -273,16 +319,16 @@ export const SpringGlowCard: React.FC<SpringGlowCardProps> = ({
       onPointerDown={() => {
         if (!prefersReducedMotion) {
           isPressedRef.current = true;
-          rawLiftY.set(-3);
-          rawScale.set(0.998);
-          rawElevation.set(0.65);
+          rawLiftY.set(-2);
+          rawScale.set(0.994);
+          rawElevation.set(0.55);
         }
       }}
       onPointerUp={() => {
         if (!prefersReducedMotion && isPressedRef.current) {
           isPressedRef.current = false;
           rawLiftY.set(-10);
-          rawScale.set(1.015);
+          rawScale.set(1.018);
           rawElevation.set(1);
         }
       }}
@@ -796,4 +842,278 @@ export const MiniSparklineStatsRow: React.FC<MiniSparklineStatsRowProps> = ({
     </div>
   );
 };
+
+export interface FinancialSummaryHighlight {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: SparklineTone;
+}
+
+export interface FinancialSummaryBreakdownRow {
+  label: string;
+  value: string;
+  meta?: string;
+}
+
+export interface FinancialSummaryModalButtonProps {
+  accent?: GlowAccent;
+  buttonLabel?: string;
+  buttonBadge?: string;
+  modalTitle: string;
+  modalSubtitle?: string;
+  highlights: FinancialSummaryHighlight[];
+  breakdownTitle?: string;
+  breakdownRows?: FinancialSummaryBreakdownRow[];
+  footerNote?: string;
+  className?: string;
+}
+
+const HIGHLIGHT_TONE_CLASSES: Record<
+  SparklineTone,
+  { valueClass: string; borderClass: string }
+> = {
+  blue: {
+    valueClass: 'text-blue-300',
+    borderClass: 'border-blue-500/25',
+  },
+  emerald: {
+    valueClass: 'text-emerald-300',
+    borderClass: 'border-emerald-500/25',
+  },
+  amber: {
+    valueClass: 'text-amber-300',
+    borderClass: 'border-amber-500/25',
+  },
+  rose: {
+    valueClass: 'text-rose-300',
+    borderClass: 'border-rose-500/25',
+  },
+};
+
+export const FinancialSummaryModalButton: React.FC<FinancialSummaryModalButtonProps> = ({
+  accent = 'blue',
+  buttonLabel = 'Ringkasan Data Finansial',
+  buttonBadge,
+  modalTitle,
+  modalSubtitle,
+  highlights,
+  breakdownTitle = 'Rincian Komponen Utama',
+  breakdownRows = [],
+  footerNote,
+  className = '',
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const [isOpen, setIsOpen] = useState(false);
+  const titleId = useId();
+  const tokens = ACCENT_TOKENS[accent];
+
+  useEscapeClose(isOpen, () => setIsOpen(false));
+
+  const modalNode =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {isOpen && (
+              <div className="fixed inset-0 z-[10050] flex items-center justify-center p-4">
+                <motion.div
+                  key="fin-summary-backdrop"
+                  aria-hidden="true"
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18 }}
+                  onClick={() => setIsOpen(false)}
+                  className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs"
+                />
+
+                <motion.div
+                  key="fin-summary-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={titleId}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1, scale: 1, y: 0 }
+                      : { opacity: 0, scale: 0.94, y: 14 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.96, y: 8, transition: { duration: 0.15 } }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 28, mass: 0.72 }
+                  }
+                  className="relative z-10 w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700/90 text-white shadow-2xl overflow-hidden"
+                >
+                  {/* Header */}
+                  <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-800 shrink-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className={`p-2.5 rounded-xl border shrink-0 ${tokens.modalIconWrapClass}`}
+                      >
+                        <FileBarChart2 className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3
+                          id={titleId}
+                          className="text-base font-bold tracking-tight text-white"
+                        >
+                          {modalTitle}
+                        </h3>
+                        {modalSubtitle && (
+                          <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                            {modalSubtitle}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsOpen(false)}
+                      aria-label="Tutup ringkasan data finansial"
+                      className={`inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg border border-slate-700/80 bg-slate-800/70 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 ${tokens.modalCloseRingClass}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Scrollable Body */}
+                  <div className="p-6 overflow-y-auto space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {highlights.map((item, idx) => {
+                        const toneStyle = item.tone ? HIGHLIGHT_TONE_CLASSES[item.tone] : null;
+                        return (
+                          <motion.div
+                            key={item.label}
+                            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : {
+                                    delay: idx * 0.04,
+                                    type: 'spring',
+                                    stiffness: 400,
+                                    damping: 26,
+                                  }
+                            }
+                            className={`rounded-xl bg-slate-950/75 border p-4 space-y-1 ${
+                              toneStyle ? toneStyle.borderClass : 'border-slate-800'
+                            }`}
+                          >
+                            <div className="text-xs font-medium text-slate-400">
+                              {item.label}
+                            </div>
+                            <div
+                              className={`text-base sm:text-lg font-bold font-mono tabular-nums ${
+                                toneStyle ? toneStyle.valueClass : 'text-white'
+                              }`}
+                            >
+                              {item.value}
+                            </div>
+                            {item.note && (
+                              <div className="text-xs text-slate-300 leading-snug">
+                                {item.note}
+                              </div>
+                            )}
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+
+                    {breakdownRows.length > 0 && (
+                      <div className="rounded-xl bg-slate-950/65 border border-slate-800 overflow-hidden">
+                        <div className="px-4 py-2.5 border-b border-slate-800/90 text-xs font-semibold text-slate-300">
+                          {breakdownTitle}
+                        </div>
+                        <div className="divide-y divide-slate-800/80">
+                          {breakdownRows.map((row) => (
+                            <div
+                              key={`${row.label}-${row.meta ?? ''}`}
+                              className="px-4 py-3 flex items-center justify-between gap-4"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-slate-100 truncate">
+                                  {row.label}
+                                </div>
+                                {row.meta && (
+                                  <div className="text-xs text-slate-400 truncate mt-0.5">
+                                    {row.meta}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="text-xs sm:text-sm font-bold font-mono tabular-nums text-white shrink-0">
+                                {row.value}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer */}
+                  <div className="px-6 py-4 border-t border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                    {footerNote ? (
+                      <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
+                        <ShieldCheck className={`h-4 w-4 shrink-0 ${tokens.drawerIconClass}`} />
+                        <span className="leading-snug">{footerNote}</span>
+                      </div>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsOpen(false)}
+                      className={`inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 ${tokens.modalCloseRingClass}`}
+                    >
+                      Tutup Ringkasan
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
+  return (
+    <>
+      <motion.button
+        type="button"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => setIsOpen(true)}
+        whileHover={prefersReducedMotion ? undefined : { y: -1, scale: 1.008 }}
+        whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+        transition={{ type: 'spring', stiffness: 460, damping: 24, mass: 0.65 }}
+        className={`w-full min-h-[42px] flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${tokens.modalBtnClass} ${className}`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          <FileBarChart2 className={`h-3.5 w-3.5 shrink-0 ${tokens.drawerIconClass}`} />
+          <span className="truncate">{buttonLabel}</span>
+        </span>
+
+        <span className="flex items-center gap-2 shrink-0">
+          {buttonBadge && (
+            <span
+              className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-mono tabular-nums ${tokens.drawerBadgeClass}`}
+            >
+              {buttonBadge}
+            </span>
+          )}
+          <ArrowUpRight className="h-4 w-4 shrink-0" />
+        </span>
+      </motion.button>
+      {modalNode}
+    </>
+  );
+};
+
 

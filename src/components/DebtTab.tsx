@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   BackupDetailsDrawer,
+  FinancialSummaryModalButton,
   MiniSparklineStatsRow,
   SpringGlowCard,
 } from './SpringGlowCard';
@@ -3737,6 +3738,66 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           })()}
           footerNote="Pastikan sisa cadangan kas likuid tetap mencukupi kebutuhan dana darurat sebelum mengeksekusi pembayaran lump-sum."
         />
+
+        {(() => {
+          const liquidCash = accounts
+            .filter((a) => !isCreditAccount(a))
+            .reduce((sum, a) => sum + Math.max(0, Number(a.currentBalance) || 0), 0);
+          const activeDebtsList = allDebts
+            .filter((d) => d.balance > 0)
+            .sort((a, b) => b.balance - a.balance);
+          const totalActiveDebt = activeDebtsList.reduce((sum, d) => sum + d.balance, 0);
+          const monthsSaved = Math.max(0, simResult.baseMonths - simResult.accMonths);
+
+          return (
+            <FinancialSummaryModalButton
+              accent="amber"
+              buttonLabel="Buka Ringkasan Data Finansial Utang"
+              buttonBadge={`${activeDebtsList.length} Utang · Hemat ${monthsSaved} bln`}
+              modalTitle="Ringkasan Finansial & Simulasi Pelunasan Utang"
+              modalSubtitle="Perbandingan saldo kewajiban aktif, estimasi penghematan bunga, serta kecukupan kas likuid."
+              highlights={[
+                {
+                  label: 'Total Sisa Utang Aktif',
+                  value: formatterIDR.format(totalActiveDebt),
+                  note: `${activeDebtsList.length} fasilitas kewajiban berjalan`,
+                  tone: 'amber',
+                },
+                {
+                  label: 'Estimasi Penghematan Bunga',
+                  value: formatterIDR.format(simResult.interestSaved),
+                  note: `Dari total bunga dasar ${formatterIDR.format(simResult.baseTotalInterest)}`,
+                  tone: 'emerald',
+                },
+                {
+                  label: 'Estimasi Waktu Lunas',
+                  value: `${simResult.accMonths} bulan`,
+                  note:
+                    monthsSaved > 0
+                      ? `Lebih cepat ${monthsSaved} bulan dibanding jadwal standar (${simResult.baseMonths} bln)`
+                      : `Sesuai jadwal standar ${simResult.baseMonths} bulan`,
+                  tone: 'blue',
+                },
+                {
+                  label: 'Cadangan Kas Likuid',
+                  value: formatterIDR.format(liquidCash),
+                  note:
+                    simLumpSum > 0
+                      ? `Sisa pasca lump-sum: ${formatterIDR.format(Math.max(0, liquidCash - simLumpSum))}`
+                      : `Extra bulanan simulasi: ${formatterIDR.format(simExtraMonthly)}`,
+                  tone: liquidCash >= simLumpSum ? 'emerald' : 'rose',
+                },
+              ]}
+              breakdownTitle="Daftar Utang Aktif Terbesar"
+              breakdownRows={activeDebtsList.slice(0, 6).map((d) => ({
+                label: d.name,
+                value: formatterIDR.format(d.balance),
+                meta: `Bunga ${Number(d.interestRate || 0).toFixed(1)}% p.a. · Cicilan min ${formatterIDR.format(Number(d.minPayment) || 0)}`,
+              }))}
+              footerNote="Simulasi bersifat indikatif berdasarkan saldo pokok, suku bunga, dan skenario ekstra pembayaran aktif."
+            />
+          );
+        })()}
       </SpringGlowCard>
       )}
 

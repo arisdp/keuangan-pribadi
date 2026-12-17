@@ -17,6 +17,10 @@ import { FormattedNumberInput } from './FormattedNumberInput';
 import { BudgetRebalancingCard } from './BudgetRebalancingCard';
 import { AddBudgetModal } from './AddBudgetModal';
 import { CategoryIconBadge } from './FinanceIcons';
+import {
+  FinancialSummaryModalButton,
+  SpringGlowCard,
+} from './SpringGlowCard';
 import { Wallet, Settings, Plus, Trash2, ShieldAlert, BarChart3, AlertTriangle, CheckCircle2, Info, ShieldCheck, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 
@@ -245,7 +249,11 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
   return (
     <div className="space-y-8">
-      <div className="bg-slate-900 p-6 rounded-xl text-white shadow-xs border border-slate-800 space-y-6">
+      <SpringGlowCard
+        accent="blue"
+        className="text-white overflow-hidden"
+        contentClassName="space-y-6"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-400">
@@ -566,7 +574,57 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
             </div>
           </div>
         )}
-      </div>
+
+        <FinancialSummaryModalButton
+          accent="blue"
+          buttonLabel="Buka Ringkasan Data Finansial"
+          buttonBadge={`${summaryMetrics.overallPercentage}% Terpakai · ${budgetComparisonList.length} Pos`}
+          modalTitle={`Ringkasan Anggaran & Likuiditas (${selectedMonth})`}
+          modalSubtitle="Ikhtisar batas alokasi bulanan, realisasi pengeluaran aktual, serta posisi kas likuid terkini."
+          highlights={[
+            {
+              label: 'Total Limit Anggaran',
+              value: formatterIDR.format(summaryMetrics.totalLimit),
+              note: `${budgetComparisonList.length} kategori aktif pada filter terpilih`,
+              tone: 'blue',
+            },
+            {
+              label: 'Realisasi Aktual',
+              value: formatterIDR.format(summaryMetrics.totalSpent),
+              note: `${summaryMetrics.overallPercentage}% terserap dari total limit`,
+              tone: summaryMetrics.overallPercentage >= 100 ? 'rose' : 'emerald',
+            },
+            {
+              label: 'Sisa Anggaran / Defisit',
+              value:
+                summaryMetrics.remainingTotal < 0
+                  ? `-${formatterIDR.format(Math.abs(summaryMetrics.remainingTotal))}`
+                  : formatterIDR.format(summaryMetrics.remainingTotal),
+              note:
+                summaryMetrics.overBudgetCount > 0
+                  ? `${summaryMetrics.overBudgetCount} kategori melebihi batas`
+                  : 'Seluruh kategori masih dalam batas aman',
+              tone: summaryMetrics.remainingTotal < 0 ? 'rose' : 'emerald',
+            },
+            {
+              label: 'Total Kas Likuid Tersedia',
+              value: formatterIDR.format(accountLiquiditySummary.totalLiquidCash),
+              note: `Tagihan kredit berjalan: ${formatterIDR.format(accountLiquiditySummary.totalCreditBills)}`,
+              tone: 'amber',
+            },
+          ]}
+          breakdownTitle="Rincian Pos Anggaran Terbesar"
+          breakdownRows={[...budgetComparisonList]
+            .sort((a, b) => b.actualSpent - a.actualSpent)
+            .slice(0, 6)
+            .map((item) => ({
+              label: item.category,
+              value: formatterIDR.format(item.actualSpent),
+              meta: `Limit ${formatterIDR.format(item.limit)} · ${item.percentage}% terpakai`,
+            }))}
+          footerNote="Data dihitung langsung dari buku besar transaksi bulan terpilih dan saldo rekening likuid Anda."
+        />
+      </SpringGlowCard>
 
       <BudgetRebalancingCard
         budgets={budgets}
