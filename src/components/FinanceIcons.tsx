@@ -348,15 +348,73 @@ const renderBrandSvg = (brand: AccountBrandSpec, size: FinanceIconSize) => {
         <circle cx="31.5" cy="9.5" r="3.4" fill={brand.accent} />
       )}
 
+      {brand.style === 'nfc_card' && brand.accent && (
+        <>
+          {/* Subtle top band */}
+          <rect x="0" y="0" width="40" height="14" fill={brand.accent} opacity="0.16" />
+          {/* Metallic EMV chip */}
+          <rect
+            x="5.5"
+            y="5.5"
+            width="8.5"
+            height="6.2"
+            rx="1.6"
+            fill={brand.accent}
+            opacity="0.95"
+          />
+          <path
+            d="M5.5 8.6 H14 M9.75 5.5 V11.7"
+            stroke={brand.bg}
+            strokeWidth="0.9"
+            opacity="0.7"
+          />
+          {/* Contactless NFC wave arcs */}
+          <path
+            d="M27.5 6.8 A3 3 0 0 1 27.5 10.6"
+            fill="none"
+            stroke={brand.textColor}
+            strokeWidth="1.35"
+            strokeLinecap="round"
+            opacity="0.82"
+          />
+          <path
+            d="M30.2 5.4 A5.2 5.2 0 0 1 30.2 12"
+            fill="none"
+            stroke={brand.textColor}
+            strokeWidth="1.35"
+            strokeLinecap="round"
+            opacity="0.62"
+          />
+          <path
+            d="M33 4.2 A7.4 7.4 0 0 1 33 13.2"
+            fill="none"
+            stroke={brand.accent}
+            strokeWidth="1.35"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
+          {/* Bottom accent edge */}
+          <rect x="0" y="36" width="40" height="4" fill={brand.accent} opacity="0.85" />
+        </>
+      )}
+
       <text
         x="20"
-        y={brand.style === 'bag' ? '25.5' : brand.style === 'ribbon' ? '25' : '24'}
+        y={
+          brand.style === 'nfc_card'
+            ? '28.5'
+            : brand.style === 'bag'
+              ? '25.5'
+              : brand.style === 'ribbon'
+                ? '25'
+                : '24'
+        }
         textAnchor="middle"
         fill={brand.textColor}
         fontFamily="Inter, ui-sans-serif, system-ui, sans-serif"
         fontWeight="800"
         fontStyle={brand.style === 'visa_bar' ? 'italic' : 'normal'}
-        fontSize={fontSize}
+        fontSize={brand.style === 'nfc_card' ? Math.min(fontSize, textLen >= 4 ? 9.6 : 11.4) : fontSize}
         letterSpacing={textLen >= 4 ? '-0.4' : '0.2'}
       >
         {brand.monogram}
@@ -809,7 +867,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari BCA, GoPay, pesawat, internasional, kapal, kereta, bus, LRT, MRT..."
+              placeholder="Cari BCA, GoPay, e-Money, Flazz, BRIZZI, TapCash, JakCard, KMT..."
               className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
             {query && (

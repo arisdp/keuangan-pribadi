@@ -41,6 +41,32 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(resolveAccountBrand({ name: 'Dompet Tunai', type: 'cash' }).key, 'cash');
   });
 
+  it('resolves Indonesian card-based and server-based e-money brands ahead of parent bank names', () => {
+    assert.equal(resolveAccountBrand({ name: 'Mandiri e-Money Tol', type: 'e-wallet' }).key, 'emoney_mandiri');
+    assert.equal(resolveAccountBrand({ name: 'Kartu e-Money Mandiri', type: 'e-wallet' }).key, 'emoney_mandiri');
+    assert.equal(resolveAccountBrand({ name: 'BCA Flazz Harian', type: 'e-wallet' }).key, 'flazz');
+    assert.equal(resolveAccountBrand({ name: 'BRI BRIZZI Parkir', type: 'e-wallet' }).key, 'brizzi');
+    assert.equal(resolveAccountBrand({ name: 'BNI TapCash Commuter', type: 'e-wallet' }).key, 'tapcash');
+    assert.equal(resolveAccountBrand({ name: 'JakCard Bank DKI', type: 'e-wallet' }).key, 'jakcard');
+    assert.equal(resolveAccountBrand({ name: 'KMT KAI Commuter', type: 'e-wallet' }).key, 'kmt');
+    assert.equal(resolveAccountBrand({ name: 'MegaCash Bank Mega', type: 'e-wallet' }).key, 'megacash');
+    assert.equal(resolveAccountBrand({ name: 'Nobu e-Money', type: 'e-wallet' }).key, 'nobu_emoney');
+    assert.equal(resolveAccountBrand({ name: 'Kartu e-Toll Cadangan', type: 'e-wallet' }).key, 'etoll_generic');
+    assert.equal(resolveAccountBrand({ name: 'Sakuku BCA', type: 'e-wallet' }).key, 'sakuku');
+    assert.equal(resolveAccountBrand({ name: 'Virgo e-Money Alfamart', type: 'e-wallet' }).key, 'virgo');
+    assert.equal(resolveAccountBrand({ name: 'DOKU Wallet', type: 'e-wallet' }).key, 'doku');
+    assert.equal(resolveAccountBrand({ name: 'MotionPay Utama', type: 'e-wallet' }).key, 'motionpay');
+    assert.equal(resolveAccountBrand({ name: 'KasPro Saldo', type: 'e-wallet' }).key, 'kaspro');
+    assert.equal(resolveAccountBrand({ name: 'JakOne Pay', type: 'e-wallet' }).key, 'jakonepay');
+    assert.equal(resolveAccountBrand({ name: 'TrueMoney Indonesia', type: 'e-wallet' }).key, 'truemoney');
+    assert.equal(resolveAccountBrand({ name: 'SpeedCash', type: 'e-wallet' }).key, 'speedcash');
+    assert.equal(resolveAccountBrand({ name: 'Finpay Money', type: 'e-wallet' }).key, 'finpay');
+    assert.equal(resolveAccountBrand({ name: 'OCTO Pay CIMB', type: 'e-wallet' }).key, 'octopay');
+    assert.equal(resolveAccountBrand({ name: 'QRIS Merchant', type: 'e-wallet' }).key, 'qris');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Top Up Flazz BCA' }), 'ewallet');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Isi Saldo Mandiri e-Money' }), 'ewallet');
+  });
+
   it('detects popular Indonesian utilities, telecom, e-commerce, mobility, and subscription brands while avoiding false positives', () => {
     assert.equal(detectIndonesianBrandByName('Tagihan PLN Bulanan')?.key, 'pln');
     assert.equal(detectIndonesianBrandByName('Token Listrik Rumah')?.key, 'pln');
