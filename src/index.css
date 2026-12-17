@@ -1,8 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Commissioner", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --nw-nav-bg: #0f172a;
+  --nw-nav-bg-deep: #020617;
+  --nw-on-nav: #f8fafc;
+  --nw-nav-muted: #94a3b8;
+  --nw-nav-active: #1e293b;
+  --nw-primary: #1d4ed8;
+  --nw-primary-container: #2563eb;
+  --nw-primary-tint: #eff6ff;
+  --nw-positive: #047857;
+  --nw-positive-container: #ecfdf5;
+  --nw-warning: #b45309;
+  --nw-warning-container: #fffbeb;
+  --nw-negative: #be123c;
+  --nw-negative-container: #fff1f2;
+  --nw-bg: #f8fafc;
+  --nw-surface: #ffffff;
+  --nw-surface-low: #f1f5f9;
+  --nw-outline: #64748b;
+  --nw-outline-variant: #e2e8f0;
 }
 
 @layer base {
@@ -17,10 +40,18 @@
     min-height: 100dvh;
     overflow-x: hidden;
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--nw-bg);
+    color: var(--nw-nav-bg);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-feature-settings: "tnum" 1;
   }
 
   a[href],

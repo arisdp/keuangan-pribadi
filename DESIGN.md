@@ -3,6 +3,8 @@ name: "Nusantara Wealth"
 description: "Sistem desain buku besar dan manajemen keuangan pribadi serta usaha mikro dengan fokus keterbacaan angka, hirarki saldo, dan interaksi tenang."
 ---
 
+# Nusantara Wealth Design System
+
 ## Overview
 
 Nusantara Wealth adalah aplikasi manajemen keuangan pribadi, portofolio investasi, perencanaan utang/KPR, dan pembukuan akuntansi mandiri (mode Personal dan Usaha/Audit) untuk pengguna individu serta pemilik usaha mikro/mandiri di Indonesia yang membutuhkan ringkasan kas yang cepat dibaca serta akurasi buku besar (PSAK).

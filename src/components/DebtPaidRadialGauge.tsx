@@ -91,7 +91,7 @@ export const DebtPaidRadialGauge: React.FC<DebtPaidRadialGaugeProps> = ({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         <span
-          className={`text-[11px] font-extrabold font-mono tabular-nums ${textColorClass}`}
+          className={`text-xs font-extrabold font-mono tabular-nums ${textColorClass}`}
         >
           {displayPct}
         </span>

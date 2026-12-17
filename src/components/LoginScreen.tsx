@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  Lock,
-  User as UserIcon,
-  Shield,
+  Wallet,
+  ShieldCheck,
   ShieldAlert,
   CheckCircle2,
   Eye,
   EyeOff,
-  Mail,
   RefreshCw,
   ArrowLeft,
   Send,
@@ -25,27 +23,6 @@ interface LoginScreenProps {
   onLoginSuccess: (user: User, dataChoice: 'empty' | 'sample', isNewRegistration?: boolean) => void;
 }
 
-const VALUE_PILLARS = [
-  {
-    index: '01',
-    title: 'Arus Kas & Neraca Seimbang',
-    description:
-      'Pantau seluruh rekening, aset, dan kewajiban dalam satu ringkasan yang selalu terstruktur.',
-  },
-  {
-    index: '02',
-    title: 'Portofolio & Strategi Utang',
-    description:
-      'Evaluasi perkembangan investasi, dana darurat, dan simulasi percepatan pelunasan cicilan.',
-  },
-  {
-    index: '03',
-    title: 'Akses Lintas Perangkat',
-    description:
-      'Catatan keuangan tersimpan aman di akun pribadi Anda dan siap dibuka kapan saja.',
-  },
-];
-
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -56,6 +33,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [fullName, setFullName] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [rememberSession, setRememberSession] = useState<boolean>(true);
   const [dataChoice, setDataChoice] = useState<'empty' | 'sample'>('empty');
 
   // Forgot password state
@@ -127,6 +105,13 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         password,
       });
 
+      try {
+        localStorage.setItem('nw_remember_session', rememberSession ? '1' : '0');
+      } catch {
+        // Ignore storage quota or privacy-mode errors
+      }
+
+      setSuccess('Autentikasi berhasil. Mengarahkan ke Dashboard Keuangan...');
       onLoginSuccess(
         {
           username: data.user.username,
@@ -269,107 +254,62 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     }
   };
 
-  const headingCopy =
-    authMode === 'login'
-      ? {
-          title: 'Masuk ke Ruang Kerja',
-          subtitle: 'Gunakan akun Nusantara Wealth Anda untuk melanjutkan pencatatan keuangan.',
-        }
-      : authMode === 'register'
-        ? {
-            title: 'Buat Akun Baru',
-            subtitle: 'Siapkan ruang kerja keuangan pribadi dan pembukuan Anda dalam beberapa langkah.',
-          }
-        : {
-            title: 'Pemulihan Kata Sandi',
-            subtitle: 'Masukkan username atau email terdaftar untuk menerima tautan pemulihan.',
-          };
+  const inputClassName =
+    'w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 text-sm leading-[22px] text-slate-900 placeholder:text-slate-500 focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15 focus:outline-none transition-colors duration-150';
+
+  const labelClassName = 'block text-xs font-medium text-slate-600 tracking-[0.2px] mb-1';
 
   return (
-    <main className="min-h-dvh bg-slate-50 lg:bg-white grid grid-cols-1 lg:grid-cols-12 font-sans text-slate-900">
-      {/* Left Desktop Brand Anchor Panel */}
-      <section
-        aria-label="Tentang Nusantara Wealth"
-        className="hidden lg:flex lg:col-span-5 bg-slate-900 text-white flex-col justify-between p-10 xl:p-14 border-r border-slate-800"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 text-white font-extrabold text-lg flex items-center justify-center shrink-0">
-            N
+    <main className="min-h-dvh bg-slate-50 text-slate-900 font-sans antialiased flex flex-col items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-[390px] sm:max-w-[440px] mx-auto flex flex-col gap-6">
+        {/* Brand Header */}
+        <header className="flex flex-col items-center text-center gap-2">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900 text-slate-50 flex items-center justify-center shrink-0">
+            <Wallet className="w-[22px] h-[22px] sm:w-6 sm:h-6" aria-hidden="true" />
           </div>
-          <span className="text-base font-bold tracking-tight text-white whitespace-nowrap">
-            Nusantara Wealth
-          </span>
-        </div>
-
-        <div className="my-auto py-12 space-y-10 max-w-md">
-          <div className="space-y-4">
-            <p className="text-3xl xl:text-[2.125rem] font-bold tracking-tight text-white leading-[1.2] text-balance">
-              Kelola keuangan pribadi dengan ketepatan buku besar.
-            </p>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Satu ruang kerja tenang untuk memantau arus kas, portofolio investasi, dan rencana
-              pelunasan utang Anda secara terukur.
-            </p>
-          </div>
-
-          <div className="divide-y divide-slate-800 border-t border-slate-800">
-            {VALUE_PILLARS.map((item) => (
-              <div key={item.index} className="py-4 first:pt-5 space-y-1">
-                <div className="flex items-baseline gap-2.5">
-                  <span className="text-xs font-mono tabular-nums text-blue-400 font-semibold">
-                    {item.index}.
-                  </span>
-                  <p className="text-sm font-semibold text-white">{item.title}</p>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed pl-7">{item.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="text-xs text-slate-400 flex items-center justify-between gap-4 pt-6 border-t border-slate-800">
-          <span>Nusantara Wealth</span>
-          <span>Keuangan Pribadi &amp; Akuntansi Mandiri</span>
-        </div>
-      </section>
-
-      {/* Right Authentication Canvas */}
-      <section className="lg:col-span-7 flex flex-col justify-between min-h-dvh p-4 sm:p-8 lg:p-12 xl:p-16">
-        {/* Mobile Brand Header */}
-        <div className="lg:hidden flex items-center justify-center gap-2.5 pt-3 pb-5">
-          <div className="w-9 h-9 rounded-lg bg-slate-900 text-white font-extrabold text-base flex items-center justify-center shrink-0">
-            N
-          </div>
-          <div className="text-left">
-            <div className="text-base font-bold text-slate-900 tracking-tight leading-tight">
+          <div>
+            <h1 className="font-display text-lg leading-[26px] sm:text-2xl sm:leading-8 font-bold tracking-[-0.15px] sm:tracking-[-0.25px] text-slate-900">
               Nusantara Wealth
-            </div>
-            <div className="text-xs text-slate-600">Keuangan Pribadi &amp; Akuntansi Mandiri</div>
-          </div>
-        </div>
-
-        {/* Form Container */}
-        <div className="my-auto w-full max-w-[420px] mx-auto bg-white lg:bg-transparent border border-slate-200 lg:border-0 rounded-xl lg:rounded-none p-6 sm:p-8 lg:p-0 shadow-xs lg:shadow-none">
-          <div className="mb-6 space-y-1.5">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight text-balance">
-              {headingCopy.title}
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">{headingCopy.subtitle}</p>
+            {authMode === 'login' && (
+              <p className="text-[13px] leading-5 text-slate-600 mt-1">
+                <span className="sm:hidden">Masuk ke buku kas pribadi &amp; usaha Anda.</span>
+                <span className="hidden sm:inline lg:hidden">
+                  Masuk ke ruang kerja keuangan pribadi &amp; usaha Anda.
+                </span>
+                <span className="hidden lg:inline">
+                  Masuk ke ruang kerja keuangan pribadi &amp; buku besar usaha Anda.
+                </span>
+              </p>
+            )}
+            {authMode === 'register' && (
+              <p className="text-[13px] leading-5 text-slate-600 mt-1">
+                Buat akun baru untuk mengelola keuangan pribadi &amp; buku besar usaha Anda.
+              </p>
+            )}
+            {authMode === 'forgot' && (
+              <p className="text-[13px] leading-5 text-slate-600 mt-1">
+                Masukkan username atau email terdaftar untuk memulihkan kata sandi.
+              </p>
+            )}
           </div>
+        </header>
 
+        {/* Auth Card */}
+        <section
+          aria-label="Formulir autentikasi"
+          className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col gap-4 sm:gap-6"
+        >
           {error && (
             <div
               role="alert"
-              className="mb-5 bg-rose-50 border border-rose-200 rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-rose-800"
+              className="bg-rose-50 border border-rose-200 rounded-md p-3.5 flex items-start gap-2.5 text-xs text-rose-900"
             >
-              <ShieldAlert
-                className="h-4 w-4 text-rose-700 shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
+              <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1.5 text-left w-full min-w-0">
                 <div className="font-semibold text-rose-900">{error}</div>
                 {errorDetails && (
-                  <p className="text-xs text-rose-700 leading-relaxed break-words">
+                  <p className="text-xs text-rose-800 leading-relaxed break-words">
                     {errorDetails}
                   </p>
                 )}
@@ -379,7 +319,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       type="button"
                       disabled={testingConnection}
                       onClick={runConnectionCheck}
-                      className="w-full min-h-[44px] py-2 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 text-blue-700 font-semibold text-xs rounded-lg border border-blue-200 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full min-h-[44px] py-2 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 text-blue-700 font-semibold text-xs rounded-lg border border-blue-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${testingConnection ? 'animate-spin' : ''}`}
@@ -398,99 +338,53 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           {success && (
             <div
               role="status"
-              className="mb-5 bg-emerald-50 border border-emerald-200 rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-emerald-800 font-medium"
+              aria-live="polite"
+              className="p-2.5 px-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium text-center flex items-center justify-center gap-2"
             >
-              <CheckCircle2
-                className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
               <span className="leading-relaxed">{success}</span>
-            </div>
-          )}
-
-          {authMode !== 'forgot' && (
-            <div
-              role="tablist"
-              aria-label="Pilihan akses akun"
-              className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg mb-6"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authMode === 'login'}
-                onClick={() => switchAuthMode('login')}
-                className={`min-h-[40px] py-2 px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  authMode === 'login'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Masuk
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authMode === 'register'}
-                onClick={() => switchAuthMode('register')}
-                className={`min-h-[40px] py-2 px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  authMode === 'register'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Daftar Baru
-              </button>
             </div>
           )}
 
           <motion.div
             key={authMode}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
-                : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
+                : { duration: 0.18, ease: [0.2, 0, 0, 1] }
             }
           >
             {authMode === 'forgot' ? (
-              <div className="space-y-5">
+              <div className="flex flex-col gap-4">
                 <button
                   type="button"
                   onClick={() => switchAuthMode('login')}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] text-xs text-blue-700 hover:text-blue-800 font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 self-start min-h-[36px] text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Kembali ke halaman masuk</span>
                 </button>
 
-                <form onSubmit={handleForgotPassword} className="space-y-4">
+                <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
                   <div>
-                    <label
-                      htmlFor="forgot-identifier"
-                      className="block text-xs font-semibold text-slate-700 mb-1.5"
-                    >
-                      Username atau Email Terdaftar
+                    <label htmlFor="forgot-identifier" className={labelClassName}>
+                      Alamat Email atau Username
                     </label>
-                    <div className="relative">
-                      <Mail
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="forgot-identifier"
-                        type="text"
-                        placeholder="nama@email.com atau username"
-                        value={forgotIdentifier}
-                        onChange={(e) => setForgotIdentifier(e.target.value)}
-                        className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
-                        required
-                      />
-                    </div>
+                    <input
+                      id="forgot-identifier"
+                      type="text"
+                      placeholder="nama@email.com atau username"
+                      value={forgotIdentifier}
+                      onChange={(e) => setForgotIdentifier(e.target.value)}
+                      className={inputClassName}
+                      required
+                    />
                   </div>
 
                   {resetResult && (
-                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-left">
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-left">
                       <div className="text-xs text-emerald-700 font-semibold flex items-center gap-2">
                         <CheckCircle2
                           className="h-4 w-4 text-emerald-700 shrink-0"
@@ -522,111 +416,80 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full min-h-[46px] bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-600 text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:text-slate-600 text-white text-sm font-semibold transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {loading ? (
                       <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
                     ) : (
                       <Send className="h-4 w-4" aria-hidden="true" />
                     )}
-                    <span>
-                      {loading ? 'Mengirim instruksi...' : 'Kirim Tautan Pemulihan'}
-                    </span>
+                    <span>{loading ? 'Mengirim instruksi...' : 'Kirim Tautan Pemulihan'}</span>
                   </button>
                 </form>
               </div>
             ) : (
               <form
                 onSubmit={authMode === 'register' ? handleRegisterLocal : handleLoginLocal}
-                className="space-y-4"
+                className="flex flex-col gap-4"
               >
                 <div>
-                  <label
-                    htmlFor="auth-username"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    {authMode === 'register' ? 'Username' : 'Username atau Email'}
+                  <label htmlFor="auth-username" className={labelClassName}>
+                    {authMode === 'register' ? 'Username' : 'Alamat Email atau Username'}
                   </label>
-                  <div className="relative">
-                    <UserIcon
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="auth-username"
-                      type="text"
-                      placeholder={
-                        authMode === 'register'
-                          ? 'Pilih username unik'
-                          : 'nama@email.com atau username'
-                      }
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
-                      autoComplete="username"
-                      required
-                    />
-                  </div>
+                  <input
+                    id="auth-username"
+                    type="text"
+                    placeholder={
+                      authMode === 'register' ? 'Pilih username unik' : 'nama@email.com'
+                    }
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className={inputClassName}
+                    autoComplete="username"
+                    required
+                  />
                 </div>
 
                 {authMode === 'register' && (
                   <>
                     <div>
-                      <label
-                        htmlFor="auth-fullname"
-                        className="block text-xs font-semibold text-slate-700 mb-1.5"
-                      >
+                      <label htmlFor="auth-fullname" className={labelClassName}>
                         Nama Lengkap
                       </label>
-                      <div className="relative">
-                        <UserIcon
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-                          aria-hidden="true"
-                        />
-                        <input
-                          id="auth-fullname"
-                          type="text"
-                          autoComplete="name"
-                          placeholder="Nama lengkap Anda"
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
-                          required
-                        />
-                      </div>
+                      <input
+                        id="auth-fullname"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Nama lengkap Anda"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className={inputClassName}
+                        required
+                      />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="auth-email"
-                        className="block text-xs font-semibold text-slate-700 mb-1.5"
-                      >
+                      <label htmlFor="auth-email" className={labelClassName}>
                         Alamat Email <span className="font-normal text-slate-500">(opsional)</span>
                       </label>
-                      <div className="relative">
-                        <Mail
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-                          aria-hidden="true"
-                        />
-                        <input
-                          id="auth-email"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="nama@email.com"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
-                        />
-                      </div>
+                      <input
+                        id="auth-email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="nama@email.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={inputClassName}
+                      />
                     </div>
                   </>
                 )}
 
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center justify-between gap-2 mb-1">
                     <label
                       htmlFor="auth-password"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="text-xs font-medium text-slate-600 tracking-[0.2px]"
                     >
                       Kata Sandi
                     </label>
@@ -637,17 +500,14 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                           setForgotIdentifier(username);
                           switchAuthMode('forgot');
                         }}
-                        className="text-xs text-blue-700 hover:text-blue-800 font-semibold cursor-pointer whitespace-nowrap"
+                        className="text-xs font-medium text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
                       >
-                        Lupa kata sandi?
+                        <span className="lg:hidden">Lupa sandi?</span>
+                        <span className="hidden lg:inline">Lupa kata sandi?</span>
                       </button>
                     )}
                   </div>
                   <div className="relative">
-                    <Lock
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-                      aria-hidden="true"
-                    />
                     <input
                       id="auth-password"
                       type={showPassword ? 'text' : 'password'}
@@ -656,7 +516,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       }
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg pl-10 pr-12 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none transition-colors"
+                      className={`${inputClassName} pr-12`}
                       autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
                       required
                     />
@@ -664,27 +524,42 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 w-10 h-10 flex items-center justify-center rounded-md transition-colors cursor-pointer"
+                      aria-pressed={showPassword}
+                      className="w-[44px] h-[44px] absolute right-0 top-0 inline-flex items-center justify-center text-slate-600 hover:text-slate-900 rounded-r-lg transition-colors cursor-pointer"
                     >
                       {showPassword ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        <Eye className="h-5 w-5" aria-hidden="true" />
                       ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
+                        <EyeOff className="h-5 w-5" aria-hidden="true" />
                       )}
                     </button>
                   </div>
                 </div>
 
+                {authMode === 'login' && (
+                  <label className="hidden lg:inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={rememberSession}
+                      onChange={(e) => setRememberSession(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-blue-700 accent-blue-700 focus:ring-blue-700 cursor-pointer"
+                    />
+                    <span className="text-[13px] leading-5 text-slate-600">
+                      Pertahankan sesi di perangkat ini
+                    </span>
+                  </label>
+                )}
+
                 {authMode === 'register' && (
-                  <fieldset className="pt-2 space-y-2.5">
-                    <legend className="text-xs font-semibold text-slate-700">
+                  <fieldset className="pt-1 space-y-2">
+                    <legend className="text-xs font-medium text-slate-600 tracking-[0.2px]">
                       Kondisi Awal Ruang Kerja
                     </legend>
                     <div className="grid grid-cols-1 gap-2">
                       <label
                         className={`flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
                           dataChoice === 'empty'
-                            ? 'border-blue-600 bg-blue-50/40'
+                            ? 'border-blue-700 bg-blue-50/50'
                             : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
@@ -693,9 +568,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                           name="dataChoice"
                           checked={dataChoice === 'empty'}
                           onChange={() => setDataChoice('empty')}
-                          className="mt-0.5 text-blue-600"
+                          className="mt-0.5 accent-blue-700 cursor-pointer"
                         />
-                        <div className="text-left">
+                        <div className="text-left min-w-0">
                           <span className="block text-xs font-semibold text-slate-900">
                             Mulai dari Saldo Rp 0
                           </span>
@@ -707,7 +582,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                       <label
                         className={`flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
                           dataChoice === 'sample'
-                            ? 'border-blue-600 bg-blue-50/40'
+                            ? 'border-blue-700 bg-blue-50/50'
                             : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
@@ -716,9 +591,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                           name="dataChoice"
                           checked={dataChoice === 'sample'}
                           onChange={() => setDataChoice('sample')}
-                          className="mt-0.5 text-blue-600"
+                          className="mt-0.5 accent-blue-700 cursor-pointer"
                         />
-                        <div className="text-left">
+                        <div className="text-left min-w-0">
                           <span className="block text-xs font-semibold text-slate-900">
                             Muat Data Simulasi
                           </span>
@@ -734,36 +609,67 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full min-h-[46px] bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-600 text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 mt-2 cursor-pointer"
+                  className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:text-slate-600 text-white text-sm font-semibold transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {loading ? (
+                  {loading && (
                     <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
-                  ) : null}
+                  )}
                   <span>
                     {loading
                       ? authMode === 'register'
                         ? 'Membuat akun...'
                         : 'Sedang masuk...'
                       : authMode === 'register'
-                        ? 'Buat Akun'
-                        : 'Masuk'}
+                        ? 'Buat Akun Ruang Kerja'
+                        : 'Masuk ke Ruang Kerja'}
                   </span>
                 </button>
               </form>
             )}
           </motion.div>
 
-          <div className="mt-8 pt-5 border-t border-slate-200 flex items-center gap-2.5 text-xs text-slate-600">
-            <Shield className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
-            <span>Data keuangan Anda tersimpan aman dan terlindungi secara privat.</span>
-          </div>
-        </div>
+          {/* Subtle Mode Switcher */}
+          {authMode !== 'forgot' && (
+            <div className="text-center text-xs text-slate-600">
+              {authMode === 'login' ? (
+                <>
+                  Belum punya akun?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode('register')}
+                    className="font-semibold text-blue-700 hover:underline cursor-pointer"
+                  >
+                    Daftar akun baru
+                  </button>
+                </>
+              ) : (
+                <>
+                  Sudah punya akun?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchAuthMode('login')}
+                    className="font-semibold text-blue-700 hover:underline cursor-pointer"
+                  >
+                    Masuk ke Ruang Kerja
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
-        {/* Quiet Mobile Footer */}
-        <footer className="lg:hidden text-center text-xs text-slate-500 pt-6 pb-2">
-          Nusantara Wealth
-        </footer>
-      </section>
+          {/* Security / Standard Footer */}
+          <div className="pt-3 sm:pt-4 border-t border-slate-200 flex items-center justify-center gap-1.5 text-xs font-medium text-slate-600">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Enkripsi AES-256 • PSAK</span>
+            <span className="hidden sm:inline lg:hidden">
+              Enkripsi AES-256 • Buku Besar PSAK
+            </span>
+            <span className="hidden lg:inline">
+              Enkripsi AES-256 • Standar Buku Besar PSAK
+            </span>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

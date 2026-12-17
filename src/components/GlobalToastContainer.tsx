@@ -44,7 +44,7 @@ export const GlobalToastContainer: React.FC = () => {
             <div className="flex-1 min-w-0">
               <h4 className="text-xs font-bold leading-snug tracking-tight text-white">{toast.title}</h4>
               {toast.message && (
-                <p className="text-[11px] font-medium text-slate-300 mt-0.5 leading-relaxed break-words">
+                <p className="text-xs font-medium text-slate-300 mt-0.5 leading-relaxed break-words">
                   {toast.message}
                 </p>
               )}

@@ -309,7 +309,7 @@ export const KprInterestRateWhatIfCard: React.FC<KprInterestRateWhatIfCardProps>
               className="w-full accent-slate-900 cursor-pointer"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-mono tabular-nums">
               <span>0%</span>
               <div className="flex flex-wrap items-center gap-1.5 font-sans">
                 {quickRateDeltas.map((delta) => {
@@ -467,7 +467,7 @@ export const KprInterestRateWhatIfCard: React.FC<KprInterestRateWhatIfCardProps>
               <span className="font-semibold text-slate-800">
                 Perbandingan Kurva Sisa Pokok KPR: Bunga Awal ({simulation.baselineRate.toFixed(1)}%) vs Simulasi ({simulation.simulatedRate.toFixed(1)}%)
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-xs text-slate-500">
                 Mode: {lockMode === 'fixed-payment' ? 'Cicilan Tetap' : 'Tenor Tetap'}
               </span>
             </div>

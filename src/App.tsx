@@ -4306,7 +4306,7 @@ export default function App() {
                     ? 'Gagal Memuat Data dari PostgreSQL'
                     : 'Menyinkronkan Ledger PostgreSQL...'}
                 </h2>
-                <p className="text-[11px] font-medium text-slate-400 mt-0.5 truncate">
+                <p className="text-xs font-medium text-slate-400 mt-0.5 truncate">
                   PostgreSQL Single Source of Truth · @{currentUser.username}
                 </p>
               </div>
@@ -4319,7 +4319,7 @@ export default function App() {
                 aria-haspopup="listbox"
                 aria-expanded={showPgStatusMenu}
                 onClick={() => setShowPgStatusMenu((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${activeStatusMeta.badgeClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold tracking-wide transition-colors duration-150 cursor-pointer ${activeStatusMeta.badgeClass}`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${activeStatusMeta.dotClass}`} />
                 <span>{pgCardStatus}</span>
@@ -4349,7 +4349,7 @@ export default function App() {
                         setPgCardStatus(option.value);
                         setShowPgStatusMenu(false);
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${isSelected
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isSelected
                           ? 'bg-slate-800 text-white'
                           : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
                         }`}
@@ -4358,7 +4358,7 @@ export default function App() {
                         <span className={`h-1.5 w-1.5 rounded-full ${option.optionDotClass}`} />
                         <span>{option.value}</span>
                       </span>
-                      {isSelected && <span className="text-[10px] text-blue-400 font-bold">✓</span>}
+                      {isSelected && <span className="text-xs text-blue-400 font-bold">✓</span>}
                     </button>
                   );
                 })}
@@ -4376,7 +4376,7 @@ export default function App() {
                     <p className="text-xs text-slate-300 leading-relaxed">
                       Untuk menjaga konsistensi saldo dan mencegah perbedaan data antar komputer, aplikasi hanya memuat data langsung dari PostgreSQL.
                     </p>
-                    <div className="p-3 bg-rose-950/60 border border-rose-800/60 rounded-xl text-[11px] font-mono text-rose-300 break-words">
+                    <div className="p-3 bg-rose-950/60 border border-rose-800/60 rounded-xl text-xs font-mono text-rose-300 break-words">
                       {pgHydrationError}
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
@@ -4403,7 +4403,7 @@ export default function App() {
                       Mengambil data rekening, transaksi, Master COA, kategori, dan portofolio aset terbaru untuk{' '}
                       <strong className="text-white">{currentUser.fullName || currentUser.username}</strong>.
                     </p>
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-[11px] font-semibold text-blue-300">
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs font-semibold text-blue-300">
                       <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-400" />
                       <span>Sinkronisasi aktif dengan database</span>
                     </div>
@@ -4411,12 +4411,12 @@ export default function App() {
                 )}
               </div>
 
-              <div className="p-4 md:p-5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2.5 text-[11px]">
+              <div className="p-4 md:p-5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/70">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Ringkasan Sesi
                   </span>
-                  <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                  <span className="font-mono text-xs tabular-nums text-slate-400">
                     Muat #{pgReloadCounter + 1}
                   </span>
                 </div>
@@ -4446,19 +4446,19 @@ export default function App() {
               {/* Sub-Kategori Aset: Properti & Kendaraan */}
               <div className="p-4 md:p-5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Sub-Kategori Aset
                   </span>
                   {pgAssetSubCategory !== 'all' ? (
                     <button
                       type="button"
                       onClick={() => setPgAssetSubCategory('all')}
-                      className="text-[10px] font-semibold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+                      className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
                     >
                       Tampilkan Semua
                     </button>
                   ) : (
-                    <span className="text-[10px] text-slate-500">Properti &amp; Kendaraan</span>
+                    <span className="text-xs text-slate-500">Properti &amp; Kendaraan</span>
                   )}
                 </div>
 
@@ -4484,10 +4484,10 @@ export default function App() {
                       <Home className="h-3.5 w-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-bold leading-tight truncate">
+                      <span className="block text-xs font-bold leading-tight truncate">
                         Properti
                       </span>
-                      <span className="block text-[10px] font-mono tabular-nums text-slate-400 mt-1">
+                      <span className="block text-xs font-mono tabular-nums text-slate-400 mt-1">
                         {propertyAssetsCount} aset
                       </span>
                       <span className="block text-[9.5px] font-mono tabular-nums text-slate-500 truncate mt-0.5">
@@ -4517,10 +4517,10 @@ export default function App() {
                       <Car className="h-3.5 w-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-bold leading-tight truncate">
+                      <span className="block text-xs font-bold leading-tight truncate">
                         Kendaraan
                       </span>
-                      <span className="block text-[10px] font-mono tabular-nums text-slate-400 mt-1">
+                      <span className="block text-xs font-mono tabular-nums text-slate-400 mt-1">
                         {vehicleAssetsCount} aset
                       </span>
                       <span className="block text-[9.5px] font-mono tabular-nums text-slate-500 truncate mt-0.5">
@@ -4531,7 +4531,7 @@ export default function App() {
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-800/70 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                  <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="text-slate-400">
                       Filter:{' '}
                       <strong className="font-semibold text-slate-200">
@@ -4547,7 +4547,7 @@ export default function App() {
                       {selectedAssetSubCategoryItems.slice(0, 2).map((asset) => (
                         <div
                           key={asset.id}
-                          className="flex items-center justify-between gap-2 text-[10px] px-2 py-1 rounded-lg bg-slate-900/70 border border-slate-800/70"
+                          className="flex items-center justify-between gap-2 text-xs px-2 py-1 rounded-lg bg-slate-900/70 border border-slate-800/70"
                         >
                           <span className="text-slate-300 truncate">{asset.name}</span>
                           <span className="font-mono tabular-nums text-slate-400 shrink-0">
@@ -4562,7 +4562,7 @@ export default function App() {
                       )}
                     </div>
                   ) : (
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       Belum ada aset terdaftar pada kategori {selectedAssetSubCategoryLabel.toLowerCase()}.
                     </p>
                   )}
@@ -4578,7 +4578,7 @@ export default function App() {
                   whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 28, mass: 0.7 }}
                   onClick={() => setShowPgCardMetadata((prev) => !prev)}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-950/40 border border-slate-800/80 text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-950/40 border border-slate-800/80 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer"
                 >
                   <span>{showPgCardMetadata ? 'Sembunyikan Detail Metadata' : 'Lihat Detail Metadata'}</span>
                   <motion.span
@@ -4669,7 +4669,7 @@ export default function App() {
                               },
                           },
                         }}
-                        className="origin-top p-4 rounded-xl bg-slate-950/75 border border-slate-800/90 text-left space-y-2.5 text-[11px]"
+                        className="origin-top p-4 rounded-xl bg-slate-950/75 border border-slate-800/90 text-left space-y-2.5 text-xs"
                       >
                         <motion.div
                           variants={{
@@ -4700,13 +4700,13 @@ export default function App() {
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-slate-400">ID Pengguna</span>
-                            <span className="font-mono text-[10px] text-slate-300 truncate max-w-[190px]" title={syncUserId}>
+                            <span className="font-mono text-xs text-slate-300 truncate max-w-[190px]" title={syncUserId}>
                               {syncUserId}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-slate-400">Sumber Data</span>
-                            <span className="font-mono text-[10px] text-blue-300">PostgreSQL Ledger</span>
+                            <span className="font-mono text-xs text-blue-300">PostgreSQL Ledger</span>
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-slate-400">Percobaan Muat</span>
@@ -4731,12 +4731,12 @@ export default function App() {
                           <div className="flex items-center justify-between gap-2">
                             <label
                               htmlFor="pg-card-custom-note"
-                              className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                              className="text-xs font-semibold uppercase tracking-wider text-slate-400"
                             >
                               Catatan Kustom
                             </label>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                              <span className="font-mono text-xs tabular-nums text-slate-500">
                                 {pgCardNote.length}/200
                               </span>
                               {pgCardNote.length > 0 && (
@@ -4760,7 +4760,7 @@ export default function App() {
                                       setPgNoteSaveState('idle');
                                     }, 1500);
                                   }}
-                                  className="text-[10px] font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+                                  className="text-xs font-semibold text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
                                 >
                                   Hapus
                                 </button>
@@ -4800,7 +4800,7 @@ export default function App() {
                                 }, 320);
                               }}
                               placeholder="Tambahkan catatan kustom untuk kartu ini..."
-                              className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 pt-2 pb-6 text-[11px] text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
+                              className="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 pt-2 pb-6 text-xs text-slate-100 placeholder:text-slate-500 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/60 transition"
                             />
                             <div
                               aria-live="polite"
@@ -4867,7 +4867,7 @@ export default function App() {
                           }}
                           className="pt-2.5 mt-2 border-t border-slate-800/80 space-y-1.5"
                         >
-                          <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
                             Pintasan Cepat
                           </span>
                           <div className="grid grid-cols-3 gap-1.5">
@@ -4891,7 +4891,7 @@ export default function App() {
                                 setPgMetadataCopied(true);
                                 window.setTimeout(() => setPgMetadataCopied(false), 1800);
                               }}
-                              className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${pgMetadataCopied
+                              className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${pgMetadataCopied
                                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                                   : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-slate-600'
                                 }`}
@@ -4908,7 +4908,7 @@ export default function App() {
                               type="button"
                               whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
                               onClick={() => setPgReloadCounter((c) => c + 1)}
-                              className="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-200 hover:bg-blue-500/15 hover:border-blue-500/40 hover:text-blue-200 text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-200 hover:bg-blue-500/15 hover:border-blue-500/40 hover:text-blue-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <RefreshCw className="h-3 w-3 shrink-0 text-blue-400" />
                               <span>Muat Ulang</span>
@@ -4920,7 +4920,7 @@ export default function App() {
                               onClick={() =>
                                 setPgCardStatus((prev) => (prev === 'Selesai' ? 'Aktif' : 'Selesai'))
                               }
-                              className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${pgCardStatus === 'Selesai'
+                              className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${pgCardStatus === 'Selesai'
                                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20'
                                   : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-emerald-500/15 hover:border-emerald-500/40 hover:text-emerald-200'
                                 }`}
@@ -5189,11 +5189,11 @@ export default function App() {
                         <span className="truncate">Audit Akuntansi</span>
                       </span>
                       {totalSyncedIssues > 0 ? (
-                        <span className="text-[11px] font-mono tabular-nums font-bold text-rose-400 shrink-0">
+                        <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
                           {totalSyncedIssues}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-emerald-400/90 shrink-0">
+                        <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
                           OK
                         </span>
                       )}
@@ -5304,7 +5304,7 @@ export default function App() {
               <p className="text-xs font-bold text-slate-100 truncate">
                 {currentUser?.fullName || 'Pengguna'}
               </p>
-              <p className="text-[11px] text-slate-400 font-medium truncate">
+              <p className="text-xs text-slate-400 font-medium truncate">
                 @{currentUser?.username || 'user'}
               </p>
             </div>
@@ -5384,7 +5384,7 @@ export default function App() {
             >
               {NAV_GROUPS.map((group) => (
                 <div key={group.groupName} className="space-y-1">
-                  <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
+                  <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
                     {group.groupName}
                   </div>
                   {group.items.map((tab) => {
@@ -5455,7 +5455,7 @@ export default function App() {
                   glAccountMismatchCount;
                 return (
                   <div className="space-y-1">
-                    <div className="px-2 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
+                    <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
                       Audit, Keamanan &amp; Sistem
                     </div>
                     <button
@@ -5479,7 +5479,7 @@ export default function App() {
                           {totalSyncedIssues}
                         </span>
                       ) : (
-                        <span className="text-[10px] text-emerald-400">OK</span>
+                        <span className="text-xs text-emerald-400">OK</span>
                       )}
                     </button>
                     <button
@@ -5569,7 +5569,7 @@ export default function App() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-100 truncate">{currentUser?.fullName || 'Pengguna'}</p>
-                    <p className="text-[11px] text-slate-400 truncate">@{currentUser?.username || 'user'}</p>
+                    <p className="text-xs text-slate-400 truncate">@{currentUser?.username || 'user'}</p>
                   </div>
                 </div>
                 <button
@@ -5910,7 +5910,7 @@ export default function App() {
         </main>
 
         {/* MODERN FOOTER */}
-        <footer className="bg-white border-t border-slate-200 py-4 text-center text-[10px] text-slate-400 font-bold uppercase tracking-widest shrink-0">
+        <footer className="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400 font-bold uppercase tracking-widest shrink-0">
           <p>Nusantara Wealth Keuangan AI • Powered by Gemini & Professional Polish Design</p>
         </footer>
 

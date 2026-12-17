@@ -113,7 +113,7 @@ export const DebtPayoffTrendsChart: React.FC<DebtPayoffTrendsChartProps> = ({
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
             Memantau penurunan total seluruh utang berbunga (pinjaman, KPR, kartu kredit, &amp; PayLater dengan APR &gt; 0%) dari bulan ke bulan dibanding posisi awal Anda.
           </p>
-          <div className="text-[11px] text-slate-500 font-medium pt-0.5">
+          <div className="text-xs text-slate-500 font-medium pt-0.5">
             <span>{trends.activeInterestBearingCount} utang berbunga aktif</span>
             {trends.paidOffInterestBearingCount > 0 && (
               <>
@@ -249,7 +249,7 @@ export const DebtPayoffTrendsChart: React.FC<DebtPayoffTrendsChartProps> = ({
       </div>
 
       {/* Inline Legend & Single-Month Hint */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span
@@ -312,7 +312,7 @@ export const DebtPayoffTrendsChart: React.FC<DebtPayoffTrendsChartProps> = ({
                   <div className="bg-white border border-slate-200 rounded-lg shadow-md p-3 text-xs space-y-1.5 min-w-[245px]">
                     <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-1">
                       <span className="font-bold text-slate-900">{pt.label}</span>
-                      <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                      <span className="text-xs text-slate-500 font-mono tabular-nums">
                         {pt.activeDebtCount} utang aktif
                       </span>
                     </div>

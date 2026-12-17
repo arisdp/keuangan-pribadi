@@ -501,7 +501,7 @@ export const BackupDetailsDrawer: React.FC<BackupDetailsDrawerProps> = ({
         <span className="flex items-center gap-2 shrink-0">
           {summaryBadge && (
             <span
-              className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-mono tabular-nums ${tokens.drawerBadgeClass}`}
+              className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-mono tabular-nums ${tokens.drawerBadgeClass}`}
             >
               {summaryBadge}
             </span>
@@ -590,14 +590,14 @@ export const BackupDetailsDrawer: React.FC<BackupDetailsDrawerProps> = ({
                     }
                     className="rounded-lg bg-slate-900/85 border border-slate-800/80 px-3 py-2.5 space-y-0.5"
                   >
-                    <div className="text-[11px] font-medium text-slate-400 truncate">
+                    <div className="text-xs font-medium text-slate-400 truncate">
                       {item.label}
                     </div>
                     <div className="text-xs font-bold font-mono tabular-nums text-white truncate">
                       {item.value}
                     </div>
                     {item.hint && (
-                      <div className="text-[10px] text-slate-400 leading-snug truncate">
+                      <div className="text-xs text-slate-400 leading-snug truncate">
                         {item.hint}
                       </div>
                     )}
@@ -606,7 +606,7 @@ export const BackupDetailsDrawer: React.FC<BackupDetailsDrawerProps> = ({
               </div>
 
               {footerNote && (
-                <div className="pt-2.5 border-t border-slate-800/80 flex items-center gap-2 text-[11px] text-slate-400">
+                <div className="pt-2.5 border-t border-slate-800/80 flex items-center gap-2 text-xs text-slate-400">
                   <ShieldCheck className={`h-3.5 w-3.5 shrink-0 ${tokens.drawerIconClass}`} />
                   <span className="leading-snug">{footerNote}</span>
                 </div>
@@ -728,12 +728,12 @@ export const MiniSparklineStatsRow: React.FC<MiniSparklineStatsRowProps> = ({
           >
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[11px] font-medium text-slate-400 truncate">
+                <span className="text-xs font-medium text-slate-400 truncate">
                   {item.label}
                 </span>
                 {item.deltaLabel && (
                   <span
-                    className={`text-[10px] font-mono tabular-nums font-semibold shrink-0 ${toneStyle.deltaClass}`}
+                    className={`text-xs font-mono tabular-nums font-semibold shrink-0 ${toneStyle.deltaClass}`}
                   >
                     {item.deltaLabel}
                   </span>

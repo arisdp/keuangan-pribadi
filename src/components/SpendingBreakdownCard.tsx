@@ -173,7 +173,7 @@ export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
 
                 {/* Center Donut Readout (pointer-events-none so hover stays on slices) */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                  <span className="text-[11px] font-medium text-slate-500 max-w-[130px] truncate">
+                  <span className="text-xs font-medium text-slate-500 max-w-[130px] truncate">
                     {activeSlice ? activeSlice.name : 'Total Pengeluaran'}
                   </span>
                   <span className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 font-mono tabular-nums">
@@ -181,7 +181,7 @@ export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
                       activeSlice ? activeSlice.amount : breakdown.totalExpenses
                     )}
                   </span>
-                  <span className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500">
+                  <span className="mt-0.5 text-xs font-mono tabular-nums text-slate-500">
                     {activeSlice
                       ? `${activeSlice.percentage.toFixed(1)}% dari total`
                       : breakdown.periodLabel}
@@ -230,7 +230,7 @@ export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
                               <div className="text-xs font-semibold text-slate-800 truncate">
                                 {cat.name}
                               </div>
-                              <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                              <div className="text-xs text-slate-500 font-mono tabular-nums">
                                 {cat.transactionCount} transaksi
                                 {cat.isGroupedInOthers ? ' · grup Lainnya' : ''}
                               </div>
@@ -241,7 +241,7 @@ export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
                             <div className="text-xs font-bold text-slate-900">
                               {formatterIDR.format(cat.amount)}
                             </div>
-                            <div className="text-[11px] font-medium text-slate-500">
+                            <div className="text-xs font-medium text-slate-500">
                               {cat.percentage.toFixed(1)}%
                             </div>
                           </div>

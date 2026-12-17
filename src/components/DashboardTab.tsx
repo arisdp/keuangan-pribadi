@@ -748,7 +748,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 <span>Gain / Loss</span>
                 <span
                   className={`font-mono tabular-nums font-semibold ${
-                    totalInvestmentGain >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                    totalInvestmentGain >= 0 ? 'text-emerald-700' : 'text-rose-600'
                   }`}
                 >
                   <AnimatedKpiNumber
@@ -781,7 +781,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
               <span className="flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                <Building2 className="h-3.5 w-3.5 text-amber-700" />
                 Aset Tetap (Net)
               </span>
               <span className="font-mono tabular-nums text-xs text-slate-400">
@@ -819,7 +819,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                 <span>Penyesuaian / Susut</span>
                 <span
                   className={`font-mono tabular-nums font-semibold ${
-                    totalFixedAssetNetChange >= 0 ? 'text-emerald-600' : 'text-amber-700'
+                    totalFixedAssetNetChange >= 0 ? 'text-emerald-700' : 'text-amber-700'
                   }`}
                 >
                   <AnimatedKpiNumber
@@ -1089,7 +1089,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                             </span>
                             <span
                               className={`font-mono tabular-nums text-xs font-semibold ${
-                                gain >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                                gain >= 0 ? 'text-emerald-700' : 'text-rose-600'
                               }`}
                             >
                               {gain >= 0 ? '+' : ''}
@@ -1191,7 +1191,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
                                     <span
                                       className={`font-mono tabular-nums font-semibold ${
                                         val.totalNetValueChange >= 0
-                                          ? 'text-emerald-600'
+                                          ? 'text-emerald-700'
                                           : 'text-amber-700'
                                       }`}
                                     >
@@ -1419,13 +1419,13 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
               </span>
               <div className="flex items-center gap-1 lg:justify-end">
                 {sixMonthDelta >= 0 ? (
-                  <ArrowUpRight className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <ArrowUpRight className="h-4 w-4 text-emerald-700 shrink-0" />
                 ) : (
                   <ArrowDownRight className="h-4 w-4 text-rose-600 shrink-0" />
                 )}
                 <span
                   className={`text-sm font-black font-mono tabular-nums ${
-                    sixMonthDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                    sixMonthDelta >= 0 ? 'text-emerald-700' : 'text-rose-600'
                   }`}
                 >
                   {sixMonthDelta >= 0 ? '+' : ''}
@@ -1453,7 +1453,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
                   </span>
                   <span
                     className={`text-xs font-mono tabular-nums font-bold ${
-                      trendResult.projectedDeltaAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                      trendResult.projectedDeltaAmount >= 0 ? 'text-emerald-700' : 'text-rose-600'
                     }`}
                   >
                     ({trendResult.projectedDeltaAmount >= 0 ? '+' : ''}
@@ -1691,7 +1691,7 @@ export const TrendNetWorthChart: React.FC<TrendNetWorthChartProps> = ({
             Estimasi laju bersih:{' '}
             <span
               className={`font-mono tabular-nums font-bold ${
-                trendResult.blendedMonthlyGrowth >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                trendResult.blendedMonthlyGrowth >= 0 ? 'text-emerald-700' : 'text-rose-600'
               }`}
             >
               {trendResult.blendedMonthlyGrowth >= 0 ? '+' : ''}
@@ -3592,7 +3592,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       </div>
                       <div className="text-right font-mono tabular-nums shrink-0">
                         <span className="font-bold text-slate-900 block">{formatValue(acc.projectedEndingBalance)}</span>
-                        <span className={`text-xs font-bold block ${acc.estimatedChange >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        <span className={`text-xs font-bold block ${acc.estimatedChange >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                           {acc.estimatedChange >= 0 ? '+' : ''}{formatValue(acc.estimatedChange)}
                         </span>
                       </div>
@@ -3623,7 +3623,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             />
             <div className="bg-white px-5 py-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2.5">
-                <Target className={`h-4 w-4 shrink-0 ${budgetDisciplineSummary.isHealthy ? 'text-emerald-600' : 'text-amber-600'}`} />
+                <Target className={`h-4 w-4 shrink-0 ${budgetDisciplineSummary.isHealthy ? 'text-emerald-700' : 'text-amber-700'}`} />
                 <span className="font-bold text-slate-800">Disiplin Anggaran Bulan Ini:</span>
                 <span className={`font-semibold ${budgetDisciplineSummary.isHealthy ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {budgetDisciplineSummary.label}
@@ -4015,12 +4015,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         {/* Ringkasan Arus Kas Kalender */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
           <div className="flex items-center space-x-3 bg-white p-3 rounded-lg border border-slate-200/60 shadow-xs">
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+            <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg">
               <TrendingUp className="h-4 w-4" />
             </div>
             <div>
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-extrabold block">Pemasukan Bulan Ini</span>
-              <span className="text-sm font-bold text-emerald-600 font-mono">{formatValue(calMonthlyIncome)}</span>
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-extrabold block">Pemasukan Bulan Ini</span>
+              <span className="text-sm font-bold text-emerald-700 font-mono">{formatValue(calMonthlyIncome)}</span>
             </div>
           </div>
 
@@ -4029,7 +4029,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <TrendingDown className="h-4 w-4" />
             </div>
             <div>
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-extrabold block">Pengeluaran Bulan Ini</span>
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-extrabold block">Pengeluaran Bulan Ini</span>
               <span className="text-sm font-bold text-rose-500 font-mono">{formatValue(calMonthlyOutflow)}</span>
             </div>
           </div>
@@ -4039,8 +4039,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <Wallet className="h-4 w-4" />
             </div>
             <div>
-              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-extrabold block">Aliran Bersih (Net)</span>
-              <span className={`text-sm font-bold font-mono ${calMonthlyNetFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-extrabold block">Aliran Bersih (Net)</span>
+              <span className={`text-sm font-bold font-mono ${calMonthlyNetFlow >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                 {isFocusMode ? 'Rp ••••••' : (calMonthlyNetFlow >= 0 ? '+' : '') + formatterIDR.format(calMonthlyNetFlow)}
               </span>
             </div>
@@ -4118,12 +4118,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
                     <div className="space-y-0.5 mt-1.5 w-full">
                       {income > 0 && (
-                        <div className="text-[9px] font-extrabold text-emerald-600 leading-none truncate font-mono">
+                        <div className="text-xs font-extrabold text-emerald-700 leading-none truncate font-mono">
                           +{formatCompactValue(income)}
                         </div>
                       )}
                       {outflow > 0 && (
-                        <div className="text-[9px] font-extrabold text-rose-500 leading-none truncate font-mono">
+                        <div className="text-xs font-extrabold text-rose-500 leading-none truncate font-mono">
                           -{formatCompactValue(outflow)}
                         </div>
                       )}
@@ -4154,7 +4154,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </h4>
             </div>
             {selectedDateStr === systemTodayStr && (
-              <span className="text-[9px] bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
+              <span className="text-xs bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
                 Hari Ini
               </span>
             )}
@@ -4219,7 +4219,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold text-slate-800 text-xs">{tx.category}</span>
-                            <span className="text-[9px] text-slate-300 font-semibold">•</span>
+                            <span className="text-xs text-slate-300 font-semibold">•</span>
                             <span className="inline-flex items-center gap-1 text-xs text-slate-600 font-semibold">
                               {matchedAcc && <AccountBrandBadge account={matchedAcc} size="xs" />}
                               <span>{accountName}</span>
@@ -4232,11 +4232,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       </div>
 
                       <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
-                        <span className="text-[9px] uppercase tracking-wider font-extrabold text-slate-400 sm:hidden">
+                        <span className="text-xs uppercase tracking-wider font-extrabold text-slate-400 sm:hidden">
                           {typeLabel}
                         </span>
                         <span className={`text-xs font-mono tabular-nums font-black ${
-                          tx.type === 'income' ? 'text-emerald-600' : 'text-slate-800'
+                          tx.type === 'income' ? 'text-emerald-700' : 'text-slate-800'
                         }`}>
                           {tx.type === 'income' ? '+' : '-'}{formatValue(tx.amount)}
                         </span>

@@ -398,7 +398,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                   Mutasi Terpusat
                 </h3>
               </div>
-              <p className="text-[11px] text-slate-300 leading-relaxed">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 Pencatatan mutasi masuk dan keluar untuk Dana Darurat sekarang terintegrasi dan dilakukan secara terpadu melalui menu <strong>Jurnal Transaksi</strong>.
               </p>
               <div className="bg-slate-950 p-3 rounded-lg border border-slate-850 space-y-1">
