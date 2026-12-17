@@ -859,6 +859,40 @@ test('Loan provider preset engine calculates SPinjam, SPayLater, GoPay Pinjam, K
   assert.equal(kta12.netDisbursedAmount, 9_850_000);
   assert.equal(kta12.totalInterest, 1_200_000);
   assert.equal(kta12.totalObligation, 11_200_000);
+
+  // 5. SPinjam real annuity (2-decimal effective rate): Rp 1.200.000, 6x, 3.95%/bln -> Rp 247.419/bln
+  const spinjamReal = calculateLoanFromProviderRule({
+    providerId: 'spinjam',
+    principal: 1_200_000,
+    tenorMonths: 6,
+    monthlyFlatRatePct: 3.95,
+    adminFeePct: 1.0,
+    adminFeeMode: 'deduct_disbursement',
+    calculationMethod: 'effective_annuity_2dec',
+  });
+  assert.equal(spinjamReal.effectiveMonthlyRatePct, 6.44);
+  assert.equal(spinjamReal.monthlyInstallment, 247_419);
+  assert.equal(spinjamReal.totalObligation, 1_484_514);
+  assert.equal(spinjamReal.totalInterest, 284_514);
+  assert.equal(spinjamReal.netDisbursedAmount, 1_188_000);
+  assert.equal(spinjamReal.isInstallmentOverridden, false);
+  assert.ok(spinjamReal.effectiveApr > 77 && spinjamReal.effectiveApr < 85);
+
+  // 6. Optional actual installment override reconciles exact total obligation & IRR APR
+  const spinjamOverride = calculateLoanFromProviderRule({
+    providerId: 'spinjam',
+    principal: 1_200_000,
+    tenorMonths: 6,
+    monthlyFlatRatePct: 3.95,
+    adminFeePct: 1.0,
+    adminFeeMode: 'deduct_disbursement',
+    overrideMonthlyInstallment: 247_500,
+  });
+  assert.equal(spinjamOverride.isInstallmentOverridden, true);
+  assert.equal(spinjamOverride.monthlyInstallment, 247_500);
+  assert.equal(spinjamOverride.totalObligation, 1_485_000);
+  assert.equal(spinjamOverride.totalInterest, 285_000);
+  assert.ok(spinjamOverride.effectiveApr > spinjamReal.effectiveApr);
 });
 
 test('Monthly cash flow analyzer reserves adaptive safety buffer and allocates extra funds to highest-interest debt', () => {

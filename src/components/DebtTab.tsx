@@ -39,8 +39,10 @@ import {
 } from '../utils/kprPresets';
 import {
   LoanProviderPresetId,
+  LoanCalculationMethod,
   AdminFeeMode,
   getLoanProviderPreset,
+  getDefaultLoanCalculationMethod,
   calculateLoanFromProviderRule,
   toLoanProviderPresets,
 } from '../utils/loanProviderPresets';
@@ -271,6 +273,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [loanAdminFeeMode, setLoanAdminFeeMode] = useState<AdminFeeMode>(
     initialLoanRule.adminFeeMode
   );
+  const [loanCalculationMethod, setLoanCalculationMethod] = useState<LoanCalculationMethod>(
+    getDefaultLoanCalculationMethod('spinjam')
+  );
+  const [loanCustomInstallmentInput, setLoanCustomInstallmentInput] = useState<string>('');
 
   const [name, setName] = useState(initialLoanPreset.defaultName);
   const [balance, setBalance] = useState('');
@@ -296,6 +302,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     const parsedPrincipal = normalizeAbsAmount(parseFloat(loanPrincipalInput));
     const parsedMonthlyRate = Math.max(0, parseFloat(loanMonthlyRateInput) || 0);
     const parsedAdminPct = Math.max(0, parseFloat(loanAdminFeePctInput) || 0);
+    const parsedOverrideInstallment = normalizeAbsAmount(parseFloat(loanCustomInstallmentInput));
     return calculateLoanFromProviderRule({
       providerId: loanProviderId,
       principal: parsedPrincipal,
@@ -303,6 +310,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       monthlyFlatRatePct: parsedMonthlyRate,
       adminFeePct: parsedAdminPct,
       adminFeeMode: loanAdminFeeMode,
+      calculationMethod: loanCalculationMethod,
+      overrideMonthlyInstallment: parsedOverrideInstallment > 0 ? parsedOverrideInstallment : undefined,
       customPresets: effectiveLoanPresets,
     });
   }, [
@@ -312,6 +321,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     loanMonthlyRateInput,
     loanAdminFeePctInput,
     loanAdminFeeMode,
+    loanCalculationMethod,
+    loanCustomInstallmentInput,
     effectiveLoanPresets,
   ]);
 
@@ -327,6 +338,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setLoanMonthlyRateInput(String(nextRule.monthlyFlatRatePct));
     setLoanAdminFeePctInput(String(nextRule.adminFeePct));
     setLoanAdminFeeMode(nextRule.adminFeeMode);
+    setLoanCalculationMethod(getDefaultLoanCalculationMethod(nextId));
+    setLoanCustomInstallmentInput('');
 
     const trimmedName = name.trim();
     const isAutoPresetName =
@@ -345,6 +358,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setLoanMonthlyRateInput(String(rule.monthlyFlatRatePct));
     setLoanAdminFeePctInput(String(rule.adminFeePct));
     setLoanAdminFeeMode(rule.adminFeeMode);
+    setLoanCustomInstallmentInput('');
   };
 
   // KPR calculator state
@@ -878,6 +892,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     setLoanMonthlyRateInput(String(resetRule.monthlyFlatRatePct));
     setLoanAdminFeePctInput(String(resetRule.adminFeePct));
     setLoanAdminFeeMode(resetRule.adminFeeMode);
+    setLoanCalculationMethod(getDefaultLoanCalculationMethod(loanProviderId));
+    setLoanCustomInstallmentInput('');
     setBalance('');
     setInterestRate('');
     setMinPayment('');
@@ -2524,6 +2540,68 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     </div>
                   </div>
 
+                  {/* Metode Perhitungan & Override Cicilan Aktual */}
+                  <div className="space-y-2.5 pt-0.5">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-600 block">
+                        Metode Hitung Cicilan
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setLoanCalculationMethod('effective_annuity_2dec')}
+                          className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                            loanCalculationMethod === 'effective_annuity_2dec'
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          Anuitas 2 Desimal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLoanCalculationMethod('flat')}
+                          className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                            loanCalculationMethod === 'flat'
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          Flat Murni
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-500 leading-snug">
+                        {loanCalculationMethod === 'effective_annuity_2dec'
+                          ? 'Standar SPinjam: bunga setara flat dikonversi ke efektif bulanan (2 desimal) lalu dihitung anuitas.'
+                          : 'Bunga flat murni dihitung tetap dari pokok pinjaman setiap bulan.'}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-slate-600">
+                          Cicilan Aktual / Bln (Rp){' '}
+                          <span className="font-normal text-slate-500">(opsional)</span>
+                        </label>
+                        {loanCustomInstallmentInput && (
+                          <button
+                            type="button"
+                            onClick={() => setLoanCustomInstallmentInput('')}
+                            className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
+                          >
+                            Reset otomatis
+                          </button>
+                        )}
+                      </div>
+                      <FormattedNumberInput
+                        value={loanCustomInstallmentInput}
+                        onChange={(val) => setLoanCustomInstallmentInput(val > 0 ? String(val) : '')}
+                        placeholder="Kosongkan untuk hitung otomatis, atau isi nominal tagihan real"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+
                   {/* Ringkasan Kalkulasi Otomatis Real-Time */}
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2 text-xs">
                     <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -2537,12 +2615,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                     {loanRuleCalculation.principal <= 0 ? (
                       <p className="text-xs text-slate-500">
-                        Masukkan nominal pinjaman pokok di atas untuk melihat rincian bunga tenor, dana cair bersih, cicilan/bulan, dan total kewajiban otomatis.
+                        Masukkan nominal pinjaman pokok di atas untuk melihat rincian bunga tenor, dana cair bersih, cicilan/bulan, dan total cicilan otomatis.
                       </p>
                     ) : (
                       <div className="space-y-1.5 text-xs font-mono tabular-nums">
                         <div className="flex justify-between gap-2">
-                          <span className="font-sans text-slate-500">Pokok Pinjaman</span>
+                          <span className="font-sans text-slate-500">Pokok Dicatat di Neraca</span>
                           <span className="font-semibold text-slate-800">
                             {formatterIDR.format(loanRuleCalculation.principal)}
                           </span>
@@ -2569,15 +2647,21 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         )}
                         <div className="flex justify-between gap-2">
                           <span className="font-sans text-slate-500">
-                            Total Bunga ({loanRuleCalculation.monthlyFlatRatePct}% × {loanRuleCalculation.tenorMonths} bln)
+                            {loanRuleCalculation.isInstallmentOverridden
+                              ? 'Total Bunga (Sesuai Cicilan Aktual)'
+                              : loanRuleCalculation.calculationMethod === 'effective_annuity_2dec'
+                                ? `Total Bunga (Efektif ${loanRuleCalculation.effectiveMonthlyRatePct.toFixed(2)}%/bln)`
+                                : `Total Bunga (${loanRuleCalculation.monthlyFlatRatePct}% × ${loanRuleCalculation.tenorMonths} bln)`}
                           </span>
-                          <span className="font-semibold text-rose-600">
+                          <span className="font-semibold text-rose-700">
                             +{formatterIDR.format(loanRuleCalculation.totalInterest)}
                           </span>
                         </div>
                         <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-200">
                           <span className="font-sans font-semibold text-slate-700">
-                            Cicilan per Bulan
+                            {loanRuleCalculation.isInstallmentOverridden
+                              ? 'Cicilan per Bulan (Aktual)'
+                              : 'Cicilan per Bulan'}
                           </span>
                           <span className="font-bold text-slate-900">
                             {formatterIDR.format(loanRuleCalculation.monthlyInstallment)}/bln
@@ -2585,7 +2669,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </div>
                         <div className="flex justify-between gap-2 pt-1">
                           <span className="font-sans font-bold text-slate-900">
-                            Total Kewajiban Dicatat
+                            Total Cicilan s.d. Lunas
                           </span>
                           <span className="font-extrabold text-blue-700 text-xs">
                             {formatterIDR.format(loanRuleCalculation.totalObligation)}
