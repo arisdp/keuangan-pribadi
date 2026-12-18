@@ -201,6 +201,13 @@ Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus 
    - Seluruh 10 tab utama + modal berat menggunakan `React.lazy`, `manualChunks` memisahkan `vendor-recharts`, `vendor-d3`, `vendor-jspdf`, `vendor-html2canvas`, `vendor-pdfjs`, `vendor-icons`, dan `vendor-motion`.
    - Menambahkan endpoint **`GET /api/db/transactions`** dengan paginasi & filter sisi server (`page`, `limit`, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) + dekripsi aman per tenant.
 
-### 7.4 Backlog Strategis Berikutnya (Pasca-v2.5)
-- **P1 Lanjutan**: Pemisahan penuh **Multi-Entity Workspace** (COA & Neraca terpisah antara Pribadi vs Usaha) dan arsip lampiran bukti transaksi terenkripsi pada *object storage*.
-- **P2 Lanjutan**: **RBAC (Owner / Finance / Auditor Read-Only)**, migrasi bertahap state `App.tsx` ke modular store, dan **Playwright E2E regression suite** untuk 5 alur inti.
+### 7.4 Peningkatan v2.6 — Tahap 1 s.d. 4 Selesai (18 Desember 2026)
+- **Tahap 1 (Keamanan Dependensi & Login Shell Ringan)**:
+  - Mengganti `xlsx` (0.18.5 dengan kerentanan CVE) → **`write-excel-file`** (*lazy-loaded* saat ekspor Excel) di `excelAndSptExporter.ts`.
+  - Memisahkan `src/AppShell.tsx` sebagai *entry shell* ringan sehingga halaman `LoginScreen` tidak lagi mengunduh chunk `App.tsx` sebelum autentikasi.
+- **Tahap 2 (Skalabilitas Data Per-Resource)**:
+  - Menambahkan endpoint CRUD per-resource **`POST /api/db/transactions`**, **`PATCH /api/db/transactions/:id`**, dan **`DELETE /api/db/transactions/:id`** (lengkap dengan validasi Period Lock `422` & enkripsi baris) serta helper klien di `src/apiClient.ts`.
+- **Tahap 3 (CI & E2E Regression)**:
+  - Menambahkan pipeline **GitHub Actions CI** (`.github/workflows/ci.yml`: `lint` + `test` + `build`) dan spesifikasi **Playwright E2E** (`playwright.config.ts`, `e2e/core-flows.spec.ts`) untuk 5 alur kritis.
+- **Tahap 4 (Fondasi UMKM / Audit Nyata)**:
+  - Menambahkan **Multi-Entity Workspace (`personal` vs `business`)** & detector kebocoran lintas entitas (`auditCrossEntityLeakage`), **RBAC (`owner` / `finance` / `auditor`)** (`canRolePerformAction`), serta **Receipt Object Storage Adapter** (`receiptStorageAdapter.ts`, key R2/S3 & audit bloat Base64) + unit test di `src/utils/workspaceAndRbac.test.ts` (**180/180 test lulus**).

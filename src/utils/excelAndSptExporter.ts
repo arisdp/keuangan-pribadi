@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import {
   Account,
@@ -280,34 +279,72 @@ export function buildSptTahunanSummary(params: {
   };
 }
 
-function autoFitColumns(rows: Array<Record<string, unknown>>): XLSX.ColInfo[] {
-  if (!rows || rows.length === 0) return [{ wch: 24 }];
+export type ExcelCell =
+  | { value: string; fontWeight?: 'bold'; type: StringConstructor }
+  | { value: number; fontWeight?: 'bold'; type: NumberConstructor }
+  | { value: boolean; fontWeight?: 'bold'; type: BooleanConstructor };
+
+export interface ExcelSheetDefinition {
+  name: string;
+  columns: Array<{ width: number }>;
+  data: ExcelCell[][];
+}
+
+export interface ExcelWorkbookDefinition {
+  SheetNames: string[];
+  sheets: ExcelSheetDefinition[];
+}
+
+function autoFitColumns(rows: Array<Record<string, unknown>>): Array<{ width: number }> {
+  if (!rows || rows.length === 0) return [{ width: 24 }];
   const headers = Object.keys(rows[0]);
   return headers.map((header) => {
     const maxLen = Math.max(
       header.length,
       ...rows.slice(0, 200).map((r) => String(r[header] ?? '').length)
     );
-    return { wch: Math.min(Math.max(maxLen + 3, 12), 46) };
+    return { width: Math.min(Math.max(maxLen + 3, 12), 46) };
   });
 }
 
 function appendJsonSheet(
-  wb: XLSX.WorkBook,
+  wb: ExcelWorkbookDefinition,
   sheetName: string,
   rows: Array<Record<string, unknown>>
 ): void {
   const safeRows = rows.length > 0 ? rows : [{ Info: 'Belum ada data tercatat pada sheet ini.' }];
-  const ws = XLSX.utils.json_to_sheet(safeRows);
-  ws['!cols'] = autoFitColumns(safeRows);
-  XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+  const headers = Object.keys(safeRows[0]);
+  const headerRow: ExcelCell[] = headers.map((h) => ({
+    value: h,
+    fontWeight: 'bold',
+    type: String,
+  }));
+  const bodyRows: ExcelCell[][] = safeRows.map((row) =>
+    headers.map((h) => {
+      const raw = row[h];
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        return { value: raw, type: Number };
+      }
+      if (typeof raw === 'boolean') {
+        return { value: raw, type: Boolean };
+      }
+      return { value: raw === null || raw === undefined ? '' : String(raw), type: String };
+    })
+  );
+  const safeName = sheetName.slice(0, 31);
+  wb.SheetNames.push(safeName);
+  wb.sheets.push({
+    name: safeName,
+    columns: autoFitColumns(safeRows),
+    data: [headerRow, ...bodyRows],
+  });
 }
 
 /**
- * Builds the 7-sheet Excel workbook object (testable in Node & downloadable in browser).
+ * Builds the 7-sheet Excel workbook definition (testable in Node & downloadable in browser via write-excel-file).
  */
-export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): XLSX.WorkBook {
-  const wb = XLSX.utils.book_new();
+export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): ExcelWorkbookDefinition {
+  const wb: ExcelWorkbookDefinition = { SheetNames: [], sheets: [] };
   const coaList = input.coaList || DEFAULT_COA_LIST;
   const coaNameMap = new Map(coaList.map((c) => [c.code, c.name]));
   const accNameMap = new Map((input.accounts || []).map((a) => [a.id, a.name]));
@@ -481,14 +518,21 @@ export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): X
   return wb;
 }
 
-export function exportCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): void {
+export async function exportCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): Promise<void> {
   const wb = buildCompleteExcelWorkbook(input);
   const fileName = `Nusantara_Wealth_Lengkap_${toLocalYYYYMMDD()}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
+  await writeXlsxFile(
+    wb.sheets.map((s) => ({
+      sheet: s.name,
+      data: s.data,
+      columns: s.columns,
+    }))
+  ).toFile(fileName);
 }
 
-export function exportSptTahunanExcel(summary: SptTahunanSummary, ownerName: string): void {
-  const wb = XLSX.utils.book_new();
+export async function exportSptTahunanExcel(summary: SptTahunanSummary, ownerName: string): Promise<void> {
+  const wb: ExcelWorkbookDefinition = { SheetNames: [], sheets: [] };
   appendJsonSheet(wb, 'Ringkasan SPT', [
     { Field: 'Wajib Pajak / Pemilik', Nilai: ownerName },
     { Field: 'Tahun Pajak', Nilai: summary.taxYear },
@@ -523,7 +567,14 @@ export function exportSptTahunanExcel(summary: SptTahunanSummary, ownerName: str
       Keterangan: l.keterangan,
     }))
   );
-  XLSX.writeFile(wb, `SPT_Tahunan_${summary.taxYear}_Daftar_Harta_Utang.xlsx`);
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
+  await writeXlsxFile(
+    wb.sheets.map((s) => ({
+      sheet: s.name,
+      data: s.data,
+      columns: s.columns,
+    }))
+  ).toFile(`SPT_Tahunan_${summary.taxYear}_Daftar_Harta_Utang.xlsx`);
 }
 
 export function exportSptTahunanPdf(summary: SptTahunanSummary, ownerName: string): void {

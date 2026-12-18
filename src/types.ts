@@ -1,5 +1,9 @@
 export type AppUiMode = 'personal' | 'advanced';
 
+export type WorkspaceEntityId = 'personal' | 'business';
+
+export type WorkspaceRole = 'owner' | 'finance' | 'auditor';
+
 export type CurrencyCode = 'IDR' | 'USD' | 'SGD' | 'EUR' | 'AUD' | 'JPY' | 'MYR';
 
 export type TransactionType = 'income' | 'expense' | 'saving' | 'investment';
@@ -100,9 +104,13 @@ export interface Transaction {
   linkedReimbursementSourceTxId?: string;
   // Digital Receipt / Bukti Struk / Nota attachment for audit evidence
   receiptImageDataUrl?: string;
+  receiptStorageKey?: string;
+  receiptStorageProvider?: 'inline_base64' | 'r2' | 's3' | 'local_encrypted';
   receiptFileName?: string;
   receiptAttachedAt?: string;
   receiptNote?: string;
+  // Multi-entity accounting isolation (PSAK Economic Entity: Pribadi vs Usaha)
+  entityId?: WorkspaceEntityId;
   // Multi-currency (Valas) original amount & exchange rate snapshot
   originalCurrency?: CurrencyCode;
   originalAmount?: number;

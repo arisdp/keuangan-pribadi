@@ -18,7 +18,7 @@ export default defineConfig(() => {
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('recharts') || id.includes('victory-vendor')) return 'vendor-recharts';
             if (id.includes('/d3') || id.includes('d3-')) return 'vendor-d3';
-            if (id.includes('xlsx')) return 'vendor-xlsx';
+            if (id.includes('write-excel-file')) return 'vendor-excel';
             if (id.includes('jspdf')) return 'vendor-jspdf';
             if (id.includes('html2canvas')) return 'vendor-html2canvas';
             if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';

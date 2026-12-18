@@ -1,7 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import { initGlobalLogger } from './utils/logger.ts';
-import App from './App.tsx';
+import AppShell from './AppShell.tsx';
 import { ThemeProvider } from './ThemeContext.tsx';
 import './index.css';
 
@@ -30,7 +30,7 @@ if ('serviceWorker' in navigator) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <App />
+      <AppShell />
     </ThemeProvider>
   </StrictMode>,
 );

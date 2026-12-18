@@ -111,7 +111,7 @@ Seluruh dokumentasi teknis terorganisir dalam 5 kelompok pada **[Indeks Dokument
 - **Backend**: Express.js (`server.ts`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
 - **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (23 tabel + paginasi server-side `GET /api/db/transactions`)
 - **Kecerdasan Buatan**: `@google/genai` (Google Gemini API via endpoint server `/api/*`)
-- **Utilitas Lain**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` v5)
+- **Utilitas Lain**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE `xlsx` lama, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` v5), GitHub Actions CI (`.github/workflows/ci.yml`), dan spesifikasi Playwright E2E (`e2e/core-flows.spec.ts`)
 
 ---
 
@@ -179,7 +179,7 @@ SESSION_SECRET=""
   ```
   Server otomatis melakukan migrasi/pengecekan skema tabel PostgreSQL saat startup (`ensureTablesExist`) dan menyajikan aplikasi di `http://localhost:3000`.
 
-- **Pemeriksaan Tipe TypeScript & Unit Test (32 Berkas Test · 177 Test Lulus)**:
+- **Pemeriksaan Tipe TypeScript & Unit Test (33 Berkas Test · 180 Test Lulus)**:
   ```bash
   npm run lint
   npm test
@@ -238,6 +238,6 @@ SESSION_SECRET=""
 | `POST` | `/api/db/auth/register`, `/login` | Registrasi (`user-UUID`) & login `scrypt` asinkron dengan cookie `nw_session` `HttpOnly` |
 | `GET` / `POST` | `/api/db/auth/me`, `/logout`, `/change-password`, `/forgot-password` | Verifikasi sesi aktif, logout cookie, ganti kata sandi, & pemulihan akun seragam |
 | `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan **23 tabel** data keuangan, jurnal (`422` validasi double-entry), & `syncRevision` (`409` konflik) secara ketat per tenant |
-| `GET` | `/api/db/transactions` | Paginasi & filter transaksi sisi server (`page`, `limit`, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) dengan dekripsi aman per tenant |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/db/transactions` | Paginasi, filter sisi server, & CRUD transaksi per-resource (`POST/PATCH/DELETE` dengan proteksi Period Lock `422` & dekripsi aman per tenant) |
 | `POST` | `/api/analyze`, `/api/detect-anomalies`, `/api/compare-monthly-expenses`, `/api/analyze-3month-trend`, `/api/weekly-insights`, `/api/suggest-category`, `/api/parse-natural-transaction`, `/api/analyze-diversification`, `/api/suggest-category-cleanup`, `/api/analyze-category-consolidation` | 10 endpoint analitik AI berbasis `gemini-2.5-flash` (dengan fallback rules-based) |
 | `POST` | `/api/income-statement-summary`, `/api/savings-projection`, `/api/estimate-asset-yield`, `/api/smart-cleanup-suggest-categories`, `/api/anomaly-auto-insights`, `/api/anomaly-history-chat`, `/api/ai-budget-projection`, `/api/ai-financial-insights`, `/api/ai-goal-tracker`, `/api/ai-debt-strategy`, `/api/ai-cashflow-debt-allocation` | 11 endpoint analitik terstruktur berbasis `gemini-4-hydrogen` (rincian lengkap di [docs/API_AND_DATABASE.md](./docs/API_AND_DATABASE.md)) |

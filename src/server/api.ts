@@ -85,6 +85,7 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS password text DEFAULT '***'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS email text`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name text DEFAULT 'Pengguna'`,
+        `ALTER TABLE users ADD COLUMN IF NOT EXISTS role text DEFAULT 'owner'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean DEFAULT false`,
         `CREATE TABLE IF NOT EXISTS accounts (
           id text PRIMARY KEY,
@@ -104,6 +105,7 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS coa_code text`,
         `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS opening_date text`,
         `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS opening_balance_entry_id text`,
+        `ALTER TABLE accounts ADD COLUMN IF NOT EXISTS entity_id text DEFAULT 'personal'`,
         `CREATE TABLE IF NOT EXISTS transactions (
           id text PRIMARY KEY,
           user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -148,6 +150,9 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS unit_name text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS is_adjustment boolean DEFAULT false`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS adjustment_type text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS entity_id text DEFAULT 'personal'`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt_storage_key text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt_storage_provider text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS adjustment_period_key text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS adjustment_rate_pct numeric(6, 2)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS adjustment_duration_days integer`,
@@ -2510,9 +2515,13 @@ apiRouter.get('/transactions', async (req, res) => {
     const accountIdFilter = typeof req.query.accountId === 'string' ? req.query.accountId.trim() : '';
     const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom.trim() : '';
     const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo.trim() : '';
+    const entityIdFilter = typeof req.query.entityId === 'string' ? req.query.entityId.trim() : '';
     const searchQuery = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
 
     const conditions = [eq(transactions.userId, userId)];
+    if (entityIdFilter === 'personal' || entityIdFilter === 'business') {
+      conditions.push(eq(transactions.entityId, entityIdFilter));
+    }
     if (typeFilter && ['income', 'expense', 'saving', 'investment'].includes(typeFilter)) {
       conditions.push(eq(transactions.type, typeFilter));
     }
@@ -2586,5 +2595,174 @@ apiRouter.get('/transactions', async (req, res) => {
     return res.status(500).json({
       error: 'Gagal memuat daftar transaksi terpaginasi.',
     });
+  }
+});
+
+// Per-resource Transaction CRUD (delta writes without full-dataset payload)
+apiRouter.post('/transactions', async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    const body = req.body || {};
+    const date = typeof body.date === 'string' ? body.date.trim() : '';
+    const type = typeof body.type === 'string' ? body.type.trim() : '';
+    const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
+    const category = typeof body.category === 'string' ? body.category.trim() : '';
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    const amount = Number(body.amount);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !['income', 'expense', 'saving', 'investment'].includes(type) || !accountId || !category || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ error: 'Data transaksi tidak valid. Periksa tanggal, tipe, akun, kategori, dan nominal.' });
+    }
+
+    await withDbRetry(async () => {
+      await ensureTablesExist();
+    });
+
+    const lockedPeriods = await db
+      .select()
+      .from(monthlyClosingStatements)
+      .where(and(eq(monthlyClosingStatements.userId, userId), eq(monthlyClosingStatements.isPeriodLocked, true)));
+
+    const isLocked = lockedPeriods.some((p) => date >= p.periodStart && date <= p.periodEnd);
+    if (isLocked) {
+      return res.status(422).json({
+        error: `Periode tanggal ${date} sudah dikunci (Tutup Buku). Buka kembali periode terlebih dahulu atau gunakan jurnal penyesuaian.`,
+        code: 'PERIOD_LOCK_VIOLATION',
+      });
+    }
+
+    const rawId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : `tx-${crypto.randomUUID()}`;
+    const scopedId = ensureStrictUserScopedId(userId, rawId);
+    const scopedAccId = ensureStrictUserScopedId(userId, accountId);
+
+    const rowToInsert = encryptTableRow(
+      'transactions',
+      {
+        id: scopedId,
+        userId,
+        date,
+        accountId: scopedAccId,
+        type,
+        receiptType: typeof body.receiptType === 'string' ? body.receiptType : null,
+        category,
+        description,
+        amount: String(amount),
+        entityId: body.entityId === 'business' ? 'business' : 'personal',
+        receiptStorageKey: typeof body.receiptStorageKey === 'string' ? body.receiptStorageKey : null,
+        receiptStorageProvider: typeof body.receiptStorageProvider === 'string' ? body.receiptStorageProvider : null,
+      },
+      userId
+    );
+
+    await db.insert(transactions).values(rowToInsert as any);
+    return res.status(201).json({ item: decryptTableRow('transactions', rowToInsert, userId) });
+  } catch (error: any) {
+    console.error('POST /transactions Error:', formatSafeServerError(error));
+    return res.status(500).json({ error: 'Gagal menyimpan transaksi baru.' });
+  }
+});
+
+apiRouter.patch('/transactions/:id', async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    const rawId = String(req.params.id || '').trim();
+    if (!rawId) return res.status(400).json({ error: 'ID transaksi wajib diisi.' });
+    const scopedId = ensureStrictUserScopedId(userId, rawId);
+
+    await withDbRetry(async () => {
+      await ensureTablesExist();
+    });
+
+    const existingRows = await db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)))
+      .limit(1);
+
+    if (existingRows.length === 0) {
+      return res.status(404).json({ error: 'Transaksi tidak ditemukan.' });
+    }
+
+    const existing = existingRows[0];
+    const body = req.body || {};
+    const nextDate = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date.trim())
+      ? body.date.trim()
+      : existing.date;
+
+    const lockedPeriods = await db
+      .select()
+      .from(monthlyClosingStatements)
+      .where(and(eq(monthlyClosingStatements.userId, userId), eq(monthlyClosingStatements.isPeriodLocked, true)));
+
+    if (lockedPeriods.some((p) => (existing.date >= p.periodStart && existing.date <= p.periodEnd) || (nextDate >= p.periodStart && nextDate <= p.periodEnd))) {
+      return res.status(422).json({
+        error: 'Transaksi pada periode tutup buku terkunci tidak dapat diubah langsung.',
+        code: 'PERIOD_LOCK_VIOLATION',
+      });
+    }
+
+    const patch: Record<string, any> = { date: nextDate };
+    if (typeof body.category === 'string' && body.category.trim()) patch.category = body.category.trim();
+    if (typeof body.description === 'string') patch.description = body.description.trim();
+    if (body.amount !== undefined && Number.isFinite(Number(body.amount)) && Number(body.amount) > 0) {
+      patch.amount = String(Number(body.amount));
+    }
+
+    const encryptedPatch = encryptTableRow('transactions', patch, userId);
+    await db
+      .update(transactions)
+      .set(encryptedPatch as any)
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)));
+
+    const updated = { ...existing, ...encryptedPatch };
+    return res.json({ item: decryptTableRow('transactions', updated, userId) });
+  } catch (error: any) {
+    console.error('PATCH /transactions/:id Error:', formatSafeServerError(error));
+    return res.status(500).json({ error: 'Gagal memperbarui transaksi.' });
+  }
+});
+
+apiRouter.delete('/transactions/:id', async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    const rawId = String(req.params.id || '').trim();
+    if (!rawId) return res.status(400).json({ error: 'ID transaksi wajib diisi.' });
+    const scopedId = ensureStrictUserScopedId(userId, rawId);
+
+    await withDbRetry(async () => {
+      await ensureTablesExist();
+    });
+
+    const existingRows = await db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)))
+      .limit(1);
+
+    if (existingRows.length === 0) {
+      return res.status(404).json({ error: 'Transaksi tidak ditemukan.' });
+    }
+
+    const existing = existingRows[0];
+    const lockedPeriods = await db
+      .select()
+      .from(monthlyClosingStatements)
+      .where(and(eq(monthlyClosingStatements.userId, userId), eq(monthlyClosingStatements.isPeriodLocked, true)));
+
+    if (lockedPeriods.some((p) => existing.date >= p.periodStart && existing.date <= p.periodEnd)) {
+      return res.status(422).json({
+        error: 'Transaksi pada periode tutup buku terkunci tidak dapat dihapus. Gunakan jurnal pembalik (reversing entry).',
+        code: 'PERIOD_LOCK_VIOLATION',
+      });
+    }
+
+    await db
+      .delete(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)));
+
+    return res.json({ deleted: true, id: scopedId });
+  } catch (error: any) {
+    console.error('DELETE /transactions/:id Error:', formatSafeServerError(error));
+    return res.status(500).json({ error: 'Gagal menghapus transaksi.' });
   }
 });

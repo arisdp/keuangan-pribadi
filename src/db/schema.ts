@@ -7,6 +7,7 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash'),
   email: text('email').unique(),
   fullName: text('full_name').notNull(),
+  role: text('role').notNull().default('owner'), // 'owner' | 'finance' | 'auditor'
   isPremium: boolean('is_premium').default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
@@ -28,6 +29,7 @@ export const accounts = pgTable('accounts', {
   interestRate: decimal('interest_rate', { precision: 5, scale: 2 }),
   minPayment: decimal('min_payment', { precision: 15, scale: 2 }),
   coaCode: text('coa_code'),
+  entityId: text('entity_id').notNull().default('personal'), // 'personal' | 'business'
 });
 
 export const transactions = pgTable('transactions', {
@@ -73,6 +75,9 @@ export const transactions = pgTable('transactions', {
   linkedAccountId: text('linked_account_id'),
   debtDisbursementMode: text('debt_disbursement_mode'),
   debtDisbursementCoaCode: text('debt_disbursement_coa_code'),
+  entityId: text('entity_id').notNull().default('personal'), // 'personal' | 'business'
+  receiptStorageKey: text('receipt_storage_key'),
+  receiptStorageProvider: text('receipt_storage_provider'),
 });
 
 export const journalEntries = pgTable('journal_entries', {
