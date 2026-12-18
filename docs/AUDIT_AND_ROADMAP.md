@@ -172,3 +172,35 @@ Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus 
 - **`npm run lint` (`tsc --noEmit`)**: ✅ **0 error**
 - **`npm test`** (**18 berkas test · 13 suites**, termasuk skenario uji baru `v2.4 Decision & Accounting alignment` di [spendingAndCsv.test.ts](file:///c:/Users/BPBJAP/Documents/data/keuangan-pribadi/src/utils/spendingAndCsv.test.ts)): ✅ **126 lulus, 0 gagal, 0 dilewati**
 - **`npm run build`**: ✅ **Exit 0** (`vite v6.4.6` `3100 modules` `11.12s` + `dist/server.cjs` `362.7 kB`).
+
+---
+
+## 7. Peningkatan v2.5 — Desain Sistem, Akurasi KPR/SPinjam, Impor PDF, Perbaikan COA & Paginasi Server-Side (18 Desember 2026)
+
+### 7.1 Desain Sistem & Aksesibilitas (`DESIGN.md`, `index.html`, `src/index.css`, `LoginScreen.tsx`)
+1. **Penyelarasan Penuh `DESIGN.md` & Zero-Slop (105 File `.tsx`)**:
+   - Memuat 3 font resmi (**Plus Jakarta Sans** untuk judul, **Commissioner** untuk body/label, **IBM Plex Mono `tnum`** untuk nominal/COA/tanggal), token warna `:root`, fokus keyboard `:focus-visible`, `Escape` + focus restore pada 12 modal & drawer mobile, serta penghapusan seluruh micro-text `< 12px`, kelas `dark:` mati, warna di luar palet, dan buzzword AI.
+   - **Layar Login Terpusat Responsif (`LoginScreen.tsx`)**: Disesuaikan untuk mobile (`max-w-[390px]`), tablet, dan desktop (`max-w-[440px]`) dengan mempertahankan seluruh alur `Masuk`, `Daftar akun baru`, `Lupa kata sandi?`, dan pemeriksaan koneksi layanan.
+   - **Scrollbar Sidebar Gelap (`.sidebar-scroll`) & Area Kerja (`.workspace-scroll`)**: Menghilangkan batang scroll putih bawaan browser di sidebar `#0F172A` serta mencegah pergeseran layout (`scrollbar-gutter: stable`).
+
+### 7.2 Akurasi Perhitungan KPR, Pinjaman & Status Tagihan Hutang
+1. **KPR Subsidi FLPP (`KPRSJTAPAKKEPMEN689` · Anuitas Tahunan BTN)**: Implementasi `calcAnnualRestAnnuityPayment` di `KprAmortizationChart.tsx` menghasilkan **`Rp 1.284.600/bln`** (selisih **Rp 0** vs debet riil BTN untuk Rp 166 jt, DP 6 jt, bunga fix 5%, 15 tahun).
+2. **SPinjam Anuitas Efektif 2 Desimal & Override Cicilan Aktual (`loanProviderPresets.ts`, `DebtTab.tsx`)**:
+   - Menambahkan mode `effective_annuity_2dec` (default SPinjam) sehingga `Rp 1.200.000 · 6x · 3,95%/bln` menghasilkan **`Rp 247.419/bln`** (selisih **Rp 0** vs tagihan riil SPinjam), plus kolom opsional **Cicilan Aktual / Bln (Rp)** untuk penyesuaian penyedia lain.
+   - Memperjelas pemisahan label **Pokok Dicatat di Neraca** vs **Total Cicilan s.d. Lunas**.
+3. **Status Tagihan Hutang Sudah Dibayar (Termasuk Bayar Sebelum Jatuh Tempo)**:
+   - Menambahkan `computeDebtCyclePaymentStatus` di `debtProgressAndMilestones.ts` yang terintegrasi ke `DebtTab.tsx` dan `DashboardTab.tsx`: menampilkan badge **`Sudah Dibayar Lebih Awal`** / **`Sudah Dibayar Bulan Ini`** beserta tanggal bayar & tanggal jatuh tempo berikutnya, serta menyembunyikan tagihan yang sudah lunas dari banner pengingat mendesak.
+4. **Unifikasi Master Pendapatan (`Gaji Utama`) & Fix Race Condition Tambah COA**:
+   - Menghapus duplikasi kategori bawaan `Gaji` vs `Gaji Utama` di `categoryHierarchy.ts`.
+   - Memperbaiki *race condition* di `MasterCategoryManager.tsx` (menyimpan `saveStoredCoaList(nextCoaList)` sebelum `addMasterChangeLog(...)` pada tambah/ubah/hapus COA).
+
+### 7.3 Infrastruktur, Impor PDF & Performa (P0–P2)
+1. **CSP & Service Worker v5 (`server.ts`, `public/sw.js`)**: Mengizinkan Google Fonts pada `connect-src`, menambahkan `worker-src 'self' blob:`, melewati request lintas-asal di `sw.js`, dan memastikan fallback tidak pernah mengembalikan `undefined`.
+2. **Impor Mutasi Bank PDF Lokal & Ber-Password (`pdfStatementExtractor.ts`, `BankStatementImportModal.tsx`)**: Mendukung unggah `.pdf` dengan ekstraksi teks lokal berbasis `pdfjs-dist` (*lazy-loaded* saat file PDF diunggah) termasuk prompt kata sandi inline untuk e-statement terenkripsi.
+3. **Code-Splitting & Paginasi Server-Side (`vite.config.ts`, `App.tsx`, `src/server/api.ts`)**:
+   - Seluruh 10 tab utama + modal berat menggunakan `React.lazy`, `manualChunks` memisahkan `vendor-recharts`, `vendor-d3`, `vendor-jspdf`, `vendor-html2canvas`, `vendor-pdfjs`, `vendor-icons`, dan `vendor-motion`.
+   - Menambahkan endpoint **`GET /api/db/transactions`** dengan paginasi & filter sisi server (`page`, `limit`, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) + dekripsi aman per tenant.
+
+### 7.4 Backlog Strategis Berikutnya (Pasca-v2.5)
+- **P1 Lanjutan**: Pemisahan penuh **Multi-Entity Workspace** (COA & Neraca terpisah antara Pribadi vs Usaha) dan arsip lampiran bukti transaksi terenkripsi pada *object storage*.
+- **P2 Lanjutan**: **RBAC (Owner / Finance / Auditor Read-Only)**, migrasi bertahap state `App.tsx` ke modular store, dan **Playwright E2E regression suite** untuk 5 alur inti.

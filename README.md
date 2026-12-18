@@ -1,6 +1,6 @@
 # Nusantara Wealth
 
-**Nusantara Wealth** adalah aplikasi manajemen keuangan pribadi dan keluarga berbasis web (*Full-Stack Progressive Web App*) yang mengintegrasikan pencatatan transaksi harian, penganggaran bulanan, pengelolaan utang & simulasi KPR, pelacakan investasi, dana darurat, laporan akuntansi standar, serta analisis cerdas bertenaga **Google Gemini AI** dengan dukungan sinkronisasi cloud **PostgreSQL (Neon)**.
+**Nusantara Wealth** adalah aplikasi manajemen keuangan pribadi dan pembukuan usaha mikro berbasis web (*Full-Stack Progressive Web App*) yang mengintegrasikan pencatatan transaksi harian, impor mutasi bank PDF/CSV/TXT, penganggaran bulanan, pengelolaan utang & simulasi KPR/pinjaman aktuaria, pelacakan investasi, dana darurat, laporan akuntansi double-entry standar, serta analisis finansial berbasis **Google Gemini** dengan sinkronisasi cloud **PostgreSQL (Neon)**.
 
 ---
 
@@ -25,11 +25,11 @@
   - **Goal Tracker (Target Tabungan)**: Membuat dan memantau progres target tabungan (misalnya dana liburan atau DP rumah) lengkap dengan simulasi setoran.
   - **Mode Fokus Privasi**: Menyembunyikan nominal saldo sensitif di layar saat mengakses aplikasi di tempat umum.
   - **Kalkulator Pajak**: Estimasi pajak penghasilan berdasarkan riwayat pemasukan yang tercatat.
-- **Asisten Cerdas AI (Google Gemini)**:
-  - Analisis kesehatan arus kas, wawasan finansial otomatis, proyeksi anggaran berbasis AI, dan rekomendasi anggaran otomatis.
-  - Deteksi anomali pengeluaran (*spend spikes*), **Perbandingan Dua Kategori (Area Chart)** antara kategori utama dengan kategori anomali secara berdampingan, *Smart Cleanup*, serta chat riwayat anomali.
-  - Perbandingan pengeluaran antar bulan, analisis tren 3 bulan terakhir, strategi pelunasan utang & alokasi arus kas AI, serta *AI Goal Tracker*.
-  - Wawasan mingguan (*Weekly Insights*), simulator tabungan *What-If*, dan penjadwal prioritas utang AI.
+- **Analisis Pengeluaran & Anomali (Google Gemini)**:
+  - Analisis kesehatan arus kas, ringkasan tren finansial, proyeksi anggaran, dan rekomendasi penyesuaian anggaran.
+  - Deteksi anomali pengeluaran (*spend spikes*), **Perbandingan Dua Kategori (Area Chart)** antara kategori utama dengan kategori anomali secara berdampingan, *Smart Cleanup*, serta tanya-jawab riwayat anomali.
+  - Perbandingan pengeluaran antar bulan, analisis tren 3 bulan terakhir, strategi pelunasan utang & alokasi arus kas, serta *Goal Tracker*.
+  - Ringkasan mingguan (*Weekly Insights*), simulator tabungan *What-If*, dan penjadwal prioritas utang.
 - **Laporan & Akuntansi**:
   - **Mode Tampilan Adaptif (Personal Ringkas vs Usaha/Audit Lengkap)**: Pengguna pribadi dapat memakai mode **Personal (Ringkas)** dengan tutup buku 3 pilar / 6 gerbang tanpa beban modul bisnis, atau beralih ke **Usaha / Audit Lengkap** kapan saja untuk membuka paket audit 7-pilar penuh.
   - Buku besar **Double-Entry (`journal_entries` & `journal_lines`)**, **Neraca Keuangan** berbasis 46 akun COA standar (`1100–5970`) termasuk Mark-to-Market Investasi (`1580` / `3300 OCI`) dengan indikator keseimbangan `Total Debit = Total Kredit`, tabel **Neraca Saldo COA (Trial Balance)**, serta **Pusat Tutup Buku Bulanan & Paket Siap Audit 7-Pilar** (Tutup Buku 6/12 Gerbang + Period Lock + Jurnal Penutup Akhir Tahun COA `3200`, Day Book Kas/Bank/Digital 31 kolom, Kas Kecil Imprest COA `1110` 24 kolom, Rekonsiliasi Pihak 27 kolom, Bukti Potong Pajak TDS/PPh 25 kolom, Arsip Dokumen `YYYY/MM/PARTY`, Checklist Audit 10 Seksi, Ekspor PDF Paket Tutup Buku A4, dan Paket Audit JSON).
@@ -39,9 +39,10 @@
 ### 2. Operasional Harian
 - **Jurnal Transaksi**:
   - Pencatatan transaksi lengkap untuk tipe **Pemasukan**, **Pengeluaran**, **Tabungan**, dan **Investasi** yang otomatis memperbarui saldo rekening, dana darurat, portofolio investasi, dan sisa pokok utang terkait.
-  - **Input Natural Language AI**: Catat transaksi dengan kalimat bebas (misalnya *"Beli kopi 45rb pakai Gopay"*) untuk otomatis mengisi nominal, kategori, dan akun.
+  - **Import Mutasi Bank PDF, CSV, TSV, & TXT**: Mendukung unggah e-statement **PDF** (termasuk PDF ber-password bank BCA/Mandiri/BRI/BNI/e-wallet yang diproses 100% lokal di browser via `pdfjs-dist` *lazy-loaded*), deteksi duplikat otomatis, dan pemetaan kolom fleksibel.
+  - **Input Natural Language**: Catat transaksi dengan kalimat bebas (misalnya *"Beli kopi 45rb pakai Gopay"*) untuk otomatis mengisi nominal, kategori, dan akun.
   - **Saran Kategori Otomatis**, **Transfer / Mutasi Antar Rekening**, dan **Transaksi Berulang (*Recurring*)** otomatis beserta pengingat jatuh tempo via Service Worker.
-  - Pembaruan kategori transaksi secara massal (*batch update*).
+  - Pembaruan kategori transaksi secara massal (*batch update*) dan lampiran bukti struk digital.
 
 ### 3. Perencanaan & Anggaran
 - **Rencana Anggaran (*Budgeting*)**:
@@ -57,8 +58,9 @@
   - Dilengkapi grafik ROI (**D3.js** berbasis riwayat harga nyata tanpa fluktuasi sintetis), **Target Investasi** dengan compounding geometris bulanan, **Simulasi Pertumbuhan Investasi**, **Kalkulator Inflasi & Daya Beli**, serta **Analisis Diversifikasi Portofolio AI** sesuai profil risiko (*Konservatif*, *Moderat*, *Agresif*).
 - **Utang & Pelunasan (`DebtTab`)**:
   - **Kapasitas Pembayaran Utang (*Debt Service Ratio*)**: Menghitung otomatis rasio cicilan utang bulanan terhadap total pendapatan bulanan (dari transaksi atau **Simulasi Pendapatan Manual**), dilengkapi meteran risiko visual (`0%–50%+`), indikator tingkat risiko (*Risiko Rendah* ≤ 20%, *Terkendali* ≤ 30%, *Risiko Tinggi* > 30%, *Kritis* > 40%), peringatan otomatis saat melewati batas sehat **30%**, serta simulasi dampak apabila KPR baru ditambahkan.
-  - **Kalkulator & Visualisasi Data KPR**: Mendukung skema **Berjenjang (Fixed → Floating)**, **Anuitas Efektif**, dan **Bunga Flat**. Menyajikan grafik **Recharts** bertumpuk untuk membandingkan **Porsi Pokok vs Porsi Bunga** (tampilan **Tahunan sepanjang tenor** maupun **Rincian 12 Bulan Pertama**), **Tren Sisa Pokok**, grafik donat komposisi bulan pertama, tabel amortisasi tahunan, serta tombol **Tambah ke Daftar Utang** yang langsung menyimpan hasil perhitungan ke daftar utang aktif.
-  - **Tambah Utang & 2 Skenario Pencairan Pinjaman**: Memilih secara eksplisit antara **(1) Diterima ke Kas/Bank** (`Dr. Kas/Bank / Cr. Utang`, saldo kas bertambah) atau **(2) Diteruskan Langsung untuk Aset/Biaya** (`Dr. COA Aset/Beban / Cr. Utang`, saldo kas tidak berubah), plus preset penyedia pinjaman (SPinjam, SPayLater, GoPay Pinjam, Kredivo, KTA Bank).
+  - **Kalkulator & Visualisasi Data KPR**: Mendukung **Anuitas Tahunan (Standar BTN / KPR Subsidi FLPP)**, **Anuitas Bulanan**, **Berjenjang (Fixed → Floating)**, dan **Bunga Flat**. Menyajikan grafik **Recharts** bertumpuk untuk membandingkan **Porsi Pokok vs Porsi Bunga** (tampilan **Tahunan sepanjang tenor** maupun **Rincian 12 Bulan Pertama**), **Tren Sisa Pokok**, grafik donat komposisi bulan pertama, tabel amortisasi tahunan, serta tombol **Tambah ke Daftar Utang**.
+  - **Preset Pinjaman Akurat & Override Cicilan Aktual**: Mendukung **SPinjam (Anuitas Efektif 2 Desimal)**, **SPayLater**, **GoPay Pinjam**, **Kredivo**, dan **KTA Bank**, dilengkapi toggle **Anuitas 2 Desimal / Flat Murni**, input opsional **Cicilan Aktual / Bln (Rp)** agar cocok Rp 0 dengan tagihan real, serta 2 skenario pencairan pinjaman (*Diterima ke Kas/Bank* vs *Diteruskan Langsung untuk Aset/Biaya*).
+  - **Status Pembayaran Siklus & Bayar Sebelum Jatuh Tempo**: Mendeteksi otomatis cicilan yang sudah dibayar pada periode berjalan, termasuk pembayaran **lebih awal sebelum tanggal jatuh tempo** (*Sudah Dibayar Lebih Awal*), menggulirkan tanggal tempo berikutnya, dan menyembunyikannya dari peringatan mendesak di Dashboard.
   - **Bayar Cicilan dengan Proteksi Saldo**: Mencegah pembayaran cicilan melebihi saldo rekening sumber maupun sisa pokok utang, lengkap dengan notifikasi toast jika dana tidak mencukupi.
   - **Strategi Snowball & Avalanche** + **What-If Payoff Simulator**: Menghitung urutan pelunasan optimal serta simulasi percepatan bebas utang dengan cicilan ekstra atau *lump-sum* (bonus/THR).
 
@@ -103,12 +105,13 @@ Seluruh dokumentasi teknis terorganisir dalam 5 kelompok pada **[Indeks Dokument
 
 ## Teknologi yang Digunakan
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Motion
+- **Sistem Desain (`DESIGN.md`)**: Minimalism & Corporate Ledger Modern (Light-First `#F8FAFC`/`#FFFFFF` dengan jangkar sidebar gelap `#0F172A`, tipografi 3 font **Plus Jakarta Sans** + **Commissioner** + **IBM Plex Mono `tabular-nums`**, layar login terpusat responsif mobile/tablet/desktop, scrollbar kustom gelap `.sidebar-scroll`, dan kepatuhan aksesibilitas WCAG AA).
+- **Frontend**: React 19, TypeScript, Vite (dengan `React.lazy` & `manualChunks` code-splitting), Tailwind CSS v4, Motion
 - **Visualisasi Data**: Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons
-- **Backend**: Express.js (`server.ts`), `tsx`
-- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM
+- **Backend**: Express.js (`server.ts`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
+- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (23 tabel + paginasi server-side `GET /api/db/transactions`)
 - **Kecerdasan Buatan**: `@google/genai` (Google Gemini API via endpoint server `/api/*`)
-- **Utilitas Lain**: `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js`)
+- **Utilitas Lain**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` v5)
 
 ---
 
@@ -176,7 +179,7 @@ SESSION_SECRET=""
   ```
   Server otomatis melakukan migrasi/pengecekan skema tabel PostgreSQL saat startup (`ensureTablesExist`) dan menyajikan aplikasi di `http://localhost:3000`.
 
-- **Pemeriksaan Tipe TypeScript & Unit Test (18 Berkas Test · 124 Test Lulus)**:
+- **Pemeriksaan Tipe TypeScript & Unit Test (32 Berkas Test · 177 Test Lulus)**:
   ```bash
   npm run lint
   npm test
@@ -235,5 +238,6 @@ SESSION_SECRET=""
 | `POST` | `/api/db/auth/register`, `/login` | Registrasi (`user-UUID`) & login `scrypt` asinkron dengan cookie `nw_session` `HttpOnly` |
 | `GET` / `POST` | `/api/db/auth/me`, `/logout`, `/change-password`, `/forgot-password` | Verifikasi sesi aktif, logout cookie, ganti kata sandi, & pemulihan akun seragam |
 | `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan **23 tabel** data keuangan, jurnal (`422` validasi double-entry), & `syncRevision` (`409` konflik) secara ketat per tenant |
+| `GET` | `/api/db/transactions` | Paginasi & filter transaksi sisi server (`page`, `limit`, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) dengan dekripsi aman per tenant |
 | `POST` | `/api/analyze`, `/api/detect-anomalies`, `/api/compare-monthly-expenses`, `/api/analyze-3month-trend`, `/api/weekly-insights`, `/api/suggest-category`, `/api/parse-natural-transaction`, `/api/analyze-diversification`, `/api/suggest-category-cleanup`, `/api/analyze-category-consolidation` | 10 endpoint analitik AI berbasis `gemini-2.5-flash` (dengan fallback rules-based) |
 | `POST` | `/api/income-statement-summary`, `/api/savings-projection`, `/api/estimate-asset-yield`, `/api/smart-cleanup-suggest-categories`, `/api/anomaly-auto-insights`, `/api/anomaly-history-chat`, `/api/ai-budget-projection`, `/api/ai-financial-insights`, `/api/ai-goal-tracker`, `/api/ai-debt-strategy`, `/api/ai-cashflow-debt-allocation` | 11 endpoint analitik terstruktur berbasis `gemini-4-hydrogen` (rincian lengkap di [docs/API_AND_DATABASE.md](./docs/API_AND_DATABASE.md)) |

@@ -7,8 +7,8 @@ import {
   setAuditActiveUser,
 } from './utils/auditLogger';
 import { formatCurrencyIDR } from './utils/formatters';
-import { ImportedTransactionInput } from './components/BankStatementImportModal';
-import { ResolvedStatementFormat } from './utils/statementImporter';
+import type { ImportedTransactionInput } from './components/BankStatementImportModal';
+import type { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,

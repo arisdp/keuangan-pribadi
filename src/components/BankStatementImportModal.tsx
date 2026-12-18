@@ -30,10 +30,6 @@ import {
   getAvailableCategoriesForType,
   parseBankStatement,
 } from '../utils/statementImporter';
-import {
-  extractTextFromPdfFile,
-  PdfPasswordRequiredError,
-} from '../utils/pdfStatementExtractor';
 
 export interface ImportedTransactionInput {
   date: string;
@@ -204,6 +200,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
     setPdfMetaSummary(null);
 
     try {
+      const { extractTextFromPdfFile } = await import('../utils/pdfStatementExtractor');
       const result = await extractTextFromPdfFile(file, password);
       setRawText(result.text);
       setUploadedFileName(file.name);
@@ -213,7 +210,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
       setCustomMapping(null);
       setParseWarnings([]);
     } catch (err: any) {
-      if (err instanceof PdfPasswordRequiredError) {
+      if (err?.name === 'PdfPasswordRequiredError') {
         setPendingPdfFile(file);
         setUploadedFileName(file.name);
         setPdfPasswordError(err.message);

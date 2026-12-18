@@ -1,7 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
 import { db, pool, publicDbConnectionMetadata, isDatabaseConfigured } from '../db';
-import { eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   users, accounts, transactions, investments,
   budgets, debts, fixedAssets, recurringTransactions, savingsGoals,
@@ -2491,6 +2491,100 @@ apiRouter.post('/sync', async (req, res) => {
       details: 'Gagal menyimpan data ke database server. Silakan coba kembali.',
       code: pgCode,
       sqlState: pgCode
+    });
+  }
+});
+
+// Server-side paginated & filtered transactions endpoint (scales cleanly beyond 10,000+ rows)
+apiRouter.get('/transactions', async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+    await withDbRetry(async () => {
+      await ensureTablesExist();
+    });
+
+    const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+    const limit = Math.min(200, Math.max(1, Math.floor(Number(req.query.limit) || 50)));
+    const typeFilter = typeof req.query.type === 'string' ? req.query.type.trim() : '';
+    const categoryFilter = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    const accountIdFilter = typeof req.query.accountId === 'string' ? req.query.accountId.trim() : '';
+    const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom.trim() : '';
+    const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo.trim() : '';
+    const searchQuery = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+
+    const conditions = [eq(transactions.userId, userId)];
+    if (typeFilter && ['income', 'expense', 'saving', 'investment'].includes(typeFilter)) {
+      conditions.push(eq(transactions.type, typeFilter));
+    }
+    if (categoryFilter) {
+      conditions.push(eq(transactions.category, categoryFilter));
+    }
+    if (accountIdFilter) {
+      conditions.push(eq(transactions.accountId, accountIdFilter));
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+      conditions.push(gte(transactions.date, dateFrom));
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+      conditions.push(lte(transactions.date, dateTo));
+    }
+
+    const whereClause = conditions.length > 1 ? and(...conditions) : conditions[0];
+
+    // If search query is provided, decrypt matched tenant rows first so encrypted descriptions remain searchable
+    if (searchQuery) {
+      const allFiltered = await db
+        .select()
+        .from(transactions)
+        .where(whereClause)
+        .orderBy(desc(transactions.date), desc(transactions.id));
+
+      const decryptedMatched = allFiltered
+        .map((row) => decryptTableRow('transactions', row, userId))
+        .filter((row: any) => {
+          const descText = String(row.description || '').toLowerCase();
+          const catText = String(row.category || '').toLowerCase();
+          return descText.includes(searchQuery) || catText.includes(searchQuery);
+        });
+
+      const total = decryptedMatched.length;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const offset = (page - 1) * limit;
+      const items = decryptedMatched.slice(offset, offset + limit);
+
+      return res.json({
+        items,
+        pagination: { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 },
+      });
+    }
+
+    const offset = (page - 1) * limit;
+    const [countResult, pageRows] = await Promise.all([
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(transactions)
+        .where(whereClause),
+      db
+        .select()
+        .from(transactions)
+        .where(whereClause)
+        .orderBy(desc(transactions.date), desc(transactions.id))
+        .limit(limit)
+        .offset(offset),
+    ]);
+
+    const total = Number(countResult[0]?.count || 0);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const items = pageRows.map((row) => decryptTableRow('transactions', row, userId));
+
+    return res.json({
+      items,
+      pagination: { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 },
+    });
+  } catch (error: any) {
+    console.error('GET /transactions Error:', formatSafeServerError(error));
+    return res.status(500).json({
+      error: 'Gagal memuat daftar transaksi terpaginasi.',
     });
   }
 });

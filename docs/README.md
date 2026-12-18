@@ -2,8 +2,8 @@
 
 Pusat dokumentasi terstruktur untuk **Nusantara Wealth** — aplikasi manajemen keuangan pribadi (*Full-Stack Progressive Web App*) berbasis *double-entry personal accounting* (46 COA standar `1100–5970`), **Neon PostgreSQL Single Source of Truth** (23 tabel), investasi **Emas Dual-Pricing (Harga Beli vs Buyback)** & **Mark-to-Market (`1580`/`3300 OCI`)**, simulasi KPR & pelunasan utang aktuaria, **Mode Personal Ringkas vs Usaha/Audit Lengkap**, serta analitik **Google Gemini AI** (21 endpoint).
 
-> **Ringkasan Inventaris Terverifikasi (5 Desember 2026):**
-> **46 COA Standar** (`src/coaUtils.ts` ↔ PostgreSQL `user_master_configs`) · **23 Tabel PostgreSQL** (`src/db/schema.ts`) · **100 Komponen React** (`src/components/`) · **37 Modul Utilitas** (`src/utils/`) · **18 Berkas Unit Test (`124/124` lulus)** · **21 Endpoint Gemini AI**.
+> **Ringkasan Inventaris Terverifikasi (18 Desember 2026):**
+> **46 COA Standar** (`src/coaUtils.ts` ↔ PostgreSQL `user_master_configs`) · **23 Tabel PostgreSQL** (`src/db/schema.ts`) · **105 Komponen React** (`src/components/`) · **38+ Modul Utilitas** (`src/utils/`, termasuk `pdfStatementExtractor.ts`) · **32 Berkas Unit Test (`177/177` lulus · `19 suites`)** · **21 Endpoint Gemini AI** · **Sistem Desain Resmi (`DESIGN.md`)**.
 
 ---
 
@@ -50,7 +50,7 @@ Pusat dokumentasi terstruktur untuk **Nusantara Wealth** — aplikasi manajemen 
 | :--- | :--- |
 | **Frontend UI** | React `^19.0.1`, TypeScript `~5.8.2`, Tailwind CSS `^4.1.14` (`@tailwindcss/vite`), Lucide React `^0.546.0`, Motion `^12.23.24` |
 | **Visualisasi Data** | D3 `^7.9.0`, `d3-sankey` `^0.12.3`, Recharts `^3.9.2` |
-| **Ekspor Dokumen** | `jspdf` `^4.2.1`, `html2canvas` `^1.4.1` |
+| **Ekspor & Impor Dokumen** | `pdfjs-dist` (impor e-statement PDF lokal & ber-password), `jspdf` `^4.2.1`, `html2canvas` `^1.4.1` |
 | **Backend & Server** | Express `^4.21.2`, Vite `^6.2.3`, `tsx` `^4.21.0`, `esbuild` `^0.25.0`, `dotenv` `^17.2.3` |
 | **Database & ORM** | Neon PostgreSQL (`pg` `^8.22.0` + SSL), Drizzle ORM `^0.45.2`, `drizzle-kit` `^0.31.10` |
 | **Kecerdasan Buatan** | `@google/genai` `^3.6.1` (21 endpoint AI dengan fallback lokal jujur) |

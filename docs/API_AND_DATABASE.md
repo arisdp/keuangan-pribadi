@@ -74,10 +74,11 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 | `POST /api/db/auth/change-password` | Mengganti kata sandi pengguna terautentikasi (memverifikasi `currentPassword` dan menyimpan hash `scrypt$` baru). |
 | `POST /api/db/auth/forgot-password` | Memproses permintaan pemulihan kata sandi secara seragam tanpa membocorkan token/resetLink pada respons JSON maupun log (rate-limited). |
 
-**B. Diagnostik & Sinkronisasi (memerlukan cookie sesi `nw_session` terverifikasi):**
+**B. Diagnostik, Paginasi & Sinkronisasi (memerlukan cookie sesi `nw_session` terverifikasi):**
 
 | Method & Path | Fungsi & Proteksi |
 | :--- | :--- |
+| `GET /api/db/transactions` | Endpoint paginasi & filter transaksi sisi server (`page`, `limit` maks 200, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) dengan dekripsi `decryptTableRow` & isolasi tenant ketat `userId`. |
 | `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi khusus milik `session.userId` (`?limit=`, maks 20 — S9). Memerlukan sesi valid. |
 | `DELETE /api/db/me` | Menghapus permanen akun terautentikasi beserta seluruh 23 tabel terkait (cascade) setelah verifikasi password & konfirmasi `HAPUS AKUN`, lalu menghapus cookie `nw_session` (hak hapus UU PDP — S10). |
 | `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **23 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan sesi valid. |
