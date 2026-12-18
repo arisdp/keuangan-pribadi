@@ -472,3 +472,15 @@ export const pettyCashEntries = pgTable('petty_cash_entries', {
   notes: text('notes'),
   updatedAt: text('updated_at'),
 });
+
+// 24. Receipt Attachments Table (Out-of-band binary-validated receipt storage for cross-device sync)
+export const receiptAttachments = pgTable('receipt_attachments', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  transactionId: text('transaction_id'),
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  dataBase64: text('data_base64').notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+});

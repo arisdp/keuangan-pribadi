@@ -104,9 +104,9 @@ Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus 
 
 ## 4. Roadmap Tahap Berikutnya (Pra-Peluncuran Publik / Skalabilitas)
 
-1. **Performa & CI (`W1`, `W4`)**: Implementasi `React.lazy`/`Suspense` pada tab besar (`ReportsTab`, `AiAnalysisTab`, `InvestmentTab`, `DebtTab`), dynamic import `jspdf`/`html2canvas`, `manualChunks` Vite, serta workflow GitHub Actions CI (`npm run lint`, `npm test`, `npm run build`).
-2. **Modul Pembukuan Opsional Tambahan**: Register Slip Gaji (`salary-wage-accounting`) & Analisis *Ageing* 30/60/90 Hari (`credit-cycle-analysis`) apabila dibutuhkan untuk mode Usaha/Freelance.
-3. **Kesiapan Komersial**: Implementasi [ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md) (server-side events + persetujuan UU PDP), pengiriman email reset password nyata (Resend/SES), serta manajemen *entitlement* & kuota AI per paket.
+1. **Ruang Lingkup Inti (Pembukuan Personal PSAK)**: Nusantara Wealth difokuskan 100% pada **manajemen keuangan pribadi & pembukuan personal** (bukan ERP UMKM/multi-entitas bisnis). Modul perusahaan seperti multi-entitas bisnis (`personal` vs `business`), payroll massal karyawan, faktur e-Faktur PPN B2B, dan inventori SKU sengaja **tidak** dimasukkan agar integritas saldo & pengalaman pengguna pribadi tetap bersih.
+2. **Kesiapan Komersial**: Implementasi [ANALYTICS_TRACKING_PLAN.md](./ANALYTICS_TRACKING_PLAN.md) (server-side events + persetujuan UU PDP), pengiriman email reset password nyata (Resend/SES), serta manajemen *entitlement* & kuota AI per paket.
+3. **Pengujian E2E Nyata (Tahap Lanjutan)**: Pengujian browser E2E hanya akan ditambahkan kembali setelah lingkungan database & server uji penuh siap (tanpa mock palsu).
 
 ---
 
@@ -201,13 +201,25 @@ Pembersihan dilakukan secara transaksional (`BEGIN ... COMMIT`) untuk menghapus 
    - Seluruh 10 tab utama + modal berat menggunakan `React.lazy`, `manualChunks` memisahkan `vendor-recharts`, `vendor-d3`, `vendor-jspdf`, `vendor-html2canvas`, `vendor-pdfjs`, `vendor-icons`, dan `vendor-motion`.
    - Menambahkan endpoint **`GET /api/db/transactions`** dengan paginasi & filter sisi server (`page`, `limit`, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) + dekripsi aman per tenant.
 
-### 7.4 Peningkatan v2.6 — Tahap 1 s.d. 4 Selesai (18 Desember 2026)
-- **Tahap 1 (Keamanan Dependensi & Login Shell Ringan)**:
+### 7.4 Peningkatan v2.6 — Keamanan Dependensi, Modularisasi Awal & CI (18 Desember 2026)
+- **Keamanan Dependensi & Entry Shell Ringan**:
   - Mengganti `xlsx` (0.18.5 dengan kerentanan CVE) → **`write-excel-file`** (*lazy-loaded* saat ekspor Excel) di `excelAndSptExporter.ts`.
   - Memisahkan `src/AppShell.tsx` sebagai *entry shell* ringan sehingga halaman `LoginScreen` tidak lagi mengunduh chunk `App.tsx` sebelum autentikasi.
-- **Tahap 2 (Skalabilitas Data Per-Resource)**:
-  - Menambahkan endpoint CRUD per-resource **`POST /api/db/transactions`**, **`PATCH /api/db/transactions/:id`**, dan **`DELETE /api/db/transactions/:id`** (lengkap dengan validasi Period Lock `422` & enkripsi baris) serta helper klien di `src/apiClient.ts`.
-- **Tahap 3 (CI & E2E Regression)**:
-  - Menambahkan pipeline **GitHub Actions CI** (`.github/workflows/ci.yml`: `lint` + `test` + `build`) dan spesifikasi **Playwright E2E** (`playwright.config.ts`, `e2e/core-flows.spec.ts`) untuk 5 alur kritis.
-- **Tahap 4 (Fondasi UMKM / Audit Nyata)**:
-  - Menambahkan **Multi-Entity Workspace (`personal` vs `business`)** & detector kebocoran lintas entitas (`auditCrossEntityLeakage`), **RBAC (`owner` / `finance` / `auditor`)** (`canRolePerformAction`), serta **Receipt Object Storage Adapter** (`receiptStorageAdapter.ts`, key R2/S3 & audit bloat Base64) + unit test di `src/utils/workspaceAndRbac.test.ts` (**180/180 test lulus**).
+- **Skalabilitas Data Per-Resource & Selective Sync**:
+  - Menambahkan endpoint CRUD per-resource **`POST /api/db/transactions`**, **`PATCH /api/db/transactions/:id`**, dan **`DELETE /api/db/transactions/:id`** (dengan validasi Period Lock `422` & enkripsi baris) serta `planSelectiveSyncDomains` agar `POST /api/db/sync` hanya menulis domain yang berubah.
+- **Pipeline CI**:
+  - Menambahkan **GitHub Actions CI** (`.github/workflows/ci.yml`: `lint` + `test` + `build`). *(Catatan: spesifikasi Playwright E2E berbasis mock yang sebelumnya sempat ditambahkan telah **dihapus** pada v2.7 karena hanya memberi rasa aman semu; pengujian saat ini mengandalkan 38 berkas unit test & integrasi HTTP server nyata via `npm test`.)*
+
+### 7.5 Peningkatan v2.7 — Pemfokusan Murni Personal Finance, Atomic Locking, Struk Lintas Perangkat & Modularisasi (18 Desember 2026)
+1. **Penghapusan Fitur Bisnis / Multi-Entitas (`Personal` vs `Usaha`)**:
+   - Menghapus `useWorkspaceEntity.ts`, switcher entitas `Semua | Pribadi | Usaha`, kolom `Entitas (PSAK)` pada modal edit transaksi, dan pemfilteran parsial `scopedAccounts`/`scopedTransactions`—sekaligus menutup celah kehilangan data akibat sinkronisasi subset akun dan mengembalikan fokus penuh aplikasi ke **pembukuan personal**.
+2. **Penguatan RBAC Personal/Peninjau (`owner` / `finance` / `auditor`)**:
+   - Menegakkan RBAC di sisi server (`src/server/rbacMiddleware.ts`) sekaligus menambahkan banner persisten **Mode Hanya-Baca (Auditor / Peninjau)** dan guard `requireWritePermission` pada seluruh handler mutasi di `App.tsx` & custom hooks.
+3. **Penguncian Baris Atomik `SELECT ... FOR UPDATE` (`syncRoutes.ts` & `transactionRoutes.ts`)**:
+   - Mengamankan `user_master_configs.sync_revision` di dalam transaksi PostgreSQL dengan `.for('update')` baik pada `POST /api/db/sync` maupun `POST/PATCH/DELETE /api/db/transactions`, serta mendukung transfer saldo lintas rekening pada `PATCH /api/db/transactions/:id`.
+4. **Penyimpanan Struk Lintas Perangkat (`receipt_attachments` · Tabel #24 & `/api/db/receipts`)**:
+   - Membangun tabel PostgreSQL `receipt_attachments` dan router `src/server/receiptRoutes.ts` (`POST /receipts`, `GET /receipts/:key`, `DELETE /receipts/:key`) dengan validasi *magic bytes* biner (`JPEG`/`PNG`/`WebP`, maks 2 MB) dan kepemilikan ketat `user_id`. `ReceiptAttachmentModal.tsx` kini mengunggah struk secara *out-of-band* (`server_blob`) dan memuatnya on-demand lintas perangkat.
+5. **Modularisasi Backend AI & Ekstraksi Hooks Frontend**:
+   - Memecah `src/server/aiRoutes.ts` (sebelumnya 3.302 baris) menjadi aggregator 14 baris + 4 modul domain (`src/server/ai/shared.ts`, `coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, `planningAndDebtRoutes.ts`) untuk 23 endpoint AI.
+   - Mengekstrak `useBudgetAndEmergencyHandlers.ts` dan `useSavingsAndSnapshotHandlers.ts` dari `src/App.tsx` (kini 7 custom hooks di `src/hooks/`).
+   - Menyelaraskan seluruh dokumentasi (`README.md` & `/docs/*.md`) dengan ruang lingkup murni Personal Finance dan arsitektur modular 24 tabel.

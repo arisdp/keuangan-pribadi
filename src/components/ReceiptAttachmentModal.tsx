@@ -1,22 +1,28 @@
-import React, { useRef, useState } from 'react';
-import { Camera, FileImage, Trash2, Upload, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, FileImage, Trash2, Upload, X, Cloud } from 'lucide-react';
 import { Transaction } from '../types';
 import { validateReceiptDataUrl } from '../utils/smartWorkflowEngine';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
+import {
+  deleteReceiptPostgres,
+  fetchReceiptPostgres,
+  uploadReceiptPostgres,
+} from '../apiClient';
+
+export interface SavedReceiptPayload {
+  receiptImageDataUrl?: string;
+  receiptStorageKey?: string;
+  receiptStorageProvider?: 'inline_base64' | 'server_blob' | 'r2' | 's3' | 'local_encrypted';
+  receiptFileName?: string;
+  receiptAttachedAt?: string;
+  receiptNote?: string;
+}
 
 interface ReceiptAttachmentModalProps {
   transaction: Transaction | null;
   onClose: () => void;
-  onSaveReceipt: (
-    txId: string,
-    receipt: {
-      receiptImageDataUrl?: string;
-      receiptFileName?: string;
-      receiptAttachedAt?: string;
-      receiptNote?: string;
-    }
-  ) => void;
+  onSaveReceipt: (txId: string, receipt: SavedReceiptPayload) => void;
 }
 
 /**
@@ -60,7 +66,58 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string>(transaction?.receiptImageDataUrl || '');
   const [fileName, setFileName] = useState<string>(transaction?.receiptFileName || '');
   const [note, setNote] = useState<string>(transaction?.receiptNote || '');
+  const [existingStorageKey, setExistingStorageKey] = useState<string>(
+    transaction?.receiptStorageKey || ''
+  );
+  const [hasNewUpload, setHasNewUpload] = useState(false);
+  const [isLoadingRemote, setIsLoadingRemote] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  // On-demand cross-device hydration for receipts stored out-of-band on the server
+  useEffect(() => {
+    if (!transaction) return;
+    setFileName(transaction.receiptFileName || '');
+    setNote(transaction.receiptNote || '');
+    setExistingStorageKey(transaction.receiptStorageKey || '');
+    setHasNewUpload(false);
+
+    if (transaction.receiptImageDataUrl) {
+      setPreviewUrl(transaction.receiptImageDataUrl);
+      return;
+    }
+
+    if (transaction.receiptStorageKey) {
+      let cancelled = false;
+      setIsLoadingRemote(true);
+      setPreviewUrl('');
+      fetchReceiptPostgres(transaction.receiptStorageKey)
+        .then((res) => {
+          if (!cancelled) {
+            setPreviewUrl(res.dataUrl);
+            if (!transaction.receiptFileName && res.fileName) {
+              setFileName(res.fileName);
+            }
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            showToast({
+              type: 'warning',
+              title: 'Gagal memuat bukti struk dari server.',
+              message: 'Periksa koneksi internet Anda lalu coba buka kembali.',
+            });
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingRemote(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setPreviewUrl('');
+  }, [transaction]);
 
   if (!transaction) return null;
 
@@ -77,7 +134,8 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
       }
       setPreviewUrl(compressed);
       setFileName(file.name);
-      showToast({ type: 'success', title: 'Foto struk berhasil dikompresi & siap disimpan.' });
+      setHasNewUpload(true);
+      showToast({ type: 'success', title: 'Foto struk berhasil dikompresi & siap diunggah.' });
     } catch (err) {
       showToast({
         type: 'error',
@@ -88,23 +146,95 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
     }
   };
 
-  const handleSave = () => {
-    onSaveReceipt(transaction.id, {
-      receiptImageDataUrl: previewUrl || undefined,
-      receiptFileName: previewUrl ? fileName || 'struk.jpg' : undefined,
-      receiptAttachedAt: previewUrl ? new Date().toISOString() : undefined,
-      receiptNote: note.trim() || undefined,
-    });
-    showToast({
-      type: 'success',
-      title: previewUrl ? 'Bukti struk transaksi disimpan.' : 'Lampiran bukti dihapus.',
-    });
-    onClose();
+  const handleSave = async () => {
+    setIsProcessing(true);
+    try {
+      // Case 1: Receipt cleared by user
+      if (!previewUrl) {
+        if (existingStorageKey) {
+          deleteReceiptPostgres(existingStorageKey).catch(() => {});
+        }
+        onSaveReceipt(transaction.id, {
+          receiptImageDataUrl: undefined,
+          receiptStorageKey: undefined,
+          receiptStorageProvider: undefined,
+          receiptFileName: undefined,
+          receiptAttachedAt: undefined,
+          receiptNote: note.trim() || undefined,
+        });
+        showToast({ type: 'success', title: 'Lampiran bukti dihapus.' });
+        onClose();
+        return;
+      }
+
+      // Case 2: Existing server-stored receipt unchanged (only note updated)
+      if (!hasNewUpload && existingStorageKey) {
+        onSaveReceipt(transaction.id, {
+          receiptImageDataUrl: undefined,
+          receiptStorageKey: existingStorageKey,
+          receiptStorageProvider: transaction.receiptStorageProvider || 'server_blob',
+          receiptFileName: fileName || transaction.receiptFileName || 'struk.jpg',
+          receiptAttachedAt: transaction.receiptAttachedAt || new Date().toISOString(),
+          receiptNote: note.trim() || undefined,
+        });
+        showToast({ type: 'success', title: 'Catatan bukti struk diperbarui.' });
+        onClose();
+        return;
+      }
+
+      // Case 3: New image selected — upload out-of-band to /api/db/receipts for cross-device sync
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+      if (isOnline) {
+        try {
+          const uploaded = await uploadReceiptPostgres({
+            dataUrl: previewUrl,
+            fileName: fileName || 'struk.jpg',
+            transactionId: transaction.id,
+          });
+          if (existingStorageKey && existingStorageKey !== uploaded.storageKey) {
+            deleteReceiptPostgres(existingStorageKey).catch(() => {});
+          }
+          onSaveReceipt(transaction.id, {
+            receiptImageDataUrl: undefined,
+            receiptStorageKey: uploaded.storageKey,
+            receiptStorageProvider: 'server_blob',
+            receiptFileName: uploaded.fileName,
+            receiptAttachedAt: new Date().toISOString(),
+            receiptNote: note.trim() || undefined,
+          });
+          showToast({
+            type: 'success',
+            title: 'Bukti struk disimpan ke cloud (tersedia lintas perangkat).',
+          });
+          onClose();
+          return;
+        } catch {
+          // Graceful fallback to inline attachment if server blob upload fails transiently
+        }
+      }
+
+      onSaveReceipt(transaction.id, {
+        receiptImageDataUrl: previewUrl,
+        receiptStorageKey: undefined,
+        receiptStorageProvider: 'inline_base64',
+        receiptFileName: fileName || 'struk.jpg',
+        receiptAttachedAt: new Date().toISOString(),
+        receiptNote: note.trim() || undefined,
+      });
+      showToast({
+        type: 'success',
+        title: 'Bukti struk disimpan pada transaksi.',
+      });
+      onClose();
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleClear = () => {
     setPreviewUrl('');
     setFileName('');
+    setHasNewUpload(false);
   };
 
   return (
@@ -118,7 +248,7 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50/70">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900">Bukti Struk & Voucher Audit</h2>
+            <h2 className="text-base font-bold text-slate-900">Bukti Struk &amp; Nota Pribadi</h2>
             <p className="text-xs text-slate-500 mt-0.5 truncate">
               {transaction.date} · {transaction.description} ·{' '}
               <span className="font-mono tabular-nums font-semibold text-slate-700">
@@ -146,7 +276,12 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
             className="hidden"
           />
 
-          {previewUrl ? (
+          {isLoadingRemote ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-10 text-center text-xs text-slate-600 flex flex-col items-center gap-2">
+              <Cloud className="w-5 h-5 text-blue-500 animate-pulse" />
+              <span>Memuat bukti struk dari server...</span>
+            </div>
+          ) : previewUrl ? (
             <div className="space-y-2.5">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center justify-center max-h-72 overflow-hidden">
                 <img
@@ -156,7 +291,12 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
                 />
               </div>
               <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                <span className="truncate">{fileName || 'Bukti terlampir'}</span>
+                <span className="truncate inline-flex items-center gap-1.5">
+                  {existingStorageKey && !hasNewUpload && (
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  )}
+                  <span className="truncate">{fileName || 'Bukti terlampir'}</span>
+                </span>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
@@ -188,17 +328,17 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
                 {isProcessing ? <FileImage className="w-5 h-5" /> : <Camera className="w-5 h-5" />}
               </div>
               <p className="text-sm font-semibold text-slate-800">
-                {isProcessing ? 'Mengompresi gambar...' : 'Unggah / Foto Struk atau Bukti Transfer'}
+                {isProcessing ? 'Memproses gambar...' : 'Unggah / Foto Struk atau Bukti Transfer'}
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                JPG, PNG, WebP · Otomatis dikompresi agar hemat penyimpanan & sinkronisasi cepat
+                JPG, PNG, WebP · Tersimpan aman di server agar tetap dapat diakses dari semua perangkat
               </p>
             </button>
           )}
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              Nomor Referensi / Catatan Audit (Opsional)
+              Nomor Referensi / Catatan (Opsional)
             </label>
             <input
               type="text"
@@ -220,10 +360,10 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
             <button
               type="button"
               onClick={handleSave}
-              disabled={isProcessing}
-              className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              disabled={isProcessing || isLoadingRemote}
+              className="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
             >
-              Simpan Bukti
+              {isProcessing ? 'Mengunggah...' : 'Simpan Bukti'}
             </button>
           </div>
         </div>

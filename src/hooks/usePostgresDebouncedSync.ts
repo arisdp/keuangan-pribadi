@@ -12,11 +12,19 @@ import {
 } from '../utils/syncDirtyTracker';
 import { Transaction, User } from '../types';
 
+export interface SyncConflictInfo {
+  expectedRevision: number | null;
+  currentRevision?: number;
+  detectedAt: string;
+}
+
 export interface UsePostgresDebouncedSyncParams {
   currentUser: User | null;
   loadingPg: boolean;
   isPgHydrated: boolean;
   pgHydrationError: string | null;
+  syncPaused?: boolean;
+  isReadOnlyRole?: boolean;
   payload: Record<string, unknown> & {
     transactions: Transaction[];
     accounts: unknown[];
@@ -29,20 +37,22 @@ export interface UsePostgresDebouncedSyncParams {
     migratedCount: number;
   } | null>;
   onSessionExpired: () => void;
-  onSyncConflict: () => void;
+  onSyncConflict: (info: SyncConflictInfo) => void;
   debounceMs?: number;
 }
 
 /**
  * Custom hook extracted from App.tsx to manage debounced PostgreSQL synchronization
- * with O(1) reference-cached domain fingerprinting, dirty-domain audit tracking,
- * and automatic receipt payload budget protection against HTTP 413 errors.
+ * with O(1) reference-cached domain fingerprinting, selective dirty-domain sync,
+ * read-only RBAC guard, safe conflict pause (no silent overwrite), and receipt budget protection.
  */
 export function usePostgresDebouncedSync({
   currentUser,
   loadingPg,
   isPgHydrated,
   pgHydrationError,
+  syncPaused = false,
+  isReadOnlyRole = false,
   payload,
   lastPgSyncSignatureRef,
   syncRevisionRef,
@@ -54,8 +64,27 @@ export function usePostgresDebouncedSync({
   const prevFingerprintsRef = useRef<SyncDomainFingerprints | null>(null);
   const receiptOffloadWarnedRef = useRef<boolean>(false);
 
+  // Seed baseline fingerprints once hydrated so the very first edit computes exact dirtyDomains
   useEffect(() => {
-    if (!currentUser || loadingPg || !isPgHydrated || pgHydrationError) return;
+    if (isPgHydrated && !prevFingerprintsRef.current) {
+      prevFingerprintsRef.current = computeSyncDomainFingerprints(payload).fingerprints;
+    }
+    if (!isPgHydrated) {
+      prevFingerprintsRef.current = null;
+    }
+  }, [isPgHydrated]);
+
+  useEffect(() => {
+    if (
+      !currentUser ||
+      loadingPg ||
+      !isPgHydrated ||
+      pgHydrationError ||
+      syncPaused ||
+      isReadOnlyRole
+    ) {
+      return;
+    }
     const activeUserId =
       currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
 
@@ -68,6 +97,7 @@ export function usePostgresDebouncedSync({
       }
 
       const dirtyDomains = detectDirtySyncDomains(prevFingerprintsRef.current, fingerprints);
+      const prevFingerprintsSnapshot = prevFingerprintsRef.current;
       lastPgSyncSignatureRef.current = scopedSignature;
       prevFingerprintsRef.current = fingerprints;
 
@@ -85,6 +115,7 @@ export function usePostgresDebouncedSync({
       const syncBody = {
         ...payload,
         transactions: receiptBudget.transactionsForSync,
+        dirtyDomains,
         ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
       };
 
@@ -117,10 +148,12 @@ export function usePostgresDebouncedSync({
             recordAuditEvent({
               domain: 'sync',
               action: 'sync.saved',
-              summary: `Sinkronisasi atomik ke PostgreSQL berhasil (rev #${syncRevisionRef.current ?? '-'}, ${dirtyDomains.length} domain diperbarui).`,
+              summary: `Sinkronisasi ${res.selective ? 'selektif' : 'penuh'} ke PostgreSQL berhasil (rev #${syncRevisionRef.current ?? '-'}, ${(res.appliedDomains?.length ?? dirtyDomains.length)} domain diperbarui).`,
               metadata: {
                 syncRevision: syncRevisionRef.current,
+                selective: res.selective,
                 dirtyDomains,
+                appliedDomains: res.appliedDomains,
                 transactions: payload.transactions.length,
                 accounts: payload.accounts.length,
                 journalEntries: payload.journalEntries.length,
@@ -130,8 +163,11 @@ export function usePostgresDebouncedSync({
             return;
           }
 
-          lastPgSyncSignatureRef.current = '';
+          // Restore previous fingerprint on failure so retry sends exact dirty domains
+          prevFingerprintsRef.current = prevFingerprintsSnapshot;
+
           if (res?.isUnauthorized) {
+            lastPgSyncSignatureRef.current = '';
             recordAuditEvent({
               domain: 'auth',
               action: 'auth.session_expired_on_sync',
@@ -148,16 +184,32 @@ export function usePostgresDebouncedSync({
               duration: 5000,
             });
           } else if (res?.isConflict) {
+            // Keep syncRevisionRef intact (NEVER reset to null) and pause auto-sync until user chooses action
             recordAuditEvent({
               domain: 'sync',
               action: 'sync.conflict_409',
               severity: 'warning',
               summary:
-                'Konflik revisi sinkronisasi (409); memuat ulang versi terbaru dari PostgreSQL.',
-              metadata: { expectedRevision: syncRevisionRef.current },
+                'Konflik revisi sinkronisasi (409); sinkronisasi otomatis dijeda hingga pengguna memilih tindakan.',
+              metadata: {
+                expectedRevision: syncRevisionRef.current,
+                currentRevision: res.currentRevision,
+              },
             });
-            onSyncConflict();
+            onSyncConflict({
+              expectedRevision: syncRevisionRef.current,
+              currentRevision: res.currentRevision,
+              detectedAt: new Date().toISOString(),
+            });
+          } else if (res?.isForbiddenRole) {
+            recordAuditEvent({
+              domain: 'auth',
+              action: 'auth.forbidden_role_write',
+              severity: 'warning',
+              summary: 'Penulisan ditolak server karena peran akun berstatus hanya-baca.',
+            });
           } else {
+            lastPgSyncSignatureRef.current = '';
             recordAuditEvent({
               domain: 'sync',
               action: 'sync.save_failed',
@@ -167,6 +219,7 @@ export function usePostgresDebouncedSync({
           }
         })
         .catch(() => {
+          prevFingerprintsRef.current = prevFingerprintsSnapshot;
           lastPgSyncSignatureRef.current = '';
           recordAuditEvent({
             domain: 'sync',
@@ -178,5 +231,13 @@ export function usePostgresDebouncedSync({
     }, debounceMs);
 
     return () => window.clearTimeout(timer);
-  }, [currentUser, loadingPg, isPgHydrated, pgHydrationError, payload]);
+  }, [
+    currentUser,
+    loadingPg,
+    isPgHydrated,
+    pgHydrationError,
+    syncPaused,
+    isReadOnlyRole,
+    payload,
+  ]);
 }

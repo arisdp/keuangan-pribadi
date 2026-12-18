@@ -1,0 +1,438 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
+import {
+  ALL_SYNC_TABLE_GROUPS,
+  planSelectiveSyncDomains,
+} from './syncDomainPlanner';
+import {
+  createRequireWorkspacePermission,
+  isSchemaMigrationEndpointAllowed,
+  normalizeWorkspaceRole,
+} from './rbacMiddleware';
+import {
+  extractSessionFromRequest,
+  isCsrfRequestValid,
+  signSessionToken,
+  validateLockedPeriodIntegrity,
+} from './security';
+import { authRouter } from './authRoutes';
+import {
+  MAX_SERVER_RECEIPT_BYTES,
+  receiptRouter,
+  validateAndParseReceiptUpload,
+} from './receiptRoutes';
+import { aiRouter } from './aiRoutes';
+import type { WorkspaceRole } from '../types';
+
+function testAuthAndCsrfMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  if (!isCsrfRequestValid(req)) {
+    return res.status(403).json({ error: 'CSRF check failed', code: 'CSRF_INVALID' });
+  }
+  const session = extractSessionFromRequest(req);
+  if (!session?.userId) {
+    return res.status(401).json({ error: 'Session required', code: 'AUTH_SESSION_REQUIRED' });
+  }
+  (req as any).userId = session.userId;
+  return next();
+}
+
+async function withTestServer<T>(
+  configure: (app: express.Express) => void,
+  run: (baseUrl: string) => Promise<T>
+): Promise<T> {
+  const app = express();
+  app.use(express.json());
+  configure(app);
+
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object', 'Test server failed to bind');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    return await run(baseUrl);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+test('planSelectiveSyncDomains restricts writes to budgets only when only budgets changed', () => {
+  const plan = planSelectiveSyncDomains({
+    dirtyDomains: ['budgets'],
+    forceFullSync: false,
+    isFirstRevision: false,
+  });
+
+  assert.equal(plan.isSelective, true);
+  assert.deepEqual(plan.appliedDomains, ['budgets']);
+  assert.equal(plan.groups.has('transactions'), false);
+  assert.equal(plan.groups.has('accounts'), false);
+  assert.equal(plan.groups.has('masterConfig'), false);
+});
+
+test('planSelectiveSyncDomains automatically includes accounts and journal when transactions are dirty', () => {
+  const plan = planSelectiveSyncDomains({
+    dirtyDomains: ['transactions'],
+    forceFullSync: false,
+    isFirstRevision: false,
+  });
+
+  assert.equal(plan.isSelective, true);
+  assert.deepEqual(plan.appliedDomains, ['accounts', 'transactions', 'journal']);
+  assert.equal(plan.groups.has('budgets'), false);
+  assert.equal(plan.groups.has('debts'), false);
+});
+
+test('planSelectiveSyncDomains maps master config domain keys into masterConfig group', () => {
+  const plan = planSelectiveSyncDomains({
+    dirtyDomains: ['coaList', 'fxRates'],
+    forceFullSync: false,
+    isFirstRevision: false,
+  });
+
+  assert.equal(plan.isSelective, true);
+  assert.deepEqual(plan.appliedDomains, ['masterConfig']);
+});
+
+test('planSelectiveSyncDomains falls back to full sync on first revision, forceFullSync, or empty dirtyDomains', () => {
+  const firstRev = planSelectiveSyncDomains({ dirtyDomains: ['budgets'], isFirstRevision: true });
+  assert.equal(firstRev.isSelective, false);
+  assert.equal(firstRev.appliedDomains.length, ALL_SYNC_TABLE_GROUPS.length);
+
+  const forced = planSelectiveSyncDomains({ dirtyDomains: ['budgets'], forceFullSync: true });
+  assert.equal(forced.isSelective, false);
+  assert.equal(forced.appliedDomains.length, ALL_SYNC_TABLE_GROUPS.length);
+
+  const empty = planSelectiveSyncDomains({ dirtyDomains: [] });
+  assert.equal(empty.isSelective, false);
+  assert.equal(empty.appliedDomains.length, ALL_SYNC_TABLE_GROUPS.length);
+});
+
+test('normalizeWorkspaceRole defaults unknown roles safely to owner', () => {
+  assert.equal(normalizeWorkspaceRole('auditor'), 'auditor');
+  assert.equal(normalizeWorkspaceRole('finance'), 'finance');
+  assert.equal(normalizeWorkspaceRole('owner'), 'owner');
+  assert.equal(normalizeWorkspaceRole('superadmin'), 'owner');
+  assert.equal(normalizeWorkspaceRole(null), 'owner');
+});
+
+test('HTTP integration: RBAC middleware enforces 401/403/200 across auditor, finance, and owner roles', async () => {
+  const roleMap: Record<string, WorkspaceRole> = {
+    'user-auditor': 'auditor',
+    'user-finance': 'finance',
+    'user-owner': 'owner',
+  };
+  const roleResolver = async (userId: string): Promise<WorkspaceRole> => roleMap[userId] || 'owner';
+
+  await withTestServer(
+    (app) => {
+      app.post(
+        '/tx',
+        testAuthAndCsrfMiddleware,
+        createRequireWorkspacePermission('write_transaction', roleResolver),
+        (_req, res) => res.json({ ok: true, action: 'write_transaction' })
+      );
+      app.post(
+        '/reopen',
+        testAuthAndCsrfMiddleware,
+        createRequireWorkspacePermission('reopen_period', roleResolver),
+        (_req, res) => res.json({ ok: true, action: 'reopen_period' })
+      );
+      app.delete(
+        '/account',
+        testAuthAndCsrfMiddleware,
+        createRequireWorkspacePermission('delete_account', roleResolver),
+        (_req, res) => res.json({ ok: true, action: 'delete_account' })
+      );
+    },
+    async (baseUrl) => {
+      // 1. Missing session -> 401
+      const unauthRes = await fetch(`${baseUrl}/tx`, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      assert.equal(unauthRes.status, 401);
+
+      // 2. Cross-origin cookie request without X-Requested-With -> 403 CSRF_INVALID
+      const ownerToken = signSessionToken({
+        userId: 'user-owner',
+        username: 'owner',
+        fullName: 'Owner',
+      });
+      const crossOriginCsrfRes = await fetch(`${baseUrl}/tx`, {
+        method: 'POST',
+        headers: {
+          Cookie: `nw_session=${encodeURIComponent(ownerToken)}`,
+          Origin: 'https://evil.example',
+        },
+      });
+      assert.equal(crossOriginCsrfRes.status, 403);
+
+      // 3. Auditor cannot write transactions -> 403 FORBIDDEN_ROLE
+      const auditorToken = signSessionToken({
+        userId: 'user-auditor',
+        username: 'auditor',
+        fullName: 'Auditor',
+      });
+      const auditorWrite = await fetch(`${baseUrl}/tx`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${auditorToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      assert.equal(auditorWrite.status, 403);
+      const auditorBody = (await auditorWrite.json()) as any;
+      assert.equal(auditorBody.code, 'FORBIDDEN_ROLE');
+      assert.equal(auditorBody.role, 'auditor');
+
+      // 4. Finance can write transactions (200) but cannot reopen periods or delete account (403)
+      const financeToken = signSessionToken({
+        userId: 'user-finance',
+        username: 'finance',
+        fullName: 'Finance Staff',
+      });
+      const financeWrite = await fetch(`${baseUrl}/tx`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${financeToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      assert.equal(financeWrite.status, 200);
+
+      const financeReopen = await fetch(`${baseUrl}/reopen`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${financeToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      assert.equal(financeReopen.status, 403);
+      const financeReopenBody = (await financeReopen.json()) as any;
+      assert.equal(financeReopenBody.code, 'FORBIDDEN_ROLE');
+
+      const financeDeleteAcc = await fetch(`${baseUrl}/account`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${financeToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      assert.equal(financeDeleteAcc.status, 403);
+
+      // 5. Owner can write, reopen periods, and delete account (200)
+      for (const [path, method] of [
+        ['/tx', 'POST'],
+        ['/reopen', 'POST'],
+        ['/account', 'DELETE'],
+      ] as const) {
+        const res = await fetch(`${baseUrl}${path}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${ownerToken}`,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        assert.equal(res.status, 200, `Owner should succeed on ${method} ${path}`);
+      }
+    }
+  );
+});
+
+test('HTTP integration: DDL schema migration endpoints are disabled by default (403 SCHEMA_MIGRATION_DISABLED)', async () => {
+  const prevFlag = process.env.ALLOW_SCHEMA_MIGRATION_ENDPOINT;
+  delete process.env.ALLOW_SCHEMA_MIGRATION_ENDPOINT;
+
+  try {
+    assert.equal(isSchemaMigrationEndpointAllowed(), false);
+
+    await withTestServer(
+      (app) => {
+        app.use('/api/db', authRouter);
+      },
+      async (baseUrl) => {
+        const ownerToken = signSessionToken({
+          userId: 'user-owner',
+          username: 'owner',
+          fullName: 'Owner',
+        });
+
+        for (const endpoint of ['/api/db/fix-users-schema', '/api/db/rebuild-schema']) {
+          const res = await fetch(`${baseUrl}${endpoint}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${ownerToken}`,
+              'X-Requested-With': 'XMLHttpRequest',
+            },
+          });
+          assert.equal(res.status, 403, `${endpoint} must return 403 when flag is disabled`);
+          const body = (await res.json()) as any;
+          assert.equal(body.code, 'SCHEMA_MIGRATION_DISABLED');
+        }
+      }
+    );
+  } finally {
+    if (prevFlag !== undefined) {
+      process.env.ALLOW_SCHEMA_MIGRATION_ENDPOINT = prevFlag;
+    }
+  }
+});
+
+test('Server period-lock guard blocks editing or deleting transactions inside locked monthly closings', () => {
+  const lockedClosings = [
+    {
+      periodKey: '2026-03',
+      periodStart: '2026-03-01',
+      periodEnd: '2026-03-31',
+      status: 'Done',
+      isPeriodLocked: true,
+    },
+  ];
+  const existing = [
+    {
+      id: 'tx-locked-1',
+      date: '2026-03-15',
+      accountId: 'acc-1',
+      type: 'expense',
+      category: 'Operasional',
+      description: 'Sewa Kantor Maret',
+      amount: 5000000,
+    },
+    {
+      id: 'tx-open-1',
+      date: '2026-04-02',
+      accountId: 'acc-1',
+      type: 'expense',
+      category: 'Operasional',
+      description: 'Listrik April',
+      amount: 450000,
+    },
+  ];
+
+  // Attempt to tamper with locked March transaction -> rejected
+  const tampered = validateLockedPeriodIntegrity({
+    userId: 'user-owner',
+    existingTransactions: existing,
+    incomingTransactions: [
+      { ...existing[0], amount: 1000000 },
+      existing[1],
+    ],
+    existingClosings: lockedClosings,
+    incomingClosings: lockedClosings,
+  });
+  assert.equal(tampered.valid, false);
+  assert.ok(tampered.violations.length > 0);
+
+  // Editing unlocked April transaction while keeping locked March intact -> allowed
+  const validEdit = validateLockedPeriodIntegrity({
+    userId: 'user-owner',
+    existingTransactions: existing,
+    incomingTransactions: [
+      existing[0],
+      { ...existing[1], amount: 500000 },
+    ],
+    existingClosings: lockedClosings,
+    incomingClosings: lockedClosings,
+  });
+  assert.equal(validEdit.valid, true);
+  assert.equal(validEdit.violations.length, 0);
+});
+
+test('validateAndParseReceiptUpload accepts valid JPEG/PNG/WebP magic bytes and sanitizes filename', () => {
+  // Valid PNG magic header + padding (>= 12 bytes)
+  const pngBytes = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+  ]);
+  const pngResult = validateAndParseReceiptUpload(
+    `data:image/png;base64,${pngBytes.toString('base64')}`,
+    '../struk belanja (1).png'
+  );
+  assert.equal(pngResult.valid, true);
+  assert.equal(pngResult.mimeType, 'image/png');
+  assert.equal(pngResult.sizeBytes, pngBytes.length);
+  assert.equal(pngResult.sanitizedFileName, '.._struk_belanja__1_.png');
+
+  // Valid JPEG magic header (>= 12 bytes)
+  const jpegBytes = Buffer.from([
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01,
+  ]);
+  const jpegResult = validateAndParseReceiptUpload(
+    `data:image/jpg;base64,${jpegBytes.toString('base64')}`,
+    'nota.jpg'
+  );
+  assert.equal(jpegResult.valid, true);
+  assert.equal(jpegResult.mimeType, 'image/jpeg');
+
+  // Valid WebP RIFF....WEBP header
+  const webpBytes = Buffer.from('RIFF\x24\x00\x00\x00WEBPVP8 ', 'latin1');
+  const webpResult = validateAndParseReceiptUpload(
+    `data:image/webp;base64,${webpBytes.toString('base64')}`,
+    'struk.webp'
+  );
+  assert.equal(webpResult.valid, true);
+  assert.equal(webpResult.mimeType, 'image/webp');
+});
+
+test('validateAndParseReceiptUpload blocks spoofed HTML/SVG payloads, unsupported MIME types, and >2MB files', () => {
+  // Spoofed PNG data URL containing HTML/script bytes
+  const spoofedHtml = Buffer.from('<html><script>alert(1)</script></html>', 'utf8');
+  const spoofedRes = validateAndParseReceiptUpload(
+    `data:image/png;base64,${spoofedHtml.toString('base64')}`,
+    'fake.png'
+  );
+  assert.equal(spoofedRes.valid, false);
+
+  // SVG MIME rejected outright
+  const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'utf8');
+  const svgRes = validateAndParseReceiptUpload(
+    `data:image/svg+xml;base64,${svgBytes.toString('base64')}`,
+    'evil.svg'
+  );
+  assert.equal(svgRes.valid, false);
+
+  // Oversized payload > 2 MB rejected even with valid PNG header
+  const oversized = Buffer.alloc(MAX_SERVER_RECEIPT_BYTES + 64, 0);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(oversized, 0);
+  const oversizedRes = validateAndParseReceiptUpload(
+    `data:image/png;base64,${oversized.toString('base64')}`,
+    'huge.png'
+  );
+  assert.equal(oversizedRes.valid, false);
+});
+
+test('HTTP integration: receiptRouter rejects malformed storage keys with 400 and unauthenticated requests with 401', async () => {
+  await withTestServer(
+    (app) => {
+      app.use('/api/db', testAuthAndCsrfMiddleware, receiptRouter);
+    },
+    async (baseUrl) => {
+      const unauth = await fetch(`${baseUrl}/api/db/receipts/rcpt_12345678`);
+      assert.equal(unauth.status, 401);
+
+      const ownerToken = signSessionToken({
+        userId: 'user-owner',
+        username: 'owner',
+        fullName: 'Owner',
+      });
+
+      const badKey = await fetch(`${baseUrl}/api/db/receipts/invalid..key`, {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      });
+      assert.equal(badKey.status, 400);
+    }
+  );
+});
+
+test('Modular aiRouter mounts all 3 domain sub-routers cleanly', () => {
+  assert.ok(aiRouter, 'aiRouter should be defined');
+  const stack = (aiRouter as any).stack || [];
+  assert.equal(stack.length, 3, 'aiRouter should mount exactly 3 domain sub-routers');
+});

@@ -98,6 +98,7 @@ import {
   TdsBookingRecord,
   PartyLedgerReconciliationRecord,
   PettyCashEntryRecord,
+  WorkspaceRole,
 } from './types';
 import { buildJournalLedger } from './utils/accountingLedger';
 import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
@@ -172,7 +173,14 @@ import {
   computeSyncDomainFingerprints,
   rehydrateOffloadedReceipts,
 } from './utils/syncDirtyTracker';
-import { usePostgresDebouncedSync } from './hooks/usePostgresDebouncedSync';
+import { usePostgresDebouncedSync, SyncConflictInfo } from './hooks/usePostgresDebouncedSync';
+import { useBudgetAndEmergencyHandlers } from './hooks/useBudgetAndEmergencyHandlers';
+import { useSavingsAndSnapshotHandlers } from './hooks/useSavingsAndSnapshotHandlers';
+import {
+  canRolePerformAction,
+  WorkspacePermissionAction,
+} from './utils/workspaceEntityEngine';
+import { PENDING_INITIAL_SEED_STORAGE_KEY } from './AppShell';
 
 const TransactionsTab = lazy(() =>
   import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
@@ -269,7 +277,8 @@ import {
   Home,
   Car,
   Plus,
-  Search
+  Search,
+  ShieldAlert
 } from 'lucide-react';
 
 const generateUniqueId = (prefix: string): string => {
@@ -281,7 +290,7 @@ const generateUniqueId = (prefix: string): string => {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
-export default function App() {
+export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const { theme, toggleTheme } = useTheme();
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -292,6 +301,8 @@ export default function App() {
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [isBatchPriceModalOpen, setIsBatchPriceModalOpen] = useState(false);
   const [netWorthSnapshots, setNetWorthSnapshots] = useState<NetWorthSnapshot[]>([]);
+  const [syncConflict, setSyncConflict] = useState<SyncConflictInfo | null>(null);
+  const [isResolvingConflict, setIsResolvingConflict] = useState(false);
 
   const openTransactionEntry = (mode: QuickAddMode = 'expense', detailExpanded = false) => {
     setMobileMenuOpen(false);
@@ -312,6 +323,16 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = secureStorage.getItem('fin_current_user');
     return saved ? JSON.parse(saved) : null;
+  });
+  const [workspaceRole, setWorkspaceRole] = useState<WorkspaceRole>(() => {
+    const saved = secureStorage.getItem('fin_current_user');
+    try {
+      const parsed = saved ? JSON.parse(saved) : null;
+      if (parsed?.role === 'finance' || parsed?.role === 'auditor' || parsed?.role === 'owner') {
+        return parsed.role;
+      }
+    } catch { }
+    return 'owner';
   });
 
   // Core domain states hydrated from PostgreSQL
@@ -382,6 +403,21 @@ export default function App() {
     }
   }, [currentUser?.username]);
 
+  const canPerform = (action: WorkspacePermissionAction) =>
+    canRolePerformAction(workspaceRole, action);
+  const activeWorkspaceRole = workspaceRole;
+
+  const requireWritePermission = (actionDesc: string): boolean => {
+    if (canPerform('write_transaction')) return true;
+    showToast({
+      type: 'warning',
+      title: 'Mode Peninjau / Auditor (Hanya Baca)',
+      message: `Akun berstatus hanya-baca tidak diizinkan ${actionDesc}.`,
+      duration: 4500,
+    });
+    return false;
+  };
+
   const journalLedger = useMemo(
     () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments),
     [transactions, accounts, coaList, debts, masterCategories, investments]
@@ -425,123 +461,30 @@ export default function App() {
     [recurringTransactions, accounts, debts, transactions]
   );
 
-  // Hydrate per-user Net Worth Valuation Snapshots
-  useEffect(() => {
-    setNetWorthSnapshots(loadNetWorthSnapshots(currentUser?.username));
-  }, [currentUser?.username]);
+  // Savings goals
+  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
 
-  const computeCurrentWealthSnapshotValues = (overrideInvestments?: InvestmentAsset[]) => {
-    const todayStr = toLocalYYYYMMDD();
-    const effInvestments = overrideInvestments ?? investments;
-    const liquidCash = calculateTotalLiquidCash(accounts);
-    const emergencyFundValue = calculateTotalEmergencyFund(emergencyTransactions);
-    const syncedFixed = syncKprDebtsToFixedAssets(fixedAssets, debts, todayStr);
-    const combinedPortfolio = calculateCombinedPortfolioWealth(
-      effInvestments,
-      syncedFixed,
-      debts,
-      todayStr
-    );
-    const investmentValue = combinedPortfolio.totalInvestmentValue;
-    const fixedAssetValue = combinedPortfolio.totalFixedAssetBookValue;
-    const totalAssets = liquidCash + emergencyFundValue + investmentValue + fixedAssetValue;
-    const totalDebtsVal = calculateTotalDebts(accounts, debts);
-    const netWorth = totalAssets - totalDebtsVal;
-    return {
-      date: todayStr,
-      liquidCash,
-      emergencyFundValue,
-      investmentValue,
-      fixedAssetValue,
-      totalAssets,
-      totalDebts: totalDebtsVal,
-      netWorth,
-    };
-  };
-
-  const currentNetWorthForValuation = useMemo(() => {
-    return computeCurrentWealthSnapshotValues().netWorth;
-  }, [accounts, emergencyTransactions, fixedAssets, debts, investments]);
-
-  const handleCaptureNetWorthSnapshot = (options?: {
-    source?: 'manual' | 'batch_price_update';
-    date?: string;
-    note?: string;
-    overrideInvestments?: InvestmentAsset[];
-    silent?: boolean;
-  }) => {
-    const metrics = computeCurrentWealthSnapshotValues(options?.overrideInvestments);
-    const snapDate = options?.date || metrics.date;
-    setNetWorthSnapshots((prev) => {
-      const next = recordNetWorthSnapshot(prev, {
-        date: snapDate,
-        netWorth: metrics.netWorth,
-        totalAssets: metrics.totalAssets,
-        totalDebts: metrics.totalDebts,
-        liquidCash: metrics.liquidCash,
-        investmentValue: metrics.investmentValue,
-        fixedAssetValue: metrics.fixedAssetValue,
-        emergencyFundValue: metrics.emergencyFundValue,
-        source: options?.source || 'manual',
-        note: options?.note,
-      });
-      saveNetWorthSnapshots(currentUser?.username, next);
-      return next;
-    });
-    if (!options?.silent) {
-      showToast({
-        type: 'success',
-        title: 'Snapshot Kekayaan Bersih Tercatat',
-        message: `Valuasi tanggal ${snapDate}: ${formatCurrencyIDR(metrics.netWorth)}.`,
-        duration: 3400,
-      });
-    }
-  };
-
-  const handleDeleteNetWorthSnapshot = (id: string) => {
-    setNetWorthSnapshots((prev) => {
-      const next = deleteNetWorthSnapshot(prev, id);
-      saveNetWorthSnapshots(currentUser?.username, next);
-      return next;
-    });
-    showToast({
-      type: 'info',
-      title: 'Snapshot Dihapus',
-      message: 'Titik snapshot valuasi berhasil dihapus dari riwayat.',
-      duration: 2400,
-    });
-  };
-
-  const handleBatchUpdateInvestmentPrices = (
-    updates: BatchPriceUpdateInput[],
-    options: { date: string; note: string; recordNetWorthSnapshot: boolean }
-  ) => {
-    const result = applyBatchInvestmentPriceUpdates(investments, updates, {
-      date: options.date,
-      note: options.note,
-    });
-    if (result.updatedCount === 0) return;
-
-    setInvestments(result.updatedInvestments);
-
-    if (options.recordNetWorthSnapshot) {
-      handleCaptureNetWorthSnapshot({
-        source: 'batch_price_update',
-        date: options.date,
-        note: options.note || `Update harga ${result.updatedCount} aset`,
-        overrideInvestments: result.updatedInvestments,
-        silent: true,
-      });
-    }
-
-    const deltaSign = result.totalDeltaValue >= 0 ? '+' : '';
-    showToast({
-      type: 'success',
-      title: `${result.updatedCount} Harga Aset Diperbarui`,
-      message: `Perubahan valuasi portofolio: ${deltaSign}${formatCurrencyIDR(result.totalDeltaValue)}${options.recordNetWorthSnapshot ? ' · Snapshot kekayaan bersih tersimpan.' : '.'}`,
-      duration: 4200,
-    });
-  };
+  const {
+    currentNetWorthForValuation,
+    handleCaptureNetWorthSnapshot,
+    handleDeleteNetWorthSnapshot,
+    handleBatchUpdateInvestmentPrices,
+    handleAddSavingsGoal,
+    handleUpdateSavingsGoal,
+    handleDeleteSavingsGoal,
+    handleDepositSavingsGoal,
+  } = useSavingsAndSnapshotHandlers({
+    username: currentUser?.username,
+    accounts,
+    emergencyTransactions,
+    fixedAssets,
+    debts,
+    investments,
+    setInvestments,
+    setNetWorthSnapshots,
+    setSavingsGoals,
+    requireWritePermission,
+  });
 
   // Global keyboard shortcuts: Ctrl/Cmd+K opens Global Search; Alt+N jumps directly to Catat Transaksi
   useEffect(() => {
@@ -597,35 +540,6 @@ export default function App() {
       return () => window.removeEventListener('focus', handleFocus);
     }
   }, [recurringTransactions]);
-
-  // Savings goals
-  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
-
-  const handleAddSavingsGoal = (newGoal: Omit<SavingsGoal, 'id'>) => {
-    const goal: SavingsGoal = {
-      ...newGoal,
-      id: `goal-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-    };
-    setSavingsGoals((prev) => [goal, ...prev]);
-  };
-
-  const handleUpdateSavingsGoal = (id: string, updated: Partial<SavingsGoal>) => {
-    setSavingsGoals((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, ...updated } : g))
-    );
-  };
-
-  const handleDeleteSavingsGoal = (id: string) => {
-    setSavingsGoals((prev) => prev.filter((g) => g.id !== id));
-  };
-
-  const handleDepositSavingsGoal = (id: string, amount: number) => {
-    setSavingsGoals((prev) =>
-      prev.map((g) =>
-        g.id === id ? { ...g, currentAmount: g.currentAmount + amount } : g
-      )
-    );
-  };
 
   // PostgreSQL sync state
   const [loadingPg, setLoadingPg] = useState<boolean>(false);
@@ -1178,6 +1092,7 @@ export default function App() {
             lastPgSyncSignatureRef.current = '';
             secureStorage.removeItem('fin_current_user');
             setCurrentUser(null);
+            onLogout?.();
             showToast({
               type: 'warning',
               title: 'Sesi Login Berakhir',
@@ -1200,9 +1115,41 @@ export default function App() {
 
         syncRevisionRef.current =
           typeof pgData.syncRevision === 'number' ? pgData.syncRevision : null;
+        setSyncConflict(null);
 
-        const pendingSeed = pendingInitialSeedRef.current;
+        if (pgData.role === 'owner' || pgData.role === 'finance' || pgData.role === 'auditor') {
+          setWorkspaceRole(pgData.role);
+          try {
+            const rawSaved = secureStorage.getItem('fin_current_user');
+            if (rawSaved) {
+              const parsedSaved = JSON.parse(rawSaved);
+              if (parsedSaved && parsedSaved.role !== pgData.role) {
+                secureStorage.setItem(
+                  'fin_current_user',
+                  JSON.stringify({ ...parsedSaved, role: pgData.role })
+                );
+              }
+            }
+          } catch { }
+        }
+
+        let pendingSeed = pendingInitialSeedRef.current;
         pendingInitialSeedRef.current = null;
+        if (!pendingSeed) {
+          try {
+            const shellSeed = window.sessionStorage.getItem(PENDING_INITIAL_SEED_STORAGE_KEY);
+            const legacySeed = window.sessionStorage.getItem('nw_pending_sample_seed');
+            if (shellSeed === 'sample' || shellSeed === 'empty') {
+              pendingSeed = shellSeed;
+            } else if (legacySeed === '1') {
+              pendingSeed = 'sample';
+            }
+            window.sessionStorage.removeItem(PENDING_INITIAL_SEED_STORAGE_KEY);
+            window.sessionStorage.removeItem('nw_pending_sample_seed');
+          } catch {
+            // Ignore sessionStorage restrictions
+          }
+        }
 
         // Seed ONLY during brand-new account registration when PostgreSQL has no saved state yet
         if (pendingSeed && !pgData.hasSavedState) {
@@ -1441,10 +1388,53 @@ export default function App() {
     lastPgSyncSignatureRef,
     syncRevisionRef,
     pendingLegacyLocalMigrationRef,
-    onSessionExpired: () => setCurrentUser(null),
-    onSyncConflict: () => setPgReloadCounter((prev) => prev + 1),
+    syncPaused: Boolean(syncConflict),
+    isReadOnlyRole: !canPerform('write_transaction'),
+    onSessionExpired: () => {
+      setCurrentUser(null);
+      onLogout?.();
+    },
+    onSyncConflict: (info) => {
+      setSyncConflict(info);
+    },
     debounceMs: 450,
   });
+
+  const handleReloadLatestFromServer = () => {
+    setSyncConflict(null);
+    setPgReloadCounter((prev) => prev + 1);
+  };
+
+  const handleForceOverwriteServer = async () => {
+    if (!currentUser || isResolvingConflict) return;
+    const activeUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
+    setIsResolvingConflict(true);
+    try {
+      const res = await syncToPostgres(
+        {
+          ...syncPayloadMemo,
+          forceOverwrite: true,
+          forceFullSync: true,
+        },
+        activeUserId
+      );
+      if (res.success) {
+        if (typeof res.syncRevision === 'number') {
+          syncRevisionRef.current = res.syncRevision;
+        }
+        lastPgSyncSignatureRef.current = `${activeUserId}:${computeSyncDomainFingerprints(syncPayloadMemo).compactSignature}`;
+        setSyncConflict(null);
+        showToast({
+          type: 'success',
+          title: 'Data Layar Ini Disimpan ke Server',
+          message: 'Versi di layar ini telah menimpa revisi server dan sinkronisasi otomatis dilanjutkan.',
+          duration: 4500,
+        });
+      }
+    } finally {
+      setIsResolvingConflict(false);
+    }
+  };
 
   // Always points to latest live ledger slices so compensating Undo never clobbers concurrent actions
   const liveLedgerStateRef = useRef<LedgerDomainState>({
@@ -1543,6 +1533,16 @@ export default function App() {
       unitName?: string;
     };
   }): boolean => {
+    if (!canPerform('write_transaction')) {
+      showToast({
+        type: 'warning',
+        title: 'Mode Auditor (Hanya Baca)',
+        message: 'Peran Auditor tidak diizinkan menambahkan transaksi baru.',
+        duration: 4500,
+      });
+      return false;
+    }
+
     // Offline capture queue: when browser has no connectivity, save transaction locally and replay once back online
     if (typeof navigator !== 'undefined' && !navigator.onLine && currentUser?.username) {
       enqueueOfflineTransaction(currentUser.username, newTx);
@@ -2268,6 +2268,11 @@ export default function App() {
     txId: string,
     patch: TransactionEditPatch
   ): { ok: boolean; error?: string } => {
+    if (!canPerform('write_transaction')) {
+      const msg = 'Peran Auditor (hanya-baca) tidak diizinkan mengubah transaksi.';
+      showToast({ type: 'warning', title: 'Mode Auditor (Hanya Baca)', message: msg, duration: 4500 });
+      return { ok: false, error: msg };
+    }
     const currentState = liveLedgerStateRef.current;
     const existing = currentState.transactions.find((t) => t.id === txId);
     if (!existing) return { ok: false, error: 'Transaksi tidak ditemukan.' };
@@ -2320,6 +2325,15 @@ export default function App() {
     id: string,
     options?: { silentUndoToast?: boolean }
   ): boolean => {
+    if (!canPerform('write_transaction')) {
+      showToast({
+        type: 'warning',
+        title: 'Mode Auditor (Hanya Baca)',
+        message: 'Peran Auditor tidak diizinkan menghapus transaksi.',
+        duration: 4500,
+      });
+      return false;
+    }
     const beforeState = liveLedgerStateRef.current;
     const targetTx = beforeState.transactions.find((t) => t.id === id);
     if (!targetTx) return false;
@@ -2620,6 +2634,7 @@ export default function App() {
 
   // Update account details via accounting engine; protects startingBalance when closed periods exist (AC3)
   const handleUpdateAccountBalance = (accountId: string, newStartingBalance: number, newName?: string) => {
+    if (!requireWritePermission('mengubah saldo awal atau detail rekening')) return;
     const existing = accounts.find((acc) => acc.id === accountId);
     const hasLockedClosing = monthlyClosings.some(
       (mc) => mc.status === 'Done' && mc.isPeriodLocked !== false
@@ -2718,6 +2733,15 @@ export default function App() {
   };
 
   const handleBulkDeleteTransactions = (selectedIds: string[]): number => {
+    if (!canPerform('write_transaction')) {
+      showToast({
+        type: 'warning',
+        title: 'Mode Auditor (Hanya Baca)',
+        message: 'Peran Auditor tidak diizinkan menghapus transaksi.',
+        duration: 4500,
+      });
+      return 0;
+    }
     const beforeState = liveLedgerStateRef.current;
     let workingState = beforeState;
     let deleted = 0;
@@ -2804,17 +2828,22 @@ export default function App() {
     txId: string,
     receipt: {
       receiptImageDataUrl?: string;
+      receiptStorageKey?: string;
+      receiptStorageProvider?: 'inline_base64' | 'server_blob' | 'r2' | 's3' | 'local_encrypted';
       receiptFileName?: string;
       receiptAttachedAt?: string;
       receiptNote?: string;
     }
   ) => {
+    if (!requireWritePermission('mengubah bukti struk transaksi')) return;
     setTransactions((prev) =>
       prev.map((tx) =>
         tx.id === txId
           ? {
               ...tx,
               receiptImageDataUrl: receipt.receiptImageDataUrl,
+              receiptStorageKey: receipt.receiptStorageKey,
+              receiptStorageProvider: receipt.receiptStorageProvider,
               receiptFileName: receipt.receiptFileName,
               receiptAttachedAt: receipt.receiptAttachedAt,
               receiptNote: receipt.receiptNote,
@@ -2895,6 +2924,15 @@ export default function App() {
     iconKey?: string,
     currencyMeta?: { currency: CurrencyCode; foreignBalance?: number; fxRateToIdr?: number }
   ) => {
+    if (!canPerform('write_transaction')) {
+      showToast({
+        type: 'warning',
+        title: 'Mode Auditor (Hanya Baca)',
+        message: 'Peran Auditor tidak diizinkan menambah rekening baru.',
+        duration: 4500,
+      });
+      return;
+    }
     const newAcc = createAccountRecord({
       id: generateUniqueId('acc'),
       name,
@@ -2935,6 +2973,7 @@ export default function App() {
   };
 
   const handleDeleteAccount = (id: string) => {
+    if (!requireWritePermission('menghapus rekening')) return;
     const targetAcc = accounts.find((acc) => acc.id === id);
     setAccounts((prev) => prev.filter((acc) => acc.id !== id));
     setTransactions((prev) => prev.filter((tx) => tx.accountId !== id));
@@ -2953,239 +2992,33 @@ export default function App() {
     });
   };
 
-  // Update category budget ceilings
-  const handleUpdateBudgetLimit = (category: string, newLimit: number) => {
-    setBudgets((prev) =>
-      prev.map((b) => (b.category === category ? { ...b, limit: newLimit } : b))
-    );
-    recordAuditEvent({
-      domain: 'budget',
-      action: 'budget.limit_updated',
-      summary: `Batas anggaran "${category}" diperbarui menjadi ${formatCurrencyIDR(newLimit)}.`,
-      metadata: { category, newLimit },
-    });
-  };
-
-  const handleRebalanceBudgetEnvelope = (
-    fromCategory: string,
-    toCategory: string,
-    amount: number
-  ) => {
-    const prevBudgets = budgets;
-    const result = applyEnvelopeTransfer(budgets, fromCategory, toCategory, amount);
-    if (!result.ok) {
-      showToast({
-        type: 'warning',
-        title: 'Gagal Geser Amplop',
-        message: result.error || 'Periksa kembali kategori sumber dan nominal amplop.',
-      });
-      return;
-    }
-
-    setBudgets(result.nextBudgets);
-    recordAuditEvent({
-      domain: 'budget',
-      action: 'budget.envelope_rebalanced',
-      summary: `Geser amplop ${formatCurrencyIDR(result.appliedAmount)} dari "${fromCategory}" ke "${toCategory}".`,
-      metadata: { fromCategory, toCategory, amount: result.appliedAmount },
-    });
-    showToast({
-      type: 'success',
-      title: 'Amplop Anggaran Digeser',
-      message: `${formatCurrencyIDR(result.appliedAmount)} dipindahkan dari ${fromCategory} ke ${toCategory} tanpa mengubah total anggaran.`,
-      duration: 6000,
-      action: {
-        label: 'Urungkan (Undo)',
-        onClick: () => {
-          setBudgets(prevBudgets);
-          recordAuditEvent({
-            domain: 'budget',
-            action: 'budget.envelope_rebalance_undone',
-            summary: `Membatalkan geser amplop ${formatCurrencyIDR(result.appliedAmount)} dari "${fromCategory}" ke "${toCategory}".`,
-          });
-          showToast({
-            type: 'info',
-            title: 'Pergeseran Amplop Dibatalkan',
-            message: 'Batas amplop anggaran telah dikembalikan seperti semula.',
-          });
-        },
-      },
-    });
-  };
-
-  const handleBatchRebalanceEnvelopes = (transfers: EnvelopeTransferInput[]) => {
-    if (transfers.length === 0) return;
-    const prevBudgets = budgets;
-    const result = applyBatchEnvelopeTransfers(budgets, transfers);
-    if (result.appliedCount === 0) {
-      showToast({
-        type: 'warning',
-        title: 'Tidak Ada Perpindahan Diterapkan',
-        message: 'Limit amplop sumber tidak mencukupi untuk menerapkan saran.',
-      });
-      return;
-    }
-
-    setBudgets(result.nextBudgets);
-    recordAuditEvent({
-      domain: 'budget',
-      action: 'budget.envelope_batch_rebalanced',
-      summary: `Menerapkan ${result.appliedCount} geser amplop (total ${formatCurrencyIDR(result.totalMoved)}).`,
-      metadata: {
-        appliedCount: result.appliedCount,
-        totalMoved: result.totalMoved,
-      },
-    });
-    showToast({
-      type: 'success',
-      title: 'Rebalance Amplop Selesai',
-      message: `${result.appliedCount} perpindahan amplop (${formatCurrencyIDR(result.totalMoved)}) berhasil diterapkan.`,
-      duration: 6000,
-      action: {
-        label: 'Urungkan (Undo)',
-        onClick: () => {
-          setBudgets(prevBudgets);
-          recordAuditEvent({
-            domain: 'budget',
-            action: 'budget.envelope_batch_rebalance_undone',
-            summary: `Membatalkan ${result.appliedCount} geser amplop (${formatCurrencyIDR(result.totalMoved)}).`,
-          });
-          showToast({
-            type: 'info',
-            title: 'Rebalance Amplop Dibatalkan',
-            message: 'Batas semua amplop anggaran telah dikembalikan seperti semula.',
-          });
-        },
-      },
-    });
-  };
-
-  const handleAddBudgetCategory = (
-    category: string,
-    type: 'expense' | 'saving' | 'investment',
-    limit: number
-  ) => {
-    const isExist = budgets.some((b) => b.category.toLowerCase() === category.toLowerCase());
-    if (isExist) {
-      showToast({
-        type: 'warning',
-        title: 'Kategori Sudah Terdaftar',
-        message: `Kategori anggaran "${category}" sudah ada dalam daftar Anda.`,
-      });
-      return;
-    }
-    setBudgets((prev) => [...prev, { category, type, limit }]);
-    recordAuditEvent({
-      domain: 'budget',
-      action: 'budget.created',
-      summary: `Menambahkan anggaran ${type} "${category}" (${formatCurrencyIDR(limit)}).`,
-      metadata: { category, type, limit },
-    });
-  };
-
-  const handleDeleteBudgetCategory = (category: string) => {
-    setBudgets((prev) => prev.filter((b) => b.category !== category));
-    recordAuditEvent({
-      domain: 'budget',
-      action: 'budget.deleted',
-      severity: 'warning',
-      summary: `Menghapus kategori anggaran "${category}".`,
-      metadata: { category },
-    });
-  };
-
-  // Emergency Fund configs
-  const handleUpdateEmergencyConfig = (config: EmergencyFundConfig) => {
-    setEmergencyConfig(config);
-    recordAuditEvent({
-      domain: 'emergency_fund',
-      action: 'emergency_fund.config_updated',
-      summary: `Target dana darurat diperbarui (stabilitas: ${config.jobStability}, tanggungan: ${config.dependents}).`,
-      metadata: {
-        jobStability: config.jobStability,
-        dependents: config.dependents,
-        monthlyExpense: config.monthlyExpense,
-      },
-    });
-    showToast({
-      type: 'success',
-      title: 'Target Dana Darurat Diperbarui',
-      message: 'Kalkulasi target dana darurat Anda berhasil disimpan.',
-    });
-  };
-
-  const handleAddEmergencyTx = (newEtx: Omit<EmergencyFundTransaction, 'id'>) => {
-    const lockedPeriod = findLockedClosingForDate(newEtx.date, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Mutasi dana darurat bertanggal ${newEtx.date} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-    const matchedAccount = getLiquidAccounts(accounts)[0] || accounts[0];
-    if (matchedAccount) {
-      // Single-source entry through handleAddTransaction so no duplicate emergency row is created
-      handleAddTransaction({
-        date: newEtx.date,
-        accountId: matchedAccount.id,
-        type: newEtx.type === 'addition' ? 'saving' : 'income',
-        category: newEtx.type === 'addition' ? 'Tabungan Darurat' : 'Pencairan Dana Darurat',
-        description: newEtx.description,
-        amount: newEtx.amount,
-      });
-    } else {
-      const etx: EmergencyFundTransaction = {
-        ...newEtx,
-        id: generateUniqueId('etx'),
-      };
-      setEmergencyTransactions((prev) => [...prev, etx]);
-    }
-  };
-
-  const handleDeleteEmergencyTx = (id: string) => {
-    const targetEtx = emergencyTransactions.find((et) => et.id === id);
-    if (!targetEtx) return;
-
-    const lockedPeriod = findLockedClosingForDate(targetEtx.date, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Mutasi dana darurat bertanggal ${targetEtx.date} tidak dapat dihapus karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-
-    const linkedTx = transactions.find(
-      (t) =>
-        (targetEtx.linkedTransactionId && t.id === targetEtx.linkedTransactionId) ||
-        t.linkedEmergencyTxId === id ||
-        (!targetEtx.linkedTransactionId &&
-          (t.category === 'Tabungan Darurat' || t.category === 'Pencairan Dana Darurat') &&
-          t.amount === targetEtx.amount &&
-          t.date === targetEtx.date)
-    );
-
-    if (linkedTx) {
-      const deleted = handleDeleteTransaction(linkedTx.id);
-      if (!deleted) return;
-    } else {
-      setEmergencyTransactions((prev) => prev.filter((et) => et.id !== id));
-    }
-
-    showToast({
-      type: 'info',
-      title: 'Mutasi Dana Darurat Dihapus',
-      message: 'Catatan dana darurat dan jurnal rekening terkait telah dibatalkan.',
-    });
-  };
+  const {
+    handleUpdateBudgetLimit,
+    handleRebalanceBudgetEnvelope,
+    handleBatchRebalanceEnvelopes,
+    handleAddBudgetCategory,
+    handleDeleteBudgetCategory,
+    handleUpdateEmergencyConfig,
+    handleAddEmergencyTx,
+    handleDeleteEmergencyTx,
+  } = useBudgetAndEmergencyHandlers({
+    budgets,
+    setBudgets,
+    accounts,
+    transactions,
+    monthlyClosings,
+    emergencyTransactions,
+    setEmergencyConfig,
+    setEmergencyTransactions,
+    handleAddTransaction,
+    handleDeleteTransaction,
+    generateUniqueId,
+    requireWritePermission,
+  });
 
   // Investment handlers (auto-appends priceHistory when market unit price changes)
   const handleUpdateInvestment = (id: string, updatedFields: Partial<InvestmentAsset>) => {
+    if (!requireWritePermission('memperbarui portofolio investasi')) return;
     const today = toLocalYYYYMMDD();
     setInvestments((prev) =>
       prev.map((inv) => {
@@ -3585,6 +3418,7 @@ export default function App() {
         disbursementCashAmount?: number;
       }
   ) => {
+    if (!requireWritePermission('menambah data utang atau KPR')) return;
     const normalizedDebtBalance = normalizeAbsAmount(newDebt.balance);
     const normalizedDebtMinPayment = normalizeAbsAmount(newDebt.minPayment);
     const normalizedDownPayment = normalizeAbsAmount(newDebt.downPayment);
@@ -3820,6 +3654,7 @@ export default function App() {
   };
 
   const handleDeleteDebt = (id: string) => {
+    if (!requireWritePermission('menghapus data utang')) return;
     const targetDebt = debts.find((d) => d.id === id);
     setDebts((prev) => prev.filter((d) => d.id !== id));
     recordAuditEvent({
@@ -4696,6 +4531,8 @@ export default function App() {
     setMasterChangeLogs([]);
     setShowLogoutModal(false);
     setMobileMenuOpen(false);
+    setSyncConflict(null);
+    onLogout?.();
   };
 
   const handleCloseOnboarding = () => {
@@ -5916,6 +5753,16 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {activeWorkspaceRole === 'auditor' && (
+              <span
+                title="Akun ini memiliki peran Auditor / Peninjau (hanya-baca)"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] font-bold"
+              >
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                <span className="hidden md:inline">Mode Hanya-Baca</span>
+              </span>
+            )}
+
             <button
               type="button"
               onClick={() => setIsGlobalSearchOpen(true)}
@@ -6134,6 +5981,59 @@ export default function App() {
           className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
         >
           <div className="w-full max-w-[1440px] mx-auto">
+            {activeWorkspaceRole === 'auditor' && (
+              <div
+                role="status"
+                className="mb-4 rounded-xl border border-slate-300 bg-slate-900 text-slate-100 px-4 py-3 flex items-center gap-2.5 text-xs"
+              >
+                <ShieldAlert className="h-4 w-4 text-amber-300 shrink-0" />
+                <span>
+                  <strong className="font-bold text-white">Mode Hanya-Baca (Auditor / Peninjau):</strong>{' '}
+                  Anda dapat menelusuri seluruh laporan dan mengekspor paket audit, tetapi seluruh perubahan data dinonaktifkan di layar maupun server.
+                </span>
+              </div>
+            )}
+            {syncConflict && (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <h2 className="text-xs sm:text-sm font-extrabold text-amber-950">
+                      Konflik Revisi Data Terdeteksi — Sinkronisasi Otomatis Dijeda
+                    </h2>
+                    <p className="text-xs text-amber-900 mt-0.5 leading-relaxed">
+                      Data di server sudah diperbarui dari tab atau perangkat lain
+                      {typeof syncConflict.currentRevision === 'number'
+                        ? ` (revisi server #${syncConflict.currentRevision})`
+                        : ''}
+                      . Pilih cara penyelesaian agar perubahan Anda tidak tertimpa secara diam-diam.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isResolvingConflict}
+                    onClick={handleReloadLatestFromServer}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Muat Ulang Data Terbaru
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isResolvingConflict}
+                    onClick={handleForceOverwriteServer}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                  >
+                    {isResolvingConflict ? 'Menyimpan...' : 'Timpa Server dengan Data Layar Ini'}
+                  </button>
+                </div>
+              </div>
+            )}
             <Suspense
               fallback={
                 <div

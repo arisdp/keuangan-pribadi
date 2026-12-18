@@ -214,18 +214,18 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
                       type="button"
                       onClick={() => onOpenReceiptModal(tx)}
                       className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                        tx.receiptImageDataUrl
+                        tx.receiptImageDataUrl || tx.receiptStorageKey
                           ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                           : 'text-slate-600 hover:bg-slate-100'
                       }`}
                       aria-label={
-                        tx.receiptImageDataUrl
+                        tx.receiptImageDataUrl || tx.receiptStorageKey
                           ? `Lihat bukti struk ${tx.description}`
                           : `Lampirkan bukti struk ${tx.description}`
                       }
                     >
                       <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{tx.receiptImageDataUrl ? 'Struk' : 'Lampirkan'}</span>
+                      <span>{tx.receiptImageDataUrl || tx.receiptStorageKey ? 'Struk' : 'Lampirkan'}</span>
                     </button>
                   )}
 

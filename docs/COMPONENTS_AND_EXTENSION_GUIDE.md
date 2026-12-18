@@ -1,6 +1,6 @@
-# Katalog 100 Komponen UI & Panduan Pengembangan Lanjutan
+# Katalog Komponen UI & Panduan Pengembangan Lanjutan
 
-Dokumen ini mendata kelompok **100 komponen React** pada `src/components/` beserta peran domainnya, pembaruan terbaru (Paket B/C, 7-Pilar Audit Hub, Emas Dual-Pricing, penghapusan duplikasi `BudgetGaugeChart`), serta panduan terstruktur untuk pengembangan lanjutan dan optimasi performa.
+Dokumen ini mendata kelompok **114 komponen React** pada `src/components/` beserta peran domain keuangan pribadinya (termasuk `ReceiptAttachmentModal` lintas perangkat, `BankStatementImportModal` PDF/CSV, panel Audit Pribadi, dan Emas Dual-Pricing), serta panduan terstruktur untuk pengembangan lanjutan dan optimasi performa.
 
 ---
 
@@ -41,7 +41,7 @@ Dokumen ini mendata kelompok **100 komponen React** pada `src/components/` beser
 | `EmergencyFundTab.tsx` (458L) | `EmergencyFundTab` (`config`, `transactions`, `onUpdateConfig`, `onAddTransaction`, `onDeleteTransaction`) | Perhitungan target dana darurat dinamis (`jobStability` & `dependents` x `monthlyExpense`) & buku mutasi dana darurat. |
 | `LiquidityProjectionCard.tsx` (487L) | `LiquidityProjectionCard` (`transactions`, `accounts`, `debts`, `emergencyTransactions?`, `emergencyBalance?`) | Rasio lancar (*Current Ratio*) dengan pemisahan kewajiban jangka pendek (CC/PayLater + porsi 12 bulan utang) serta pengecualian belanja non-tunai kartu kredit. |
 | `FinancialHealthRatios.tsx` (218L) | `FinancialHealthRatios` (`transactions`, `accounts`, `debts`, `investments`, `emergencyTransactions?`, `fixedAssets?`) | Kartu rincian 4 indikator CFP (*DTI, Savings Ratio, Emergency Months, Liquidity Ratio*). |
-| `TaxCalculatorCard.tsx` (472L) | `TaxCalculatorCard`, `TaxProfileType`, `PTKPOption`, `PTKP_LIST` (`transactions`, `className?`) | Kalkulator PPh 21 Karyawan (5 lapis UU HPP), UMKM PP 55/2022 (`0% <= 500jt`, `0.5% > 500jt`), dan Freelance NPPN 50% (5 lapis UU HPP termasuk lapis `35% > Rp 5M`). |
+| `TaxCalculatorCard.tsx` (472L) | `TaxCalculatorCard`, `TaxProfileType`, `PTKPOption`, `PTKP_LIST` (`transactions`, `className?`) | Kalkulator PPh 21 Karyawan (5 lapis UU HPP), PPh Final Orang Pribadi (`0% <= 500jt`, `0.5% > 500jt`), dan Freelance / Pekerja Bebas NPPN 50% (5 lapis UU HPP termasuk lapis `35% > Rp 5M`). |
 | `WhatIfSavingsSimulator.tsx` (441L) | `WhatIfSavingsSimulator` (`transactions`, `accounts?`, `emergencyBalance?`, `budgets?`) | Simulator skenario *What-If* perubahan pengeluaran/tabungan bulanan terhadap akumulasi kekayaan di masa depan. |
 | `InflationPurchasingPowerCalculator.tsx` (419L) | `InflationPurchasingPowerCalculator` (`investments?`) | Kalkulator pengikisan daya beli inflasi terhadap nilai riil aset dan target dana masa depan. |
 
@@ -118,13 +118,13 @@ Dokumen ini mendata kelompok **100 komponen React** pada `src/components/` beser
 
 ### 7.3 Menambah Field Baru pada Transaksi atau Entitas Keuangan
 1. Perbarui interface pada `src/types.ts`.
-2. Tambahkan kolom baru di `src/db/schema.ts` **dan** pernyataan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` di `ensureTablesExist()` (`src/server/api.ts`).
-3. Perbarui pemetaan baca/tulis pada `GET /api/db/sync` dan `POST /api/db/sync` di `src/server/api.ts`.
+2. Tambahkan kolom baru di `src/db/schema.ts` **dan** pernyataan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` di `ensureTablesExist()` (`src/server/schemaMigration.ts`).
+3. Perbarui pemetaan domain di `src/server/syncDomainPlanner.ts` serta baca/tulis pada `GET /api/db/sync` dan `POST /api/db/sync` di `src/server/syncRoutes.ts` (dan `src/server/transactionRoutes.ts` bila terkait transaksi).
 4. Perbarui normalisasi tanggal/angka bila field berupa tanggal (wajib gunakan `toLocalYYYYMMDD` / `parseLocalDate`, dilarang memakai `.toISOString().split('T')[0]`).
 
 ### 7.4 Menambah Endpoint Gemini AI Baru
-1. Tambahkan route `POST /api/<endpoint-baru>` pada `server.ts`.
-2. Gunakan SDK `@google/genai`:
+1. Tambahkan route `POST /<endpoint-baru>` pada router domain yang sesuai di `src/server/ai/` (`coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, atau `planningAndDebtRoutes.ts`) — ketiganya otomatis digabung oleh `src/server/aiRoutes.ts`.
+2. Gunakan helper bersama di `src/server/ai/shared.ts` (`requireGeminiApiKey`, `generateContentWithRetry`, `handleGeminiRouteError`):
    - Untuk tugas ringan/cepat dengan fallback deterministik: gunakan `gemini-2.5-flash` + `responseMimeType: "application/json"` + fungsi fallback lokal bila `GEMINI_API_KEY` kosong.
    - Untuk penalaran finansial terstruktur ketat: gunakan `gemini-4-hydrogen` + `thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }` + `responseSchema` lengkap, serta kembalikan status `503`/`502` secara eksplisit jika layanan AI tidak tersedia.
 3. Jaga agar `GEMINI_API_KEY` hanya dibaca di sisi server (`process.env.GEMINI_API_KEY`), tidak pernah dikirim ke bundle frontend.

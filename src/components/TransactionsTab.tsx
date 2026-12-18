@@ -153,6 +153,8 @@ interface TransactionsTabProps {
     txId: string,
     receipt: {
       receiptImageDataUrl?: string;
+      receiptStorageKey?: string;
+      receiptStorageProvider?: 'inline_base64' | 'server_blob' | 'r2' | 's3' | 'local_encrypted';
       receiptFileName?: string;
       receiptAttachedAt?: string;
       receiptNote?: string;
@@ -4432,11 +4434,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 type="button"
                                 onClick={() => setReceiptModalTx(tx)}
                                 className={`p-1.5 rounded transition cursor-pointer ${
-                                  tx.receiptImageDataUrl
+                                  tx.receiptImageDataUrl || tx.receiptStorageKey
                                     ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                     : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
                                 }`}
-                                title={tx.receiptImageDataUrl ? 'Lihat / Ubah Bukti Struk Terlampir' : 'Lampirkan Bukti Struk / Nota'}
+                                title={tx.receiptImageDataUrl || tx.receiptStorageKey ? 'Lihat / Ubah Bukti Struk Terlampir' : 'Lampirkan Bukti Struk / Nota'}
                               >
                                 <Camera className="h-4 w-4" />
                               </button>

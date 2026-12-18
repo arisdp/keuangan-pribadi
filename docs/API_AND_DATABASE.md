@@ -1,8 +1,8 @@
 # Spesifikasi Backend API, Gemini AI, & Database PostgreSQL
 
-Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`, `src/server/security.ts`), skema Drizzle ORM **23 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna berbasis sesi cookie `HttpOnly`, seluruh endpoint REST `/api/db/*`, dan seluruh **21 endpoint analitik Gemini AI** terautentikasi & berbatas laju di `/api/*`.
+Dokumen ini merinci seluruh lapisan server modular (`server.ts`, `src/server/api.ts`, `authRoutes.ts`, `syncRoutes.ts`, `transactionRoutes.ts`, `receiptRoutes.ts`, `rbacMiddleware.ts`, `syncDomainPlanner.ts`, `schemaMigration.ts`, `security.ts`, `fieldEncryption.ts`, `fxRoutes.ts`, serta `src/server/ai/*`), skema Drizzle ORM **24 tabel** (`src/db/schema.ts`, `src/db/index.ts`, `src/db/drizzle.config.ts`), mekanisme isolasi data multi-pengguna berbasis sesi cookie `HttpOnly` & RBAC personal (`owner`/`finance`/`auditor`), seluruh endpoint REST `/api/db/*`, dan seluruh **23 endpoint analitik Gemini AI** terautentikasi & berbatas laju di `/api/*`.
 
-> Untuk detail celah keamanan yang ditemukan pada audit Desember 2026 serta rencana remediasi, lihat **[SECURITY.md](./SECURITY.md)** dan **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)**.
+> Untuk detail kontrol keamanan aktif serta evolusi audit & roadmap, lihat **[SECURITY.md](./SECURITY.md)** dan **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)**.
 
 ---
 
@@ -12,9 +12,9 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`, `s
 - Fungsi `resolveDatabaseUrl()` membaca string koneksi tunggal dari variabel environment `DATABASE_URL`.
 - Fungsi `buildPostgresPoolConfig()` mendeteksi `DATABASE_SSL_MODE` (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`), opsi `DATABASE_SSL_STRICT`, serta sertifikat CA opsional (`DATABASE_SSL_CA` / `PGSSLROOTCERT`). Metadata publik (`publicDbConnectionMetadata`) menyembunyikan hostname, port, nama database, dan kredensial.
 - Pool `pg.Pool` (`max: 10`, `idleTimeoutMillis: 20000`, `connectionTimeoutMillis: 15000`, `keepAlive: true`) diekspor bersama instance Drizzle ORM (`db`).
-- Fungsi **`ensureTablesExist()`** (`src/server/api.ts`) dijalankan saat startup `server.ts` untuk membuat **23 tabel** dengan `CREATE TABLE IF NOT EXISTS`, menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (termasuk `sync_revision`), membuat indeks jurnal, tutup buku, day book, kas kecil, rekonsiliasi pihak & TDS, dan menjalankan **`fixFkConstraints()`**.
+- Fungsi **`ensureTablesExist()`** (`src/server/schemaMigration.ts`) dijalankan saat startup `server.ts` untuk membuat **24 tabel** dengan `CREATE TABLE IF NOT EXISTS` (termasuk `receipt_attachments`), menambahkan kolom migrasi terbaru dengan `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` (termasuk `sync_revision`, `workspace_role`, `receipt_storage_key`), membuat indeks jurnal, tutup buku, day book, kas kecil, rekonsiliasi pihak, TDS, & lampiran struk, dan menjalankan **`fixFkConstraints()`**.
 
-### 1.2 Skema 23 Tabel PostgreSQL (`src/db/schema.ts`)
+### 1.2 Skema 24 Tabel PostgreSQL (`src/db/schema.ts`)
 
 | # | Nama Tabel SQL | Kolom Kunci & Relasi Utama |
 | :--- | :--- | :--- |
@@ -41,22 +41,28 @@ Dokumen ini merinci seluruh lapisan server (`server.ts`, `src/server/api.ts`, `s
 | 21 | `tds_booking_payments` | `id` (PK), `user_id` (FK → `users.id`), `tds_record_number` (`TDS-YYYY-XXXX`), `tax_period`, `nature_of_payment`, `payee_name`, `payee_pan`, `transaction_reference`, `linked_transaction_id`, `payment_date`, `gross_payment_base`, `tds_rate_pct`, `tds_deducted`, `deducted_on`, `tds_payable_ledger`, `deposit_date`, `challan_bank_reference`, `amount_deposited`, `return_filed_date`, `return_reference`, `ledger_reconciliation`, `variance_amount`, `reconciliation_frequency`, `status`, `notes` |
 | 22 | `party_ledger_reconciliations` | `id` (PK), `user_id` (FK → `users.id`), `reconciliation_number` (`PLR-YYYY-MM-XXX`), `period_start`, `period_end`, `party_type`, `party_name`, `party_pan_vat`, `ledger_balance`, `statement_balance`, `difference`, `missing_invoices`, `missing_receipts_payments`, `duplicate_entries`, `credit_debit_notes`, `unadjusted_advances`, `confirmation_sent/date/status`, `difference_reason`, `adjustment_required/entry/date/adjusted_by`, `reconciliation_frequency`, `reviewed_by`, `status`, `notes` (27 kolom standar) |
 | 23 | `petty_cash_entries` | `id` (PK), `user_id` (FK → `users.id`), `entry_number` (`PC-YYYY-MM-XXX`), `entry_date`, `entry_type` (`Payment` \| `Replenishment` \| `Receipt` \| `Count`), `payee`, `purpose`, `cash_out`, `cash_in`, `running_cash_balance`, `cash_limit`, `within_limit`, `custodian`, `supporting_document`, `document_reference`, `voucher_number`, `approved_by`, `physical_count_date`, `physical_count` (nullable — `NULL` berarti `Not counted`, tidak pernah diisi `0`), `count_variance` (nullable), `variance_status`, `investigation_notes`, `ledger_account` (default `'1110 - Kas Kecil'`), `entry_verified`, `notes` (24 kolom standar) |
+| 24 | `receipt_attachments` | `id` (PK, format `rcpt_...`), `user_id` (FK → `users.id` cascade), `transaction_id`, `file_name`, `mime_type` (`image/jpeg` \| `image/png` \| `image/webp`), `size_bytes` (maks 2 MB), `data_base64`, `created_at` — penyimpanan lampiran struk digital terpisah (*out-of-band*) agar dapat diakses lintas perangkat tanpa membengkakkan payload `/api/db/sync` |
 
 > **Drizzle Kit (`src/db/drizzle.config.ts`)**: Mengarahkan `schema` ke `./src/db/schema.ts` dengan dialect `postgresql`.
 
 ---
 
-## 2. Router Database & Kontrol Akses (`src/server/api.ts`)
+## 2. Router Database Modular & Kontrol Akses (`src/server/`)
 
-Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
+Router Express `apiRouter` (`src/server/api.ts`) dipasang pada prefix **`/api/db`** di `server.ts` dan mengagregasi 4 sub-router domain:
+- **`src/server/authRoutes.ts`**: Kesehatan DB, autentikasi (`/auth/*`), diagnostik terisolasi, & penghapusan akun UU PDP (`DELETE /api/db/me`).
+- **`src/server/syncRoutes.ts`**: Hidrasi penuh `GET /api/db/sync` & penyimpanan selektif/atomik `POST /api/db/sync` menggunakan `planSelectiveSyncDomains` dan penguncian baris `SELECT ... FOR UPDATE`.
+- **`src/server/transactionRoutes.ts`**: Paginasi server-side `GET /api/db/transactions` & CRUD per-resource `POST` / `PATCH` / `DELETE /api/db/transactions` dengan pembaruan saldo akun, validasi Period Lock `422`, dan penguncian revisi `FOR UPDATE`.
+- **`src/server/receiptRoutes.ts`**: Penyimpanan lampiran struk lintas perangkat (`POST /receipts`, `GET /receipts/:key`, `DELETE /receipts/:key`) dengan validasi *magic bytes* biner (`JPEG`/`PNG`/`WebP`, maks 2 MB) dan kepemilikan ketat `user_id`.
 
-### 2.1 Utilitas Keamanan & Ketahanan (`src/server/security.ts` & `src/server/api.ts`)
+### 2.1 Utilitas Keamanan & Ketahanan (`src/server/security.ts`, `rbacMiddleware.ts`, `fieldEncryption.ts`)
 - **Password Hashing Asinkron (S7)**: `hashPasswordAsync` / `verifyPasswordAsync` memakai `crypto.scrypt` non-blocking (`util.promisify`) dengan salt acak 16-byte (`format: scrypt$<salt>$<hash>`) dan `crypto.timingSafeEqual`, termasuk migrasi otomatis ke format `scrypt$` saat akun legacy berhasil login.
-- **Sesi Cookie `HttpOnly` Tertandatangani (S1)**: Login dan registrasi PostgreSQL menerbitkan cookie **`nw_session`** bertanda tangan **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Path=/; Secure` di produksi) menggunakan `SESSION_SECRET`. Seluruh endpoint `/api/db/*` privat dan endpoint AI `/api/*` menurunkan `userId` eksklusif dari `extractSessionFromRequest(req)` — header `X-User-Id` buatan klien tidak lagi dipercaya.
-- **Isolasi Multi-Tenant Ketat (S2)**: Seluruh klausa wildcard `LIKE` / `NOT EXISTS` lintas-tenant telah dihapus dari `POST /api/db/sync`. Penghapusan dibatasi ketat `WHERE user_id = ${userId}` (dan subquery `WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId})` / `asset_id IN (...)`). `ensureStrictUserScopedId` mewajibkan prefix persis `${userId}_` untuk mencegah *prefix aliasing* (`user-1` vs `user-10`).
+- **Sesi Cookie `HttpOnly` Tertandatangani & Proteksi CSRF (S1)**: Login dan registrasi PostgreSQL menerbitkan cookie **`nw_session`** bertanda tangan **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Path=/; Secure` di produksi) menggunakan `SESSION_SECRET`. Seluruh request mutasi divalidasi oleh `isCsrfRequestValid`, dan seluruh endpoint `/api/db/*` privat serta endpoint AI `/api/*` menurunkan `userId` eksklusif dari `extractSessionFromRequest(req)`.
+- **RBAC Server-Side (`rbacMiddleware.ts`)**: Menegakkan peran `owner`, `finance`, dan `auditor` langsung di server berdasarkan `user_master_configs.workspace_role` (peran `auditor` ditolak `HTTP 403 FORBIDDEN_ROLE` pada seluruh mutasi tulis; hanya `owner` yang diizinkan membuka kembali periode terkunci atau menghapus akun).
+- **Isolasi Multi-Tenant Ketat (S2)**: Seluruh penghapusan dibatasi ketat `WHERE user_id = ${userId}` (dan subquery kepemilikan `debt_id`/`asset_id`). `ensureStrictUserScopedId` mewajibkan prefix persis `${userId}_` untuk mencegah *prefix aliasing* (`user-1` vs `user-10`).
 - **Validasi Jurnal Double-Entry Server-Side (A2)**: `validateBalancedJournalPayload` dijalankan di `POST /api/db/sync` sebelum transaksi DB; menolak jurnal tidak seimbang (Debet ≠ Kredit), bernilai negatif, atau baris jurnal yatim dengan **HTTP `422` (`JOURNAL_VALIDATION_FAILED`)**.
-- **Kontrol Konkurensi Optimistik (S6)**: Kolom `user_master_configs.sync_revision` mengembalikan nomor revisi di `GET/POST /api/db/sync`. Bila klien mengirim `expectedRevision` yang basi, server membalas **HTTP `409 Conflict` (`SYNC_REVISION_CONFLICT`)** dan klien otomatis memuat ulang versi terbaru.
-- **Rate Limiter Sliding-Window (S4/S7)**: Pembatasan laju terpasang pada `/api/db/auth/*` (12 req / 15 menit per IP) dan seluruh 21 endpoint AI `/api/*` (60 req / 15 menit per sesi/IP).
+- **Kontrol Konkurensi Atomik `SELECT ... FOR UPDATE` (S6)**: Kolom `user_master_configs.sync_revision` dikunci pada level baris PostgreSQL (`SELECT ... FOR UPDATE`) di dalam `db.transaction` baik pada `POST /api/db/sync` maupun `POST/PATCH/DELETE /api/db/transactions`. Bila klien mengirim `expectedRevision` yang basi, server membalas **HTTP `409 Conflict` (`SYNC_REVISION_CONFLICT`)** dan klien otomatis memuat ulang versi terbaru tanpa *race condition*.
+- **Rate Limiter Sliding-Window (S4/S7)**: Pembatasan laju terpasang pada `/api/db/auth/*` (12 req / 15 menit per IP) dan seluruh 23 endpoint AI `/api/*` (60 req / 15 menit per sesi/IP).
 - **Redaksi Error & Log (`src/utils/dbLogger.ts`)**: `formatSafeServerError` dan `sanitizeSensitiveText` menyamarkan token, API key, URL database, dan pesan error SQL mentah sebelum dicatat atau dikembalikan ke klien.
 - **Retry Koneksi (`withDbRetry`)**: Menjalankan operasi query/transaksi hingga 3 percobaan ulang dengan jeda backoff apabila Neon PostgreSQL mengalami *timeout* atau *cold start*.
 
@@ -79,22 +85,25 @@ Router Express `apiRouter` dipasang pada prefix **`/api/db`** di `server.ts`.
 | Method & Path | Fungsi & Proteksi |
 | :--- | :--- |
 | `GET /api/db/transactions` | Endpoint paginasi & filter transaksi sisi server (`page`, `limit` maks 200, `type`, `category`, `accountId`, `dateFrom`, `dateTo`, `search`) dengan dekripsi `decryptTableRow` & isolasi tenant ketat `userId`. |
+| `POST / PATCH / DELETE /api/db/transactions` | CRUD transaksi per-resource (RBAC `write_transaction`, validasi Period Lock `422`, pembaruan saldo akun termasuk perpindahan `accountId`, enkripsi baris, & `FOR UPDATE` increment `sync_revision`). |
+| `POST / GET / DELETE /api/db/receipts` | Unggah, unduh on-demand, & hapus lampiran struk digital lintas perangkat pada tabel `receipt_attachments` (RBAC `write_transaction` untuk tulis/hapus, validasi *magic bytes* `JPEG`/`PNG`/`WebP` maks 2 MB, & filter ketat `user_id`). |
 | `GET /api/db/logs` | Mengembalikan log operasional DB teredaksi khusus milik `session.userId` (`?limit=`, maks 20 — S9). Memerlukan sesi valid. |
-| `DELETE /api/db/me` | Menghapus permanen akun terautentikasi beserta seluruh 23 tabel terkait (cascade) setelah verifikasi password & konfirmasi `HAPUS AKUN`, lalu menghapus cookie `nw_session` (hak hapus UU PDP — S10). |
-| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **23 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan sesi valid. |
+| `DELETE /api/db/me` | Menghapus permanen akun terautentikasi (RBAC `delete_account` / `owner`) beserta seluruh **24 tabel** terkait (cascade) setelah verifikasi password & konfirmasi `HAPUS AKUN`, lalu menghapus cookie `nw_session` (hak hapus UU PDP — S10). |
+| `GET /api/db/schema` | Inspeksi kolom tabel pada `information_schema.columns` terbatas pada whitelist **24 tabel** (`ALLOWED_SCHEMA_TABLES`). Memerlukan sesi valid. |
 | `GET /api/db/inspect-users` | Menginspeksi ringkasan **1 baris milik pengguna terautentikasi** (`WHERE id = $1`) dengan kolom password teredaksi. Memerlukan sesi valid. |
-| `POST /api/db/fix-users-schema` | Menambahkan kolom yang kurang pada tabel `users` secara aman (`ADD COLUMN IF NOT EXISTS`). Memerlukan sesi valid. |
-| `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 Forbidden`)** kecuali environment `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan dan sesi valid. |
-| `GET /api/db/sync` | Mengambil seluruh entitas milik `session.userId` (termasuk `syncRevision`, `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, `dayBookEntries`, `tdsBookingPayments`, `partyReconciliations`, `pettyCashEntries`, serta `user_master_configs`) dalam satu respons JSON. Tanpa auto-provisioning user. |
-| `POST /api/db/sync` | Memvalidasi `expectedRevision` (`409` jika basi), keseimbangan jurnal (`422` jika tak seimbang/yatim), dan immutabilitas periode tutup buku terkunci (`422 PERIOD_LOCK_VIOLATION`), lalu menyimpan state finansial penuh milik `session.userId` dalam `db.transaction` dengan `withDbRetry` pada **23 tabel** PostgreSQL secara atomik dan ketat per tenant. |
+| `POST /api/db/fix-users-schema` | Dinonaktifkan secara default (`403 SCHEMA_MIGRATION_DISABLED`) kecuali `ALLOW_SCHEMA_MIGRATION_ENDPOINT=true` & RBAC `owner`. |
+| `POST /api/db/rebuild-schema` | **Dinonaktifkan secara default (`403 SCHEMA_MIGRATION_DISABLED`)** kecuali environment `ALLOW_SCHEMA_MIGRATION_ENDPOINT=true` & `ALLOW_DESTRUCTIVE_DB_REBUILD=true` diaktifkan. |
+| `GET /api/db/sync` | Mengambil seluruh entitas milik `session.userId` (termasuk `syncRevision`, `workspaceRole`, `journalEntries`, `journalLines`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, `dayBookEntries`, `tdsBookingPayments`, `partyReconciliations`, `pettyCashEntries`, serta `user_master_configs`) dalam satu respons JSON. Tanpa auto-provisioning user. |
+| `POST /api/db/sync` | Memvalidasi RBAC, keseimbangan jurnal (`422`), dan immutabilitas periode tutup buku terkunci (`422 PERIOD_LOCK_VIOLATION`), mengunci baris `user_master_configs` dengan `SELECT ... FOR UPDATE` (`409` jika `expectedRevision` basi), lalu menyimpan domain yang berubah (`dirtyDomains`) milik `session.userId` dalam `db.transaction` dengan `withDbRetry` secara atomik dan ketat per tenant. |
 
 ---
 
-## 3. Endpoint Utama Server & 21 Endpoint Gemini AI (`server.ts`)
+## 3. Endpoint Utama Server & 23 Endpoint Gemini AI (`server.ts` & `src/server/ai/*`)
 
-### 3.1 Utilitas & Hardening HTTP (`server.ts`)
+### 3.1 Utilitas & Hardening HTTP (`server.ts` & `src/server/ai/shared.ts`)
 - Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
-- Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh endpoint AI (mengecualikan `/api/health` dan `/api/db/*`).
+- Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh endpoint AI (mengecualikan `/api/health`, `/api/fx/*`, dan `/api/db/*`).
+- Seluruh 23 endpoint AI dibagi ke 3 router domain (`src/server/ai/coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, `planningAndDebtRoutes.ts`) yang digabung oleh `src/server/aiRoutes.ts`, berbagi helper retry & error handler di `src/server/ai/shared.ts`.
 - Pada `/api/parse-natural-transaction`, fallback rules-based jujur (`isFallback: true`, `needsManualAmount: true` bila nominal tidak terdeteksi — tidak lagi mengisi `50000` fiktif).
 
 | Method & Path | Fungsi |
@@ -117,22 +126,24 @@ Jika `GEMINI_API_KEY` kosong atau panggilan API gagal, endpoint berikut mengemba
 | 9 | `/api/suggest-category-cleanup` | Rekomendasi perbaikan kategori transaksi yang tidak rapi/yatim. |
 | 10 | `/api/analyze-category-consolidation` | Pemindaian & rekomendasi penggabungan kategori master terfragmentasi (`AICategoryConsolidationResult`). |
 
-### 3.3 11 Endpoint AI Berbasis `gemini-4-hydrogen` (`ThinkingLevel.LOW` + `responseSchema` Ketat)
+### 3.3 13 Endpoint AI Analitik Terstruktur (`reportingAndAnomalyRoutes.ts` & `planningAndDebtRoutes.ts`)
 Endpoint analitik terstruktur menggunakan `gemini-4-hydrogen` dengan validasi skema respons ketat (mengembalikan HTTP `503` jika `GEMINI_API_KEY` tidak tersedia atau `502` jika respons AI kosong, kecuali endpoint yang memiliki fallback):
 
-| # | Endpoint (`POST`) | Fungsi Utama |
-| :-: | :--- | :--- |
-| 11 | `/api/income-statement-summary` | Ringkasan eksekutif naratif Laba-Rugi & efisiensi beban bulanan. |
-| 12 | `/api/savings-projection` | Proyeksi pencapaian target tabungan (`on_track` / `needs_boost` / `stagnant`) & *nearest goal spotlight*. |
-| 13 | `/api/estimate-asset-yield` | Estimasi yield dividen/pertumbuhan aset + ekstraksi ticker menggunakan `googleSearch` grounding. |
-| 14 | `/api/smart-cleanup-suggest-categories` | Saran pengelompokan ulang transaksi pemicu anomali untuk *Smart Cleanup*. |
-| 15 | `/api/anomaly-auto-insights` | Wawasan otomatis mendalam terhadap pola lonjakan pengeluaran per kategori. |
-| 16 | `/api/anomaly-history-chat` | Tanya-jawab kontekstual riwayat anomali pengeluaran berbasis data transaksi. |
-| 17 | `/api/ai-budget-projection` | Proyeksi kebutuhan anggaran dan potensi penghematan berbasis histori transaksi. |
-| 18 | `/api/ai-financial-insights` | Wawasan finansial lintas metrik untuk dasbor (`AiFinancialInsightsCard`). |
-| 19 | `/api/ai-goal-tracker` | Evaluasi dan rekomendasi percepatan pencapaian target tabungan (`AiFinancialGoalTrackerCard`). |
-| 20 | `/api/ai-debt-strategy` | Rekomendasi strategi pelunasan utang (Avalanche vs. Snowball) & simulasi beban bunga. |
-| 21 | `/api/ai-cashflow-debt-allocation` | Alokasi optimal arus kas bulanan untuk dana darurat vs. percepatan pelunasan utang berbunga tertinggi. |
+| # | Endpoint (`POST`) | Router Domain | Fungsi Utama |
+| :-: | :--- | :--- | :--- |
+| 11 | `/api/income-statement-summary` | `reportingAndAnomalyRoutes` | Ringkasan eksekutif naratif Laba-Rugi & efisiensi beban bulanan. |
+| 12 | `/api/savings-projection` | `reportingAndAnomalyRoutes` | Proyeksi pencapaian target tabungan (`on_track` / `needs_boost` / `stagnant`) & *nearest goal spotlight*. |
+| 13 | `/api/estimate-asset-yield` | `reportingAndAnomalyRoutes` | Estimasi yield dividen/pertumbuhan aset + ekstraksi ticker menggunakan `googleSearch` grounding. |
+| 14 | `/api/smart-cleanup-suggest-categories` | `reportingAndAnomalyRoutes` | Saran pengelompokan ulang transaksi pemicu anomali untuk *Smart Cleanup*. |
+| 15 | `/api/anomaly-auto-insights` | `reportingAndAnomalyRoutes` | Wawasan otomatis mendalam terhadap pola lonjakan pengeluaran per kategori. |
+| 16 | `/api/anomaly-history-chat` | `reportingAndAnomalyRoutes` | Tanya-jawab kontekstual riwayat anomali pengeluaran berbasis data transaksi. |
+| 17 | `/api/ai-budget-projection` | `planningAndDebtRoutes` | Proyeksi kebutuhan anggaran dan potensi penghematan berbasis histori transaksi. |
+| 18 | `/api/ai-financial-insights` | `planningAndDebtRoutes` | Wawasan finansial lintas metrik untuk dasbor (`AiFinancialInsightsCard`). |
+| 19 | `/api/ai-goal-tracker` | `planningAndDebtRoutes` | Evaluasi dan rekomendasi percepatan pencapaian target tabungan (`AiFinancialGoalTrackerCard`). |
+| 20 | `/api/ai-debt-strategy` | `planningAndDebtRoutes` | Rekomendasi strategi pelunasan utang (Avalanche vs. Snowball) & simulasi beban bunga. |
+| 21 | `/api/ai-cashflow-debt-allocation` | `planningAndDebtRoutes` | Alokasi optimal arus kas bulanan untuk dana darurat vs. percepatan pelunasan utang berbunga tertinggi. |
+| 22 | `/api/debt-interest-savings-tip` | `planningAndDebtRoutes` | Rekomendasi penghematan bunga cicilan utang personal & KPR. |
+| 23 | `/api/debt-refinancing-rates` | `planningAndDebtRoutes` | Estimasi acuan suku bunga refinancing KPR/pinjaman berbasis data pasar. |
 
 ---
 
@@ -144,17 +155,17 @@ Nusantara Wealth menerapkan **Neon PostgreSQL sebagai Sumber Tunggal (*Single So
   [Login Pengguna]
          │
          ▼
-  GET /api/db/sync (Cookie: nw_session HttpOnly) ──► Hidrasi Penuh State + syncRevision + Master Configs + Journal Ledger
+  GET /api/db/sync (Cookie: nw_session HttpOnly) ──► Hidrasi Penuh State + syncRevision + workspaceRole + Master Configs + Journal Ledger
          │                                           (isPgHydrated = true; 401 -> auto logout ke LoginScreen)
          ▼
-  [Mutasi State React di App.tsx]
-         └──► Neon PostgreSQL Sync (debounce 450ms + payload signature dedup + expectedRevision)
-                └── syncToPostgres() (retry 3x untuk error jaringan; tanpa retry untuk 401/409/422) -> POST /api/db/sync
-                      └── validateBalancedJournalPayload() -> expectedRevision check -> withDbRetry(3x) -> db.transaction() -> 23 tabel PostgreSQL
+  [Mutasi State React di App.tsx / Custom Hooks]
+         └──► usePostgresDebouncedSync (debounce 450ms + dirtyDomains selektif + expectedRevision)
+                └── syncToPostgres() (retry 3x jaringan; fail-fast untuk 401/403/409/422) -> POST /api/db/sync
+                      └── RBAC -> validateBalancedJournalPayload() -> db.transaction() -> SELECT ... FOR UPDATE (sync_revision) -> penulisan selektif -> 24 tabel PostgreSQL
 ```
 
 ### Checklist Pemeliharaan Saat Menambah Entitas Baru
-1. Tambahkan tabel/kolom pada `src/db/schema.ts`, DDL migrasi aman di `ensureTablesExist()` (`src/server/api.ts`), dan daftarkan nama tabel di `ALLOWED_SCHEMA_TABLES`.
-2. Perbarui `GET /api/db/sync` (termasuk `NUMERIC_KEYS` bila ada kolom desimal) dan `POST /api/db/sync` di `src/server/api.ts`.
-3. Perbarui payload di `src/App.tsx` dan tipe domain pada `src/types.ts`.
+1. Tambahkan tabel/kolom pada `src/db/schema.ts`, DDL migrasi aman di `ensureTablesExist()` (`src/server/schemaMigration.ts`), dan daftarkan nama tabel di `ALLOWED_SCHEMA_TABLES`.
+2. Perbarui pemetaan domain di `src/server/syncDomainPlanner.ts` serta handler baca/tulis pada `src/server/syncRoutes.ts`.
+3. Perbarui payload di `src/hooks/usePostgresDebouncedSync.ts`, `src/App.tsx`, dan tipe domain pada `src/types.ts`.
 4. Pertahankan *signature guard* (`lastPgSyncSignatureRef`) agar tidak terjadi loop sinkronisasi pasca-hidrasi.

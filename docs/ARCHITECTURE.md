@@ -12,10 +12,12 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 +-------------------------------------------------------------------------+
 | Browser / PWA Client (React 19 + Vite SPA + D3 + Recharts + Tailwind)   |
 |  ├── src/main.tsx        -> initGlobalLogger + register('/sw.js')       |
+|  ├── src/AppShell.tsx    -> Entry Auth Shell ringan (lazy-load App.tsx) |
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
-|  ├── src/App.tsx         -> Central Financial State + Handlers + Sync   |
-|  ├── src/utils/          -> accountingEngine, cashFlowSankey, secureStorage  |
-|  └── src/components/     -> 100 UI, D3 Sankey, Audit 7-Pilar, & Analytics |
+|  ├── src/App.tsx         -> Orchestrator State Global + RBAC Personal   |
+|  ├── src/hooks/          -> 7 custom hooks (sync, pagination, handlers) |
+|  ├── src/utils/          -> 57 modul (accountingEngine, Sankey, RBAC)   |
+|  └── src/components/     -> 114 komponen UI, D3 Sankey, & Audit Pribadi |
 +------------------------------------+------------------------------------+
                                      | HTTP JSON + Cookie HttpOnly (nw_session)
                                      v
@@ -23,16 +25,17 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 | Express Server (`server.ts`, Port 3000)                                 |
 |  ├── Development: vite.middlewares (SPA fallback)                       |
 |  ├── Production : express.static('dist/') + SPA index.html fallback     |
-|  ├── /api/health                                                        |
-|  ├── /api/analyze*, /api/detect-anomalies, /api/savings-projection, ... |
-|  │     └── @google/genai (21 endpoints: 10 flash & 11 hydrogen)         |
-|  └── /api/db/* (`src/server/api.ts`)                                    |
+|  ├── /api/health & /api/fx/*                                            |
+|  ├── /api/* AI (`src/server/aiRoutes.ts` -> `src/server/ai/*`)          |
+|  │     └── @google/genai (23 endpoints modular)                         |
+|  └── /api/db/* (`src/server/api.ts` -> auth, sync, transactions,        |
+|        receipts + rbacMiddleware + syncDomainPlanner)                   |
 |        └── Drizzle ORM + pg Pool (`src/db/index.ts`, `src/db/schema.ts`)|
 +------------------------------------+------------------------------------+
                                      | SSL (sslmode=require)
                                      v
 +-------------------------------------------------------------------------+
-| Neon PostgreSQL (23 User-Scoped Financial & Audit Tables)               |
+| Neon PostgreSQL (24 User-Scoped Personal Finance & Receipt Tables)      |
 +-------------------------------------------------------------------------+
 ```
 
@@ -85,8 +88,8 @@ Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
 ## 4. Persistensi Cloud Single Source of Truth & Cadangan Portabel
 
 ### 4.1 Neon PostgreSQL Single Source of Truth & Preferensi Ringan (`src/utils/secureStorage.ts`)
-- **Seluruh data finansial dan konfigurasi master** (rekening + `coaCode`, transaksi, buku besar double-entry, anggaran, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target, 46 COA, kategori, preset KPR, katalog referensi, serta 7 tabel Tutup Buku & Audit Hub) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `syncRevision` HTTP `409` & validasi jurnal/period-lock HTTP `422`).
-- **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Personal Ringkas** vs **Usaha / Audit Lengkap**, `appUiMode`).
+- **Seluruh data finansial pribadi dan konfigurasi master** (rekening + `coaCode`, transaksi, lampiran struk `receipt_attachments`, buku besar double-entry, anggaran, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target, 46 COA, kategori, preset KPR, katalog referensi, serta 7 tabel Tutup Buku & Audit Pribadi) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `dirtyDomains`, `SELECT ... FOR UPDATE` pada `syncRevision` HTTP `409`, & validasi jurnal/period-lock HTTP `422`).
+- **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Personal Ringkas** vs **Mode Audit Lengkap**, `appUiMode`).
 - Untuk detail penuh protokol sinkronisasi, lihat **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)**.
 
 ### 4.2 Cadangan Terenkripsi Portabel (`src/utils/cryptoBackup.ts`)
@@ -103,11 +106,12 @@ Untuk kebutuhan ekspor cadangan yang aman dibawa lintas perangkat:
 
 ## 5. Mekanisme Sinkronisasi PostgreSQL & Optimasi Pipeline
 
-1. **Auto-Sync Debounced + Payload Signature Deduplication**:
-   - **Neon PostgreSQL (`450ms` debounce)**: Mutasi state di `App.tsx` dijadwalkan untuk dikirim ke `syncToPostgres()`, dengan pemeriksaan tanda tangan payload (`lastPgSyncSignatureRef`) sehingga payload yang identik tidak memicu panggilan ulang `POST /api/db/sync`. Jika panggilan gagal, signature di-reset agar percobaan berikutnya tetap berjalan.
-2. **Transaksi Atomik, Konkurensi Optimistik & Retry Eksponensial (`src/apiClient.ts` & `src/server/api.ts`)**:
-   - Di sisi server (`POST /api/db/sync`), penyimpanan berjalan dalam transaksi tunggal `db.transaction` yang dibungkus `withDbRetry(..., 3)` untuk menangani *cold-start* atau *transient disconnect* Neon PostgreSQL.
-   - Seluruh ID entitas di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) dan dideduplikasi sebelum penulisan massal, dilengkapi validasi jurnal double-entry (`HTTP 422`) serta pengecekan `expectedRevision` (`HTTP 409 Conflict`).
+1. **Auto-Sync Selektif Debounced + Payload Signature Deduplication (`src/hooks/usePostgresDebouncedSync.ts`)**:
+   - **Neon PostgreSQL (`450ms` debounce)**: Mutasi state di `App.tsx` dan custom hooks (`useBudgetAndEmergencyHandlers`, `useSavingsAndSnapshotHandlers`) dilacak per domain (`dirtyDomains`) dan dijadwalkan untuk dikirim ke `syncToPostgres()`, dengan pemeriksaan tanda tangan payload (`lastPgSyncSignatureRef`) sehingga payload identik tidak memicu panggilan ulang `POST /api/db/sync`. Jika panggilan gagal, signature di-reset agar percobaan berikutnya tetap berjalan.
+2. **Transaksi Atomik, Penguncian Revisi `FOR UPDATE` & Retry Eksponensial (`src/apiClient.ts`, `src/server/syncRoutes.ts`, `src/server/transactionRoutes.ts`)**:
+   - Di sisi server (`POST /api/db/sync` & `POST/PATCH/DELETE /api/db/transactions`), penyimpanan berjalan dalam transaksi tunggal `db.transaction` yang dibungkus `withDbRetry(..., 3)` dan mengunci baris `user_master_configs` dengan **`SELECT ... FOR UPDATE`** sebelum memeriksa `expectedRevision` (`HTTP 409 Conflict`).
+   - Seluruh ID entitas di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) dan dideduplikasi sebelum penulisan massal, dilengkapi validasi jurnal double-entry (`HTTP 422`), Period Lock (`HTTP 422`), dan penegakan RBAC (`HTTP 403`).
+   - Lampiran gambar struk disimpan terpisah (*out-of-band*) melalui **`POST/GET/DELETE /api/db/receipts`** (`src/server/receiptRoutes.ts`) ke tabel `receipt_attachments` agar tidak membengkakkan payload sinkronisasi.
 3. **Pipeline Laporan & Visualisasi Berdataset Besar (`ReportsTab` + `SankeyFlowChart` + `TransactionDrillDownTable`)**:
    - `ReportsTab` membangun `SankeyPeriodIndex` (`Map` pre-indexed per bulan, kuartal, dan tahun) satu kali per perubahan `transactions`, lalu mengoper indeks + agregasi `PeriodCashFlowAggregation` secara langsung ke `SankeyCashFlowSummary` dan `SankeyFlowChart` (bebas *double-pass* & bebas `JSON.parse/stringify`).
    - Transisi filter periode (`Semua`, `Bulanan`, `Kuartal`, `Tahunan`) dibungkus `React.startTransition`, pencarian tabel drill-down memakai `useDeferredValue`, dan perenderan baris dipaginasi bertahap (`PAGE_SIZE = 100`).

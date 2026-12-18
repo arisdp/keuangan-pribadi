@@ -1,4 +1,4 @@
-import { Account, Transaction, WorkspaceEntityId, WorkspaceRole } from '../types';
+import { WorkspaceRole } from '../types';
 
 export type WorkspacePermissionAction =
   | 'read'
@@ -9,6 +9,12 @@ export type WorkspacePermissionAction =
   | 'export_audit'
   | 'delete_account';
 
+/**
+ * Permission matrix for Personal Finance access roles:
+ * - owner: Pemilik utama pembukuan pribadi (akses penuh)
+ * - finance: Pengelola keuangan keluarga / pasangan (dapat mencatat & tutup buku, tidak dapat membuka ulang periode atau hapus akun)
+ * - auditor: Peninjau / perencana keuangan / konsultan pajak pribadi (hanya-baca & ekspor)
+ */
 const ROLE_PERMISSION_MATRIX: Record<WorkspaceRole, ReadonlySet<WorkspacePermissionAction>> = {
   owner: new Set<WorkspacePermissionAction>([
     'read',
@@ -35,52 +41,4 @@ export function canRolePerformAction(
 ): boolean {
   const effectiveRole: WorkspaceRole = role || 'owner';
   return ROLE_PERMISSION_MATRIX[effectiveRole]?.has(action) ?? false;
-}
-
-export function resolveRecordEntityId(record?: { entityId?: WorkspaceEntityId }): WorkspaceEntityId {
-  return record?.entityId === 'business' ? 'business' : 'personal';
-}
-
-export function filterRecordsByEntity<T extends { entityId?: WorkspaceEntityId }>(
-  records: T[],
-  entityId: WorkspaceEntityId
-): T[] {
-  return (records || []).filter((item) => resolveRecordEntityId(item) === entityId);
-}
-
-export interface CrossEntityLeakageIssue {
-  transactionId: string;
-  transactionEntityId: WorkspaceEntityId;
-  accountId: string;
-  accountEntityId: WorkspaceEntityId;
-  reason: string;
-}
-
-/**
- * PSAK Economic Entity Guard: detects transactions whose entityId (personal vs business)
- * does not match the entityId of the account they post into.
- */
-export function auditCrossEntityLeakage(
-  transactions: Transaction[],
-  accounts: Array<Account & { entityId?: WorkspaceEntityId }>
-): CrossEntityLeakageIssue[] {
-  const accMap = new Map(accounts.map((a) => [a.id, resolveRecordEntityId(a)]));
-  const issues: CrossEntityLeakageIssue[] = [];
-
-  for (const tx of transactions || []) {
-    const accEntity = accMap.get(tx.accountId);
-    if (!accEntity) continue;
-    const txEntity = resolveRecordEntityId(tx);
-    if (txEntity !== accEntity) {
-      issues.push({
-        transactionId: tx.id,
-        transactionEntityId: txEntity,
-        accountId: tx.accountId,
-        accountEntityId: accEntity,
-        reason: `Transaksi entitas "${txEntity}" tercatat pada rekening entitas "${accEntity}". Pisahkan pencatatan agar Neraca Pribadi dan Usaha tidak tercampur.`,
-      });
-    }
-  }
-
-  return issues;
 }

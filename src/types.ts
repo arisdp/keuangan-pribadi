@@ -105,11 +105,11 @@ export interface Transaction {
   // Digital Receipt / Bukti Struk / Nota attachment for audit evidence
   receiptImageDataUrl?: string;
   receiptStorageKey?: string;
-  receiptStorageProvider?: 'inline_base64' | 'r2' | 's3' | 'local_encrypted';
+  receiptStorageProvider?: 'inline_base64' | 'server_blob' | 'r2' | 's3' | 'local_encrypted';
   receiptFileName?: string;
   receiptAttachedAt?: string;
   receiptNote?: string;
-  // Multi-entity accounting isolation (PSAK Economic Entity: Pribadi vs Usaha)
+  // Optional legacy entity marker (defaults to personal)
   entityId?: WorkspaceEntityId;
   // Multi-currency (Valas) original amount & exchange rate snapshot
   originalCurrency?: CurrencyCode;
@@ -255,6 +255,7 @@ export interface Account {
   currency?: CurrencyCode; // Mata uang dompet (default 'IDR')
   foreignBalance?: number; // Saldo dalam mata uang asing bila currency !== 'IDR'
   fxRateToIdr?: number; // Kurs konversi terakhir ke IDR
+  entityId?: WorkspaceEntityId; // Pemisahan entitas PSAK ('personal' | 'business')
 }
 
 export interface JournalEntry {
@@ -443,6 +444,7 @@ export interface User {
   password?: string;
   isPremium?: boolean;
   uid?: string;
+  role?: WorkspaceRole;
 }
 
 export interface SavingsGoal {

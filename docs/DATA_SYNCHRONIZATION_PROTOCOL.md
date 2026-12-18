@@ -10,17 +10,18 @@ Aplikasi menempatkan **Neon PostgreSQL** sebagai **Sumber Tunggal (*Single Sourc
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ LAYER 1: IN-MEMORY ORCHESTRATOR (src/App.tsx)                                │
-│  State domain finansial, Master COA/Kategori/KPR, Audit 7-Pilar, &           │
+│ LAYER 1: IN-MEMORY ORCHESTRATOR (src/App.tsx + src/hooks/*)                  │
+│  State domain keuangan pribadi, Master COA/Kategori/KPR, Audit Pribadi, &    │
 │  Jurnal Double-Entry (buildJournalLedger)                                    │
 └──────────────────────────────────┬───────────────────────────────────────────┘
-                                   │ 450ms Debounce + Signature Deduplication
-                                   │ + expectedRevision (Optimistic Locking)
+                                   │ 450ms Debounce + dirtyDomains Selektif
+                                   │ + expectedRevision (FOR UPDATE Locking)
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ LAYER 2: NEON POSTGRESQL (23 TABEL USER-SCOPED)                              │
-│  GET / POST /api/db/sync (Cookie HttpOnly: nw_session HMAC-SHA256)           │
-│  Validasi Double-Entry (422) + Period Lock (422) + syncRevision (409)        │
+│ LAYER 2: NEON POSTGRESQL (24 TABEL USER-SCOPED)                              │
+│  GET / POST /api/db/sync · CRUD /api/db/transactions · /api/db/receipts      │
+│  Cookie HttpOnly (nw_session) + CSRF + RBAC (owner/finance/auditor)          │
+│  Validasi Double-Entry (422) + Period Lock (422) + FOR UPDATE syncRev (409)  │
 │  Retry 3x Exp (Client) + withDbRetry 3x + db.transaction Atomik (Server)     │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -36,17 +37,17 @@ Aplikasi menempatkan **Neon PostgreSQL** sebagai **Sumber Tunggal (*Single Sourc
        │
        └──► Hidrasi Penuh PostgreSQL: syncFromPostgres()
                 ├── GET /api/db/sync (identitas userId diambil eksklusif dari cookie sesi)
-                ├── Server mengambil seluruh 23 tabel terfilter `user_id` + `syncRevision`
+                ├── Server mengambil seluruh tabel data personal terfilter `user_id` + `syncRevision` + `workspaceRole`
                 ├── Berhasil? -> applySyncPackage(pgData) + simpan `syncRevisionRef`
                 │                setIsPgHydrated(true)
                 └── 401 Unauthorized? -> reset sesi & kembali ke LoginScreen
 
 [Mutasi State Domain di Aplikasi (setelah isPgHydrated === true)]
        │
-       └──► Debounce 450ms:
-              1. Hitung signature `${activeUserId}:${JSON(payload)}`
+       └──► Debounce 450ms (`usePostgresDebouncedSync`):
+              1. Hitung signature per domain (`dirtyDomains`) & keseluruhan payload
               2. Jika === lastPgSyncSignatureRef -> lewati (deduplikasi)
-              3. Kirim POST /api/db/sync disertai `expectedRevision`
+              3. Kirim POST /api/db/sync disertai `expectedRevision` & `dirtyDomains`
               4. Sukses -> perbarui `syncRevisionRef` dari respons server
               5. HTTP 409 Conflict -> muat ulang revisi terbaru dari PostgreSQL
               6. Gagal jaringan -> reset `lastPgSyncSignatureRef = ''` agar percobaan berikutnya tetap berjalan
@@ -54,23 +55,25 @@ Aplikasi menempatkan **Neon PostgreSQL** sebagai **Sumber Tunggal (*Single Sourc
 
 ---
 
-## 3. Protokol Sinkronisasi Neon PostgreSQL (`src/apiClient.ts` & `src/server/api.ts`)
+## 3. Protokol Sinkronisasi Neon PostgreSQL (`src/apiClient.ts`, `src/server/syncRoutes.ts`, `transactionRoutes.ts`, `receiptRoutes.ts`)
 
-### A. Protokol Sisi Klien (`syncToPostgres` & `syncFromPostgres`)
-1. **Autentikasi Cookie `HttpOnly`**: Seluruh permintaan `/api/db/*` mengirim kredensial cookie `nw_session` yang diverifikasi server (`extractSessionFromRequest`).
+### A. Protokol Sisi Klien (`syncToPostgres`, `syncFromPostgres`, & Receipt/Transaction Helpers)
+1. **Autentikasi Cookie `HttpOnly` & CSRF**: Seluruh permintaan `/api/db/*` mengirim kredensial cookie `nw_session` dan header `X-Requested-With: XMLHttpRequest` yang diverifikasi server (`extractSessionFromRequest` & `isCsrfRequestValid`).
 2. **Exponential Backoff & Klasifikasi Error SQLSTATE (`maxRetries = 3`)**:
    - Jeda tunggu antar percobaan untuk gangguan jaringan/timeout: `Math.pow(2, attempt - 1) * 1000` (`1.000ms`, `2.000ms`, `4.000ms`).
-   - **Fail-Fast (Tanpa Retry)**: Status `401` (sesi kedaluwarsa), `409` (`SYNC_REVISION_CONFLICT`), `422` (`JOURNAL_VALIDATION_FAILED` / `PERIOD_LOCK_VIOLATION`), atau error skema SQL (`42703`, `42P01`, `23502`, `23505`, `22P02`, `42000`) langsung dihentikan tanpa pengulangan sia-sia.
+   - **Fail-Fast (Tanpa Retry)**: Status `401` (sesi kedaluwarsa), `403` (`FORBIDDEN_ROLE` / `CSRF_INVALID`), `409` (`SYNC_REVISION_CONFLICT`), `422` (`JOURNAL_VALIDATION_FAILED` / `PERIOD_LOCK_VIOLATION`), atau error skema SQL (`42703`, `42P01`, `23502`, `23505`, `22P02`, `42000`) langsung dihentikan tanpa pengulangan sia-sia.
    - **Connection / Compute Cold-Start Error (`08000`–`08006`, `57P01`–`57P03`, HTTP `>= 500`, atau `FETCH_NET_ERR`)**: Memanggil `checkPostgresHealth()` lalu mengulang hingga 3 kali.
+3. **Penyimpanan Struk Out-of-Band (`/api/db/receipts`)**: Lampiran gambar struk diunggah terpisah via `uploadReceiptPostgres()` (disimpan sebagai `receiptStorageKey` + `receiptStorageProvider: 'server_blob'` pada transaksi) dan dimuat on-demand lintas perangkat via `fetchReceiptPostgres()` agar tidak memenuhi payload sinkronisasi.
 
-### B. Protokol Sisi Server (`GET /api/db/sync` & `POST /api/db/sync`)
+### B. Protokol Sisi Server (`syncRoutes.ts` & `transactionRoutes.ts`)
 1. **Pembacaan (`GET /api/db/sync`)**:
-   - Memverifikasi sesi `nw_session`, lalu mengambil seluruh 23 tabel yang terfilter ketat `eq(table.userId, session.userId)` (beserta `investment_price_history`, `debt_payments`, `journal_entries`, `journal_lines`, dan `user_master_configs`).
+   - Memverifikasi sesi `nw_session`, lalu mengambil seluruh tabel keuangan personal yang terfilter ketat `eq(table.userId, session.userId)` (beserta `investment_price_history`, `debt_payments`, `journal_entries`, `journal_lines`, `workspaceRole`, dan `user_master_configs`).
    - Tipe numerik `NUMERIC/DECIMAL` PostgreSQL dikonversi kembali menjadi tipe `number` JavaScript melalui helper `mapToNum()` khusus untuk kolom finansial agar kolom tanggal string tetap utuh.
-2. **Penulisan Atomik (`POST /api/db/sync`)**:
-   - Memvalidasi keseimbangan jurnal double-entry (`validateBalancedJournalPayload`, HTTP `422`) dan immutabilitas periode tutup buku terkunci (`validateLockedPeriodIntegrity`, HTTP `422 PERIOD_LOCK_VIOLATION`).
-   - Memeriksa `expectedRevision` terhadap `user_master_configs.sync_revision` (`HTTP 409 Conflict` jika basi).
-   - Dibungkus `withDbRetry(..., 3)` untuk menangani *compute wake-up* Neon (`57P01/02/03`, `08000/01/03/06`) dan berjalan di dalam **satu transaksi atomik SQL (`db.transaction`)**.
+2. **Penulisan Atomik & Penguncian Baris (`POST /api/db/sync` & CRUD `/api/db/transactions`)**:
+   - Memvalidasi RBAC (`owner`/`finance`), keseimbangan jurnal double-entry (`validateBalancedJournalPayload`, HTTP `422`), dan immutabilitas periode tutup buku terkunci (`validateLockedPeriodIntegrity`, HTTP `422 PERIOD_LOCK_VIOLATION`).
+   - Dibungkus `withDbRetry(..., 3)` untuk menangani *compute wake-up* Neon dan berjalan di dalam **satu transaksi atomik SQL (`db.transaction`)**.
+   - **Row-Level Lock `SELECT ... FOR UPDATE`**: Sebelum menulis perubahan, transaksi memastikan baris `user_master_configs` ada lalu menguncinya dengan `.for('update')` untuk memverifikasi `expectedRevision` secara atomik (HTTP `409 Conflict` jika basi) dan menaikkan `sync_revision`—mencegah *race condition* antar tab/perangkat pada `POST /sync` maupun `POST/PATCH/DELETE /transactions`.
+   - **Penulisan Selektif (`planSelectiveSyncDomains`)**: Hanya tabel dalam domain yang berubah (`dirtyDomains`) yang ditulis ulang, bukan menimpa seluruh tabel pada setiap ketikan.
    - **Isolasi Multi-Tenant Ketat**: Seluruh penghapusan dibatasi `WHERE user_id = ${userId}` (atau subquery kepemilikan `debt_id` / `asset_id` milik `userId`), dan setiap ID baris di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) serta dideduplikasi sebelum `INSERT`.
 
 ---

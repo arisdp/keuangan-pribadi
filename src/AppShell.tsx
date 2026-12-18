@@ -5,6 +5,8 @@ import { User } from './types';
 
 const AuthenticatedApp = lazy(() => import('./App'));
 
+export const PENDING_INITIAL_SEED_STORAGE_KEY = 'nw_pending_initial_seed';
+
 export interface InitialAuthTransition {
   user: User;
   dataChoice: 'empty' | 'sample';
@@ -27,14 +29,27 @@ export function AppShell() {
     isNewRegistration?: boolean
   ) => {
     secureStorage.setItem('fin_current_user', JSON.stringify(user));
-    if (isNewRegistration && dataChoice === 'sample') {
-      try {
-        window.sessionStorage.setItem('nw_pending_sample_seed', '1');
-      } catch {
-        // Ignore sessionStorage restrictions
+    try {
+      window.sessionStorage.removeItem('nw_pending_sample_seed');
+      if (isNewRegistration) {
+        window.sessionStorage.setItem(PENDING_INITIAL_SEED_STORAGE_KEY, dataChoice);
+      } else {
+        window.sessionStorage.removeItem(PENDING_INITIAL_SEED_STORAGE_KEY);
       }
+    } catch {
+      // Ignore sessionStorage restrictions
     }
     setHasSession(true);
+  };
+
+  const handleShellLogout = () => {
+    try {
+      window.sessionStorage.removeItem(PENDING_INITIAL_SEED_STORAGE_KEY);
+      window.sessionStorage.removeItem('nw_pending_sample_seed');
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    setHasSession(false);
   };
 
   if (!hasSession) {
@@ -54,7 +69,7 @@ export function AppShell() {
         </div>
       }
     >
-      <AuthenticatedApp />
+      <AuthenticatedApp onLogout={handleShellLogout} />
     </Suspense>
   );
 }

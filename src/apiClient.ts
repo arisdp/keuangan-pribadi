@@ -750,7 +750,7 @@ export const requestForgotPasswordPostgres = async (identifier: string) => {
 
 export const fetchCurrentSessionUser = async (): Promise<{
   authenticated: boolean;
-  user?: { id: string; username: string; email?: string; fullName: string };
+  user?: { id: string; username: string; email?: string; fullName: string; role?: 'owner' | 'finance' | 'auditor' };
 }> => {
   const result = await apiFetchJson<any>('/api/db/auth/me', {
     method: 'GET',
@@ -861,11 +861,14 @@ export interface SyncToPostgresResult {
   success: boolean;
   fallback: boolean;
   syncRevision?: number;
+  selective?: boolean;
+  appliedDomains?: string[];
   error?: string;
   isSchemaError?: boolean;
   isConflict?: boolean;
   currentRevision?: number;
   isUnauthorized?: boolean;
+  isForbiddenRole?: boolean;
   isValidationError?: boolean;
 }
 
@@ -931,6 +934,28 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
         };
       }
 
+      if (result.status === 403 && result.data?.code === 'FORBIDDEN_ROLE') {
+        logClientInteraction({
+          action: 'POST /api/db/sync',
+          status: 'FAILURE',
+          statusCode: 403,
+          message: intercepted.userMessage,
+          errorCode: 'FORBIDDEN_ROLE',
+        });
+        showToast({
+          type: 'warning',
+          title: 'Mode Hanya-Baca (Auditor)',
+          message: intercepted.userMessage,
+          duration: 5000,
+        });
+        return {
+          success: false,
+          fallback: false,
+          isForbiddenRole: true,
+          error: intercepted.userMessage,
+        };
+      }
+
       if (result.status === 409) {
         const currentRevision = typeof result.data?.currentRevision === 'number'
           ? result.data.currentRevision
@@ -939,14 +964,14 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
           action: 'POST /api/db/sync',
           status: 'WARNING',
           statusCode: 409,
-          message: 'Konflik versi sinkronisasi terdeteksi — memuat ulang data terbaru.',
+          message: 'Konflik versi sinkronisasi terdeteksi — sinkronisasi otomatis dijeda.',
           errorCode: 'SYNC_REVISION_CONFLICT',
         });
         showToast({
           type: 'warning',
-          title: 'Data Diperbarui di Sesi Lain',
-          message: 'Versi terbaru ditemukan di server. Memuat ulang data agar tidak saling menimpa...',
-          duration: 5000,
+          title: 'Konflik Versi Sinkronisasi',
+          message: 'Data lebih baru ditemukan di server. Sinkronisasi dijeda agar perubahan tidak saling menimpa — pilih tindakan di banner atas.',
+          duration: 6000,
         });
         return {
           success: false,
@@ -1052,6 +1077,8 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
       success: true,
       fallback: false,
       syncRevision: typeof result.data?.syncRevision === 'number' ? result.data.syncRevision : undefined,
+      selective: Boolean(result.data?.selective),
+      appliedDomains: Array.isArray(result.data?.appliedDomains) ? result.data.appliedDomains : undefined,
     };
   }
 
@@ -1314,8 +1341,8 @@ export const createTransactionPostgres = async (payload: {
   description: string;
   amount: number;
   receiptType?: string;
-}): Promise<{ item: any }> => {
-  const result = await apiFetchJson<{ item: any; error?: string }>(
+}): Promise<{ item: any; syncRevision?: number }> => {
+  const result = await apiFetchJson<{ item: any; syncRevision?: number; error?: string }>(
     '/api/db/transactions',
     {
       method: 'POST',
@@ -1332,9 +1359,16 @@ export const createTransactionPostgres = async (payload: {
 
 export const updateTransactionPostgres = async (
   id: string,
-  patch: Partial<{ date: string; category: string; description: string; amount: number }>
-): Promise<{ item: any }> => {
-  const result = await apiFetchJson<{ item: any; error?: string }>(
+  patch: Partial<{
+    date: string;
+    category: string;
+    description: string;
+    amount: number;
+    type: 'income' | 'expense' | 'saving' | 'investment';
+    accountId: string;
+  }>
+): Promise<{ item: any; syncRevision?: number }> => {
+  const result = await apiFetchJson<{ item: any; syncRevision?: number; error?: string }>(
     `/api/db/transactions/${encodeURIComponent(id)}`,
     {
       method: 'PATCH',
@@ -1349,8 +1383,10 @@ export const updateTransactionPostgres = async (
   return result.data;
 };
 
-export const deleteTransactionPostgres = async (id: string): Promise<{ deleted: boolean; id: string }> => {
-  const result = await apiFetchJson<{ deleted: boolean; id: string; error?: string }>(
+export const deleteTransactionPostgres = async (
+  id: string
+): Promise<{ deleted: boolean; id: string; syncRevision?: number }> => {
+  const result = await apiFetchJson<{ deleted: boolean; id: string; syncRevision?: number; error?: string }>(
     `/api/db/transactions/${encodeURIComponent(id)}`,
     {
       method: 'DELETE',
@@ -1362,6 +1398,70 @@ export const deleteTransactionPostgres = async (id: string): Promise<{ deleted: 
     throw new Error(result.data?.error || result.error?.userMessage || 'Gagal menghapus transaksi.');
   }
   return result.data;
+};
+
+export interface UploadedReceiptResult {
+  storageKey: string;
+  provider: 'server_blob';
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export const uploadReceiptPostgres = async (payload: {
+  dataUrl: string;
+  fileName?: string;
+  transactionId?: string;
+}): Promise<UploadedReceiptResult> => {
+  const result = await apiFetchJson<UploadedReceiptResult & { error?: string }>(
+    '/api/db/receipts',
+    {
+      method: 'POST',
+      headers: buildSecureDbHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    },
+    'Gagal mengunggah foto bukti struk.'
+  );
+  if (!result.ok || !result.data) {
+    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal mengunggah bukti struk.');
+  }
+  return result.data;
+};
+
+export const fetchReceiptPostgres = async (
+  storageKey: string
+): Promise<{ storageKey: string; fileName: string; mimeType: string; sizeBytes: number; dataUrl: string }> => {
+  const result = await apiFetchJson<{
+    storageKey: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    dataUrl: string;
+    error?: string;
+  }>(
+    `/api/db/receipts/${encodeURIComponent(storageKey)}`,
+    {
+      method: 'GET',
+      headers: buildSecureDbHeaders(),
+    },
+    'Gagal memuat foto bukti struk dari server.'
+  );
+  if (!result.ok || !result.data) {
+    throw new Error(result.data?.error || result.error?.userMessage || 'Bukti struk tidak ditemukan.');
+  }
+  return result.data;
+};
+
+export const deleteReceiptPostgres = async (storageKey: string): Promise<{ deleted: boolean }> => {
+  const result = await apiFetchJson<{ deleted: boolean; error?: string }>(
+    `/api/db/receipts/${encodeURIComponent(storageKey)}`,
+    {
+      method: 'DELETE',
+      headers: buildSecureDbHeaders(),
+    },
+    'Gagal menghapus bukti struk.'
+  );
+  return { deleted: Boolean(result.ok && result.data?.deleted) };
 };
 
 

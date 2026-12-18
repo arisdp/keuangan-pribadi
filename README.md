@@ -1,6 +1,6 @@
 # Nusantara Wealth
 
-**Nusantara Wealth** adalah aplikasi manajemen keuangan pribadi dan pembukuan usaha mikro berbasis web (*Full-Stack Progressive Web App*) yang mengintegrasikan pencatatan transaksi harian, impor mutasi bank PDF/CSV/TXT, penganggaran bulanan, pengelolaan utang & simulasi KPR/pinjaman aktuaria, pelacakan investasi, dana darurat, laporan akuntansi double-entry standar, serta analisis finansial berbasis **Google Gemini** dengan sinkronisasi cloud **PostgreSQL (Neon)**.
+**Nusantara Wealth** adalah aplikasi manajemen keuangan pribadi dan pembukuan personal (*Full-Stack Progressive Web App*) yang mengintegrasikan pencatatan transaksi harian, impor mutasi bank PDF/CSV/TXT, lampiran struk lintas perangkat, penganggaran bulanan, pengelolaan utang & simulasi KPR/pinjaman aktuaria, pelacakan investasi, dana darurat, laporan akuntansi double-entry standar PSAK pribadi, serta analisis finansial berbasis **Google Gemini** dengan sinkronisasi cloud **PostgreSQL (Neon)**.
 
 ---
 
@@ -31,8 +31,8 @@
   - Perbandingan pengeluaran antar bulan, analisis tren 3 bulan terakhir, strategi pelunasan utang & alokasi arus kas, serta *Goal Tracker*.
   - Ringkasan mingguan (*Weekly Insights*), simulator tabungan *What-If*, dan penjadwal prioritas utang.
 - **Laporan & Akuntansi**:
-  - **Mode Tampilan Adaptif (Personal Ringkas vs Usaha/Audit Lengkap)**: Pengguna pribadi dapat memakai mode **Personal (Ringkas)** dengan tutup buku 3 pilar / 6 gerbang tanpa beban modul bisnis, atau beralih ke **Usaha / Audit Lengkap** kapan saja untuk membuka paket audit 7-pilar penuh.
-  - Buku besar **Double-Entry (`journal_entries` & `journal_lines`)**, **Neraca Keuangan** berbasis 46 akun COA standar (`1100–5970`) termasuk Mark-to-Market Investasi (`1580` / `3300 OCI`) dengan indikator keseimbangan `Total Debit = Total Kredit`, tabel **Neraca Saldo COA (Trial Balance)**, serta **Pusat Tutup Buku Bulanan & Paket Siap Audit 7-Pilar** (Tutup Buku 6/12 Gerbang + Period Lock + Jurnal Penutup Akhir Tahun COA `3200`, Day Book Kas/Bank/Digital 31 kolom, Kas Kecil Imprest COA `1110` 24 kolom, Rekonsiliasi Pihak 27 kolom, Bukti Potong Pajak TDS/PPh 25 kolom, Arsip Dokumen `YYYY/MM/PARTY`, Checklist Audit 10 Seksi, Ekspor PDF Paket Tutup Buku A4, dan Paket Audit JSON).
+  - **Mode Tampilan Adaptif (Personal Ringkas vs Audit Akuntansi Pribadi Lengkap)**: Pengguna dapat memakai mode **Personal (Ringkas)** untuk ringkasan tutup buku harian/bulanan yang sederhana, atau beralih ke **Mode Audit Lengkap** kapan saja untuk membuka kontrol tutup buku 7-pilar penuh untuk arsip kekayaan pribadi & keluarga.
+  - Buku besar **Double-Entry (`journal_entries` & `journal_lines`)**, **Neraca Keuangan Pribadi** berbasis 46 akun COA standar (`1100–5970`) termasuk Mark-to-Market Investasi (`1580` / `3300 OCI`) dengan indikator keseimbangan `Total Debit = Total Kredit`, tabel **Neraca Saldo COA (Trial Balance)** berpaginasi, serta **Pusat Tutup Buku Bulanan & Arsip Audit Pribadi** (Tutup Buku 6/12 Gerbang + Period Lock + Jurnal Penutup Akhir Tahun COA `3200`, Day Book Kas/Bank/Digital 31 kolom, Kas Kecil Imprest COA `1110` 24 kolom, Rekonsiliasi Pihak/Hutang-Piutang 27 kolom, Catatan Bukti Potong PPh Pribadi 25 kolom, Arsip Dokumen `YYYY/MM/PARTY`, Checklist Audit 10 Seksi, Ekspor PDF Paket Tutup Buku A4, dan Paket Audit JSON).
   - Laporan keuangan terstruktur (*Hierarchical Pivot Report*), Laba-Rugi bulanan, diagram aliran dana (**Sankey Flow Chart**), **Rasio Kesehatan Keuangan CFP** (DTI, Rasio Tabungan, Rasio Likuiditas, Solvabilitas), **Kalkulator Pajak PPh 21 / PPh OP (UU HPP 5 Lapis + Pemisahan PPh Final Investasi)**, serta **Kalkulator Zakat Mal (Neto Utang Jatuh Tempo) & Zakat Profesi (Nisab BAZNAS 85g Emas/12 & Qiyas 522 Kg Beras)**.
   - Proyeksi likuiditas jangka pendek–menengah, **Rekonsiliasi Ledger AI**, **Adjusting Entries berbuktikan** dengan jurnal pembalik *immutable*, dan ekspor/cetak laporan CSV & PDF.
 
@@ -42,7 +42,7 @@
   - **Import Mutasi Bank PDF, CSV, TSV, & TXT**: Mendukung unggah e-statement **PDF** (termasuk PDF ber-password bank BCA/Mandiri/BRI/BNI/e-wallet yang diproses 100% lokal di browser via `pdfjs-dist` *lazy-loaded*), deteksi duplikat otomatis, dan pemetaan kolom fleksibel.
   - **Input Natural Language**: Catat transaksi dengan kalimat bebas (misalnya *"Beli kopi 45rb pakai Gopay"*) untuk otomatis mengisi nominal, kategori, dan akun.
   - **Saran Kategori Otomatis**, **Transfer / Mutasi Antar Rekening**, dan **Transaksi Berulang (*Recurring*)** otomatis beserta pengingat jatuh tempo via Service Worker.
-  - Pembaruan kategori transaksi secara massal (*batch update*) dan lampiran bukti struk digital.
+  - Pembaruan kategori transaksi secara massal (*batch update*) dan lampiran bukti struk digital yang tersimpan aman di PostgreSQL lintas perangkat (`/api/db/receipts`).
 
 ### 3. Perencanaan & Anggaran
 - **Rencana Anggaran (*Budgeting*)**:
@@ -82,7 +82,7 @@ Untuk menjaga konsistensi laporan keuangan dan saldo buku besar lintas perangkat
 
 ### 2. Mekanisme Sinkronisasi Data (`PostgreSQL Single Source of Truth`)
 - **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data transaksi, rekening (termasuk `coaCode`), anggaran, utang & KPR, aset tetap, investasi & histori harga, dana darurat, transaksi berulang, target tabungan & investasi, hingga konfigurasi master (`coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`) **dimuat langsung saat login dari `/api/db/sync` dan disimpan secara atomik di PostgreSQL**—tanpa menyimpan atau memulihkan data keuangan di `localStorage` browser maupun menimpa data pengguna dengan dataset sampel saat login di komputer berbeda.
-- **Debounced Cloud Sync & Isolasi User**: Perubahan pada aplikasi memicu pembaruan terdeduplikasi (*payload signature*) ke `POST /api/db/sync` (debounce `450ms`), diproses dalam transaksi database PostgreSQL yang terisolasi per `userId` (`withDbRetry` + urutan penghapusan aman *foreign-key* + kontrol konkurensi optimistik `syncRevision`).
+- **Selective Cloud Sync, Atomic Revision Locking & Isolasi User**: Perubahan pada aplikasi memicu pembaruan selektif per domain (*dirtyDomains* + *payload signature*) ke `POST /api/db/sync` (debounce `450ms`), diproses dalam transaksi database PostgreSQL yang terisolasi per `userId` (`withDbRetry` + penguncian baris atomik `SELECT ... FOR UPDATE` pada `sync_revision` + kontrol akses peran `owner`/`finance`/`auditor` untuk kolaborasi keluarga/penasihat keuangan pribadi).
 
 ```mermaid
 flowchart LR
@@ -94,24 +94,24 @@ flowchart LR
 
 ### 3. Panduan Teknis, Audit & Roadmap (`/docs`)
 Seluruh dokumentasi teknis terorganisir dalam 5 kelompok pada **[Indeks Dokumentasi Teknis (`./docs/README.md`)](./docs/README.md)**:
-- **[Audit Menyeluruh v2.2 & Roadmap Pengembangan](./docs/AUDIT_AND_ROADMAP.md)** — Hasil audit perhitungan menyeluruh (v2.2, 5 Des 2026), verifikasi 46/46 COA PostgreSQL, pembersihan DB produksi, kontrol siklus akuntansi, keamanan, dan roadmap.
-- **[Mesin Akuntansi, 46 COA & Emas Dual-Pricing](./docs/ACCOUNTING_ENGINE.md)** — Spesifikasi 46 akun COA (`1100–5970`), 11 sifat transaksi, MTM `1580`/`3300 OCI`, Emas Dual-Pricing, IRR aktuaria KPR flat, Pajak UU HPP, dan Zakat Mal/Profesi.
+- **[Audit Menyeluruh & Roadmap Pengembangan](./docs/AUDIT_AND_ROADMAP.md)** — Riwayat audit perhitungan menyeluruh, verifikasi 46/46 COA PostgreSQL, pemfokusan ulang ruang lingkup Personal Finance, kontrol siklus akuntansi, keamanan, dan roadmap.
+- **[Mesin Akuntansi, 46 COA & Emas Dual-Pricing](./docs/ACCOUNTING_ENGINE.md)** — Spesifikasi 46 akun COA (`1100–5970`), 13 sifat transaksi, MTM `1580`/`3300 OCI`, Emas Dual-Pricing, IRR aktuaria KPR flat, Pajak PPh Pribadi UU HPP, dan Zakat Mal/Profesi.
 - **[Siklus Hidup AccountingEngine & Integritas Ledger](./docs/ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** & **[Protokol Validasi Ledger & Modal Audit](./docs/LedgerIntegrity.md)** — 6 fase siklus hidup mesin akuntansi, diagram alur Mermaid, dan panduan `AccountingIntegrityModal`.
-- **[Spesifikasi API & Database 23 Tabel](./docs/API_AND_DATABASE.md)** & **[Protokol Sinkronisasi Data PostgreSQL](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Rincian 23 tabel Drizzle ORM, cookie sesi `HttpOnly`, kontrol revisi `409`, validasi double-entry `422`, dan 21 endpoint Gemini AI.
-- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** & **[Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — Kontrol keamanan aktif, hak privasi UU PDP, dan rencana pengukuran analitik.
-- **[Arsitektur Sistem](./docs/ARCHITECTURE.md)**, **[Referensi 37 Modul Inti & Tipe](./docs/CORE_MODULES_AND_TYPES.md)**, & **[Katalog 100 Komponen UI](./docs/COMPONENTS_AND_EXTENSION_GUIDE.md)** — Panduan lengkap pengembang.
+- **[Spesifikasi API & Database 24 Tabel](./docs/API_AND_DATABASE.md)** & **[Protokol Sinkronisasi Data PostgreSQL](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Rincian 24 tabel Drizzle ORM (termasuk `receipt_attachments`), router backend modular, cookie sesi `HttpOnly`, penguncian revisi atomik `FOR UPDATE` (`409`), validasi double-entry `422`, dan 23 endpoint Gemini AI.
+- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** & **[Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — Kontrol keamanan aktif, RBAC personal/peninjau (`owner`/`finance`/`auditor`), hak privasi UU PDP, dan rencana pengukuran analitik.
+- **[Arsitektur Sistem](./docs/ARCHITECTURE.md)**, **[Referensi Modul Inti & Tipe](./docs/CORE_MODULES_AND_TYPES.md)**, & **[Katalog Komponen UI](./docs/COMPONENTS_AND_EXTENSION_GUIDE.md)** — Panduan lengkap pengembang.
 
 ---
 
 ## Teknologi yang Digunakan
 
 - **Sistem Desain (`DESIGN.md`)**: Minimalism & Corporate Ledger Modern (Light-First `#F8FAFC`/`#FFFFFF` dengan jangkar sidebar gelap `#0F172A`, tipografi 3 font **Plus Jakarta Sans** + **Commissioner** + **IBM Plex Mono `tabular-nums`**, layar login terpusat responsif mobile/tablet/desktop, scrollbar kustom gelap `.sidebar-scroll`, dan kepatuhan aksesibilitas WCAG AA).
-- **Frontend**: React 19, TypeScript, Vite (dengan `React.lazy` & `manualChunks` code-splitting), Tailwind CSS v4, Motion
+- **Frontend**: React 19, TypeScript, Vite (`AppShell` entry ringan, `React.lazy` & `manualChunks` code-splitting, 7 custom domain hooks), Tailwind CSS v4, Motion
 - **Visualisasi Data**: Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons
-- **Backend**: Express.js (`server.ts`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
-- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (23 tabel + paginasi server-side `GET /api/db/transactions`)
-- **Kecerdasan Buatan**: `@google/genai` (Google Gemini API via endpoint server `/api/*`)
-- **Utilitas Lain**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE `xlsx` lama, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` v5), GitHub Actions CI (`.github/workflows/ci.yml`), dan spesifikasi Playwright E2E (`e2e/core-flows.spec.ts`)
+- **Backend**: Express.js modular (`server.ts`, `authRoutes`, `syncRoutes`, `transactionRoutes`, `receiptRoutes`, `rbacMiddleware`, `ai/*`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
+- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (**24 tabel** termasuk `receipt_attachments` + paginasi & CRUD transaksi sisi server `/api/db/transactions` + penguncian `SELECT ... FOR UPDATE`)
+- **Kecerdasan Buatan**: `@google/genai` (23 endpoint AI modular via `/api/*`)
+- **Utilitas & CI**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE `xlsx` lama, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` v5), dan GitHub Actions CI (`.github/workflows/ci.yml`: `lint` + `test` + `build`)
 
 ---
 
@@ -179,7 +179,7 @@ SESSION_SECRET=""
   ```
   Server otomatis melakukan migrasi/pengecekan skema tabel PostgreSQL saat startup (`ensureTablesExist`) dan menyajikan aplikasi di `http://localhost:3000`.
 
-- **Pemeriksaan Tipe TypeScript & Unit Test (33 Berkas Test · 180 Test Lulus)**:
+- **Pemeriksaan Tipe TypeScript, Unit Test & Integrasi HTTP Server (38 Berkas Test)**:
   ```bash
   npm run lint
   npm test
@@ -237,7 +237,8 @@ SESSION_SECRET=""
 | `GET` | `/api/db/health` | Pemeriksaan koneksi database PostgreSQL |
 | `POST` | `/api/db/auth/register`, `/login` | Registrasi (`user-UUID`) & login `scrypt` asinkron dengan cookie `nw_session` `HttpOnly` |
 | `GET` / `POST` | `/api/db/auth/me`, `/logout`, `/change-password`, `/forgot-password` | Verifikasi sesi aktif, logout cookie, ganti kata sandi, & pemulihan akun seragam |
-| `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan **23 tabel** data keuangan, jurnal (`422` validasi double-entry), & `syncRevision` (`409` konflik) secara ketat per tenant |
-| `GET` / `POST` / `PATCH` / `DELETE` | `/api/db/transactions` | Paginasi, filter sisi server, & CRUD transaksi per-resource (`POST/PATCH/DELETE` dengan proteksi Period Lock `422` & dekripsi aman per tenant) |
-| `POST` | `/api/analyze`, `/api/detect-anomalies`, `/api/compare-monthly-expenses`, `/api/analyze-3month-trend`, `/api/weekly-insights`, `/api/suggest-category`, `/api/parse-natural-transaction`, `/api/analyze-diversification`, `/api/suggest-category-cleanup`, `/api/analyze-category-consolidation` | 10 endpoint analitik AI berbasis `gemini-2.5-flash` (dengan fallback rules-based) |
-| `POST` | `/api/income-statement-summary`, `/api/savings-projection`, `/api/estimate-asset-yield`, `/api/smart-cleanup-suggest-categories`, `/api/anomaly-auto-insights`, `/api/anomaly-history-chat`, `/api/ai-budget-projection`, `/api/ai-financial-insights`, `/api/ai-goal-tracker`, `/api/ai-debt-strategy`, `/api/ai-cashflow-debt-allocation` | 11 endpoint analitik terstruktur berbasis `gemini-4-hydrogen` (rincian lengkap di [docs/API_AND_DATABASE.md](./docs/API_AND_DATABASE.md)) |
+| `GET` / `POST` | `/api/db/sync` | Mengambil dan menyinkronkan **24 tabel** data keuangan personal (selektif per `dirtyDomains`), validasi jurnal (`422`), Period Lock (`422`), & penguncian revisi atomik `FOR UPDATE` (`409`) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/db/transactions` | Paginasi, filter sisi server, & CRUD transaksi per-resource (`POST/PATCH/DELETE` dengan validasi Period Lock `422`, RBAC, pembaruan saldo akun, & `FOR UPDATE` `syncRevision`) |
+| `POST` / `GET` / `DELETE` | `/api/db/receipts` | Penyimpanan lampiran struk lintas perangkat pada PostgreSQL (`receipt_attachments`) dengan validasi *magic bytes* (`JPEG`/`PNG`/`WebP`, maks 2 MB) & isolasi ketat per `userId` |
+| `POST` | `/api/analyze`, `/api/detect-anomalies`, `/api/compare-monthly-expenses`, `/api/analyze-3month-trend`, `/api/weekly-insights`, `/api/suggest-category`, `/api/parse-natural-transaction`, `/api/analyze-diversification`, `/api/suggest-category-cleanup`, `/api/analyze-category-consolidation` | 10 endpoint analitik inti (`src/server/ai/coreAnalyticsRoutes.ts`, dengan fallback rules-based) |
+| `POST` | `/api/income-statement-summary`, `/api/savings-projection`, `/api/estimate-asset-yield`, `/api/smart-cleanup-suggest-categories`, `/api/anomaly-auto-insights`, `/api/anomaly-history-chat`, `/api/ai-budget-projection`, `/api/ai-financial-insights`, `/api/ai-goal-tracker`, `/api/ai-debt-strategy`, `/api/ai-cashflow-debt-allocation`, `/api/debt-interest-savings-tip`, `/api/debt-refinancing-rates` | 13 endpoint analitik terstruktur (`src/server/ai/reportingAndAnomalyRoutes.ts` & `planningAndDebtRoutes.ts`; rincian di [docs/API_AND_DATABASE.md](./docs/API_AND_DATABASE.md)) |

@@ -20,7 +20,7 @@ Dokumen ini disusun berdasarkan standar **Analytics Tracking & Measurement Strat
 
 ### 2. Risiko & Celah Utama
 1. **Nol visibilitas funnel aktivasi**: Tim tidak mengetahui rasio pengguna yang gagal menyelesaikan registrasi, berhenti di onboarding, atau tidak pernah mencatat transaksi pertama.
-2. **Nol visibilitas biaya vs. nilai AI**: 21 endpoint Gemini AI berjalan tanpa pelacakan frekuensi pakai, rasio fallback (`isFallback`), maupun biaya per pengguna aktif.
+2. **Nol visibilitas biaya vs. nilai AI**: 23 endpoint Gemini AI berjalan tanpa pelacakan frekuensi pakai, rasio fallback (`isFallback`), maupun biaya per pengguna aktif.
 3. **Risiko kebocoran data finansial sensitif (PII)**: Tanpa aturan privasi eksplisit sebelum memasang SDK analitik, nominal transaksi, deskripsi bebas, dan nama rekening berisiko terkirim ke pihak ketiga.
 
 ### 3. Pertanyaan Keputusan Bisnis (*Start with Questions, Work Backwards*)
@@ -52,7 +52,7 @@ Konvensi penamaan wajib: `object_action[_context]` (huruf kecil, underscore, tan
 | `budget_created` | Pengguna menetapkan batas anggaran kategori | `budget_type` (`expense` \| `saving` \| `investment`), `source` (`manual` \| `ai_suggestion`) | Anggaran tersimpan | Mengukur adopsi fitur perencanaan & efektivitas saran AI |
 | `debt_created` | Pengguna mencatat utang atau hasil simulasi KPR | `debt_kind` (`general` \| `kpr`), `disbursement_mode` (`cash` \| `direct_asset` \| `direct_expense` \| `none`), `kpr_scheme` | Utang/KPR tersimpan di `DebtTab` | Mengukur adopsi modul utang & KPR |
 | `report_viewed` | Pengguna membuka sub-laporan keuangan | `report_type` (`balance_sheet` \| `income_statement` \| `cashflow` \| `sankey` \| `trial_balance` \| `ratios` \| `integrity`) | Navigasi tab laporan di `ReportsTab` | Menentukan laporan mana yang paling bernilai untuk retensi & tier Pro |
-| `ai_feature_used` | Pemanggilan salah satu dari 21 endpoint AI selesai | `feature_name` (nama endpoint), `model_name`, `is_fallback` (boolean), `latency_ms_bucket`, `plan_tier` | Server merespons endpoint `/api/*` AI | Mengukur adopsi tiap fitur AI, kualitas fallback, & biaya unit per user |
+| `ai_feature_used` | Pemanggilan salah satu dari 23 endpoint AI selesai | `feature_name` (nama endpoint), `model_name`, `is_fallback` (boolean), `latency_ms_bucket`, `plan_tier` | Server merespons endpoint `/api/*` AI | Mengukur adopsi tiap fitur AI, kualitas fallback, & biaya unit per user |
 | `ai_feature_failed` | Pemanggilan endpoint AI gagal (HTTP 4xx/5xx) | `feature_name`, `http_status`, `error_code` | Server gagal merespons endpoint `/api/*` AI | Menjaga keandalan layanan AI & mendeteksi masalah kuota |
 | `sync_failed` | Sinkronisasi ke PostgreSQL gagal | `target` (`postgres`), `error_code`, `retry_count` | Kegagalan akhir sinkronisasi setelah retry | Mendeteksi risiko kehilangan data & kebutuhan fitur offline outbox |
 | `backup_exported` | Pengguna mengekspor backup terenkripsi atau laporan PDF/CSV | `export_format` (`encrypted_json` \| `pdf` \| `csv`), `report_scope` | Unduhan berkas selesai | Mengukur kebutuhan portabilitas data & kandidat fitur Pro |
@@ -76,7 +76,7 @@ Konvensi penamaan wajib: `object_action[_context]` (huruf kecil, underscore, tan
 
 ### 1. Rekomendasi Arsitektur & Tooling
 - **Pilihan Tool**: **PostHog** (Cloud EU/US atau self-hosted) atau **tabel event PostgreSQL internal (`product_events`) + dashboard Metabase/Looker/Grafana** agar data finansial tetap terkontrol penuh sesuai UU PDP.
-- **Sumber Kebenaran Server-Side**: Event kritikal (`signup_completed`, `transaction_created`, `ai_feature_used`, `subscription_started`) wajib dicatat dari backend (`server.ts` / `src/server/api.ts`) agar kebal ad-blocker dan bebas manipulasi klien.
+- **Sumber Kebenaran Server-Side**: Event kritikal (`signup_completed`, `transaction_created`, `ai_feature_used`, `subscription_started`) wajib dicatat dari backend (`server.ts`, `src/server/authRoutes.ts`, `transactionRoutes.ts`, & `src/server/ai/*`) agar kebal ad-blocker dan bebas manipulasi klien.
 - **Atribusi UTM**: Tangkap parameter `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` sekali saat mendarat (*first-touch*), simpan dalam `sessionStorage` sementara, normalisasi huruf kecil, jangan ditimpa oleh navigasi internal, lalu kirimkan ke `signup_completed`.
 
 ### 2. Privasi & Kepatuhan (UU PDP No. 27/2022)
