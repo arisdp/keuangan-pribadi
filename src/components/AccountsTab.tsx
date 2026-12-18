@@ -460,16 +460,18 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               <p className="text-xs text-slate-600 mt-0.5">Kelola rekening bank, dompet digital, tunai, kartu kredit, serta limit PayLater Anda.</p>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleManualCoaSync}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-extrabold text-xs rounded-xl border border-blue-200 transition cursor-pointer shadow-xs"
-                title="Singkronkan manual data Master Akun Rekening dengan Master COA jika terjadi ketidaksesuaian nama/kode"
-              >
-                <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
-                <span>Sinkron Manual COA</span>
-              </button>
-              <span className="text-xs bg-slate-100 text-slate-600 font-semibold px-2.5 py-1 rounded-full">
+              {uiMode === 'advanced' && (
+                <button
+                  type="button"
+                  onClick={handleManualCoaSync}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-extrabold text-xs rounded-xl border border-blue-200 transition cursor-pointer shadow-xs"
+                  title="Singkronkan manual data Master Akun Rekening dengan Master COA jika terjadi ketidaksesuaian nama/kode"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
+                  <span>Sinkron Manual COA</span>
+                </button>
+              )}
+              <span className="text-xs text-slate-600 font-semibold">
                 {accounts.length} Akun
               </span>
             </div>
@@ -566,7 +568,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         <span className={`text-xs uppercase font-bold px-2 py-0.5 rounded ${badgeColor}`}>
                           {typeLabel}
                         </span>
-                        {(() => {
+                        {uiMode === 'advanced' && (() => {
                           const coaMap = getAccountCoaMapping(acc);
                           return (
                             <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={`Terikat pada Master COA: ${coaMap.code} - ${coaMap.name}`}>
@@ -894,22 +896,24 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   <Calendar className="h-3 w-3 text-slate-400" />
                                   Awal Buku: {acc.openingDate || 'Belum diset'}
                                 </span>
-                                <span
-                                  className={`px-1.5 py-0.5 rounded text-xs font-bold ${
-                                    isSyncedWithLedger
-                                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                  }`}
-                                  title={
-                                    hasSharedCoaControl
-                                      ? `Sub-ledger kartu: ${formatterIDR.format(recon.ledgerLiability)} · Total COA gabungan: ${formatterIDR.format(recon.coaControlLiability)}`
-                                      : 'Perbandingan usedLimit akun terhadap saldo kewajiban sub-ledger kartu pada Buku Besar COA'
-                                  }
-                                >
-                                  {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
-                                </span>
+                                {uiMode === 'advanced' && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-xs font-bold ${
+                                      isSyncedWithLedger
+                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                    }`}
+                                    title={
+                                      hasSharedCoaControl
+                                        ? `Sub-ledger kartu: ${formatterIDR.format(recon.ledgerLiability)} · Total COA gabungan: ${formatterIDR.format(recon.coaControlLiability)}`
+                                        : 'Perbandingan usedLimit akun terhadap saldo kewajiban sub-ledger kartu pada Buku Besar COA'
+                                    }
+                                  >
+                                    {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
+                                  </span>
+                                )}
                               </div>
-                              {uiMode === 'advanced' ? (
+                              {uiMode === 'advanced' && (
                                 <>
                                   <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-xs">
                                     <div>
@@ -936,36 +940,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     </p>
                                   )}
                                 </>
-                              ) : (
-                                <details
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="text-xs text-slate-400"
-                                >
-                                  <summary className="cursor-pointer hover:text-slate-200 font-semibold select-none">
-                                    Detail Akuntansi (Buku Besar COA)
-                                  </summary>
-                                  <div className="mt-1.5 space-y-1">
-                                    <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5">
-                                      <div>
-                                        <span className="text-slate-400 block">Hutang Awal</span>
-                                        <span className="font-mono font-bold text-slate-300">{formatterIDR.format(recon.initialDebt)}</span>
-                                      </div>
-                                      <div className="text-center">
-                                        <span className="text-slate-400 block">Tagihan</span>
-                                        <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
-                                      </div>
-                                      <div className="text-right">
-                                        <span className="text-slate-400 block">Buku Besar</span>
-                                        <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
-                                      </div>
-                                    </div>
-                                    {hasSharedCoaControl && (
-                                      <p className="text-xs font-mono text-slate-400">
-                                        Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
-                                      </p>
-                                    )}
-                                  </div>
-                                </details>
                               )}
                             </div>
                           );
@@ -1203,7 +1177,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   <AccountBrandBadge account={selectedAccount} size="md" />
                   <div>
                     <h3 className="font-bold text-slate-800 text-sm uppercase">
-                      Histori Jurnal: {selectedAccount.name}
+                      {uiMode === 'personal' ? 'Riwayat Mutasi' : 'Histori Jurnal'}: {selectedAccount.name}
                     </h3>
                     <p className="text-xs text-slate-600 mt-0.5">
                       Menampilkan {filteredTxs.length} transaksi untuk akun ini.
@@ -1214,7 +1188,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   type="button"
                   onClick={() => setSelectedAccountId(null)}
                   className="p-1.5 max-sm:min-h-[44px] hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1 text-xs font-bold cursor-pointer"
-                  title="Tutup Jurnal"
+                  title={uiMode === 'personal' ? 'Tutup Riwayat' : 'Tutup Jurnal'}
                 >
                   <X className="h-4 w-4" /> Tutup
                 </button>

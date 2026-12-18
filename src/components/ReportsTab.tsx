@@ -21,6 +21,7 @@ import {
 } from '../types';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import { AccountCOA, CoaScanResult, DEFAULT_COA_LIST } from '../coaUtils';
+import { getUiModeCopy, stripCoaParenthetical } from '../utils/navigationAndMode';
 import {
   DEFAULT_TAX_CONFIG,
   MasterReferenceCatalog,
@@ -801,11 +802,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <div className="flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-blue-600 shrink-0" />
             <h2 className="text-xl font-black text-slate-800 tracking-tight">
-              Laporan Keuangan &amp; Pembukuan
+              {isPersonalMode ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan & Pembukuan'}
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed max-w-2xl">
-            Lihat laporan arus kas, neraca, daftar akun (COA), dan perbandingan anggaran terhadap pengeluaran Anda.
+            {getUiModeCopy(uiMode).reportsSubtitle}
           </p>
         </div>
 
@@ -1488,7 +1489,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <h3 className="font-extrabold text-slate-800 text-xs">
                 Rincian Laporan Arus Kas (Cash Flow Statement)
               </h3>
-              <span className="text-xs text-slate-500 font-mono">Format Standar PSAK</span>
+              <span className="text-xs text-slate-500 font-mono">
+                {getUiModeCopy(uiMode).balanceSheetFormatLabel}
+              </span>
             </div>
 
             <div className="divide-y divide-slate-100 text-xs">
@@ -1691,7 +1694,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </div>
                     {(balanceSheetData.receivablesAssets || 0) !== 0 && (
                       <div className="flex justify-between text-slate-600 pt-1">
-                        <span>Piutang Pribadi &amp; Usaha (COA 1150)</span>
+                        <span>{stripCoaParenthetical('Piutang Pribadi & Usaha (COA 1150)', uiMode)}</span>
                         <span className="font-mono font-semibold">{formatterIDR.format(balanceSheetData.receivablesAssets || 0)}</span>
                       </div>
                     )}
@@ -1733,11 +1736,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       Math.abs(balanceSheetData.investmentFairValueAdjustment) >= 1 && (
                         <div className="pt-1.5 mt-1 border-t border-dashed border-slate-200 space-y-1 text-xs text-slate-500">
                           <div className="flex justify-between">
-                            <span>Harga Perolehan / Cost Basis (COA 1500)</span>
+                            <span>{stripCoaParenthetical('Harga Perolehan / Cost Basis (COA 1500)', uiMode)}</span>
                             <span className="font-mono">{formatterIDR.format(balanceSheetData.investmentHistoricalCost || 0)}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span>Penyesuaian Nilai Pasar / MTM (COA 1580)</span>
+                            <span>{stripCoaParenthetical('Penyesuaian Nilai Pasar / MTM (COA 1580)', uiMode)}</span>
                             <span className={`font-mono font-semibold ${balanceSheetData.investmentFairValueAdjustment >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                               {balanceSheetData.investmentFairValueAdjustment >= 0 ? '+' : ''}
                               {formatterIDR.format(balanceSheetData.investmentFairValueAdjustment)}
@@ -1848,7 +1851,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     {balanceSheetData.investmentUnrealizedOci !== undefined &&
                       Math.abs(balanceSheetData.investmentUnrealizedOci) >= 1 && (
                         <div className="flex justify-between">
-                          <span>Laba/Rugi Belum Terealisasi Investasi (COA 3300 OCI)</span>
+                          <span>{stripCoaParenthetical('Laba/Rugi Belum Terealisasi Investasi (COA 3300 OCI)', uiMode)}</span>
                           <span className={`font-mono font-semibold ${balanceSheetData.investmentUnrealizedOci >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                             {balanceSheetData.investmentUnrealizedOci >= 0 ? '+' : ''}
                             {formatterIDR.format(balanceSheetData.investmentUnrealizedOci)}

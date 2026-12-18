@@ -16,6 +16,8 @@ import {
   buildBatchSyncedFixedAssetDepreciationAdjustments,
   buildSyncedFixedAssetDepreciationAdjustment,
   calculateAccountGLBalance,
+  calculateCombinedPortfolioWealth,
+  calculateTotalDebts,
   calculateTotalEmergencyFund,
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
@@ -124,6 +126,20 @@ import { BackupDataModal } from './components/BackupDataModal';
 import { AccountingIntegrityModal } from './components/AccountingIntegrityModal';
 import { AccountSecurityModal } from './components/AccountSecurityModal';
 import { AuditLogModal } from './components/AuditLogModal';
+import { GlobalQuickAddModal } from './components/GlobalQuickAddModal';
+import { BatchInvestmentPriceModal } from './components/BatchInvestmentPriceModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { getUiModeCopy } from './utils/navigationAndMode';
+import { buildUpcomingObligations, QuickAddMode } from './utils/quickAddEngine';
+import {
+  applyBatchInvestmentPriceUpdates,
+  BatchPriceUpdateInput,
+  deleteNetWorthSnapshot,
+  loadNetWorthSnapshots,
+  NetWorthSnapshot,
+  recordNetWorthSnapshot,
+  saveNetWorthSnapshots,
+} from './utils/portfolioValuationEngine';
 import { DEFAULT_INVESTMENT_GOALS } from './components/InvestmentGoalSection';
 import {
   validateMasterIntegrityOnLoad,
@@ -175,7 +191,8 @@ import {
   Copy,
   Check,
   Home,
-  Car
+  Car,
+  Plus
 } from 'lucide-react';
 
 const generateUniqueId = (prefix: string): string => {
@@ -191,6 +208,23 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const quickAddTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddInitialMode, setQuickAddInitialMode] = useState<QuickAddMode>('expense');
+  const [isBatchPriceModalOpen, setIsBatchPriceModalOpen] = useState(false);
+  const [netWorthSnapshots, setNetWorthSnapshots] = useState<NetWorthSnapshot[]>([]);
+
+  const openQuickAdd = (mode: QuickAddMode = 'expense') => {
+    setQuickAddInitialMode(mode);
+    setIsQuickAddOpen(true);
+  };
+
+  const closeQuickAdd = () => {
+    setIsQuickAddOpen(false);
+    window.setTimeout(() => {
+      quickAddTriggerRef.current?.focus();
+    }, 40);
+  };
 
   const scrollWorkspaceToTop = () => {
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -271,6 +305,164 @@ export default function App() {
 
   // Recurring transactions
   const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([]);
+
+  const urgentQuickAddBillsCount = useMemo(
+    () =>
+      buildUpcomingObligations({
+        recurringTransactions,
+        accounts,
+        debts,
+        transactions,
+        urgentHorizonDays: 14,
+        maxHorizonDays: 14,
+      }).length,
+    [recurringTransactions, accounts, debts, transactions]
+  );
+
+  // Hydrate per-user Net Worth Valuation Snapshots
+  useEffect(() => {
+    setNetWorthSnapshots(loadNetWorthSnapshots(currentUser?.username));
+  }, [currentUser?.username]);
+
+  const computeCurrentWealthSnapshotValues = (overrideInvestments?: InvestmentAsset[]) => {
+    const todayStr = toLocalYYYYMMDD();
+    const effInvestments = overrideInvestments ?? investments;
+    const liquidCash = calculateTotalLiquidCash(accounts);
+    const emergencyFundValue = calculateTotalEmergencyFund(emergencyTransactions);
+    const syncedFixed = syncKprDebtsToFixedAssets(fixedAssets, debts, todayStr);
+    const combinedPortfolio = calculateCombinedPortfolioWealth(
+      effInvestments,
+      syncedFixed,
+      debts,
+      todayStr
+    );
+    const investmentValue = combinedPortfolio.totalInvestmentValue;
+    const fixedAssetValue = combinedPortfolio.totalFixedAssetBookValue;
+    const totalAssets = liquidCash + emergencyFundValue + investmentValue + fixedAssetValue;
+    const totalDebtsVal = calculateTotalDebts(accounts, debts);
+    const netWorth = totalAssets - totalDebtsVal;
+    return {
+      date: todayStr,
+      liquidCash,
+      emergencyFundValue,
+      investmentValue,
+      fixedAssetValue,
+      totalAssets,
+      totalDebts: totalDebtsVal,
+      netWorth,
+    };
+  };
+
+  const currentNetWorthForValuation = useMemo(() => {
+    return computeCurrentWealthSnapshotValues().netWorth;
+  }, [accounts, emergencyTransactions, fixedAssets, debts, investments]);
+
+  const handleCaptureNetWorthSnapshot = (options?: {
+    source?: 'manual' | 'batch_price_update';
+    date?: string;
+    note?: string;
+    overrideInvestments?: InvestmentAsset[];
+    silent?: boolean;
+  }) => {
+    const metrics = computeCurrentWealthSnapshotValues(options?.overrideInvestments);
+    const snapDate = options?.date || metrics.date;
+    setNetWorthSnapshots((prev) => {
+      const next = recordNetWorthSnapshot(prev, {
+        date: snapDate,
+        netWorth: metrics.netWorth,
+        totalAssets: metrics.totalAssets,
+        totalDebts: metrics.totalDebts,
+        liquidCash: metrics.liquidCash,
+        investmentValue: metrics.investmentValue,
+        fixedAssetValue: metrics.fixedAssetValue,
+        emergencyFundValue: metrics.emergencyFundValue,
+        source: options?.source || 'manual',
+        note: options?.note,
+      });
+      saveNetWorthSnapshots(currentUser?.username, next);
+      return next;
+    });
+    if (!options?.silent) {
+      showToast({
+        type: 'success',
+        title: 'Snapshot Kekayaan Bersih Tercatat',
+        message: `Valuasi tanggal ${snapDate}: ${formatCurrencyIDR(metrics.netWorth)}.`,
+        duration: 3400,
+      });
+    }
+  };
+
+  const handleDeleteNetWorthSnapshot = (id: string) => {
+    setNetWorthSnapshots((prev) => {
+      const next = deleteNetWorthSnapshot(prev, id);
+      saveNetWorthSnapshots(currentUser?.username, next);
+      return next;
+    });
+    showToast({
+      type: 'info',
+      title: 'Snapshot Dihapus',
+      message: 'Titik snapshot valuasi berhasil dihapus dari riwayat.',
+      duration: 2400,
+    });
+  };
+
+  const handleBatchUpdateInvestmentPrices = (
+    updates: BatchPriceUpdateInput[],
+    options: { date: string; note: string; recordNetWorthSnapshot: boolean }
+  ) => {
+    const result = applyBatchInvestmentPriceUpdates(investments, updates, {
+      date: options.date,
+      note: options.note,
+    });
+    if (result.updatedCount === 0) return;
+
+    setInvestments(result.updatedInvestments);
+
+    if (options.recordNetWorthSnapshot) {
+      handleCaptureNetWorthSnapshot({
+        source: 'batch_price_update',
+        date: options.date,
+        note: options.note || `Update harga ${result.updatedCount} aset`,
+        overrideInvestments: result.updatedInvestments,
+        silent: true,
+      });
+    }
+
+    const deltaSign = result.totalDeltaValue >= 0 ? '+' : '';
+    showToast({
+      type: 'success',
+      title: `${result.updatedCount} Harga Aset Diperbarui`,
+      message: `Perubahan valuasi portofolio: ${deltaSign}${formatCurrencyIDR(result.totalDeltaValue)}${options.recordNetWorthSnapshot ? ' · Snapshot kekayaan bersih tersimpan.' : '.'}`,
+      duration: 4200,
+    });
+  };
+
+  // Global keyboard shortcut: Ctrl/Cmd+K or Alt+N opens Catat Cepat anywhere
+  useEffect(() => {
+    if (!currentUser) return;
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const isCmdOrCtrlK = (event.metaKey || event.ctrlKey) && !event.altKey && key === 'k';
+      const isAltN = event.altKey && !event.ctrlKey && !event.metaKey && key === 'n';
+      if (!isCmdOrCtrlK && !isAltN) return;
+
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        Boolean(target) &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (isAltN && isEditable) return;
+
+      event.preventDefault();
+      setQuickAddInitialMode('expense');
+      setIsQuickAddOpen((prev) => !prev);
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [currentUser]);
 
   // Sync recurring transactions to Service Worker (sw.js) for local push notifications (due <= 3 days)
   useEffect(() => {
@@ -2352,14 +2544,18 @@ export default function App() {
     return true;
   };
 
-  // Perform transfer (Mutasi Dana) between two accounts
+  // Perform transfer (Mutasi Dana) between two accounts with optional BI-FAST / e-money top-up admin fee
   const handleTransferFunds = (
     amount: number,
     fromAccountId: string,
     toAccountId: string,
-    description: string
-  ) => {
-    const dateStr = toLocalYYYYMMDD();
+    description: string,
+    options?: {
+      adminFee?: number;
+      date?: string;
+    }
+  ): boolean => {
+    const dateStr = options?.date || toLocalYYYYMMDD();
 
     const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
     if (lockedPeriod) {
@@ -2369,7 +2565,7 @@ export default function App() {
         message: `Mutasi dana bertanggal ${dateStr} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
         duration: 5000,
       });
-      return;
+      return false;
     }
 
     const outTxId = `${generateUniqueId('tx')}-out`;
@@ -2380,7 +2576,9 @@ export default function App() {
 
     const rawTransferAmt = Number(amount);
     const normalizedTransferAmt = Number.isFinite(rawTransferAmt) ? Math.abs(rawTransferAmt) : 0;
-    if (!fromAcc || !toAcc || normalizedTransferAmt <= 0) return;
+    const rawFee = Number(options?.adminFee || 0);
+    const normalizedAdminFee = Number.isFinite(rawFee) && rawFee > 0 ? Math.abs(rawFee) : 0;
+    if (!fromAcc || !toAcc || normalizedTransferAmt <= 0) return false;
 
     const outTx: Transaction = {
       id: outTxId,
@@ -2404,9 +2602,24 @@ export default function App() {
       amount: normalizedTransferAmt,
     };
 
-    setTransactions((prev) => [outTx, inTx, ...prev]);
+    const createdTxs: Transaction[] = [outTx, inTx];
+    if (normalizedAdminFee > 0) {
+      const feeTx: Transaction = {
+        id: `${generateUniqueId('tx')}-fee`,
+        date: dateStr,
+        accountId: fromAccountId,
+        type: 'expense',
+        category: 'Biaya Admin',
+        description: `Biaya Admin ${description} (Ke ${toAcc.name})`,
+        amount: normalizedAdminFee,
+      };
+      createdTxs.push(feeTx);
+    }
 
-    setAccounts((prevAccounts) => applyTransactionsToAccounts(prevAccounts, [outTx, inTx], 'apply'));
+    setTransactions((prev) => [...createdTxs, ...prev]);
+
+    setAccounts((prevAccounts) => applyTransactionsToAccounts(prevAccounts, createdTxs, 'apply'));
+    return true;
   };
 
   // Handlers for Recurring Transactions
@@ -2474,6 +2687,56 @@ export default function App() {
     setRecurringTransactions((prev) =>
       prev.map((r) => (r.id === id ? { ...r, lastProcessedDate: dateStr } : r))
     );
+  };
+
+  const handleSettleRecurringBill = (
+    id: string,
+    overrides?: { amount?: number; accountId?: string; date?: string }
+  ): boolean => {
+    const target = recurringTransactions.find((r) => r.id === id);
+    if (!target) return false;
+
+    const dateStr = overrides?.date || toLocalYYYYMMDD();
+    const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
+    if (lockedPeriod) {
+      showToast({
+        type: 'warning',
+        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
+        message: `Tagihan rutin bertanggal ${dateStr} tidak dapat dibayar karena periode sudah ditutup (Done).`,
+        duration: 5000,
+      });
+      return false;
+    }
+
+    const effectiveAccountId = overrides?.accountId || target.accountId;
+    const effectiveAmount = normalizeAbsAmount(
+      overrides?.amount !== undefined ? overrides.amount : target.amount
+    );
+    if (effectiveAmount <= 0) return false;
+
+    const newTx: Transaction = {
+      id: generateUniqueId('tx-rec'),
+      date: dateStr,
+      accountId: effectiveAccountId,
+      type: target.type,
+      category: target.category,
+      description: `[Jadwal Otomatis] ${target.title}${target.description ? ` - ${target.description}` : ''}`,
+      amount: effectiveAmount,
+    };
+
+    setTransactions((prev) => [newTx, ...prev]);
+    setAccounts((prevAccounts) =>
+      prevAccounts.map((acc) => {
+        if (acc.id === effectiveAccountId) {
+          return applyAccountBalanceChange(acc, getTransactionAccountDelta(newTx));
+        }
+        return acc;
+      })
+    );
+    setRecurringTransactions((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, lastProcessedDate: dateStr } : r))
+    );
+    return true;
   };
 
   // Batch update transaction categories while respecting Period Lock AC3
@@ -5232,6 +5495,23 @@ export default function App() {
           <span className="text-lg font-bold tracking-tight text-white">Nusantara Wealth</span>
         </div>
 
+        <div className="px-3 pt-3 pb-2 border-b border-slate-800/80 shrink-0">
+          <button
+            ref={quickAddTriggerRef}
+            type="button"
+            onClick={() => openQuickAdd('expense')}
+            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Catat Cepat</span>
+            </span>
+            <span className="text-xs font-mono text-blue-100/90 whitespace-nowrap">
+              Ctrl+K
+            </span>
+          </button>
+        </div>
+
         <nav aria-label="Menu utama" className="sidebar-scroll flex-1 min-h-0 pl-3 pr-1.5 py-4 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
             const isOpen = openNavGroups[group.groupName] ?? true;
@@ -5347,7 +5627,9 @@ export default function App() {
                   onClick={() => toggleNavGroup(systemGroupName)}
                   className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group"
                 >
-                  <span className="truncate">{systemGroupName}</span>
+                  <span className="truncate">
+                    {appUiMode === 'personal' ? 'Keamanan & Sistem' : systemGroupName}
+                  </span>
                   {isSystemOpen ? (
                     <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   ) : (
@@ -5357,34 +5639,36 @@ export default function App() {
 
                 {isSystemOpen && (
                   <div className="space-y-0.5 pl-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowIntegrityModal(true)}
-                      title={
-                        glAccountMismatchCount > 0
-                          ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                          : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
-                      }
-                      className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                    {(appUiMode === 'advanced' || totalSyncedIssues > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => setShowIntegrityModal(true)}
+                        title={
+                          glAccountMismatchCount > 0
+                            ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
+                            : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                        }
+                        className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {totalSyncedIssues > 0 ? (
+                            <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                          ) : (
+                            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                          )}
+                          <span className="truncate">Audit Akuntansi</span>
+                        </span>
                         {totalSyncedIssues > 0 ? (
-                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                          <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
+                            {totalSyncedIssues}
+                          </span>
                         ) : (
-                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
+                            OK
+                          </span>
                         )}
-                        <span className="truncate">Audit Akuntansi</span>
-                      </span>
-                      {totalSyncedIssues > 0 ? (
-                        <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
-                          {totalSyncedIssues}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
-                          OK
-                        </span>
-                      )}
-                    </button>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -5511,19 +5795,18 @@ export default function App() {
 
       <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-dvh lg:min-h-0 lg:h-full min-w-0 w-full">
 
-        <header className="min-h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8 py-2 shrink-0 sticky top-0 z-20 gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="min-h-14 sm:min-h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 sm:px-6 lg:px-8 py-1.5 sm:py-2 shrink-0 sticky top-0 z-20 gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               ref={mobileMenuTriggerRef}
               type="button"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3 py-2 bg-slate-100 rounded-lg text-slate-800 hover:bg-slate-200 border border-slate-200 shrink-0 text-xs font-semibold"
+              className="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-2.5 py-2 bg-slate-100 rounded-lg text-slate-800 hover:bg-slate-200 border border-slate-200 shrink-0 text-xs font-semibold cursor-pointer"
               aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             >
               {mobileMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
-              <span>Menu</span>
             </button>
 
             <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight truncate">
@@ -5540,7 +5823,26 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {(() => {
+              const modeCopy = getUiModeCopy(appUiMode);
+              return (
+                <button
+                  type="button"
+                  aria-pressed={appUiMode === 'personal'}
+                  onClick={() => setAppUiMode(appUiMode === 'personal' ? 'advanced' : 'personal')}
+                  title={modeCopy.modeSwitchTooltip}
+                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    appUiMode === 'personal'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                      : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+                  }`}
+                >
+                  <span className="hidden sm:inline text-slate-600 font-medium">Mode:</span>
+                  <span>{modeCopy.modeShortLabel}</span>
+                </button>
+              );
+            })()}
             <div className="text-right">
               <p className="text-xs text-slate-600 font-medium leading-tight">
                 Total Kas &amp; Bank
@@ -5553,9 +5855,9 @@ export default function App() {
         </header>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-0 top-16 z-30 flex flex-col">
+          <div className="lg:hidden fixed inset-x-0 top-14 sm:top-16 bottom-16 z-30 flex flex-col">
             <div
-              className="fixed inset-0 top-16 bg-slate-950/50"
+              className="fixed inset-x-0 top-14 sm:top-16 bottom-16 bg-slate-950/50"
               aria-hidden="true"
               onClick={() => {
                 setMobileMenuOpen(false);
@@ -5567,7 +5869,7 @@ export default function App() {
               role="dialog"
               aria-modal="true"
               aria-label="Menu navigasi utama"
-              className="sidebar-scroll relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
+              className="sidebar-scroll relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-7.5rem)] overflow-y-auto"
             >
               {NAV_GROUPS.map((group) => (
                 <div key={group.groupName} className="space-y-1">
@@ -5643,32 +5945,34 @@ export default function App() {
                 return (
                   <div className="space-y-1">
                     <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                      Audit, Keamanan &amp; Sistem
+                      {appUiMode === 'personal' ? 'Keamanan & Sistem' : 'Audit, Keamanan & Sistem'}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setShowIntegrityModal(true);
-                      }}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        {totalSyncedIssues > 0 ? (
-                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                        ) : (
-                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                        )}
-                        <span>Audit Akuntansi</span>
-                      </span>
-                      {totalSyncedIssues > 0 ? (
-                        <span className="font-mono tabular-nums text-rose-400">
-                          {totalSyncedIssues}
+                    {(appUiMode === 'advanced' || totalSyncedIssues > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setShowIntegrityModal(true);
+                        }}
+                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          {totalSyncedIssues > 0 ? (
+                            <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                          ) : (
+                            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                          )}
+                          <span>Audit Akuntansi</span>
                         </span>
-                      ) : (
-                        <span className="text-xs text-emerald-400">OK</span>
-                      )}
-                    </button>
+                        {totalSyncedIssues > 0 ? (
+                          <span className="font-mono tabular-nums text-rose-400">
+                            {totalSyncedIssues}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-emerald-400">OK</span>
+                        )}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -5777,7 +6081,7 @@ export default function App() {
 
         <main
           ref={mainScrollRef}
-          className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
+          className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
         >
           <div className="w-full max-w-[1440px] mx-auto">
             <AnimatePresence mode="wait">
@@ -5827,6 +6131,10 @@ export default function App() {
                       setActiveTab(tab);
                       scrollWorkspaceToTop();
                     }}
+                    netWorthSnapshots={netWorthSnapshots}
+                    onCaptureNetWorthSnapshot={() => handleCaptureNetWorthSnapshot({ source: 'manual' })}
+                    onDeleteNetWorthSnapshot={handleDeleteNetWorthSnapshot}
+                    onOpenBatchPriceUpdater={() => setIsBatchPriceModalOpen(true)}
                   />
                 )}
 
@@ -5935,6 +6243,7 @@ export default function App() {
                     referenceCatalog={referenceCatalog}
                     onUpdateInvestmentGoals={setInvestmentGoals}
                     onUpdateInvestment={handleUpdateInvestment}
+                    onOpenBatchPriceUpdater={() => setIsBatchPriceModalOpen(true)}
                     onAddFixedAsset={handleAddFixedAsset}
                     onUpdateFixedAsset={handleUpdateFixedAsset}
                     onDeleteFixedAsset={handleDeleteFixedAsset}
@@ -6327,6 +6636,61 @@ export default function App() {
             setAccounts((prevAccounts) =>
               applyTransactionsToAccounts(prevAccounts, newTransactions, 'apply')
             );
+          }}
+        />
+
+        {/* FIXED 5-ITEM MOBILE BOTTOM NAVIGATION BAR (THUMB ZONE) */}
+        <MobileBottomNav
+          activeTab={activeTab}
+          isDrawerOpen={mobileMenuOpen}
+          urgentBillsCount={urgentQuickAddBillsCount}
+          onSelectTab={(tabId) => {
+            setActiveTab(tabId as typeof activeTab);
+            setShowMobileAiTooltip(false);
+            setMobileMenuOpen(false);
+            scrollWorkspaceToTop();
+          }}
+          onOpenQuickAdd={() => {
+            setMobileMenuOpen(false);
+            openQuickAdd('expense');
+          }}
+          onToggleDrawer={() => setMobileMenuOpen((v) => !v)}
+        />
+
+        {/* GLOBAL QUICK-ADD SHEET / MODAL */}
+        <GlobalQuickAddModal
+          isOpen={isQuickAddOpen}
+          initialMode={quickAddInitialMode}
+          onClose={closeQuickAdd}
+          userId={currentUser?.username}
+          uiMode={appUiMode}
+          accounts={accountsWithIcons}
+          transactions={transactions}
+          budgets={budgets}
+          debts={debts}
+          recurringTransactions={recurringTransactions}
+          masterCategories={masterCategories}
+          coaList={coaList}
+          kprCoaMapping={kprCoaMapping}
+          onAddTransaction={handleAddTransaction}
+          onTransferFunds={handleTransferFunds}
+          onSettleRecurringBill={handleSettleRecurringBill}
+          onNavigateToTab={(tabId) => {
+            setActiveTab(tabId as typeof activeTab);
+            scrollWorkspaceToTop();
+          }}
+        />
+
+        {/* BATCH INVESTMENT PRICE UPDATER MODAL */}
+        <BatchInvestmentPriceModal
+          isOpen={isBatchPriceModalOpen}
+          onClose={() => setIsBatchPriceModalOpen(false)}
+          investments={investments}
+          currentNetWorth={currentNetWorthForValuation}
+          onApplyBatchUpdates={handleBatchUpdateInvestmentPrices}
+          onNavigateToInvestments={() => {
+            setActiveTab('investments');
+            scrollWorkspaceToTop();
           }}
         />
 

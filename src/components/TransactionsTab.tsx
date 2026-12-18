@@ -1828,7 +1828,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 {masterCoaDescriptionSuggestion && (
                   <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                     <Award className="h-3 w-3 text-blue-600" />
-                    Saran Kategori &amp; COA
+                    {uiMode === 'personal' ? 'Saran Kategori' : 'Saran Kategori & COA'}
                   </span>
                 )}
               </div>
@@ -1866,8 +1866,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   )}
               </select>
 
-              {/* Single Unified Category -> Auto-Mapped COA Read-only Indicator */}
-              {category && (
+              {/* Single Unified Category -> Auto-Mapped COA Read-only Indicator (Advanced Mode only) */}
+              {uiMode === 'advanced' && category && (
                 <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Layers className="h-3.5 w-3.5 text-blue-600 shrink-0" />
@@ -1894,9 +1894,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     <div className="truncate text-xs">
                       <span className="font-extrabold text-blue-800">Rekomendasi Kategori:</span>{' '}
                       <span className="font-bold">{masterCoaDescriptionSuggestion.category}</span>{' '}
-                      <span className="font-mono text-xs bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-bold">
-                        COA {masterCoaDescriptionSuggestion.coaCode}
-                      </span>{' '}
+                      {uiMode === 'advanced' && (
+                        <>
+                          <span className="font-mono text-xs bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-bold">
+                            COA {masterCoaDescriptionSuggestion.coaCode}
+                          </span>{' '}
+                        </>
+                      )}
                       {masterCoaDescriptionSuggestion.count > 0 && (
                         <span className="text-xs text-blue-700 font-bold">
                           ({masterCoaDescriptionSuggestion.count}x terpakai)
@@ -1924,7 +1928,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     <span className="flex items-center gap-1 text-slate-600">
                       <TrendingUp className="h-3.5 w-3.5 text-amber-700" /> Kategori Terpopuler ({type.toUpperCase()})
                     </span>
-                    <span className="text-xs text-slate-500 font-normal">Sudah Terhubung ke COA</span>
+                    {uiMode === 'advanced' && (
+                      <span className="text-xs text-slate-500 font-normal">Sudah Terhubung ke COA</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {masterCoaCategoryAutosuggestions.slice(0, 6).map((item) => {
@@ -2090,9 +2096,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             <div>
                               Skema KPR: <strong>{schemePreview.phaseLabel} ({schemePreview.activeAnnualRate}%/thn)</strong> · Bulan ke-{schemePreview.elapsedMonths}
                             </div>
-                            <div>
-                              COA Pokok: Dr {effCoa.principalLiabilityCode} · COA Bunga L/R: Dr {effCoa.interestExpenseCode} ({effCoa.interestExpenseCategory}) · Cr {srcCoa.code}
-                            </div>
+                            {uiMode === 'advanced' && (
+                              <div>
+                                COA Pokok: Dr {effCoa.principalLiabilityCode} · COA Bunga L/R: Dr {effCoa.interestExpenseCode} ({effCoa.interestExpenseCategory}) · Cr {srcCoa.code}
+                              </div>
+                            )}
                           </div>
                         );
                       })()}

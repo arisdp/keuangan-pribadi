@@ -39,6 +39,7 @@ interface InvestmentTabProps {
   referenceCatalog?: MasterReferenceCatalog;
   onUpdateInvestmentGoals?: (goals: InvestmentGoal[]) => void;
   onUpdateInvestment?: (id: string, updatedFields: Partial<InvestmentAsset>) => void;
+  onOpenBatchPriceUpdater?: () => void;
   onAddFixedAsset?: (payload: FixedAssetCreatePayload) => boolean | void;
   onUpdateFixedAsset?: (id: string, updated: Partial<FixedAsset>) => void;
   onDeleteFixedAsset?: (id: string) => void;
@@ -72,6 +73,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   referenceCatalog = DEFAULT_MASTER_REFERENCE_CATALOG,
   onUpdateInvestmentGoals,
   onUpdateInvestment,
+  onOpenBatchPriceUpdater,
   onAddFixedAsset,
   onUpdateFixedAsset,
   onDeleteFixedAsset,
@@ -823,8 +825,21 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Batch portfolio price updater button */}
+          {onOpenBatchPriceUpdater && (
+            <button
+              type="button"
+              onClick={onOpenBatchPriceUpdater}
+              className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Update Harga Massal
+            </button>
+          )}
+
           {/* Diversification analysis button */}
           <button
+            type="button"
             onClick={() => setIsAiModalOpen(true)}
             className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer"
           >

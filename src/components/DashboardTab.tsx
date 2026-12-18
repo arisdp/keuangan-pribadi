@@ -12,7 +12,9 @@ import { Dashboard7DayVelocityAlertBanner } from './Dashboard7DayVelocityAlertBa
 import { SavingsAchievementCard } from './SavingsAchievementCard';
 import { SpendingTrendsSection } from './SpendingTrendsSection';
 import { CashBankTrend6MonthsCard } from './CashBankTrend6MonthsCard';
+import { NetWorthHistoryPanel } from './NetWorthHistoryPanel';
 import { AnimatedKpiNumber } from './AnimatedKpiNumber';
+import { NetWorthSnapshot, getActivePortfolioAssets } from '../utils/portfolioValuationEngine';
 import { CategoryAnomalyDetectionResult, SevenDayVelocityAlertResult } from '../utils/anomalyDetection';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
 import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
@@ -1940,6 +1942,10 @@ interface DashboardTabProps {
     startDate?: string;
     endDate?: string;
   }) => void;
+  netWorthSnapshots?: NetWorthSnapshot[];
+  onCaptureNetWorthSnapshot?: () => void;
+  onDeleteNetWorthSnapshot?: (id: string) => void;
+  onOpenBatchPriceUpdater?: () => void;
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -1971,6 +1977,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   hasUndismissed7dAlerts = false,
   onDismiss7dAlerts,
   onOpenSmartCleanup,
+  netWorthSnapshots = [],
+  onCaptureNetWorthSnapshot,
+  onDeleteNetWorthSnapshot,
+  onOpenBatchPriceUpdater,
 }) => {
   const [dashboardSubTab, setDashboardSubTab] = React.useState<'overview' | 'trends' | 'health'>('overview');
   const [categoryChartMode, setCategoryChartMode] = React.useState<'pie' | 'bar'>('pie');
@@ -3199,13 +3209,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             />
           </motion.div>
 
-          {/* Tren Kekayaan Bersih 6 Bulan + Proyeksi 3 Bulan */}
-          <TrendNetWorthChart
-            trendResult={netWorthTrendWithProjection}
+          {/* Riwayat Kekayaan Bersih 6/12 Bulan, Rincian Bulanan & Snapshot Valuasi */}
+          <NetWorthHistoryPanel
+            transactions={transactions}
+            accounts={accounts}
+            currentAssets={totalCurrentAssets}
+            currentDebts={totalDebts}
             currentNetWorth={netWorth}
+            snapshots={netWorthSnapshots}
+            systemTodayStr={systemTodayStr}
             isFocusMode={isFocusMode}
             formatValue={formatValue}
             formatCompactValue={formatCompactValue}
+            onCaptureSnapshot={() => onCaptureNetWorthSnapshot?.()}
+            onDeleteSnapshot={onDeleteNetWorthSnapshot}
+            onOpenBatchPriceUpdater={onOpenBatchPriceUpdater}
+            activeInvestmentCount={getActivePortfolioAssets(investments).length}
           />
 
           {/* Panel Wawasan AI (3 Prioritas Minggu Ini) */}
@@ -3269,6 +3288,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* Sub-tab 2: Tren & Arus Kas */}
       {dashboardSubTab === 'trends' && (
         <div className="space-y-6">
+          {/* Tren Kekayaan Bersih 6 Bulan + Proyeksi 3 Bulan */}
+          <TrendNetWorthChart
+            trendResult={netWorthTrendWithProjection}
+            currentNetWorth={netWorth}
+            isFocusMode={isFocusMode}
+            formatValue={formatValue}
+            formatCompactValue={formatCompactValue}
+          />
+
           {/* Grafik Tren Saldo Kas & Bank 6 Bulan Terakhir */}
           <CashBankTrend6MonthsCard
             accounts={accounts}
