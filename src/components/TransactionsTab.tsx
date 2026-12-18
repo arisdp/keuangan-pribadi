@@ -30,7 +30,7 @@ import {
   QuickAddMode,
 } from '../utils/quickAddEngine';
 import { ResolvedStatementFormat } from '../utils/statementImporter';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Wand2 } from 'lucide-react';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Wand2, Pencil } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 
 const BankStatementImportModal = lazy(() =>
@@ -68,6 +68,8 @@ import {
 import { isGoldInvestmentAsset } from '../utils/goldPricing';
 import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 import { buildUnifiedDebts } from '../utils/unifiedDebts';
+import type { TransactionEditPatch } from '../utils/transactionEditAndUndo';
+import { TransactionEditModal } from './TransactionEditModal';
 
 interface TransactionsTabProps {
   transactions: Transaction[];
@@ -119,6 +121,7 @@ interface TransactionsTabProps {
     meta: { sourceFormat: ResolvedStatementFormat; accountId: string }
   ) => { importedCount: number; blockedCount: number };
   onDeleteTransaction: (id: string) => void;
+  onEditTransaction?: (txId: string, patch: TransactionEditPatch) => { ok: boolean; error?: string };
   onTransferFunds: (
     amount: number,
     fromAccountId: string,
@@ -178,6 +181,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onAddTransaction,
   onBatchImportTransactions,
   onDeleteTransaction,
+  onEditTransaction,
   onTransferFunds,
   onSettleRecurringBill,
   onAddRecurringTransaction,
@@ -198,6 +202,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [isAutoRulesModalOpen, setIsAutoRulesModalOpen] = useState(false);
   const [receiptModalTx, setReceiptModalTx] = useState<Transaction | null>(null);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [unifiedTab, setUnifiedTab] = useState<QuickAddMode>('expense');
   const [isDetailExpanded, setIsDetailExpanded] = useState<boolean>(false);
   const [showNaturalLanguageInput, setShowNaturalLanguageInput] = useState<boolean>(false);
@@ -4155,6 +4160,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             }
           }}
           onOpenReceiptModal={onSaveTransactionReceipt ? (tx) => setReceiptModalTx(tx) : undefined}
+          onEditTx={onEditTransaction ? (tx) => setEditingTx(tx) : undefined}
           onDeleteTx={handleDeleteTx}
           onFocusQuickEntry={() => {
             setUnifiedTab('expense');
@@ -4347,6 +4353,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 <Camera className="h-4 w-4" />
                               </button>
                             )}
+                            {onEditTransaction && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingTx(tx)}
+                                className="p-1.5 hover:bg-blue-50 rounded text-slate-500 hover:text-blue-700 transition cursor-pointer"
+                                title="Edit Transaksi"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                            )}
                             <button
                               onClick={() => handleDeleteTx(tx)}
                               className="p-1.5 hover:bg-rose-50 rounded text-slate-500 hover:text-rose-700 transition cursor-pointer"
@@ -4366,6 +4382,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
       </div>
       </div>
+
+      {/* Single-Transaction Edit Modal */}
+      {onEditTransaction && (
+        <TransactionEditModal
+          transaction={editingTx}
+          accounts={accounts}
+          masterCategories={masterCategories}
+          onClose={() => setEditingTx(null)}
+          onSave={onEditTransaction}
+        />
+      )}
 
       {/* Toast Notifications Container Overlay */}
       <div className="fixed top-4 right-4 z-[9999] space-y-3 max-w-sm w-full pointer-events-none px-4 sm:px-0">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal, AppUiMode } from '../types';
@@ -11,20 +11,49 @@ import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import { buildUnifiedDebts } from '../utils/unifiedDebts';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { WhatIfSavingsSimulator } from './WhatIfSavingsSimulator';
-import { OverlimitTrendChart } from './CreditOverlimitTrendAnalyzer';
-import { AiCategoryExpenseTrendChart } from './AiCategoryExpenseTrendChart';
-import { CashFlowProjectionCard } from './CashFlowProjectionCard';
-import { AnomalySmartCleanupCard } from './AnomalySmartCleanupCard';
-import { CategoryAnomalyTrendChart } from './CategoryAnomalyTrendChart';
-import { AnomalyDistributionPieChart } from './AnomalyDistributionPieChart';
-import { AnomalyHistoryChatBox } from './AnomalyHistoryChatBox';
-import { AiBudgetProjectionCard } from './AiBudgetProjectionCard';
-import { AiFinancialInsightsCard } from './AiFinancialInsightsCard';
-import { ExpenseHierarchyTreemapCard } from './ExpenseHierarchyTreemapCard';
-import { AiFinancialGoalTrackerCard } from './AiFinancialGoalTrackerCard';
-import { AiDebtStrategyDeepPanel } from './AiDebtStrategyDeepPanel';
-import { AiCashflowDebtAllocationCard } from './AiCashflowDebtAllocationCard';
+
+const WhatIfSavingsSimulator = lazy(() =>
+  import('./WhatIfSavingsSimulator').then((m) => ({ default: m.WhatIfSavingsSimulator }))
+);
+const OverlimitTrendChart = lazy(() =>
+  import('./CreditOverlimitTrendAnalyzer').then((m) => ({ default: m.OverlimitTrendChart }))
+);
+const AiCategoryExpenseTrendChart = lazy(() =>
+  import('./AiCategoryExpenseTrendChart').then((m) => ({ default: m.AiCategoryExpenseTrendChart }))
+);
+const CashFlowProjectionCard = lazy(() =>
+  import('./CashFlowProjectionCard').then((m) => ({ default: m.CashFlowProjectionCard }))
+);
+const AnomalySmartCleanupCard = lazy(() =>
+  import('./AnomalySmartCleanupCard').then((m) => ({ default: m.AnomalySmartCleanupCard }))
+);
+const CategoryAnomalyTrendChart = lazy(() =>
+  import('./CategoryAnomalyTrendChart').then((m) => ({ default: m.CategoryAnomalyTrendChart }))
+);
+const AnomalyDistributionPieChart = lazy(() =>
+  import('./AnomalyDistributionPieChart').then((m) => ({ default: m.AnomalyDistributionPieChart }))
+);
+const AnomalyHistoryChatBox = lazy(() =>
+  import('./AnomalyHistoryChatBox').then((m) => ({ default: m.AnomalyHistoryChatBox }))
+);
+const AiBudgetProjectionCard = lazy(() =>
+  import('./AiBudgetProjectionCard').then((m) => ({ default: m.AiBudgetProjectionCard }))
+);
+const AiFinancialInsightsCard = lazy(() =>
+  import('./AiFinancialInsightsCard').then((m) => ({ default: m.AiFinancialInsightsCard }))
+);
+const ExpenseHierarchyTreemapCard = lazy(() =>
+  import('./ExpenseHierarchyTreemapCard').then((m) => ({ default: m.ExpenseHierarchyTreemapCard }))
+);
+const AiFinancialGoalTrackerCard = lazy(() =>
+  import('./AiFinancialGoalTrackerCard').then((m) => ({ default: m.AiFinancialGoalTrackerCard }))
+);
+const AiDebtStrategyDeepPanel = lazy(() =>
+  import('./AiDebtStrategyDeepPanel').then((m) => ({ default: m.AiDebtStrategyDeepPanel }))
+);
+const AiCashflowDebtAllocationCard = lazy(() =>
+  import('./AiCashflowDebtAllocationCard').then((m) => ({ default: m.AiCashflowDebtAllocationCard }))
+);
 import {
   BackupDetailsDrawer,
   FinancialSummaryModalButton,
@@ -1171,6 +1200,13 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       </div>
 
       {/* AI FINANCIAL INSIGHTS: 3 POIN UTAMA KEBIASAAN BELANJA GEMINI */}
+      <Suspense
+        fallback={
+          <div className="p-8 rounded-xl border border-slate-200 bg-white text-center text-xs font-semibold text-slate-500">
+            Memuat panel analisis keuangan...
+          </div>
+        }
+      >
       {aiSubTab === 'insights' && (
         <AiFinancialInsightsCard
           transactions={transactions}
@@ -2842,6 +2878,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       )}
         </>
       )}
+      </Suspense>
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Camera, Coins, Trash2 } from 'lucide-react';
+import { Camera, Coins, Pencil, Trash2 } from 'lucide-react';
 import { Account, KprCoaMappingConfig, Transaction } from '../types';
 import { AccountCOA } from '../coaUtils';
 import { CategoryNode } from '../categoryHierarchy';
@@ -19,6 +19,7 @@ export interface MobileTransactionCardListProps {
   onToggleSelect: (txId: string, checked: boolean) => void;
   onToggleSelectAll: (checked: boolean) => void;
   onOpenReceiptModal?: (tx: Transaction) => void;
+  onEditTx?: (tx: Transaction) => void;
   onDeleteTx: (tx: Transaction) => void;
   onFocusQuickEntry?: () => void;
 }
@@ -34,6 +35,7 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
   onToggleSelect,
   onToggleSelectAll,
   onOpenReceiptModal,
+  onEditTx,
   onDeleteTx,
   onFocusQuickEntry,
 }) => {
@@ -224,6 +226,18 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
                     >
                       <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{tx.receiptImageDataUrl ? 'Struk' : 'Lampirkan'}</span>
+                    </button>
+                  )}
+
+                  {onEditTx && (
+                    <button
+                      type="button"
+                      onClick={() => onEditTx(tx)}
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700 transition cursor-pointer"
+                      aria-label={`Edit transaksi ${tx.description}`}
+                      title="Edit Transaksi"
+                    >
+                      <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
                     </button>
                   )}
 

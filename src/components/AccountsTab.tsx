@@ -58,6 +58,8 @@ interface AccountsTabProps {
   }) => boolean | void;
   fxRates?: Record<string, number>;
   onUpdateFxRates?: (nextRates: Record<string, number>, revalueWallets?: boolean) => void;
+  initialFocusAccountId?: string | null;
+  onClearInitialFocusAccount?: () => void;
 }
 
 export const AccountsTab: React.FC<AccountsTabProps> = ({
@@ -77,10 +79,24 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   onAddTransaction,
   fxRates = {},
   onUpdateFxRates,
+  initialFocusAccountId = null,
+  onClearInitialFocusAccount,
 }) => {
   const [newAccountCurrency, setNewAccountCurrency] = useState<CurrencyCode>('IDR');
   // Selected Account to filter transactions
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!initialFocusAccountId) return;
+    setSelectedAccountId(initialFocusAccountId);
+    onClearInitialFocusAccount?.();
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`account-card-${initialFocusAccountId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [initialFocusAccountId, onClearInitialFocusAccount]);
   // Interactive Overlimit Tooltip state (click-pinned or hover/focus-revealed)
   const [openOverlimitTooltipId, setOpenOverlimitTooltipId] = useState<string | null>(null);
   const [hoveredOverlimitTooltipId, setHoveredOverlimitTooltipId] = useState<string | null>(null);
@@ -565,7 +581,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
               return (
                 <div 
-                  key={acc.id} 
+                  key={acc.id}
+                  id={`account-card-${acc.id}`}
                   onClick={() => setSelectedAccountId(isSelected ? null : acc.id)}
                   className={`group bg-gradient-to-br ${cardBg} p-5 rounded-xl border shadow-xs relative flex flex-col justify-between min-h-[12rem] h-auto transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none motion-reduce:transform-none ${
                     isCardBusy ? '' : 'hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 cursor-pointer'

@@ -160,6 +160,19 @@ const GlobalSearchModal = lazy(() =>
 );
 import { buildUnifiedDebts } from './utils/unifiedDebts';
 import type { GlobalSearchActionPayload } from './utils/globalSearchEngine';
+import {
+  applyCompensatingUndoToState,
+  applySingleTransactionDelete,
+  applySingleTransactionEdit,
+  computeCompensatingUndoPatchFromBeforeAfter,
+  LedgerDomainState,
+  TransactionEditPatch,
+} from './utils/transactionEditAndUndo';
+import {
+  computeSyncDomainFingerprints,
+  rehydrateOffloadedReceipts,
+} from './utils/syncDirtyTracker';
+import { usePostgresDebouncedSync } from './hooks/usePostgresDebouncedSync';
 
 const TransactionsTab = lazy(() =>
   import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
@@ -274,6 +287,8 @@ export default function App() {
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [transactionEntryIntent, setTransactionEntryIntent] = useState<TransactionEntryIntent | null>(null);
   const [pendingTransactionSearch, setPendingTransactionSearch] = useState<string | null>(null);
+  const [pendingFocusAccountId, setPendingFocusAccountId] = useState<string | null>(null);
+  const [pendingCoaSearch, setPendingCoaSearch] = useState<string | null>(null);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [isBatchPriceModalOpen, setIsBatchPriceModalOpen] = useState(false);
   const [netWorthSnapshots, setNetWorthSnapshots] = useState<NetWorthSnapshot[]>([]);
@@ -1260,7 +1275,7 @@ export default function App() {
             userFullName: currentUser.fullName,
             username: currentUser.username,
           };
-          lastPgSyncSignatureRef.current = `${activeUserId}:${JSON.stringify(payloadToSave)}`;
+          lastPgSyncSignatureRef.current = `${activeUserId}:${computeSyncDomainFingerprints(payloadToSave).compactSignature}`;
           const seedRes = await syncToPostgres(
             {
               ...payloadToSave,
@@ -1283,8 +1298,12 @@ export default function App() {
           activeUserId,
           Array.isArray(pgData.accounts) ? pgData.accounts : []
         );
+        const rehydratedTxs = Array.isArray(pgData.transactions)
+          ? rehydrateOffloadedReceipts(pgData.transactions, activeUserId)
+          : pgData.transactions;
         const applied = applySyncPackage({
           ...pgData,
+          transactions: rehydratedTxs,
           accounts: localMigration.accounts,
         });
         const hydratedPayload = {
@@ -1308,7 +1327,7 @@ export default function App() {
           }
           lastPgSyncSignatureRef.current =
             Array.isArray(pgData.journalEntries) && Array.isArray(pgData.journalLines)
-              ? `${activeUserId}:${JSON.stringify(hydratedPayload)}`
+              ? `${activeUserId}:${computeSyncDomainFingerprints(hydratedPayload).compactSignature}`
               : '';
         }
         setIsPgHydrated(true);
@@ -1347,169 +1366,113 @@ export default function App() {
     };
   }, [currentUser, pgReloadCounter]);
 
-  // Debounced upload to PostgreSQL on state change + signature deduplication
-  useEffect(() => {
-    if (!currentUser || loadingPg || !isPgHydrated || pgHydrationError) return;
-    const activeUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
-    const timer = setTimeout(() => {
-      const payload = {
-        transactions,
-        accounts,
-        budgets,
-        debts,
-        investments,
-        fixedAssets,
-        recurringTransactions,
-        savingsGoals,
-        emergencyConfig,
-        emergencyTransactions,
-        coaList,
-        masterCategories,
-        kprPresets,
-        kprCoaMapping,
-        masterChangeLogs,
-        investmentGoals,
-        referenceCatalog,
-        monthlyClosings,
-        sourceDocuments,
-        auditPreparationItems,
-        dayBookEntries,
-        tdsBookingPayments,
-        partyReconciliations,
-        pettyCashEntries,
-        categorizationRules,
-        fxRates,
-        journalEntries: journalLedger.entries,
-        journalLines: journalLedger.lines,
-        userFullName: currentUser.fullName,
-        username: currentUser.username
-      };
-      const signature = `${activeUserId}:${JSON.stringify(payload)}`;
-      if (signature === lastPgSyncSignatureRef.current) return;
-      lastPgSyncSignatureRef.current = signature;
+  // Debounced PostgreSQL sync extracted into dedicated hook with O(1) dirty-domain fingerprinting & receipt budget guard
+  const syncPayloadMemo = useMemo(
+    () => ({
+      transactions,
+      accounts,
+      budgets,
+      debts,
+      investments,
+      fixedAssets,
+      recurringTransactions,
+      savingsGoals,
+      emergencyConfig,
+      emergencyTransactions,
+      coaList,
+      masterCategories,
+      kprPresets,
+      kprCoaMapping,
+      masterChangeLogs,
+      investmentGoals,
+      referenceCatalog,
+      monthlyClosings,
+      sourceDocuments,
+      auditPreparationItems,
+      dayBookEntries,
+      tdsBookingPayments,
+      partyReconciliations,
+      pettyCashEntries,
+      categorizationRules,
+      fxRates,
+      journalEntries: journalLedger.entries,
+      journalLines: journalLedger.lines,
+      userFullName: currentUser?.fullName || '',
+      username: currentUser?.username || '',
+    }),
+    [
+      transactions,
+      accounts,
+      budgets,
+      debts,
+      investments,
+      fixedAssets,
+      recurringTransactions,
+      savingsGoals,
+      emergencyConfig,
+      emergencyTransactions,
+      coaList,
+      masterCategories,
+      kprPresets,
+      kprCoaMapping,
+      masterChangeLogs,
+      investmentGoals,
+      referenceCatalog,
+      monthlyClosings,
+      sourceDocuments,
+      auditPreparationItems,
+      dayBookEntries,
+      tdsBookingPayments,
+      partyReconciliations,
+      pettyCashEntries,
+      categorizationRules,
+      fxRates,
+      journalLedger,
+      currentUser,
+    ]
+  );
 
-      const syncBody = {
-        ...payload,
-        ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
-      };
-
-      syncToPostgres(syncBody, activeUserId).then((res) => {
-        if (res?.success) {
-          if (typeof res.syncRevision === 'number') {
-            syncRevisionRef.current = res.syncRevision;
-          }
-          if (
-            pendingLegacyLocalMigrationRef.current &&
-            pendingLegacyLocalMigrationRef.current.userId === activeUserId
-          ) {
-            const migratedCount = pendingLegacyLocalMigrationRef.current.migratedCount;
-            pendingLegacyLocalMigrationRef.current = null;
-            clearLegacyLocalAccountNumberVault(activeUserId);
-            recordAuditEvent({
-              domain: 'account',
-              action: 'account.sensitive_numbers_migrated_encrypted_db',
-              summary: `${migratedCount} nomor rekening/kartu dari brankas lokal lama berhasil dienkripsi dan dipindahkan ke database server.`,
-              metadata: { migratedCount },
-            });
-            showToast({
-              type: 'success',
-              title: 'Sinkronisasi Terenkripsi Aktif',
-              message: `${migratedCount} nomor rekening/kartu lama berhasil dienkripsi ke database server sehingga kini sinkron di seluruh perangkat Anda.`,
-              duration: 5500,
-            });
-          }
-          recordAuditEvent({
-            domain: 'sync',
-            action: 'sync.saved',
-            summary: `Sinkronisasi atomik terenkripsi ke PostgreSQL berhasil (rev #${syncRevisionRef.current ?? '-'}).`,
-            metadata: {
-              syncRevision: syncRevisionRef.current,
-              transactions: transactions.length,
-              accounts: accounts.length,
-              journalEntries: journalLedger.entries.length,
-            },
-          });
-          return;
-        }
-        lastPgSyncSignatureRef.current = '';
-        if (res?.isUnauthorized) {
-          recordAuditEvent({
-            domain: 'auth',
-            action: 'auth.session_expired_on_sync',
-            severity: 'warning',
-            summary: 'Sesi kedaluwarsa (401) saat menyimpan ke PostgreSQL.',
-          });
-          syncRevisionRef.current = null;
-          secureStorage.removeItem('fin_current_user');
-          setCurrentUser(null);
-          showToast({
-            type: 'warning',
-            title: 'Sesi Login Berakhir',
-            message: 'Sesi Anda telah kedaluwarsa. Silakan login kembali untuk melanjutkan.',
-            duration: 5000,
-          });
-        } else if (res?.isConflict) {
-          recordAuditEvent({
-            domain: 'sync',
-            action: 'sync.conflict_409',
-            severity: 'warning',
-            summary: 'Konflik revisi sinkronisasi (409); memuat ulang versi terbaru dari PostgreSQL.',
-            metadata: { expectedRevision: syncRevisionRef.current },
-          });
-          setPgReloadCounter((prev) => prev + 1);
-        } else {
-          recordAuditEvent({
-            domain: 'sync',
-            action: 'sync.save_failed',
-            severity: 'critical',
-            summary: 'Sinkronisasi ke PostgreSQL gagal diproses.',
-          });
-        }
-      }).catch(() => {
-        lastPgSyncSignatureRef.current = '';
-        recordAuditEvent({
-          domain: 'sync',
-          action: 'sync.network_error',
-          severity: 'critical',
-          summary: 'Kegagalan jaringan saat mengirim pembaruan ke PostgreSQL.',
-        });
-      });
-    }, 450);
-
-    return () => clearTimeout(timer);
-  }, [
-    transactions,
-    accounts,
-    budgets,
-    debts,
-    investments,
-    fixedAssets,
-    recurringTransactions,
-    savingsGoals,
-    emergencyConfig,
-    emergencyTransactions,
-    coaList,
-    masterCategories,
-    kprPresets,
-    kprCoaMapping,
-    masterChangeLogs,
-    investmentGoals,
-    referenceCatalog,
-    monthlyClosings,
-    sourceDocuments,
-    auditPreparationItems,
-    dayBookEntries,
-    tdsBookingPayments,
-    partyReconciliations,
-    pettyCashEntries,
-    categorizationRules,
-    fxRates,
-    journalLedger,
+  usePostgresDebouncedSync({
     currentUser,
     loadingPg,
     isPgHydrated,
-    pgHydrationError
-  ]);
+    pgHydrationError,
+    payload: syncPayloadMemo,
+    lastPgSyncSignatureRef,
+    syncRevisionRef,
+    pendingLegacyLocalMigrationRef,
+    onSessionExpired: () => setCurrentUser(null),
+    onSyncConflict: () => setPgReloadCounter((prev) => prev + 1),
+    debounceMs: 450,
+  });
+
+  // Always points to latest live ledger slices so compensating Undo never clobbers concurrent actions
+  const liveLedgerStateRef = useRef<LedgerDomainState>({
+    transactions,
+    accounts,
+    debts,
+    investments,
+    emergencyTransactions,
+    fixedAssets,
+  });
+  liveLedgerStateRef.current = {
+    transactions,
+    accounts,
+    debts,
+    investments,
+    emergencyTransactions,
+    fixedAssets,
+  };
+
+  const applyLedgerState = (next: LedgerDomainState) => {
+    liveLedgerStateRef.current = next;
+    setTransactions(next.transactions);
+    setAccounts(next.accounts);
+    setDebts(next.debts);
+    setInvestments(next.investments);
+    setEmergencyTransactions(next.emergencyTransactions);
+    setFixedAssets(next.fixedAssets);
+  };
 
   // Sinkronisasi otomatis fasilitas KPR di modul Utang ke daftar Aset Tetap
   useEffect(() => {
@@ -2300,12 +2263,65 @@ export default function App() {
     return { importedCount: createdTxs.length, blockedCount };
   };
 
-  // Delete transaction and reverse balance & interconnected entities atomically (with 6s Undo)
+  // Edit a single transaction atomically and reconcile account/debt/emergency balances
+  const handleEditTransaction = (
+    txId: string,
+    patch: TransactionEditPatch
+  ): { ok: boolean; error?: string } => {
+    const currentState = liveLedgerStateRef.current;
+    const existing = currentState.transactions.find((t) => t.id === txId);
+    if (!existing) return { ok: false, error: 'Transaksi tidak ditemukan.' };
+
+    const oldLocked = findLockedClosingForDate(existing.date, monthlyClosings);
+    const newLocked = findLockedClosingForDate(patch.date, monthlyClosings);
+    const locked = oldLocked || newLocked;
+    if (locked) {
+      const msg = `Periode ${locked.closingNumber} (${locked.periodKey}) sudah ditutup (Done). Buka kembali periode di Tutup Buku untuk mengedit transaksi ini.`;
+      showToast({
+        type: 'warning',
+        title: `Periode ${locked.closingNumber} Terkunci`,
+        message: msg,
+        duration: 6000,
+      });
+      return { ok: false, error: msg };
+    }
+
+    const res = applySingleTransactionEdit(currentState, txId, patch);
+    if (!res.ok || !res.nextState || !res.updatedTx) {
+      return { ok: false, error: res.error || 'Gagal memperbarui transaksi.' };
+    }
+
+    applyLedgerState(res.nextState);
+    recordAuditEvent({
+      domain: 'transaction',
+      action: 'transaction.edited',
+      severity: 'info',
+      summary: `Mengedit transaksi "${res.updatedTx.description}" (${formatCurrencyIDR(res.updatedTx.amount)}).`,
+      entityId: txId,
+      metadata: {
+        oldAmount: res.previousTx?.amount,
+        newAmount: res.updatedTx.amount,
+        oldDate: res.previousTx?.date,
+        newDate: res.updatedTx.date,
+        oldCategory: res.previousTx?.category,
+        newCategory: res.updatedTx.category,
+      },
+    });
+    showToast({
+      type: 'success',
+      title: 'Transaksi Diperbarui',
+      message: `"${res.updatedTx.description}" (${formatCurrencyIDR(res.updatedTx.amount)}) berhasil disimpan dan saldo terkait telah disesuaikan.`,
+    });
+    return { ok: true };
+  };
+
+  // Delete transaction atomically with concurrency-safe compensating Undo (6s)
   const handleDeleteTransaction = (
     id: string,
     options?: { silentUndoToast?: boolean }
   ): boolean => {
-    const targetTx = transactions.find((t) => t.id === id);
+    const beforeState = liveLedgerStateRef.current;
+    const targetTx = beforeState.transactions.find((t) => t.id === id);
     if (!targetTx) return false;
 
     const lockedPeriod = findLockedClosingForDate(targetTx.date, monthlyClosings);
@@ -2327,41 +2343,13 @@ export default function App() {
       return false;
     }
 
-    const undoSnapshot = {
-      transactions,
-      accounts,
-      debts,
-      investments,
-      emergencyTransactions,
-      fixedAssets,
-    };
+    const deleteRes = applySingleTransactionDelete(beforeState, id);
+    if (!deleteRes.deleted) return false;
 
     const safeTxAmount = normalizeAbsAmount(targetTx.amount);
+    const undoPatch = computeCompensatingUndoPatchFromBeforeAfter(beforeState, deleteRes.nextState);
+    applyLedgerState(deleteRes.nextState);
 
-    // Detect paired transfer leg (Mutasi Keluar <-> Mutasi Masuk) so deleting one leg
-    // atomically removes & reverts both legs without creating phantom money or GL drift.
-    const targetCatLower = (targetTx.category || '').trim().toLowerCase();
-    const pairedTransferTx =
-      !targetTx.isAdjustment &&
-        targetTx.linkedAccountId &&
-        (targetCatLower === 'mutasi keluar' || targetCatLower === 'mutasi masuk')
-        ? transactions.find(
-          (cand) =>
-            cand.id !== targetTx.id &&
-            !cand.isAdjustment &&
-            cand.accountId === targetTx.linkedAccountId &&
-            cand.linkedAccountId === targetTx.accountId &&
-            cand.date === targetTx.date &&
-            Math.abs(normalizeAbsAmount(cand.amount) - safeTxAmount) < 0.005 &&
-            ((targetCatLower === 'mutasi keluar' &&
-              (cand.category || '').trim().toLowerCase() === 'mutasi masuk') ||
-              (targetCatLower === 'mutasi masuk' &&
-                (cand.category || '').trim().toLowerCase() === 'mutasi keluar'))
-        )
-        : undefined;
-
-    const deletedIds = new Set<string>([id, ...(pairedTransferTx ? [pairedTransferTx.id] : [])]);
-    setTransactions((prev) => prev.filter((t) => !deletedIds.has(t.id)));
     recordAuditEvent({
       domain: 'transaction',
       action: 'transaction.deleted',
@@ -2376,295 +2364,6 @@ export default function App() {
       },
     });
 
-    // If Non-Cash Adjusting Entry, reverse asset depreciation or debt interest accrual without touching cash accounts
-    if (targetTx.isAdjustment) {
-      if (targetTx.adjustmentType === 'investment_depreciation' && targetTx.linkedInvestmentId) {
-        setInvestments((prevInv) =>
-          prevInv.map((inv) => {
-            if (inv.id === targetTx.linkedInvestmentId) {
-              const restoredBal = inv.balance + safeTxAmount;
-              const qty = inv.quantity ?? inv.units ?? 0;
-              const nextUnitPrice = qty > 0 ? restoredBal / qty : inv.currentUnitPrice ?? inv.unitPrice;
-              return {
-                ...inv,
-                balance: restoredBal,
-                ...(qty > 0 ? { unitPrice: nextUnitPrice, currentUnitPrice: nextUnitPrice } : {}),
-              };
-            }
-            return inv;
-          })
-        );
-      } else if (targetTx.adjustmentType === 'debt_interest_accrual' && targetTx.linkedDebtId) {
-        setDebts((prevDebts) =>
-          prevDebts.map((d) => {
-            if (d.id === targetTx.linkedDebtId) {
-              return {
-                ...d,
-                balance: Math.max(0, d.balance - safeTxAmount),
-              };
-            }
-            return d;
-          })
-        );
-      } else if (targetTx.adjustmentType === 'fixed_asset_depreciation' && targetTx.linkedFixedAssetId) {
-        setFixedAssets((prevAssets) =>
-          prevAssets.map((fa) => {
-            if (fa.id !== targetTx.linkedFixedAssetId) return fa;
-            const remainingAdjustments = (fa.manualAdjustments || []).filter(
-              (adj) =>
-                adj.id !== targetTx.linkedFixedAssetAdjustmentId &&
-                !(adj.isAutoYearEnd && targetTx.adjustmentPeriodKey && adj.periodKey === targetTx.adjustmentPeriodKey)
-            );
-            const restoredRateEffectiveDate =
-              fa.rateEffectiveDate === targetTx.date
-                ? targetTx.previousRateEffectiveDate || fa.acquisitionDate
-                : fa.rateEffectiveDate;
-            return {
-              ...fa,
-              manualAdjustments: remainingAdjustments,
-              rateEffectiveDate: restoredRateEffectiveDate,
-            };
-          })
-        );
-      } else if (
-        targetTx.adjustmentType === 'reconciliation' &&
-        Boolean(targetTx.reconciliationEvidenceReference?.trim()) &&
-        Boolean(targetTx.reconciliationEvidenceConfirmedAt) &&
-        targetTx.accountId
-      ) {
-        const reconDelta = targetTx.type === 'income' ? safeTxAmount : -safeTxAmount;
-        setAccounts((prevAccounts) =>
-          prevAccounts.map((acc) =>
-            acc.id === targetTx.accountId
-              ? applyAccountBalanceChange(acc, -reconDelta)
-              : acc
-          )
-        );
-      }
-      return true;
-    }
-
-    setAccounts((prevAccounts) =>
-      prevAccounts.map((acc) => {
-        let updated = acc;
-        if (updated.id === targetTx.accountId) {
-          updated = applyAccountBalanceChange(updated, -getTransactionAccountDelta(targetTx));
-        }
-        if (pairedTransferTx && updated.id === pairedTransferTx.accountId) {
-          updated = applyAccountBalanceChange(updated, -getTransactionAccountDelta(pairedTransferTx));
-        }
-        return updated;
-      })
-    );
-
-    // 1. Dana Darurat Revert (exact linked ID first, single-match fallback for legacy rows)
-    if (
-      targetTx.linkedEmergencyTxId ||
-      targetTx.category === 'Tabungan Darurat' ||
-      targetTx.category === 'Pencairan Dana Darurat'
-    ) {
-      setEmergencyTransactions((prev) => {
-        if (targetTx.linkedEmergencyTxId) {
-          return prev.filter(
-            (etx) =>
-              etx.id !== targetTx.linkedEmergencyTxId &&
-              etx.linkedTransactionId !== targetTx.id
-          );
-        }
-        const byLinkedTx = prev.some((etx) => etx.linkedTransactionId === targetTx.id);
-        if (byLinkedTx) {
-          return prev.filter((etx) => etx.linkedTransactionId !== targetTx.id);
-        }
-        let removedOne = false;
-        return prev.filter((etx) => {
-          if (!removedOne && etx.amount === targetTx.amount && etx.date === targetTx.date) {
-            removedOne = true;
-            return false;
-          }
-          return true;
-        });
-      });
-    }
-
-    // 2. Debt Revert
-    if (targetTx.linkedDebtId && targetTx.linkedDebtAction === 'pay') {
-      if (targetTx.linkedDebtId.startsWith('acc-debt-')) {
-        const targetAccId = targetTx.linkedDebtId.replace('acc-debt-', '');
-        setAccounts((prevAccounts) =>
-          prevAccounts.map((acc) => {
-            if (acc.id === targetAccId) {
-              return applyCreditBillPayment(acc, safeTxAmount, 'revert');
-            }
-            return acc;
-          })
-        );
-      } else {
-        const principalPayAmt = targetTx.linkedKprBreakdown
-          ? normalizeDebtPaymentBreakdown(targetTx.amount, targetTx.linkedKprBreakdown).principalPart
-          : safeTxAmount;
-        setDebts((prevDebts) =>
-          prevDebts.map((d) => {
-            if (d.id === targetTx.linkedDebtId) {
-              return {
-                ...d,
-                balance: d.balance + principalPayAmt,
-              };
-            }
-            return d;
-          })
-        );
-      }
-    } else if (targetTx.linkedDebtAction === 'create') {
-      setDebts((prev) =>
-        prev.filter((d) =>
-          targetTx.linkedDebtId
-            ? d.id !== targetTx.linkedDebtId
-            : !(d.balance === targetTx.amount && d.name === targetTx.description)
-        )
-      );
-    }
-
-    // 3. Investment Revert (by linkedInvestmentId first, preserving unit quantities & market valuation)
-    if (targetTx.linkedInvestmentAction === 'buy') {
-      setInvestments((prevInv) =>
-        prevInv
-          .map((inv) => {
-            const isMatched = targetTx.linkedInvestmentId
-              ? inv.id === targetTx.linkedInvestmentId
-              : targetTx.description.toLowerCase().includes(inv.name.toLowerCase().trim());
-
-            if (isMatched) {
-              const currentCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-              const currentQty = inv.quantity ?? inv.units ?? 0;
-              const unitPx =
-                targetTx.unitPrice ||
-                inv.purchaseUnitPrice ||
-                inv.marketBuyPrice ||
-                inv.unitPrice ||
-                inv.currentUnitPrice ||
-                0;
-              const qtyToRemove =
-                targetTx.units && targetTx.units > 0
-                  ? targetTx.units
-                  : unitPx > 0
-                    ? targetTx.amount / unitPx
-                    : inv.balance > 0 && currentQty > 0
-                      ? (currentQty * targetTx.amount) / inv.balance
-                      : 0;
-
-              const newQty = Math.max(0, currentQty - qtyToRemove);
-              const newCap = Math.max(0, currentCap - targetTx.amount);
-              const effectiveCurrentPrice =
-                inv.currentUnitPrice ||
-                inv.unitPrice ||
-                (currentQty > 0 ? inv.balance / currentQty : unitPx);
-              const newBal = newQty > 0 ? Math.max(0, newQty * effectiveCurrentPrice) : 0;
-              const nextAvgBuyPrice =
-                newQty > 0 ? newCap / newQty : inv.purchaseUnitPrice;
-              const nextPriceHistory = (inv.priceHistory || []).filter(
-                (ph) => ph.id !== `ph-buy-${targetTx.id}`
-              );
-
-              return {
-                ...inv,
-                quantity: newQty,
-                units: newQty,
-                balance: newBal,
-                initialCapital: newCap,
-                priceHistory: nextPriceHistory,
-                ...(nextAvgBuyPrice !== undefined ? { purchaseUnitPrice: nextAvgBuyPrice } : {}),
-              };
-            }
-            return inv;
-          })
-          .filter((inv) => inv.balance > 0 || (inv.quantity ?? inv.units ?? 0) > 0)
-      );
-    } else if (targetTx.linkedInvestmentAction === 'sell') {
-      setInvestments((prevInv) =>
-        prevInv.map((inv) => {
-          const isMatched = targetTx.linkedInvestmentId
-            ? inv.id === targetTx.linkedInvestmentId
-            : targetTx.description.toLowerCase().includes(inv.name.toLowerCase().trim());
-
-          if (isMatched) {
-            const currentCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-            const currentQty = inv.quantity ?? inv.units ?? 0;
-            const unitPx = targetTx.unitPrice || inv.unitPrice || inv.currentUnitPrice || 0;
-            const qtyToRestore =
-              targetTx.units && targetTx.units > 0
-                ? targetTx.units
-                : unitPx > 0
-                  ? (targetTx.amount + normalizeAbsAmount(targetTx.investmentFeeOrTax)) / unitPx
-                  : inv.balance > 0 && currentQty > 0
-                    ? (currentQty * targetTx.amount) / inv.balance
-                    : 0;
-            const avgBuy =
-              inv.purchaseUnitPrice && inv.purchaseUnitPrice > 0
-                ? inv.purchaseUnitPrice
-                : currentQty > 0
-                  ? currentCap / currentQty
-                  : unitPx;
-            const capToRestore =
-              targetTx.investmentCostBasis !== undefined
-                ? normalizeAbsAmount(targetTx.investmentCostBasis)
-                : qtyToRestore > 0 && avgBuy > 0
-                  ? qtyToRestore * avgBuy
-                  : targetTx.amount;
-            const restoredQty = currentQty + qtyToRestore;
-            const effectiveCurrentPrice =
-              inv.currentUnitPrice ||
-              inv.unitPrice ||
-              (currentQty > 0 ? inv.balance / currentQty : unitPx);
-            const restoredBal =
-              restoredQty > 0 && effectiveCurrentPrice > 0
-                ? restoredQty * effectiveCurrentPrice
-                : inv.balance + targetTx.amount;
-            const restoredCap = currentCap + capToRestore;
-            const nextPriceHistory = (inv.priceHistory || []).filter(
-              (ph) => ph.id !== `ph-sell-${targetTx.id}`
-            );
-
-            return {
-              ...inv,
-              quantity: restoredQty,
-              units: restoredQty,
-              balance: restoredBal,
-              initialCapital: restoredCap,
-              priceHistory: nextPriceHistory,
-              ...(restoredQty > 0 ? { purchaseUnitPrice: restoredCap / restoredQty } : {}),
-            };
-          }
-          return inv;
-        })
-      );
-    } else if (
-      targetTx.type === 'income' &&
-      targetTx.linkedInvestmentId &&
-      !targetTx.linkedInvestmentAction
-    ) {
-      setInvestments((prevInv) =>
-        prevInv.map((inv) =>
-          inv.id === targetTx.linkedInvestmentId
-            ? {
-              ...inv,
-              dividendsOrInterest: Math.max(0, (inv.dividendsOrInterest || 0) - targetTx.amount),
-            }
-            : inv
-        )
-      );
-    }
-
-    // 4. Fixed Asset Revert
-    if (targetTx.linkedFixedAssetAction === 'buy' || targetTx.linkedFixedAssetId) {
-      setFixedAssets((prevFa) =>
-        prevFa.filter(
-          (fa) =>
-            fa.id !== targetTx.linkedFixedAssetId &&
-            fa.linkedTransactionId !== targetTx.id
-        )
-      );
-    }
-
     if (!options?.silentUndoToast) {
       showToast({
         type: 'info',
@@ -2674,23 +2373,19 @@ export default function App() {
         action: {
           label: 'Urungkan (Undo)',
           onClick: () => {
-            setTransactions(undoSnapshot.transactions);
-            setAccounts(undoSnapshot.accounts);
-            setDebts(undoSnapshot.debts);
-            setInvestments(undoSnapshot.investments);
-            setEmergencyTransactions(undoSnapshot.emergencyTransactions);
-            setFixedAssets(undoSnapshot.fixedAssets);
+            const restored = applyCompensatingUndoToState(liveLedgerStateRef.current, undoPatch);
+            applyLedgerState(restored);
             recordAuditEvent({
               domain: 'transaction',
               action: 'transaction.delete_undone',
               severity: 'info',
-              summary: `Membatalkan penghapusan transaksi ${targetTx.category} (${formatCurrencyIDR(safeTxAmount)}).`,
+              summary: `Membatalkan penghapusan transaksi ${targetTx.category} (${formatCurrencyIDR(safeTxAmount)}) dengan kompensasi aman.`,
               entityId: targetTx.id,
             });
             showToast({
               type: 'success',
               title: 'Penghapusan Dibatalkan',
-              message: `Transaksi "${targetTx.description || targetTx.category}" dan saldo terkait telah dipulihkan.`,
+              message: `Transaksi "${targetTx.description || targetTx.category}" dan saldo terkait telah dipulihkan tanpa menimpa perubahan lain.`,
             });
           },
         },
@@ -3023,10 +2718,58 @@ export default function App() {
   };
 
   const handleBulkDeleteTransactions = (selectedIds: string[]): number => {
+    const beforeState = liveLedgerStateRef.current;
+    let workingState = beforeState;
     let deleted = 0;
-    selectedIds.forEach((id) => {
-      if (handleDeleteTransaction(id, { silentUndoToast: true })) deleted += 1;
-    });
+
+    for (const id of selectedIds) {
+      const tx = workingState.transactions.find((t) => t.id === id);
+      if (!tx) continue;
+      if (findLockedClosingForDate(tx.date, monthlyClosings)) continue;
+      const res = applySingleTransactionDelete(workingState, id);
+      if (res.deleted) {
+        workingState = res.nextState;
+        deleted += 1;
+      }
+    }
+
+    if (deleted > 0) {
+      const undoPatch = computeCompensatingUndoPatchFromBeforeAfter(beforeState, workingState);
+      applyLedgerState(workingState);
+      recordAuditEvent({
+        domain: 'transaction',
+        action: 'transaction.bulk_deleted',
+        severity: 'warning',
+        summary: `Menghapus massal ${deleted} transaksi sekaligus.`,
+        metadata: { deletedCount: deleted },
+      });
+      showToast({
+        type: 'info',
+        title: `${deleted} Transaksi Dihapus`,
+        message: 'Saldo rekening dan entitas terkait telah direkonsiliasi.',
+        duration: 6000,
+        action: {
+          label: 'Urungkan (Undo)',
+          onClick: () => {
+            const restored = applyCompensatingUndoToState(liveLedgerStateRef.current, undoPatch);
+            applyLedgerState(restored);
+            recordAuditEvent({
+              domain: 'transaction',
+              action: 'transaction.bulk_delete_undone',
+              severity: 'info',
+              summary: `Membatalkan penghapusan massal ${deleted} transaksi.`,
+              metadata: { restoredCount: deleted },
+            });
+            showToast({
+              type: 'success',
+              title: 'Hapus Massal Dibatalkan',
+              message: `${deleted} transaksi dan seluruh saldo terkait berhasil dipulihkan.`,
+            });
+          },
+        },
+      });
+    }
+
     return deleted;
   };
 
@@ -4845,7 +4588,7 @@ export default function App() {
           username: currentUser.username
         };
 
-        lastPgSyncSignatureRef.current = `${activeUserId}:${JSON.stringify(cleanPayload)}`;
+        lastPgSyncSignatureRef.current = `${activeUserId}:${computeSyncDomainFingerprints(cleanPayload).compactSignature}`;
         const resetRes = await syncToPostgres(
           {
             ...cleanPayload,
@@ -4989,11 +4732,13 @@ export default function App() {
       return;
     }
     if (payload.kind === 'open-account') {
+      setPendingFocusAccountId(payload.accountId);
       setActiveTab('accounts');
       scrollWorkspaceToTop();
       return;
     }
     if (payload.kind === 'open-coa') {
+      setPendingCoaSearch(payload.coaCode);
       setActiveTab('master-categories');
       scrollWorkspaceToTop();
       return;
@@ -6481,6 +6226,7 @@ export default function App() {
                     onAddTransaction={handleAddTransaction}
                     onBatchImportTransactions={handleBatchImportTransactions}
                     onDeleteTransaction={handleDeleteTransaction}
+                    onEditTransaction={handleEditTransaction}
                     onTransferFunds={handleTransferFunds}
                     onSettleRecurringBill={handleSettleRecurringBill}
                     onAddRecurringTransaction={handleAddRecurringTransaction}
@@ -6517,6 +6263,8 @@ export default function App() {
                     onAddTransaction={handleAddTransaction}
                     fxRates={fxRates}
                     onUpdateFxRates={handleUpdateFxRates}
+                    initialFocusAccountId={pendingFocusAccountId}
+                    onClearInitialFocusAccount={() => setPendingFocusAccountId(null)}
                   />
                 )}
 
@@ -6628,6 +6376,8 @@ export default function App() {
                       onOpenBackupModal={() => setShowBackupModal(true)}
                       onUpdateAccounts={(updated) => setAccounts(updated)}
                       uiMode="advanced"
+                      initialCoaSearch={pendingCoaSearch}
+                      onClearInitialCoaSearch={() => setPendingCoaSearch(null)}
                       onFactoryReset={() => {
                         const { resetAccounts } = factoryResetMasterData();
                         setAccounts(resetAccounts);

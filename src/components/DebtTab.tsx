@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   BackupDetailsDrawer,
@@ -10,17 +10,36 @@ import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../t
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AccountBrandBadge } from './FinanceIcons';
 import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
-import { LoanBalanceTrendChart } from './LoanBalanceTrendChart';
-import { DebtCategoryPieCard } from './DebtCategoryPieCard';
-import { KprInterestRateWhatIfCard } from './KprInterestRateWhatIfCard';
-import { DebtAccelerationDashboard } from './DebtAccelerationDashboard';
-import { DebtPayoffCalendar } from './DebtPayoffCalendar';
-import { DebtPayoffTrendsChart } from './DebtPayoffTrendsChart';
-import { DebtToIncomeImpactGauge } from './DebtToIncomeImpactGauge';
 import { SimulatorDtiProjection } from '../utils/debtAlternativeAndDti';
-import { AlternativeStrategySimulator } from './AlternativeStrategySimulator';
 import { DebtPaidRadialGauge } from './DebtPaidRadialGauge';
-import { RefinancingEligibilityCalculator } from './RefinancingEligibilityCalculator';
+
+const LoanBalanceTrendChart = lazy(() =>
+  import('./LoanBalanceTrendChart').then((m) => ({ default: m.LoanBalanceTrendChart }))
+);
+const DebtCategoryPieCard = lazy(() =>
+  import('./DebtCategoryPieCard').then((m) => ({ default: m.DebtCategoryPieCard }))
+);
+const KprInterestRateWhatIfCard = lazy(() =>
+  import('./KprInterestRateWhatIfCard').then((m) => ({ default: m.KprInterestRateWhatIfCard }))
+);
+const DebtAccelerationDashboard = lazy(() =>
+  import('./DebtAccelerationDashboard').then((m) => ({ default: m.DebtAccelerationDashboard }))
+);
+const DebtPayoffCalendar = lazy(() =>
+  import('./DebtPayoffCalendar').then((m) => ({ default: m.DebtPayoffCalendar }))
+);
+const DebtPayoffTrendsChart = lazy(() =>
+  import('./DebtPayoffTrendsChart').then((m) => ({ default: m.DebtPayoffTrendsChart }))
+);
+const DebtToIncomeImpactGauge = lazy(() =>
+  import('./DebtToIncomeImpactGauge').then((m) => ({ default: m.DebtToIncomeImpactGauge }))
+);
+const AlternativeStrategySimulator = lazy(() =>
+  import('./AlternativeStrategySimulator').then((m) => ({ default: m.AlternativeStrategySimulator }))
+);
+const RefinancingEligibilityCalculator = lazy(() =>
+  import('./RefinancingEligibilityCalculator').then((m) => ({ default: m.RefinancingEligibilityCalculator }))
+);
 import {
   AccelerationDebtInput,
   simulateDebtAcceleration,
@@ -1530,6 +1549,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       </div>
 
       {/* RINGKASAN & DAFTAR UTANG: KOMPOSISI KATEGORI */}
+      <Suspense
+        fallback={
+          <div className="p-8 rounded-xl border border-slate-200 bg-white text-center text-xs font-semibold text-slate-500">
+            Memuat visualisasi &amp; simulator utang...
+          </div>
+        }
+      >
       {debtSubTab === 'overview' && (
         <DebtCategoryPieCard
           activeDebts={allDebts.filter((d) => d.balance > 0)}
@@ -3988,6 +4014,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           </div>
         </div>
       )}
+      </Suspense>
     </div>
   );
 };

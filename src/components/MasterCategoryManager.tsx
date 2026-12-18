@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { showToast } from '../utils/toast';
 import {
   ResponsiveContainer,
@@ -25,7 +25,6 @@ import {
 } from '../categoryHierarchy';
 import { Account, AppUiMode, Transaction, KprPreset, KprCoaMappingConfig } from '../types';
 import { DEFAULT_KPR_PRESETS, DEFAULT_KPR_COA_MAPPING } from '../utils/kprPresets';
-import { D3CoaInteractiveTree } from './D3CoaInteractiveTree';
 import { AccountBrandBadge, CategoryIconBadge, CoaIconBadge, IconPickerButton } from './FinanceIcons';
 import {
   autoMatchAccountsIcons,
@@ -37,10 +36,22 @@ import {
 } from '../utils/iconRegistry';
 import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
 import { ErrorBoundary } from './ErrorBoundary';
-import { MasterKprPresetsPanel } from './MasterKprPresetsPanel';
-import { MasterReferenceCatalogPanel } from './MasterReferenceCatalogPanel';
-import { MasterSetupSheetReferencePanel } from './MasterSetupSheetReferencePanel';
-import { MasterDataAuditOptimizerPanel } from './MasterDataAuditOptimizerPanel';
+
+const D3CoaInteractiveTree = lazy(() =>
+  import('./D3CoaInteractiveTree').then((m) => ({ default: m.D3CoaInteractiveTree }))
+);
+const MasterKprPresetsPanel = lazy(() =>
+  import('./MasterKprPresetsPanel').then((m) => ({ default: m.MasterKprPresetsPanel }))
+);
+const MasterReferenceCatalogPanel = lazy(() =>
+  import('./MasterReferenceCatalogPanel').then((m) => ({ default: m.MasterReferenceCatalogPanel }))
+);
+const MasterSetupSheetReferencePanel = lazy(() =>
+  import('./MasterSetupSheetReferencePanel').then((m) => ({ default: m.MasterSetupSheetReferencePanel }))
+);
+const MasterDataAuditOptimizerPanel = lazy(() =>
+  import('./MasterDataAuditOptimizerPanel').then((m) => ({ default: m.MasterDataAuditOptimizerPanel }))
+);
 import {
   deduplicateCategoryTree,
   fixInvalidCategoryCoaLinks,
@@ -139,6 +150,8 @@ interface MasterCategoryManagerProps {
   onFactoryReset?: () => void;
   uiMode?: AppUiMode;
   onChangeUiMode?: (mode: AppUiMode) => void;
+  initialCoaSearch?: string | null;
+  onClearInitialCoaSearch?: () => void;
 }
 
 // Helper to collect all category names in a node subtree
@@ -440,6 +453,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   onFactoryReset,
   uiMode = 'advanced',
   onChangeUiMode,
+  initialCoaSearch = null,
+  onClearInitialCoaSearch,
 }) => {
   const isPersonalMode = uiMode === 'personal';
   type MasterSubTabKey =
@@ -557,6 +572,18 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       setCoaPage(coaTotalPages);
     }
   }, [coaPage, coaTotalPages]);
+
+  useEffect(() => {
+    if (!initialCoaSearch) return;
+    if (isPersonalMode) {
+      onChangeUiMode?.('advanced');
+    }
+    setActiveSubTab('coa');
+    setCoaCategoryFilter('ALL');
+    setCoaSearchQuery(initialCoaSearch);
+    setCoaPage(1);
+    onClearInitialCoaSearch?.();
+  }, [initialCoaSearch, isPersonalMode, onChangeUiMode, onClearInitialCoaSearch]);
 
   const paginatedCoaList = useMemo(() => {
     const startIdx = (safeCoaPage - 1) * coaPageSize;
@@ -1918,6 +1945,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   };
 
   return (
+    <Suspense
+      fallback={
+        <div className="p-10 text-center text-xs font-semibold text-slate-500">
+          Memuat panel master data...
+        </div>
+      }
+    >
     <div className="w-full space-y-6 animate-fadeIn pb-12">
       {/* HEADER CARD */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
@@ -4067,5 +4101,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         </div>
       )}
     </div>
+    </Suspense>
   );
 };
