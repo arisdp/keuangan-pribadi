@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { motion, AnimatePresence } from 'motion/react';
-import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig, AppUiMode, CategorizationRule } from '../types';
+import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig, AppUiMode, CategorizationRule, CurrencyCode } from '../types';
 import {
   CategoryNode,
   flattenCategoryHierarchy,
@@ -13,15 +13,41 @@ import {
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
-import { BankStatementImportModal, ImportedTransactionInput } from './BankStatementImportModal';
-import { AutoCategorizationRulesModal } from './AutoCategorizationRulesModal';
-import { ReceiptAttachmentModal } from './ReceiptAttachmentModal';
+import type { ImportedTransactionInput } from './BankStatementImportModal';
 import { BulkTransactionToolbar, ReimbursementTrackerPanel } from './ReimbursementAndBulkToolbar';
-import { BulkEditTransactionPatch } from '../utils/smartWorkflowEngine';
-import { formatCurrencyAmount } from '../utils/currencyFxEngine';
+import { MobileTransactionCardList } from './MobileTransactionCardList';
+import { UnifiedQuickBillsPanel, UnifiedQuickTransferPanel } from './UnifiedQuickBillsPanel';
+import { BulkEditTransactionPatch, matchCategorizationRule } from '../utils/smartWorkflowEngine';
+import {
+  convertToIdr,
+  formatCurrencyAmount,
+  getFxRateToIdr,
+  SUPPORTED_CURRENCIES,
+} from '../utils/currencyFxEngine';
+import {
+  buildUpcomingObligations,
+  QUICK_NOMINAL_PRESETS,
+  QuickAddMode,
+} from '../utils/quickAddEngine';
 import { ResolvedStatementFormat } from '../utils/statementImporter';
 import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Wand2 } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
+
+const BankStatementImportModal = lazy(() =>
+  import('./BankStatementImportModal').then((m) => ({ default: m.BankStatementImportModal }))
+);
+const AutoCategorizationRulesModal = lazy(() =>
+  import('./AutoCategorizationRulesModal').then((m) => ({ default: m.AutoCategorizationRulesModal }))
+);
+const ReceiptAttachmentModal = lazy(() =>
+  import('./ReceiptAttachmentModal').then((m) => ({ default: m.ReceiptAttachmentModal }))
+);
+
+export interface TransactionEntryIntent {
+  mode: QuickAddMode;
+  detailExpanded?: boolean;
+  nonce: number;
+}
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
@@ -55,6 +81,9 @@ interface TransactionsTabProps {
   kprCoaMapping?: KprCoaMappingConfig;
   preselectedPayDebtId?: string | null;
   onClearPreselectedPayDebt?: () => void;
+  entryIntent?: TransactionEntryIntent | null;
+  onClearEntryIntent?: () => void;
+  fxRates?: Record<string, number>;
   uiMode?: AppUiMode;
   onAddTransaction: (tx: Omit<Transaction, 'id'> & {
     linkedDebtId?: string;
@@ -87,7 +116,20 @@ interface TransactionsTabProps {
     meta: { sourceFormat: ResolvedStatementFormat; accountId: string }
   ) => { importedCount: number; blockedCount: number };
   onDeleteTransaction: (id: string) => void;
-  onTransferFunds: (amount: number, fromAccountId: string, toAccountId: string, description: string) => void;
+  onTransferFunds: (
+    amount: number,
+    fromAccountId: string,
+    toAccountId: string,
+    description: string,
+    options?: {
+      adminFee?: number;
+      date?: string;
+    }
+  ) => boolean | void;
+  onSettleRecurringBill?: (
+    recurringId: string,
+    overrides?: { amount?: number; accountId?: string; date?: string }
+  ) => boolean | void;
   onAddRecurringTransaction?: (rec: Omit<RecurringTransaction, 'id'>) => void;
   onUpdateRecurringTransaction?: (rec: RecurringTransaction) => void;
   onDeleteRecurringTransaction?: (id: string) => void;
@@ -124,11 +166,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   preselectedPayDebtId = null,
   onClearPreselectedPayDebt,
+  entryIntent = null,
+  onClearEntryIntent,
+  fxRates,
   uiMode = 'advanced',
   onAddTransaction,
   onBatchImportTransactions,
   onDeleteTransaction,
   onTransferFunds,
+  onSettleRecurringBill,
   onAddRecurringTransaction,
   onUpdateRecurringTransaction,
   onDeleteRecurringTransaction,
@@ -147,6 +193,22 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [isAutoRulesModalOpen, setIsAutoRulesModalOpen] = useState(false);
   const [receiptModalTx, setReceiptModalTx] = useState<Transaction | null>(null);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
+  const [unifiedTab, setUnifiedTab] = useState<QuickAddMode>('expense');
+  const [isDetailExpanded, setIsDetailExpanded] = useState<boolean>(false);
+  const [showNaturalLanguageInput, setShowNaturalLanguageInput] = useState<boolean>(false);
+  const [inputCurrency, setInputCurrency] = useState<CurrencyCode>('IDR');
+  const [isReimbursable, setIsReimbursable] = useState<boolean>(false);
+  const [reimbursementCounterparty, setReimbursementCounterparty] = useState<string>('');
+  const upcomingBillsCount = React.useMemo(
+    () =>
+      buildUpcomingObligations({
+        recurringTransactions,
+        debts,
+        accounts,
+        transactions,
+      }).length,
+    [recurringTransactions, debts, accounts, transactions]
+  );
   // Combine explicit debts with credit/paylater accounts that have bills
   const accountDebts = accounts
     .filter(a => isCreditAccount(a) && getAccountCreditBill(a) > 0)
@@ -165,7 +227,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       };
     });
 
-  const allDebts = [...debts.map(d => ({ ...d, isAccount: false as const })), ...accountDebts];
+  const allDebts = (() => {
+    const seen = new Set<string>();
+    const list: Array<(Debt & { isAccount: false }) | (typeof accountDebts)[number]> = [];
+    for (const d of debts) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        list.push({ ...d, isAccount: false as const });
+      }
+    }
+    for (const ad of accountDebts) {
+      if (!seen.has(ad.id)) {
+        seen.add(ad.id);
+        list.push(ad);
+      }
+    }
+    return list;
+  })();
 
   // Helper function: Calculate days until due for recurring transactions
   const getDaysUntilDue = (dayOfMonth: number) => {
@@ -767,12 +845,41 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   // Pre-fill Jurnal Transaksi form when navigated from DebtTab
   React.useEffect(() => {
     if (!preselectedPayDebtId) return;
+    setUnifiedTab('expense');
+    setIsDetailExpanded(true);
     activateDebtPaymentMode(preselectedPayDebtId);
     onClearPreselectedPayDebt?.();
     setTimeout(() => {
       document.getElementById('tx-input-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   }, [preselectedPayDebtId]);
+
+  // Unified entry handoff (Mobile + Catat button, Ctrl+K / Alt+N, or Budget Bayar Tagihan)
+  React.useEffect(() => {
+    if (!entryIntent) return;
+    setUnifiedTab(entryIntent.mode);
+    setIsDetailExpanded(Boolean(entryIntent.detailExpanded));
+    if (entryIntent.mode === 'expense' || entryIntent.mode === 'income') {
+      setType(entryIntent.mode);
+      if (entryIntent.mode !== 'income') setReceiptType('operating_income');
+      const cats = getCategoriesByType(entryIntent.mode);
+      if (cats.length > 0 && !cats.includes(category)) {
+        setCategory(cats[0]);
+      }
+    }
+    onClearEntryIntent?.();
+    setTimeout(() => {
+      document.getElementById('tx-input-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const amountEl = document.getElementById('tx-unified-amount-input') as HTMLInputElement | null;
+      amountEl?.focus();
+    }, 90);
+  }, [entryIntent]);
+
+  const liveMatchedRule = React.useMemo(() => {
+    if (unifiedTab !== 'expense' && unifiedTab !== 'income') return null;
+    if (!description.trim() || description.trim().length < 2) return null;
+    return matchCategorizationRule(description, type, categorizationRules)?.rule ?? null;
+  }, [unifiedTab, description, type, categorizationRules]);
 
   const [newDebtName, setNewDebtName] = useState<string>('');
   const [newDebtInterestRate, setNewDebtInterestRate] = useState<string>('');
@@ -1029,7 +1136,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
   const handleAddTxSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedAmount = normalizeAbsAmount(parseFloat(amount));
+    const rawNumericInput = normalizeAbsAmount(parseFloat(amount));
+    const activeFxRate = inputCurrency !== 'IDR' ? getFxRateToIdr(inputCurrency, fxRates) : 1;
+    const parsedAmount =
+      inputCurrency !== 'IDR'
+        ? convertToIdr(rawNumericInput, inputCurrency, fxRates)
+        : rawNumericInput;
     if (!accountId || !category || !parsedAmount || parsedAmount <= 0) {
       showToast({
         type: 'warning',
@@ -1237,6 +1349,21 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       category,
       description: description || category,
       amount: parsedAmount,
+      ...(inputCurrency !== 'IDR'
+        ? {
+            originalCurrency: inputCurrency,
+            originalAmount: rawNumericInput,
+            fxRateToIdr: activeFxRate,
+          }
+        : {}),
+      ...(type === 'expense' && isReimbursable && !isDebtPay
+        ? {
+            isReimbursable: true,
+            reimbursementStatus: 'pending' as const,
+            reimbursementCounterparty: reimbursementCounterparty.trim() || 'Kantor / Rekan',
+          }
+        : {}),
+      ...(liveMatchedRule ? { matchedRuleId: liveMatchedRule.id } : {}),
       coaDebitCode: resolvedCoaDebitCode,
       coaCreditCode: resolvedCoaCreditCode,
       linkedKprBreakdown: resolvedKprBreakdown,
@@ -1277,6 +1404,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     // Reset form
     setDescription('');
     setAmount('');
+    setInputCurrency('IDR');
+    setIsReimbursable(false);
+    setReimbursementCounterparty('');
     setReceiptType('operating_income');
     setHasManuallySelectedCategory(false);
     setNewDebtName('');
@@ -1630,147 +1760,347 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       {/* Forms Column (Forms to Add Tx & Perform Mutasi) */}
       <div className="space-y-6 lg:col-span-1">
         
-        {/* Input Transaksi Baru */}
-        <div id="tx-input-form-card" className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
+        {/* Panel Input Transaksi Terpadu (Mode Cepat + Detail Lengkap) */}
+        <div id="tx-input-form-card" className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+          {/* Header + Mode Cepat / Detail Lengkap Toggle */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <PlusCircle className="h-5 w-5 text-blue-600" />
-              <h3 className="font-semibold text-slate-800 text-sm uppercase">Input Transaksi</h3>
+              <PlusCircle className="h-5 w-5 text-blue-600 shrink-0" aria-hidden="true" />
+              <h3 className="font-bold text-slate-900 text-sm">Catat &amp; Jurnal</h3>
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200">
               <button
                 type="button"
-                onClick={() => setIsStatementImportOpen(true)}
-                className="px-2.5 py-1 max-sm:min-h-[40px] rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border bg-blue-600 hover:bg-blue-700 text-white border-blue-700 shadow-xs"
-                title="Impor CSV atau tempel mutasi bank & e-money (BCA, Mandiri, BRI, BNI, GoPay, OVO, DANA, Flazz)"
-              >
-                <Upload className="h-3.5 w-3.5 shrink-0" />
-                <span>Impor Mutasi</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsAutoRulesModalOpen(true)}
-                className="px-2.5 py-1 max-sm:min-h-[40px] rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border bg-white hover:bg-slate-50 text-slate-700 border-slate-300"
-                title="Kelola aturan auto-kategorisasi permanen untuk mutasi bank & Catat Cepat"
-              >
-                <Wand2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                <span>Aturan ({categorizationRules.filter((r) => r.isActive).length})</span>
-              </button>
-              {allDebts.filter((d) => d.balance > 0).length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => activateDebtPaymentMode()}
-                  className={`px-2.5 py-1 max-sm:min-h-[40px] rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
-                    isDebtPayMode
-                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
-                  }`}
-                >
-                  <Wallet className="h-3 w-3" />
-                  Bayar Hutang / KPR
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="mb-5 p-3.5 bg-slate-900 rounded-xl text-white border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-blue-400" />
-                <span className="text-xs font-black tracking-tight text-white">Input Bahasa Alami (Gemini AI)</span>
-              </div>
-              <span className="text-xs bg-blue-500/20 text-blue-200 font-bold px-2 py-0.5 rounded-md border border-blue-400/30">
-                Otomatis
-              </span>
-            </div>
-            
-            <p className="text-xs text-slate-300 leading-snug">
-              Ketik transaksi dalam bahasa biasa (misal: <em className="text-blue-200">"Beli kopi starbucks 45rb pakai OVO"</em> atau <em className="text-blue-200">"Gaji 12 juta masuk Mandiri"</em>) lalu AI Gemini akan otomatis mengkategorikan dan mengisi jumlahnya.
-            </p>
-
-            <form onSubmit={handleParseNaturalLanguageTx} className="space-y-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={naturalLanguageInput}
-                  onChange={(e) => setNaturalLanguageInput(e.target.value)}
-                  placeholder="Contoh: Makan siang bakso 35 ribu tunai kemarin..."
-                  className="w-full bg-slate-950/80 border border-slate-700 rounded-lg pl-3 pr-24 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-                />
-                <button
-                  type="submit"
-                  disabled={isParsingNaturalTx || !naturalLanguageInput.trim()}
-                  className="absolute right-1 top-1 bottom-1 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                >
-                  {isParsingNaturalTx ? (
-                    <RefreshCw className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <ArrowUpRight className="h-3 w-3" />
-                  )}
-                  <span>{isParsingNaturalTx ? 'Analisis...' : 'Isi Form'}</span>
-                </button>
-              </div>
-            </form>
-
-            {naturalTxParseNotice && (
-              <div
-                className={`p-2.5 rounded-lg text-xs flex items-start gap-2 animate-fade-in border ${
-                  naturalTxParseIsFallback
-                    ? 'bg-amber-950/60 border-amber-500/50 text-amber-200'
-                    : 'bg-blue-950/60 border-blue-500/40 text-blue-200'
+                onClick={() => setIsDetailExpanded(false)}
+                className={`px-2.5 py-1 min-h-[32px] rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                  !isDetailExpanded
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {naturalTxParseIsFallback ? (
-                  <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                )}
-                <p className="leading-snug">{naturalTxParseNotice}</p>
-              </div>
-            )}
+                Mode Cepat
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDetailExpanded(true)}
+                className={`px-2.5 py-1 min-h-[32px] rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                  isDetailExpanded
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Detail Lengkap
+              </button>
+            </div>
           </div>
-          
-          <form onSubmit={handleAddTxSubmit} className="space-y-4">
-            {/* Tipe Transaksi */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Tipe Transaksi</label>
-              <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
-                {(['expense', 'income', 'saving', 'investment'] as TransactionType[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      setType(t);
-                      if (t !== 'income') setReceiptType('operating_income');
+
+          {/* 4 Unified Daily Tabs: Keluar | Masuk | Transfer | Tagihan */}
+          <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
+            {(
+              [
+                { id: 'expense', label: 'Keluar' },
+                { id: 'income', label: 'Masuk' },
+                { id: 'transfer', label: 'Transfer' },
+                { id: 'bills', label: upcomingBillsCount > 0 ? `Tagihan (${upcomingBillsCount})` : 'Tagihan' },
+              ] as Array<{ id: QuickAddMode; label: string }>
+            ).map((tab) => {
+              const isActive = unifiedTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setUnifiedTab(tab.id);
+                    if (tab.id === 'expense' || tab.id === 'income') {
+                      setType(tab.id);
+                      if (tab.id !== 'income') setReceiptType('operating_income');
                       setHasManuallySelectedCategory(false);
                       const typeCounts: Record<string, number> = {};
                       transactions.forEach((tx) => {
-                        if (tx.type === t && tx.category) {
+                        if (tx.type === tab.id && tx.category) {
                           typeCounts[tx.category] = (typeCounts[tx.category] || 0) + 1;
                         }
                       });
                       const topForType = Object.entries(typeCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
-                      const cats = getCategoriesByType(t);
+                      const cats = getCategoriesByType(tab.id);
                       if (topForType) {
                         setCategory(topForType);
                       } else if (cats.length > 0) {
                         setCategory(cats[0]);
                       }
-                    }}
-                    className={`text-xs py-1.5 rounded-md font-bold transition ${
-                      type === t 
-                        ? 'bg-white text-blue-700 shadow-xs' 
-                        : 'text-slate-600 hover:text-slate-800'
-                    }`}
-                  >
-                    {t === 'expense' ? 'Keluar' : t === 'income' ? 'Masuk' : t === 'saving' ? 'Nabung' : 'Invest'}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    }
+                  }}
+                  className={`min-h-[36px] px-1.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap truncate ${
+                    isActive
+                      ? 'bg-white text-blue-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
-            {/* Jenis Penerimaan (AC6: Pisahkan Penerimaan Kas Non-Pendapatan) */}
+          {/* Compact Utility Row: Impor Mutasi, Aturan Otomatis, Bayar KPR (Detail Lengkap) */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIsStatementImportOpen(true)}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer border bg-white hover:bg-slate-50 text-slate-700 border-slate-200 whitespace-nowrap"
+              title="Impor CSV atau tempel mutasi bank & e-money"
+            >
+              <Upload className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+              <span>Impor Mutasi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAutoRulesModalOpen(true)}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer border bg-white hover:bg-slate-50 text-slate-700 border-slate-200 whitespace-nowrap"
+              title="Kelola aturan auto-kategorisasi permanen"
+            >
+              <Wand2 className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+              <span>Aturan ({categorizationRules.filter((r) => r.isActive).length})</span>
+            </button>
+            {allDebts.filter((d) => d.balance > 0).length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUnifiedTab('expense');
+                  setIsDetailExpanded(true);
+                  activateDebtPaymentMode();
+                }}
+                className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer border whitespace-nowrap ${
+                  isDebtPayMode && unifiedTab === 'expense'
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Bayar KPR / Utang</span>
+              </button>
+            )}
+          </div>
+
+          {/* Transfer / Top-Up Mode (Inline) */}
+          {unifiedTab === 'transfer' && (
+            <UnifiedQuickTransferPanel
+              accounts={accounts}
+              onTransferFunds={onTransferFunds}
+            />
+          )}
+
+          {/* Bayar Tagihan Jatuh Tempo Mode (Inline) */}
+          {unifiedTab === 'bills' && (
+            <UnifiedQuickBillsPanel
+              accounts={accounts}
+              debts={debts}
+              transactions={transactions}
+              recurringTransactions={recurringTransactions}
+              onAddTransaction={onAddTransaction}
+              onSettleRecurringBill={onSettleRecurringBill}
+              onOpenDetailedDebtPayment={(debtId) => {
+                setUnifiedTab('expense');
+                setIsDetailExpanded(true);
+                activateDebtPaymentMode(debtId);
+              }}
+            />
+          )}
+
+          {/* Expense / Income / Detail Lengkap Form */}
+          {(unifiedTab === 'expense' || unifiedTab === 'income') && (
+            <>
+              {/* Compact Collapsible Natural Language Input (Clean Product Copy) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowNaturalLanguageInput((v) => !v)}
+                  className="w-full px-3 py-2.5 min-h-[40px] flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Catat lewat kalimat (contoh: Kopi 35rb OVO)</span>
+                  </span>
+                  {showNaturalLanguageInput ? (
+                    <ChevronUp className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+                {showNaturalLanguageInput && (
+                  <div className="px-3 pb-3 pt-1 space-y-2 border-t border-slate-200/80">
+                    <form onSubmit={handleParseNaturalLanguageTx} className="relative">
+                      <input
+                        type="text"
+                        value={naturalLanguageInput}
+                        onChange={(e) => setNaturalLanguageInput(e.target.value)}
+                        placeholder="Ketik: Makan siang bakso 35rb pakai tunai kemarin..."
+                        className="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-24 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isParsingNaturalTx || !naturalLanguageInput.trim()}
+                        className="absolute right-1 top-1 bottom-1 px-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-md text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
+                      >
+                        {isParsingNaturalTx ? (
+                          <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        <span>{isParsingNaturalTx ? 'Isi...' : 'Isi Form'}</span>
+                      </button>
+                    </form>
+                    {naturalTxParseNotice && (
+                      <div
+                        className={`p-2 rounded-lg text-xs flex items-start gap-2 border ${
+                          naturalTxParseIsFallback
+                            ? 'bg-amber-50 border-amber-200 text-amber-900'
+                            : 'bg-blue-50 border-blue-200 text-blue-900'
+                        }`}
+                      >
+                        {naturalTxParseIsFallback ? (
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        )}
+                        <p className="leading-snug">{naturalTxParseNotice}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={handleAddTxSubmit} className="space-y-3.5">
+                {/* Detail Lengkap: Full 4-Type Selector (Keluar / Masuk / Nabung / Invest) */}
+                {isDetailExpanded && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                      Tipe Jurnal Lanjutan (KPR, Tabungan &amp; Investasi)
+                    </label>
+                    <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
+                      {(['expense', 'income', 'saving', 'investment'] as TransactionType[]).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            setType(t);
+                            if (t === 'expense' || t === 'income') setUnifiedTab(t);
+                            if (t !== 'income') setReceiptType('operating_income');
+                            setHasManuallySelectedCategory(false);
+                            const typeCounts: Record<string, number> = {};
+                            transactions.forEach((tx) => {
+                              if (tx.type === t && tx.category) {
+                                typeCounts[tx.category] = (typeCounts[tx.category] || 0) + 1;
+                              }
+                            });
+                            const topForType = Object.entries(typeCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+                            const cats = getCategoriesByType(t);
+                            if (topForType) {
+                              setCategory(topForType);
+                            } else if (cats.length > 0) {
+                              setCategory(cats[0]);
+                            }
+                          }}
+                          className={`text-xs py-1.5 rounded-md font-semibold transition cursor-pointer ${
+                            type === t
+                              ? 'bg-white text-blue-700 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-800'
+                          }`}
+                        >
+                          {t === 'expense' ? 'Keluar' : t === 'income' ? 'Masuk' : t === 'saving' ? 'Nabung' : 'Invest'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* AMOUNT-FIRST: Nominal + Valas Currency Selector + Quick Presets */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label htmlFor="tx-unified-amount-input" className="block text-xs font-semibold text-slate-600">
+                      Nominal Transaksi
+                    </label>
+                    <select
+                      aria-label="Mata uang transaksi"
+                      value={inputCurrency}
+                      onChange={(e) => setInputCurrency(e.target.value as CurrencyCode)}
+                      className="bg-white border border-slate-200 rounded-md px-2 py-0.5 text-xs font-mono font-semibold text-slate-700 cursor-pointer"
+                    >
+                      {SUPPORTED_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-xs font-bold font-mono text-slate-500">
+                      {inputCurrency === 'IDR' ? 'Rp' : inputCurrency}
+                    </span>
+                    <FormattedNumberInput
+                      id="tx-unified-amount-input"
+                      placeholder="0"
+                      value={amount}
+                      onChange={(val) => handleAmountChangeWithUnitSync(val)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-11 pr-3 py-2.5 text-base font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
+                  {inputCurrency !== 'IDR' && parseFloat(amount) > 0 && (
+                    <div className="mt-1 text-xs font-mono tabular-nums text-blue-700">
+                      ≈ {formatterIDR.format(convertToIdr(normalizeAbsAmount(parseFloat(amount)), inputCurrency, fxRates))}{' '}
+                      (Kurs 1 {inputCurrency} = {formatterIDR.format(getFxRateToIdr(inputCurrency, fxRates))})
+                    </div>
+                  )}
+                  {inputCurrency === 'IDR' && !isDetailExpanded && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {QUICK_NOMINAL_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleAmountChangeWithUnitSync(String(preset))}
+                          className="px-2.5 py-1 min-h-[30px] rounded-md border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-xs font-mono tabular-nums font-semibold text-slate-700 cursor-pointer whitespace-nowrap"
+                        >
+                          {preset >= 1000000 ? `${preset / 1000000}jt` : `${preset / 1000}rb`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Live Auto-Categorization Rule Match Banner */}
+                {liveMatchedRule && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 text-blue-900">
+                      <span className="font-semibold">Aturan cocok:</span>{' '}
+                      <span className="font-bold">{liveMatchedRule.targetCategory}</span>
+                      {liveMatchedRule.isReimbursableDefault ? ' · Talangan 1150' : ''}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategory(liveMatchedRule.targetCategory);
+                        setHasManuallySelectedCategory(true);
+                        if (liveMatchedRule.targetAccountId) {
+                          setAccountId(liveMatchedRule.targetAccountId);
+                        }
+                        if (liveMatchedRule.isReimbursableDefault) {
+                          setIsReimbursable(true);
+                          setReimbursementCounterparty(
+                            liveMatchedRule.reimbursableCounterpartyDefault || 'Kantor / Rekan'
+                          );
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold shrink-0 cursor-pointer"
+                    >
+                      Terapkan
+                    </button>
+                  </div>
+                )}
+
+            {/* Jenis Penerimaan (tampil di Detail Lengkap atau saat non-operating dipilih) */}
             {type === 'income' &&
+              (isDetailExpanded || receiptType !== 'operating_income') &&
               (uiMode === 'advanced' || receiptType !== 'operating_income' ? (
                 <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
                   <label className="block text-xs font-bold text-emerald-900">
@@ -2764,20 +3094,29 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </div>
             </div>
 
-            {/* Jumlah Transaksi */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Total Nominal (Rupiah)</label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
-                <FormattedNumberInput
-                  placeholder="0"
-                  value={amount}
-                  onChange={(val) => handleAmountChangeWithUnitSync(val)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
-                  required
-                />
+            {/* Talangan / Reimburse Toggle (Piutang 1150) */}
+            {type === 'expense' && !isDebtPayMode && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={isReimbursable}
+                    onChange={(e) => setIsReimbursable(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 cursor-pointer"
+                  />
+                  <span>Talangan / Reimburse (catat ke Piutang 1150, bukan beban)</span>
+                </label>
+                {isReimbursable && (
+                  <input
+                    type="text"
+                    value={reimbursementCounterparty}
+                    onChange={(e) => setReimbursementCounterparty(e.target.value)}
+                    placeholder="Ditagihkan ke siapa? (misal: Kantor / Rina)"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                )}
               </div>
-            </div>
+            )}
 
             {/* Live Warning Block */}
             {liveWarning && (
@@ -2866,143 +3205,21 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             <button
               type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
+              className="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
             >
-              Simpan Transaksi
+              {isDebtPayMode
+                ? 'Catat Pembayaran KPR / Utang'
+                : type === 'income'
+                  ? 'Simpan Pemasukan'
+                  : type === 'investment'
+                    ? 'Simpan Transaksi Investasi'
+                    : type === 'saving'
+                      ? 'Simpan Tabungan'
+                      : 'Simpan Pengeluaran'}
             </button>
           </form>
-        </div>
-
-        {/* Transfer Rekening (Mutasi Dana) */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 mb-4">
-            <ArrowLeftRight className="h-5 w-5 text-blue-600" />
-            <h3 className="font-semibold text-slate-800 text-sm uppercase">Mutasi Dana (Transfer)</h3>
-          </div>
-
-          <form onSubmit={handleTransferSubmit} className="space-y-4">
-            {/* Rekening Asal */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Rekening Asal</label>
-              <select
-                value={fromAccount}
-                onChange={(e) => setFromAccount(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
-              >
-                <option value="">-- Pilih Rekening Asal --</option>
-                {accounts.map(acc => {
-                  const isCreditOrPaylater = acc.type === 'credit-card' || acc.type === 'paylater';
-                  const label = isCreditOrPaylater ? 'Sisa Limit: ' : 'Saldo: ';
-                  return (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({label}{formatterIDR.format(acc.currentBalance)})
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            {/* Rekening Tujuan */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Rekening Tujuan</label>
-              <select
-                value={toAccount}
-                onChange={(e) => setToAccount(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
-              >
-                <option value="">-- Pilih Rekening Tujuan --</option>
-                {accounts.map(acc => {
-                  const isCreditOrPaylater = acc.type === 'credit-card' || acc.type === 'paylater';
-                  const label = isCreditOrPaylater ? 'Sisa Limit: ' : 'Saldo: ';
-                  return (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({label}{formatterIDR.format(acc.currentBalance)})
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            {/* Nominal Transfer */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Nominal Transfer</label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
-                <FormattedNumberInput
-                  placeholder="0"
-                  value={transferAmount}
-                  onChange={(val) => setTransferAmount(val)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-semibold"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Deskripsi */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Keterangan / Catatan</label>
-              <input
-                type="text"
-                placeholder="Contoh: Isi saldo dompet tunai dari bank"
-                value={transferDesc}
-                onChange={(e) => setTransferDesc(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
-              />
-            </div>
-
-            {/* Pratinjau Saldo Mutasi Dana */}
-            {(() => {
-              const sourceAcc = accounts.find((a) => a.id === fromAccount);
-              const destAcc = accounts.find((a) => a.id === toAccount);
-              const parsedTransferAmt = Math.abs(parseFloat(transferAmount) || 0);
-              if (!sourceAcc || !destAcc || fromAccount === toAccount || parsedTransferAmt <= 0) return null;
-
-              const outDelta = getTransactionAccountDelta({ type: 'expense', amount: parsedTransferAmt });
-              const inDelta = getTransactionAccountDelta({ type: 'income', amount: parsedTransferAmt });
-              const projectedSource = applyAccountBalanceChange(sourceAcc, outDelta);
-              const projectedDest = applyAccountBalanceChange(destAcc, inDelta);
-              const isInsufficient = projectedSource.currentBalance < 0;
-
-              return (
-                <div className={`rounded-xl border p-3 text-xs space-y-1.5 ${
-                  isInsufficient ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <div className="text-xs font-bold text-slate-600">
-                    Pratinjau Proyeksi Saldo Mutasi
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600 font-medium truncate">Asal ({sourceAcc.name}):</span>
-                    <span className={`font-mono tabular-nums font-bold shrink-0 ${
-                      isInsufficient ? 'text-rose-700' : 'text-rose-700'
-                    }`}>
-                      {formatterIDR.format(sourceAcc.currentBalance)} &rarr; {formatterIDR.format(projectedSource.currentBalance)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600 font-medium truncate">Tujuan ({destAcc.name}):</span>
-                    <span className="font-mono tabular-nums font-bold text-emerald-700 shrink-0">
-                      {formatterIDR.format(destAcc.currentBalance)} &rarr; {formatterIDR.format(projectedDest.currentBalance)}
-                    </span>
-                  </div>
-                  {isCreditAccount(destAcc) && (
-                    <div className="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-200/80">
-                      <span className="text-slate-500 font-semibold">Sisa Tagihan {destAcc.name}:</span>
-                      <span className="font-mono tabular-nums font-bold text-slate-800">
-                        {formatterIDR.format(getAccountCreditBill(destAcc))} &rarr; {formatterIDR.format(getAccountCreditBill(projectedDest))}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            <button
-              type="submit"
-              className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
-            >
-              Lakukan Transfer
-            </button>
-          </form>
+            </>
+          )}
         </div>
 
       </div>
@@ -3932,8 +4149,41 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           />
         </div>
 
-        {/* Transaction Table */}
-        <div className="overflow-x-auto">
+        {/* Mobile Vertical Card List (No Horizontal Table Scroll on Phones) */}
+        <MobileTransactionCardList
+          transactions={filteredTransactions}
+          accounts={accounts}
+          masterCategories={masterCategories}
+          storedCoaList={storedCoaList}
+          kprCoaMapping={kprCoaMapping}
+          selectedTxIds={selectedTxIds}
+          newlyAddedTxIds={newlyAddedTxIds}
+          onToggleSelect={(txId, checked) => {
+            setSelectedTxIds((prev) => {
+              const next = new Set(prev);
+              if (checked) next.add(txId);
+              else next.delete(txId);
+              return next;
+            });
+          }}
+          onToggleSelectAll={(checked) => {
+            if (checked) {
+              setSelectedTxIds(new Set(filteredTransactions.map((t) => t.id)));
+            } else {
+              setSelectedTxIds(new Set());
+            }
+          }}
+          onOpenReceiptModal={onSaveTransactionReceipt ? (tx) => setReceiptModalTx(tx) : undefined}
+          onDeleteTx={handleDeleteTx}
+          onFocusQuickEntry={() => {
+            setUnifiedTab('expense');
+            document.getElementById('tx-input-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            (document.getElementById('tx-unified-amount-input') as HTMLInputElement | null)?.focus();
+          }}
+        />
+
+        {/* Desktop & Tablet Transaction Audit Table */}
+        <div className="hidden md:block overflow-x-auto">
           {filteredTransactions.length === 0 ? (
             <div className="text-center py-12 text-slate-500 text-sm">
               Tidak ada jurnal transaksi yang cocok dengan kriteria filter.
@@ -4580,49 +4830,57 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
       )}
 
-      <BankStatementImportModal
-        isOpen={isStatementImportOpen}
-        onClose={() => setIsStatementImportOpen(false)}
-        accounts={accounts}
-        transactions={transactions}
-        masterCategories={masterCategories}
-        categorizationRules={categorizationRules}
-        defaultAccountId={accountId || accounts[0]?.id}
-        onImportTransactions={(rows, meta) => {
-          if (onBatchImportTransactions) {
-            return onBatchImportTransactions(rows, meta);
-          }
-          let importedCount = 0;
-          rows.forEach((row) => {
-            const ok = onAddTransaction(row);
-            if (ok !== false) importedCount++;
-          });
-          return { importedCount, blockedCount: rows.length - importedCount };
-        }}
-      />
+      <Suspense fallback={null}>
+        {isStatementImportOpen && (
+          <BankStatementImportModal
+            isOpen={isStatementImportOpen}
+            onClose={() => setIsStatementImportOpen(false)}
+            accounts={accounts}
+            transactions={transactions}
+            masterCategories={masterCategories}
+            categorizationRules={categorizationRules}
+            defaultAccountId={accountId || accounts[0]?.id}
+            onImportTransactions={(rows, meta) => {
+              if (onBatchImportTransactions) {
+                return onBatchImportTransactions(rows, meta);
+              }
+              let importedCount = 0;
+              rows.forEach((row) => {
+                const ok = onAddTransaction(row);
+                if (ok !== false) importedCount++;
+              });
+              return { importedCount, blockedCount: rows.length - importedCount };
+            }}
+          />
+        )}
 
-      <AutoCategorizationRulesModal
-        isOpen={isAutoRulesModalOpen}
-        onClose={() => setIsAutoRulesModalOpen(false)}
-        rules={categorizationRules}
-        onUpdateRules={(nextRules) => onUpdateCategorizationRules?.(nextRules)}
-        onApplyRulesRetroactively={() => onApplyRulesRetroactively?.() ?? 0}
-        transactions={transactions}
-        accounts={accounts}
-        categories={Array.from(
-          new Set([
-            ...flattenCategoryHierarchy(masterCategories).map((n) => n.name),
-            ...transactions.map((t) => t.category).filter(Boolean),
-          ])
-        ).sort()}
-        coaList={storedCoaList}
-      />
+        {isAutoRulesModalOpen && (
+          <AutoCategorizationRulesModal
+            isOpen={isAutoRulesModalOpen}
+            onClose={() => setIsAutoRulesModalOpen(false)}
+            rules={categorizationRules}
+            onUpdateRules={(nextRules) => onUpdateCategorizationRules?.(nextRules)}
+            onApplyRulesRetroactively={() => onApplyRulesRetroactively?.() ?? 0}
+            transactions={transactions}
+            accounts={accounts}
+            categories={Array.from(
+              new Set([
+                ...flattenCategoryHierarchy(masterCategories).map((n) => n.name),
+                ...transactions.map((t) => t.category).filter(Boolean),
+              ])
+            ).sort()}
+            coaList={storedCoaList}
+          />
+        )}
 
-      <ReceiptAttachmentModal
-        transaction={receiptModalTx}
-        onClose={() => setReceiptModalTx(null)}
-        onSaveReceipt={(txId, receipt) => onSaveTransactionReceipt?.(txId, receipt)}
-      />
+        {receiptModalTx && (
+          <ReceiptAttachmentModal
+            transaction={receiptModalTx}
+            onClose={() => setReceiptModalTx(null)}
+            onSaveReceipt={(txId, receipt) => onSaveTransactionReceipt?.(txId, receipt)}
+          />
+        )}
+      </Suspense>
 
     </div>
   );

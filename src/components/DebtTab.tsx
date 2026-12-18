@@ -471,13 +471,27 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       };
     });
 
-  const allDebts = useMemo(
-    () => [
-      ...debts.map((d) => ({ ...d, isAccount: false })),
-      ...accountDebts,
-    ],
-    [debts, accountDebts]
-  );
+  const allDebts = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<(Debt & { isAccount: boolean }) | (typeof accountDebts)[number]> = [];
+    for (const d of debts) {
+      const normalized = d.id.startsWith('acc-debt-') ? d.id.slice('acc-debt-'.length) : d.id;
+      if (!seen.has(d.id) && !seen.has(normalized)) {
+        seen.add(d.id);
+        seen.add(normalized);
+        list.push({ ...d, isAccount: false });
+      }
+    }
+    for (const ad of accountDebts) {
+      const accDebtKey = `acc-debt-${ad.id}`;
+      if (!seen.has(ad.id) && !seen.has(accDebtKey)) {
+        seen.add(ad.id);
+        seen.add(accDebtKey);
+        list.push(ad);
+      }
+    }
+    return list;
+  }, [debts, accountDebts]);
 
   const activeAccelerationDebts = useMemo<AccelerationDebtInput[]>(
     () =>

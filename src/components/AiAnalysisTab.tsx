@@ -738,7 +738,18 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
         };
       });
 
-    const activeDebts = [...debts.filter((d) => d.balance > 0), ...creditAccountDebts];
+    const activeDebtMap = new Map<string, Debt>();
+    for (const d of debts) {
+      if (d.balance > 0 && !activeDebtMap.has(d.id)) {
+        activeDebtMap.set(d.id, d);
+      }
+    }
+    for (const accDebt of creditAccountDebts) {
+      if (!activeDebtMap.has(accDebt.id)) {
+        activeDebtMap.set(accDebt.id, accDebt);
+      }
+    }
+    const activeDebts = Array.from(activeDebtMap.values());
     const totalDebtBalance = activeDebts.reduce((sum, d) => sum + d.balance, 0);
     const totalMinPayment = activeDebts.reduce((sum, d) => sum + (d.minPayment || 0), 0);
 

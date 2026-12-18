@@ -76,6 +76,7 @@ import {
   FolderTree,
   Plus,
   Trash2,
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Search,
@@ -520,6 +521,63 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   }, [coaList]);
 
   const [coaSearchQuery, setCoaSearchQuery] = useState('');
+  const [coaCategoryFilter, setCoaCategoryFilter] = useState<
+    'ALL' | 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
+  >('ALL');
+  const [coaPage, setCoaPage] = useState<number>(1);
+  const [coaPageSize, setCoaPageSize] = useState<number>(10);
+
+  const filteredCoaList = useMemo(() => {
+    const q = coaSearchQuery.trim().toLowerCase();
+    return coaList.filter((item) => {
+      if (coaCategoryFilter !== 'ALL' && item.category !== coaCategoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const linkedCats = getCategoriesLinkedToCoa(item.code, categories);
+      return (
+        item.code.toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        linkedCats.some((c) => c.name.toLowerCase().includes(q))
+      );
+    });
+  }, [coaList, coaSearchQuery, coaCategoryFilter, categories]);
+
+  const coaTotalPages = Math.max(1, Math.ceil(filteredCoaList.length / coaPageSize));
+  const safeCoaPage = Math.min(Math.max(1, coaPage), coaTotalPages);
+
+  useEffect(() => {
+    setCoaPage(1);
+  }, [coaSearchQuery, coaCategoryFilter, coaPageSize]);
+
+  useEffect(() => {
+    if (coaPage > coaTotalPages) {
+      setCoaPage(coaTotalPages);
+    }
+  }, [coaPage, coaTotalPages]);
+
+  const paginatedCoaList = useMemo(() => {
+    const startIdx = (safeCoaPage - 1) * coaPageSize;
+    return filteredCoaList.slice(startIdx, startIdx + coaPageSize);
+  }, [filteredCoaList, safeCoaPage, coaPageSize]);
+
+  const coaPageNumbers = useMemo(() => {
+    const pages: Array<number | 'ellipsis'> = [];
+    if (coaTotalPages <= 5) {
+      for (let p = 1; p <= coaTotalPages; p++) pages.push(p);
+      return pages;
+    }
+    pages.push(1);
+    if (safeCoaPage > 3) pages.push('ellipsis');
+    const start = Math.max(2, safeCoaPage - 1);
+    const end = Math.min(coaTotalPages - 1, safeCoaPage + 1);
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (safeCoaPage < coaTotalPages - 2) pages.push('ellipsis');
+    pages.push(coaTotalPages);
+    return pages;
+  }, [coaTotalPages, safeCoaPage]);
 
   // Full deterministic Master Data Audit (Categories, COA, Accounts, Orphan Transactions, Catalog)
   const masterAudit = useMemo(
@@ -2821,16 +2879,50 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               </div>
             </div>
 
-            {/* Search COA Filter */}
-            <div className="relative">
-              <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="text"
-                placeholder="Cari kode COA (misal: 1100, 5100) atau nama akun perkiraan..."
-                value={coaSearchQuery}
-                onChange={(e) => setCoaSearchQuery(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+            {/* Search, Category Filter & Page Size Controls */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-500" />
+                <input
+                  type="text"
+                  placeholder="Cari kode COA (misal: 1100, 5100) atau nama akun perkiraan..."
+                  value={coaSearchQuery}
+                  onChange={(e) => setCoaSearchQuery(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <select
+                  aria-label="Filter kategori COA"
+                  value={coaCategoryFilter}
+                  onChange={(e) =>
+                    setCoaCategoryFilter(
+                      e.target.value as 'ALL' | 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
+                    )
+                  }
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="ALL">Semua Kategori ({coaList.length})</option>
+                  <option value="Asset">1000 · Asset</option>
+                  <option value="Liability">2000 · Liability</option>
+                  <option value="Equity">3000 · Equity</option>
+                  <option value="Income">4000 · Income</option>
+                  <option value="Expense">5000 · Expense</option>
+                </select>
+
+                <select
+                  aria-label="Jumlah baris COA per halaman"
+                  value={coaPageSize}
+                  onChange={(e) => setCoaPageSize(Number(e.target.value))}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value={10}>10 / hal</option>
+                  <option value={15}>15 / hal</option>
+                  <option value={25}>25 / hal</option>
+                  <option value={50}>50 / hal</option>
+                </select>
+              </div>
             </div>
 
             {/* COA Table */}
@@ -2847,20 +2939,26 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                  {coaList
-                    .filter((item) => {
-                      if (!coaSearchQuery.trim()) return true;
-                      const q = coaSearchQuery.toLowerCase();
-                      const linkedCats = getCategoriesLinkedToCoa(item.code, categories);
-                      return (
-                        item.code.toLowerCase().includes(q) ||
-                        item.name.toLowerCase().includes(q) ||
-                        item.category.toLowerCase().includes(q) ||
-                        item.description.toLowerCase().includes(q) ||
-                        linkedCats.some((c) => c.name.toLowerCase().includes(q))
-                      );
-                    })
-                    .map((item) => {
+                  {paginatedCoaList.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
+                        <p className="font-bold text-slate-700">Tidak ada kode COA yang cocok dengan filter.</p>
+                        {(coaSearchQuery.trim() || coaCategoryFilter !== 'ALL') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCoaSearchQuery('');
+                              setCoaCategoryFilter('ALL');
+                            }}
+                            className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
+                          >
+                            Reset Pencarian & Filter
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedCoaList.map((item) => {
                       const linkedCats = getCategoriesLinkedToCoa(item.code, categories);
                       const leafCats = linkedCats.filter((c) => c.type === 'item');
                       const displayCats = leafCats.length > 0 ? leafCats : linkedCats;
@@ -2942,10 +3040,82 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                           </td>
                         </tr>
                       );
-                    })}
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Footer */}
+            {filteredCoaList.length > 0 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1 text-xs">
+                <p className="text-slate-600 font-semibold">
+                  Menampilkan{' '}
+                  <span className="font-mono font-extrabold text-slate-800">
+                    {(safeCoaPage - 1) * coaPageSize + 1}–
+                    {Math.min(safeCoaPage * coaPageSize, filteredCoaList.length)}
+                  </span>{' '}
+                  dari{' '}
+                  <span className="font-mono font-extrabold text-slate-800">
+                    {filteredCoaList.length}
+                  </span>{' '}
+                  akun COA
+                </p>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safeCoaPage <= 1}
+                    onClick={() => setCoaPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Sebelumnya</span>
+                  </button>
+
+                  <div className="hidden sm:flex items-center gap-1">
+                    {coaPageNumbers.map((pageItem, idx) =>
+                      pageItem === 'ellipsis' ? (
+                        <span
+                          key={`coa-ellipsis-${idx}`}
+                          className="px-2 py-1 text-slate-400 font-bold select-none"
+                        >
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={`coa-page-${pageItem}`}
+                          type="button"
+                          onClick={() => setCoaPage(pageItem)}
+                          aria-current={pageItem === safeCoaPage ? 'page' : undefined}
+                          className={`min-w-[30px] px-2 py-1.5 rounded-lg font-mono font-extrabold transition cursor-pointer ${
+                            pageItem === safeCoaPage
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {pageItem}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <span className="sm:hidden px-2.5 py-1.5 font-mono font-extrabold text-slate-700 bg-slate-100 rounded-lg">
+                    {safeCoaPage} / {coaTotalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={safeCoaPage >= coaTotalPages}
+                    onClick={() => setCoaPage((p) => Math.min(coaTotalPages, p + 1))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    <span className="hidden sm:inline">Berikutnya</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

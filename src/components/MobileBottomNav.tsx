@@ -75,12 +75,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <span className="text-xs leading-tight mt-0.5 whitespace-nowrap">Transaksi</span>
         </button>
 
-        {/* 3. Center Primary Action: Catat Cepat */}
+        {/* 3. Center Primary Action: Catat di Jurnal & Transaksi */}
         <div className="flex items-center justify-center px-0.5">
           <button
             type="button"
             onClick={onOpenQuickAdd}
-            aria-label="Buka Catat Cepat transaksi, transfer e-money, atau bayar tagihan"
+            aria-label="Buka Jurnal dan Transaksi Mode Cepat untuk mencatat transaksi, transfer, atau bayar tagihan"
             className="w-full min-h-[48px] px-2 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:scale-95 text-white flex flex-col items-center justify-center transition-transform cursor-pointer shadow-xs"
           >
             <span className="inline-flex items-center gap-0.5">

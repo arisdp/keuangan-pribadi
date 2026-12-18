@@ -25,6 +25,13 @@ import {
   toLocalYYYYMMDD,
 } from "./src/utils/accountingEngine";
 import { getInvestmentEffectiveMarketValue } from "./src/utils/goldPricing";
+import {
+  buildInteractionParamsFromLegacyRequest,
+  executeGeminiInteractionWithRetry,
+  getGeminiErrorStatus,
+  isGeminiApiKeyOrPermissionError,
+  parseGeminiJsonResponse,
+} from "./src/server/geminiInteractions";
 
 dotenv.config();
 
@@ -168,83 +175,13 @@ async function startServer() {
     });
   });
 
-  function getGeminiErrorStatus(error: any): number {
-    const rawStatus = Number(error?.status ?? error?.code ?? 0);
-    if (Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus < 600) {
-      return rawStatus;
-    }
-    const msg = String(error?.message || "").toLowerCase();
-    if (msg.includes("503") || msg.includes("unavailable") || msg.includes("overloaded")) return 503;
-    if (msg.includes("429") || msg.includes("resource_exhausted") || msg.includes("quota")) return 429;
-    if (msg.includes("403") || msg.includes("permission_denied")) return 403;
-    if (msg.includes("api_key_invalid")) return 400;
-    return 500;
-  }
-
-  function isTransientGeminiError(error: any): boolean {
-    const status = getGeminiErrorStatus(error);
-    if ([429, 500, 502, 503, 504].includes(status)) return true;
-    const msg = String(error?.message || "").toLowerCase();
-    return (
-      msg.includes("unavailable") ||
-      msg.includes("overloaded") ||
-      msg.includes("high demand") ||
-      msg.includes("timeout") ||
-      msg.includes("econnreset") ||
-      msg.includes("fetch failed")
-    );
-  }
-
   async function generateContentWithRetry(
     ai: GoogleGenAI,
     request: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
     options?: { maxRetries?: number; baseDelayMs?: number; fallbackModel?: string }
   ) {
-    const maxRetries = options?.maxRetries ?? 2;
-    const baseDelayMs = options?.baseDelayMs ?? 600;
-    const fallbackModel =
-      options?.fallbackModel !== undefined
-        ? options.fallbackModel
-        : request.model !== "gemini-3.5-flash-lite"
-          ? "gemini-3.5-flash-lite"
-          : undefined;
-
-    let lastError: unknown;
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        return await ai.models.generateContent(request);
-      } catch (err: any) {
-        lastError = err;
-        if (!isTransientGeminiError(err) || attempt === maxRetries) {
-          break;
-        }
-        const jitter = Math.floor(Math.random() * 250);
-        const delayMs = baseDelayMs * Math.pow(2, attempt) + jitter;
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
-
-    if (
-      fallbackModel &&
-      fallbackModel !== request.model &&
-      isTransientGeminiError(lastError)
-    ) {
-      try {
-        const fallbackConfig = request.config ? { ...request.config } : undefined;
-        if (fallbackConfig && "thinkingConfig" in fallbackConfig) {
-          delete (fallbackConfig as any).thinkingConfig;
-        }
-        return await ai.models.generateContent({
-          ...request,
-          model: fallbackModel,
-          ...(fallbackConfig ? { config: fallbackConfig } : {}),
-        });
-      } catch (fallbackErr) {
-        lastError = fallbackErr;
-      }
-    }
-
-    throw lastError;
+    const interactionParams = buildInteractionParamsFromLegacyRequest(request as any);
+    return executeGeminiInteractionWithRetry(ai, interactionParams, options);
   }
 
   function handleGeminiRouteError(
@@ -278,8 +215,7 @@ async function startServer() {
         "Batas permintaan layanan AI Gemini sementara tercapai (HTTP 429). Silakan coba lagi sebentar lagi.";
       code = "GEMINI_RATE_LIMITED";
     } else if (status === 403 || status === 400) {
-      const rawMsg = String(error?.message || "").toLowerCase();
-      if (rawMsg.includes("api_key") || rawMsg.includes("permission_denied")) {
+      if (isGeminiApiKeyOrPermissionError(error)) {
         message =
           "Kunci API Gemini tidak valid atau belum memiliki izin. Periksa GEMINI_API_KEY di Settings > Secrets.";
         code = "GEMINI_API_KEY_INVALID";
@@ -1869,35 +1805,37 @@ Tugas Anda:
 3. Berikan 1 catatan praktis singkat yang relevan dengan pola kategori yang sedang dipilih.
 Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di atas saja, jangan mengarang angka.`;
 
-      const response = await generateContentWithRetry(ai, {
+      const response = await executeGeminiInteractionWithRetry(ai, {
         model: "gemini-4-hydrogen",
-        contents: prompt,
-        config: {
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
-          },
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+        input: prompt,
+        store: false,
+        generation_config: {
+          thinking_level: "low",
+        },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
             properties: {
               headline: {
-                type: Type.STRING,
+                type: "string",
                 description:
                   "Judul ringkas 1 kalimat (maksimal ~14 kata) mengenai kondisi utama Laba Bersih pada kategori dan periode aktif.",
               },
               trendExplanation: {
-                type: Type.STRING,
+                type: "string",
                 description:
                   "Penjelasan ringkas 2 kalimat mengenai arah tren Laba Bersih MoM dan kontribusi kategori yang sedang aktif.",
               },
               keyDrivers: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: "array",
+                items: { type: "string" },
                 description:
                   "2 sampai 3 poin singkat pendorong utama perubahan angka (sebutkan kategori/COA dan nominal atau persen yang relevan).",
               },
               actionableNote: {
-                type: Type.STRING,
+                type: "string",
                 description:
                   "1 saran praktis singkat yang relevan dengan tren kategori terpilih.",
               },
@@ -1919,7 +1857,7 @@ Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di
         });
       }
 
-      const parsed = JSON.parse(rawText);
+      const parsed = parseGeminiJsonResponse(rawText);
       return res.json({
         headline: String(parsed.headline || ""),
         trendExplanation: String(parsed.trendExplanation || ""),

@@ -130,16 +130,29 @@ import {
 
 import { DashboardTab } from './components/DashboardTab';
 import { LoginScreen } from './components/LoginScreen';
-import { OnboardingModal } from './components/OnboardingModal';
 import { AdjustingEntryDraft } from './components/AdjustingEntriesPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { BackupDataModal } from './components/BackupDataModal';
-import { AccountingIntegrityModal } from './components/AccountingIntegrityModal';
-import { AccountSecurityModal } from './components/AccountSecurityModal';
-import { AuditLogModal } from './components/AuditLogModal';
-import { GlobalQuickAddModal } from './components/GlobalQuickAddModal';
-import { BatchInvestmentPriceModal } from './components/BatchInvestmentPriceModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import type { TransactionEntryIntent } from './components/TransactionsTab';
+
+const OnboardingModal = lazy(() =>
+  import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
+);
+const BackupDataModal = lazy(() =>
+  import('./components/BackupDataModal').then((m) => ({ default: m.BackupDataModal }))
+);
+const AccountingIntegrityModal = lazy(() =>
+  import('./components/AccountingIntegrityModal').then((m) => ({ default: m.AccountingIntegrityModal }))
+);
+const AccountSecurityModal = lazy(() =>
+  import('./components/AccountSecurityModal').then((m) => ({ default: m.AccountSecurityModal }))
+);
+const AuditLogModal = lazy(() =>
+  import('./components/AuditLogModal').then((m) => ({ default: m.AuditLogModal }))
+);
+const BatchInvestmentPriceModal = lazy(() =>
+  import('./components/BatchInvestmentPriceModal').then((m) => ({ default: m.BatchInvestmentPriceModal }))
+);
 
 const TransactionsTab = lazy(() =>
   import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
@@ -251,22 +264,18 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const quickAddTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-  const [quickAddInitialMode, setQuickAddInitialMode] = useState<QuickAddMode>('expense');
+  const [transactionEntryIntent, setTransactionEntryIntent] = useState<TransactionEntryIntent | null>(null);
   const [isBatchPriceModalOpen, setIsBatchPriceModalOpen] = useState(false);
   const [netWorthSnapshots, setNetWorthSnapshots] = useState<NetWorthSnapshot[]>([]);
 
-  const openQuickAdd = (mode: QuickAddMode = 'expense') => {
-    setQuickAddInitialMode(mode);
-    setIsQuickAddOpen(true);
-  };
-
-  const closeQuickAdd = () => {
-    setIsQuickAddOpen(false);
-    window.setTimeout(() => {
-      quickAddTriggerRef.current?.focus();
-    }, 40);
+  const openTransactionEntry = (mode: QuickAddMode = 'expense', detailExpanded = false) => {
+    setMobileMenuOpen(false);
+    setActiveTab('transactions');
+    setTransactionEntryIntent({
+      mode,
+      detailExpanded,
+      nonce: Date.now(),
+    });
   };
 
   const scrollWorkspaceToTop = () => {
@@ -509,7 +518,7 @@ export default function App() {
     });
   };
 
-  // Global keyboard shortcut: Ctrl/Cmd+K or Alt+N opens Catat Cepat anywhere
+  // Global keyboard shortcut: Ctrl/Cmd+K or Alt+N jumps directly to Jurnal & Transaksi (Mode Cepat)
   useEffect(() => {
     if (!currentUser) return;
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -529,8 +538,7 @@ export default function App() {
       if (isAltN && isEditable) return;
 
       event.preventDefault();
-      setQuickAddInitialMode('expense');
-      setIsQuickAddOpen((prev) => !prev);
+      openTransactionEntry('expense', false);
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
@@ -708,40 +716,35 @@ export default function App() {
     }
   }, [currentUser, loadingPg, isPgHydrated]);
 
-  // UI Navigation states & Grouped Sub-menus (always showing full accounting & personal capabilities)
+  // Streamlined 4-Group Navigation (full accounting & personal capabilities, zero clutter)
   const NAV_GROUPS = [
     {
-      groupName: 'Ringkasan & Analisis',
+      groupName: 'Utama & Harian',
       items: [
         { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-        { id: 'ai-analysis', label: 'Analisis Pengeluaran', icon: Activity, isAi: true },
-        { id: 'reports', label: 'Laporan & Pembukuan', icon: BookOpen },
-      ],
-    },
-    {
-      groupName: 'Aktivitas Harian',
-      items: [
         { id: 'transactions', label: 'Jurnal & Transaksi', icon: ArrowRightLeft },
+        { id: 'accounts', label: 'Dompet & Rekening', icon: Coins },
       ],
     },
     {
-      groupName: 'Perencanaan',
+      groupName: 'Anggaran & Kekayaan',
       items: [
         { id: 'budget', label: 'Anggaran Bulanan', icon: Settings },
         { id: 'emergency-fund', label: 'Dana Darurat', icon: PiggyBank },
-      ],
-    },
-    {
-      groupName: 'Aset & Kewajiban',
-      items: [
         { id: 'investments', label: 'Investasi & Portofolio', icon: TrendingUp },
         { id: 'debts', label: 'Utang & Cicilan KPR', icon: CreditCard },
       ],
     },
     {
-      groupName: 'Pengaturan Data',
+      groupName: 'Laporan & Analisis',
       items: [
-        { id: 'accounts', label: 'Master Akun & Rekening', icon: Coins },
+        { id: 'reports', label: 'Laporan & Pembukuan', icon: BookOpen },
+        { id: 'ai-analysis', label: 'Analisis Pengeluaran', icon: Activity, isAi: true },
+      ],
+    },
+    {
+      groupName: 'Pengaturan & Audit',
+      items: [
         { id: 'master-categories', label: 'Master Kategori & COA', icon: FolderTree },
       ],
     },
@@ -764,12 +767,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleEscape);
   }, [mobileMenuOpen]);
   const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
-    'Ringkasan & Analisis': true,
-    'Operasional Harian': true,
-    'Perencanaan & Anggaran': true,
-    'Portofolio & Utang': true,
-    'Master Data & Konfigurasi Keuangan': true,
-    'Audit, Keamanan & Sistem': true,
+    'Utama & Harian': true,
+    'Anggaran & Kekayaan': true,
+    'Laporan & Analisis': true,
+    'Pengaturan & Audit': true,
   });
 
   const toggleNavGroup = (groupName: string) => {
@@ -4890,10 +4891,17 @@ export default function App() {
       };
     });
 
-  const combinedDebtsForAi = [
-    ...debts,
-    ...accountDebtsForAi
-  ];
+  const combinedDebtsForAi = (() => {
+    const seen = new Set<string>();
+    const merged: Debt[] = [];
+    for (const d of [...debts, ...accountDebtsForAi]) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    return merged;
+  })();
 
   if (!currentUser) {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
@@ -5808,34 +5816,22 @@ export default function App() {
           <span className="text-lg font-bold tracking-tight text-white">Nusantara Wealth</span>
         </div>
 
-        <div className="px-3 pt-3 pb-2 border-b border-slate-800/80 shrink-0">
-          <button
-            ref={quickAddTriggerRef}
-            type="button"
-            onClick={() => openQuickAdd('expense')}
-            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Catat Cepat</span>
-            </span>
-            <span className="text-xs font-mono text-blue-100/90 whitespace-nowrap">
-              Ctrl+K
-            </span>
-          </button>
-        </div>
-
         <nav aria-label="Menu utama" className="sidebar-scroll flex-1 min-h-0 pl-3 pr-1.5 py-4 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
             const isOpen = openNavGroups[group.groupName] ?? true;
+            const isAuditGroup = group.groupName === 'Pengaturan & Audit';
+            const totalSyncedIssues =
+              coaScanResult.totalLedgerAnomalies +
+              coaScanResult.totalDuplicates +
+              glAccountMismatchCount;
 
             return (
-              <div key={group.groupName} className="space-y-1">
+              <div key={group.groupName} className={`space-y-1 ${isAuditGroup ? 'pt-2 border-t border-slate-800/80' : ''}`}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => toggleNavGroup(group.groupName)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group"
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group cursor-pointer"
                 >
                   <span className="truncate">{group.groupName}</span>
                   {isOpen ? (
@@ -5888,7 +5884,7 @@ export default function App() {
                               setAiNavTooltipPos(null);
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 text-left ${isActive
+                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 text-left cursor-pointer ${isActive
                               ? 'bg-blue-600 text-white font-semibold'
                               : 'text-slate-300 hover:text-white hover:bg-slate-800'
                             }`}
@@ -5918,101 +5914,74 @@ export default function App() {
                         </button>
                       );
                     })}
+
+                    {isAuditGroup && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShowIntegrityModal(true)}
+                          title={
+                            glAccountMismatchCount > 0
+                              ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
+                              : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                          }
+                          className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            {totalSyncedIssues > 0 ? (
+                              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                            ) : (
+                              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                            )}
+                            <span className="truncate">Audit Akuntansi</span>
+                          </span>
+                          {totalSyncedIssues > 0 ? (
+                            <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
+                              {totalSyncedIssues}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
+                              OK
+                            </span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowAuditLogModal(true)}
+                          title="Buka Log Audit Aktivitas & Perubahan State Finansial (Ekspor JSON/CSV)"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                        >
+                          <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
+                          <span className="truncate">Log Audit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowSecurityModal(true)}
+                          title="Keamanan Akun: Ganti Kata Sandi, Kebijakan Privasi & Hapus Akun (UU PDP)"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                        >
+                          <Settings className="h-4 w-4 text-slate-400 shrink-0" />
+                          <span className="truncate">Akun &amp; Keamanan</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowBackupModal(true)}
+                          title="Cadangkan Seluruh Data Aplikasi ke File JSON Terenkripsi"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                        >
+                          <Shield className="h-4 w-4 text-blue-400 shrink-0" />
+                          <span className="truncate">Backup &amp; Restore</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
-          {/* Utility & System Group (Moved from Top Navbar) */}
-          {(() => {
-            const systemGroupName = 'Audit, Keamanan & Sistem';
-            const isSystemOpen = openNavGroups[systemGroupName] ?? true;
-            const totalSyncedIssues =
-              coaScanResult.totalLedgerAnomalies +
-              coaScanResult.totalDuplicates +
-              glAccountMismatchCount;
-
-            return (
-              <div className="space-y-1 pt-2 border-t border-slate-800/80">
-                <button
-                  type="button"
-                  aria-expanded={isSystemOpen}
-                  onClick={() => toggleNavGroup(systemGroupName)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group"
-                >
-                  <span className="truncate">{systemGroupName}</span>
-                  {isSystemOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
-                  )}
-                </button>
-
-                {isSystemOpen && (
-                  <div className="space-y-0.5 pl-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowIntegrityModal(true)}
-                      title={
-                        glAccountMismatchCount > 0
-                          ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                          : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
-                      }
-                      className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        {totalSyncedIssues > 0 ? (
-                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                        ) : (
-                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                        )}
-                        <span className="truncate">Audit Akuntansi</span>
-                      </span>
-                      {totalSyncedIssues > 0 ? (
-                        <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
-                          {totalSyncedIssues}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
-                          OK
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowAuditLogModal(true)}
-                      title="Buka Log Audit Aktivitas & Perubahan State Finansial (Ekspor JSON/CSV)"
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                    >
-                      <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
-                      <span className="truncate">Log Audit</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowSecurityModal(true)}
-                      title="Keamanan Akun: Ganti Kata Sandi, Kebijakan Privasi & Hapus Akun (UU PDP)"
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                    >
-                      <Settings className="h-4 w-4 text-slate-400 shrink-0" />
-                      <span className="truncate">Akun</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowBackupModal(true)}
-                      title="Cadangkan Seluruh Data Aplikasi ke File JSON Terenkripsi"
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                    >
-                      <Shield className="h-4 w-4 text-blue-400 shrink-0" />
-                      <span className="truncate">Backup</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
         </nav>
 
         {aiNavTooltipPos && anomalyDetectionResult.anomalies.length > 0 && (
@@ -6190,91 +6159,87 @@ export default function App() {
                       </div>
                     );
                   })}
+
+                  {group.groupName === 'Pengaturan & Audit' && (() => {
+                    const totalSyncedIssues =
+                      coaScanResult.totalLedgerAnomalies +
+                      coaScanResult.totalDuplicates +
+                      glAccountMismatchCount;
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            setShowIntegrityModal(true);
+                          }}
+                          className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            {totalSyncedIssues > 0 ? (
+                              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                            ) : (
+                              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                            )}
+                            <span>Audit Akuntansi</span>
+                          </span>
+                          {totalSyncedIssues > 0 ? (
+                            <span className="font-mono tabular-nums text-rose-400">
+                              {totalSyncedIssues}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-emerald-400">OK</span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            setShowAuditLogModal(true);
+                          }}
+                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                        >
+                          <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
+                          <span>Log Audit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            setShowSecurityModal(true);
+                          }}
+                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                        >
+                          <Settings className="h-4 w-4 text-slate-400 shrink-0" />
+                          <span>Akun &amp; Keamanan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            setShowBackupModal(true);
+                          }}
+                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                        >
+                          <Shield className="h-4 w-4 text-blue-400 shrink-0" />
+                          <span>Backup &amp; Restore</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            setShowOnboarding(true);
+                          }}
+                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                        >
+                          <HelpCircle className="h-4 w-4 text-slate-400 shrink-0" />
+                          <span>Panduan Nusantara Wealth</span>
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
               ))}
-
-              {/* Utility & System Menu in Mobile Drawer */}
-              {(() => {
-                const totalSyncedIssues =
-                  coaScanResult.totalLedgerAnomalies +
-                  coaScanResult.totalDuplicates +
-                  glAccountMismatchCount;
-                return (
-                  <div className="space-y-1">
-                    <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                      Audit, Keamanan &amp; Sistem
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setShowIntegrityModal(true);
-                      }}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        {totalSyncedIssues > 0 ? (
-                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                        ) : (
-                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                        )}
-                        <span>Audit Akuntansi</span>
-                      </span>
-                      {totalSyncedIssues > 0 ? (
-                        <span className="font-mono tabular-nums text-rose-400">
-                          {totalSyncedIssues}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-emerald-400">OK</span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setShowAuditLogModal(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                    >
-                      <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
-                      <span>Log Audit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setShowSecurityModal(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                    >
-                      <Settings className="h-4 w-4 text-slate-400 shrink-0" />
-                      <span>Akun</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setShowBackupModal(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                    >
-                      <Shield className="h-4 w-4 text-blue-400 shrink-0" />
-                      <span>Backup</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setShowOnboarding(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                    >
-                      <HelpCircle className="h-4 w-4 text-slate-400 shrink-0" />
-                      <span>Panduan Nusantara Wealth</span>
-                    </button>
-                  </div>
-                );
-              })()}
 
               <div className="pt-3 border-t border-slate-800 space-y-2.5">
                 <PWAInstallButton variant="drawer" />
@@ -6391,11 +6356,15 @@ export default function App() {
                     kprCoaMapping={kprCoaMapping}
                     preselectedPayDebtId={pendingPayDebtId}
                     onClearPreselectedPayDebt={() => setPendingPayDebtId(null)}
+                    entryIntent={transactionEntryIntent}
+                    onClearEntryIntent={() => setTransactionEntryIntent(null)}
+                    fxRates={fxRates}
                     uiMode="advanced"
                     onAddTransaction={handleAddTransaction}
                     onBatchImportTransactions={handleBatchImportTransactions}
                     onDeleteTransaction={handleDeleteTransaction}
                     onTransferFunds={handleTransferFunds}
+                    onSettleRecurringBill={handleSettleRecurringBill}
                     onAddRecurringTransaction={handleAddRecurringTransaction}
                     onUpdateRecurringTransaction={handleUpdateRecurringTransaction}
                     onDeleteRecurringTransaction={handleDeleteRecurringTransaction}
@@ -6450,7 +6419,7 @@ export default function App() {
                       setActiveTab('accounts');
                       scrollWorkspaceToTop();
                     }}
-                    onOpenQuickAddBills={() => openQuickAdd('bills')}
+                    onOpenQuickAddBills={() => openTransactionEntry('bills', false)}
                   />
                 )}
 
@@ -6662,12 +6631,16 @@ export default function App() {
           <p>Nusantara Wealth · Manajemen Keuangan &amp; Pembukuan PSAK</p>
         </footer>
 
-        {/* Onboarding Tutorial Modal */}
-        <OnboardingModal
-          isOpen={showOnboarding}
-          onClose={handleCloseOnboarding}
-          username={currentUser ? currentUser.fullName : ''}
-        />
+        {/* Onboarding Tutorial Modal (Lazy-Loaded On-Demand) */}
+        <Suspense fallback={null}>
+          {showOnboarding && (
+            <OnboardingModal
+              isOpen={showOnboarding}
+              onClose={handleCloseOnboarding}
+              username={currentUser ? currentUser.fullName : ''}
+            />
+          )}
+        </Suspense>
 
         {showLogoutModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
@@ -6769,126 +6742,145 @@ export default function App() {
           </div>
         )}
 
-        {/* ACCOUNT SECURITY & UU PDP PRIVACY MODAL (S10) */}
-        <AccountSecurityModal
-          isOpen={showSecurityModal}
-          onClose={() => setShowSecurityModal(false)}
-          currentUser={currentUser}
-          onAccountDeleted={executeLogout}
-        />
+        {/* LAZY-LOADED SYSTEM & AUDIT MODALS (Loaded Only When Opened) */}
+        <Suspense fallback={null}>
+          {showSecurityModal && (
+            <AccountSecurityModal
+              isOpen={showSecurityModal}
+              onClose={() => setShowSecurityModal(false)}
+              currentUser={currentUser}
+              onAccountDeleted={executeLogout}
+            />
+          )}
 
-        {/* CENTRALIZED AUDIT LOG MODAL (ON-DEMAND) */}
-        <AuditLogModal
-          isOpen={showAuditLogModal}
-          onClose={() => setShowAuditLogModal(false)}
-          userId={
-            currentUser
-              ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
-              : 'anonymous'
-          }
-          userDisplayName={currentUser?.fullName || currentUser?.username}
-        />
-
-        {/* BACKUP & RESTORE DATA MODAL */}
-        <BackupDataModal
-          isOpen={showBackupModal}
-          onClose={() => setShowBackupModal(false)}
-          currentUser={currentUser}
-          appData={{
-            transactions,
-            accounts,
-            budgets,
-            debts,
-            investments,
-            fixedAssets,
-            emergencyConfig,
-            emergencyTransactions,
-            journalEntries: journalLedger.entries,
-            journalLines: journalLedger.lines,
-            masterCategories,
-            recurringTransactions,
-            savingsGoals,
-            coaList,
-            kprPresets,
-            kprCoaMapping,
-            investmentGoals,
-            referenceCatalog,
-            monthlyClosings,
-            sourceDocuments,
-            auditPreparationItems,
-            dayBookEntries,
-            tdsBookingPayments,
-            partyReconciliations,
-            pettyCashEntries,
-          }}
-          onRestoreData={handleRestoreData}
-          onOpenResetModal={handleResetData}
-        />
-
-        {/* ACCOUNTING INTEGRITY AUDIT MODAL */}
-        <AccountingIntegrityModal
-          isOpen={showIntegrityModal}
-          onClose={() => setShowIntegrityModal(false)}
-          accounts={accounts}
-          transactions={transactions}
-          masterCategories={masterCategories}
-          coaScanResult={coaScanResult}
-          onRescanCoa={handleRescanCoa}
-          onUpdateAccounts={(updatedAccs) => setAccounts(updatedAccs)}
-          onUpdateTransactions={(updatedTxs) => setTransactions(updatedTxs)}
-          onHarmonize={(updatedAccs, missingCategories) => {
-            if (missingCategories.length > 0) {
-              const updatedTree = JSON.parse(JSON.stringify(masterCategories)) as CategoryNode[];
-              const expGroup = updatedTree.find((n) => n.id === 'cat-exp' || n.name.toLowerCase().includes('pengeluaran'));
-              if (expGroup && expGroup.children) {
-                const otherGroup = expGroup.children.find((c) => c.name.toLowerCase().includes('lain'));
-                missingCategories.forEach((catName) => {
-                  const newNode: CategoryNode = {
-                    id: `cat-auto-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-                    name: catName,
-                    type: 'item',
-                    transactionType: 'expense',
-                  };
-                  if (otherGroup && otherGroup.children) {
-                    otherGroup.children.push(newNode);
-                  } else if (expGroup.children) {
-                    expGroup.children.push(newNode);
-                  }
-                });
-                setMasterCategories(updatedTree);
+          {showAuditLogModal && (
+            <AuditLogModal
+              isOpen={showAuditLogModal}
+              onClose={() => setShowAuditLogModal(false)}
+              userId={
+                currentUser
+                  ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+                  : 'anonymous'
               }
-            }
-            handleRescanCoa();
-            recordAuditEvent({
-              domain: 'master_data',
-              action: 'master_data.harmonized',
-              summary: `Harmonisasi COA & kategori selesai (${missingCategories.length} kategori baru ditambahkan).`,
-              metadata: { addedCategories: missingCategories.length },
-            });
-            setShowIntegrityModal(false);
-            showToast({
-              type: 'success',
-              title: 'Sistem Akuntansi Diharmoniskan',
-              message: 'Chart of Accounts (COA) dan relasi akun berhasil diharmoniskan.',
-            });
-          }}
-          onApplyAdjustmentEntries={(adjEntries) => {
-            const newTransactions: Transaction[] = adjEntries.map((e, idx) => ({
-              ...e,
-              amount: normalizeAbsAmount(e.amount),
-              id: `tx-adj-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
-            }));
+              userDisplayName={currentUser?.fullName || currentUser?.username}
+            />
+          )}
 
-            // Update transactions list
-            const updatedTxList = [...transactions, ...newTransactions];
-            setTransactions(updatedTxList);
+          {showBackupModal && (
+            <BackupDataModal
+              isOpen={showBackupModal}
+              onClose={() => setShowBackupModal(false)}
+              currentUser={currentUser}
+              appData={{
+                transactions,
+                accounts,
+                budgets,
+                debts,
+                investments,
+                fixedAssets,
+                emergencyConfig,
+                emergencyTransactions,
+                journalEntries: journalLedger.entries,
+                journalLines: journalLedger.lines,
+                masterCategories,
+                recurringTransactions,
+                savingsGoals,
+                coaList,
+                kprPresets,
+                kprCoaMapping,
+                investmentGoals,
+                referenceCatalog,
+                monthlyClosings,
+                sourceDocuments,
+                auditPreparationItems,
+                dayBookEntries,
+                tdsBookingPayments,
+                partyReconciliations,
+                pettyCashEntries,
+              }}
+              onRestoreData={handleRestoreData}
+              onOpenResetModal={handleResetData}
+            />
+          )}
 
-            // Update account current balances & credit card usedLimit consistently
-            setAccounts((prevAccounts) =>
-              applyTransactionsToAccounts(prevAccounts, newTransactions, 'apply')
-            );
-          }}
-        />
+          {showIntegrityModal && (
+            <AccountingIntegrityModal
+              isOpen={showIntegrityModal}
+              onClose={() => setShowIntegrityModal(false)}
+              accounts={accounts}
+              transactions={transactions}
+              masterCategories={masterCategories}
+              coaScanResult={coaScanResult}
+              onRescanCoa={handleRescanCoa}
+              onUpdateAccounts={(updatedAccs) => setAccounts(updatedAccs)}
+              onUpdateTransactions={(updatedTxs) => setTransactions(updatedTxs)}
+              onHarmonize={(updatedAccs, missingCategories) => {
+                if (missingCategories.length > 0) {
+                  const updatedTree = JSON.parse(JSON.stringify(masterCategories)) as CategoryNode[];
+                  const expGroup = updatedTree.find((n) => n.id === 'cat-exp' || n.name.toLowerCase().includes('pengeluaran'));
+                  if (expGroup && expGroup.children) {
+                    const otherGroup = expGroup.children.find((c) => c.name.toLowerCase().includes('lain'));
+                    missingCategories.forEach((catName) => {
+                      const newNode: CategoryNode = {
+                        id: `cat-auto-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+                        name: catName,
+                        type: 'item',
+                        transactionType: 'expense',
+                      };
+                      if (otherGroup && otherGroup.children) {
+                        otherGroup.children.push(newNode);
+                      } else if (expGroup.children) {
+                        expGroup.children.push(newNode);
+                      }
+                    });
+                    setMasterCategories(updatedTree);
+                  }
+                }
+                handleRescanCoa();
+                recordAuditEvent({
+                  domain: 'master_data',
+                  action: 'master_data.harmonized',
+                  summary: `Harmonisasi COA & kategori selesai (${missingCategories.length} kategori baru ditambahkan).`,
+                  metadata: { addedCategories: missingCategories.length },
+                });
+                setShowIntegrityModal(false);
+                showToast({
+                  type: 'success',
+                  title: 'Sistem Akuntansi Diharmoniskan',
+                  message: 'Chart of Accounts (COA) dan relasi akun berhasil diharmoniskan.',
+                });
+              }}
+              onApplyAdjustmentEntries={(adjEntries) => {
+                const newTransactions: Transaction[] = adjEntries.map((e, idx) => ({
+                  ...e,
+                  amount: normalizeAbsAmount(e.amount),
+                  id: `tx-adj-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
+                }));
+
+                const updatedTxList = [...transactions, ...newTransactions];
+                setTransactions(updatedTxList);
+
+                setAccounts((prevAccounts) =>
+                  applyTransactionsToAccounts(prevAccounts, newTransactions, 'apply')
+                );
+              }}
+            />
+          )}
+
+          {isBatchPriceModalOpen && (
+            <BatchInvestmentPriceModal
+              isOpen={isBatchPriceModalOpen}
+              onClose={() => setIsBatchPriceModalOpen(false)}
+              investments={investments}
+              currentNetWorth={currentNetWorthForValuation}
+              onApplyBatchUpdates={handleBatchUpdateInvestmentPrices}
+              onNavigateToInvestments={() => {
+                setActiveTab('investments');
+                scrollWorkspaceToTop();
+              }}
+            />
+          )}
+        </Suspense>
 
         {/* FIXED 5-ITEM MOBILE BOTTOM NAVIGATION BAR (THUMB ZONE) */}
         <MobileBottomNav
@@ -6902,49 +6894,9 @@ export default function App() {
             scrollWorkspaceToTop();
           }}
           onOpenQuickAdd={() => {
-            setMobileMenuOpen(false);
-            openQuickAdd('expense');
+            openTransactionEntry('expense', false);
           }}
           onToggleDrawer={() => setMobileMenuOpen((v) => !v)}
-        />
-
-        {/* GLOBAL QUICK-ADD SHEET / MODAL */}
-        <GlobalQuickAddModal
-          isOpen={isQuickAddOpen}
-          initialMode={quickAddInitialMode}
-          onClose={closeQuickAdd}
-          userId={currentUser?.username}
-          uiMode="advanced"
-          accounts={accountsWithIcons}
-          transactions={transactions}
-          budgets={budgets}
-          debts={debts}
-          recurringTransactions={recurringTransactions}
-          masterCategories={masterCategories}
-          coaList={coaList}
-          kprCoaMapping={kprCoaMapping}
-          categorizationRules={categorizationRules}
-          fxRates={fxRates}
-          onAddTransaction={handleAddTransaction}
-          onTransferFunds={handleTransferFunds}
-          onSettleRecurringBill={handleSettleRecurringBill}
-          onNavigateToTab={(tabId) => {
-            setActiveTab(tabId as typeof activeTab);
-            scrollWorkspaceToTop();
-          }}
-        />
-
-        {/* BATCH INVESTMENT PRICE UPDATER MODAL */}
-        <BatchInvestmentPriceModal
-          isOpen={isBatchPriceModalOpen}
-          onClose={() => setIsBatchPriceModalOpen(false)}
-          investments={investments}
-          currentNetWorth={currentNetWorthForValuation}
-          onApplyBatchUpdates={handleBatchUpdateInvestmentPrices}
-          onNavigateToInvestments={() => {
-            setActiveTab('investments');
-            scrollWorkspaceToTop();
-          }}
         />
 
         {/* OFFLINE CAPTURE QUEUE INDICATOR */}
