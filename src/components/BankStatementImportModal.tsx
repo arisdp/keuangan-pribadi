@@ -14,8 +14,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { Account, Transaction, TransactionType } from '../types';
+import { Account, CategorizationRule, Transaction, TransactionType } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
+import { matchCategorizationRule } from '../utils/smartWorkflowEngine';
 import { formatterIDR } from '../utils/formatters';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { AccountBrandBadge } from './FinanceIcons';
@@ -41,6 +42,12 @@ export interface ImportedTransactionInput {
   category: string;
   description: string;
   amount: number;
+  isReimbursable?: boolean;
+  reimbursementStatus?: 'pending' | 'reimbursed';
+  reimbursementCounterparty?: string;
+  coaDebitCode?: string;
+  coaCreditCode?: string;
+  matchedRuleId?: string;
 }
 
 interface BankStatementImportModalProps {
@@ -49,6 +56,7 @@ interface BankStatementImportModalProps {
   accounts: Account[];
   transactions: Transaction[];
   masterCategories?: CategoryNode[];
+  categorizationRules?: CategorizationRule[];
   defaultAccountId?: string;
   onImportTransactions: (
     rows: ImportedTransactionInput[],
@@ -121,6 +129,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
   accounts,
   transactions,
   masterCategories = [],
+  categorizationRules = [],
   defaultAccountId,
   onImportTransactions,
 }) => {
@@ -261,8 +270,18 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
       existingTransactions: transactions,
     });
 
+    const ruleEnrichedRows = result.rows.map((row) => {
+      const hit = matchCategorizationRule(row.description, row.type, categorizationRules);
+      if (!hit) return row;
+      return {
+        ...row,
+        category: hit.rule.targetCategory || row.category,
+        confidence: 'high' as const,
+      };
+    });
+
     setDetectedFormat(result.detectedFormat);
-    setReviewRows(result.rows);
+    setReviewRows(ruleEnrichedRows);
     setSkippedLines(result.skippedLines);
     setParseWarnings(result.warnings);
     setReviewFilter('all');
@@ -346,14 +365,28 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
     if (!effectiveAccountId) return;
     const chosen = reviewRows
       .filter((r) => r.selected && r.amount > 0 && r.date)
-      .map<ImportedTransactionInput>((r) => ({
-        date: r.date,
-        accountId: effectiveAccountId,
-        type: r.type,
-        category: r.category,
-        description: r.description.trim() || r.category,
-        amount: Math.round(Math.abs(r.amount)),
-      }));
+      .map<ImportedTransactionInput>((r) => {
+        const hit = matchCategorizationRule(r.description, r.type, categorizationRules);
+        const isReimb = Boolean(hit?.rule.isReimbursableDefault && r.type === 'expense');
+        return {
+          date: r.date,
+          accountId: effectiveAccountId,
+          type: r.type,
+          category: r.category,
+          description: r.description.trim() || r.category,
+          amount: Math.round(Math.abs(r.amount)),
+          ...(isReimb
+            ? {
+                isReimbursable: true,
+                reimbursementStatus: 'pending' as const,
+                reimbursementCounterparty: hit?.rule.reimbursableCounterpartyDefault || 'Kantor / Rekan',
+              }
+            : {}),
+          ...(hit?.rule.targetCoaDebitCode ? { coaDebitCode: hit.rule.targetCoaDebitCode } : {}),
+          ...(hit?.rule.targetCoaCreditCode ? { coaCreditCode: hit.rule.targetCoaCreditCode } : {}),
+          ...(hit ? { matchedRuleId: hit.rule.id } : {}),
+        };
+      });
 
     if (chosen.length === 0) return;
 

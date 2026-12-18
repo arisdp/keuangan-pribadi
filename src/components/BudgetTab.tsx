@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Account, CategoryBudget, Transaction } from '../types';
+import { Account, CategoryBudget, Debt, RecurringTransaction, Transaction } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
 import {
   calculateTotalLiquidCash,
@@ -15,8 +15,11 @@ import {
 import { formatterIDR } from '../utils/formatters';
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { BudgetRebalancingCard } from './BudgetRebalancingCard';
+import { BudgetBurnRatePanel } from './BudgetBurnRatePanel';
 import { AddBudgetModal } from './AddBudgetModal';
 import { CategoryIconBadge } from './FinanceIcons';
+import { buildUpcomingObligations } from '../utils/quickAddEngine';
+import { EnvelopeTransferInput } from '../utils/budgetBurnRateEngine';
 import {
   FinancialSummaryModalButton,
   SpringGlowCard,
@@ -28,22 +31,32 @@ interface BudgetTabProps {
   accounts: Account[];
   budgets: CategoryBudget[];
   transactions: Transaction[];
+  debts?: Debt[];
+  recurringTransactions?: RecurringTransaction[];
   masterCategories?: CategoryNode[];
   onUpdateBudgetLimit: (category: string, newLimit: number) => void;
+  onRebalanceBudgetEnvelope?: (fromCategory: string, toCategory: string, amount: number) => void;
+  onBatchRebalanceEnvelopes?: (transfers: EnvelopeTransferInput[]) => void;
   onAddBudgetCategory: (category: string, type: 'expense' | 'saving' | 'investment', limit: number) => void;
   onDeleteBudgetCategory: (category: string) => void;
   onNavigateToAccounts?: () => void;
+  onOpenQuickAddBills?: () => void;
 }
 
 export const BudgetTab: React.FC<BudgetTabProps> = ({
   accounts,
   budgets,
   transactions,
+  debts = [],
+  recurringTransactions = [],
   masterCategories = [],
   onUpdateBudgetLimit,
+  onRebalanceBudgetEnvelope,
+  onBatchRebalanceEnvelopes,
   onAddBudgetCategory,
   onDeleteBudgetCategory,
   onNavigateToAccounts,
+  onOpenQuickAddBills,
 }) => {
   // Filter states for Real-time Budget Comparison Chart
   const now = new Date();
@@ -66,6 +79,50 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
       creditAccounts: getCreditAccounts(accounts),
     };
   }, [accounts]);
+
+  const upcomingBillsSummary = useMemo(() => {
+    const obligations = buildUpcomingObligations({
+      accounts,
+      debts,
+      recurringTransactions,
+      transactions,
+    });
+    const total = obligations.reduce((sum, item) => sum + item.amount, 0);
+    return {
+      total,
+      count: obligations.length,
+    };
+  }, [accounts, debts, recurringTransactions, transactions]);
+
+  const handleSingleEnvelopeRebalance = (
+    fromCategory: string,
+    toCategory: string,
+    amount: number
+  ) => {
+    if (onRebalanceBudgetEnvelope) {
+      onRebalanceBudgetEnvelope(fromCategory, toCategory, amount);
+      return;
+    }
+    const fromBudget = budgets.find(
+      (b) => b.category.toLowerCase() === fromCategory.toLowerCase()
+    );
+    const toBudget = budgets.find(
+      (b) => b.category.toLowerCase() === toCategory.toLowerCase()
+    );
+    if (!fromBudget || !toBudget || amount <= 0 || fromBudget.limit < amount) return;
+    onUpdateBudgetLimit(fromBudget.category, fromBudget.limit - amount);
+    onUpdateBudgetLimit(toBudget.category, toBudget.limit + amount);
+  };
+
+  const handleBatchEnvelopeRebalance = (transfers: EnvelopeTransferInput[]) => {
+    if (onBatchRebalanceEnvelopes) {
+      onBatchRebalanceEnvelopes(transfers);
+      return;
+    }
+    transfers.forEach((t) =>
+      handleSingleEnvelopeRebalance(t.fromCategory, t.toCategory, t.amount)
+    );
+  };
 
   // Compute actual vs budget comparison list
   const budgetComparisonList = useMemo(() => {
@@ -249,6 +306,18 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
 
   return (
     <div className="space-y-8">
+      <BudgetBurnRatePanel
+        budgets={budgets}
+        transactions={transactions}
+        selectedMonth={selectedMonth}
+        totalLiquidCash={accountLiquiditySummary.totalLiquidCash}
+        upcomingBillsTotal={upcomingBillsSummary.total}
+        upcomingBillsCount={upcomingBillsSummary.count}
+        onRebalanceEnvelope={handleSingleEnvelopeRebalance}
+        onBatchRebalanceEnvelopes={handleBatchEnvelopeRebalance}
+        onOpenQuickAddBills={onOpenQuickAddBills}
+      />
+
       <SpringGlowCard
         accent="blue"
         className="text-white overflow-hidden"

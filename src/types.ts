@@ -1,5 +1,7 @@
 export type AppUiMode = 'personal' | 'advanced';
 
+export type CurrencyCode = 'IDR' | 'USD' | 'SGD' | 'EUR' | 'AUD' | 'JPY' | 'MYR';
+
 export type TransactionType = 'income' | 'expense' | 'saving' | 'investment';
 
 export type ReceiptType =
@@ -8,6 +10,27 @@ export type ReceiptType =
   | 'customer_advance'
   | 'loan_proceeds'
   | 'capital_injection';
+
+export type CategorizationRuleMatchMode = 'contains' | 'starts_with' | 'exact';
+
+export interface CategorizationRule {
+  id: string;
+  name: string;
+  /** Keyword or pipe/comma-separated keywords, e.g. "PLN|TOKEN LISTRIK" */
+  pattern: string;
+  matchMode: CategorizationRuleMatchMode;
+  applyToType: TransactionType | 'all';
+  targetCategory: string;
+  targetAccountId?: string;
+  targetCoaDebitCode?: string;
+  targetCoaCreditCode?: string;
+  isReimbursableDefault?: boolean;
+  reimbursableCounterpartyDefault?: string;
+  isActive: boolean;
+  priority: number;
+  createdAt: string;
+  updatedAt?: string;
+}
 
 export interface Transaction {
   id: string;
@@ -68,6 +91,24 @@ export interface Transaction {
     interestCoaCode?: string;
     interestCategory?: string;
   };
+  // Reimbursable / Talangan / Split-Bill tracking (posts Dr 1150 Piutang instead of inflating Expense)
+  isReimbursable?: boolean;
+  reimbursementStatus?: 'pending' | 'reimbursed';
+  reimbursementCounterparty?: string;
+  reimbursedTransactionId?: string;
+  reimbursedAt?: string;
+  linkedReimbursementSourceTxId?: string;
+  // Digital Receipt / Bukti Struk / Nota attachment for audit evidence
+  receiptImageDataUrl?: string;
+  receiptFileName?: string;
+  receiptAttachedAt?: string;
+  receiptNote?: string;
+  // Multi-currency (Valas) original amount & exchange rate snapshot
+  originalCurrency?: CurrencyCode;
+  originalAmount?: number;
+  fxRateToIdr?: number;
+  // Auto-categorization rule metadata
+  matchedRuleId?: string;
 }
 
 export interface TransactionCategoryHistoryEntry {
@@ -141,6 +182,9 @@ export interface InvestmentAsset {
   marketBuyPrice?: number; // Khusus Emas: Harga Beli Pasar Hari Ini (untuk hitung spread & referensi DCA)
   priceHistory?: InvestmentPriceHistory[];
   dividendsOrInterest?: number; // Akumulasi Hasil Pasif Dividen / Bunga / Kupon (Rp)
+  currency?: CurrencyCode; // Opsional: mata uang asal aset (misal USD untuk saham AS/ETF)
+  foreignUnitPrice?: number;
+  fxRateToIdr?: number;
 }
 
 export type FixedAssetCategory =
@@ -200,6 +244,9 @@ export interface Account {
   minPayment?: number; // Cicilan/pembayaran minimum bulanan (Rp) untuk CC/PayLater
   coaCode?: string; // Explicit mapped Master COA Code (e.g. '1200', '1100')
   iconKey?: string; // Optional custom brand/icon key override
+  currency?: CurrencyCode; // Mata uang dompet (default 'IDR')
+  foreignBalance?: number; // Saldo dalam mata uang asing bila currency !== 'IDR'
+  fxRateToIdr?: number; // Kurs konversi terakhir ke IDR
 }
 
 export interface JournalEntry {
@@ -714,4 +761,6 @@ export interface UserFinancialData {
   tdsBookingPayments?: TdsBookingRecord[];
   partyReconciliations?: PartyLedgerReconciliationRecord[];
   pettyCashEntries?: PettyCashEntryRecord[];
+  categorizationRules?: CategorizationRule[];
+  fxRates?: Record<string, number>;
 }

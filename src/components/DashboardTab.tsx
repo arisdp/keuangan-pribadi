@@ -1,22 +1,42 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal, AppUiMode } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
 import { AccountCOA } from '../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
 import { FormattedNumberInput } from './FormattedNumberInput';
-import { DashboardFinancialHealthPanel } from './DashboardFinancialHealthPanel';
-import { DashboardHealthScannerCard } from './DashboardHealthScannerCard';
-import { DashboardAnomalyAlertBanner } from './DashboardAnomalyAlertBanner';
-import { Dashboard7DayVelocityAlertBanner } from './Dashboard7DayVelocityAlertBanner';
-import { SavingsAchievementCard } from './SavingsAchievementCard';
-import { SpendingTrendsSection } from './SpendingTrendsSection';
-import { CashBankTrend6MonthsCard } from './CashBankTrend6MonthsCard';
-import { NetWorthHistoryPanel } from './NetWorthHistoryPanel';
+import { DashboardPriorityQueue } from './DashboardPriorityQueue';
 import { AnimatedKpiNumber } from './AnimatedKpiNumber';
 import { NetWorthSnapshot, getActivePortfolioAssets } from '../utils/portfolioValuationEngine';
+import {
+  buildEnvelopeRebalanceProposals,
+  computeMonthlyBudgetPacing,
+} from '../utils/budgetBurnRateEngine';
+import {
+  buildDashboardPriorityActions,
+  DashboardPriorityAction,
+} from '../utils/dashboardPriorityActions';
 import { CategoryAnomalyDetectionResult, SevenDayVelocityAlertResult } from '../utils/anomalyDetection';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
+
+const DashboardFinancialHealthPanel = lazy(() =>
+  import('./DashboardFinancialHealthPanel').then((m) => ({ default: m.DashboardFinancialHealthPanel }))
+);
+const DashboardHealthScannerCard = lazy(() =>
+  import('./DashboardHealthScannerCard').then((m) => ({ default: m.DashboardHealthScannerCard }))
+);
+const SavingsAchievementCard = lazy(() =>
+  import('./SavingsAchievementCard').then((m) => ({ default: m.SavingsAchievementCard }))
+);
+const SpendingTrendsSection = lazy(() =>
+  import('./SpendingTrendsSection').then((m) => ({ default: m.SpendingTrendsSection }))
+);
+const CashBankTrend6MonthsCard = lazy(() =>
+  import('./CashBankTrend6MonthsCard').then((m) => ({ default: m.CashBankTrend6MonthsCard }))
+);
+const NetWorthHistoryPanel = lazy(() =>
+  import('./NetWorthHistoryPanel').then((m) => ({ default: m.NetWorthHistoryPanel }))
+);
 import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
 import {
   BatchFixedAssetDepreciationResult,
@@ -367,7 +387,7 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
   healthRatioText,
   asOfDate,
   isFocusMode = false,
-  uiMode = 'personal',
+  uiMode = 'advanced',
   formatValue,
   onSyncFixedAssetDepreciation,
   onSyncAllFixedAssetDepreciations,
@@ -1961,7 +1981,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   fixedAssets = [],
   savingsGoals = [],
   savingsGoalCategories = DEFAULT_MASTER_REFERENCE_CATALOG.savingsGoalCategories,
-  uiMode = 'personal',
+  uiMode = 'advanced',
   onAddSavingsGoal,
   onUpdateSavingsGoal,
   onDeleteSavingsGoal,
@@ -2004,6 +2024,17 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   // Format current actual date dynamically (e.g. '2026-07-21')
   const systemTodayStr = `${actualYear}-${String(actualMonth).padStart(2, '0')}-${String(actualDay).padStart(2, '0')}`;
+  const currentMonthStr = `${actualYear}-${String(actualMonth).padStart(2, '0')}`;
+
+  const currentMonthBudgetPacing = React.useMemo(
+    () => computeMonthlyBudgetPacing(budgets, transactions, currentMonthStr, actualDate),
+    [budgets, transactions, currentMonthStr, actualDate]
+  );
+
+  const currentMonthRebalanceCount = React.useMemo(
+    () => buildEnvelopeRebalanceProposals(currentMonthBudgetPacing.envelopes).length,
+    [currentMonthBudgetPacing.envelopes]
+  );
 
   // 1. Calculate Net Worth (Liquid Accounts + Emergency Funds + Investments + Fixed Assets/KPR - Debts)
   const liquidAccounts = React.useMemo(() => getLiquidAccounts(accounts), [accounts]);
@@ -2943,6 +2974,91 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return list.sort((a, b) => a.daysRemaining - b.daysRemaining);
   }, [debts, creditCardAndPaylaterAccounts]);
 
+  const unifiedPriorityActions = React.useMemo(
+    () =>
+      buildDashboardPriorityActions({
+        upcomingPayments: upcomingPayments.map((p) => ({
+          id: p.id,
+          name: p.name,
+          type: p.type,
+          amount: p.amount,
+          daysLeft: p.daysLeft,
+        })),
+        budgetAlerts: budgetAlerts.map((b) => ({
+          category: b.category,
+          limit: b.limit,
+          spent: b.actual,
+          percentage: Math.round(b.rawPercentage),
+        })),
+        velocityAlerts:
+          hasUndismissed7dAlerts && sevenDayVelocityResult
+            ? sevenDayVelocityResult.alerts.map((a) => ({
+                category: a.category,
+                recent7dCount: a.recent7dTxCount,
+                historicalWeeklyAvgCount: a.prior21dWeeklyAvgSpikeDays,
+                recent7dTotalAmount: a.recent7dSpend,
+                frequencyMultiplier: a.frequencyMultiplier,
+              }))
+            : [],
+        spendingAnomalies:
+          hasUndismissedAnomalies && anomalyDetection
+            ? anomalyDetection.anomalies.map((a) => ({
+                category: a.category,
+                currentMonthAmount: a.currentMonthAmount,
+                historicalAverage: a.threeMonthAvgAmount,
+                deviationPercent: a.increasePct,
+              }))
+            : [],
+        formatAmount: (val) => formatValue(val),
+      }),
+    [
+      upcomingPayments,
+      budgetAlerts,
+      hasUndismissed7dAlerts,
+      sevenDayVelocityResult,
+      hasUndismissedAnomalies,
+      anomalyDetection,
+      formatValue,
+    ]
+  );
+
+  const handleExecutePriorityAction = React.useCallback(
+    (action: DashboardPriorityAction) => {
+      if (action.kind === 'velocity_7d' && onOpenSmartCleanup && sevenDayVelocityResult) {
+        onOpenSmartCleanup({
+          category: action.category,
+          startDate: sevenDayVelocityResult.windowStartDate,
+          endDate: sevenDayVelocityResult.windowEndDate,
+        });
+        return;
+      }
+      if (action.kind === 'spending_anomaly' && onOpenSmartCleanup) {
+        onOpenSmartCleanup(action.category ? { category: action.category } : undefined);
+        return;
+      }
+      onQuickAction(action.targetTab);
+    },
+    [onOpenSmartCleanup, sevenDayVelocityResult, onQuickAction]
+  );
+
+  const handleDismissPriorityGroup = React.useCallback(
+    (group: 'velocity_7d' | 'spending_anomaly') => {
+      if (group === 'velocity_7d') {
+        onDismiss7dAlerts?.();
+      } else {
+        onDismissAnomalies?.();
+      }
+    },
+    [onDismiss7dAlerts, onDismissAnomalies]
+  );
+
+  const subTabSkeleton = (
+    <div role="status" aria-label="Memuat bagian ringkasan" className="space-y-4">
+      <div className="h-56 rounded-xl bg-white border border-slate-200" />
+      <div className="h-44 rounded-xl bg-white border border-slate-200" />
+    </div>
+  );
+
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-6">
       {/* Top Header Bar with Title, Time Range Filter, and Focus Mode Toggle */}
@@ -3009,48 +3125,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       </motion.div>
 
-      {/* PERINGATAN DINI: PENINGKATAN FREKUENSI ANOMALI 7 HARI TERAKHIR */}
-      {hasUndismissed7dAlerts &&
-        sevenDayVelocityResult &&
-        sevenDayVelocityResult.alerts.length > 0 && (
-          <motion.div variants={cardVariants}>
-            <Dashboard7DayVelocityAlertBanner
-              velocityResult={sevenDayVelocityResult}
-              isFocusMode={isFocusMode}
-              onOpenCategoryInSmartCleanup={(category) => {
-                if (onOpenSmartCleanup) {
-                  onOpenSmartCleanup({
-                    category,
-                    startDate: sevenDayVelocityResult.windowStartDate,
-                    endDate: sevenDayVelocityResult.windowEndDate,
-                  });
-                } else {
-                  onQuickAction('ai-analysis');
-                }
-              }}
-              onDismiss={() => onDismiss7dAlerts?.()}
-            />
-          </motion.div>
-        )}
-
-      {/* BANNER PERINGATAN ANOMALI PENGELUARAN (>30% DI ATAS RATA-RATA 3 BULAN) */}
-      {hasUndismissedAnomalies && anomalyDetection && anomalyDetection.anomalies.length > 0 && (
-        <motion.div variants={cardVariants}>
-          <DashboardAnomalyAlertBanner
-            detectionResult={anomalyDetection}
-            isFocusMode={isFocusMode}
-            onOpenSmartCleanup={() => {
-              if (onOpenSmartCleanup) {
-                onOpenSmartCleanup();
-              } else {
-                onQuickAction('ai-analysis');
-              }
-            }}
-            onDismiss={() => onDismissAnomalies?.()}
-          />
-        </motion.div>
-      )}
-
       {/* PANEL RINGKASAN UTAMA TERPADU: SNAPSHOT KEUANGAN & NERACA BERSIH REAL-TIME */}
       <NeracaKekayaanBersih
         netWorth={netWorth}
@@ -3084,82 +3158,114 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         onQuickAction={onQuickAction}
       />
 
-      {/* RINGKASAN PERINGATAN AKTIF (TERKONSOLIDASI: JATUH TEMPO & ANGGARAN >=90%) */}
-      {(upcomingPayments.length > 0 || budgetAlerts.length > 0) && (
-        <div className="space-y-2.5">
-          {upcomingPayments.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="p-2 bg-amber-100 text-amber-800 rounded-xl shrink-0">
-                  <Bell className="h-4 w-4" />
-                </div>
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-extrabold text-amber-950 uppercase tracking-wide">
-                    Tagihan Jatuh Tempo ({upcomingPayments.length})
-                  </p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-900">
-                    {upcomingPayments.map((p) => (
-                      <span key={`up-${p.type}-${p.id}`} className="inline-flex items-center gap-1.5">
-                        <strong className="font-bold">{p.name}</strong>
-                        <span className="font-mono tabular-nums font-semibold">{formatValue(p.amount)}</span>
-                        <span className="text-xs font-bold text-rose-700">
-                          · {p.daysLeft < 0 ? `Lewat ${Math.abs(p.daysLeft)} hr` : p.daysLeft === 0 ? 'Hari ini' : `Sisa ${p.daysLeft} hr`}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onQuickAction('debts')}
-                className="px-3.5 py-2 bg-amber-900 hover:bg-amber-950 text-white font-bold text-xs rounded-xl transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 self-start md:self-center"
+      {/* RINGKASAN LAJU ANGGARAN HARIAN (SAFE-TO-SPEND TODAY) */}
+      {currentMonthBudgetPacing.totalBudgetLimit > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-900">
+                Batas Belanja Aman Hari Ini
+              </span>
+              <span
+                className={`text-xs font-semibold px-2 py-0.5 rounded border ${
+                  currentMonthBudgetPacing.pacingStatus === 'overbudget' ||
+                  currentMonthBudgetPacing.pacingStatus === 'overpace'
+                    ? 'bg-rose-50 text-rose-800 border-rose-200'
+                    : currentMonthBudgetPacing.pacingStatus === 'caution'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                }`}
               >
-                <span>Bayar Tagihan</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+                {currentMonthBudgetPacing.pacingStatus === 'overbudget'
+                  ? 'Melebihi Anggaran'
+                  : currentMonthBudgetPacing.pacingStatus === 'overpace'
+                    ? 'Laju Terlalu Cepat'
+                    : currentMonthBudgetPacing.pacingStatus === 'caution'
+                      ? 'Waspada'
+                      : 'Tepat Jalur'}
+              </span>
+              <span className="text-xs text-slate-500 font-mono tabular-nums">
+                Hari ke-{currentMonthBudgetPacing.daysElapsed}/{currentMonthBudgetPacing.daysInMonth} · Sisa {currentMonthBudgetPacing.daysRemaining} hr
+              </span>
             </div>
-          )}
 
-          {budgetAlerts.length > 0 && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="p-2 bg-rose-100 text-rose-700 rounded-xl shrink-0">
-                  <AlertTriangle className="h-4 w-4" />
-                </div>
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-extrabold text-rose-950 uppercase tracking-wide">
-                    Anggaran Mendekati / Melebihi Batas ({budgetAlerts.length} Kategori)
-                  </p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-rose-900">
-                    {budgetAlerts.map((alert) => (
-                      <span key={`ba-${alert.category}`} className="inline-flex items-center gap-1">
-                        <strong className="font-bold">{alert.category}</strong>
-                        <span className="font-mono tabular-nums font-bold text-rose-700">
-                          {alert.rawPercentage.toFixed(0)}%
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
+            <div className="relative pt-1">
+              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    currentMonthBudgetPacing.pacingStatus === 'overbudget' ||
+                    currentMonthBudgetPacing.pacingStatus === 'overpace'
+                      ? 'bg-rose-600'
+                      : currentMonthBudgetPacing.pacingStatus === 'caution'
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-600'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(0, currentMonthBudgetPacing.spentPct))}%` }}
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => onQuickAction('budget')}
-                className="px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 self-start md:self-center"
-              >
-                <span>Atur Anggaran</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              <div
+                aria-hidden="true"
+                className="absolute top-0 bottom-0 w-0.5 bg-slate-900"
+                style={{ left: `${Math.min(98, Math.max(2, currentMonthBudgetPacing.monthProgressPct))}%` }}
+              />
             </div>
-          )}
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 font-mono tabular-nums">
+              <span>
+                Terpakai {Math.round(currentMonthBudgetPacing.spentPct)}% ({formatValue(currentMonthBudgetPacing.totalSpent)} / {formatValue(currentMonthBudgetPacing.totalBudgetLimit)})
+              </span>
+              <span>·</span>
+              <span>Burn-rate {currentMonthBudgetPacing.burnRateRatio.toFixed(2)}x</span>
+              {currentMonthRebalanceCount > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="font-sans font-semibold text-blue-700">
+                    {currentMonthRebalanceCount} saran geser amplop siap dipakai
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between lg:justify-end gap-4 shrink-0 border-t lg:border-t-0 border-slate-100 pt-3 lg:pt-0">
+            <div className="lg:text-right">
+              <span className="text-xs text-slate-500 block">Jatah aman / hari</span>
+              <span
+                className={`text-lg sm:text-xl font-extrabold font-mono tabular-nums ${
+                  currentMonthBudgetPacing.pacingStatus === 'overbudget' ||
+                  currentMonthBudgetPacing.pacingStatus === 'overpace'
+                    ? 'text-rose-700'
+                    : currentMonthBudgetPacing.pacingStatus === 'caution'
+                      ? 'text-amber-700'
+                      : 'text-emerald-700'
+                }`}
+              >
+                {formatValue(Math.round(currentMonthBudgetPacing.safeToSpendToday))}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onQuickAction('budget')}
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>{currentMonthRebalanceCount > 0 ? 'Geser Amplop' : 'Cek Anggaran'}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB DASHBOARD (3 FOKUS UTAMA AGAR RINGKAS & MUDAH DIBACA) */}
+      {/* PUSAT AKSI PRIORITAS TERPADU (TAGIHAN, ANGGARAN >=90%, LONJAKAN 7 HARI & ANOMALI) */}
+      <DashboardPriorityQueue
+        actions={unifiedPriorityActions}
+        onExecuteAction={handleExecutePriorityAction}
+        onDismissGroup={handleDismissPriorityGroup}
+      />
+
+      {/* NAVIGASI SUB-TAB DASHBOARD (3 FOKUS UTAMA AGAR RINGKAS & CEPAT DI MOBILE) */}
       <div className="bg-white p-1.5 rounded-xl border border-slate-200 flex items-center gap-1 overflow-x-auto">
         {([
-          { id: 'overview', label: 'Ringkasan Utama', icon: Wallet },
+          { id: 'overview', label: 'Fokus Minggu Ini', icon: Wallet },
           { id: 'trends', label: 'Tren & Arus Kas', icon: TrendingUp },
           { id: 'health', label: `Kesehatan & Target (${Math.round(cfpHealthMetrics.healthScore)}/100)`, icon: Activity },
         ] as const).map((tab) => {
@@ -3170,7 +3276,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setDashboardSubTab(tab.id)}
-              className={`flex-1 min-w-fit inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 isActive
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -3183,51 +3289,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         })}
       </div>
 
-      {/* Sub-tab 1: Ringkasan Utama */}
+      {/* Sub-tab 1: Fokus Minggu Ini (Ringkas, Bebas Duplikasi & Cepat di Mobile) */}
       {dashboardSubTab === 'overview' && (
         <div className="space-y-6">
-          {/* Pencapaian Tabungan & Anggaran */}
-          <motion.div variants={cardVariants}>
-            <SavingsAchievementCard
-              budgets={budgets}
-              transactions={transactions}
-              savingsGoals={savingsGoals}
-              activeMonthStr={activeMonthStr}
-              activeMonthLabel={`${INDONESIAN_MONTHS[actualMonth - 1]} ${actualYear}`}
-              formatValue={formatValue}
-              onOpenBudgetTab={() => onQuickAction('budget')}
-              onOpenAddGoal={handleOpenAddGoal}
-              onScrollToGoals={() => {
-                setDashboardSubTab('health');
-                setTimeout(() => {
-                  savingsGoalsSectionRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start',
-                  });
-                }, 120);
-              }}
-            />
-          </motion.div>
-
-          {/* Riwayat Kekayaan Bersih 6/12 Bulan, Rincian Bulanan & Snapshot Valuasi */}
-          <NetWorthHistoryPanel
-            transactions={transactions}
-            accounts={accounts}
-            currentAssets={totalCurrentAssets}
-            currentDebts={totalDebts}
-            currentNetWorth={netWorth}
-            snapshots={netWorthSnapshots}
-            systemTodayStr={systemTodayStr}
-            isFocusMode={isFocusMode}
-            formatValue={formatValue}
-            formatCompactValue={formatCompactValue}
-            onCaptureSnapshot={() => onCaptureNetWorthSnapshot?.()}
-            onDeleteSnapshot={onDeleteNetWorthSnapshot}
-            onOpenBatchPriceUpdater={onOpenBatchPriceUpdater}
-            activeInvestmentCount={getActivePortfolioAssets(investments).length}
-          />
-
-          {/* Panel Wawasan AI (3 Prioritas Minggu Ini) */}
           <WawasanAI
             result={weeklyPrioritiesResult}
             lastAnalyzedAt={lastAnalyzedAt}
@@ -3237,65 +3301,39 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             onQuickAction={onQuickAction}
             formatValue={formatValue}
           />
-
-          {/* Pintas Cepat ke Modul Khusus & Laporan Mendalam */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                  Akses Cepat
-                </h3>
-                <p className="text-xs text-slate-500 font-medium">
-                  Akses langsung kalkulator pajak, anggaran, utang, investasi, dan laporan akuntansi lengkap di tab khususnya.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onQuickAction('reports')}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span>Semua Laporan</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {[
-                { label: 'Anggaran Bulanan', icon: Target, action: () => onQuickAction('budget') },
-                { label: 'Utang & Cicilan', icon: CreditCard, action: () => onQuickAction('debts') },
-                { label: 'Investasi & Inflasi', icon: TrendingUp, action: () => onQuickAction('investments') },
-                { label: 'Kalkulator Pajak', icon: Percent, action: () => navigateToReport('tax-calculator') },
-                { label: 'Diagram Sankey', icon: GitCommit, action: () => navigateToReport('sankey-flow') },
-                { label: 'Rasio CFP', icon: Scale, action: () => navigateToReport('financial-ratios') },
-              ].map((btn) => {
-                const BIcon = btn.icon;
-                return (
-                  <button
-                    key={btn.label}
-                    type="button"
-                    onClick={btn.action}
-                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 transition text-xs font-bold cursor-pointer whitespace-nowrap"
-                  >
-                    <BIcon className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                    <span className="truncate">{btn.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
 
-      {/* Sub-tab 2: Tren & Arus Kas */}
+      {/* Sub-tab 2: Tren & Arus Kas (Grafik Berat Dimuat Bertahap Saat Dibuka) */}
       {dashboardSubTab === 'trends' && (
-        <div className="space-y-6">
-          {/* Tren Kekayaan Bersih 6 Bulan + Proyeksi 3 Bulan */}
-          <TrendNetWorthChart
-            trendResult={netWorthTrendWithProjection}
-            currentNetWorth={netWorth}
-            isFocusMode={isFocusMode}
-            formatValue={formatValue}
-            formatCompactValue={formatCompactValue}
-          />
+        <Suspense fallback={subTabSkeleton}>
+          <div className="space-y-6">
+            {/* Riwayat Kekayaan Bersih 6/12 Bulan, Rincian Bulanan & Snapshot Valuasi */}
+            <NetWorthHistoryPanel
+              transactions={transactions}
+              accounts={accounts}
+              currentAssets={totalCurrentAssets}
+              currentDebts={totalDebts}
+              currentNetWorth={netWorth}
+              snapshots={netWorthSnapshots}
+              systemTodayStr={systemTodayStr}
+              isFocusMode={isFocusMode}
+              formatValue={formatValue}
+              formatCompactValue={formatCompactValue}
+              onCaptureSnapshot={() => onCaptureNetWorthSnapshot?.()}
+              onDeleteSnapshot={onDeleteNetWorthSnapshot}
+              onOpenBatchPriceUpdater={onOpenBatchPriceUpdater}
+              activeInvestmentCount={getActivePortfolioAssets(investments).length}
+            />
+
+            {/* Tren Kekayaan Bersih 6 Bulan + Proyeksi 3 Bulan */}
+            <TrendNetWorthChart
+              trendResult={netWorthTrendWithProjection}
+              currentNetWorth={netWorth}
+              isFocusMode={isFocusMode}
+              formatValue={formatValue}
+              formatCompactValue={formatCompactValue}
+            />
 
           {/* Grafik Tren Saldo Kas & Bank 6 Bulan Terakhir */}
           <CashBankTrend6MonthsCard
@@ -3651,10 +3689,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </div>
           </div>
         </div>
+        </Suspense>
       )}
 
       {/* Sub-tab 3: Kesehatan & Target */}
       {dashboardSubTab === 'health' && (
+        <Suspense fallback={subTabSkeleton}>
         <div className="space-y-6">
           {/* Evaluasi Kesehatan Keuangan Terpadu (Single Source of Truth CFP + Status Disiplin Anggaran) */}
           <div className="space-y-4">
@@ -3687,6 +3727,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Pencapaian Tabungan & Anggaran */}
+          <SavingsAchievementCard
+            budgets={budgets}
+            transactions={transactions}
+            savingsGoals={savingsGoals}
+            activeMonthStr={activeMonthStr}
+            activeMonthLabel={`${INDONESIAN_MONTHS[actualMonth - 1]} ${actualYear}`}
+            formatValue={formatValue}
+            onOpenBudgetTab={() => onQuickAction('budget')}
+            onOpenAddGoal={handleOpenAddGoal}
+            onScrollToGoals={() => {
+              savingsGoalsSectionRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+              });
+            }}
+          />
 
           {/* Pemeriksaan Kesehatan Otomatis (Scanner Kategori, Akun Nonaktif & Dana Darurat) */}
           <DashboardHealthScannerCard
@@ -3993,6 +4051,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
           </div>
         </div>
+        </Suspense>
       )}
 
       {dashboardSubTab === 'trends' && (

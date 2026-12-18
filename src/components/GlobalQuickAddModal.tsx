@@ -21,12 +21,20 @@ import {
 import {
   Account,
   AppUiMode,
+  CategorizationRule,
   CategoryBudget,
+  CurrencyCode,
   Debt,
   KprCoaMappingConfig,
   RecurringTransaction,
   Transaction,
 } from '../types';
+import {
+  convertToIdr,
+  getFxRateToIdr,
+  SUPPORTED_CURRENCIES,
+} from '../utils/currencyFxEngine';
+import { matchCategorizationRule } from '../utils/smartWorkflowEngine';
 import {
   CategoryNode,
   getUnifiedCategoryOptionsForType,
@@ -79,7 +87,7 @@ export interface GlobalQuickAddModalProps {
   initialMode?: QuickAddMode;
   onClose: () => void;
   userId?: string;
-  uiMode: AppUiMode;
+  uiMode?: AppUiMode;
   accounts: Account[];
   transactions: Transaction[];
   budgets: CategoryBudget[];
@@ -88,6 +96,8 @@ export interface GlobalQuickAddModalProps {
   masterCategories: CategoryNode[];
   coaList: AccountCOA[];
   kprCoaMapping?: KprCoaMappingConfig;
+  categorizationRules?: CategorizationRule[];
+  fxRates?: Record<string, number>;
   onAddTransaction: (
     tx: Omit<Transaction, 'id'> & {
       linkedDebtId?: string;
@@ -129,7 +139,7 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
   initialMode = 'expense',
   onClose,
   userId,
-  uiMode,
+  uiMode = 'advanced',
   accounts,
   transactions,
   budgets,
@@ -138,6 +148,8 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
   masterCategories,
   coaList,
   kprCoaMapping,
+  categorizationRules = [],
+  fxRates,
   onAddTransaction,
   onTransferFunds,
   onSettleRecurringBill,
@@ -194,6 +206,9 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
   // Save as template inline toggle
   const [saveAsTemplate, setSaveAsTemplate] = useState<boolean>(false);
   const [templateLabel, setTemplateLabel] = useState<string>('');
+  const [inputCurrency, setInputCurrency] = useState<CurrencyCode>('IDR');
+  const [isReimbursable, setIsReimbursable] = useState<boolean>(false);
+  const [reimbursementCounterparty, setReimbursementCounterparty] = useState<string>('');
 
   // Bills Quick-Pay states
   const [billPayAccountId, setBillPayAccountId] = useState<string>('');
@@ -273,6 +288,9 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
     setShowManageTemplates(false);
     setSaveAsTemplate(false);
     setTemplateLabel('');
+    setInputCurrency('IDR');
+    setIsReimbursable(false);
+    setReimbursementCounterparty('');
     setActiveBillId(null);
 
     const savedMem = loadQuickAddMemory(userId);
@@ -340,8 +358,19 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
   }, [isOpen]);
 
   // Derived numeric values & balance previews
-  const parsedAmount = normalizeAbsAmount(parseFloat(amountStr) || 0);
+  const rawInputAmount = normalizeAbsAmount(parseFloat(amountStr) || 0);
+  const activeFxRate = getFxRateToIdr(inputCurrency, fxRates);
+  const parsedAmount =
+    inputCurrency === 'IDR'
+      ? rawInputAmount
+      : convertToIdr(rawInputAmount, inputCurrency, fxRates);
   const parsedAdminFee = normalizeAbsAmount(parseFloat(adminFeeStr) || 0);
+
+  const matchedAutoRule = useMemo(() => {
+    if (mode !== 'expense' && mode !== 'income') return null;
+    if (!description.trim() || categorizationRules.length === 0) return null;
+    return matchCategorizationRule(description, mode, categorizationRules);
+  }, [description, mode, categorizationRules]);
 
   const selectedAccount = useMemo(
     () => accounts.find((a) => a.id === accountId),
@@ -491,6 +520,21 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
       category: category.trim(),
       description: finalDesc,
       amount: parsedAmount,
+      ...(mode === 'expense' && isReimbursable
+        ? {
+            isReimbursable: true,
+            reimbursementStatus: 'pending' as const,
+            reimbursementCounterparty: reimbursementCounterparty.trim() || 'Kantor / Rekan',
+          }
+        : {}),
+      ...(inputCurrency !== 'IDR'
+        ? {
+            originalCurrency: inputCurrency,
+            originalAmount: rawInputAmount,
+            fxRateToIdr: activeFxRate,
+          }
+        : {}),
+      ...(matchedAutoRule ? { matchedRuleId: matchedAutoRule.rule.id } : {}),
     });
 
     if (ok === false) return;
@@ -1050,9 +1094,18 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
                       ref={amountInputRef}
                       className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 transition"
                     >
-                      <span className="text-base font-bold text-slate-400 font-mono select-none">
-                        Rp
-                      </span>
+                      <select
+                        value={inputCurrency}
+                        onChange={(e) => setInputCurrency(e.target.value as CurrencyCode)}
+                        aria-label="Mata uang transaksi"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold font-mono text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer shrink-0"
+                      >
+                        {SUPPORTED_CURRENCIES.map((cur) => (
+                          <option key={cur.code} value={cur.code}>
+                            {cur.code}
+                          </option>
+                        ))}
+                      </select>
                       <FormattedNumberInput
                         id="quick-add-amount"
                         value={amountStr}
@@ -1061,6 +1114,12 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
                         className="w-full bg-transparent text-2xl font-bold font-mono tabular-nums text-slate-900 focus:outline-none"
                       />
                     </div>
+                    {inputCurrency !== 'IDR' && rawInputAmount > 0 && (
+                      <div className="text-xs text-blue-700 font-mono tabular-nums">
+                        Konversi otomatis (kurs {formatCurrencyIDR(activeFxRate)}):{' '}
+                        <strong>{formatCurrencyIDR(parsedAmount)}</strong>
+                      </div>
+                    )}
                     {/* Quick Nominal Buttons */}
                     <div className="flex flex-wrap gap-1.5">
                       {QUICK_NOMINAL_PRESETS.map((preset) => (
@@ -1192,7 +1251,59 @@ export const GlobalQuickAddModal: React.FC<GlobalQuickAddModalProps> = ({
                       }
                       className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
                     />
+                    {matchedAutoRule && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-900">
+                        <span>
+                          Aturan cocok: <strong>{matchedAutoRule.rule.name}</strong> →{' '}
+                          <span className="font-semibold">{matchedAutoRule.rule.targetCategory}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCategory(matchedAutoRule.rule.targetCategory);
+                            if (matchedAutoRule.rule.targetAccountId) {
+                              setAccountId(matchedAutoRule.rule.targetAccountId);
+                            }
+                            if (mode === 'expense' && matchedAutoRule.rule.isReimbursableDefault) {
+                              setIsReimbursable(true);
+                              if (matchedAutoRule.rule.reimbursableCounterpartyDefault) {
+                                setReimbursementCounterparty(
+                                  matchedAutoRule.rule.reimbursableCounterpartyDefault
+                                );
+                              }
+                            }
+                          }}
+                          className="rounded-md bg-blue-600 hover:bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+                        >
+                          Terapkan
+                        </button>
+                      </div>
+                    )}
                   </div>
+
+                  {/* Talangan / Reimburse Option (Expense Mode) */}
+                  {mode === 'expense' && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 space-y-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isReimbursable}
+                          onChange={(e) => setIsReimbursable(e.target.checked)}
+                          className="rounded border-slate-300 text-blue-600"
+                        />
+                        <span>Tandai sebagai Talangan / Reimburse (masuk Piutang 1150, bukan beban pribadi)</span>
+                      </label>
+                      {isReimbursable && (
+                        <input
+                          type="text"
+                          value={reimbursementCounterparty}
+                          onChange={(e) => setReimbursementCounterparty(e.target.value)}
+                          placeholder="Siapa yang akan mengganti? (Misal: Kantor, Keluarga, Budi)"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-600"
+                        />
+                      )}
+                    </div>
+                  )}
 
                   {/* Live Balance Impact Preview */}
                   {standardBalancePreview && selectedAccount && (

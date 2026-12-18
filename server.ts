@@ -101,6 +101,73 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
+  // API Route - Live Valas FX Rates (IDR base, 30-min cache + graceful fallback)
+  let fxRatesCache: { rates: Record<string, number>; source: string; updatedAt: string; expiresAt: number } | null = null;
+  const FALLBACK_FX_RATES: Record<string, number> = {
+    IDR: 1,
+    USD: 16250,
+    SGD: 12100,
+    EUR: 17600,
+    AUD: 10650,
+    JPY: 108,
+    MYR: 3680,
+  };
+  app.get("/api/fx-rates", async (_req, res) => {
+    const now = Date.now();
+    if (fxRatesCache && fxRatesCache.expiresAt > now) {
+      return res.json({
+        rates: fxRatesCache.rates,
+        source: fxRatesCache.source,
+        updatedAt: fxRatesCache.updatedAt,
+        cached: true,
+      });
+    }
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4500);
+      const upstream = await fetch("https://open.er-api.com/v6/latest/IDR", {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      clearTimeout(timeout);
+      if (upstream.ok) {
+        const json: any = await upstream.json();
+        const raw = json?.rates;
+        if (raw && typeof raw === "object") {
+          const computed: Record<string, number> = { IDR: 1 };
+          for (const code of ["USD", "SGD", "EUR", "AUD", "JPY", "MYR"]) {
+            const perIdr = Number(raw[code]);
+            if (Number.isFinite(perIdr) && perIdr > 0) {
+              computed[code] = Math.round((1 / perIdr) * 100) / 100;
+            } else {
+              computed[code] = FALLBACK_FX_RATES[code];
+            }
+          }
+          fxRatesCache = {
+            rates: computed,
+            source: "open.er-api.com",
+            updatedAt: new Date().toISOString(),
+            expiresAt: now + 30 * 60 * 1000,
+          };
+          return res.json({
+            rates: computed,
+            source: fxRatesCache.source,
+            updatedAt: fxRatesCache.updatedAt,
+            cached: false,
+          });
+        }
+      }
+    } catch {
+      // Fall through to safe reference rates
+    }
+    return res.json({
+      rates: FALLBACK_FX_RATES,
+      source: "referensi-lokal",
+      updatedAt: new Date().toISOString(),
+      cached: false,
+    });
+  });
+
   function getGeminiErrorStatus(error: any): number {
     const rawStatus = Number(error?.status ?? error?.code ?? 0);
     if (Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus < 600) {

@@ -293,6 +293,7 @@ export type TransactionAccountingNature =
   | 'fixed_asset_buy'
   | 'equity_injection'
   | 'receivable_collection'
+  | 'reimbursable_advance'
   | 'customer_advance'
   | 'non_cash_adjustment';
 
@@ -2130,6 +2131,7 @@ export function classifyTransaction(
     | 'linkedFixedAssetId'
     | 'isAdjustment'
     | 'adjustmentType'
+    | 'isReimbursable'
   >
 ): TransactionAccountingNature {
   const catLower = (tx.category || '').trim().toLowerCase();
@@ -2141,6 +2143,11 @@ export function classifyTransaction(
     catLower === 'akrual bunga utang'
   ) {
     return 'non_cash_adjustment';
+  }
+
+  // Reimbursable / Talangan expense posts Dr 1150 Piutang instead of inflating operating expense
+  if (tx.type === 'expense' && tx.isReimbursable) {
+    return 'reimbursable_advance';
   }
 
   // AC6 (SOP Trap #1 — receipt-accounting): A cash receipt is NOT automatically sales/operating income
@@ -2495,6 +2502,7 @@ export function calculateCashFlowStatement(
         if (!isCreditCharge) operatingInflows += amt;
         break;
       case 'operating_expense':
+      case 'reimbursable_advance':
         if (isCreditCharge) nonCashCreditOutflows += amt;
         else operatingOutflows += amt;
         break;

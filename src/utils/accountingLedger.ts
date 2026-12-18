@@ -297,6 +297,10 @@ export function buildTransactionJournal(
   } else if (catLower === 'modal awal keuangan' || catLower === 'modal awal') {
     debitCode = sourceCode;
     creditCode = transaction.coaCreditCode || '3100';
+  } else if (transaction.type === 'expense' && transaction.isReimbursable) {
+    // Reimbursable / Talangan outlay creates a receivable (1150) rather than an operating expense
+    debitCode = transaction.coaDebitCode || '1150';
+    creditCode = transaction.coaCreditCode || sourceCode;
   } else if (
     transaction.type === 'income' &&
     transaction.receiptType &&

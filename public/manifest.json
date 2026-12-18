@@ -1,23 +1,27 @@
 {
-  "short_name": "NusantaraWealth",
-  "name": "Nusantara Wealth - Manajemen Keuangan Pribadi",
+  "id": "/",
+  "short_name": "Nusantara",
+  "name": "Nusantara Wealth - Manajemen Keuangan & Pembukuan PSAK",
+  "description": "Aplikasi Manajemen Keuangan Pribadi, Portofolio Investasi, Utang KPR, dan Pembukuan PSAK Nusantara Wealth dengan dukungan offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F172A",
+  "theme_color": "#2563EB",
+  "lang": "id-ID",
   "icons": [
     {
       "src": "/assets/icon-192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any"
     },
     {
       "src": "/assets/icon-512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any"
     }
-  ],
-  "start_url": "/",
-  "background_color": "#0F172A",
-  "theme_color": "#0284C7",
-  "display": "standalone",
-  "orientation": "portrait",
-  "description": "Aplikasi Manajemen Keuangan Pribadi & Investasi Nusantara Wealth dengan fitur offline & laporan hirarki.",
-  "lang": "id-ID"
+  ]
 }

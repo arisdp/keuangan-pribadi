@@ -66,6 +66,7 @@ import {
   buildMonthlyBalanceAndIncomeSummary,
   exportMonthlyBalanceAndIncomePDF,
 } from '../utils/exportFinancialReports';
+import { SptAndExcelExportPanel } from './SptAndExcelExportPanel';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import {
@@ -840,6 +841,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           </button>
         </div>
       </div>
+
+      {/* EKSPOR EXCEL 7-SHEET & PAKET SPT TAHUNAN (DJP) */}
+      <SptAndExcelExportPanel
+        ownerName={currentUserName}
+        transactions={transactions}
+        accounts={accounts}
+        journalLines={journalLines}
+        coaList={coaList}
+        budgets={budgets}
+        debts={debts}
+        investments={investments}
+        fixedAssets={fixedAssets}
+        emergencyTransactions={emergencyTransactions}
+      />
 
       {/* MODAL EKSPOR LAPORAN PDF TERSTRUKTUR (NERACA & LABA-RUGI BULANAN) */}
       {showExportModal && (

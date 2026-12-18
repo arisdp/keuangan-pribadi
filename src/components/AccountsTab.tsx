@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Account, AccountType, Transaction, JournalLine, AppUiMode } from '../types';
+import { Account, AccountType, CurrencyCode, Transaction, JournalLine, AppUiMode } from '../types';
 import { FormattedNumberInput } from './FormattedNumberInput';
+import { ValasRateBar } from './ValasRateBar';
+import { convertToIdr, formatCurrencyAmount, getFxRateToIdr, SUPPORTED_CURRENCIES } from '../utils/currencyFxEngine';
 import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport, AccountCOA } from '../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from './FinanceIcons';
@@ -45,7 +47,8 @@ interface AccountsTabProps {
     interestRate?: number,
     minPayment?: number,
     openingDate?: string,
-    iconKey?: string
+    iconKey?: string,
+    currencyMeta?: { currency: CurrencyCode; foreignBalance?: number; fxRateToIdr?: number }
   ) => void;
   onDeleteAccount: (accountId: string) => void;
   onTransferFunds?: (amount: number, fromAccountId: string, toAccountId: string, description: string) => void;
@@ -53,6 +56,8 @@ interface AccountsTabProps {
     linkedDebtId?: string;
     linkedDebtAction?: 'pay' | 'create';
   }) => boolean | void;
+  fxRates?: Record<string, number>;
+  onUpdateFxRates?: (nextRates: Record<string, number>, revalueWallets?: boolean) => void;
 }
 
 export const AccountsTab: React.FC<AccountsTabProps> = ({
@@ -70,7 +75,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   onDeleteAccount,
   onTransferFunds,
   onAddTransaction,
+  fxRates = {},
+  onUpdateFxRates,
 }) => {
+  const [newAccountCurrency, setNewAccountCurrency] = useState<CurrencyCode>('IDR');
   // Selected Account to filter transactions
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   // Interactive Overlimit Tooltip state (click-pinned or hover/focus-revealed)
@@ -242,22 +250,32 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     const parsedInterestRate = isSelectedCreditOrPaylater ? (parseFloat(interestRateInput) || undefined) : undefined;
     const parsedMinPayment = isSelectedCreditOrPaylater ? (parseFloat(minPaymentInput) || undefined) : undefined;
 
+    const isForeignWallet = !isSelectedCreditOrPaylater && newAccountCurrency !== 'IDR';
+    const fxRate = getFxRateToIdr(newAccountCurrency, fxRates);
+    const idrStartingBalance = isForeignWallet
+      ? convertToIdr(balanceVal, newAccountCurrency, fxRates)
+      : balanceVal;
+
     onAddAccountWithNumber(
       name,
       type,
-      balanceVal,
+      idrStartingBalance,
       accountNumber.trim() || undefined,
       debtVal,
       parsedDueDay,
       parsedInterestRate,
       parsedMinPayment,
       isSelectedCreditOrPaylater ? openingDate : undefined,
-      selectedIconKey
+      selectedIconKey,
+      isForeignWallet
+        ? { currency: newAccountCurrency, foreignBalance: balanceVal, fxRateToIdr: fxRate }
+        : { currency: 'IDR' }
     );
     
     // Reset form
     setName('');
     setType('bank');
+    setNewAccountCurrency('IDR');
     setStartingBalance('');
     setAccountNumber('');
     setInitialDebt('');
@@ -450,6 +468,14 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         </div>
       </div>
 
+      {onUpdateFxRates && (
+        <ValasRateBar
+          fxRates={fxRates}
+          onUpdateFxRates={onUpdateFxRates}
+          foreignWalletCount={accounts.filter((a) => a.currency && a.currency !== 'IDR').length}
+        />
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -594,7 +620,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           required
                         />
                       ) : (
-                        <h4 className="font-black text-slate-100 text-base tracking-tight leading-tight mt-1 transition-colors duration-200 group-hover:text-white">{acc.name}</h4>
+                        <>
+                          <h4 className="font-black text-slate-100 text-base tracking-tight leading-tight mt-1 transition-colors duration-200 group-hover:text-white">{acc.name}</h4>
+                          {acc.currency && acc.currency !== 'IDR' && (
+                            <p className="text-xs font-mono tabular-nums text-blue-200 mt-0.5">
+                              Valas {acc.currency}
+                              {acc.foreignBalance !== undefined ? ` · ${formatCurrencyAmount(acc.foreignBalance, acc.currency)}` : ''}
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
                     <div onClick={(e) => editingId === acc.id && e.stopPropagation()} className="shrink-0">
@@ -896,25 +930,29 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   <Calendar className="h-3 w-3 text-slate-400" />
                                   Awal Buku: {acc.openingDate || 'Belum diset'}
                                 </span>
-                                {uiMode === 'advanced' && (
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-xs font-bold ${
-                                      isSyncedWithLedger
-                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                    }`}
-                                    title={
-                                      hasSharedCoaControl
-                                        ? `Sub-ledger kartu: ${formatterIDR.format(recon.ledgerLiability)} · Total COA gabungan: ${formatterIDR.format(recon.coaControlLiability)}`
-                                        : 'Perbandingan usedLimit akun terhadap saldo kewajiban sub-ledger kartu pada Buku Besar COA'
-                                    }
-                                  >
-                                    {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
-                                  </span>
-                                )}
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-xs font-bold ${
+                                    isSyncedWithLedger
+                                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  }`}
+                                  title={
+                                    hasSharedCoaControl
+                                      ? `Sub-ledger kartu: ${formatterIDR.format(recon.ledgerLiability)} · Total COA gabungan: ${formatterIDR.format(recon.coaControlLiability)}`
+                                      : 'Perbandingan usedLimit akun terhadap saldo kewajiban sub-ledger kartu pada Buku Besar COA'
+                                  }
+                                >
+                                  {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
+                                </span>
                               </div>
-                              {uiMode === 'advanced' && (
-                                <>
+                              <details
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-xs text-slate-300"
+                              >
+                                <summary className="cursor-pointer hover:text-white font-semibold select-none">
+                                  Detail Buku Besar COA
+                                </summary>
+                                <div className="mt-1.5 space-y-1.5">
                                   <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-xs">
                                     <div>
                                       <span className="text-slate-400 block">Hutang Awal</span>
@@ -939,8 +977,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                       ID Jurnal Awal: {acc.openingBalanceEntryId}
                                     </p>
                                   )}
-                                </>
-                              )}
+                                </div>
+                              </details>
                             </div>
                           );
                         })()}
@@ -1339,20 +1377,50 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 </div>
               )}
 
+              {!isSelectedCreditOrPaylater && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                    Mata Uang Dompet / Valas
+                  </label>
+                  <select
+                    value={newAccountCurrency}
+                    onChange={(e) => setNewAccountCurrency(e.target.value as CurrencyCode)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {SUPPORTED_CURRENCIES.map((cur) => (
+                      <option key={cur.code} value={cur.code}>
+                        {cur.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  {isSelectedCreditOrPaylater ? 'Limit Kredit / PayLater Maksimal' : 'Saldo Awal'}
+                  {isSelectedCreditOrPaylater
+                    ? 'Limit Kredit / PayLater Maksimal'
+                    : newAccountCurrency === 'IDR'
+                      ? 'Saldo Awal (IDR)'
+                      : `Saldo Awal (${newAccountCurrency})`}
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
+                  <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500 font-mono">
+                    {isSelectedCreditOrPaylater || newAccountCurrency === 'IDR' ? 'Rp' : newAccountCurrency}
+                  </span>
                   <FormattedNumberInput
                     placeholder="0"
                     value={startingBalance}
                     onChange={(val) => setStartingBalance(val)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-mono font-semibold"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-11 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-mono font-semibold"
                     required
                   />
                 </div>
+                {!isSelectedCreditOrPaylater && newAccountCurrency !== 'IDR' && Number(startingBalance) > 0 && (
+                  <p className="text-xs text-blue-700 mt-1 font-mono tabular-nums font-medium">
+                    Setara {formatterIDR.format(convertToIdr(Number(startingBalance), newAccountCurrency, fxRates))} (kurs {formatterIDR.format(getFxRateToIdr(newAccountCurrency, fxRates))})
+                  </p>
+                )}
                 <p className="text-xs text-slate-500 mt-1">
                   {isSelectedCreditOrPaylater 
                     ? 'Total limit maksimal & saldo awal tersimpan di database server agar pembukuan tetap sinkron.' 

@@ -44,6 +44,25 @@ import {
   detect7DayFrequencyVelocityAlerts,
   detectCategorySpendingAnomalies,
 } from './utils/anomalyDetection';
+import {
+  applyBulkEditToTransactions,
+  applyCategorizationRulesToTransactions,
+  buildReimbursementSettlement,
+  BulkEditTransactionPatch,
+  DEFAULT_STARTER_CATEGORIZATION_RULES,
+} from './utils/smartWorkflowEngine';
+import {
+  DEFAULT_FX_RATES_TO_IDR,
+  normalizeFxRates,
+  revalueForeignCurrencyAccounts,
+} from './utils/currencyFxEngine';
+import {
+  enqueueOfflineTransaction,
+  flushOfflineTransactionQueue,
+  loadOfflineTransactionQueue,
+} from './utils/offlineQueueEngine';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineQueueIndicator } from './components/OfflineQueueIndicator';
 import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
 import {
   BackupDetailsDrawer,
@@ -51,13 +70,14 @@ import {
   MiniSparklineStatsRow,
   SpringGlowCard,
 } from './components/SpringGlowCard';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
-  AppUiMode,
   Transaction,
   Account,
   AccountType,
+  CategorizationRule,
   CategoryBudget,
+  CurrencyCode,
   Debt,
   EmergencyFundConfig,
   EmergencyFundTransaction,
@@ -109,18 +129,9 @@ import {
 } from './categoryHierarchy';
 
 import { DashboardTab } from './components/DashboardTab';
-import { TransactionsTab } from './components/TransactionsTab';
-import { BudgetTab } from './components/BudgetTab';
-import { EmergencyFundTab } from './components/EmergencyFundTab';
-import { DebtTab } from './components/DebtTab';
-import { AiAnalysisTab } from './components/AiAnalysisTab';
-import { AccountsTab } from './components/AccountsTab';
-import { InvestmentTab } from './components/InvestmentTab';
 import { LoginScreen } from './components/LoginScreen';
 import { OnboardingModal } from './components/OnboardingModal';
-import { ReportsTab } from './components/ReportsTab';
 import { AdjustingEntryDraft } from './components/AdjustingEntriesPanel';
-import { MasterCategoryManager } from './components/MasterCategoryManager';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BackupDataModal } from './components/BackupDataModal';
 import { AccountingIntegrityModal } from './components/AccountingIntegrityModal';
@@ -129,7 +140,39 @@ import { AuditLogModal } from './components/AuditLogModal';
 import { GlobalQuickAddModal } from './components/GlobalQuickAddModal';
 import { BatchInvestmentPriceModal } from './components/BatchInvestmentPriceModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { getUiModeCopy } from './utils/navigationAndMode';
+
+const TransactionsTab = lazy(() =>
+  import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
+);
+const BudgetTab = lazy(() =>
+  import('./components/BudgetTab').then((m) => ({ default: m.BudgetTab }))
+);
+const EmergencyFundTab = lazy(() =>
+  import('./components/EmergencyFundTab').then((m) => ({ default: m.EmergencyFundTab }))
+);
+const DebtTab = lazy(() =>
+  import('./components/DebtTab').then((m) => ({ default: m.DebtTab }))
+);
+const AiAnalysisTab = lazy(() =>
+  import('./components/AiAnalysisTab').then((m) => ({ default: m.AiAnalysisTab }))
+);
+const AccountsTab = lazy(() =>
+  import('./components/AccountsTab').then((m) => ({ default: m.AccountsTab }))
+);
+const InvestmentTab = lazy(() =>
+  import('./components/InvestmentTab').then((m) => ({ default: m.InvestmentTab }))
+);
+const ReportsTab = lazy(() =>
+  import('./components/ReportsTab').then((m) => ({ default: m.ReportsTab }))
+);
+const MasterCategoryManager = lazy(() =>
+  import('./components/MasterCategoryManager').then((m) => ({ default: m.MasterCategoryManager }))
+);
+import {
+  applyBatchEnvelopeTransfers,
+  applyEnvelopeTransfer,
+  EnvelopeTransferInput,
+} from './utils/budgetBurnRateEngine';
 import { buildUpcomingObligations, QuickAddMode } from './utils/quickAddEngine';
 import {
   applyBatchInvestmentPriceUpdates,
@@ -276,6 +319,35 @@ export default function App() {
   const [tdsBookingPayments, setTdsBookingPayments] = useState<TdsBookingRecord[]>([]);
   const [partyReconciliations, setPartyReconciliations] = useState<PartyLedgerReconciliationRecord[]>([]);
   const [pettyCashEntries, setPettyCashEntries] = useState<PettyCashEntryRecord[]>([]);
+  const [categorizationRules, setCategorizationRules] = useState<CategorizationRule[]>(
+    DEFAULT_STARTER_CATEGORIZATION_RULES
+  );
+  const [fxRates, setFxRates] = useState<Record<string, number>>(DEFAULT_FX_RATES_TO_IDR);
+  const [offlinePendingCount, setOfflinePendingCount] = useState<number>(0);
+
+  // Hydrate user-scoped categorization rules, FX rates, and offline queue from localStorage
+  useEffect(() => {
+    const uname = currentUser?.username;
+    if (!uname) return;
+    try {
+      const savedRules = window.localStorage.getItem(`fin_auto_rules_${uname}`);
+      if (savedRules) {
+        const parsed = JSON.parse(savedRules);
+        if (Array.isArray(parsed)) setCategorizationRules(parsed);
+      }
+      const savedFx = window.localStorage.getItem(`fin_fx_rates_${uname}`);
+      if (savedFx) {
+        const parsedFx = JSON.parse(savedFx);
+        if (parsedFx && typeof parsedFx === 'object') {
+          setFxRates(normalizeFxRates(parsedFx));
+        }
+      }
+      setOfflinePendingCount(loadOfflineTransactionQueue(uname).length);
+    } catch {
+      // Ignore localStorage parse errors safely
+    }
+  }, [currentUser?.username]);
+
   const journalLedger = useMemo(
     () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments),
     [transactions, accounts, coaList, debts, masterCategories, investments]
@@ -636,20 +708,7 @@ export default function App() {
     }
   }, [currentUser, loadingPg, isPgHydrated]);
 
-  // Modals & UI mode (declared before NAV_GROUPS so menu labels adapt cleanly per mode)
-  const [appUiMode, setAppUiMode] = useState<AppUiMode>(() => {
-    if (typeof window === 'undefined') return 'personal';
-    const saved = window.localStorage.getItem('fin_ui_mode');
-    return saved === 'advanced' ? 'advanced' : 'personal';
-  });
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('fin_ui_mode', appUiMode);
-    }
-  }, [appUiMode]);
-
-  // UI Navigation states & Grouped Sub-menus
+  // UI Navigation states & Grouped Sub-menus (always showing full accounting & personal capabilities)
   const NAV_GROUPS = [
     {
       groupName: 'Ringkasan & Analisis',
@@ -662,7 +721,7 @@ export default function App() {
     {
       groupName: 'Aktivitas Harian',
       items: [
-        { id: 'transactions', label: appUiMode === 'personal' ? 'Transaksi & Mutasi' : 'Jurnal Transaksi', icon: ArrowRightLeft },
+        { id: 'transactions', label: 'Jurnal & Transaksi', icon: ArrowRightLeft },
       ],
     },
     {
@@ -683,7 +742,7 @@ export default function App() {
       groupName: 'Pengaturan Data',
       items: [
         { id: 'accounts', label: 'Master Akun & Rekening', icon: Coins },
-        { id: 'master-categories', label: appUiMode === 'personal' ? 'Master Kategori' : 'Master Kategori & COA', icon: FolderTree },
+        { id: 'master-categories', label: 'Master Kategori & COA', icon: FolderTree },
       ],
     },
   ];
@@ -773,20 +832,13 @@ export default function App() {
     setCoaScanResult(scanCoaDuplicatesAndUnused(coaList, accounts, transactions));
   }, [coaList, accounts, transactions, showIntegrityModal, activeTab]);
 
-  // Validate data integrity after PostgreSQL hydration
+  // Validate data integrity quietly after PostgreSQL hydration (results surfaced via Audit Akuntansi badge without arrival popup)
   useEffect(() => {
     if (!currentUser || !isPgHydrated || (accounts.length === 0 && transactions.length === 0)) return;
     if (startupIntegrityCheckedUserRef.current === currentUser.username) return;
     startupIntegrityCheckedUserRef.current = currentUser.username;
-
-    const result = validateMasterIntegrityOnLoad(accounts, coaList, transactions);
-
-    // Only auto-open the heavy accounting integrity modal on login in Advanced / Audit mode;
-    // in Personal mode it remains quietly accessible via the sidebar Integrity badge.
-    if (appUiMode === 'advanced' && (!result.isValid || result.totalIssuesCount > 0)) {
-      setShowIntegrityModal(true);
-    }
-  }, [currentUser, isPgHydrated, accounts, transactions, coaList, appUiMode]);
+    validateMasterIntegrityOnLoad(accounts, coaList, transactions);
+  }, [currentUser, isPgHydrated, accounts, transactions, coaList]);
 
   const handleRestoreData = (restoredData: any) => {
     if (!currentUser) return;
@@ -987,6 +1039,13 @@ export default function App() {
     const nextTdsBookingPayments = Array.isArray(pkg.tdsBookingPayments) ? pkg.tdsBookingPayments : [];
     const nextPartyReconciliations = Array.isArray(pkg.partyReconciliations) ? pkg.partyReconciliations : [];
     const nextPettyCashEntries = Array.isArray(pkg.pettyCashEntries) ? pkg.pettyCashEntries : [];
+    const nextCategorizationRules = Array.isArray((pkg as any).categorizationRules)
+      ? (pkg as any).categorizationRules
+      : null;
+    const nextFxRates =
+      (pkg as any).fxRates && typeof (pkg as any).fxRates === 'object'
+        ? normalizeFxRates((pkg as any).fxRates)
+        : null;
 
     setTransactions(nextTransactions);
     setAccounts(nextAccounts);
@@ -1018,6 +1077,8 @@ export default function App() {
     setTdsBookingPayments(nextTdsBookingPayments);
     setPartyReconciliations(nextPartyReconciliations);
     setPettyCashEntries(nextPettyCashEntries);
+    if (nextCategorizationRules) setCategorizationRules(nextCategorizationRules);
+    if (nextFxRates) setFxRates(nextFxRates);
 
     return {
       transactions: nextTransactions,
@@ -1301,6 +1362,8 @@ export default function App() {
         tdsBookingPayments,
         partyReconciliations,
         pettyCashEntries,
+        categorizationRules,
+        fxRates,
         journalEntries: journalLedger.entries,
         journalLines: journalLedger.lines,
         userFullName: currentUser.fullName,
@@ -1424,6 +1487,8 @@ export default function App() {
     tdsBookingPayments,
     partyReconciliations,
     pettyCashEntries,
+    categorizationRules,
+    fxRates,
     journalLedger,
     currentUser,
     loadingPg,
@@ -1500,6 +1565,19 @@ export default function App() {
       unitName?: string;
     };
   }): boolean => {
+    // Offline capture queue: when browser has no connectivity, save transaction locally and replay once back online
+    if (typeof navigator !== 'undefined' && !navigator.onLine && currentUser?.username) {
+      enqueueOfflineTransaction(currentUser.username, newTx);
+      setOfflinePendingCount(loadOfflineTransactionQueue(currentUser.username).length);
+      showToast({
+        type: 'info',
+        title: 'Disimpan di Antrean Offline',
+        message: `"${newTx.description || newTx.category}" tersimpan secara lokal dan otomatis disinkronkan saat koneksi kembali.`,
+        duration: 4500,
+      });
+      return true;
+    }
+
     // Period Lock Guard: block creating entries inside a closed & locked monthly period
     const lockedPeriod = findLockedClosingForDate(newTx.date, monthlyClosings);
     if (lockedPeriod) {
@@ -1771,6 +1849,18 @@ export default function App() {
       ...(sellFeeOrTax > 0 ? { investmentFeeOrTax: sellFeeOrTax } : {}),
       ...(newTx.investmentTaxTreatment ? { investmentTaxTreatment: newTx.investmentTaxTreatment } : {}),
       ...(investmentCostBasis !== undefined ? { investmentCostBasis } : {}),
+      ...(newTx.isReimbursable ? { isReimbursable: true } : {}),
+      ...(newTx.reimbursementStatus ? { reimbursementStatus: newTx.reimbursementStatus } : {}),
+      ...(newTx.reimbursementCounterparty ? { reimbursementCounterparty: newTx.reimbursementCounterparty } : {}),
+      ...(newTx.linkedReimbursementSourceTxId ? { linkedReimbursementSourceTxId: newTx.linkedReimbursementSourceTxId } : {}),
+      ...(newTx.receiptImageDataUrl ? { receiptImageDataUrl: newTx.receiptImageDataUrl } : {}),
+      ...(newTx.receiptFileName ? { receiptFileName: newTx.receiptFileName } : {}),
+      ...(newTx.receiptAttachedAt ? { receiptAttachedAt: newTx.receiptAttachedAt } : {}),
+      ...(newTx.receiptNote ? { receiptNote: newTx.receiptNote } : {}),
+      ...(newTx.originalCurrency ? { originalCurrency: newTx.originalCurrency } : {}),
+      ...(newTx.originalAmount !== undefined ? { originalAmount: newTx.originalAmount } : {}),
+      ...(newTx.fxRateToIdr !== undefined ? { fxRateToIdr: newTx.fxRateToIdr } : {}),
+      ...(newTx.matchedRuleId ? { matchedRuleId: newTx.matchedRuleId } : {}),
     };
 
     setTransactions((prev) => [tx, ...prev]);
@@ -2119,6 +2209,12 @@ export default function App() {
         description: row.description.trim() || row.category,
         amount: amt,
         ...(linkedEmergencyTxId ? { linkedEmergencyTxId } : {}),
+        ...(row.isReimbursable ? { isReimbursable: true } : {}),
+        ...(row.reimbursementStatus ? { reimbursementStatus: row.reimbursementStatus } : {}),
+        ...(row.reimbursementCounterparty ? { reimbursementCounterparty: row.reimbursementCounterparty } : {}),
+        ...(row.coaDebitCode ? { coaDebitCode: row.coaDebitCode } : {}),
+        ...(row.coaCreditCode ? { coaCreditCode: row.coaCreditCode } : {}),
+        ...(row.matchedRuleId ? { matchedRuleId: row.matchedRuleId } : {}),
       };
 
       createdTxs.push(tx);
@@ -2832,6 +2928,157 @@ export default function App() {
     );
   };
 
+  const handleUpdateCategorizationRules = (nextRules: CategorizationRule[]) => {
+    setCategorizationRules(nextRules);
+    if (currentUser?.username) {
+      try {
+        window.localStorage.setItem(`fin_auto_rules_${currentUser.username}`, JSON.stringify(nextRules));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  };
+
+  const handleApplyRulesRetroactively = (): number => {
+    const res = applyCategorizationRulesToTransactions(transactions, categorizationRules);
+    if (res.updatedCount > 0) {
+      setTransactions(res.transactions);
+    }
+    return res.updatedCount;
+  };
+
+  const handleBulkEditTransactions = (
+    selectedIds: string[],
+    patch: BulkEditTransactionPatch
+  ): number => {
+    const res = applyBulkEditToTransactions(transactions, selectedIds, patch);
+    if (res.updatedCount > 0) {
+      setTransactions(res.transactions);
+      // If accountId changed on any selected row, recompute account balances cleanly
+      if (patch.accountId) {
+        setAccounts((prev) => applyTransactionsToAccounts(prev, res.transactions));
+      }
+    }
+    return res.updatedCount;
+  };
+
+  const handleBulkDeleteTransactions = (selectedIds: string[]): number => {
+    let deleted = 0;
+    selectedIds.forEach((id) => {
+      if (handleDeleteTransaction(id)) deleted += 1;
+    });
+    return deleted;
+  };
+
+  const handleSettleReimbursement = (sourceTx: Transaction, receivingAccountId: string) => {
+    const built = buildReimbursementSettlement(sourceTx, receivingAccountId);
+    const settlementId = generateUniqueId('tx-reimb');
+    const ok = handleAddTransaction({
+      id: settlementId,
+      ...built.settlementTransaction,
+    });
+    if (ok) {
+      setTransactions((prev) =>
+        prev.map((tx) =>
+          tx.id === sourceTx.id
+            ? {
+                ...tx,
+                ...built.updatedSourcePatch,
+                reimbursedTransactionId: settlementId,
+              }
+            : tx
+        )
+      );
+      showToast({
+        type: 'success',
+        title: 'Talangan Lunas & Dicatat',
+        message: `Penggantian ${formatCurrencyIDR(Math.abs(sourceTx.amount))} masuk ke dompet (Cr 1150 Piutang).`,
+      });
+    }
+  };
+
+  const handleSaveTransactionReceipt = (
+    txId: string,
+    receipt: {
+      receiptImageDataUrl?: string;
+      receiptFileName?: string;
+      receiptAttachedAt?: string;
+      receiptNote?: string;
+    }
+  ) => {
+    setTransactions((prev) =>
+      prev.map((tx) =>
+        tx.id === txId
+          ? {
+              ...tx,
+              receiptImageDataUrl: receipt.receiptImageDataUrl,
+              receiptFileName: receipt.receiptFileName,
+              receiptAttachedAt: receipt.receiptAttachedAt,
+              receiptNote: receipt.receiptNote,
+            }
+          : tx
+      )
+    );
+  };
+
+  const handleUpdateFxRates = (nextRates: Record<string, number>, revalueWallets = true) => {
+    const normalized = normalizeFxRates(nextRates);
+    setFxRates(normalized);
+    if (currentUser?.username) {
+      try {
+        window.localStorage.setItem(`fin_fx_rates_${currentUser.username}`, JSON.stringify(normalized));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    if (revalueWallets) {
+      setAccounts((prev) => revalueForeignCurrencyAccounts(prev, normalized).accounts);
+    }
+  };
+
+  const handleFlushOfflineQueue = () => {
+    const uname = currentUser?.username;
+    if (!uname) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showToast({
+        type: 'warning',
+        title: 'Masih Offline',
+        message: 'Tunggu koneksi internet kembali untuk menyinkronkan antrean transaksi.',
+      });
+      return;
+    }
+    const res = flushOfflineTransactionQueue(uname, (payload) => handleAddTransaction(payload));
+    setOfflinePendingCount(res.remainingCount);
+    if (res.flushedCount > 0) {
+      showToast({
+        type: 'success',
+        title: 'Antrean Offline Tersinkron',
+        message: `${res.flushedCount} transaksi offline berhasil diposting ke buku besar.`,
+      });
+    }
+  };
+
+  useEffect(() => {
+    const onBackOnline = () => {
+      const uname = currentUser?.username;
+      if (!uname) return;
+      const queued = loadOfflineTransactionQueue(uname);
+      if (queued.length > 0) {
+        const res = flushOfflineTransactionQueue(uname, (payload) => handleAddTransaction(payload));
+        setOfflinePendingCount(res.remainingCount);
+        if (res.flushedCount > 0) {
+          showToast({
+            type: 'success',
+            title: 'Koneksi Kembali — Antrean Disinkronkan',
+            message: `${res.flushedCount} transaksi offline otomatis dicatat ke buku besar.`,
+          });
+        }
+      }
+    };
+    window.addEventListener('online', onBackOnline);
+    return () => window.removeEventListener('online', onBackOnline);
+  }, [currentUser?.username, monthlyClosings]);
+
   const handleAddAccount = (
     name: string,
     type: AccountType,
@@ -2842,7 +3089,8 @@ export default function App() {
     interestRate?: number,
     minPayment?: number,
     openingDate?: string,
-    iconKey?: string
+    iconKey?: string,
+    currencyMeta?: { currency: CurrencyCode; foreignBalance?: number; fxRateToIdr?: number }
   ) => {
     const newAcc = createAccountRecord({
       id: generateUniqueId('acc'),
@@ -2857,7 +3105,14 @@ export default function App() {
       openingDate,
     });
     const cleanedIcon = iconKey?.trim() || undefined;
-    setAccounts((prev) => [...prev, cleanedIcon ? { ...newAcc, iconKey: cleanedIcon } : newAcc]);
+    const enrichedAcc: Account = {
+      ...newAcc,
+      ...(cleanedIcon ? { iconKey: cleanedIcon } : {}),
+      ...(currencyMeta?.currency ? { currency: currencyMeta.currency } : {}),
+      ...(currencyMeta?.foreignBalance !== undefined ? { foreignBalance: currencyMeta.foreignBalance } : {}),
+      ...(currencyMeta?.fxRateToIdr !== undefined ? { fxRateToIdr: currencyMeta.fxRateToIdr } : {}),
+    };
+    setAccounts((prev) => [...prev, enrichedAcc]);
     if (cleanedIcon) {
       setReferenceCatalog((prev) => ({
         ...prev,
@@ -2872,7 +3127,7 @@ export default function App() {
       action: 'account.created',
       summary: `Menambahkan akun ${type} "${name}" dengan saldo awal ${formatCurrencyIDR(startingBalance)}.`,
       entityId: newAcc.id,
-      metadata: { type, startingBalance, initialDebt },
+      metadata: { type, startingBalance, initialDebt, currency: currencyMeta?.currency || 'IDR' },
     });
   };
 
@@ -2905,6 +3160,64 @@ export default function App() {
       action: 'budget.limit_updated',
       summary: `Batas anggaran "${category}" diperbarui menjadi ${formatCurrencyIDR(newLimit)}.`,
       metadata: { category, newLimit },
+    });
+  };
+
+  const handleRebalanceBudgetEnvelope = (
+    fromCategory: string,
+    toCategory: string,
+    amount: number
+  ) => {
+    const result = applyEnvelopeTransfer(budgets, fromCategory, toCategory, amount);
+    if (!result.ok) {
+      showToast({
+        type: 'warning',
+        title: 'Gagal Geser Amplop',
+        message: result.error || 'Periksa kembali kategori sumber dan nominal amplop.',
+      });
+      return;
+    }
+
+    setBudgets(result.nextBudgets);
+    recordAuditEvent({
+      domain: 'budget',
+      action: 'budget.envelope_rebalanced',
+      summary: `Geser amplop ${formatCurrencyIDR(result.appliedAmount)} dari "${fromCategory}" ke "${toCategory}".`,
+      metadata: { fromCategory, toCategory, amount: result.appliedAmount },
+    });
+    showToast({
+      type: 'success',
+      title: 'Amplop Anggaran Digeser',
+      message: `${formatCurrencyIDR(result.appliedAmount)} dipindahkan dari ${fromCategory} ke ${toCategory} tanpa mengubah total anggaran.`,
+    });
+  };
+
+  const handleBatchRebalanceEnvelopes = (transfers: EnvelopeTransferInput[]) => {
+    if (transfers.length === 0) return;
+    const result = applyBatchEnvelopeTransfers(budgets, transfers);
+    if (result.appliedCount === 0) {
+      showToast({
+        type: 'warning',
+        title: 'Tidak Ada Perpindahan Diterapkan',
+        message: 'Limit amplop sumber tidak mencukupi untuk menerapkan saran.',
+      });
+      return;
+    }
+
+    setBudgets(result.nextBudgets);
+    recordAuditEvent({
+      domain: 'budget',
+      action: 'budget.envelope_batch_rebalanced',
+      summary: `Menerapkan ${result.appliedCount} geser amplop (total ${formatCurrencyIDR(result.totalMoved)}).`,
+      metadata: {
+        appliedCount: result.appliedCount,
+        totalMoved: result.totalMoved,
+      },
+    });
+    showToast({
+      type: 'success',
+      title: 'Rebalance Amplop Selesai',
+      message: `${result.appliedCount} perpindahan amplop (${formatCurrencyIDR(result.totalMoved)}) berhasil diterapkan.`,
     });
   };
 
@@ -4802,9 +5115,9 @@ export default function App() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-400">Mode Antarmuka</span>
+                  <span className="text-slate-400">Standar Pembukuan</span>
                   <span className="font-semibold text-blue-300">
-                    {appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}
+                    Lengkap (COA &amp; PSAK)
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
@@ -5254,7 +5567,7 @@ export default function App() {
                                   `Status: ${pgCardStatus}`,
                                   `Akun: ${currentUser.fullName || currentUser.username} (@${currentUser.username})`,
                                   `ID: ${syncUserId}`,
-                                  `Mode: ${appUiMode === 'advanced' ? 'Akuntansi Lanjutan' : 'Personal'}`,
+                                  `Standar: Lengkap (COA & PSAK)`,
                                   `Percobaan: #${pgReloadCounter + 1}`,
                                   pgCardNote.trim() ? `Catatan: ${pgCardNote.trim()}` : '',
                                 ]
@@ -5627,9 +5940,7 @@ export default function App() {
                   onClick={() => toggleNavGroup(systemGroupName)}
                   className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group"
                 >
-                  <span className="truncate">
-                    {appUiMode === 'personal' ? 'Keamanan & Sistem' : systemGroupName}
-                  </span>
+                  <span className="truncate">{systemGroupName}</span>
                   {isSystemOpen ? (
                     <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   ) : (
@@ -5639,36 +5950,34 @@ export default function App() {
 
                 {isSystemOpen && (
                   <div className="space-y-0.5 pl-1">
-                    {(appUiMode === 'advanced' || totalSyncedIssues > 0) && (
-                      <button
-                        type="button"
-                        onClick={() => setShowIntegrityModal(true)}
-                        title={
-                          glAccountMismatchCount > 0
-                            ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                            : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
-                        }
-                        className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          {totalSyncedIssues > 0 ? (
-                            <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                          ) : (
-                            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                          )}
-                          <span className="truncate">Audit Akuntansi</span>
-                        </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowIntegrityModal(true)}
+                      title={
+                        glAccountMismatchCount > 0
+                          ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
+                          : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                      }
+                      className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
                         {totalSyncedIssues > 0 ? (
-                          <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
-                            {totalSyncedIssues}
-                          </span>
+                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
                         ) : (
-                          <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
-                            OK
-                          </span>
+                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
                         )}
-                      </button>
-                    )}
+                        <span className="truncate">Audit Akuntansi</span>
+                      </span>
+                      {totalSyncedIssues > 0 ? (
+                        <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
+                          {totalSyncedIssues}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
+                          OK
+                        </span>
+                      )}
+                    </button>
 
                     <button
                       type="button"
@@ -5715,41 +6024,6 @@ export default function App() {
           </div>
         )}
 
-        <div className="px-3.5 pb-2 pt-1 shrink-0 space-y-1.5">
-          <div className="text-xs font-semibold text-slate-300 px-1 flex items-center justify-between">
-            <span>Mode Tampilan</span>
-            <span className={appUiMode === 'personal' ? 'text-emerald-300' : 'text-blue-300'}>
-              {appUiMode === 'personal' ? 'Ringkas' : 'Lengkap'}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-800 border border-slate-700">
-            <button
-              type="button"
-              aria-pressed={appUiMode === 'personal'}
-              onClick={() => setAppUiMode('personal')}
-              title="Mode Personal Ringkas: fokus keuangan pribadi, sembunyikan fitur akuntansi perusahaan/COA"
-              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'personal'
-                  ? 'bg-emerald-700 text-white'
-                  : 'text-slate-300 hover:text-white'
-                }`}
-            >
-              Personal
-            </button>
-            <button
-              type="button"
-              aria-pressed={appUiMode === 'advanced'}
-              onClick={() => setAppUiMode('advanced')}
-              title="Mode Usaha & Audit Lengkap: tampilkan COA, Buku Besar, Adjusting Entries, 7-Pilar Audit Pack & Diagnostik DB"
-              className={`py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'advanced'
-                  ? 'bg-blue-700 text-white'
-                  : 'text-slate-300 hover:text-white'
-                }`}
-            >
-              Usaha / Audit
-            </button>
-          </div>
-        </div>
-
         {/* Help Onboarding Trigger */}
         <div className="px-3.5 pb-2.5 pt-1 shrink-0">
           <button
@@ -5780,6 +6054,8 @@ export default function App() {
               </p>
             </div>
           </div>
+
+          <PWAInstallButton variant="sidebar" />
 
           <button
             type="button"
@@ -5817,32 +6093,13 @@ export default function App() {
               {activeTab === 'emergency-fund' && 'Dana Darurat'}
               {activeTab === 'debts' && 'Utang & Cicilan KPR'}
               {activeTab === 'investments' && 'Investasi & Portofolio'}
-              {activeTab === 'reports' && (appUiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan (PSAK)')}
+              {activeTab === 'reports' && 'Laporan Keuangan (PSAK)'}
               {activeTab === 'ai-analysis' && 'Analisis Pengeluaran'}
-              {activeTab === 'master-categories' && 'Kategori & Pengaturan Data'}
+              {activeTab === 'master-categories' && 'Master Kategori & COA'}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {(() => {
-              const modeCopy = getUiModeCopy(appUiMode);
-              return (
-                <button
-                  type="button"
-                  aria-pressed={appUiMode === 'personal'}
-                  onClick={() => setAppUiMode(appUiMode === 'personal' ? 'advanced' : 'personal')}
-                  title={modeCopy.modeSwitchTooltip}
-                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    appUiMode === 'personal'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                      : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
-                  }`}
-                >
-                  <span className="hidden sm:inline text-slate-600 font-medium">Mode:</span>
-                  <span>{modeCopy.modeShortLabel}</span>
-                </button>
-              );
-            })()}
+          <div className="flex items-center shrink-0">
             <div className="text-right">
               <p className="text-xs text-slate-600 font-medium leading-tight">
                 Total Kas &amp; Bank
@@ -5945,34 +6202,32 @@ export default function App() {
                 return (
                   <div className="space-y-1">
                     <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                      {appUiMode === 'personal' ? 'Keamanan & Sistem' : 'Audit, Keamanan & Sistem'}
+                      Audit, Keamanan &amp; Sistem
                     </div>
-                    {(appUiMode === 'advanced' || totalSyncedIssues > 0) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          setShowIntegrityModal(true);
-                        }}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          {totalSyncedIssues > 0 ? (
-                            <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                          ) : (
-                            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                          )}
-                          <span>Audit Akuntansi</span>
-                        </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowIntegrityModal(true);
+                      }}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
                         {totalSyncedIssues > 0 ? (
-                          <span className="font-mono tabular-nums text-rose-400">
-                            {totalSyncedIssues}
-                          </span>
+                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
                         ) : (
-                          <span className="text-xs text-emerald-400">OK</span>
+                          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
                         )}
-                      </button>
-                    )}
+                        <span>Audit Akuntansi</span>
+                      </span>
+                      {totalSyncedIssues > 0 ? (
+                        <span className="font-mono tabular-nums text-rose-400">
+                          {totalSyncedIssues}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-emerald-400">OK</span>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -6006,38 +6261,6 @@ export default function App() {
                       <Shield className="h-4 w-4 text-blue-400 shrink-0" />
                       <span>Backup</span>
                     </button>
-                    <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 space-y-2">
-                      <div className="text-xs font-semibold text-slate-300 flex items-center justify-between px-1">
-                        <span>Mode Tampilan</span>
-                        <span className={appUiMode === 'personal' ? 'text-emerald-300' : 'text-blue-300'}>
-                          {appUiMode === 'personal' ? 'Personal' : 'Usaha / Audit'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          aria-pressed={appUiMode === 'personal'}
-                          onClick={() => setAppUiMode('personal')}
-                          className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'personal'
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-slate-900 text-slate-300 hover:text-white'
-                            }`}
-                        >
-                          Personal
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={appUiMode === 'advanced'}
-                          onClick={() => setAppUiMode('advanced')}
-                          className={`min-h-[44px] py-2 px-2 rounded-md text-xs font-semibold transition ${appUiMode === 'advanced'
-                              ? 'bg-blue-700 text-white'
-                              : 'bg-slate-900 text-slate-300 hover:text-white'
-                            }`}
-                        >
-                          Usaha / Audit
-                        </button>
-                      </div>
-                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -6054,6 +6277,7 @@ export default function App() {
               })()}
 
               <div className="pt-3 border-t border-slate-800 space-y-2.5">
+                <PWAInstallButton variant="drawer" />
                 <div className="flex items-center gap-3 px-3 py-2 bg-slate-800/60 rounded-xl border border-slate-800">
                   <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-xs shrink-0">
                     {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
@@ -6084,16 +6308,31 @@ export default function App() {
           className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
         >
           <div className="w-full max-w-[1440px] mx-auto">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: 'easeInOut' }}
-                className="min-w-0 w-full"
-              >
-                {activeTab === 'dashboard' && (
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  aria-label="Memuat modul"
+                  className="space-y-4 py-2"
+                >
+                  <div className="h-28 rounded-xl bg-white border border-slate-200" />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="h-44 rounded-xl bg-white border border-slate-200" />
+                    <div className="h-44 rounded-xl bg-white border border-slate-200" />
+                  </div>
+                </div>
+              }
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: 'easeInOut' }}
+                  className="min-w-0 w-full"
+                >
+                  {activeTab === 'dashboard' && (
                   <DashboardTab
                     transactions={transactions}
                     accounts={accountsWithIcons}
@@ -6108,7 +6347,7 @@ export default function App() {
                     savingsGoals={savingsGoals}
                     savingsGoalCategories={referenceCatalog.savingsGoalCategories}
                     taxConfig={referenceCatalog.taxConfig}
-                    uiMode={appUiMode}
+                    uiMode="advanced"
                     onAddSavingsGoal={handleAddSavingsGoal}
                     onUpdateSavingsGoal={handleUpdateSavingsGoal}
                     onDeleteSavingsGoal={handleDeleteSavingsGoal}
@@ -6152,7 +6391,7 @@ export default function App() {
                     kprCoaMapping={kprCoaMapping}
                     preselectedPayDebtId={pendingPayDebtId}
                     onClearPreselectedPayDebt={() => setPendingPayDebtId(null)}
-                    uiMode={appUiMode}
+                    uiMode="advanced"
                     onAddTransaction={handleAddTransaction}
                     onBatchImportTransactions={handleBatchImportTransactions}
                     onDeleteTransaction={handleDeleteTransaction}
@@ -6163,6 +6402,13 @@ export default function App() {
                     onToggleRecurringTransaction={handleToggleRecurringTransaction}
                     onManualRunRecurring={handleManualRunRecurringTransaction}
                     onBatchUpdateCategories={handleBatchUpdateCategories}
+                    categorizationRules={categorizationRules}
+                    onUpdateCategorizationRules={handleUpdateCategorizationRules}
+                    onApplyRulesRetroactively={handleApplyRulesRetroactively}
+                    onBulkEditTransactions={handleBulkEditTransactions}
+                    onBulkDeleteTransactions={handleBulkDeleteTransactions}
+                    onSettleReimbursement={handleSettleReimbursement}
+                    onSaveTransactionReceipt={handleSaveTransactionReceipt}
                   />
                 )}
 
@@ -6173,7 +6419,7 @@ export default function App() {
                     journalLines={journalLedger.lines}
                     coaList={coaList}
                     onUpdateAccounts={setAccounts}
-                    uiMode={appUiMode}
+                    uiMode="advanced"
                     onUpdateAccountBalance={handleUpdateAccountBalance}
                     onUpdateAccountIcon={handleUpdateAccountIcon}
                     onUpdateAccountNumber={handleUpdateAccountNumber}
@@ -6182,6 +6428,8 @@ export default function App() {
                     onDeleteAccount={handleDeleteAccount}
                     onTransferFunds={handleTransferFunds}
                     onAddTransaction={handleAddTransaction}
+                    fxRates={fxRates}
+                    onUpdateFxRates={handleUpdateFxRates}
                   />
                 )}
 
@@ -6190,14 +6438,19 @@ export default function App() {
                     accounts={accountsWithIcons}
                     budgets={budgets}
                     transactions={transactions}
+                    debts={debts}
+                    recurringTransactions={recurringTransactions}
                     masterCategories={masterCategories}
                     onUpdateBudgetLimit={handleUpdateBudgetLimit}
+                    onRebalanceBudgetEnvelope={handleRebalanceBudgetEnvelope}
+                    onBatchRebalanceEnvelopes={handleBatchRebalanceEnvelopes}
                     onAddBudgetCategory={handleAddBudgetCategory}
                     onDeleteBudgetCategory={handleDeleteBudgetCategory}
                     onNavigateToAccounts={() => {
                       setActiveTab('accounts');
                       scrollWorkspaceToTop();
                     }}
+                    onOpenQuickAddBills={() => openQuickAdd('bills')}
                   />
                 )}
 
@@ -6287,8 +6540,7 @@ export default function App() {
                       }}
                       onOpenBackupModal={() => setShowBackupModal(true)}
                       onUpdateAccounts={(updated) => setAccounts(updated)}
-                      uiMode={appUiMode}
-                      onChangeUiMode={setAppUiMode}
+                      uiMode="advanced"
                       onFactoryReset={() => {
                         const { resetAccounts } = factoryResetMasterData();
                         setAccounts(resetAccounts);
@@ -6372,8 +6624,7 @@ export default function App() {
                     onRescanCoa={handleRescanCoa}
                     initialReport={pendingReportId}
                     onConsumeInitialReport={() => setPendingReportId(null)}
-                    uiMode={appUiMode}
-                    onChangeUiMode={setAppUiMode}
+                    uiMode="advanced"
                   />
                 )}
 
@@ -6390,7 +6641,7 @@ export default function App() {
                     masterCategories={masterCategories}
                     savingsGoals={savingsGoals}
                     investmentGoals={investmentGoals}
-                    uiMode={appUiMode}
+                    uiMode="advanced"
                     externalCleanupTarget={pendingSmartCleanupTarget}
                     onApplyBudgetSuggestion={handleApplyBudgetSuggestion}
                     onBatchApplyBudgets={handleBatchApplyBudgetSuggestions}
@@ -6401,14 +6652,14 @@ export default function App() {
                     onApplyDebtStrategy={handleApplyAiDebtStrategy}
                   />
                 )}
-              </motion.div>
-            </AnimatePresence>
+                </motion.div>
+              </AnimatePresence>
+            </Suspense>
           </div>
         </main>
 
-        {/* MODERN FOOTER */}
-        <footer className="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400 font-bold uppercase tracking-widest shrink-0">
-          <p>Nusantara Wealth Keuangan AI • Powered by Gemini & Professional Polish Design</p>
+        <footer className="hidden lg:block bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500 font-medium shrink-0">
+          <p>Nusantara Wealth · Manajemen Keuangan &amp; Pembukuan PSAK</p>
         </footer>
 
         {/* Onboarding Tutorial Modal */}
@@ -6663,7 +6914,7 @@ export default function App() {
           initialMode={quickAddInitialMode}
           onClose={closeQuickAdd}
           userId={currentUser?.username}
-          uiMode={appUiMode}
+          uiMode="advanced"
           accounts={accountsWithIcons}
           transactions={transactions}
           budgets={budgets}
@@ -6672,6 +6923,8 @@ export default function App() {
           masterCategories={masterCategories}
           coaList={coaList}
           kprCoaMapping={kprCoaMapping}
+          categorizationRules={categorizationRules}
+          fxRates={fxRates}
           onAddTransaction={handleAddTransaction}
           onTransferFunds={handleTransferFunds}
           onSettleRecurringBill={handleSettleRecurringBill}
@@ -6692,6 +6945,12 @@ export default function App() {
             setActiveTab('investments');
             scrollWorkspaceToTop();
           }}
+        />
+
+        {/* OFFLINE CAPTURE QUEUE INDICATOR */}
+        <OfflineQueueIndicator
+          pendingCount={offlinePendingCount}
+          onSyncNow={handleFlushOfflineQueue}
         />
 
         {/* GLOBAL TOAST NOTIFICATIONS */}

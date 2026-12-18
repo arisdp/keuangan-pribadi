@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { logger } from '../utils/logger';
 import { apiFetch } from '../apiClient';
 import { motion, AnimatePresence } from 'motion/react';
-import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig, AppUiMode } from '../types';
+import { Transaction, Account, TransactionType, ReceiptType, CategoryBudget, Debt, InvestmentAsset, RecurringTransaction, KprCoaMappingConfig, AppUiMode, CategorizationRule } from '../types';
 import {
   CategoryNode,
   flattenCategoryHierarchy,
@@ -14,8 +14,13 @@ import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
 import { BankStatementImportModal, ImportedTransactionInput } from './BankStatementImportModal';
+import { AutoCategorizationRulesModal } from './AutoCategorizationRulesModal';
+import { ReceiptAttachmentModal } from './ReceiptAttachmentModal';
+import { BulkTransactionToolbar, ReimbursementTrackerPanel } from './ReimbursementAndBulkToolbar';
+import { BulkEditTransactionPatch } from '../utils/smartWorkflowEngine';
+import { formatCurrencyAmount } from '../utils/currencyFxEngine';
 import { ResolvedStatementFormat } from '../utils/statementImporter';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload } from 'lucide-react';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Wand2 } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
@@ -89,6 +94,21 @@ interface TransactionsTabProps {
   onToggleRecurringTransaction?: (id: string) => void;
   onManualRunRecurring?: (id: string) => void;
   onBatchUpdateCategories?: (updates: { id: string; category: string }[]) => void;
+  categorizationRules?: CategorizationRule[];
+  onUpdateCategorizationRules?: (nextRules: CategorizationRule[]) => void;
+  onApplyRulesRetroactively?: () => number;
+  onBulkEditTransactions?: (selectedIds: string[], patch: BulkEditTransactionPatch) => number;
+  onBulkDeleteTransactions?: (selectedIds: string[]) => number;
+  onSettleReimbursement?: (sourceTx: Transaction, receivingAccountId: string) => void;
+  onSaveTransactionReceipt?: (
+    txId: string,
+    receipt: {
+      receiptImageDataUrl?: string;
+      receiptFileName?: string;
+      receiptAttachedAt?: string;
+      receiptNote?: string;
+    }
+  ) => void;
 }
 
 export const TransactionsTab: React.FC<TransactionsTabProps> = ({
@@ -115,8 +135,18 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onToggleRecurringTransaction,
   onManualRunRecurring,
   onBatchUpdateCategories,
+  categorizationRules = [],
+  onUpdateCategorizationRules,
+  onApplyRulesRetroactively,
+  onBulkEditTransactions,
+  onBulkDeleteTransactions,
+  onSettleReimbursement,
+  onSaveTransactionReceipt,
 }) => {
   const [isStatementImportOpen, setIsStatementImportOpen] = useState(false);
+  const [isAutoRulesModalOpen, setIsAutoRulesModalOpen] = useState(false);
+  const [receiptModalTx, setReceiptModalTx] = useState<Transaction | null>(null);
+  const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
   // Combine explicit debts with credit/paylater accounts that have bills
   const accountDebts = accounts
     .filter(a => isCreditAccount(a) && getAccountCreditBill(a) > 0)
@@ -1616,6 +1646,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               >
                 <Upload className="h-3.5 w-3.5 shrink-0" />
                 <span>Impor Mutasi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsAutoRulesModalOpen(true)}
+                className="px-2.5 py-1 max-sm:min-h-[40px] rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border bg-white hover:bg-slate-50 text-slate-700 border-slate-300"
+                title="Kelola aturan auto-kategorisasi permanen untuk mutasi bank & Catat Cepat"
+              >
+                <Wand2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span>Aturan ({categorizationRules.filter((r) => r.isActive).length})</span>
               </button>
               {allDebts.filter((d) => d.balance > 0).length > 0 && (
                 <button
@@ -3847,6 +3886,52 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           )}
         </AnimatePresence>
 
+        {/* Panel Talangan / Reimburse Aktif & Bulk Edit Toolbar */}
+        <div className="space-y-3 mb-3">
+          {onSettleReimbursement && (
+            <ReimbursementTrackerPanel
+              transactions={transactions}
+              accounts={accounts}
+              onSettleReimbursement={onSettleReimbursement}
+            />
+          )}
+          <BulkTransactionToolbar
+            selectedCount={selectedTxIds.size}
+            categories={Array.from(
+              new Set([
+                ...flattenCategoryHierarchy(masterCategories).map((n) => n.name),
+                ...transactions.map((t) => t.category).filter(Boolean),
+              ])
+            ).sort()}
+            accounts={accounts}
+            onClearSelection={() => setSelectedTxIds(new Set())}
+            onApplyBulkEdit={(patch) => {
+              const ids = Array.from(selectedTxIds);
+              if (onBulkEditTransactions) {
+                const count = onBulkEditTransactions(ids, patch);
+                showToast({
+                  type: 'success',
+                  title: `${count} transaksi berhasil diperbarui secara massal.`,
+                });
+              }
+              setSelectedTxIds(new Set());
+            }}
+            onBulkDelete={
+              onBulkDeleteTransactions
+                ? () => {
+                    const ids = Array.from(selectedTxIds);
+                    const count = onBulkDeleteTransactions(ids);
+                    showToast({
+                      type: 'info',
+                      title: `${count} transaksi terpilih dihapus.`,
+                    });
+                    setSelectedTxIds(new Set());
+                  }
+                : undefined
+            }
+          />
+        </div>
+
         {/* Transaction Table */}
         <div className="overflow-x-auto">
           {filteredTransactions.length === 0 ? (
@@ -3857,6 +3942,24 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-600 uppercase font-semibold text-xs border-b border-slate-100">
                 <tr>
+                  <th className="py-3 pl-4 pr-2 w-9">
+                    <input
+                      type="checkbox"
+                      aria-label="Pilih semua transaksi tampil"
+                      checked={
+                        filteredTransactions.length > 0 &&
+                        filteredTransactions.every((t) => selectedTxIds.has(t.id))
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedTxIds(new Set(filteredTransactions.map((t) => t.id)));
+                        } else {
+                          setSelectedTxIds(new Set());
+                        }
+                      }}
+                      className="rounded border-slate-300 text-blue-600 cursor-pointer"
+                    />
+                  </th>
                   <th className="py-3 px-4">Tanggal</th>
                   <th className="py-3 px-4">Akun</th>
                   <th className="py-3 px-4">Kategori</th>
@@ -3870,6 +3973,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   {filteredTransactions.map((tx) => {
                     const acc = accounts.find(a => a.id === tx.accountId);
                     const isNewlyAdded = newlyAddedTxIds.has(tx.id);
+                    const isSelected = selectedTxIds.has(tx.id);
                     return (
                       <motion.tr
                         key={tx.id}
@@ -3878,7 +3982,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           opacity: 1,
                           y: 0,
                           scale: 1,
-                          backgroundColor: isNewlyAdded ? 'rgba(219, 234, 254, 0.3)' : 'rgba(255, 255, 255, 0)',
+                          backgroundColor: isSelected
+                            ? 'rgba(239, 246, 255, 0.85)'
+                            : isNewlyAdded
+                              ? 'rgba(219, 234, 254, 0.3)'
+                              : 'rgba(255, 255, 255, 0)',
                         }}
                         exit={{
                           opacity: 0,
@@ -3891,6 +3999,22 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           isNewlyAdded ? 'animate-highlight-row font-semibold' : ''
                         }`}
                       >
+                        <td className="py-3.5 pl-4 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih transaksi ${tx.description}`}
+                            checked={isSelected}
+                            onChange={(e) => {
+                              setSelectedTxIds((prev) => {
+                                const next = new Set(prev);
+                                if (e.target.checked) next.add(tx.id);
+                                else next.delete(tx.id);
+                                return next;
+                              });
+                            }}
+                            className="rounded border-slate-300 text-blue-600 cursor-pointer"
+                          />
+                        </td>
                         <td className="py-3.5 px-4 font-mono text-slate-500 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <span>{tx.date}</span>
@@ -3929,8 +4053,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             </span>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-slate-800 font-medium max-w-[200px]" title={tx.description}>
+                        <td className="py-3.5 px-4 text-slate-800 font-medium max-w-[240px]" title={tx.description}>
                           <div className="truncate font-semibold">{tx.description}</div>
+                          {tx.isReimbursable && (
+                            <div className="mt-0.5 text-xs font-medium text-amber-800 truncate">
+                              Talangan ({tx.reimbursementCounterparty || 'Piutang 1150'}) ·{' '}
+                              {tx.reimbursementStatus === 'reimbursed' ? 'Sudah Diganti' : 'Menunggu Penggantian'}
+                            </div>
+                          )}
+                          {tx.originalCurrency && tx.originalCurrency !== 'IDR' && tx.originalAmount !== undefined && (
+                            <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 truncate">
+                              Asal: {formatCurrencyAmount(tx.originalAmount, tx.originalCurrency)}
+                              {tx.fxRateToIdr ? ` · Kurs ${formatterIDR.format(tx.fxRateToIdr)}` : ''}
+                            </div>
+                          )}
                           {(() => {
                             const coaInfo = resolveTransactionCoaCodes(tx, accounts, storedCoaList, kprCoaMapping);
                             if ((tx.coaDebitCode && tx.coaCreditCode) || coaInfo.isKprRelated) {
@@ -3965,13 +4101,29 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           {tx.type === 'income' ? '+' : '-'} {formatterIDR.format(tx.amount)}
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          <button
-                            onClick={() => handleDeleteTx(tx)}
-                            className="p-1.5 hover:bg-rose-50 rounded text-slate-500 hover:text-rose-700 transition cursor-pointer"
-                            title="Hapus Transaksi"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            {onSaveTransactionReceipt && (
+                              <button
+                                type="button"
+                                onClick={() => setReceiptModalTx(tx)}
+                                className={`p-1.5 rounded transition cursor-pointer ${
+                                  tx.receiptImageDataUrl
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                                }`}
+                                title={tx.receiptImageDataUrl ? 'Lihat / Ubah Bukti Struk Terlampir' : 'Lampirkan Bukti Struk / Nota'}
+                              >
+                                <Camera className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDeleteTx(tx)}
+                              className="p-1.5 hover:bg-rose-50 rounded text-slate-500 hover:text-rose-700 transition cursor-pointer"
+                              title="Hapus Transaksi"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </td>
                       </motion.tr>
                     );
@@ -4434,6 +4586,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         accounts={accounts}
         transactions={transactions}
         masterCategories={masterCategories}
+        categorizationRules={categorizationRules}
         defaultAccountId={accountId || accounts[0]?.id}
         onImportTransactions={(rows, meta) => {
           if (onBatchImportTransactions) {
@@ -4446,6 +4599,29 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           });
           return { importedCount, blockedCount: rows.length - importedCount };
         }}
+      />
+
+      <AutoCategorizationRulesModal
+        isOpen={isAutoRulesModalOpen}
+        onClose={() => setIsAutoRulesModalOpen(false)}
+        rules={categorizationRules}
+        onUpdateRules={(nextRules) => onUpdateCategorizationRules?.(nextRules)}
+        onApplyRulesRetroactively={() => onApplyRulesRetroactively?.() ?? 0}
+        transactions={transactions}
+        accounts={accounts}
+        categories={Array.from(
+          new Set([
+            ...flattenCategoryHierarchy(masterCategories).map((n) => n.name),
+            ...transactions.map((t) => t.category).filter(Boolean),
+          ])
+        ).sort()}
+        coaList={storedCoaList}
+      />
+
+      <ReceiptAttachmentModal
+        transaction={receiptModalTx}
+        onClose={() => setReceiptModalTx(null)}
+        onSaveReceipt={(txId, receipt) => onSaveTransactionReceipt?.(txId, receipt)}
       />
 
     </div>

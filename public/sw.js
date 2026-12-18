@@ -1,11 +1,12 @@
-const CACHE_NAME = 'nusantara-wealth-v5';
-const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v5';
+const CACHE_NAME = 'nusantara-wealth-v6';
+const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v6';
 
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/assets/icon-192.png'
+  '/assets/icon-192.png',
+  '/assets/icon-512.png'
 ];
 
 // 1. Install Event - Pre-cache core app shell assets
