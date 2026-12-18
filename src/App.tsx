@@ -7,6 +7,8 @@ import {
   setAuditActiveUser,
 } from './utils/auditLogger';
 import { formatCurrencyIDR } from './utils/formatters';
+import { ImportedTransactionInput } from './components/BankStatementImportModal';
+import { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
@@ -1884,6 +1886,115 @@ export default function App() {
     });
 
     return true;
+  };
+
+  // Batch import bank / e-money statement rows atomically with period-lock protection
+  const handleBatchImportTransactions = (
+    rows: ImportedTransactionInput[],
+    meta: { sourceFormat: ResolvedStatementFormat; accountId: string }
+  ): { importedCount: number; blockedCount: number } => {
+    const nowTs = Date.now();
+    const createdTxs: Transaction[] = [];
+    const createdEmergencyTxs: EmergencyFundTransaction[] = [];
+    const deltaByAccount = new Map<string, number>();
+    let blockedCount = 0;
+
+    rows.forEach((row, idx) => {
+      const amt = normalizeAbsAmount(row.amount);
+      if (amt <= 0 || !row.date || !row.accountId) return;
+
+      const lockedPeriod = findLockedClosingForDate(row.date, monthlyClosings);
+      if (lockedPeriod) {
+        blockedCount++;
+        return;
+      }
+
+      const txId = `tx-imp-${nowTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+      const isEmergencyAddition =
+        row.category === 'Tabungan Darurat' && row.type === 'saving';
+      const isEmergencyReduction = row.category === 'Pencairan Dana Darurat';
+      const linkedEmergencyTxId =
+        isEmergencyAddition || isEmergencyReduction
+          ? `etx-imp-${nowTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`
+          : undefined;
+
+      const tx: Transaction = {
+        id: txId,
+        date: row.date,
+        accountId: row.accountId,
+        type: row.type,
+        category: row.category,
+        description: row.description.trim() || row.category,
+        amount: amt,
+        ...(linkedEmergencyTxId ? { linkedEmergencyTxId } : {}),
+      };
+
+      createdTxs.push(tx);
+      const delta = getTransactionAccountDelta(tx);
+      deltaByAccount.set(tx.accountId, (deltaByAccount.get(tx.accountId) || 0) + delta);
+
+      if (linkedEmergencyTxId && (isEmergencyAddition || isEmergencyReduction)) {
+        const sourceAcc = accounts.find((a) => a.id === tx.accountId);
+        createdEmergencyTxs.push({
+          id: linkedEmergencyTxId,
+          date: tx.date,
+          type: isEmergencyAddition ? 'addition' : 'reduction',
+          amount: tx.amount,
+          location: sourceAcc ? sourceAcc.name : 'Rekening Utama',
+          description: tx.description,
+          linkedTransactionId: tx.id,
+        });
+      }
+    });
+
+    if (createdTxs.length > 0) {
+      setTransactions((prev) => [...createdTxs, ...prev]);
+
+      setAccounts((prevAccounts) =>
+        prevAccounts.map((acc) => {
+          const totalDelta = deltaByAccount.get(acc.id);
+          if (!totalDelta) return acc;
+          return applyAccountBalanceChange(acc, totalDelta);
+        })
+      );
+
+      if (createdEmergencyTxs.length > 0) {
+        setEmergencyTransactions((prev) => [...prev, ...createdEmergencyTxs]);
+      }
+
+      const targetAcc = accounts.find((a) => a.id === meta.accountId);
+      recordAuditEvent({
+        domain: 'transaction',
+        action: 'statement.batch_import',
+        severity: 'info',
+        summary: `Impor mutasi (${meta.sourceFormat}): ${createdTxs.length} transaksi ditambahkan ke ${targetAcc?.name || meta.accountId}.`,
+        metadata: {
+          sourceFormat: meta.sourceFormat,
+          accountId: meta.accountId,
+          importedCount: createdTxs.length,
+          blockedCount,
+        },
+      });
+
+      showToast({
+        type: blockedCount > 0 ? 'warning' : 'success',
+        title: `${createdTxs.length} Transaksi Mutasi Diimpor`,
+        message:
+          blockedCount > 0
+            ? `${createdTxs.length} transaksi berhasil masuk jurnal ${targetAcc?.name || ''}, ${blockedCount} baris dilewati karena periode terkunci.`
+            : `Seluruh ${createdTxs.length} transaksi berhasil ditambahkan ke jurnal dan saldo ${targetAcc?.name || 'rekening'} telah diperbarui.`,
+        duration: 5500,
+      });
+    } else if (blockedCount > 0) {
+      showToast({
+        type: 'warning',
+        title: 'Impor Diblokir Periode Terkunci',
+        message: `${blockedCount} baris tidak dapat diimpor karena berada pada periode tutup buku yang terkunci.`,
+        duration: 6000,
+      });
+    }
+
+    return { importedCount: createdTxs.length, blockedCount };
   };
 
   // Delete transaction and reverse balance & interconnected entities atomically
@@ -5735,6 +5846,7 @@ export default function App() {
                     onClearPreselectedPayDebt={() => setPendingPayDebtId(null)}
                     uiMode={appUiMode}
                     onAddTransaction={handleAddTransaction}
+                    onBatchImportTransactions={handleBatchImportTransactions}
                     onDeleteTransaction={handleDeleteTransaction}
                     onTransferFunds={handleTransferFunds}
                     onAddRecurringTransaction={handleAddRecurringTransaction}

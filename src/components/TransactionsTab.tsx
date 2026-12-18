@@ -13,7 +13,9 @@ import {
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from './AiCategorizationAssistantPanel';
 import { AccountBrandBadge, CategoryIconBadge } from './FinanceIcons';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download } from 'lucide-react';
+import { BankStatementImportModal, ImportedTransactionInput } from './BankStatementImportModal';
+import { ResolvedStatementFormat } from '../utils/statementImporter';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
@@ -75,6 +77,10 @@ interface TransactionsTabProps {
       unitName?: string;
     };
   }) => boolean | void;
+  onBatchImportTransactions?: (
+    rows: ImportedTransactionInput[],
+    meta: { sourceFormat: ResolvedStatementFormat; accountId: string }
+  ) => { importedCount: number; blockedCount: number };
   onDeleteTransaction: (id: string) => void;
   onTransferFunds: (amount: number, fromAccountId: string, toAccountId: string, description: string) => void;
   onAddRecurringTransaction?: (rec: Omit<RecurringTransaction, 'id'>) => void;
@@ -100,6 +106,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onClearPreselectedPayDebt,
   uiMode = 'advanced',
   onAddTransaction,
+  onBatchImportTransactions,
   onDeleteTransaction,
   onTransferFunds,
   onAddRecurringTransaction,
@@ -109,6 +116,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onManualRunRecurring,
   onBatchUpdateCategories,
 }) => {
+  const [isStatementImportOpen, setIsStatementImportOpen] = useState(false);
   // Combine explicit debts with credit/paylater accounts that have bills
   const accountDebts = accounts
     .filter(a => isCreditAccount(a) && getAccountCreditBill(a) > 0)
@@ -1594,25 +1602,36 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         
         {/* Input Transaksi Baru */}
         <div id="tx-input-form-card" className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
             <div className="flex items-center gap-2">
               <PlusCircle className="h-5 w-5 text-blue-600" />
               <h3 className="font-semibold text-slate-800 text-sm uppercase">Input Transaksi</h3>
             </div>
-            {allDebts.filter((d) => d.balance > 0).length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
-                onClick={() => activateDebtPaymentMode()}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
-                  isDebtPayMode
-                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
-                }`}
+                onClick={() => setIsStatementImportOpen(true)}
+                className="px-2.5 py-1 max-sm:min-h-[40px] rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border bg-blue-600 hover:bg-blue-700 text-white border-blue-700 shadow-xs"
+                title="Impor CSV atau tempel mutasi bank & e-money (BCA, Mandiri, BRI, BNI, GoPay, OVO, DANA, Flazz)"
               >
-                <Wallet className="h-3 w-3" />
-                Bayar Hutang / KPR
+                <Upload className="h-3.5 w-3.5 shrink-0" />
+                <span>Impor Mutasi</span>
               </button>
-            )}
+              {allDebts.filter((d) => d.balance > 0).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => activateDebtPaymentMode()}
+                  className={`px-2.5 py-1 max-sm:min-h-[40px] rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
+                    isDebtPayMode
+                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  <Wallet className="h-3 w-3" />
+                  Bayar Hutang / KPR
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="mb-5 p-3.5 bg-slate-900 rounded-xl text-white border border-slate-800 space-y-3">
@@ -3147,6 +3166,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <h3 className="font-bold text-slate-800 text-sm">Riwayat Transaksi</h3>
                 <button
                   type="button"
+                  onClick={() => setIsStatementImportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 max-sm:min-h-[44px] rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  title="Impor mutasi bank & e-money Indonesia (CSV, salinan mutasi, atau notifikasi)"
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" />
+                  <span>Impor Mutasi</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     try {
                       const result = downloadCurrentMonthTransactionsSummaryCSV(transactions, accounts);
@@ -4391,6 +4419,26 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           </div>
         </div>
       )}
+
+      <BankStatementImportModal
+        isOpen={isStatementImportOpen}
+        onClose={() => setIsStatementImportOpen(false)}
+        accounts={accounts}
+        transactions={transactions}
+        masterCategories={masterCategories}
+        defaultAccountId={accountId || accounts[0]?.id}
+        onImportTransactions={(rows, meta) => {
+          if (onBatchImportTransactions) {
+            return onBatchImportTransactions(rows, meta);
+          }
+          let importedCount = 0;
+          rows.forEach((row) => {
+            const ok = onAddTransaction(row);
+            if (ok !== false) importedCount++;
+          });
+          return { importedCount, blockedCount: rows.length - importedCount };
+        }}
+      />
 
     </div>
   );
