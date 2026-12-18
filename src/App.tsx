@@ -128,13 +128,15 @@ import {
   saveStoredCategories
 } from './categoryHierarchy';
 
-import { DashboardTab } from './components/DashboardTab';
 import { LoginScreen } from './components/LoginScreen';
-import { AdjustingEntryDraft } from './components/AdjustingEntriesPanel';
+import type { AdjustingEntryDraft } from './components/AdjustingEntriesPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import type { TransactionEntryIntent } from './components/TransactionsTab';
 
+const DashboardTab = lazy(() =>
+  import('./components/DashboardTab').then((m) => ({ default: m.DashboardTab }))
+);
 const OnboardingModal = lazy(() =>
   import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
 );
@@ -153,6 +155,11 @@ const AuditLogModal = lazy(() =>
 const BatchInvestmentPriceModal = lazy(() =>
   import('./components/BatchInvestmentPriceModal').then((m) => ({ default: m.BatchInvestmentPriceModal }))
 );
+const GlobalSearchModal = lazy(() =>
+  import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
+);
+import { buildUnifiedDebts } from './utils/unifiedDebts';
+import type { GlobalSearchActionPayload } from './utils/globalSearchEngine';
 
 const TransactionsTab = lazy(() =>
   import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
@@ -248,7 +255,8 @@ import {
   Check,
   Home,
   Car,
-  Plus
+  Plus,
+  Search
 } from 'lucide-react';
 
 const generateUniqueId = (prefix: string): string => {
@@ -265,6 +273,8 @@ export default function App() {
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [transactionEntryIntent, setTransactionEntryIntent] = useState<TransactionEntryIntent | null>(null);
+  const [pendingTransactionSearch, setPendingTransactionSearch] = useState<string | null>(null);
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [isBatchPriceModalOpen, setIsBatchPriceModalOpen] = useState(false);
   const [netWorthSnapshots, setNetWorthSnapshots] = useState<NetWorthSnapshot[]>([]);
 
@@ -518,7 +528,7 @@ export default function App() {
     });
   };
 
-  // Global keyboard shortcut: Ctrl/Cmd+K or Alt+N jumps directly to Jurnal & Transaksi (Mode Cepat)
+  // Global keyboard shortcuts: Ctrl/Cmd+K opens Global Search; Alt+N jumps directly to Catat Transaksi
   useEffect(() => {
     if (!currentUser) return;
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -538,7 +548,11 @@ export default function App() {
       if (isAltN && isEditable) return;
 
       event.preventDefault();
-      openTransactionEntry('expense', false);
+      if (isCmdOrCtrlK) {
+        setIsGlobalSearchOpen((prev) => !prev);
+      } else {
+        openTransactionEntry('expense', false);
+      }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
@@ -2286,8 +2300,11 @@ export default function App() {
     return { importedCount: createdTxs.length, blockedCount };
   };
 
-  // Delete transaction and reverse balance & interconnected entities atomically
-  const handleDeleteTransaction = (id: string): boolean => {
+  // Delete transaction and reverse balance & interconnected entities atomically (with 6s Undo)
+  const handleDeleteTransaction = (
+    id: string,
+    options?: { silentUndoToast?: boolean }
+  ): boolean => {
     const targetTx = transactions.find((t) => t.id === id);
     if (!targetTx) return false;
 
@@ -2309,6 +2326,15 @@ export default function App() {
       });
       return false;
     }
+
+    const undoSnapshot = {
+      transactions,
+      accounts,
+      debts,
+      investments,
+      emergencyTransactions,
+      fixedAssets,
+    };
 
     const safeTxAmount = normalizeAbsAmount(targetTx.amount);
 
@@ -2638,6 +2664,39 @@ export default function App() {
         )
       );
     }
+
+    if (!options?.silentUndoToast) {
+      showToast({
+        type: 'info',
+        title: 'Transaksi Dihapus',
+        message: `${targetTx.description || targetTx.category} (${formatCurrencyIDR(safeTxAmount)}) berhasil dihapus.`,
+        duration: 6000,
+        action: {
+          label: 'Urungkan (Undo)',
+          onClick: () => {
+            setTransactions(undoSnapshot.transactions);
+            setAccounts(undoSnapshot.accounts);
+            setDebts(undoSnapshot.debts);
+            setInvestments(undoSnapshot.investments);
+            setEmergencyTransactions(undoSnapshot.emergencyTransactions);
+            setFixedAssets(undoSnapshot.fixedAssets);
+            recordAuditEvent({
+              domain: 'transaction',
+              action: 'transaction.delete_undone',
+              severity: 'info',
+              summary: `Membatalkan penghapusan transaksi ${targetTx.category} (${formatCurrencyIDR(safeTxAmount)}).`,
+              entityId: targetTx.id,
+            });
+            showToast({
+              type: 'success',
+              title: 'Penghapusan Dibatalkan',
+              message: `Transaksi "${targetTx.description || targetTx.category}" dan saldo terkait telah dipulihkan.`,
+            });
+          },
+        },
+      });
+    }
+
     return true;
   };
 
@@ -2966,7 +3025,7 @@ export default function App() {
   const handleBulkDeleteTransactions = (selectedIds: string[]): number => {
     let deleted = 0;
     selectedIds.forEach((id) => {
-      if (handleDeleteTransaction(id)) deleted += 1;
+      if (handleDeleteTransaction(id, { silentUndoToast: true })) deleted += 1;
     });
     return deleted;
   };
@@ -3169,6 +3228,7 @@ export default function App() {
     toCategory: string,
     amount: number
   ) => {
+    const prevBudgets = budgets;
     const result = applyEnvelopeTransfer(budgets, fromCategory, toCategory, amount);
     if (!result.ok) {
       showToast({
@@ -3190,11 +3250,29 @@ export default function App() {
       type: 'success',
       title: 'Amplop Anggaran Digeser',
       message: `${formatCurrencyIDR(result.appliedAmount)} dipindahkan dari ${fromCategory} ke ${toCategory} tanpa mengubah total anggaran.`,
+      duration: 6000,
+      action: {
+        label: 'Urungkan (Undo)',
+        onClick: () => {
+          setBudgets(prevBudgets);
+          recordAuditEvent({
+            domain: 'budget',
+            action: 'budget.envelope_rebalance_undone',
+            summary: `Membatalkan geser amplop ${formatCurrencyIDR(result.appliedAmount)} dari "${fromCategory}" ke "${toCategory}".`,
+          });
+          showToast({
+            type: 'info',
+            title: 'Pergeseran Amplop Dibatalkan',
+            message: 'Batas amplop anggaran telah dikembalikan seperti semula.',
+          });
+        },
+      },
     });
   };
 
   const handleBatchRebalanceEnvelopes = (transfers: EnvelopeTransferInput[]) => {
     if (transfers.length === 0) return;
+    const prevBudgets = budgets;
     const result = applyBatchEnvelopeTransfers(budgets, transfers);
     if (result.appliedCount === 0) {
       showToast({
@@ -3219,6 +3297,23 @@ export default function App() {
       type: 'success',
       title: 'Rebalance Amplop Selesai',
       message: `${result.appliedCount} perpindahan amplop (${formatCurrencyIDR(result.totalMoved)}) berhasil diterapkan.`,
+      duration: 6000,
+      action: {
+        label: 'Urungkan (Undo)',
+        onClick: () => {
+          setBudgets(prevBudgets);
+          recordAuditEvent({
+            domain: 'budget',
+            action: 'budget.envelope_batch_rebalance_undone',
+            summary: `Membatalkan ${result.appliedCount} geser amplop (${formatCurrencyIDR(result.totalMoved)}).`,
+          });
+          showToast({
+            type: 'info',
+            title: 'Rebalance Amplop Dibatalkan',
+            message: 'Batas semua amplop anggaran telah dikembalikan seperti semula.',
+          });
+        },
+      },
     });
   };
 
@@ -4870,38 +4965,45 @@ export default function App() {
   // Helper calculation for total Emergency balance
   const totalEmergencyBalance = calculateTotalEmergencyFund(emergencyTransactions);
 
-  // Extract credit cards and paylaters into virtual debts for AI analysis
-  const accountDebtsForAi = accounts
-    .filter(acc => acc.type === 'credit-card' || acc.type === 'paylater')
-    .map(acc => {
-      const defaultAPR = acc.type === 'credit-card' ? 21 : 24;
-      const rate = acc.interestRate !== undefined ? acc.interestRate : defaultAPR;
-      const bill = getAccountCreditBill(acc);
-      const calculatedMin = Math.max(bill * 0.1, bill > 0 ? 50000 : 0);
-      const min = acc.minPayment !== undefined ? acc.minPayment : calculatedMin;
-      return {
-        id: `acc-debt-${acc.id}`,
-        name: acc.name,
-        balance: bill,
-        interestRate: rate,
-        minPayment: min,
-        purpose: 'consumptive' as const,
-        category: acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater / Fintech',
-        dueDay: acc.dueDay,
-      };
-    });
+  // Single source of truth for merging explicit debts + virtual credit/PayLater bills
+  const combinedDebtsForAi = useMemo(
+    () => buildUnifiedDebts(debts, accounts),
+    [debts, accounts]
+  );
 
-  const combinedDebtsForAi = (() => {
-    const seen = new Set<string>();
-    const merged: Debt[] = [];
-    for (const d of [...debts, ...accountDebtsForAi]) {
-      if (!seen.has(d.id)) {
-        seen.add(d.id);
-        merged.push(d);
-      }
+  const handleGlobalSearchSelect = (payload: GlobalSearchActionPayload) => {
+    setMobileMenuOpen(false);
+    if (payload.kind === 'quick-entry') {
+      openTransactionEntry(payload.mode, false);
+      return;
     }
-    return merged;
-  })();
+    if (payload.kind === 'navigate-tab') {
+      setActiveTab(payload.tab as typeof activeTab);
+      scrollWorkspaceToTop();
+      return;
+    }
+    if (payload.kind === 'open-report') {
+      setPendingReportId(payload.reportId);
+      setActiveTab('reports');
+      scrollWorkspaceToTop();
+      return;
+    }
+    if (payload.kind === 'open-account') {
+      setActiveTab('accounts');
+      scrollWorkspaceToTop();
+      return;
+    }
+    if (payload.kind === 'open-coa') {
+      setActiveTab('master-categories');
+      scrollWorkspaceToTop();
+      return;
+    }
+    if (payload.kind === 'open-transaction') {
+      setPendingTransactionSearch(payload.searchTerm);
+      setActiveTab('transactions');
+      scrollWorkspaceToTop();
+    }
+  };
 
   if (!currentUser) {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
@@ -6068,7 +6170,21 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsGlobalSearchOpen(true)}
+              aria-label="Buka pencarian global (Ctrl+K)"
+              className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition text-xs font-semibold cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+              <span className="hidden md:inline">Cari transaksi, COA, laporan...</span>
+              <span className="md:hidden">Cari</span>
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-500">
+                Ctrl K
+              </kbd>
+            </button>
+
             <div className="text-right">
               <p className="text-xs text-slate-600 font-medium leading-tight">
                 Total Kas &amp; Bank
@@ -6358,6 +6474,8 @@ export default function App() {
                     onClearPreselectedPayDebt={() => setPendingPayDebtId(null)}
                     entryIntent={transactionEntryIntent}
                     onClearEntryIntent={() => setTransactionEntryIntent(null)}
+                    initialSearchQuery={pendingTransactionSearch}
+                    onClearInitialSearchQuery={() => setPendingTransactionSearch(null)}
                     fxRates={fxRates}
                     uiMode="advanced"
                     onAddTransaction={handleAddTransaction}
@@ -6878,6 +6996,16 @@ export default function App() {
                 setActiveTab('investments');
                 scrollWorkspaceToTop();
               }}
+            />
+          )}
+          {isGlobalSearchOpen && (
+            <GlobalSearchModal
+              isOpen={isGlobalSearchOpen}
+              onClose={() => setIsGlobalSearchOpen(false)}
+              transactions={transactions}
+              accounts={accountsWithIcons}
+              coaList={coaList}
+              onSelectResult={handleGlobalSearchSelect}
             />
           )}
         </Suspense>

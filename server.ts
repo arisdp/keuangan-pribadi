@@ -20,18 +20,13 @@ import {
   RefinancingMarketBucket,
 } from "./src/utils/debtRefinancing";
 import {
-  getOperatingExpenseDetail,
-  normalizeLedgerDateYYYYMMDD,
-  toLocalYYYYMMDD,
-} from "./src/utils/accountingEngine";
-import { getInvestmentEffectiveMarketValue } from "./src/utils/goldPricing";
-import {
   buildInteractionParamsFromLegacyRequest,
   executeGeminiInteractionWithRetry,
   getGeminiErrorStatus,
   isGeminiApiKeyOrPermissionError,
   parseGeminiJsonResponse,
 } from "./src/server/geminiInteractions";
+import { fxRouter } from "./src/server/fxRoutes";
 
 dotenv.config();
 
@@ -108,72 +103,8 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
-  // API Route - Live Valas FX Rates (IDR base, 30-min cache + graceful fallback)
-  let fxRatesCache: { rates: Record<string, number>; source: string; updatedAt: string; expiresAt: number } | null = null;
-  const FALLBACK_FX_RATES: Record<string, number> = {
-    IDR: 1,
-    USD: 16250,
-    SGD: 12100,
-    EUR: 17600,
-    AUD: 10650,
-    JPY: 108,
-    MYR: 3680,
-  };
-  app.get("/api/fx-rates", async (_req, res) => {
-    const now = Date.now();
-    if (fxRatesCache && fxRatesCache.expiresAt > now) {
-      return res.json({
-        rates: fxRatesCache.rates,
-        source: fxRatesCache.source,
-        updatedAt: fxRatesCache.updatedAt,
-        cached: true,
-      });
-    }
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4500);
-      const upstream = await fetch("https://open.er-api.com/v6/latest/IDR", {
-        signal: controller.signal,
-        headers: { Accept: "application/json" },
-      });
-      clearTimeout(timeout);
-      if (upstream.ok) {
-        const json: any = await upstream.json();
-        const raw = json?.rates;
-        if (raw && typeof raw === "object") {
-          const computed: Record<string, number> = { IDR: 1 };
-          for (const code of ["USD", "SGD", "EUR", "AUD", "JPY", "MYR"]) {
-            const perIdr = Number(raw[code]);
-            if (Number.isFinite(perIdr) && perIdr > 0) {
-              computed[code] = Math.round((1 / perIdr) * 100) / 100;
-            } else {
-              computed[code] = FALLBACK_FX_RATES[code];
-            }
-          }
-          fxRatesCache = {
-            rates: computed,
-            source: "open.er-api.com",
-            updatedAt: new Date().toISOString(),
-            expiresAt: now + 30 * 60 * 1000,
-          };
-          return res.json({
-            rates: computed,
-            source: fxRatesCache.source,
-            updatedAt: fxRatesCache.updatedAt,
-            cached: false,
-          });
-        }
-      }
-    } catch {
-      // Fall through to safe reference rates
-    }
-    return res.json({
-      rates: FALLBACK_FX_RATES,
-      source: "referensi-lokal",
-      updatedAt: new Date().toISOString(),
-      cached: false,
-    });
-  });
+  // API Route - Live Valas FX Rates (modular router)
+  app.use("/api", fxRouter);
 
   async function generateContentWithRetry(
     ai: GoogleGenAI,
@@ -227,413 +158,25 @@ async function startServer() {
     );
   }
 
-  // Helper fallback generators when Gemini API key is missing or quota/rate-limit error occurs
-  function generateFallbackWeeklyInsights(transactions: any[], _budgets: any[], _debts: any[]) {
-    const todayStr = toLocalYYYYMMDD();
-    const startDt = new Date();
-    startDt.setDate(startDt.getDate() - 6);
-    const weekStartStr = toLocalYYYYMMDD(startDt);
-
-    const recentExpenseEntries = (transactions || [])
-      .map((t: any) => {
-        const dStr = normalizeLedgerDateYYYYMMDD(t?.date);
-        if (!dStr || dStr < weekStartStr || dStr > todayStr) return null;
-        const detail = getOperatingExpenseDetail(t);
-        if (!detail || detail.amount <= 0) return null;
-        return { raw: t, amount: detail.amount, category: detail.category };
-      })
-      .filter(Boolean) as Array<{ raw: any; amount: number; category: string }>;
-
-    const totalExpense = recentExpenseEntries.reduce((acc, item) => acc + item.amount, 0);
-    const unusual = recentExpenseEntries
-      .filter((item) => item.amount >= 300000)
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 3)
-      .map((item) => ({
-        category: item.category || 'Pengeluaran',
-        amount: item.amount,
-        reason: `Transaksi ${item.raw?.description || item.category} sebesar Rp ${item.amount.toLocaleString('id-ID')} tergolong signifikan pekan ini.`
-      }));
-
-    return {
-      weeklyTrendScore: totalExpense > 2000000 ? "Perlu Waspada" : "Disiplin & Hemat",
-      headline: totalExpense > 2000000
-        ? "Pengeluaran Pekan Ini Cukup Tinggi, Tetap Jaga Alokasi Tabungan"
-        : "Pengeluaran Mingguan Terkendali Sesuai Rencana",
-      summary: `Dalam 7 hari terakhir, tercatat ${recentExpenseEntries.length} transaksi pengeluaran operasional dengan total nominal sekitar Rp ${totalExpense.toLocaleString('id-ID')}.`,
-      unusualExpenses: unusual,
-      savingsOpportunities: [
-        {
-          title: "Optimasi Pengeluaran Harian & Kuliner",
-          impact: "Potensi Hemat Rp 100.000 - Rp 250.000 / minggu",
-          description: "Meninjau kembali langganan dan pengeluaran makan luar secara berkala dapat menghemat alokasi dana mingguan."
-        }
-      ],
-      isFallback: true
-    };
-  }
-
-  function generateFallbackFinancialAnalysis(transactions: any[], budgets: any[], debts: any[], _emergencyFund: any, _investments: any[]) {
-    const txList = transactions || [];
-    const totalExpense = txList.reduce((sum: number, t: any) => {
-      const detail = getOperatingExpenseDetail(t);
-      return detail ? sum + detail.amount : sum;
-    }, 0);
-
-    return {
-      summary: `Analisis Kesehatan Keuangan: Terdeteksi total ${txList.length} transaksi dengan total pengeluaran Rp ${totalExpense.toLocaleString('id-ID')}. Kondisi keuangan relatif stabil.`,
-      analysis: (budgets && budgets.length > 0 ? budgets : [{ category: 'Umum', limitAmount: 1000000 }]).slice(0, 5).map((b: any) => ({
-        category: b.category || 'Kategori',
-        percentageOfTotal: totalExpense > 0 ? Math.min(100, Math.round(((Number(b.limitAmount) || 0) / (totalExpense || 1)) * 100)) : 10,
-        status: "Aman",
-        insight: `Anggaran kategori ${b.category} diset sebesar Rp ${Number(b.limitAmount || 0).toLocaleString('id-ID')}. Pertahankan kedisiplinan pencatatan.`
-      })),
-      budgetSuggestions: (budgets || []).slice(0, 3).map((b: any) => ({
-        category: b.category,
-        currentBudget: Number(b.limitAmount) || 0,
-        recommendedBudget: Math.round((Number(b.limitAmount) || 0) * 0.95),
-        reason: "Penyesuaian efisiensi 5% untuk meningkatkan porsi tabungan dan investasi bulanan."
-      })),
-      debtAdvice: (debts && debts.length > 0)
-        ? `Terdapat ${debts.length} catatan utang. Prioritaskan metode Avalanche (bunga tertinggi) atau Snowball (nominal terkecil) untuk mempercepat pelunasan.`
-        : "Tidak ada beban utang aktif. Pertahankan kondisi ini dan prioritaskan alokasi dana ke tabungan darurat dan investasi.",
-      emergencyFundAdvice: "Pastikan dana darurat terkumpul minimal 3-6 kali pengeluaran bulanan di instrumen likuid seperti reksa dana pasar uang atau deposito.",
-      investmentAdvice: "Diversifikasikan aset Anda ke instrumen berisiko rendah-menengah untuk menjaga pertumbuhan nilai kekayaan di atas tingkat inflasi.",
-      disciplineTips: [
-        "Terapkan aturan jeda 24 jam sebelum melakukan pembelian barang non-esensial.",
-        "Catat setiap pengeluaran kecil sesegera mungkin agar arus kas tetap transparan.",
-        "Otomatiskan transfer ke rekening tabungan/investasi di awal bulan (pay yourself first)."
-      ],
-      isFallback: true
-    };
-  }
-
-  function generateFallbackAnomalies(transactions: any[], _budgets: any[]) {
-    const txList = transactions || [];
-    const expenses = txList
-      .map((t: any) => {
-        const detail = getOperatingExpenseDetail(t);
-        if (!detail || detail.amount <= 0) return null;
-        return { ...t, category: detail.category, amount: detail.amount };
-      })
-      .filter(Boolean) as any[];
-    const avgExpense =
-      expenses.length > 0
-        ? expenses.reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0) / expenses.length
-        : 0;
-    const threshold = Math.max(300000, avgExpense * 1.5);
-    const largeExpenses = expenses
-      .filter((t: any) => (Number(t.amount) || 0) >= threshold)
-      .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
-
-    return {
-      overallAssessment:
-        largeExpenses.length > 0
-          ? `[Mode Estimasi Lokal · Non-AI] Ditemukan ${largeExpenses.length} transaksi pengeluaran di atas 1,5x rata-rata (rata-rata Rp ${Math.round(avgExpense).toLocaleString('id-ID')}).`
-          : "[Mode Estimasi Lokal · Non-AI] Tidak terdeteksi pengeluaran ekstrem melebihi 1,5x rata-rata histori.",
-      anomalies: largeExpenses.slice(0, 3).map((t: any, idx: number) => {
-        const amt = Number(t.amount) || 0;
-        const realPct = avgExpense > 0 ? Math.round(((amt - avgExpense) / avgExpense) * 1000) / 10 : 0;
-        return {
-          id: `ano-fb-${idx}`,
-          category: t.category || 'Umum',
-          spikePercentage: Math.max(0, realPct),
-          currentMonthSpend: amt,
-          threeMonthAvgSpend: Math.round(avgExpense),
-          severity: avgExpense > 0 && amt >= avgExpense * 2.5 ? "high" : "medium",
-          title: `Pengeluaran ${t.category || 'Terbesar'}`,
-          description: `Transaksi '${t.description || t.category}' sebesar Rp ${amt.toLocaleString('id-ID')} (${realPct}% di atas rata-rata pengeluaran tercatat).`,
-          recommendation: "Evaluasi kembali urgensi transaksi ini untuk perencanaan bulan depan."
-        };
-      }),
-      suspiciousTransactions: [],
-      actionableAdvice: [
-        "Hasil ini dihitung secara lokal tanpa Gemini AI; aktifkan GEMINI_API_KEY untuk analisis kontekstual penuh.",
-        "Tinjau ulang pos anggaran yang melampaui rata-rata pengeluaran historis Anda."
-      ],
-      isFallback: true
-    };
-  }
-
-  function generateFallbackMonthlyComparison(transactions: any[], _budgets: any[]) {
-    const txList = transactions || [];
-    const expenses = txList
-      .map((t: any) => {
-        const detail = getOperatingExpenseDetail(t);
-        const normDate = normalizeLedgerDateYYYYMMDD(t?.date);
-        if (!detail || !normDate) return null;
-        return { date: normDate, category: detail.category, amount: detail.amount };
-      })
-      .filter(Boolean) as Array<{ date: string; category: string; amount: number }>;
-    const now = new Date();
-    const curKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
-
-    const curByCat = new Map<string, number>();
-    const prevByCat = new Map<string, number>();
-    let totalCurrent = 0;
-    let totalPrevious = 0;
-
-    for (const tx of expenses) {
-      const monthKey = String(tx.date || '').slice(0, 7);
-      const amt = Math.abs(Number(tx.amount) || 0);
-      const cat = String(tx.category || 'Lainnya');
-      if (monthKey === curKey) {
-        totalCurrent += amt;
-        curByCat.set(cat, (curByCat.get(cat) || 0) + amt);
-      } else if (monthKey === prevKey) {
-        totalPrevious += amt;
-        prevByCat.set(cat, (prevByCat.get(cat) || 0) + amt);
-      }
+  // Helper: Require configured GEMINI_API_KEY consistently across all AI routes
+  function requireGeminiApiKey(res: express.Response, featureName: string): string | null {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) {
+      res.status(503).json({
+        error: `Kunci API Gemini belum terkonfigurasi di server. Tambahkan GEMINI_API_KEY di Settings > Secrets untuk menjalankan ${featureName}.`,
+        code: "GEMINI_API_KEY_MISSING",
+      });
+      return null;
     }
-
-    const diff = Math.round(totalCurrent - totalPrevious);
-    const pctChange =
-      totalPrevious > 0 ? Math.round(((totalCurrent - totalPrevious) / totalPrevious) * 1000) / 10 : 0;
-
-    const allCats = Array.from(new Set([...curByCat.keys(), ...prevByCat.keys()]));
-    const diffs = allCats.map((cat) => ({
-      category: cat,
-      delta: (curByCat.get(cat) || 0) - (prevByCat.get(cat) || 0),
-    }));
-    const topInc = [...diffs].sort((a, b) => b.delta - a.delta).find((d) => d.delta > 0);
-    const topSav = [...diffs].sort((a, b) => a.delta - b.delta).find((d) => d.delta < 0);
-
-    return {
-      currentMonthName: curKey,
-      previousMonthName: prevKey,
-      totalCurrentMonthExpense: Math.round(totalCurrent),
-      totalPreviousMonthExpense: Math.round(totalPrevious),
-      differenceAmount: diff,
-      percentageChange: pctChange,
-      trendStatus: diff > 0 ? "Meningkat" : diff < 0 ? "Menurun" : "Stabil",
-      overallSummary:
-        totalPrevious > 0
-          ? `[Mode Estimasi Lokal · Non-AI] Pengeluaran ${curKey} (Rp ${Math.round(totalCurrent).toLocaleString('id-ID')}) dibanding ${prevKey} (Rp ${Math.round(totalPrevious).toLocaleString('id-ID')}) berubah ${pctChange}%.`
-          : `[Mode Estimasi Lokal · Non-AI] Belum terdapat transaksi pengeluaran pada periode pembanding ${prevKey}, sehingga persentase perubahan dihitung 0%.`,
-      categoryComparisons: [],
-      topIncreaseCategory: topInc
-        ? {
-          category: topInc.category,
-          increaseAmount: Math.round(topInc.delta),
-          reason: "Kenaikan nominal aktual berdasarkan perbandingan catatan transaksi.",
-        }
-        : { category: "-", increaseAmount: 0, reason: "Tidak ada kenaikan kategori tercatat." },
-      topSavingsCategory: topSav
-        ? {
-          category: topSav.category,
-          savingsAmount: Math.round(Math.abs(topSav.delta)),
-          reason: "Penurunan nominal aktual dibanding bulan sebelumnya.",
-        }
-        : { category: "-", savingsAmount: 0, reason: "Tidak ada penurunan kategori tercatat." },
-      actionableRecommendations: [
-        "Ringkasan ini dihitung deterministik dari data lokal tanpa Gemini AI.",
-        "Bandingkan pos dengan kenaikan terbesar terhadap batas anggaran bulanan Anda."
-      ],
-      isFallback: true
-    };
-  }
-
-  function generateFallback3MonthTrend(transactions: any[], _budgets: any[]) {
-    const txList = transactions || [];
-    const expenses = txList
-      .map((t: any) => {
-        const detail = getOperatingExpenseDetail(t);
-        const normDate = normalizeLedgerDateYYYYMMDD(t?.date);
-        if (!detail || !normDate) return null;
-        return { date: normDate, amount: detail.amount };
-      })
-      .filter(Boolean) as Array<{ date: string; amount: number }>;
-    const now = new Date();
-    const curKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const prevKeys = [1, 2, 3].map((offset) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    });
-    const prevSet = new Set(prevKeys);
-
-    let totalCurrent = 0;
-    const prevTotals = new Map<string, number>();
-    for (const tx of expenses) {
-      const mk = String(tx.date || '').slice(0, 7);
-      const amt = Math.abs(Number(tx.amount) || 0);
-      if (mk === curKey) totalCurrent += amt;
-      else if (prevSet.has(mk)) prevTotals.set(mk, (prevTotals.get(mk) || 0) + amt);
-    }
-
-    const activePrevMonths = prevTotals.size;
-    const prevSum = Array.from(prevTotals.values()).reduce((a, b) => a + b, 0);
-    const avg3m = activePrevMonths > 0 ? prevSum / activePrevMonths : 0;
-    const diff = Math.round(totalCurrent - avg3m);
-    const pctVsAvg = avg3m > 0 ? Math.round(((totalCurrent - avg3m) / avg3m) * 1000) / 10 : 0;
-
-    return {
-      currentMonthName: curKey,
-      threeMonthsRangeName: `${prevKeys[2]} s.d. ${prevKeys[0]}`,
-      totalCurrentExpense: Math.round(totalCurrent),
-      totalThreeMonthAvg: Math.round(avg3m),
-      totalDifference: diff,
-      percentageVsAvg: pctVsAvg,
-      trendStatus: diff > 0 ? "Meningkat" : diff < 0 ? "Menurun" : "Stabil",
-      overallTrendSummary:
-        activePrevMonths > 0
-          ? `[Mode Estimasi Lokal · Non-AI] Pengeluaran ${curKey} dibanding rata-rata ${activePrevMonths} bulan sebelumnya (Rp ${Math.round(avg3m).toLocaleString('id-ID')}) berselisih ${pctVsAvg}%.`
-          : `[Mode Estimasi Lokal · Non-AI] Belum tersedia data 3 bulan sebelumnya untuk pembanding tren.`,
-      categoryAnalyses: [],
-      topSavingsRecommendations:
-        diff > 0
-          ? [
-            {
-              title: "Kembalikan ke Rata-Rata 3 Bulan",
-              category: "Total Pengeluaran",
-              potentialSavingsAmount: diff,
-              actionPlan: "Pangkas selisih pengeluaran bulan ini agar kembali setara rata-rata historis.",
-            },
-          ]
-          : [],
-      generalTips: [
-        "Ringkasan tren ini dihitung lokal secara matematis tanpa mengarang estimasi.",
-        "Aktifkan GEMINI_API_KEY untuk analisis naratif mendalam per kategori."
-      ],
-      isFallback: true
-    };
-  }
-
-  function generateFallbackSuggestCategory(description: string, existingCategories: string[]) {
-    const lower = (description || '').toLowerCase();
-    if (lower.includes('makan') || lower.includes('kopi') || lower.includes('nasi') || lower.includes('resto') || lower.includes('cafe') || lower.includes('warung') || lower.includes('food')) {
-      return "Makanan & Minuman";
-    }
-    if (lower.includes('bensin') || lower.includes('grab') || lower.includes('gojek') || lower.includes('parkir') || lower.includes('trans') || lower.includes('toll') || lower.includes('kendaraan')) {
-      return "Transportasi";
-    }
-    if (lower.includes('listrik') || lower.includes('air') || lower.includes('wifi') || lower.includes('indihome') || lower.includes('pulsa') || lower.includes('kuota') || lower.includes('pln')) {
-      return "Tagihan";
-    }
-    if (lower.includes('gaji') || lower.includes('bonus') || lower.includes('transfer masuk') || lower.includes('income')) {
-      return "Gaji";
-    }
-    if (lower.includes('saham') || lower.includes('crypto') || lower.includes('reksadana') || lower.includes('bibit') || lower.includes('bareksa')) {
-      return "Investasi";
-    }
-    if (existingCategories && existingCategories.length > 0) {
-      return existingCategories[0];
-    }
-    return "Lainnya";
-  }
-
-  function generateFallbackDiversification(investments: any[], riskProfile: string) {
-    const invList = investments || [];
-    const getVal = (i: any) => Math.max(0, getInvestmentEffectiveMarketValue(i));
-    const totalVal = invList.reduce((a: number, b: any) => a + getVal(b), 0);
-    // Deterministic diversification score via Herfindahl-Hirschman concentration index (0-100, never hardcoded 80)
-    const hhi =
-      totalVal > 0
-        ? invList.reduce((sum: number, i: any) => {
-          const w = getVal(i) / totalVal;
-          return sum + w * w;
-        }, 0)
-        : 1;
-    const computedScore = totalVal > 0 ? Math.max(0, Math.min(100, Math.round((1 - hhi) * 100))) : 0;
-
-    return {
-      riskProfile: riskProfile || 'moderat',
-      alignmentScore: computedScore,
-      overallSummary: `[Mode Estimasi Lokal · Non-AI] Portofolio memiliki ${invList.length} aset investasi dengan total valuasi Rp ${totalVal.toLocaleString('id-ID')} dan skor sebaran matematis (1 - HHI) sebesar ${computedScore}/100.`,
-      currentBreakdown: invList.map((i: any) => {
-        const val = getVal(i);
-        return {
-          category: i.category || i.name || 'Aset',
-          value: val,
-          percentage: totalVal > 0 ? Math.round((val / totalVal) * 100) : 0
-        };
-      }),
-      recommendedBreakdown: invList.map((i: any) => ({
-        category: i.category || i.name || 'Aset',
-        recommendedPercentage: invList.length > 0 ? Math.round(100 / invList.length) : 0,
-        targetValue: invList.length > 0 ? Math.round(totalVal / invList.length) : 0,
-        action: "Pertahankan",
-        adjustmentAmount: 0
-      })),
-      riskAssessment:
-        computedScore >= 60
-          ? "Sebaran portofolio cukup terdiversifikasi lintas beberapa instrumen (estimasi lokal HHI)."
-          : "Konsentrasi portofolio masih tinggi pada sedikit aset — tinjau kembali sebaran instrumen sesuai profil risiko Anda.",
-      tacticalSteps: [
-        "Skor ini dihitung lokal memakai indeks konsentrasi HHI tanpa Gemini AI.",
-        "Lakukan evaluasi dan rebalancing portofolio secara berkala."
-      ],
-      isFallback: true
-    };
-  }
-
-  function generateFallbackParseNaturalTransaction(promptText: string) {
-    const lower = (promptText || '').toLowerCase();
-    let amount = 0;
-    const matchNum = promptText.match(/(\d+[\.\d]*)\s*(rb|ribu|k|jt|juta)?/i);
-    if (matchNum) {
-      let val = parseFloat(matchNum[1]);
-      const unit = (matchNum[2] || '').toLowerCase();
-      if (unit === 'rb' || unit === 'ribu' || unit === 'k') val *= 1000;
-      if (unit === 'jt' || unit === 'juta') val *= 1000000;
-      amount = val;
-    }
-
-    let type = "expense";
-    if (lower.includes("gaji") || lower.includes("terima") || lower.includes("pemasukan") || lower.includes("dapat") || lower.includes("bonus")) {
-      type = "income";
-    } else if (lower.includes("tabung") || lower.includes("simpan")) {
-      type = "saving";
-    } else if (lower.includes("beli saham") || lower.includes("reksadana") || lower.includes("investasi")) {
-      type = "investment";
-    }
-
-    // D1 Hardening: Never fabricate a Rp 50.000 amount when regex cannot detect nominal
-    return {
-      type,
-      amount: amount > 0 ? amount : 0,
-      needsManualAmount: amount <= 0,
-      category: type === "income" ? "Gaji" : "Makanan & Minuman",
-      description: promptText,
-      accountId: null,
-      date: new Date().toISOString().split('T')[0],
-      explanation:
-        amount > 0
-          ? `Estimasi aturan sederhana (AI tidak aktif): mengekstrak nominal dari "${promptText}".`
-          : `Estimasi aturan sederhana (AI tidak aktif): nominal tidak terdeteksi di "${promptText}" — mohon isi nominal secara manual.`,
-      isFallback: true
-    };
-  }
-
-  function generateFallbackCategoryCleanup(uncategorizedTransactions: any[]) {
-    const suggestions = (uncategorizedTransactions || []).map((t: any) => {
-      const desc = (t.description || '').toLowerCase();
-      let cat = "Lainnya";
-      if (desc.includes('makan') || desc.includes('kopi') || desc.includes('resto')) cat = "Makanan & Minuman";
-      else if (desc.includes('trans') || desc.includes('grab') || desc.includes('gojek')) cat = "Transportasi";
-      else if (desc.includes('gaji') || desc.includes('bonus')) cat = "Gaji";
-
-      return {
-        id: t.id,
-        originalCategory: t.category || "Lainnya",
-        suggestedCategory: cat,
-        confidence: "medium",
-        reason: "Disarankan berdasarkan kata kunci deskripsi transaksi."
-      };
-    });
-
-    return { suggestions, isFallback: true };
+    return apiKey;
   }
 
   // API Route - Automated Expense Analysis & Recommendations (Gemini Powered)
   app.post("/api/analyze", async (req, res) => {
     const { transactions, budgets, debts, emergencyFund, investments } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackFinancialAnalysis(transactions, budgets, debts, emergencyFund, investments));
-      }
+      const apiKey = requireGeminiApiKey(res, "Analisis Keuangan AI");
+      if (!apiKey) return;
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -699,7 +242,7 @@ Struktur JSON respons yang wajib Anda berikan:
 Pastikan respons Anda adalah murni JSON yang valid yang dapat langsung di-parse dengan JSON.parse().`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -707,10 +250,14 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat langsung di-parse 
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Analysis] Using rules-based fallback response.");
-      res.json(generateFallbackFinancialAnalysis(transactions, budgets, debts, emergencyFund, investments));
+      return handleGeminiRouteError(
+        res,
+        "AI Analysis",
+        error,
+        "Gagal menghubungi layanan AI untuk analisis keuangan."
+      );
     }
   });
 
@@ -718,10 +265,8 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat langsung di-parse 
   app.post("/api/detect-anomalies", async (req, res) => {
     const { transactions, budgets } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackAnomalies(transactions, budgets));
-      }
+      const apiKey = requireGeminiApiKey(res, "Deteksi Anomali AI");
+      if (!apiKey) return;
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -784,7 +329,7 @@ Aturan Keparahan (severity):
 Pastikan respons Anda adalah murni JSON valid.`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -792,10 +337,14 @@ Pastikan respons Anda adalah murni JSON valid.`;
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Anomaly Detection] Using rules-based fallback response.");
-      res.json(generateFallbackAnomalies(transactions, budgets));
+      return handleGeminiRouteError(
+        res,
+        "AI Anomaly Detection",
+        error,
+        "Gagal menghubungi layanan AI untuk deteksi anomali pengeluaran."
+      );
     }
   });
 
@@ -803,10 +352,8 @@ Pastikan respons Anda adalah murni JSON valid.`;
   app.post("/api/compare-monthly-expenses", async (req, res) => {
     const { transactions, budgets } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackMonthlyComparison(transactions, budgets));
-      }
+      const apiKey = requireGeminiApiKey(res, "Komparasi Pengeluaran Bulanan AI");
+      if (!apiKey) return;
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -882,7 +429,7 @@ Aturan trendStatus:
 Pastikan respons Anda adalah murni JSON yang valid yang dapat di-parse langsung dengan JSON.parse().`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -890,10 +437,14 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat di-parse langsung 
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Monthly Comparison] Using rules-based fallback response.");
-      res.json(generateFallbackMonthlyComparison(transactions, budgets));
+      return handleGeminiRouteError(
+        res,
+        "AI Monthly Comparison",
+        error,
+        "Gagal menghubungi layanan AI untuk komparasi pengeluaran bulanan."
+      );
     }
   });
 
@@ -901,13 +452,11 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat di-parse langsung 
   app.post("/api/analyze-3month-trend", async (req, res) => {
     const { transactions, budgets } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallback3MonthTrend(transactions, budgets));
-      }
+      const apiKey = requireGeminiApiKey(res, "Analisis Tren 3 Bulan AI");
+      if (!apiKey) return;
 
-      if (!transactions || !Array.isArray(transactions)) {
-        return res.json(generateFallback3MonthTrend([], budgets));
+      if (!transactions || !Array.isArray(transactions) || transactions.length === 0) {
+        return res.status(400).json({ error: "Daftar transaksi diperlukan untuk analisis tren 3 bulan." });
       }
 
       const ai = new GoogleGenAI({
@@ -979,7 +528,7 @@ Berikan respons dalam format JSON murni yang valid tanpa tambahan markdown denga
 Pastikan respons murni JSON valid.`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -987,10 +536,14 @@ Pastikan respons murni JSON valid.`;
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI 3-Month Trend Analysis] Using rules-based fallback response.");
-      res.json(generateFallback3MonthTrend(transactions, budgets));
+      return handleGeminiRouteError(
+        res,
+        "AI 3-Month Trend Analysis",
+        error,
+        "Gagal menghubungi layanan AI untuk analisis tren 3 bulan."
+      );
     }
   });
 
@@ -998,10 +551,8 @@ Pastikan respons murni JSON valid.`;
   app.post("/api/suggest-category", async (req, res) => {
     const { description, existingCategories, transactionHistory } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json({ category: generateFallbackSuggestCategory(description, existingCategories) });
-      }
+      const apiKey = requireGeminiApiKey(res, "Rekomendasi Kategori AI");
+      if (!apiKey) return;
 
       if (!description) {
         return res.status(400).json({ error: "Description is required." });
@@ -1035,7 +586,7 @@ Harap berikan respons berupa JSON dengan format:
 Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -1043,12 +594,16 @@ Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
       });
 
       const resultText = response.text || "{}";
-      const resultJson = JSON.parse(resultText);
+      const resultJson = parseGeminiJsonResponse(resultText);
 
-      res.json({ category: resultJson.suggestedCategory || "Lainnya" });
+      return res.json({ category: resultJson.suggestedCategory || "Lainnya" });
     } catch (error: any) {
-      console.log("[AI Category Suggestion] Using rules-based fallback response.");
-      res.json({ category: generateFallbackSuggestCategory(description, existingCategories) });
+      return handleGeminiRouteError(
+        res,
+        "AI Category Suggestion",
+        error,
+        "Gagal menghubungi layanan AI untuk menyarankan kategori."
+      );
     }
   });
 
@@ -1057,10 +612,8 @@ Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
     const { investments, riskProfile } = req.body;
     const targetRiskProfile = riskProfile || 'moderat';
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackDiversification(investments, targetRiskProfile));
-      }
+      const apiKey = requireGeminiApiKey(res, "Analisis Diversifikasi Portofolio AI");
+      if (!apiKey) return;
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -1122,7 +675,7 @@ Harap berikan respons dalam format JSON murni yang valid sesuai struktur berikut
 Pastikan respons murni JSON yang dapat langsung di-parse dengan JSON.parse().`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -1130,10 +683,14 @@ Pastikan respons murni JSON yang dapat langsung di-parse dengan JSON.parse().`;
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Diversification] Using rules-based fallback response.");
-      res.json(generateFallbackDiversification(investments, targetRiskProfile));
+      return handleGeminiRouteError(
+        res,
+        "AI Diversification",
+        error,
+        "Gagal menghubungi layanan AI untuk analisis diversifikasi portofolio."
+      );
     }
   });
 
@@ -1141,10 +698,8 @@ Pastikan respons murni JSON yang dapat langsung di-parse dengan JSON.parse().`;
   app.post("/api/weekly-insights", async (req, res) => {
     const { transactions, budgets, debts } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackWeeklyInsights(transactions, budgets, debts));
-      }
+      const apiKey = requireGeminiApiKey(res, "Wawasan Keuangan Mingguan AI");
+      if (!apiKey) return;
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -1196,7 +751,7 @@ Harap berikan respons dalam format JSON murni dengan struktur berikut:
 Pastikan respons adalah murni JSON valid yang dapat langsung di-parse dengan JSON.parse().`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -1204,10 +759,14 @@ Pastikan respons adalah murni JSON valid yang dapat langsung di-parse dengan JSO
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Weekly Insights] Using rules-based fallback response.");
-      res.json(generateFallbackWeeklyInsights(transactions, budgets, debts));
+      return handleGeminiRouteError(
+        res,
+        "AI Weekly Insights",
+        error,
+        "Gagal menghubungi layanan AI untuk wawasan keuangan mingguan."
+      );
     }
   });
 
@@ -1215,10 +774,8 @@ Pastikan respons adalah murni JSON valid yang dapat langsung di-parse dengan JSO
   app.post("/api/parse-natural-transaction", async (req, res) => {
     const { promptText, availableAccounts = [], availableCategories = [] } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackParseNaturalTransaction(promptText));
-      }
+      const apiKey = requireGeminiApiKey(res, "Parser Transaksi Bahasa Alami AI");
+      if (!apiKey) return;
 
       if (!promptText || typeof promptText !== 'string' || !promptText.trim()) {
         return res.status(400).json({ error: "Deskripsi teks bahasa alami tidak boleh kosong." });
@@ -1270,7 +827,7 @@ Harap berikan respons dalam format JSON murni dengan struktur berikut:
 Pastikan respons murni JSON valid yang dapat di-parse dengan JSON.parse().`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -1278,10 +835,14 @@ Pastikan respons murni JSON valid yang dapat di-parse dengan JSON.parse().`;
       });
 
       const resultText = response.text || "{}";
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Parse Natural Transaction] Using rules-based fallback response.");
-      res.json(generateFallbackParseNaturalTransaction(promptText));
+      return handleGeminiRouteError(
+        res,
+        "AI Parse Natural Transaction",
+        error,
+        "Gagal mengekstrak transaksi dari teks melalui layanan AI."
+      );
     }
   });
 
@@ -1289,10 +850,8 @@ Pastikan respons murni JSON valid yang dapat di-parse dengan JSON.parse().`;
   app.post("/api/suggest-category-cleanup", async (req, res) => {
     const { uncategorizedTransactions = [], availableCategories = [] } = req.body;
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackCategoryCleanup(uncategorizedTransactions));
-      }
+      const apiKey = requireGeminiApiKey(res, "Pembersihan Kategori Transaksi AI");
+      if (!apiKey) return;
 
       if (!Array.isArray(uncategorizedTransactions) || uncategorizedTransactions.length === 0) {
         return res.json({ suggestions: [] });
@@ -1337,7 +896,7 @@ Kembalikan respon JSON murni dengan format berikut:
 Pastikan respons murni JSON valid.`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -1345,271 +904,16 @@ Pastikan respons murni JSON valid.`;
       });
 
       const resultText = response.text || '{"suggestions":[]}';
-      res.json(JSON.parse(resultText));
+      return res.json(parseGeminiJsonResponse(resultText));
     } catch (error: any) {
-      console.log("[AI Category Cleanup] Using rules-based fallback response.");
-      res.json(generateFallbackCategoryCleanup(uncategorizedTransactions));
+      return handleGeminiRouteError(
+        res,
+        "AI Category Cleanup",
+        error,
+        "Gagal menghubungi layanan AI untuk saran pembersihan kategori."
+      );
     }
   });
-
-  function generateFallbackCategoryConsolidation(transactions: any[], masterCategoryNames: string[] = []) {
-    const txList = Array.isArray(transactions) ? transactions : [];
-    const masterSet = new Set(
-      (masterCategoryNames || []).map((c: string) => String(c || '').trim().toLowerCase()).filter(Boolean)
-    );
-    const pickMaster = (candidates: string[], fallbackName: string): string => {
-      for (const cand of candidates) {
-        const found = (masterCategoryNames || []).find(
-          (m: string) => m.trim().toLowerCase() === cand.toLowerCase()
-        );
-        if (found) return found;
-      }
-      return fallbackName;
-    };
-
-    const statsMap = new Map<string, {
-      name: string;
-      type: 'expense' | 'income' | 'saving' | 'investment';
-      txCount: number;
-      totalAmount: number;
-      sampleDescriptions: string[];
-    }>();
-
-    for (const tx of txList) {
-      const rawCat = String(tx?.category || 'Lainnya').trim();
-      const txType = (tx?.type || 'expense') as 'expense' | 'income' | 'saving' | 'investment';
-      if (rawCat === 'Mutasi Masuk' || rawCat === 'Mutasi Keluar') continue;
-      const key = `${txType}::${rawCat}`;
-      const existing = statsMap.get(key) || {
-        name: rawCat,
-        type: txType,
-        txCount: 0,
-        totalAmount: 0,
-        sampleDescriptions: [],
-      };
-      existing.txCount += 1;
-      existing.totalAmount += Math.abs(Number(tx?.amount) || 0);
-      if (tx?.description && existing.sampleDescriptions.length < 3 && !existing.sampleDescriptions.includes(tx.description)) {
-        existing.sampleDescriptions.push(String(tx.description));
-      }
-      statsMap.set(key, existing);
-    }
-
-    const allCategoryStats = Array.from(statsMap.values());
-    const uniqueNamesCount = new Set(allCategoryStats.map(s => s.name.toLowerCase())).size;
-
-    const rules: Array<{
-      targetCandidates: string[];
-      fallbackTarget: string;
-      type: 'expense' | 'income' | 'saving' | 'investment';
-      keywords: RegExp;
-      reason: string;
-    }> = [
-        {
-          targetCandidates: ['Makanan', 'Makanan & Minuman'],
-          fallbackTarget: 'Makanan',
-          type: 'expense',
-          keywords: /(kopi|coffee|starbucks|kenangan|janji\s*jiwa|boba|teh|minum|cafe|kafe|resto|warung|makan|sarapan|siang|malam|kuliner|jajan|snack|cemilan|gofood|grabfood|shopeefood|bakery|martabak|nasi|mie|bakso|ayam|sate|food)/i,
-          reason: 'Kategori konsumsi harian (kopi, jajan, makan siang, pesan antar) lebih efisien digabung ke kategori master Makanan agar kontrol anggaran & rasio pengeluaran lebih akurat.',
-        },
-        {
-          targetCandidates: ['Transportasi'],
-          fallbackTarget: 'Transportasi',
-          type: 'expense',
-          keywords: /(bensin|bbm|pertamina|shell|parkir|tol|e-?toll|gojek|grab|maxim|ojol|ojek|taksi|bluebird|mrt|krl|lrt|transjakarta|busway|kereta|tiket|pesawat|servis\s*motor|servis\s*mobil|ganti\s*oli|cuci\s*mobil|transport)/i,
-          reason: 'Sub-pengeluaran mobilitas (bensin, parkir, tol, ojol, transportasi umum) sebaiknya disatukan ke kategori master Transportasi.',
-        },
-        {
-          targetCandidates: ['Utilitas & Tagihan', 'Tagihan'],
-          fallbackTarget: 'Utilitas & Tagihan',
-          type: 'expense',
-          keywords: /(listrik|pln|token|air|pdam|wifi|internet|indihome|biznet|myrepublic|pulsa|paket\s*data|kuota|telkomsel|xl|indosat|tri|smartfren|ipl|iuran|bpjs|pajak\s*kendaraan|pbb|gas|elpiji|tagihan|utilitas)/i,
-          reason: 'Tagihan rutin rumah tangga dan utilitas digital lebih mudah dipantau jatuh tempo dan trennya jika digabung ke Utilitas & Tagihan.',
-        },
-        {
-          targetCandidates: ['Hiburan'],
-          fallbackTarget: 'Hiburan',
-          type: 'expense',
-          keywords: /(netflix|spotify|youtube|disney|viu|vidio|bioskop|xxi|cgv|tiket\s*konser|game|steam|playstation|ps5|topup\s*game|nonton|karaoke|rekreasi|liburan|wisata|hotel|staycation|hobi|langganan|hiburan)/i,
-          reason: 'Berbagai langganan hiburan digital, rekreasi, dan hobi sebaiknya dikonsolidasikan ke kategori master Hiburan.',
-        },
-        {
-          targetCandidates: ['Belanja Bulanan', 'Kebutuhan Pokok', 'Belanja Online'],
-          fallbackTarget: 'Belanja Bulanan',
-          type: 'expense',
-          keywords: /(supermarket|alfamart|indomaret|superindo|hypermart|transmart|carrefour|lottemart|belanja|sabun|deterjen|skincare|kosmetik|shopee|tokopedia|lazada|blibli|tiktok\s*shop|pakaian|baju|sepatu|rumah\s*tangga)/i,
-          reason: 'Pembelian ritel, kebutuhan harian, dan e-commerce yang terpecah dapat digabungkan ke kategori master Belanja Bulanan.',
-        },
-        {
-          targetCandidates: ['Kesehatan'],
-          fallbackTarget: 'Kesehatan',
-          type: 'expense',
-          keywords: /(dokter|rumah\s*sakit|klinik|apotek|kimia\s*farma|halodoc|alodokter|obat|vitamin|suplemen|lab|tes\s*darah|checkup|gigi|optik|kacamata|gym|fitness|olahraga|medis|kesehatan)/i,
-          reason: 'Biaya medis, obat-obatan, dan kebugaran sebaiknya diringkas ke kategori master Kesehatan.',
-        },
-        {
-          targetCandidates: ['Pendidikan'],
-          fallbackTarget: 'Pendidikan',
-          type: 'expense',
-          keywords: /(buku|gramedia|kursus|udemy|coursera|seminar|webinar|workshop|bootcamp|les|bimbel|spp|uang\s*kuliah|sekolah|ujian|sertifikasi|pendidikan)/i,
-          reason: 'Pengeluaran pengembangan diri, buku, dan biaya studi lebih rapi jika masuk ke kategori master Pendidikan.',
-        },
-        {
-          targetCandidates: ['Sosial'],
-          fallbackTarget: 'Sosial',
-          type: 'expense',
-          keywords: /(donasi|sedekah|infaq|zakat|amal|kitabisa|baznas|hadiah|kado|kondangan|sumbangan|sosial|traktir)/i,
-          reason: 'Aktivitas sosial, donasi, dan hadiah lebih mudah dilacak dalam satu kategori master Sosial.',
-        },
-        {
-          targetCandidates: ['Biaya Bank', 'Biaya Transaksi'],
-          fallbackTarget: 'Biaya Bank',
-          type: 'expense',
-          keywords: /(admin\s*bank|biaya\s*admin|biaya\s*transfer|bi-?fast|materai|pajak\s*bunga|denda|keterlambatan)/i,
-          reason: 'Biaya administrasi perbankan dan transfer kecil sebaiknya disatukan ke kategori master Biaya Bank.',
-        },
-        {
-          targetCandidates: ['Gaji Utama', 'Gaji'],
-          fallbackTarget: 'Gaji Utama',
-          type: 'income',
-          keywords: /(gaji|salary|payroll|thr|tunjangan|uang\s*makan\s*kantor)/i,
-          reason: 'Variasi nama pemasukan gaji dan tunjangan kerja tetap lebih konsisten bila disatukan ke kategori master Gaji Utama.',
-        },
-        {
-          targetCandidates: ['Sampingan'],
-          fallbackTarget: 'Sampingan',
-          type: 'income',
-          keywords: /(freelance|proyek|project|komisi|fee|honor|side\s*job|usaha|jualan|bisnis|sampingan)/i,
-          reason: 'Sumber penghasilan tambahan di luar gaji utama dapat digabung menjadi kategori master Sampingan.',
-        },
-      ];
-
-    const groupsMap = new Map<string, {
-      targetMasterCategory: string;
-      transactionType: 'expense' | 'income' | 'saving' | 'investment';
-      sourceCategories: any[];
-      reason: string;
-      confidence: 'high' | 'medium';
-    }>();
-
-    const assignedSourceKeys = new Set<string>();
-
-    for (const stat of allCategoryStats) {
-      const catLower = stat.name.toLowerCase();
-      const combinedText = `${stat.name} ${stat.sampleDescriptions.join(' ')}`;
-
-      // Check matching rule
-      for (const rule of rules) {
-        if (stat.type !== rule.type) continue;
-        const targetName = pickMaster(rule.targetCandidates, rule.fallbackTarget);
-        const targetLower = targetName.toLowerCase();
-
-        // Skip if already identical to the chosen master category
-        if (catLower === targetLower) continue;
-
-        const isCanonicalAnotherMaster = masterSet.has(catLower) && !rule.targetCandidates.some(c => c.toLowerCase() === catLower);
-        if (isCanonicalAnotherMaster) continue;
-
-        const matchesCategoryName = rule.keywords.test(stat.name);
-        const matchesSampleAndNotMaster = !masterSet.has(catLower) && rule.keywords.test(combinedText);
-
-        if (matchesCategoryName || matchesSampleAndNotMaster) {
-          const groupKey = `${stat.type}::${targetName}`;
-          const grp = groupsMap.get(groupKey) || {
-            targetMasterCategory: targetName,
-            transactionType: stat.type,
-            sourceCategories: [],
-            reason: rule.reason,
-            confidence: matchesCategoryName ? 'high' : 'medium',
-          };
-          grp.sourceCategories.push({
-            name: stat.name,
-            txCount: stat.txCount,
-            totalAmount: stat.totalAmount,
-            sampleDescriptions: stat.sampleDescriptions,
-          });
-          groupsMap.set(groupKey, grp);
-          assignedSourceKeys.add(`${stat.type}::${stat.name}`);
-          break;
-        }
-      }
-    }
-
-    // Also catch remaining overly specific micro-categories (1-2 transactions, not in master categories)
-    for (const stat of allCategoryStats) {
-      const key = `${stat.type}::${stat.name}`;
-      if (assignedSourceKeys.has(key)) continue;
-      if (masterSet.has(stat.name.toLowerCase())) continue;
-
-      if (stat.txCount <= 2) {
-        const targetName =
-          stat.type === 'income'
-            ? pickMaster(['Pendapatan Lain-Lain', 'Sampingan'], 'Pendapatan Lain-Lain')
-            : stat.type === 'saving'
-              ? pickMaster(['Tabungan Darurat'], 'Tabungan Darurat')
-              : stat.type === 'investment'
-                ? pickMaster(['Investasi Saham'], 'Investasi Saham')
-                : pickMaster(['Biaya Lain-Lain', 'Pengeluaran Lainnya'], 'Biaya Lain-Lain');
-
-        if (stat.name.toLowerCase() !== targetName.toLowerCase()) {
-          const groupKey = `${stat.type}::${targetName}`;
-          const grp = groupsMap.get(groupKey) || {
-            targetMasterCategory: targetName,
-            transactionType: stat.type,
-            sourceCategories: [],
-            reason: `Kategori spesifik berfrekuensi rendah (hanya ${stat.txCount} transaksi) belum terdaftar di Master Kategori. Menggabungkannya ke ${targetName} menyederhanakan laporan & anggaran.`,
-            confidence: 'medium' as const,
-          };
-          grp.sourceCategories.push({
-            name: stat.name,
-            txCount: stat.txCount,
-            totalAmount: stat.totalAmount,
-            sampleDescriptions: stat.sampleDescriptions,
-          });
-          groupsMap.set(groupKey, grp);
-        }
-      }
-    }
-
-    const consolidationGroups = Array.from(groupsMap.values())
-      .filter(g => g.sourceCategories.length > 0)
-      .map((g, idx) => ({
-        id: `merge-grp-${idx + 1}`,
-        targetMasterCategory: g.targetMasterCategory,
-        transactionType: g.transactionType,
-        sourceCategories: g.sourceCategories,
-        affectedTxCount: g.sourceCategories.reduce((s, c) => s + c.txCount, 0),
-        affectedTotalAmount: g.sourceCategories.reduce((s, c) => s + c.totalAmount, 0),
-        confidence: g.confidence,
-        reason: g.reason,
-      }))
-      .sort((a, b) => b.affectedTxCount - a.affectedTxCount);
-
-    const mergedSourceCount = consolidationGroups.reduce((s, g) => s + g.sourceCategories.length, 0);
-    const targetNamesNewCount = consolidationGroups.filter(
-      g => !allCategoryStats.some(st => st.name.toLowerCase() === g.targetMasterCategory.toLowerCase())
-    ).length;
-    const recommendedAfterMerge = Math.max(
-      consolidationGroups.length > 0 ? 1 : uniqueNamesCount,
-      uniqueNamesCount - mergedSourceCount + targetNamesNewCount
-    );
-    const efficiencyGainPercent = uniqueNamesCount > 0
-      ? Math.max(0, Math.round(((uniqueNamesCount - recommendedAfterMerge) / uniqueNamesCount) * 100))
-      : 0;
-
-    return {
-      totalUniqueCategories: uniqueNamesCount,
-      totalTransactionsScanned: txList.length,
-      recommendedMasterCountAfterMerge: recommendedAfterMerge,
-      efficiencyGainPercent,
-      overallSummary:
-        consolidationGroups.length > 0
-          ? `Pemindaian ${txList.length} transaksi menemukan ${mergedSourceCount} kategori terlalu spesifik/terpecah yang dapat digabungkan ke ${consolidationGroups.length} kategori master sehingga struktur kategori menjadi ${efficiencyGainPercent}% lebih ringkas.`
-          : `Struktur ${uniqueNamesCount} kategori dari ${txList.length} transaksi sudah selaras dengan kategori master. Tidak ditemukan fragmentasi kategori yang perlu digabungkan.`,
-      consolidationGroups,
-      isFallback: true,
-    };
-  }
 
   // API Route - AI Transaction Category Consolidation Scanner (Gemini Powered)
   app.post("/api/analyze-category-consolidation", async (req, res) => {
@@ -1627,10 +931,8 @@ Pastikan respons murni JSON valid.`;
         });
       }
 
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.json(generateFallbackCategoryConsolidation(txList, masterCategoryNames));
-      }
+      const apiKey = requireGeminiApiKey(res, "Pemindai Konsolidasi Kategori AI");
+      if (!apiKey) return;
 
       const categorySummaryMap = new Map<string, {
         category: string;
@@ -1720,7 +1022,7 @@ Aturan Ketat:
 }`;
 
       const response = await generateContentWithRetry(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -1728,14 +1030,20 @@ Aturan Ketat:
       });
 
       const resultText = response.text || "{}";
-      const parsed = JSON.parse(resultText);
-      if (!Array.isArray(parsed.consolidationGroups)) {
-        return res.json(generateFallbackCategoryConsolidation(txList, masterCategoryNames));
+      const parsed = parseGeminiJsonResponse(resultText);
+      if (!Array.isArray(parsed?.consolidationGroups)) {
+        return res.status(502).json({
+          error: "Format respons AI untuk konsolidasi kategori tidak valid. Silakan coba lagi.",
+        });
       }
-      res.json(parsed);
+      return res.json(parsed);
     } catch (error: any) {
-      console.log("[AI Category Consolidation] Using rules-based fallback response.");
-      res.json(generateFallbackCategoryConsolidation(transactions, masterCategoryNames));
+      return handleGeminiRouteError(
+        res,
+        "AI Category Consolidation",
+        error,
+        "Gagal menghubungi layanan AI untuk pemindaian konsolidasi kategori."
+      );
     }
   });
 

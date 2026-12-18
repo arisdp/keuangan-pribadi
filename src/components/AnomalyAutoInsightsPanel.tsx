@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, RefreshCw } from 'lucide-react';
 import { AnomalyDistributionSlice } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
 import { apiFetch } from '../apiClient';
+import { readAiClientCache, writeAiClientCache } from '../utils/aiClientCache';
 
 export interface AnomalyCategoryActionInsight {
   mainCategory: string;
@@ -133,6 +134,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
 
         if (!signal.aborted) {
           setSessionCache(requestSignature, result);
+          writeAiClientCache('anomaly-auto-insights', requestSignature, result);
           setData(result);
         }
       } catch (err: any) {
@@ -160,24 +162,36 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
       return;
     }
 
-    const bypassCache = refreshNonce > 0;
-    if (!bypassCache) {
-      const cached = sessionInsightsCache.get(requestSignature);
-      if (cached) {
-        setData(cached);
+    const isExplicitRun = refreshNonce > 0;
+    if (!isExplicitRun) {
+      const memCached = sessionInsightsCache.get(requestSignature);
+      if (memCached) {
+        setData(memCached);
         setError(null);
         setLoading(false);
         return;
       }
+      const persisted = readAiClientCache<AnomalyAutoInsightsResponse>(
+        'anomaly-auto-insights',
+        requestSignature
+      );
+      if (persisted) {
+        sessionInsightsCache.set(requestSignature, persisted);
+        setData(persisted);
+        setError(null);
+        setLoading(false);
+        return;
+      }
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return;
     }
 
     const controller = new AbortController();
-    const timerId = window.setTimeout(() => {
-      fetchAutoInsights(controller.signal, bypassCache);
-    }, bypassCache ? 0 : 250);
+    fetchAutoInsights(controller.signal, true);
 
     return () => {
-      window.clearTimeout(timerId);
       controller.abort();
     };
   }, [fetchAutoInsights, refreshNonce, requestSignature, topThree.length]);
@@ -241,7 +255,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
             className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-60 transition cursor-pointer disabled:cursor-wait whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>{loading ? 'Menganalisis...' : 'Perbarui'}</span>
+            <span>{loading ? 'Menganalisis...' : data ? 'Perbarui' : 'Analisis dengan AI'}</span>
           </button>
         </div>
       </div>
@@ -287,6 +301,22 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
             className="px-3 py-1.5 rounded-lg font-bold bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {/* Idle On-Demand State */}
+      {!loading && !error && !data && (
+        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+          <span>
+            Saran penekanan lonjakan pengeluaran bertenaga AI dijalankan sesuai permintaan agar tidak menghabiskan kuota otomatis.
+          </span>
+          <button
+            type="button"
+            onClick={handleManualRefresh}
+            className="px-3.5 py-2 rounded-lg font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Analisis dengan AI
           </button>
         </div>
       )}

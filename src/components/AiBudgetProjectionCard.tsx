@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../apiClient';
+import { readAiClientCache, writeAiClientCache } from '../utils/aiClientCache';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -118,7 +119,9 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
 
         if (controller.signal.aborted) return;
         lastFetchedSignatureRef.current = expenseSignature;
-        setAiResult(data as AiBudgetProjectionResponse);
+        const typed = data as AiBudgetProjectionResponse;
+        writeAiClientCache('ai-budget-projection', expenseSignature, typed);
+        setAiResult(typed);
         if (isManualRefresh) {
           setEditedLimits({});
         }
@@ -144,8 +147,17 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
       return;
     }
 
-    if (lastFetchedSignatureRef.current !== expenseSignature) {
-      runProjection(false);
+    const cached = readAiClientCache<AiBudgetProjectionResponse>(
+      'ai-budget-projection',
+      expenseSignature
+    );
+    if (cached) {
+      lastFetchedSignatureRef.current = expenseSignature;
+      setAiResult(cached);
+      setError(null);
+    } else if (lastFetchedSignatureRef.current !== expenseSignature) {
+      setAiResult(null);
+      setError(null);
     }
 
     return () => {
@@ -153,7 +165,7 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
         abortControllerRef.current.abort();
       }
     };
-  }, [baseline.categories.length, expenseSignature, runProjection]);
+  }, [baseline.categories.length, expenseSignature]);
 
   const aiProjectionMap = useMemo(() => {
     const map = new Map<string, AiBudgetProjectionItem>();

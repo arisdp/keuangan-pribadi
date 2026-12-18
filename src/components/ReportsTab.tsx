@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useTransition, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useTransition, useCallback, lazy, Suspense } from 'react';
 import { logger } from '../utils/logger';
 import {
   Transaction,
@@ -27,14 +27,7 @@ import {
   MasterReferenceCatalog,
   MasterTaxConfig,
 } from '../utils/masterReferenceCatalog';
-import { MonthlyClosingAuditPanel } from './MonthlyClosingAuditPanel';
-import { HierarchicalPivotReport } from './HierarchicalPivotReport';
-import { TaxCalculatorCard } from './TaxCalculatorCard';
-import { ZakatCalculatorCard } from './ZakatCalculatorCard';
 import { AccountBrandBadge, CoaIconBadge } from './FinanceIcons';
-import { SankeyFlowChart } from './SankeyFlowChart';
-import { SankeyCashFlowSummary } from './SankeyCashFlowSummary';
-import { TransactionDrillDownTable } from './TransactionDrillDownTable';
 import {
   aggregatePeriodCashFlowIndexed,
   buildSankeyPeriodIndex,
@@ -47,16 +40,7 @@ import {
   SankeyDrilldownSelection,
   SankeyPeriodMode,
 } from '../utils/cashFlowSankey';
-import { FinancialHealthRatios } from './FinancialHealthRatios';
-import { LiquidityProjectionCard } from './LiquidityProjectionCard';
-import { AiLedgerReconciliation } from './AiLedgerReconciliation';
-import { AccountingHistoryReview } from './AccountingHistoryReview';
-import { MonthlyExpenseD3TrendChart } from './MonthlyExpenseD3TrendChart';
-import { IntegrityReport } from './IntegrityReport';
-import { AdjustingEntriesPanel, AdjustingEntryDraft } from './AdjustingEntriesPanel';
-import { LaporanLabaRugi } from './LaporanLabaRugi';
-import { BalanceSheetLiabilitiesModule } from './BalanceSheetLiabilitiesModule';
-import { SpendingBreakdownCard } from './SpendingBreakdownCard';
+import type { AdjustingEntryDraft } from './AdjustingEntriesPanel';
 import {
   exportIncomeStatementToCSV,
   exportBalanceSheetToCSV,
@@ -66,8 +50,62 @@ import {
   buildMonthlyBalanceAndIncomeSummary,
   exportMonthlyBalanceAndIncomePDF,
 } from '../utils/exportFinancialReports';
-import { SptAndExcelExportPanel } from './SptAndExcelExportPanel';
 import html2canvas from 'html2canvas';
+
+const MonthlyClosingAuditPanel = lazy(() =>
+  import('./MonthlyClosingAuditPanel').then((m) => ({ default: m.MonthlyClosingAuditPanel }))
+);
+const HierarchicalPivotReport = lazy(() =>
+  import('./HierarchicalPivotReport').then((m) => ({ default: m.HierarchicalPivotReport }))
+);
+const TaxCalculatorCard = lazy(() =>
+  import('./TaxCalculatorCard').then((m) => ({ default: m.TaxCalculatorCard }))
+);
+const ZakatCalculatorCard = lazy(() =>
+  import('./ZakatCalculatorCard').then((m) => ({ default: m.ZakatCalculatorCard }))
+);
+const SankeyFlowChart = lazy(() =>
+  import('./SankeyFlowChart').then((m) => ({ default: m.SankeyFlowChart }))
+);
+const SankeyCashFlowSummary = lazy(() =>
+  import('./SankeyCashFlowSummary').then((m) => ({ default: m.SankeyCashFlowSummary }))
+);
+const TransactionDrillDownTable = lazy(() =>
+  import('./TransactionDrillDownTable').then((m) => ({ default: m.TransactionDrillDownTable }))
+);
+const FinancialHealthRatios = lazy(() =>
+  import('./FinancialHealthRatios').then((m) => ({ default: m.FinancialHealthRatios }))
+);
+const LiquidityProjectionCard = lazy(() =>
+  import('./LiquidityProjectionCard').then((m) => ({ default: m.LiquidityProjectionCard }))
+);
+const AiLedgerReconciliation = lazy(() =>
+  import('./AiLedgerReconciliation').then((m) => ({ default: m.AiLedgerReconciliation }))
+);
+const AccountingHistoryReview = lazy(() =>
+  import('./AccountingHistoryReview').then((m) => ({ default: m.AccountingHistoryReview }))
+);
+const MonthlyExpenseD3TrendChart = lazy(() =>
+  import('./MonthlyExpenseD3TrendChart').then((m) => ({ default: m.MonthlyExpenseD3TrendChart }))
+);
+const IntegrityReport = lazy(() =>
+  import('./IntegrityReport').then((m) => ({ default: m.IntegrityReport }))
+);
+const AdjustingEntriesPanel = lazy(() =>
+  import('./AdjustingEntriesPanel').then((m) => ({ default: m.AdjustingEntriesPanel }))
+);
+const LaporanLabaRugi = lazy(() =>
+  import('./LaporanLabaRugi').then((m) => ({ default: m.LaporanLabaRugi }))
+);
+const BalanceSheetLiabilitiesModule = lazy(() =>
+  import('./BalanceSheetLiabilitiesModule').then((m) => ({ default: m.BalanceSheetLiabilitiesModule }))
+);
+const SpendingBreakdownCard = lazy(() =>
+  import('./SpendingBreakdownCard').then((m) => ({ default: m.SpendingBreakdownCard }))
+);
+const SptAndExcelExportPanel = lazy(() =>
+  import('./SptAndExcelExportPanel').then((m) => ({ default: m.SptAndExcelExportPanel }))
+);
 import jsPDF from 'jspdf';
 import {
   calculateCashFlowStatement,
@@ -89,6 +127,7 @@ import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
 import { calculateCoaLedgerBalances } from '../utils/accountingLedger';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
+import { TablePaginationBar, computePaginationSlice } from './TablePaginationBar';
 import { 
   FileText, 
   FileSpreadsheet, 
@@ -220,6 +259,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 }) => {
   const isPersonalMode = uiMode === 'personal';
   const [showTrialBalanceInPersonal, setShowTrialBalanceInPersonal] = useState(false);
+  const [trialBalancePage, setTrialBalancePage] = useState(1);
+  const [trialBalancePageSize, setTrialBalancePageSize] = useState(15);
+  const [budgetTablePage, setBudgetTablePage] = useState(1);
+  const [budgetTablePageSize, setBudgetTablePageSize] = useState(10);
   type ReportId =
     | 'pivot-tree'
     | 'income-statement'
@@ -1164,6 +1207,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         </div>
       </div>
 
+      <Suspense
+        fallback={
+          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-2 animate-pulse">
+            <div className="h-4 w-48 bg-slate-200 rounded mx-auto" />
+            <div className="h-3 w-72 bg-slate-100 rounded mx-auto" />
+          </div>
+        }
+      >
       {/* VIEW 0A: LAPORAN PIVOT KEUANGAN BERTINGKAT */}
       {activeReport === 'pivot-tree' && (
         <div className={`transition-opacity duration-150 ${isReportPending ? 'opacity-75' : 'opacity-100'}`}>
@@ -1945,46 +1996,47 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200">
-                    <tr>
-                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs w-16">Kode</th>
-                      <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Nama Akun</th>
-                      <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-20">Kategori</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs w-32">Total Debit</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-32">Total Kredit</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs w-32">Saldo Akhir</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(() => {
-                      const ledgerBalances = calculateCoaLedgerBalances(journalLines, coaList as any);
-                      const categoryOrder: Record<string, number> = { Asset: 1, Liability: 2, Equity: 3, Income: 4, Expense: 5 };
-                      const sorted = [...ledgerBalances].sort((a, b) => {
-                        const coaA = coaList.find(c => c.code === a.coaCode);
-                        const coaB = coaList.find(c => c.code === b.coaCode);
-                        const catA = categoryOrder[coaA?.category || ''] || 9;
-                        const catB = categoryOrder[coaB?.category || ''] || 9;
-                        if (catA !== catB) return catA - catB;
-                        return a.coaCode.localeCompare(b.coaCode);
-                      });
+              {(() => {
+                const ledgerBalances = calculateCoaLedgerBalances(journalLines, coaList as any);
+                const categoryOrder: Record<string, number> = { Asset: 1, Liability: 2, Equity: 3, Income: 4, Expense: 5 };
+                const sorted = [...ledgerBalances].sort((a, b) => {
+                  const coaA = coaList.find(c => c.code === a.coaCode);
+                  const coaB = coaList.find(c => c.code === b.coaCode);
+                  const catA = categoryOrder[coaA?.category || ''] || 9;
+                  const catB = categoryOrder[coaB?.category || ''] || 9;
+                  if (catA !== catB) return catA - catB;
+                  return a.coaCode.localeCompare(b.coaCode);
+                });
 
-                      let grandDebit = 0;
-                      let grandCredit = 0;
-                      sorted.forEach(r => { grandDebit += r.debitTotal; grandCredit += r.creditTotal; });
+                let grandDebit = 0;
+                let grandCredit = 0;
+                sorted.forEach(r => { grandDebit += r.debitTotal; grandCredit += r.creditTotal; });
+                const tbSlice = computePaginationSlice(sorted, trialBalancePage, trialBalancePageSize);
 
-                      const catColors: Record<string, string> = {
-                        Asset: 'bg-emerald-100 text-emerald-700',
-                        Liability: 'bg-rose-100 text-rose-700',
-                        Equity: 'bg-blue-100 text-blue-700',
-                        Income: 'bg-sky-100 text-sky-700',
-                        Expense: 'bg-amber-100 text-amber-700',
-                      };
+                const catColors: Record<string, string> = {
+                  Asset: 'bg-emerald-100 text-emerald-700',
+                  Liability: 'bg-rose-100 text-rose-700',
+                  Equity: 'bg-blue-100 text-blue-700',
+                  Income: 'bg-sky-100 text-sky-700',
+                  Expense: 'bg-amber-100 text-amber-700',
+                };
 
-                      return (
-                        <>
-                          {sorted.map((row) => {
+                return (
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs w-16">Kode</th>
+                            <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Nama Akun</th>
+                            <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-20">Kategori</th>
+                            <th className="px-4 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs w-32">Total Debit</th>
+                            <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-32">Total Kredit</th>
+                            <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs w-32">Saldo Akhir</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {tbSlice.pageItems.map((row) => {
                             const coa = coaList.find(c => c.code === row.coaCode);
                             const coaName = coa?.name || DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || `COA ${row.coaCode}`;
                             const catName = coa?.category || '-';
@@ -2024,7 +2076,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                             );
                           })}
                           <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
-                            <td colSpan={3} className="px-4 py-3 uppercase tracking-wider">GRAND TOTAL</td>
+                            <td colSpan={3} className="px-4 py-3 uppercase tracking-wider">GRAND TOTAL ({sorted.length} AKUN)</td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums text-blue-300">
                               {formatterIDR.format(grandDebit)}
                             </td>
@@ -2035,12 +2087,26 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                               {Math.abs(grandDebit - grandCredit) < 1 ? 'BALANCE' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
                             </td>
                           </tr>
-                        </>
-                      );
-                    })()}
-                  </tbody>
-                </table>
-              </div>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="px-4 pb-3 border-t border-slate-100">
+                      <TablePaginationBar
+                        totalItems={sorted.length}
+                        currentPage={tbSlice.safePage}
+                        pageSize={trialBalancePageSize}
+                        onPageChange={setTrialBalancePage}
+                        onPageSizeChange={(size) => {
+                          setTrialBalancePageSize(size);
+                          setTrialBalancePage(1);
+                        }}
+                        pageSizeOptions={[10, 15, 25, 50]}
+                        itemLabel="akun neraca saldo"
+                      />
+                    </div>
+                  </>
+                );
+              })()}
             </div>
             )
           )}
@@ -2175,88 +2241,114 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 type="text"
                 placeholder="Cari kategori anggaran..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setBudgetTablePage(1);
+                }}
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
               />
             </div>
           </div>
 
           {/* Comparative Table */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-800 text-xs">
-                Laporan Eksperimen: Perbandingan Budget vs Realisasi Pengeluaran
-              </h3>
-              <span className="text-xs text-slate-500 font-mono">Bulan Berjalan</span>
-            </div>
+          {(() => {
+            const budgetSlice = computePaginationSlice(
+              budgetVsRealization,
+              budgetTablePage,
+              budgetTablePageSize
+            );
+            return (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <h3 className="font-extrabold text-slate-800 text-xs">
+                    Laporan Eksperimen: Perbandingan Budget vs Realisasi Pengeluaran
+                  </h3>
+                  <span className="text-xs text-slate-500 font-mono">Bulan Berjalan</span>
+                </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-600 font-bold uppercase tracking-wider text-xs border-b border-slate-200">
-                    <th className="p-3">Kategori</th>
-                    <th className="p-3 text-right">Anggaran (Budget)</th>
-                    <th className="p-3 text-right">Realisasi (Actual)</th>
-                    <th className="p-3 text-right">Varian (Sisa)</th>
-                    <th className="p-3 text-center">Progress Penyerapan</th>
-                    <th className="p-3 text-center">Status Varian</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {budgetVsRealization.map((item, index) => (
-                    <tr key={item.id ? `bvr-${item.id}-${index}` : `bvr-${item.category}-${index}`} className="hover:bg-slate-50 transition-colors font-medium text-slate-800">
-                      <td className="p-3 font-extrabold text-slate-800">{item.category}</td>
-                      <td className="p-3 text-right font-mono font-bold text-slate-700">
-                        {formatterIDR.format(item.budgetLimit)}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-rose-600">
-                        {formatterIDR.format(item.actualSpending)}
-                      </td>
-                      <td
-                        className={`p-3 text-right font-mono font-extrabold ${
-                          item.variance >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
-                      >
-                        {item.variance >= 0 ? '+' : ''}{formatterIDR.format(item.variance)}
-                      </td>
-                      <td className="p-3 w-48">
-                        <div className="space-y-1">
-                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                item.isGoalBudget
-                                  ? item.usagePercent >= 100
-                                    ? 'bg-emerald-500'
-                                    : item.usagePercent >= 75
-                                    ? 'bg-blue-500'
-                                    : 'bg-amber-500'
-                                  : item.usagePercent > 100
-                                  ? 'bg-rose-600'
-                                  : item.usagePercent >= 90
-                                  ? 'bg-amber-500'
-                                  : 'bg-emerald-500'
-                              }`}
-                              style={{ width: `${Math.min(100, item.usagePercent)}%` }}
-                            />
-                          </div>
-                          <p className="text-xs text-center font-mono font-bold text-slate-600">
-                            {item.usagePercent.toFixed(1)}%
-                          </p>
-                        </div>
-                      </td>
-                      <td className="p-3 text-center">
-                        <span
-                          className={`px-2.5 py-1 rounded-md text-xs font-extrabold border ${item.statusBg}`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-600 font-bold uppercase tracking-wider text-xs border-b border-slate-200">
+                        <th className="p-3">Kategori</th>
+                        <th className="p-3 text-right">Anggaran (Budget)</th>
+                        <th className="p-3 text-right">Realisasi (Actual)</th>
+                        <th className="p-3 text-right">Varian (Sisa)</th>
+                        <th className="p-3 text-center">Progress Penyerapan</th>
+                        <th className="p-3 text-center">Status Varian</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {budgetSlice.pageItems.map((item, index) => (
+                        <tr key={item.id ? `bvr-${item.id}-${index}` : `bvr-${item.category}-${index}`} className="hover:bg-slate-50 transition-colors font-medium text-slate-800">
+                          <td className="p-3 font-extrabold text-slate-800">{item.category}</td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-700">
+                            {formatterIDR.format(item.budgetLimit)}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-rose-600">
+                            {formatterIDR.format(item.actualSpending)}
+                          </td>
+                          <td
+                            className={`p-3 text-right font-mono font-extrabold ${
+                              item.variance >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {item.variance >= 0 ? '+' : ''}{formatterIDR.format(item.variance)}
+                          </td>
+                          <td className="p-3 w-48">
+                            <div className="space-y-1">
+                              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    item.isGoalBudget
+                                      ? item.usagePercent >= 100
+                                        ? 'bg-emerald-500'
+                                        : item.usagePercent >= 75
+                                        ? 'bg-blue-500'
+                                        : 'bg-amber-500'
+                                      : item.usagePercent > 100
+                                      ? 'bg-rose-600'
+                                      : item.usagePercent >= 90
+                                      ? 'bg-amber-500'
+                                      : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${Math.min(100, item.usagePercent)}%` }}
+                                />
+                              </div>
+                              <p className="text-xs text-center font-mono font-bold text-slate-600">
+                                {item.usagePercent.toFixed(1)}%
+                              </p>
+                            </div>
+                          </td>
+                          <td className="p-3 text-center">
+                            <span
+                              className={`px-2.5 py-1 rounded-md text-xs font-extrabold border ${item.statusBg}`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="px-4 pb-3 border-t border-slate-100">
+                  <TablePaginationBar
+                    totalItems={budgetVsRealization.length}
+                    currentPage={budgetSlice.safePage}
+                    pageSize={budgetTablePageSize}
+                    onPageChange={setBudgetTablePage}
+                    onPageSizeChange={(size) => {
+                      setBudgetTablePageSize(size);
+                      setBudgetTablePage(1);
+                    }}
+                    pageSizeOptions={[10, 20, 50]}
+                    itemLabel="kategori anggaran"
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
       {activeReport === 'advanced-analytics' && (
@@ -2345,6 +2437,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         </div>
       )}
 
+      </Suspense>
     </div>
   );
 };

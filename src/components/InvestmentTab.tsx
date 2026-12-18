@@ -24,6 +24,7 @@ import {
 } from '../utils/accountingEngine';
 import { getGoldPricingMetrics, isGoldInvestmentAsset } from '../utils/goldPricing';
 import { showToast } from '../utils/toast';
+import { TablePaginationBar, computePaginationSlice } from './TablePaginationBar';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
@@ -99,6 +100,8 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   const [portfolioScope, setPortfolioScope] = React.useState<'all' | 'financial' | 'fixed'>('all');
   const [pieViewMode, setPieViewMode] = React.useState<'category' | 'asset' | 'combined'>('category');
   const [activeChartView, setActiveChartView] = React.useState<'accumulation' | 'roi' | 'category' | 'unit-price'>('accumulation');
+  const [assetTablePage, setAssetTablePage] = React.useState(1);
+  const [assetTablePageSize, setAssetTablePageSize] = React.useState(10);
 
   // Edit State
   const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
@@ -1630,7 +1633,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {investments.map((inv) => {
+                {computePaginationSlice(investments, assetTablePage, assetTablePageSize).pageItems.map((inv) => {
                   const metrics = getGoldPricingMetrics(inv);
                   const units = metrics.units;
                   const unitName = inv.unitName || getDefaultUnitName(inv.category);
@@ -1935,6 +1938,20 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             </table>
           )}
         </div>
+        {investments.length > 0 && (
+          <TablePaginationBar
+            totalItems={investments.length}
+            currentPage={assetTablePage}
+            pageSize={assetTablePageSize}
+            onPageChange={setAssetTablePage}
+            onPageSizeChange={(size) => {
+              setAssetTablePageSize(size);
+              setAssetTablePage(1);
+            }}
+            pageSizeOptions={[10, 20, 50]}
+            itemLabel="instrumen investasi"
+          />
+        )}
       </div>
 
       {/* Histori Mutasi Investasi Jurnal */}

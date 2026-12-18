@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { apiFetch } from '../apiClient';
+import { readAiClientCache, writeAiClientCache } from '../utils/aiClientCache';
 import { CategoryBudget, SavingsGoal, Transaction } from '../types';
 import {
   classifyTransaction,
@@ -337,8 +338,25 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
     }
 
     const isForcedReload = aiRefreshNonce !== lastForcedNonceRef.current;
-    if (!isForcedReload && aiCacheRef.current.has(aiCacheKey)) {
-      setAiProjection(aiCacheRef.current.get(aiCacheKey) || null);
+
+    // On passive mount/data change, only restore from in-memory or persistent hash cache (no auto-fire on Dashboard).
+    if (!isForcedReload) {
+      const memCached = aiCacheRef.current.get(aiCacheKey);
+      if (memCached) {
+        setAiProjection(memCached);
+        setAiError(null);
+        setAiLoading(false);
+        return;
+      }
+      const persisted = readAiClientCache<SavingsProjectionAiResult>('savings-projection', aiCacheKey);
+      if (persisted) {
+        aiCacheRef.current.set(aiCacheKey, persisted);
+        setAiProjection(persisted);
+        setAiError(null);
+        setAiLoading(false);
+        return;
+      }
+      setAiProjection(null);
       setAiError(null);
       setAiLoading(false);
       return;
@@ -348,8 +366,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
     setAiLoading(true);
     setAiError(null);
 
-    const delayMs = isForcedReload ? 0 : 600;
-    const timerId = window.setTimeout(async () => {
+    const runFetch = async () => {
       try {
         lastForcedNonceRef.current = aiRefreshNonce;
         const res = await apiFetch('/api/savings-projection', {
@@ -380,6 +397,7 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
         };
 
         aiCacheRef.current.set(aiCacheKey, formatted);
+        writeAiClientCache('savings-projection', aiCacheKey, formatted);
         if (!controller.signal.aborted) {
           setAiProjection(formatted);
           setAiError(null);
@@ -393,10 +411,11 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
         );
         setAiLoading(false);
       }
-    }, delayMs);
+    };
+
+    runFetch();
 
     return () => {
-      window.clearTimeout(timerId);
       controller.abort();
     };
   }, [aiCacheKey, aiRequestPayload, aiRefreshNonce, shouldFetchAiProjection]);
@@ -930,12 +949,14 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   onClick={() => setAiRefreshNonce((prev) => prev + 1)}
                   disabled={aiLoading}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 max-sm:min-h-[44px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-slate-700 transition cursor-pointer shrink-0"
-                  title="Hitung ulang estimasi tanggal pencapaian target"
+                  title="Hitung estimasi tanggal pencapaian target dengan AI"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${aiLoading ? 'animate-spin text-blue-600' : ''}`}
                   />
-                  <span>{aiLoading ? 'Memproyeksikan...' : 'Muat Ulang'}</span>
+                  <span>
+                    {aiLoading ? 'Memproyeksikan...' : aiProjection ? 'Muat Ulang' : 'Hitung Proyeksi AI'}
+                  </span>
                 </button>
               )}
             </div>
@@ -1032,7 +1053,20 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
                   )}
                 </div>
               </div>
-            ) : null}
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <span>
+                  Proyeksi tanggal tercapainya target tabungan berbasis AI dijalankan sesuai permintaan agar tidak membebani kuota saat membuka Dashboard.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAiRefreshNonce((prev) => prev + 1)}
+                  className="px-3 py-1.5 max-sm:min-h-[44px] rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shrink-0"
+                >
+                  Hitung Proyeksi AI
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

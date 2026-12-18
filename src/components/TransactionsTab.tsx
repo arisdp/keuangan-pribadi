@@ -67,6 +67,7 @@ import {
 } from '../utils/accountingEngine';
 import { isGoldInvestmentAsset } from '../utils/goldPricing';
 import { maskSensitiveAccountNumber } from '../utils/localAccountNumberVault';
+import { buildUnifiedDebts } from '../utils/unifiedDebts';
 
 interface TransactionsTabProps {
   transactions: Transaction[];
@@ -83,6 +84,8 @@ interface TransactionsTabProps {
   onClearPreselectedPayDebt?: () => void;
   entryIntent?: TransactionEntryIntent | null;
   onClearEntryIntent?: () => void;
+  initialSearchQuery?: string | null;
+  onClearInitialSearchQuery?: () => void;
   fxRates?: Record<string, number>;
   uiMode?: AppUiMode;
   onAddTransaction: (tx: Omit<Transaction, 'id'> & {
@@ -168,6 +171,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onClearPreselectedPayDebt,
   entryIntent = null,
   onClearEntryIntent,
+  initialSearchQuery = null,
+  onClearInitialSearchQuery,
   fxRates,
   uiMode = 'advanced',
   onAddTransaction,
@@ -209,41 +214,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       }).length,
     [recurringTransactions, debts, accounts, transactions]
   );
-  // Combine explicit debts with credit/paylater accounts that have bills
-  const accountDebts = accounts
-    .filter(a => isCreditAccount(a) && getAccountCreditBill(a) > 0)
-    .map(a => {
-      const bill = getAccountCreditBill(a);
-      return {
-        id: `acc-debt-${a.id}`,
-        name: `${a.name} (Tagihan)`,
-        balance: bill,
-        interestRate: 0,
-        minPayment: a.minPayment ?? bill * 0.1,
-        purpose: 'consumptive' as const,
-        category: a.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater / Fintech',
-        dueDay: a.dueDay,
-        isAccount: true as const,
-      };
-    });
-
-  const allDebts = (() => {
-    const seen = new Set<string>();
-    const list: Array<(Debt & { isAccount: false }) | (typeof accountDebts)[number]> = [];
-    for (const d of debts) {
-      if (!seen.has(d.id)) {
-        seen.add(d.id);
-        list.push({ ...d, isAccount: false as const });
-      }
-    }
-    for (const ad of accountDebts) {
-      if (!seen.has(ad.id)) {
-        seen.add(ad.id);
-        list.push(ad);
-      }
-    }
-    return list;
-  })();
+  // Single source of truth for explicit debts + active credit/PayLater bills
+  const allDebts = React.useMemo(
+    () => buildUnifiedDebts(debts, accounts, { activeOnly: true, appendBillSuffix: true }),
+    [debts, accounts]
+  );
 
   // Helper function: Calculate days until due for recurring transactions
   const getDaysUntilDue = (dayOfMonth: number) => {
@@ -874,6 +849,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       amountEl?.focus();
     }, 90);
   }, [entryIntent]);
+
+  React.useEffect(() => {
+    if (!initialSearchQuery) return;
+    setSearchQuery(initialSearchQuery);
+    onClearInitialSearchQuery?.();
+  }, [initialSearchQuery, onClearInitialSearchQuery]);
 
   const liveMatchedRule = React.useMemo(() => {
     if (unifiedTab !== 'expense' && unifiedTab !== 'income') return null;

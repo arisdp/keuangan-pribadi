@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../apiClient';
+import { readAiClientCache, writeAiClientCache } from '../utils/aiClientCache';
 import {
   Activity,
   AlertTriangle,
@@ -87,7 +88,9 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
 
         if (controller.signal.aborted) return;
         lastSignatureRef.current = snapshot.signature;
-        setData(json as AiFinancialInsightsResponse);
+        const typed = json as AiFinancialInsightsResponse;
+        writeAiClientCache('ai-financial-insights', snapshot.signature, typed);
+        setData(typed);
       } catch (err: any) {
         if (err?.name === 'AbortError') return;
         setError(
@@ -110,8 +113,17 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
       return;
     }
 
-    if (lastSignatureRef.current !== snapshot.signature) {
-      fetchInsights(false);
+    const cached = readAiClientCache<AiFinancialInsightsResponse>(
+      'ai-financial-insights',
+      snapshot.signature
+    );
+    if (cached) {
+      lastSignatureRef.current = snapshot.signature;
+      setData(cached);
+      setError(null);
+    } else if (lastSignatureRef.current !== snapshot.signature) {
+      setData(null);
+      setError(null);
     }
 
     return () => {
@@ -119,7 +131,7 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
         abortRef.current.abort();
       }
     };
-  }, [snapshot.hasData, snapshot.signature, fetchInsights]);
+  }, [snapshot.hasData, snapshot.signature]);
 
   const pointMeta = (type: InsightPointItem['type'], idx: number) => {
     if (type === 'top_category') {
@@ -190,7 +202,7 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-600' : 'text-slate-500'}`}
             />
-            {loading ? 'Menganalisis...' : 'Segarkan Insights'}
+            {loading ? 'Menganalisis...' : data ? 'Segarkan Insights' : 'Analisis dengan AI'}
           </button>
         )}
       </div>
@@ -286,7 +298,20 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
             })}
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+          <span>
+            Ringkasan 3 poin kebiasaan belanja berbasis AI dijalankan saat Anda memintanya agar hemat kuota &amp; tersimpan otomatis di cache.
+          </span>
+          <button
+            type="button"
+            onClick={() => fetchInsights(true)}
+            className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Analisis dengan AI
+          </button>
+        </div>
+      )}
     </section>
   );
 };

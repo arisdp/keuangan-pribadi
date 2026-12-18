@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, AlertCircle, Info, X, RotateCcw } from 'lucide-react';
 import { ToastItem, subscribeToasts, removeToast } from '../utils/toast';
 
 export const GlobalToastContainer: React.FC = () => {
@@ -47,6 +47,19 @@ export const GlobalToastContainer: React.FC = () => {
                 <p className="text-xs font-medium text-slate-300 mt-0.5 leading-relaxed break-words">
                   {toast.message}
                 </p>
+              )}
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    removeToast(toast.id);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/20 hover:bg-blue-500/35 text-blue-200 border border-blue-400/40 text-xs font-extrabold transition cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>{toast.action.label}</span>
+                </button>
               )}
             </div>
             <button

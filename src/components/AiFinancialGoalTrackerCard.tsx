@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../apiClient';
+import { readAiClientCache, writeAiClientCache } from '../utils/aiClientCache';
 import {
   AlertTriangle,
   Check,
@@ -124,7 +125,9 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
 
         if (controller.signal.aborted) return;
         lastSignatureRef.current = evaluation.signature;
-        setAiResult(json as AiGoalTrackerResponse);
+        const typed = json as AiGoalTrackerResponse;
+        writeAiClientCache('ai-goal-tracker', evaluation.signature, typed);
+        setAiResult(typed);
       } catch (err: any) {
         if (err?.name === 'AbortError') return;
         setError(
@@ -147,8 +150,17 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
       return;
     }
 
-    if (lastSignatureRef.current !== evaluation.signature) {
-      fetchGoalAdvice(false);
+    const cached = readAiClientCache<AiGoalTrackerResponse>(
+      'ai-goal-tracker',
+      evaluation.signature
+    );
+    if (cached) {
+      lastSignatureRef.current = evaluation.signature;
+      setAiResult(cached);
+      setError(null);
+    } else if (lastSignatureRef.current !== evaluation.signature) {
+      setAiResult(null);
+      setError(null);
     }
 
     return () => {
@@ -156,7 +168,7 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
         abortRef.current.abort();
       }
     };
-  }, [evaluation.goals.length, evaluation.signature, fetchGoalAdvice]);
+  }, [evaluation.goals.length, evaluation.signature]);
 
   const recByGoalId = useMemo(() => {
     const map = new Map<string, GoalAiRecommendationItem>();

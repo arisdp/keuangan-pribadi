@@ -9,6 +9,7 @@ import { computeEffectiveAprForDebt } from '../utils/debtStrategyAnalytics';
 import { buildCategoryAnomalyTimeline } from '../utils/anomalyDetection';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
+import { buildUnifiedDebts } from '../utils/unifiedDebts';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { WhatIfSavingsSimulator } from './WhatIfSavingsSimulator';
 import { OverlimitTrendChart } from './CreditOverlimitTrendAnalyzer';
@@ -722,34 +723,10 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
   const [extraDebtPayoff, setExtraDebtPayoff] = useState<number>(500000);
 
   const debtAnalysis = React.useMemo(() => {
-    const creditAccountDebts: Debt[] = getCreditAccounts(accounts)
-      .filter((acc) => getAccountCreditBill(acc) > 0)
-      .map((acc) => {
-        const bill = getAccountCreditBill(acc);
-        return {
-          id: `acc-debt-${acc.id}`,
-          name: `${acc.name} (Tagihan)`,
-          balance: bill,
-          interestRate: acc.interestRate ?? (acc.type === 'paylater' ? 24 : 21),
-          minPayment: acc.minPayment ?? Math.min(bill, Math.max(Math.round(bill * 0.1), 50000)),
-          purpose: 'consumptive',
-          category: acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater',
-          dueDay: acc.dueDay,
-        };
-      });
-
-    const activeDebtMap = new Map<string, Debt>();
-    for (const d of debts) {
-      if (d.balance > 0 && !activeDebtMap.has(d.id)) {
-        activeDebtMap.set(d.id, d);
-      }
-    }
-    for (const accDebt of creditAccountDebts) {
-      if (!activeDebtMap.has(accDebt.id)) {
-        activeDebtMap.set(accDebt.id, accDebt);
-      }
-    }
-    const activeDebts = Array.from(activeDebtMap.values());
+    const activeDebts = buildUnifiedDebts(debts, accounts, {
+      activeOnly: true,
+      appendBillSuffix: true,
+    });
     const totalDebtBalance = activeDebts.reduce((sum, d) => sum + d.balance, 0);
     const totalMinPayment = activeDebts.reduce((sum, d) => sum + (d.minPayment || 0), 0);
 

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useTransition } from 'react';
 import { apiFetch } from '../apiClient';
+import { readAiClientCache, writeAiClientCache } from '../utils/aiClientCache';
 import { Transaction, Account, KprCoaMappingConfig } from '../types';
 import {
   CategoryNode,
@@ -601,8 +602,25 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     }
 
     const isForcedReload = aiRefreshNonce !== lastForcedNonceRef.current;
-    if (!isForcedReload && aiCacheRef.current.has(aiCacheKey)) {
-      setAiSummary(aiCacheRef.current.get(aiCacheKey) || null);
+
+    // On passive mount/filter change, only restore from in-memory or persistent hash cache (never auto-fire Gemini).
+    if (!isForcedReload) {
+      const memCached = aiCacheRef.current.get(aiCacheKey);
+      if (memCached) {
+        setAiSummary(memCached);
+        setAiError(null);
+        setAiLoading(false);
+        return;
+      }
+      const persisted = readAiClientCache<IncomeStatementAiSummary>('income-statement-summary', aiCacheKey);
+      if (persisted) {
+        aiCacheRef.current.set(aiCacheKey, persisted);
+        setAiSummary(persisted);
+        setAiError(null);
+        setAiLoading(false);
+        return;
+      }
+      setAiSummary(null);
       setAiError(null);
       setAiLoading(false);
       return;
@@ -612,8 +630,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     setAiLoading(true);
     setAiError(null);
 
-    const delayMs = isForcedReload ? 0 : 550;
-    const timerId = window.setTimeout(async () => {
+    const runFetch = async () => {
       try {
         lastForcedNonceRef.current = aiRefreshNonce;
         const res = await apiFetch('/api/income-statement-summary', {
@@ -641,6 +658,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         };
 
         aiCacheRef.current.set(aiCacheKey, formatted);
+        writeAiClientCache('income-statement-summary', aiCacheKey, formatted);
         if (!controller.signal.aborted) {
           setAiSummary(formatted);
           setAiError(null);
@@ -653,10 +671,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         );
         setAiLoading(false);
       }
-    }, delayMs);
+    };
+
+    runFetch();
 
     return () => {
-      window.clearTimeout(timerId);
       controller.abort();
     };
   }, [aiCacheKey, aiSummaryPayload, aiRefreshNonce, hasAnyTransactionsInRange]);
@@ -1475,10 +1494,10 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               onClick={() => setAiRefreshNonce((prev) => prev + 1)}
               disabled={aiLoading || !hasAnyTransactionsInRange}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-slate-700 transition cursor-pointer shrink-0"
-              title="Perbarui analisis ringkasan AI untuk filter aktif"
+              title="Jalankan analisis ringkasan AI untuk filter aktif"
             >
               <RefreshCw className={`h-3 w-3 ${aiLoading ? 'animate-spin text-blue-600' : ''}`} />
-              <span>{aiLoading ? 'Menganalisis...' : 'Muat Ulang'}</span>
+              <span>{aiLoading ? 'Menganalisis...' : aiSummary ? 'Muat Ulang' : 'Analisis dengan AI'}</span>
             </button>
           </div>
 
@@ -1503,6 +1522,19 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 className="px-2.5 py-1 rounded-md bg-white border border-rose-200 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer shrink-0"
               >
                 Coba Lagi
+              </button>
+            </div>
+          ) : !aiSummary ? (
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>
+                Ringkasan tren Laba-Rugi berbasis AI dijalankan hanya saat Anda memintanya (hemat kuota &amp; otomatis tersimpan di cache).
+              </span>
+              <button
+                type="button"
+                onClick={() => setAiRefreshNonce((prev) => prev + 1)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shrink-0"
+              >
+                Analisis dengan AI
               </button>
             </div>
           ) : aiSummary ? (

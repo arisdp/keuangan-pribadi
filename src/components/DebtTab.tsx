@@ -32,6 +32,11 @@ import {
   evaluateSixMonthClearanceMilestone,
 } from '../utils/debtProgressAndMilestones';
 import { showToast } from '../utils/toast';
+import { TablePaginationBar, computePaginationSlice } from './TablePaginationBar';
+import {
+  buildCreditAccountVirtualDebts,
+  buildUnifiedDebts,
+} from '../utils/unifiedDebts';
 import {
   DEFAULT_KPR_PRESETS,
   DEFAULT_KPR_COA_MAPPING,
@@ -224,6 +229,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('avalanche');
   const [accelerationExtraPayment, setAccelerationExtraPayment] = useState<number>(500000);
   const [obligationStatusFilter, setObligationStatusFilter] = useState<'active' | 'paid' | 'all'>('active');
+  const [activeDebtPage, setActiveDebtPage] = useState(1);
+  const [activeDebtPageSize, setActiveDebtPageSize] = useState(8);
+  const [paidDebtPage, setPaidDebtPage] = useState(1);
+  const [paidDebtPageSize, setPaidDebtPageSize] = useState(8);
   const [simulatorDtiProjection, setSimulatorDtiProjection] =
     useState<SimulatorDtiProjection | null>(null);
 
@@ -437,61 +446,15 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   };
 
   // Extract credit cards and paylaters into virtual debts
-  const accountDebts = accounts
-    .filter((acc) => isCreditAccount(acc))
-    .map((acc) => {
-      const defaultAPR = acc.type === 'credit-card' ? 21 : 24;
-      const rate = acc.interestRate !== undefined ? acc.interestRate : defaultAPR;
-      const bill = getAccountCreditBill(acc);
-      const limit = normalizeAbsAmount(acc.creditLimit ?? acc.startingBalance);
-      const availableLimit = limit > 0 ? Math.max(0, limit - bill) : Math.max(0, acc.currentBalance);
-      const overlimitAmount = getCreditOverlimitAmount(acc);
-      const calculatedMin = bill > 0 ? Math.min(bill, Math.max(bill * 0.1, 50000)) : 0;
-      const min =
-        bill <= 0
-          ? 0
-          : acc.minPayment !== undefined
-          ? Math.min(bill, Math.max(0, acc.minPayment))
-          : calculatedMin;
+  const accountDebts = useMemo(
+    () => buildCreditAccountVirtualDebts(accounts, { useRawAccountId: true }),
+    [accounts]
+  );
 
-      return {
-        id: acc.id,
-        name: acc.name,
-        balance: bill,
-        creditLimit: limit,
-        availableLimit,
-        overlimitAmount,
-        remainingLimit: acc.currentBalance,
-        interestRate: rate,
-        minPayment: min,
-        purpose: 'consumptive' as const,
-        category: acc.type === 'credit-card' ? 'Kartu Kredit' : 'PayLater / Fintech',
-        dueDay: acc.dueDay,
-        isAccount: true,
-      };
-    });
-
-  const allDebts = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<(Debt & { isAccount: boolean }) | (typeof accountDebts)[number]> = [];
-    for (const d of debts) {
-      const normalized = d.id.startsWith('acc-debt-') ? d.id.slice('acc-debt-'.length) : d.id;
-      if (!seen.has(d.id) && !seen.has(normalized)) {
-        seen.add(d.id);
-        seen.add(normalized);
-        list.push({ ...d, isAccount: false });
-      }
-    }
-    for (const ad of accountDebts) {
-      const accDebtKey = `acc-debt-${ad.id}`;
-      if (!seen.has(ad.id) && !seen.has(accDebtKey)) {
-        seen.add(ad.id);
-        seen.add(accDebtKey);
-        list.push(ad);
-      }
-    }
-    return list;
-  }, [debts, accountDebts]);
+  const allDebts = useMemo(
+    () => buildUnifiedDebts(debts, accounts, { useRawAccountId: true }),
+    [debts, accounts]
+  );
 
   const activeAccelerationDebts = useMemo<AccelerationDebtInput[]>(
     () =>
@@ -3123,39 +3086,46 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </h5>
 
                         <div className="space-y-3">
-                  {orderedDebts.map((d, index) => {
-                    const dueInfo = getDaysUntilDue((d as Debt).dueDate, d.dueDay);
-                    const cyclePaymentStatus = computeDebtCyclePaymentStatus(d, transactions);
-                    const isKpr = d.category === 'KPR / Properti' || Boolean((d as Debt).kprScheme);
-                    const kprTenor = (d as Debt).tenorMonths ? Math.round(((d as Debt).tenorMonths || 0) / 12) : null;
-                    const paidProgress =
-                      debtProgressById[d.id] || computeDebtPaidProgress(d, transactions);
-                    return (
-                    <div 
-                      key={d.id} 
-                      className={`p-4 rounded-xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                        index === 0 
-                          ? 'bg-rose-50/40 border-rose-100 shadow-xxs ring-1 ring-rose-200/50' 
-                          : 'bg-white border-slate-100 hover:border-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="flex flex-col items-center gap-1.5 shrink-0">
-                          <DebtPaidRadialGauge
-                            debtName={d.name}
-                            progress={paidProgress}
-                            size={56}
-                          />
-                          <span
-                            className={`text-xs font-black font-mono px-1.5 py-0.5 rounded ${
-                              index === 0
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            #{index + 1}
-                          </span>
-                        </div>
+                  {(() => {
+                    const activeDebtSlice = computePaginationSlice(
+                      orderedDebts,
+                      activeDebtPage,
+                      activeDebtPageSize
+                    );
+                    return activeDebtSlice.pageItems.map((d, pageIdx) => {
+                      const index = activeDebtSlice.startIndex + pageIdx;
+                      const dueInfo = getDaysUntilDue((d as Debt).dueDate, d.dueDay);
+                      const cyclePaymentStatus = computeDebtCyclePaymentStatus(d, transactions);
+                      const isKpr = d.category === 'KPR / Properti' || Boolean((d as Debt).kprScheme);
+                      const kprTenor = (d as Debt).tenorMonths ? Math.round(((d as Debt).tenorMonths || 0) / 12) : null;
+                      const paidProgress =
+                        debtProgressById[d.id] || computeDebtPaidProgress(d, transactions);
+                      return (
+                      <div 
+                        key={d.id} 
+                        className={`p-4 rounded-xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                          index === 0 
+                            ? 'bg-rose-50/40 border-rose-100 shadow-xxs ring-1 ring-rose-200/50' 
+                            : 'bg-white border-slate-100 hover:border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="flex flex-col items-center gap-1.5 shrink-0">
+                            <DebtPaidRadialGauge
+                              debtName={d.name}
+                              progress={paidProgress}
+                              size={56}
+                            />
+                            <span
+                              className={`text-xs font-black font-mono px-1.5 py-0.5 rounded ${
+                                index === 0
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              #{index + 1}
+                            </span>
+                          </div>
                         
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -3344,9 +3314,22 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </div>
                       </div>
                     </div>
-                  );
-                  })}
+                    );
+                    });
+                  })()}
                 </div>
+                <TablePaginationBar
+                  totalItems={orderedDebts.length}
+                  currentPage={activeDebtPage}
+                  pageSize={activeDebtPageSize}
+                  onPageChange={setActiveDebtPage}
+                  onPageSizeChange={(size) => {
+                    setActiveDebtPageSize(size);
+                    setActiveDebtPage(1);
+                  }}
+                  pageSizeOptions={[5, 8, 15, 25]}
+                  itemLabel="kewajiban aktif"
+                />
 
                 {/* Strategy advice card */}
                 <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-100 text-xs text-blue-950">
@@ -3411,8 +3394,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </button>
                       </div>
                     ) : (
+                      <>
                       <div className="space-y-2.5">
-                        {paidOffDebts.map((d) => {
+                        {computePaginationSlice(paidOffDebts, paidDebtPage, paidDebtPageSize).pageItems.map((d) => {
                           const creditAcc = d.isAccount
                             ? (d as typeof accountDebts[number])
                             : null;
@@ -3496,6 +3480,19 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           );
                         })}
                       </div>
+                      <TablePaginationBar
+                        totalItems={paidOffDebts.length}
+                        currentPage={paidDebtPage}
+                        pageSize={paidDebtPageSize}
+                        onPageChange={setPaidDebtPage}
+                        onPageSizeChange={(size) => {
+                          setPaidDebtPageSize(size);
+                          setPaidDebtPage(1);
+                        }}
+                        pageSizeOptions={[5, 8, 15, 25]}
+                        itemLabel="kewajiban lunas"
+                      />
+                      </>
                     )}
                   </div>
                 )}
