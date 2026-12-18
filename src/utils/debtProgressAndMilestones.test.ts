@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeDebtCyclePaymentStatus,
   computeDebtPaidProgress,
   evaluateSixMonthClearanceMilestone,
 } from './debtProgressAndMilestones';
@@ -162,5 +163,103 @@ describe('evaluateSixMonthClearanceMilestone', () => {
     assert.equal(alt.isQualified, true);
     assert.equal(alt.milestoneKey, 'alternative-simulator:snowball:4:Apr 2027');
     assert.match(alt.toastMessage, /Skenario Alternatif \(Snowball\)/);
+  });
+});
+
+describe('computeDebtCyclePaymentStatus', () => {
+  it('marks debt as paid early when payment is recorded BEFORE the due date in the same month', () => {
+    const debt: Debt = {
+      id: 'spinjam-1',
+      name: 'SPinjam Shopee',
+      balance: 1_200_000,
+      interestRate: 77.28,
+      minPayment: 247_419,
+      dueDay: 25,
+      purpose: 'consumptive',
+      category: 'PayLater / Fintech',
+    };
+    const txs: Transaction[] = [
+      {
+        id: 'tx-pay-early',
+        date: '2026-12-18',
+        type: 'expense',
+        category: 'Cicilan Utang',
+        description: 'Bayar SPinjam',
+        amount: 247_419,
+        accountId: 'acc-bank',
+        linkedDebtId: 'spinjam-1',
+        linkedDebtAction: 'pay',
+      },
+    ];
+
+    const status = computeDebtCyclePaymentStatus(debt, txs, new Date(2026, 11, 20));
+    assert.equal(status.isPaidForCycle, true);
+    assert.equal(status.paidBeforeDueDate, true);
+    assert.equal(status.lastPaidDate, '2026-12-18');
+    assert.equal(status.cycleDueDate, '2026-12-25');
+    assert.equal(status.nextDueDate, '2027-01-25');
+    assert.equal(status.statusLabel, 'Sudah Dibayar Lebih Awal');
+  });
+
+  it('marks debt as paid early even when paid in the previous month for an early-month due day', () => {
+    const debt: Debt = {
+      id: 'kpr-early',
+      name: 'KPR Subsidi',
+      balance: 150_000_000,
+      interestRate: 5,
+      minPayment: 1_284_600,
+      dueDay: 3,
+      purpose: 'productive',
+      category: 'KPR / Properti',
+    };
+    const txs: Transaction[] = [
+      {
+        id: 'tx-pay-cross-month',
+        date: '2026-11-28',
+        type: 'expense',
+        category: 'Cicilan KPR',
+        description: 'Bayar KPR Desember',
+        amount: 1_284_600,
+        accountId: 'acc-bank',
+        linkedDebtId: 'kpr-early',
+        linkedDebtAction: 'pay',
+      },
+    ];
+
+    const status = computeDebtCyclePaymentStatus(debt, txs, new Date(2026, 11, 1));
+    assert.equal(status.isPaidForCycle, true);
+    assert.equal(status.paidBeforeDueDate, true);
+    assert.equal(status.nextDueDate, '2027-01-03');
+  });
+
+  it('distinguishes partial payment from full cycle payment', () => {
+    const debt: Debt = {
+      id: 'kta-1',
+      name: 'KTA Bank',
+      balance: 10_000_000,
+      interestRate: 18,
+      minPayment: 1_000_000,
+      dueDay: 25,
+      purpose: 'consumptive',
+      category: 'Pinjaman Bank / KTA',
+    };
+    const txs: Transaction[] = [
+      {
+        id: 'tx-pay-partial',
+        date: '2026-12-15',
+        type: 'expense',
+        category: 'Cicilan Utang',
+        description: 'Cicilan sebagian',
+        amount: 400_000,
+        accountId: 'acc-bank',
+        linkedDebtId: 'kta-1',
+        linkedDebtAction: 'pay',
+      },
+    ];
+
+    const status = computeDebtCyclePaymentStatus(debt, txs, new Date(2026, 11, 18));
+    assert.equal(status.isPaidForCycle, false);
+    assert.equal(status.isPartiallyPaid, true);
+    assert.equal(status.totalPaidInCycle, 400_000);
   });
 });

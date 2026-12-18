@@ -7,6 +7,8 @@ import {
   CheckSquare,
   FileSpreadsheet,
   FileText,
+  Lock,
+  RefreshCw,
   SlidersHorizontal,
   Square,
   Upload,
@@ -27,6 +29,10 @@ import {
   getAvailableCategoriesForType,
   parseBankStatement,
 } from '../utils/statementImporter';
+import {
+  extractTextFromPdfFile,
+  PdfPasswordRequiredError,
+} from '../utils/pdfStatementExtractor';
 
 export interface ImportedTransactionInput {
   date: string;
@@ -127,6 +133,11 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
   const [rawText, setRawText] = useState<string>('');
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [isExtractingPdf, setIsExtractingPdf] = useState<boolean>(false);
+  const [pdfMetaSummary, setPdfMetaSummary] = useState<string | null>(null);
+  const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
+  const [pdfPasswordInput, setPdfPasswordInput] = useState<string>('');
+  const [pdfPasswordError, setPdfPasswordError] = useState<string>('');
 
   // Generic CSV manual column mapping state
   const [showColumnMapper, setShowColumnMapper] = useState<boolean>(false);
@@ -177,7 +188,50 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
     [masterCategories]
   );
 
+  const extractPdfStatement = async (file: File, password?: string) => {
+    setIsExtractingPdf(true);
+    setPdfPasswordError('');
+    setParseWarnings([]);
+    setPdfMetaSummary(null);
+
+    try {
+      const result = await extractTextFromPdfFile(file, password);
+      setRawText(result.text);
+      setUploadedFileName(file.name);
+      setPdfMetaSummary(`PDF · ${result.pageCount} halaman (${result.lineCount} baris diekstrak)`);
+      setPendingPdfFile(null);
+      setPdfPasswordInput('');
+      setCustomMapping(null);
+      setParseWarnings([]);
+    } catch (err: any) {
+      if (err instanceof PdfPasswordRequiredError) {
+        setPendingPdfFile(file);
+        setUploadedFileName(file.name);
+        setPdfPasswordError(err.message);
+      } else {
+        setPendingPdfFile(null);
+        setParseWarnings([
+          err?.message || 'Gagal membaca file PDF mutasi. Pastikan PDF berisi teks (bukan scan foto).',
+        ]);
+      }
+    } finally {
+      setIsExtractingPdf(false);
+    }
+  };
+
   const handleLoadFile = (file: File) => {
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      void extractPdfStatement(file);
+      return;
+    }
+
+    setPendingPdfFile(null);
+    setPdfPasswordInput('');
+    setPdfPasswordError('');
+    setPdfMetaSummary(null);
+
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === 'string' ? reader.result : '';
@@ -191,7 +245,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
 
   const handleAnalyzeStatement = () => {
     if (!rawText.trim()) {
-      setParseWarnings(['Tempel teks mutasi atau unggah file CSV/TXT terlebih dahulu.']);
+      setParseWarnings(['Tempel teks mutasi atau unggah file PDF, CSV, atau TXT terlebih dahulu.']);
       return;
     }
 
@@ -479,16 +533,24 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-blue-600 shrink-0">
-                    <Upload className="h-4 w-4" />
+                    {isExtractingPdf ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-800 truncate">
-                      {uploadedFileName
-                        ? `File dimuat: ${uploadedFileName}`
-                        : 'Unggah file CSV, TSV, atau TXT mutasi'}
+                      {isExtractingPdf
+                        ? 'Mengekstrak teks mutasi dari file PDF...'
+                        : uploadedFileName
+                          ? `File dimuat: ${uploadedFileName}`
+                          : 'Unggah file PDF, CSV, TSV, atau TXT mutasi'}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Seret file ke sini atau klik tombol di kanan. Semua pemrosesan berjalan aman di browser Anda.
+                      {pdfMetaSummary
+                        ? `${pdfMetaSummary}. Klik "Analisis & Pratinjau Mutasi" di bawah untuk meninjau baris transaksi.`
+                        : 'Mendukung e-statement PDF bank (termasuk PDF ber-password), CSV, dan TXT. Pemrosesan berjalan aman di browser Anda.'}
                     </p>
                   </div>
                 </div>
@@ -497,7 +559,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,.tsv,.txt,text/csv,text/plain"
+                    accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) handleLoadFile(file);
@@ -510,6 +572,10 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
                       type="button"
                       onClick={() => {
                         setUploadedFileName(null);
+                        setPdfMetaSummary(null);
+                        setPendingPdfFile(null);
+                        setPdfPasswordInput('');
+                        setPdfPasswordError('');
                         setRawText('');
                         setCustomMapping(null);
                       }}
@@ -520,13 +586,50 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
                   )}
                   <button
                     type="button"
+                    disabled={isExtractingPdf}
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-800 transition cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-60 text-xs font-bold text-slate-800 transition cursor-pointer"
                   >
-                    Pilih File CSV / TXT
+                    {isExtractingPdf ? 'Membaca PDF...' : 'Pilih File PDF / CSV'}
                   </button>
                 </div>
               </div>
+
+              {/* Password prompt for encrypted bank e-statement PDFs */}
+              {pendingPdfFile && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-2 text-xs text-amber-900">
+                    <Lock className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <p className="font-bold">File PDF Dilindungi Kata Sandi</p>
+                      <p className="text-amber-800 mt-0.5">{pdfPasswordError}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="password"
+                      value={pdfPasswordInput}
+                      onChange={(e) => setPdfPasswordInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && pdfPasswordInput.trim()) {
+                          e.preventDefault();
+                          void extractPdfStatement(pendingPdfFile, pdfPasswordInput.trim());
+                        }
+                      }}
+                      placeholder="Masukkan kata sandi PDF (misal: DDMMYYYY)"
+                      className="flex-1 min-h-[40px] rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={isExtractingPdf || !pdfPasswordInput.trim()}
+                      onClick={() => void extractPdfStatement(pendingPdfFile, pdfPasswordInput.trim())}
+                      className="px-4 py-2 min-h-[40px] rounded-lg bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:text-slate-600 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                    >
+                      {isExtractingPdf ? 'Membuka...' : 'Buka PDF'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Copy-Paste Textarea */}
               <div className="space-y-2">

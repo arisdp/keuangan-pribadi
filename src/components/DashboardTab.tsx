@@ -53,6 +53,7 @@ import {
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
 import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
+import { computeDebtCyclePaymentStatus } from '../utils/debtProgressAndMilestones';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import {
@@ -2513,9 +2514,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   };
 
   const upcomingPayments = [
-    // 1. Dari Kartu Kredit dan PayLater
+    // 1. Dari Kartu Kredit dan PayLater (kecualikan yang sudah dibayar pada siklus ini, termasuk bayar lebih awal)
     ...creditCardAndPaylaterAccounts
-      .filter(acc => getAccountCreditBill(acc) > 0 && acc.dueDay !== undefined)
+      .filter(acc => {
+        const bill = getAccountCreditBill(acc);
+        if (bill <= 0 || acc.dueDay === undefined) return false;
+        const cycleStatus = computeDebtCyclePaymentStatus(
+          {
+            id: `acc-debt-${acc.id}`,
+            balance: bill,
+            minPayment: Math.min(bill, Math.max(50000, Math.round(bill * 0.1))),
+            dueDay: acc.dueDay,
+            category: acc.type === 'paylater' ? 'PayLater / Fintech' : 'Kartu Kredit',
+            isAccount: true,
+          },
+          transactions
+        );
+        return !cycleStatus.isPaidForCycle;
+      })
       .map(acc => {
         const diff = computeDaysUntilMonthlyDueDay(acc.dueDay || 1);
         return {
@@ -2527,9 +2543,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           daysLeft: diff,
         };
       }),
-    // 2. Dari Cicilan Utang / Debts
+    // 2. Dari Cicilan Utang / Debts (kecualikan yang sudah dibayar pada siklus ini, termasuk bayar lebih awal)
     ...debts
-      .filter(debt => debt.balance > 0 && debt.dueDay !== undefined)
+      .filter(debt => {
+        if (debt.balance <= 0 || debt.dueDay === undefined) return false;
+        const cycleStatus = computeDebtCyclePaymentStatus(debt, transactions);
+        return !cycleStatus.isPaidForCycle;
+      })
       .map(debt => {
         const diff = computeDaysUntilMonthlyDueDay(debt.dueDay || 1);
         return {

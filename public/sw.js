@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nusantara-wealth-v4';
-const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v4';
+const CACHE_NAME = 'nusantara-wealth-v5';
+const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v5';
 
 const STATIC_ASSETS = [
   '/',
@@ -36,8 +36,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Skip non-GET requests or browser extension requests
-  if (event.request.method !== 'GET' || !url.protocol.startsWith('http')) {
+  // Skip non-GET requests, browser extensions, or cross-origin requests (e.g. Google Fonts)
+  // so external stylesheets/fonts are fetched natively by the browser without hitting connect-src.
+  if (
+    event.request.method !== 'GET' ||
+    !url.protocol.startsWith('http') ||
+    url.origin !== self.location.origin
+  ) {
     return;
   }
 
@@ -100,21 +105,21 @@ self.addEventListener('fetch', (event) => {
             return networkResponse;
           })
           .catch(() => {
-            return caches.match('/index.html') || caches.match('/');
+            return caches.match('/index.html').then((r) => r || caches.match('/')).then((r) => r || Response.error());
           });
       })
     );
     return;
   }
 
-  // Static Assets (JS, CSS, Web Fonts, Images, SVGs): Stale-While-Revalidate Strategy
+  // Static Assets (same-origin JS, CSS, Images, SVGs): Stale-While-Revalidate Strategy
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
         .then((networkResponse) => {
           if (
-            networkResponse && 
-            networkResponse.status === 200 && 
+            networkResponse &&
+            networkResponse.status === 200 &&
             (networkResponse.type === 'basic' || networkResponse.type === 'cors')
           ) {
             const responseClone = networkResponse.clone();
@@ -124,9 +129,8 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => {});
+        .catch(() => cachedResponse || Response.error());
 
-      // Stale-While-Revalidate: Return cached version immediately if available while fetching updated asset in background
       return cachedResponse || fetchPromise;
     })
   );

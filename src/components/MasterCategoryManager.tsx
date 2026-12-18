@@ -861,11 +861,12 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       iconKey: editCoaIconKey?.trim() || undefined,
     };
 
-    setCoaList((prev) =>
-      prev
-        .map((c) => (c.code === editingCoa.code ? updatedItem : c))
-        .sort((a, b) => a.code.localeCompare(b.code))
-    );
+    const nextCoaList = coaList
+      .map((c) => (c.code === editingCoa.code ? updatedItem : c))
+      .sort((a, b) => a.code.localeCompare(b.code));
+
+    saveStoredCoaList(nextCoaList);
+    setCoaList(nextCoaList);
 
     addMasterChangeLog(
       'COA',
@@ -876,6 +877,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     );
 
     setEditingCoa(null);
+    showToast({
+      type: 'success',
+      title: 'Kode COA Diperbarui',
+      message: `COA "${updatedItem.code} - ${updatedItem.name}" berhasil disimpan.`,
+    });
   };
 
   const handleDeleteCoa = (code: string, name: string) => {
@@ -886,7 +892,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       confirmLabel: 'Ya, Hapus COA',
       isDanger: true,
       onConfirm: () => {
-        setCoaList((prev) => prev.filter((c) => c.code !== code));
+        const nextCoaList = coaList.filter((c) => c.code !== code);
+        saveStoredCoaList(nextCoaList);
+        setCoaList(nextCoaList);
         addMasterChangeLog(
           'COA',
           name,
@@ -1314,7 +1322,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       iconKey: newCoaIconKey?.trim() || undefined,
     };
 
-    setCoaList((prev) => [...prev, newItem].sort((a, b) => a.code.localeCompare(b.code)));
+    const nextCoaList = [...coaList, newItem].sort((a, b) => a.code.localeCompare(b.code));
+    saveStoredCoaList(nextCoaList);
+    setCoaList(nextCoaList);
 
     addMasterChangeLog(
       'COA',
@@ -1329,6 +1339,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setNewCoaName('');
     setNewCoaDesc('');
     setNewCoaIconKey(undefined);
+    showToast({
+      type: 'success',
+      title: 'Kode COA Ditambahkan',
+      message: `COA "${newItem.code} - ${newItem.name}" berhasil disimpan.`,
+    });
   };
 
   const flatCategories = flattenCategoryHierarchy(categories);
@@ -3325,7 +3340,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 </label>
                 <select
                   value={newCoaCategory}
-                  onChange={(e) => setNewCoaCategory(e.target.value as any)}
+                  onChange={(e) => {
+                    const nextCat = e.target.value as 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense';
+                    setNewCoaCategory(nextCat);
+                    setNewCoaBalance(nextCat === 'Asset' || nextCat === 'Expense' ? 'Debet' : 'Kredit');
+                  }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
                 >
                   <option value="Asset">Asset (Aset / Harta)</option>

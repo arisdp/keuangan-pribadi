@@ -26,6 +26,7 @@ import {
   simulateDebtAcceleration,
 } from '../utils/debtAcceleration';
 import {
+  computeDebtCyclePaymentStatus,
   computeDebtPaidProgress,
   DebtPaidProgressSummary,
   evaluateSixMonthClearanceMilestone,
@@ -3110,6 +3111,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         <div className="space-y-3">
                   {orderedDebts.map((d, index) => {
                     const dueInfo = getDaysUntilDue((d as Debt).dueDate, d.dueDay);
+                    const cyclePaymentStatus = computeDebtCyclePaymentStatus(d, transactions);
                     const isKpr = d.category === 'KPR / Properti' || Boolean((d as Debt).kprScheme);
                     const kprTenor = (d as Debt).tenorMonths ? Math.round(((d as Debt).tenorMonths || 0) / 12) : null;
                     const paidProgress =
@@ -3176,12 +3178,22 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 PRIORITAS PELUNASAN
                               </span>
                             )}
-                            {dueInfo.status === 'urgent' && (
+                            {cyclePaymentStatus.isPaidForCycle ? (
+                              <span className="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                {cyclePaymentStatus.statusLabel}
+                              </span>
+                            ) : cyclePaymentStatus.isPartiallyPaid ? (
+                              <span className="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                Dibayar Sebagian ({formatterIDR.format(cyclePaymentStatus.totalPaidInCycle)})
+                              </span>
+                            ) : dueInfo.status === 'urgent' ? (
                               <span className="text-xs uppercase font-bold bg-amber-600 text-white px-2 py-0.5 rounded-md flex items-center gap-1">
-                                <Clock className="h-2.5 w-2.5" />
+                                <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                                 {dueInfo.text}
                               </span>
-                            )}
+                            ) : null}
                           </div>
                           <div className="flex flex-wrap gap-2 mt-1.5 items-center text-xs font-semibold text-slate-600 uppercase">
                             <span>{d.category}</span>
@@ -3261,7 +3273,24 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               {(d as Debt).dueDate ? (d as Debt).dueDate : d.dueDay ? `Tgl ${d.dueDay}` : '-'}
                             </strong>
                           </span>
-                          {dueInfo.status !== 'none' && (
+                          {cyclePaymentStatus.isPaidForCycle ? (
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {cyclePaymentStatus.paidBeforeDueDate
+                                    ? 'Dibayar sebelum jatuh tempo'
+                                    : 'Tagihan periode ini lunas'}
+                                  {cyclePaymentStatus.lastPaidDate ? ` (${cyclePaymentStatus.lastPaidDate})` : ''}
+                                </span>
+                              </span>
+                              {cyclePaymentStatus.nextDueDate && (
+                                <span className="block text-xs text-slate-500 font-mono">
+                                  Tempo berikutnya: {cyclePaymentStatus.nextDueDate}
+                                </span>
+                              )}
+                            </div>
+                          ) : dueInfo.status !== 'none' ? (
                             <span className={`text-xs font-bold px-1.5 py-0.5 rounded inline-block ${
                               dueInfo.status === 'urgent' ? 'bg-rose-100 text-rose-700' :
                               dueInfo.status === 'warning' ? 'bg-amber-100 text-amber-700' :
@@ -3269,7 +3298,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                             }`}>
                               {dueInfo.text}
                             </span>
-                          )}
+                          ) : null}
                           <div className="pt-1 flex flex-wrap items-center justify-end gap-1.5">
                             {isKpr && !d.isAccount && (
                               <button

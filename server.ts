@@ -42,7 +42,7 @@ async function startServer() {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
       res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'"
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'"
       );
     }
     next();
@@ -254,8 +254,8 @@ async function startServer() {
 
     return {
       weeklyTrendScore: totalExpense > 2000000 ? "Perlu Waspada" : "Disiplin & Hemat",
-      headline: totalExpense > 2000000 
-        ? "Pengeluaran Pekan Ini Cukup Tinggi, Tetap Jaga Alokasi Tabungan" 
+      headline: totalExpense > 2000000
+        ? "Pengeluaran Pekan Ini Cukup Tinggi, Tetap Jaga Alokasi Tabungan"
         : "Pengeluaran Mingguan Terkendali Sesuai Rencana",
       summary: `Dalam 7 hari terakhir, tercatat ${recentExpenseEntries.length} transaksi pengeluaran operasional dengan total nominal sekitar Rp ${totalExpense.toLocaleString('id-ID')}.`,
       unusualExpenses: unusual,
@@ -276,7 +276,7 @@ async function startServer() {
       const detail = getOperatingExpenseDetail(t);
       return detail ? sum + detail.amount : sum;
     }, 0);
-    
+
     return {
       summary: `Analisis Kesehatan Keuangan: Terdeteksi total ${txList.length} transaksi dengan total pengeluaran Rp ${totalExpense.toLocaleString('id-ID')}. Kondisi keuangan relatif stabil.`,
       analysis: (budgets && budgets.length > 0 ? budgets : [{ category: 'Umum', limitAmount: 1000000 }]).slice(0, 5).map((b: any) => ({
@@ -291,7 +291,7 @@ async function startServer() {
         recommendedBudget: Math.round((Number(b.limitAmount) || 0) * 0.95),
         reason: "Penyesuaian efisiensi 5% untuk meningkatkan porsi tabungan dan investasi bulanan."
       })),
-      debtAdvice: (debts && debts.length > 0) 
+      debtAdvice: (debts && debts.length > 0)
         ? `Terdapat ${debts.length} catatan utang. Prioritaskan metode Avalanche (bunga tertinggi) atau Snowball (nominal terkecil) untuk mempercepat pelunasan.`
         : "Tidak ada beban utang aktif. Pertahankan kondisi ini dan prioritaskan alokasi dana ke tabungan darurat dan investasi.",
       emergencyFundAdvice: "Pastikan dana darurat terkumpul minimal 3-6 kali pengeluaran bulanan di instrumen likuid seperti reksa dana pasar uang atau deposito.",
@@ -412,17 +412,17 @@ async function startServer() {
       categoryComparisons: [],
       topIncreaseCategory: topInc
         ? {
-            category: topInc.category,
-            increaseAmount: Math.round(topInc.delta),
-            reason: "Kenaikan nominal aktual berdasarkan perbandingan catatan transaksi.",
-          }
+          category: topInc.category,
+          increaseAmount: Math.round(topInc.delta),
+          reason: "Kenaikan nominal aktual berdasarkan perbandingan catatan transaksi.",
+        }
         : { category: "-", increaseAmount: 0, reason: "Tidak ada kenaikan kategori tercatat." },
       topSavingsCategory: topSav
         ? {
-            category: topSav.category,
-            savingsAmount: Math.round(Math.abs(topSav.delta)),
-            reason: "Penurunan nominal aktual dibanding bulan sebelumnya.",
-          }
+          category: topSav.category,
+          savingsAmount: Math.round(Math.abs(topSav.delta)),
+          reason: "Penurunan nominal aktual dibanding bulan sebelumnya.",
+        }
         : { category: "-", savingsAmount: 0, reason: "Tidak ada penurunan kategori tercatat." },
       actionableRecommendations: [
         "Ringkasan ini dihitung deterministik dari data lokal tanpa Gemini AI.",
@@ -481,13 +481,13 @@ async function startServer() {
       topSavingsRecommendations:
         diff > 0
           ? [
-              {
-                title: "Kembalikan ke Rata-Rata 3 Bulan",
-                category: "Total Pengeluaran",
-                potentialSavingsAmount: diff,
-                actionPlan: "Pangkas selisih pengeluaran bulan ini agar kembali setara rata-rata historis.",
-              },
-            ]
+            {
+              title: "Kembalikan ke Rata-Rata 3 Bulan",
+              category: "Total Pengeluaran",
+              potentialSavingsAmount: diff,
+              actionPlan: "Pangkas selisih pengeluaran bulan ini agar kembali setara rata-rata historis.",
+            },
+          ]
           : [],
       generalTips: [
         "Ringkasan tren ini dihitung lokal secara matematis tanpa mengarang estimasi.",
@@ -528,9 +528,9 @@ async function startServer() {
     const hhi =
       totalVal > 0
         ? invList.reduce((sum: number, i: any) => {
-            const w = getVal(i) / totalVal;
-            return sum + w * w;
-          }, 0)
+          const w = getVal(i) / totalVal;
+          return sum + w * w;
+        }, 0)
         : 1;
     const computedScore = totalVal > 0 ? Math.max(0, Math.min(100, Math.round((1 - hhi) * 100))) : 0;
 
@@ -1041,7 +1041,7 @@ Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
 
       const resultText = response.text || "{}";
       const resultJson = JSON.parse(resultText);
-      
+
       res.json({ category: resultJson.suggestedCategory || "Lainnya" });
     } catch (error: any) {
       console.log("[AI Category Suggestion] Using rules-based fallback response.");
@@ -1402,84 +1402,84 @@ Pastikan respons murni JSON valid.`;
       keywords: RegExp;
       reason: string;
     }> = [
-      {
-        targetCandidates: ['Makanan', 'Makanan & Minuman'],
-        fallbackTarget: 'Makanan',
-        type: 'expense',
-        keywords: /(kopi|coffee|starbucks|kenangan|janji\s*jiwa|boba|teh|minum|cafe|kafe|resto|warung|makan|sarapan|siang|malam|kuliner|jajan|snack|cemilan|gofood|grabfood|shopeefood|bakery|martabak|nasi|mie|bakso|ayam|sate|food)/i,
-        reason: 'Kategori konsumsi harian (kopi, jajan, makan siang, pesan antar) lebih efisien digabung ke kategori master Makanan agar kontrol anggaran & rasio pengeluaran lebih akurat.',
-      },
-      {
-        targetCandidates: ['Transportasi'],
-        fallbackTarget: 'Transportasi',
-        type: 'expense',
-        keywords: /(bensin|bbm|pertamina|shell|parkir|tol|e-?toll|gojek|grab|maxim|ojol|ojek|taksi|bluebird|mrt|krl|lrt|transjakarta|busway|kereta|tiket|pesawat|servis\s*motor|servis\s*mobil|ganti\s*oli|cuci\s*mobil|transport)/i,
-        reason: 'Sub-pengeluaran mobilitas (bensin, parkir, tol, ojol, transportasi umum) sebaiknya disatukan ke kategori master Transportasi.',
-      },
-      {
-        targetCandidates: ['Utilitas & Tagihan', 'Tagihan'],
-        fallbackTarget: 'Utilitas & Tagihan',
-        type: 'expense',
-        keywords: /(listrik|pln|token|air|pdam|wifi|internet|indihome|biznet|myrepublic|pulsa|paket\s*data|kuota|telkomsel|xl|indosat|tri|smartfren|ipl|iuran|bpjs|pajak\s*kendaraan|pbb|gas|elpiji|tagihan|utilitas)/i,
-        reason: 'Tagihan rutin rumah tangga dan utilitas digital lebih mudah dipantau jatuh tempo dan trennya jika digabung ke Utilitas & Tagihan.',
-      },
-      {
-        targetCandidates: ['Hiburan'],
-        fallbackTarget: 'Hiburan',
-        type: 'expense',
-        keywords: /(netflix|spotify|youtube|disney|viu|vidio|bioskop|xxi|cgv|tiket\s*konser|game|steam|playstation|ps5|topup\s*game|nonton|karaoke|rekreasi|liburan|wisata|hotel|staycation|hobi|langganan|hiburan)/i,
-        reason: 'Berbagai langganan hiburan digital, rekreasi, dan hobi sebaiknya dikonsolidasikan ke kategori master Hiburan.',
-      },
-      {
-        targetCandidates: ['Belanja Bulanan', 'Kebutuhan Pokok', 'Belanja Online'],
-        fallbackTarget: 'Belanja Bulanan',
-        type: 'expense',
-        keywords: /(supermarket|alfamart|indomaret|superindo|hypermart|transmart|carrefour|lottemart|belanja|sabun|deterjen|skincare|kosmetik|shopee|tokopedia|lazada|blibli|tiktok\s*shop|pakaian|baju|sepatu|rumah\s*tangga)/i,
-        reason: 'Pembelian ritel, kebutuhan harian, dan e-commerce yang terpecah dapat digabungkan ke kategori master Belanja Bulanan.',
-      },
-      {
-        targetCandidates: ['Kesehatan'],
-        fallbackTarget: 'Kesehatan',
-        type: 'expense',
-        keywords: /(dokter|rumah\s*sakit|klinik|apotek|kimia\s*farma|halodoc|alodokter|obat|vitamin|suplemen|lab|tes\s*darah|checkup|gigi|optik|kacamata|gym|fitness|olahraga|medis|kesehatan)/i,
-        reason: 'Biaya medis, obat-obatan, dan kebugaran sebaiknya diringkas ke kategori master Kesehatan.',
-      },
-      {
-        targetCandidates: ['Pendidikan'],
-        fallbackTarget: 'Pendidikan',
-        type: 'expense',
-        keywords: /(buku|gramedia|kursus|udemy|coursera|seminar|webinar|workshop|bootcamp|les|bimbel|spp|uang\s*kuliah|sekolah|ujian|sertifikasi|pendidikan)/i,
-        reason: 'Pengeluaran pengembangan diri, buku, dan biaya studi lebih rapi jika masuk ke kategori master Pendidikan.',
-      },
-      {
-        targetCandidates: ['Sosial'],
-        fallbackTarget: 'Sosial',
-        type: 'expense',
-        keywords: /(donasi|sedekah|infaq|zakat|amal|kitabisa|baznas|hadiah|kado|kondangan|sumbangan|sosial|traktir)/i,
-        reason: 'Aktivitas sosial, donasi, dan hadiah lebih mudah dilacak dalam satu kategori master Sosial.',
-      },
-      {
-        targetCandidates: ['Biaya Bank', 'Biaya Transaksi'],
-        fallbackTarget: 'Biaya Bank',
-        type: 'expense',
-        keywords: /(admin\s*bank|biaya\s*admin|biaya\s*transfer|bi-?fast|materai|pajak\s*bunga|denda|keterlambatan)/i,
-        reason: 'Biaya administrasi perbankan dan transfer kecil sebaiknya disatukan ke kategori master Biaya Bank.',
-      },
-      {
-        targetCandidates: ['Gaji Utama', 'Gaji'],
-        fallbackTarget: 'Gaji Utama',
-        type: 'income',
-        keywords: /(gaji|salary|payroll|thr|tunjangan|uang\s*makan\s*kantor)/i,
-        reason: 'Variasi nama pemasukan gaji dan tunjangan kerja tetap lebih konsisten bila disatukan ke kategori master Gaji Utama.',
-      },
-      {
-        targetCandidates: ['Sampingan'],
-        fallbackTarget: 'Sampingan',
-        type: 'income',
-        keywords: /(freelance|proyek|project|komisi|fee|honor|side\s*job|usaha|jualan|bisnis|sampingan)/i,
-        reason: 'Sumber penghasilan tambahan di luar gaji utama dapat digabung menjadi kategori master Sampingan.',
-      },
-    ];
+        {
+          targetCandidates: ['Makanan', 'Makanan & Minuman'],
+          fallbackTarget: 'Makanan',
+          type: 'expense',
+          keywords: /(kopi|coffee|starbucks|kenangan|janji\s*jiwa|boba|teh|minum|cafe|kafe|resto|warung|makan|sarapan|siang|malam|kuliner|jajan|snack|cemilan|gofood|grabfood|shopeefood|bakery|martabak|nasi|mie|bakso|ayam|sate|food)/i,
+          reason: 'Kategori konsumsi harian (kopi, jajan, makan siang, pesan antar) lebih efisien digabung ke kategori master Makanan agar kontrol anggaran & rasio pengeluaran lebih akurat.',
+        },
+        {
+          targetCandidates: ['Transportasi'],
+          fallbackTarget: 'Transportasi',
+          type: 'expense',
+          keywords: /(bensin|bbm|pertamina|shell|parkir|tol|e-?toll|gojek|grab|maxim|ojol|ojek|taksi|bluebird|mrt|krl|lrt|transjakarta|busway|kereta|tiket|pesawat|servis\s*motor|servis\s*mobil|ganti\s*oli|cuci\s*mobil|transport)/i,
+          reason: 'Sub-pengeluaran mobilitas (bensin, parkir, tol, ojol, transportasi umum) sebaiknya disatukan ke kategori master Transportasi.',
+        },
+        {
+          targetCandidates: ['Utilitas & Tagihan', 'Tagihan'],
+          fallbackTarget: 'Utilitas & Tagihan',
+          type: 'expense',
+          keywords: /(listrik|pln|token|air|pdam|wifi|internet|indihome|biznet|myrepublic|pulsa|paket\s*data|kuota|telkomsel|xl|indosat|tri|smartfren|ipl|iuran|bpjs|pajak\s*kendaraan|pbb|gas|elpiji|tagihan|utilitas)/i,
+          reason: 'Tagihan rutin rumah tangga dan utilitas digital lebih mudah dipantau jatuh tempo dan trennya jika digabung ke Utilitas & Tagihan.',
+        },
+        {
+          targetCandidates: ['Hiburan'],
+          fallbackTarget: 'Hiburan',
+          type: 'expense',
+          keywords: /(netflix|spotify|youtube|disney|viu|vidio|bioskop|xxi|cgv|tiket\s*konser|game|steam|playstation|ps5|topup\s*game|nonton|karaoke|rekreasi|liburan|wisata|hotel|staycation|hobi|langganan|hiburan)/i,
+          reason: 'Berbagai langganan hiburan digital, rekreasi, dan hobi sebaiknya dikonsolidasikan ke kategori master Hiburan.',
+        },
+        {
+          targetCandidates: ['Belanja Bulanan', 'Kebutuhan Pokok', 'Belanja Online'],
+          fallbackTarget: 'Belanja Bulanan',
+          type: 'expense',
+          keywords: /(supermarket|alfamart|indomaret|superindo|hypermart|transmart|carrefour|lottemart|belanja|sabun|deterjen|skincare|kosmetik|shopee|tokopedia|lazada|blibli|tiktok\s*shop|pakaian|baju|sepatu|rumah\s*tangga)/i,
+          reason: 'Pembelian ritel, kebutuhan harian, dan e-commerce yang terpecah dapat digabungkan ke kategori master Belanja Bulanan.',
+        },
+        {
+          targetCandidates: ['Kesehatan'],
+          fallbackTarget: 'Kesehatan',
+          type: 'expense',
+          keywords: /(dokter|rumah\s*sakit|klinik|apotek|kimia\s*farma|halodoc|alodokter|obat|vitamin|suplemen|lab|tes\s*darah|checkup|gigi|optik|kacamata|gym|fitness|olahraga|medis|kesehatan)/i,
+          reason: 'Biaya medis, obat-obatan, dan kebugaran sebaiknya diringkas ke kategori master Kesehatan.',
+        },
+        {
+          targetCandidates: ['Pendidikan'],
+          fallbackTarget: 'Pendidikan',
+          type: 'expense',
+          keywords: /(buku|gramedia|kursus|udemy|coursera|seminar|webinar|workshop|bootcamp|les|bimbel|spp|uang\s*kuliah|sekolah|ujian|sertifikasi|pendidikan)/i,
+          reason: 'Pengeluaran pengembangan diri, buku, dan biaya studi lebih rapi jika masuk ke kategori master Pendidikan.',
+        },
+        {
+          targetCandidates: ['Sosial'],
+          fallbackTarget: 'Sosial',
+          type: 'expense',
+          keywords: /(donasi|sedekah|infaq|zakat|amal|kitabisa|baznas|hadiah|kado|kondangan|sumbangan|sosial|traktir)/i,
+          reason: 'Aktivitas sosial, donasi, dan hadiah lebih mudah dilacak dalam satu kategori master Sosial.',
+        },
+        {
+          targetCandidates: ['Biaya Bank', 'Biaya Transaksi'],
+          fallbackTarget: 'Biaya Bank',
+          type: 'expense',
+          keywords: /(admin\s*bank|biaya\s*admin|biaya\s*transfer|bi-?fast|materai|pajak\s*bunga|denda|keterlambatan)/i,
+          reason: 'Biaya administrasi perbankan dan transfer kecil sebaiknya disatukan ke kategori master Biaya Bank.',
+        },
+        {
+          targetCandidates: ['Gaji Utama', 'Gaji'],
+          fallbackTarget: 'Gaji Utama',
+          type: 'income',
+          keywords: /(gaji|salary|payroll|thr|tunjangan|uang\s*makan\s*kantor)/i,
+          reason: 'Variasi nama pemasukan gaji dan tunjangan kerja tetap lebih konsisten bila disatukan ke kategori master Gaji Utama.',
+        },
+        {
+          targetCandidates: ['Sampingan'],
+          fallbackTarget: 'Sampingan',
+          type: 'income',
+          keywords: /(freelance|proyek|project|komisi|fee|honor|side\s*job|usaha|jualan|bisnis|sampingan)/i,
+          reason: 'Sumber penghasilan tambahan di luar gaji utama dapat digabung menjadi kategori master Sampingan.',
+        },
+      ];
 
     const groupsMap = new Map<string, {
       targetMasterCategory: string;
@@ -1543,10 +1543,10 @@ Pastikan respons murni JSON valid.`;
           stat.type === 'income'
             ? pickMaster(['Pendapatan Lain-Lain', 'Sampingan'], 'Pendapatan Lain-Lain')
             : stat.type === 'saving'
-            ? pickMaster(['Tabungan Darurat'], 'Tabungan Darurat')
-            : stat.type === 'investment'
-            ? pickMaster(['Investasi Saham'], 'Investasi Saham')
-            : pickMaster(['Biaya Lain-Lain', 'Pengeluaran Lainnya'], 'Biaya Lain-Lain');
+              ? pickMaster(['Tabungan Darurat'], 'Tabungan Darurat')
+              : stat.type === 'investment'
+                ? pickMaster(['Investasi Saham'], 'Investasi Saham')
+                : pickMaster(['Biaya Lain-Lain', 'Pengeluaran Lainnya'], 'Biaya Lain-Lain');
 
         if (stat.name.toLowerCase() !== targetName.toLowerCase()) {
           const groupKey = `${stat.type}::${targetName}`;
@@ -1766,11 +1766,11 @@ Aturan Ketat:
         Array.isArray(selectedCategories) && selectedCategories.length > 0;
       const scopeDescription = hasCategoryFilter
         ? `Kategori terfilter (${selectedCategories.length}): ${selectedCategories
-            .map((c: { coaCode?: string; name?: string }) =>
-              c?.coaCode ? `[${c.coaCode}] ${c.name}` : c?.name || ""
-            )
-            .filter(Boolean)
-            .join(", ")}`
+          .map((c: { coaCode?: string; name?: string }) =>
+            c?.coaCode ? `[${c.coaCode}] ${c.name}` : c?.name || ""
+          )
+          .filter(Boolean)
+          .join(", ")}`
         : "Seluruh kategori Pendapatan Operasional (4xxx) dan Beban Operasional (5xxx)";
 
       const compactMonths = months.slice(-12).map((m: any) => ({
@@ -2151,12 +2151,12 @@ Tugas:
         (response as any).candidates?.[0]?.groundingMetadata?.groundingChunks || [];
       const sources = Array.isArray(groundingChunks)
         ? groundingChunks
-            .filter((chunk: any) => chunk?.web?.uri)
-            .slice(0, 3)
-            .map((chunk: any) => ({
-              title: String(chunk.web.title || chunk.web.uri),
-              uri: String(chunk.web.uri),
-            }))
+          .filter((chunk: any) => chunk?.web?.uri)
+          .slice(0, 3)
+          .map((chunk: any) => ({
+            title: String(chunk.web.title || chunk.web.uri),
+            uri: String(chunk.web.uri),
+          }))
         : [];
 
       return res.json({
@@ -2198,12 +2198,12 @@ Tugas:
 
       const cleanedCategories: string[] = Array.isArray(availableCategories)
         ? Array.from(
-            new Set(
-              availableCategories
-                .map((c: unknown) => String(c || "").trim())
-                .filter(Boolean)
-            )
+          new Set(
+            availableCategories
+              .map((c: unknown) => String(c || "").trim())
+              .filter(Boolean)
           )
+        )
         : [];
 
       if (cleanedCategories.length === 0) {
@@ -2234,22 +2234,22 @@ Tugas:
         threeMonthAvgAmount: Number(anom?.threeMonthAvgAmount) || 0,
         transactions: Array.isArray(anom?.transactions)
           ? anom.transactions.slice(0, 25).map((tx: any) => ({
-              id: String(tx?.id || ""),
-              description: String(tx?.description || "").trim() || "(Tanpa deskripsi)",
-              amount: Number(tx?.amount) || 0,
-              date: String(tx?.date || ""),
-              accountName: String(tx?.accountName || ""),
-            }))
+            id: String(tx?.id || ""),
+            description: String(tx?.description || "").trim() || "(Tanpa deskripsi)",
+            amount: Number(tx?.amount) || 0,
+            date: String(tx?.date || ""),
+            accountName: String(tx?.accountName || ""),
+          }))
           : [],
       }));
 
       const compactBudgetHints = Array.isArray(budgetHints)
         ? budgetHints.slice(0, 30).map((b: any) => ({
-            category: String(b?.category || "").trim(),
-            limit: Number(b?.limit) || 0,
-            spent: Number(b?.spent) || 0,
-            headroom: Math.max(0, (Number(b?.limit) || 0) - (Number(b?.spent) || 0)),
-          }))
+          category: String(b?.category || "").trim(),
+          limit: Number(b?.limit) || 0,
+          spent: Number(b?.spent) || 0,
+          headroom: Math.max(0, (Number(b?.limit) || 0) - (Number(b?.spent) || 0)),
+        }))
         : [];
 
       const prompt = `Anda adalah asisten klasifikasi akuntansi dan keuangan pribadi Indonesia.
@@ -2362,8 +2362,8 @@ Aturan Ketat:
 
         const filteredTxIds = Array.isArray(match?.recommendedTxIds)
           ? match.recommendedTxIds
-              .map((id: unknown) => String(id || ""))
-              .filter((id: string) => validTxIdSet.has(id))
+            .map((id: unknown) => String(id || ""))
+            .filter((id: string) => validTxIdSet.has(id))
           : [];
 
         return {
@@ -2431,19 +2431,19 @@ Aturan Ketat:
         sharePct: Math.max(0, Number(cat?.sharePct) || 0),
         subCategories: Array.isArray(cat?.subCategories)
           ? cat.subCategories.slice(0, 5).map((sub: any) => ({
-              category: String(sub?.category || "").trim(),
-              spikeCount: Number(sub?.spikeCount) || 0,
-              totalExcessAmount: Math.round(Number(sub?.totalExcessAmount) || 0),
-              peakSpikePct: Math.round(Number(sub?.peakSpikePct) || 0),
-            }))
+            category: String(sub?.category || "").trim(),
+            spikeCount: Number(sub?.spikeCount) || 0,
+            totalExcessAmount: Math.round(Number(sub?.totalExcessAmount) || 0),
+            peakSpikePct: Math.round(Number(sub?.peakSpikePct) || 0),
+          }))
           : [],
         sampleTransactions: Array.isArray(cat?.sampleTransactions)
           ? cat.sampleTransactions.slice(0, 5).map((tx: any) => ({
-              description: String(tx?.description || "").trim() || "(Tanpa deskripsi)",
-              amount: Math.round(Number(tx?.amount) || 0),
-              category: String(tx?.category || "").trim(),
-              date: String(tx?.date || ""),
-            }))
+            description: String(tx?.description || "").trim() || "(Tanpa deskripsi)",
+            amount: Math.round(Number(tx?.amount) || 0),
+            category: String(tx?.category || "").trim(),
+            date: String(tx?.date || ""),
+          }))
           : [],
       }));
 
@@ -2561,17 +2561,17 @@ Tugas Anda:
 
         const priorityLevel =
           String(match?.priorityLevel || "").toLowerCase() === "medium" &&
-          idx > 0
+            idx > 0
             ? "medium"
             : idx === 0 || String(match?.priorityLevel || "").toLowerCase() === "high"
-            ? "high"
-            : "medium";
+              ? "high"
+              : "medium";
 
         const actionSteps = Array.isArray(match?.actionSteps)
           ? match.actionSteps
-              .map((s: unknown) => String(s || "").trim())
-              .filter(Boolean)
-              .slice(0, 3)
+            .map((s: unknown) => String(s || "").trim())
+            .filter(Boolean)
+            .slice(0, 3)
           : [];
 
         return {
@@ -2580,16 +2580,15 @@ Tugas Anda:
           monthlySavingsTarget,
           rootCauseHint:
             String(match?.rootCauseHint || "").trim() ||
-            `Lonjakan dipicu terutama oleh pos ${
-              inputCat.subCategories[0]?.category || inputCat.mainCategory
+            `Lonjakan dipicu terutama oleh pos ${inputCat.subCategories[0]?.category || inputCat.mainCategory
             }.`,
           actionSteps:
             actionSteps.length > 0
               ? actionSteps
               : [
-                  `Tetapkan batas mingguan khusus untuk ${inputCat.mainCategory} agar pengeluaran tetap terkendali.`,
-                  "Tinjau ulang transaksi berulang atau pembelian impulsif di atas rata-rata 3 bulan.",
-                ],
+                `Tetapkan batas mingguan khusus untuk ${inputCat.mainCategory} agar pengeluaran tetap terkendali.`,
+                "Tinjau ulang transaksi berulang atau pembelian impulsif di atas rata-rata 3 bulan.",
+              ],
         };
       });
 
@@ -2671,8 +2670,8 @@ ${JSON.stringify(safeContext, null, 2)}
 
 Riwayat Percakapan Terkini:
 ${recentMessages
-  .map((m) => `${m.role === "user" ? "Pengguna" : "Analis AI"}: ${m.text}`)
-  .join("\n")}
+          .map((m) => `${m.role === "user" ? "Pengguna" : "Analis AI"}: ${m.text}`)
+          .join("\n")}
 
 Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di atas.`;
 
@@ -2720,9 +2719,9 @@ Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di a
 
       const citedCategories = Array.isArray(parsed?.citedCategories)
         ? parsed.citedCategories
-            .map((c: unknown) => String(c || "").trim())
-            .filter(Boolean)
-            .slice(0, 5)
+          .map((c: unknown) => String(c || "").trim())
+          .filter(Boolean)
+          .slice(0, 5)
         : [];
 
       return res.json({
@@ -2898,8 +2897,8 @@ Aturan Ketat:
           clampedPct >= 2
             ? "rising"
             : clampedPct <= -2
-            ? "cooling"
-            : "stable";
+              ? "cooling"
+              : "stable";
 
         return {
           category: inputCat.category,
@@ -2963,24 +2962,24 @@ Aturan Ketat:
       const prompt = `Anda adalah penasihat keuangan pribadi Indonesia yang ringkas, objektif, dan berbasis data.
 Analisis kebiasaan belanja pengguna pada bulan "${String(snapshot.analysisMonthLabel || "bulan ini")}" berdasarkan data aktual berikut:
 ${JSON.stringify(
-  {
-    analysisMonthLabel: snapshot.analysisMonthLabel,
-    prevMonthLabel: snapshot.prevMonthLabel,
-    totalCurrentExpense: snapshot.totalCurrentExpense,
-    totalPrevExpense: snapshot.totalPrevExpense,
-    expenseChangePct: snapshot.expenseChangePct,
-    totalCurrentIncome: snapshot.totalCurrentIncome,
-    totalCurrentSaving: snapshot.totalCurrentSaving,
-    savingsRatePct: snapshot.savingsRatePct,
-    topCategories: (snapshot.topCategories || []).slice(0, 6),
-    overBudgetCategories: snapshot.overBudgetCategories || [],
-    activeGoalsCount: snapshot.activeGoalsCount || 0,
-    totalGoalRemaining: snapshot.totalGoalRemaining || 0,
-    nearestGoalTitle: snapshot.nearestGoalTitle || "",
-  },
-  null,
-  2
-)}
+        {
+          analysisMonthLabel: snapshot.analysisMonthLabel,
+          prevMonthLabel: snapshot.prevMonthLabel,
+          totalCurrentExpense: snapshot.totalCurrentExpense,
+          totalPrevExpense: snapshot.totalPrevExpense,
+          expenseChangePct: snapshot.expenseChangePct,
+          totalCurrentIncome: snapshot.totalCurrentIncome,
+          totalCurrentSaving: snapshot.totalCurrentSaving,
+          savingsRatePct: snapshot.savingsRatePct,
+          topCategories: (snapshot.topCategories || []).slice(0, 6),
+          overBudgetCategories: snapshot.overBudgetCategories || [],
+          activeGoalsCount: snapshot.activeGoalsCount || 0,
+          totalGoalRemaining: snapshot.totalGoalRemaining || 0,
+          nearestGoalTitle: snapshot.nearestGoalTitle || "",
+        },
+        null,
+        2
+      )}
 
 Tugas Anda:
 Susun TEPAT 3 poin utama \`insights\` yang paling relevan dan langsung mudah dipahami pengguna:
@@ -3232,8 +3231,8 @@ Aturan Ketat:
           g.status === "completed"
             ? 0
             : Number.isFinite(rawAlloc) && rawAlloc > 0
-            ? Math.max(10000, Math.round(rawAlloc / 10000) * 10000)
-            : fallbackAlloc;
+              ? Math.max(10000, Math.round(rawAlloc / 10000) * 10000)
+              : fallbackAlloc;
 
         const rawTrim = Number(match?.suggestedTrimAmount);
         const suggestedTrimAmount =
@@ -3451,9 +3450,9 @@ Aturan Ketat:
 
       const actionSteps = Array.isArray(parsed?.actionSteps)
         ? parsed.actionSteps
-            .map((s: any) => String(s || "").trim())
-            .filter(Boolean)
-            .slice(0, 3)
+          .map((s: any) => String(s || "").trim())
+          .filter(Boolean)
+          .slice(0, 3)
         : [];
 
       return res.json({
@@ -3625,23 +3624,23 @@ Aturan Ketat:
 
       const expenseOptimizationIdeas = Array.isArray(parsed?.expenseOptimizationIdeas)
         ? parsed.expenseOptimizationIdeas
-            .slice(0, 3)
-            .map((item: any) => ({
-              category: String(item?.category || "Pengeluaran").trim(),
-              suggestedMonthlySaving: Math.max(
-                0,
-                Math.round((Number(item?.suggestedMonthlySaving) || 0) / 25000) * 25000
-              ),
-              actionNote: String(item?.actionNote || "").trim(),
-            }))
-            .filter((item: any) => Boolean(item.actionNote))
+          .slice(0, 3)
+          .map((item: any) => ({
+            category: String(item?.category || "Pengeluaran").trim(),
+            suggestedMonthlySaving: Math.max(
+              0,
+              Math.round((Number(item?.suggestedMonthlySaving) || 0) / 25000) * 25000
+            ),
+            actionNote: String(item?.actionNote || "").trim(),
+          }))
+          .filter((item: any) => Boolean(item.actionNote))
         : [];
 
       const monthlyExecutionPlan = Array.isArray(parsed?.monthlyExecutionPlan)
         ? parsed.monthlyExecutionPlan
-            .map((step: any) => String(step || "").trim())
-            .filter(Boolean)
-            .slice(0, 3)
+          .map((step: any) => String(step || "").trim())
+          .filter(Boolean)
+          .slice(0, 3)
         : [];
 
       return res.json({
@@ -3860,9 +3859,9 @@ Aturan Ketat:
 
       const actionSteps = Array.isArray(parsed?.actionSteps)
         ? parsed.actionSteps
-            .map((step: any) => String(step || "").trim())
-            .filter(Boolean)
-            .slice(0, 3)
+          .map((step: any) => String(step || "").trim())
+          .filter(Boolean)
+          .slice(0, 3)
         : [];
 
       return res.json({
@@ -4042,8 +4041,8 @@ Tugas Anda:
         const suggested = Number.isFinite(suggestedRaw)
           ? Math.max(0, Math.min(100, Number(suggestedRaw.toFixed(2))))
           : Number.isFinite(low) && Number.isFinite(high)
-          ? Number(((low + high) / 2).toFixed(2))
-          : 0;
+            ? Number(((low + high) / 2).toFixed(2))
+            : 0;
         const feeRaw = Number(item?.typicalFeePct);
         const feePct = Number.isFinite(feeRaw)
           ? Math.max(0, Math.min(20, Number(feeRaw.toFixed(2))))
@@ -4073,21 +4072,21 @@ Tugas Anda:
       const validDebtIds = new Set<string>(sanitizedDebts.map((d: any) => d.id));
       const debtRecommendations = Array.isArray(parsed.debtRecommendations)
         ? parsed.debtRecommendations
-            .map((rec: any) => {
-              const debtId = String(rec?.debtId || "").trim();
-              if (!validDebtIds.has(debtId)) return null;
-              const aprRaw = Number(rec?.suggestedMarketApr);
-              const suggestedMarketApr = Number.isFinite(aprRaw)
-                ? Math.max(0, Math.min(100, Number(aprRaw.toFixed(2))))
-                : undefined;
-              return {
-                debtId,
-                ...(suggestedMarketApr !== undefined ? { suggestedMarketApr } : {}),
-                refinancingOption: String(rec?.refinancingOption || "").trim().slice(0, 100),
-                rationale: String(rec?.rationale || "").trim().slice(0, 320),
-              };
-            })
-            .filter(Boolean)
+          .map((rec: any) => {
+            const debtId = String(rec?.debtId || "").trim();
+            if (!validDebtIds.has(debtId)) return null;
+            const aprRaw = Number(rec?.suggestedMarketApr);
+            const suggestedMarketApr = Number.isFinite(aprRaw)
+              ? Math.max(0, Math.min(100, Number(aprRaw.toFixed(2))))
+              : undefined;
+            return {
+              debtId,
+              ...(suggestedMarketApr !== undefined ? { suggestedMarketApr } : {}),
+              refinancingOption: String(rec?.refinancingOption || "").trim().slice(0, 100),
+              rationale: String(rec?.rationale || "").trim().slice(0, 320),
+            };
+          })
+          .filter(Boolean)
         : [];
 
       // Extract Google Search grounding citations & web search queries
@@ -4110,9 +4109,9 @@ Tugas Anda:
 
       const searchQueries = Array.isArray(groundingMetadata.webSearchQueries)
         ? groundingMetadata.webSearchQueries
-            .map((q: any) => String(q || "").trim())
-            .filter(Boolean)
-            .slice(0, 6)
+          .map((q: any) => String(q || "").trim())
+          .filter(Boolean)
+          .slice(0, 6)
         : [];
 
       return res.json({
