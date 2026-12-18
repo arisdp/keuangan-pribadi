@@ -2563,26 +2563,31 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             )}
                           </div>
                           {splitPrincipalInterest && (
-                            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/80">
-                              <div>
-                                <span className="text-slate-500 block font-semibold mb-1">
-                                  Porsi Bunga (Beban Laba Rugi)
-                                </span>
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max={Math.max(0, parsedPayAmt)}
-                                  value={interestPortion}
-                                  onChange={(e) => setInterestPortion(e.target.value)}
-                                  className="w-full bg-white border border-slate-200 rounded px-2 py-1 font-mono tabular-nums font-bold text-slate-800"
-                                />
+                            <div className="space-y-1.5 pt-1 border-t border-slate-200/80">
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <span className="text-slate-500 block font-semibold mb-1">
+                                    Porsi Bunga (Beban Laba Rugi)
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max={Math.max(0, parsedPayAmt)}
+                                    value={interestPortion}
+                                    onChange={(e) => setInterestPortion(e.target.value)}
+                                    className="w-full bg-white border border-slate-200 rounded px-2 py-1 font-mono tabular-nums font-bold text-slate-800"
+                                  />
+                                </div>
+                                <div className="flex flex-col justify-between bg-white border border-slate-200 rounded px-2 py-1">
+                                  <span className="text-slate-500 font-semibold">Porsi Pokok (- Utang)</span>
+                                  <span className="font-mono tabular-nums font-bold text-emerald-700">
+                                    {formatterIDR.format(effectivePrincipalPay)}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex flex-col justify-between bg-white border border-slate-200 rounded px-2 py-1">
-                                <span className="text-slate-500 font-semibold">Porsi Pokok (- Utang)</span>
-                                <span className="font-mono tabular-nums font-bold text-emerald-700">
-                                  {formatterIDR.format(effectivePrincipalPay)}
-                                </span>
-                              </div>
+                              <p className="text-xs leading-snug text-slate-500">
+                                Catatan: Sisa utang hanya berkurang sebesar <strong>Porsi Pokok</strong>. Pastikan saldo utang di Master Utang adalah <strong>sisa pokok murni</strong> (bukan saldo sementara bank yang sudah ditambah tagihan bunga). Nominal bunga bisa disesuaikan agar cocok Rp 0 dengan mutasi bank.
+                              </p>
                             </div>
                           )}
                         </div>

@@ -22,12 +22,14 @@ import {
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
   createAccountRecord,
+  DebtReconciliationPayload,
   getAccountCreditBill,
   getLiquidAccounts,
   getTransactionAccountDelta,
   isCreditAccount,
   normalizeAbsAmount,
   normalizeDebtPaymentBreakdown,
+  reconcileDebtAndPaymentBreakdown,
   resolveDebtInstallmentAccounting,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
@@ -3666,6 +3668,92 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     });
   };
 
+  const handleReconcileDebt = (payload: DebtReconciliationPayload) => {
+    if (!requireWritePermission('merekonsiliasi saldo utang / KPR')) return;
+    const targetDebt = debts.find((d) => d.id === payload.debtId);
+    if (!targetDebt) {
+      showToast({
+        type: 'warning',
+        title: 'Utang Tidak Ditemukan',
+        message: 'Data utang/KPR yang ingin dikoreksi tidak ditemukan.',
+        duration: 4000,
+      });
+      return;
+    }
+
+    let effectivePaymentCorrection = payload.paymentCorrection ?? null;
+    let skippedLockedTxDate: string | null = null;
+    if (effectivePaymentCorrection?.transactionId) {
+      const targetTx = transactions.find(
+        (t) =>
+          t.id === effectivePaymentCorrection?.transactionId &&
+          t.linkedDebtId === targetDebt.id &&
+          t.linkedDebtAction === 'pay'
+      );
+      if (targetTx && findLockedClosingForDate(targetTx.date, monthlyClosings)) {
+        skippedLockedTxDate = targetTx.date;
+        effectivePaymentCorrection = null;
+      }
+    }
+
+    const result = reconcileDebtAndPaymentBreakdown({
+      debt: targetDebt,
+      transactions,
+      targetBalance: payload.targetBalance,
+      kprAnnuityMethod: payload.kprAnnuityMethod,
+      kprInitialPrincipal: payload.kprInitialPrincipal,
+      interestRate: payload.interestRate,
+      minPayment: payload.minPayment,
+      paymentCorrection: effectivePaymentCorrection,
+      baseCoaMapping: kprCoaMapping,
+    });
+
+    setDebts((prev) =>
+      prev.map((d) => (d.id === targetDebt.id ? result.updatedDebt : d))
+    );
+
+    if (result.correctedTransaction) {
+      setTransactions(result.updatedTransactions);
+    }
+
+    recordAuditEvent({
+      domain: 'debt',
+      action: 'debt.reconciled',
+      severity: 'info',
+      summary: `Rekonsiliasi saldo "${targetDebt.name}" dari ${formatCurrencyIDR(targetDebt.balance)} menjadi ${formatCurrencyIDR(result.updatedDebt.balance)}${
+        result.correctedTransaction?.linkedKprBreakdown
+          ? ` + koreksi rincian bayar ${result.correctedTransaction.date} (Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart)} / Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart)})`
+          : ''
+      }.`,
+      entityId: targetDebt.id,
+      metadata: {
+        previousBalance: targetDebt.balance,
+        newBalance: result.updatedDebt.balance,
+        kprAnnuityMethod: result.updatedDebt.kprAnnuityMethod,
+        correctedTxId: result.correctedTransaction?.id,
+      },
+    });
+
+    if (skippedLockedTxDate) {
+      showToast({
+        type: 'warning',
+        title: 'Saldo Utang Diperbarui (Transaksi Terkunci)',
+        message: `Saldo pokok "${targetDebt.name}" diperbarui ke ${formatCurrencyIDR(result.updatedDebt.balance)}, namun transaksi tgl ${skippedLockedTxDate} berada pada periode Tutup Buku yang terkunci sehingga rincian transaksinya tidak diubah.`,
+        duration: 5500,
+      });
+    } else {
+      const txDetail = result.correctedTransaction?.linkedKprBreakdown
+        ? ` Rincian cicilan ${result.correctedTransaction.date} dikoreksi menjadi Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart)} & Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart)}.`
+        : '';
+      showToast({
+        type: 'success',
+        title: 'Saldo & Rincian Utang Diselaraskan',
+        message: `"${targetDebt.name}" diperbarui ke ${formatCurrencyIDR(result.updatedDebt.balance)} dan otomatis tersinkron ke database.${txDetail} Saldo rekening kas/bank Anda tetap aman tidak berubah.`,
+        duration: 5500,
+      });
+    }
+  };
+
   // Adjusting entries handlers with Period Lock AC3 and immutable reversal
   const handleApplyAdjustingEntries = (entries: AdjustingEntryDraft[]) => {
     if (!entries || entries.length === 0) return;
@@ -6212,6 +6300,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     externalStrategyConfig={pendingDebtStrategyConfig}
                     onAddDebt={handleAddDebt}
                     onDeleteDebt={handleDeleteDebt}
+                    onReconcileDebt={handleReconcileDebt}
                     onNavigateToPayDebt={(debtId) => {
                       setPendingPayDebtId(debtId || '__choose__');
                       setActiveTab('transactions');

@@ -83,7 +83,7 @@ export interface KprInstallmentSplitResult {
   isKpr: boolean;
   scheme: 'annuity' | 'tiered' | 'flat';
   activeAnnualRate: number;
-  phaseLabel: 'Fixed' | 'Floating' | 'Flat' | 'Anuitas';
+  phaseLabel: 'Fixed' | 'Floating' | 'Flat' | 'Anuitas' | 'Anuitas Tahunan (FLPP)';
   elapsedMonths: number;
   paymentAmount: number;
   principalPart: number;
@@ -97,8 +97,86 @@ export interface KprInstallmentSplitResult {
 }
 
 /**
+ * Mendeteksi apakah pinjaman KPR menggunakan skema Anuitas Tahunan (Annual-Rest, standar Bank BTN FLPP)
+ * baik secara eksplisit (`kprAnnuityMethod === 'annual'`) maupun kompatibilitas mundur dari cicilan bulanan tersimpan.
+ */
+export function isAnnualRestAnnuityDebt(debt: {
+  kprScheme?: 'annuity' | 'tiered' | 'flat';
+  kprAnnuityMethod?: 'monthly' | 'annual';
+  interestRate?: number;
+  fixedRate?: number;
+  propertyPrice?: number;
+  downPayment?: number;
+  tenorMonths?: number;
+  minPayment?: number;
+}): boolean {
+  const scheme = debt.kprScheme || 'annuity';
+  if (scheme !== 'annuity') return false;
+  if (debt.kprAnnuityMethod === 'annual') return true;
+  if (debt.kprAnnuityMethod === 'monthly') return false;
+
+  const initialPrincipal =
+    debt.propertyPrice && debt.downPayment !== undefined
+      ? Math.max(0, debt.propertyPrice - debt.downPayment)
+      : 0;
+  const rate = Math.max(0, Number(debt.interestRate ?? debt.fixedRate) || 0);
+  const tenor = Math.max(0, Math.round(debt.tenorMonths || 0));
+  const minPay = Number(debt.minPayment || 0);
+  if (initialPrincipal <= 0 || rate <= 0 || tenor < 12 || minPay <= 0) return false;
+
+  const years = tenor / 12;
+  const i = rate / 100;
+  const annualFactor = Math.pow(1 + i, years);
+  const annualRestMonthly =
+    Math.ceil(((initialPrincipal * (i * annualFactor)) / (annualFactor - 1)) / 12 / 100) * 100;
+
+  const r = rate / 100 / 12;
+  const monthlyFactor = Math.pow(1 + r, tenor);
+  const monthlyRestMonthly = (initialPrincipal * (r * monthlyFactor)) / (monthlyFactor - 1);
+
+  const diffAnnual = Math.abs(minPay - annualRestMonthly);
+  const diffMonthly = Math.abs(minPay - monthlyRestMonthly);
+  return diffAnnual <= 500 && diffAnnual < diffMonthly;
+}
+
+/**
+ * Menentukan saldo pokok awal tahun buku KPR untuk skema Anuitas Tahunan (Annual-Rest).
+ * Selama 12 bulan dalam 1 tahun buku KPR, bunga bulanan tetap dihitung dari saldo awal tahun tersebut.
+ */
+export function resolveAnnualRestYearStartBalance(params: {
+  initialPrincipal: number;
+  remBalance: number;
+  annualRatePct: number;
+  monthlyPayment: number;
+  tenorMonths?: number;
+}): number {
+  const { initialPrincipal, remBalance, annualRatePct, monthlyPayment, tenorMonths } = params;
+  if (initialPrincipal <= 0 || annualRatePct <= 0 || monthlyPayment <= 0) {
+    return remBalance;
+  }
+  if (remBalance >= initialPrincipal) {
+    return initialPrincipal;
+  }
+
+  const maxYears = Math.max(1, Math.min(40, Math.ceil((tenorMonths || 240) / 12)));
+  let yearStart = initialPrincipal;
+  for (let year = 1; year <= maxYears; year++) {
+    const monthlyInterest = Math.floor((yearStart * (annualRatePct / 100)) / 12);
+    const monthlyPrincipal = Math.max(0, monthlyPayment - monthlyInterest);
+    if (monthlyPrincipal <= 0) return yearStart;
+    const yearEnd = Math.max(0, yearStart - monthlyPrincipal * 12);
+    // Toleransi Rp 50 untuk selisih pembulatan +/- Rp 1 per bulan selama 12 bulan di core banking
+    if (remBalance > yearEnd + 50 || year === maxYears) {
+      return yearStart;
+    }
+    yearStart = yearEnd;
+  }
+  return remBalance;
+}
+
+/**
  * Menghitung porsi pokok & bunga cicilan KPR/pinjaman secara otomatis berdasarkan
- * skema bunga (tiered fixed/floating, annuity, flat), umur pinjaman, dan mapping COA efektif.
+ * skema bunga (tiered fixed/floating, annuity bulanan/tahunan BTN FLPP, flat), umur pinjaman, dan mapping COA efektif.
  */
 export function calculateKprInstallmentBreakdown(params: {
   debt: Pick<
@@ -109,8 +187,11 @@ export function calculateKprInstallmentBreakdown(params: {
     | 'interestRate'
     | 'startDate'
     | 'kprScheme'
+    | 'kprAnnuityMethod'
     | 'propertyPrice'
     | 'downPayment'
+    | 'tenorMonths'
+    | 'minPayment'
     | 'fixedRate'
     | 'fixedYears'
     | 'floatingRate'
@@ -129,6 +210,7 @@ export function calculateKprInstallmentBreakdown(params: {
     /\bkpr\b/i.test(debt.name || '');
 
   const scheme: 'annuity' | 'tiered' | 'flat' = debt.kprScheme || 'annuity';
+  const isAnnualRest = isKpr && isAnnualRestAnnuityDebt(debt);
   const rawRemBalance = Number(debt.balance);
   const remBalance = Number.isFinite(rawRemBalance) ? Math.max(0, rawRemBalance) : 0;
   const safePay = normalizeAbsAmount(paymentAmount);
@@ -143,7 +225,7 @@ export function calculateKprInstallmentBreakdown(params: {
   }
 
   let activeAnnualRate = Math.max(0, Number(debt.interestRate) || 0);
-  let phaseLabel: 'Fixed' | 'Floating' | 'Flat' | 'Anuitas' = 'Anuitas';
+  let phaseLabel: 'Fixed' | 'Floating' | 'Flat' | 'Anuitas' | 'Anuitas Tahunan (FLPP)' = 'Anuitas';
 
   if (scheme === 'tiered') {
     const fixedMonths = Math.max(0, Math.round((debt.fixedYears || 0) * 12));
@@ -157,6 +239,9 @@ export function calculateKprInstallmentBreakdown(params: {
   } else if (scheme === 'flat') {
     activeAnnualRate = Math.max(0, Number(debt.fixedRate ?? debt.interestRate) || 0);
     phaseLabel = 'Flat';
+  } else if (isAnnualRest) {
+    activeAnnualRate = Math.max(0, Number(debt.fixedRate ?? debt.interestRate) || 0);
+    phaseLabel = 'Anuitas Tahunan (FLPP)';
   } else {
     activeAnnualRate = Math.max(0, Number(debt.interestRate ?? debt.fixedRate) || 0);
     phaseLabel = 'Anuitas';
@@ -167,6 +252,20 @@ export function calculateKprInstallmentBreakdown(params: {
     if (scheme === 'flat' && debt.propertyPrice && debt.downPayment !== undefined) {
       const initialPrincipal = Math.max(remBalance, debt.propertyPrice - debt.downPayment);
       rawMonthlyInterest = Math.round(initialPrincipal * (activeAnnualRate / 100 / 12));
+    } else if (isAnnualRest) {
+      const initialPrincipal =
+        debt.propertyPrice && debt.downPayment !== undefined
+          ? Math.max(0, debt.propertyPrice - debt.downPayment)
+          : remBalance;
+      const yearStartBalance = resolveAnnualRestYearStartBalance({
+        initialPrincipal,
+        remBalance,
+        annualRatePct: activeAnnualRate,
+        monthlyPayment: Number(debt.minPayment || safePay || 0),
+        tenorMonths: debt.tenorMonths,
+      });
+      // Core banking BTN FLPP memotong (truncate/floor) desimal bunga bulanan pada Anuitas Tahunan
+      rawMonthlyInterest = Math.floor((yearStartBalance * (activeAnnualRate / 100)) / 12);
     } else {
       rawMonthlyInterest = Math.round(remBalance * (activeAnnualRate / 100 / 12));
     }
@@ -274,6 +373,179 @@ export function resolveDebtInstallmentAccounting(params: {
     coaCreditCode: tx.coaCreditCode || (isKpr ? sourceAccountCoaCode : undefined),
     principalPayAmount: split.principalPart,
     interestExpenseAmount: split.interestPart,
+  };
+}
+
+export interface DebtReconciliationPaymentPatch {
+  transactionId: string;
+  interestPart: number;
+}
+
+export interface DebtReconciliationPayload {
+  debtId: string;
+  targetBalance: number;
+  kprAnnuityMethod?: 'monthly' | 'annual';
+  kprInitialPrincipal?: number;
+  interestRate?: number;
+  minPayment?: number;
+  paymentCorrection?: DebtReconciliationPaymentPatch | null;
+}
+
+/**
+ * Menyelaraskan saldo pokok utang/KPR, metode anuitas (mis. Anuitas Tahunan BTN FLPP),
+ * dan memecah ulang porsi pokok vs bunga pada transaksi pembayaran cicilan yang sudah terlanjur
+ * tercatat — TANPA menghapus data dan TANPA mengubah nominal transfer kas/bank (`tx.amount`).
+ */
+export function reconcileDebtAndPaymentBreakdown(params: {
+  debt: Debt;
+  transactions: Transaction[];
+  targetBalance: number;
+  kprAnnuityMethod?: 'monthly' | 'annual';
+  kprInitialPrincipal?: number;
+  interestRate?: number;
+  minPayment?: number;
+  paymentCorrection?: DebtReconciliationPaymentPatch | null;
+  baseCoaMapping?: Partial<KprCoaMappingConfig>;
+}): {
+  updatedDebt: Debt;
+  updatedTransactions: Transaction[];
+  correctedTransaction: Transaction | null;
+  balanceDelta: number;
+} {
+  const {
+    debt,
+    transactions,
+    targetBalance,
+    kprAnnuityMethod,
+    kprInitialPrincipal,
+    interestRate,
+    minPayment,
+    paymentCorrection,
+    baseCoaMapping,
+  } = params;
+
+  const prevBalance = Math.max(0, Math.round(Number(debt.balance) || 0));
+  const safeTargetBalance = Math.max(
+    0,
+    Math.round(Number.isFinite(Number(targetBalance)) ? Number(targetBalance) : prevBalance)
+  );
+  const balanceDelta = safeTargetBalance - prevBalance;
+
+  const isKpr =
+    debt.category === 'KPR / Properti' ||
+    Boolean(debt.kprScheme) ||
+    /\bkpr\b/i.test(debt.name || '');
+
+  const updatedDebt: Debt = {
+    ...debt,
+    balance: safeTargetBalance,
+  };
+
+  if (
+    kprAnnuityMethod &&
+    isKpr &&
+    (debt.kprScheme || 'annuity') === 'annuity'
+  ) {
+    updatedDebt.kprAnnuityMethod = kprAnnuityMethod;
+    if (!updatedDebt.kprScheme) {
+      updatedDebt.kprScheme = 'annuity';
+    }
+  }
+
+  if (
+    isKpr &&
+    kprInitialPrincipal !== undefined &&
+    Number.isFinite(Number(kprInitialPrincipal)) &&
+    Number(kprInitialPrincipal) > 0
+  ) {
+    const safePlafon = Math.round(Number(kprInitialPrincipal));
+    const currentPlafon =
+      debt.propertyPrice && debt.downPayment !== undefined
+        ? Math.max(0, Math.round(debt.propertyPrice - debt.downPayment))
+        : null;
+    if (currentPlafon !== safePlafon) {
+      if (debt.propertyPrice && debt.propertyPrice >= safePlafon) {
+        updatedDebt.downPayment = Math.max(0, Math.round(debt.propertyPrice - safePlafon));
+      } else {
+        const existingDp = Math.max(0, Math.round(Number(debt.downPayment) || 0));
+        updatedDebt.propertyPrice = safePlafon + existingDp;
+        updatedDebt.downPayment = existingDp;
+      }
+    }
+  }
+
+  if (
+    interestRate !== undefined &&
+    Number.isFinite(Number(interestRate)) &&
+    Number(interestRate) >= 0
+  ) {
+    const safeRate = Math.max(0, Number(interestRate));
+    updatedDebt.interestRate = safeRate;
+    if (isKpr && (debt.kprScheme || 'annuity') === 'annuity' && debt.fixedRate !== undefined) {
+      updatedDebt.fixedRate = safeRate;
+    }
+  }
+
+  if (
+    minPayment !== undefined &&
+    Number.isFinite(Number(minPayment)) &&
+    Number(minPayment) >= 0
+  ) {
+    updatedDebt.minPayment = Math.round(Number(minPayment));
+  }
+
+  let correctedTransaction: Transaction | null = null;
+  let updatedTransactions = transactions;
+
+  if (paymentCorrection && paymentCorrection.transactionId) {
+    const targetIdx = transactions.findIndex(
+      (t) =>
+        t.id === paymentCorrection.transactionId &&
+        t.linkedDebtId === debt.id &&
+        t.linkedDebtAction === 'pay'
+    );
+    if (targetIdx >= 0) {
+      const originalTx = transactions[targetIdx];
+      // INVARIAN KRITIS: tx.amount, accountId, dan type tidak pernah diubah agar saldo rekening kas/bank 100% tetap.
+      const safeAmount = normalizeAbsAmount(originalTx.amount);
+      const safeInterest = Math.min(
+        safeAmount,
+        Math.max(0, Math.round(Number(paymentCorrection.interestPart) || 0))
+      );
+      const safePrincipal = Math.max(0, safeAmount - safeInterest);
+
+      const effectiveCoa = resolveEffectiveKprCoaForEngine(baseCoaMapping, updatedDebt.kprCoaSnapshot);
+      const principalCoaCode =
+        originalTx.linkedKprBreakdown?.principalCoaCode ||
+        (isKpr ? effectiveCoa.principalLiabilityCode : '2300');
+      const interestCoaCode =
+        originalTx.linkedKprBreakdown?.interestCoaCode ||
+        (isKpr ? effectiveCoa.interestExpenseCode : '5810');
+      const interestCategory =
+        originalTx.linkedKprBreakdown?.interestCategory ||
+        (isKpr ? effectiveCoa.interestExpenseCategory : 'Beban Bunga Pinjaman / KPR');
+
+      const nextTx: Transaction = {
+        ...originalTx,
+        linkedKprBreakdown: {
+          principalPart: safePrincipal,
+          interestPart: safeInterest,
+          principalCoaCode,
+          interestCoaCode,
+          interestCategory,
+        },
+      };
+
+      correctedTransaction = nextTx;
+      updatedTransactions = transactions.map((t, idx) => (idx === targetIdx ? nextTx : t));
+    }
+  }
+
+  return {
+    updatedDebt,
+    updatedTransactions,
+    correctedTransaction,
+    balanceDelta,
   };
 }
 

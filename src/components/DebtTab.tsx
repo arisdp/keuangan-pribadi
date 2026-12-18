@@ -10,6 +10,7 @@ import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../t
 import { FormattedNumberInput } from './FormattedNumberInput';
 import { AccountBrandBadge } from './FinanceIcons';
 import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
+import { DebtReconciliationModal } from './DebtReconciliationModal';
 import { SimulatorDtiProjection } from '../utils/debtAlternativeAndDti';
 import { DebtPaidRadialGauge } from './DebtPaidRadialGauge';
 
@@ -78,6 +79,7 @@ import {
 } from '../utils/masterReferenceCatalog';
 import {
   applyAccountBalanceChange,
+  DebtReconciliationPayload,
   getAccountCreditBill,
   getCreditOverlimitAmount,
   getTransactionAccountDelta,
@@ -193,6 +195,7 @@ interface DebtTabProps {
         }
   ) => void;
   onDeleteDebt: (id: string) => void;
+  onReconcileDebt?: (payload: DebtReconciliationPayload) => void;
   onNavigateToPayDebt?: (debtId?: string) => void;
   externalStrategyConfig?: {
     strategy: 'avalanche' | 'snowball';
@@ -213,6 +216,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   onAddDebt,
   onDeleteDebt,
+  onReconcileDebt,
   onNavigateToPayDebt,
   externalStrategyConfig,
 }) => {
@@ -239,6 +243,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const showAlert = (title: string, message: string) => {
     setAlertModal({ isOpen: true, title, message });
   };
+
+  const [reconcilingDebt, setReconcilingDebt] = useState<Debt | null>(null);
 
   // Sub-tab navigation & unified trend toggle
   const [debtSubTab, setDebtSubTab] = useState<'overview' | 'simulator' | 'kpr'>('overview');
@@ -1043,6 +1049,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       dueDay: safeDueDay,
       startDate: todayDateStr,
       kprScheme,
+      kprAnnuityMethod: kprScheme === 'annuity' ? kprAnnuityMethod : undefined,
       kprPresetId: activeKprPreset.id,
       propertyPrice: Math.round(kprPropertyPrice),
       downPayment: Math.round(kprDownPayment),
@@ -3219,6 +3226,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                     ? 'Fixed → Floating'
                                     : (d as Debt).kprScheme === 'flat'
                                     ? 'Bunga Flat'
+                                    : (d as Debt).kprAnnuityMethod === 'annual'
+                                    ? 'Anuitas Tahunan (FLPP)'
                                     : 'Anuitas'}
                                 </span>
                               </>
@@ -3310,6 +3319,19 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                             </span>
                           ) : null}
                           <div className="pt-1 flex flex-wrap items-center justify-end gap-1.5">
+                            {!d.isAccount && onReconcileDebt && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const realDebt = debts.find((item) => item.id === d.id);
+                                  if (realDebt) setReconcilingDebt(realDebt);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 hover:bg-slate-800 text-slate-700 hover:text-white border border-slate-200 hover:border-slate-800 rounded-lg text-xs font-bold transition cursor-pointer"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                Koreksi Saldo
+                              </button>
+                            )}
                             {isKpr && !d.isAccount && (
                               <button
                                 type="button"
@@ -4013,6 +4035,16 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {/* Debt / KPR balance & payment split reconciliation modal */}
+      {onReconcileDebt && (
+        <DebtReconciliationModal
+          debt={reconcilingDebt}
+          transactions={transactions}
+          kprCoaMapping={kprCoaMapping}
+          onClose={() => setReconcilingDebt(null)}
+          onSubmit={onReconcileDebt}
+        />
       )}
       </Suspense>
     </div>

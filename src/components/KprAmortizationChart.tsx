@@ -17,6 +17,7 @@ import {
 import { BarChart3, ChevronDown, ChevronUp, Home, PieChart as PieChartIcon } from 'lucide-react';
 import { Debt } from '../types';
 import { solveFlatToEffectiveApr } from '../utils/debtStrategyAnalytics';
+import { isAnnualRestAnnuityDebt } from '../utils/accountingEngine';
 
 export interface KprYearlyRow {
   year: number;
@@ -203,7 +204,7 @@ export function computeKprSchedule(params: {
         interestForMonth = principal * (activeRate / 100 / 12);
         payForMonth = principalForMonth + interestForMonth;
       } else if (scheme === 'annuity' && annuityMethod === 'annual') {
-        interestForMonth = (yearStartRemaining * (activeRate / 100)) / 12;
+        interestForMonth = Math.floor((yearStartRemaining * (activeRate / 100)) / 12);
         if (monthIndex === tenorMonths) {
           principalForMonth = remaining;
           payForMonth = principalForMonth + interestForMonth;
@@ -408,10 +409,15 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
       }
     }
 
+    const savedAnnuityMethod: 'monthly' | 'annual' = isAnnualRestAnnuityDebt(resolvedSavedKpr)
+      ? 'annual'
+      : 'monthly';
+
     return computeKprSchedule({
       principal: currentBalance,
       tenorMonths: projectionTenorMonths,
       scheme,
+      annuityMethod: savedAnnuityMethod,
       annualRate:
         scheme === 'flat' && resolvedSavedKpr.fixedRate !== undefined
           ? resolvedSavedKpr.fixedRate
@@ -431,10 +437,17 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
   const activeMeta = useMemo(() => {
     if (visualSource === 'saved' && resolvedSavedKpr) {
       const sch = resolvedSavedKpr.kprScheme || 'annuity';
+      const isAnnualSaved = isAnnualRestAnnuityDebt(resolvedSavedKpr);
       return {
         label: resolvedSavedKpr.name,
         schemeLabel:
-          sch === 'tiered' ? 'Fixed → Floating' : sch === 'flat' ? 'Bunga Flat' : 'Anuitas',
+          sch === 'tiered'
+            ? 'Fixed → Floating'
+            : sch === 'flat'
+            ? 'Bunga Flat'
+            : isAnnualSaved
+            ? 'Anuitas Tahunan (FLPP)'
+            : 'Anuitas',
         isSaved: true,
       };
     }

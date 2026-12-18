@@ -168,6 +168,7 @@ export const debts = pgTable('debts', {
   dueDate: text('due_date'),
   startDate: text('start_date'),
   kprScheme: text('kpr_scheme'),
+  kprAnnuityMethod: text('kpr_annuity_method'),
   kprPresetId: text('kpr_preset_id'),
   propertyPrice: decimal('property_price', { precision: 15, scale: 2 }),
   downPayment: decimal('down_payment', { precision: 15, scale: 2 }),

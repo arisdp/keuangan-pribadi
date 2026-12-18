@@ -798,6 +798,10 @@ syncRouter.post(
               dueDate: d.dueDate ? String(d.dueDate) : null,
               startDate: d.startDate ? String(d.startDate) : null,
               kprScheme: d.kprScheme ? String(d.kprScheme) : null,
+              kprAnnuityMethod:
+                d.kprAnnuityMethod === 'annual' || d.kprAnnuityMethod === 'monthly'
+                  ? d.kprAnnuityMethod
+                  : null,
               kprPresetId: d.kprPresetId ? String(d.kprPresetId) : null,
               propertyPrice: safeNullableNumberString(d.propertyPrice),
               downPayment: safeNullableNumberString(d.downPayment),

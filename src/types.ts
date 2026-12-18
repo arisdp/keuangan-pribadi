@@ -310,6 +310,7 @@ export interface Debt {
   startDate?: string; // Tanggal mulai pinjaman (YYYY-MM-DD) untuk akrual bunga
   // Optional KPR (Kredit Pemilikan Rumah) metadata
   kprScheme?: 'annuity' | 'tiered' | 'flat';
+  kprAnnuityMethod?: 'monthly' | 'annual';
   kprPresetId?: string;
   propertyPrice?: number;
   downPayment?: number;

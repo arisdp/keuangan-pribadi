@@ -3,6 +3,7 @@ import test from 'node:test';
 import { DEFAULT_COA_LIST } from '../coaUtils';
 import { Account, DayBookEntry, Debt, FixedAsset, TdsBookingRecord, Transaction } from '../types';
 import {
+  calculateAccountGLBalance,
   calculateBalanceSheet,
   calculateCFPFinancialHealthRatios,
   calculateFixedAssetValuation,
@@ -10,6 +11,7 @@ import {
   calculateKprInstallmentBreakdown,
   calculateMonthlyDebtService,
   classifyTransaction,
+  reconcileDebtAndPaymentBreakdown,
 } from './accountingEngine';
 import { buildJournalLedger, buildTransactionJournal } from './accountingLedger';
 import { buildBalanceSheetLiabilityGroups } from './balanceSheetLiabilities';
@@ -182,6 +184,152 @@ test('Flat KPR reads contract fixedRate without double-converting pre-converted 
   });
   assert.equal(split.activeAnnualRate, 5);
   assert.equal(split.interestPart, Math.round(200_000_000 * (5 / 100 / 12)));
+});
+
+test('BTN FLPP Annual-Rest KPR computes exact Rp 666,666 interest and Rp 617,934 principal in Year 1 and rolls over in Year 2', () => {
+  // Exact real-world BTN KPR Subsidi FLPP (166M property, 6M DP -> 160M loan, 5% fixed, 15y, 1,284,600/mo)
+  // After Month 1 principal payment, pure principal before Dec 8 payment is 159,382,067
+  const btnKpr: Debt = {
+    id: 'kpr-btn-flpp',
+    name: 'KPR Subsidi BTN FLPP',
+    balance: 159_382_067,
+    interestRate: 5,
+    fixedRate: 5,
+    minPayment: 1_284_600,
+    purpose: 'productive',
+    category: 'KPR / Properti',
+    kprScheme: 'annuity',
+    // Intentionally omit kprAnnuityMethod to also test backward-compatible auto-detection for saved BTN debts
+    tenorMonths: 180,
+    propertyPrice: 166_000_000,
+    downPayment: 6_000_000,
+  };
+
+  const splitMonth2 = calculateKprInstallmentBreakdown({
+    debt: btnKpr,
+    paymentAmount: 1_284_600,
+    paymentDate: '2026-12-08',
+  });
+  assert.equal(splitMonth2.phaseLabel, 'Anuitas Tahunan (FLPP)');
+  assert.equal(splitMonth2.interestPart, 666_666);
+  assert.equal(splitMonth2.principalPart, 617_934);
+  assert.equal(splitMonth2.remainingBalanceAfter, 158_764_133);
+
+  // Explicit kprAnnuityMethod: 'annual' at start of Year 2 (152,584,792) resets annual-rest interest base
+  const splitYear2 = calculateKprInstallmentBreakdown({
+    debt: {
+      ...btnKpr,
+      kprAnnuityMethod: 'annual',
+      balance: 152_584_792,
+    },
+    paymentAmount: 1_284_600,
+    paymentDate: '2027-11-08',
+  });
+  assert.equal(splitYear2.interestPart, 635_769);
+  assert.equal(splitYear2.principalPart, 648_831);
+  assert.equal(splitYear2.remainingBalanceAfter, 151_935_961);
+
+  // Regular monthly annuity KPR (minPayment 1,265,270) stays on standard monthly-rest formula
+  const monthlyKpr: Debt = {
+    ...btnKpr,
+    kprAnnuityMethod: 'monthly',
+    minPayment: 1_265_270,
+  };
+  const splitMonthly = calculateKprInstallmentBreakdown({
+    debt: monthlyKpr,
+    paymentAmount: 1_265_270,
+    paymentDate: '2026-12-08',
+  });
+  assert.equal(splitMonthly.phaseLabel, 'Anuitas');
+  assert.equal(splitMonthly.interestPart, Math.round(159_382_067 * (5 / 100 / 12)));
+});
+
+test('reconcileDebtAndPaymentBreakdown fixes existing BTN KPR balance and Dec 8 payment split with zero bank drift and balanced GL', () => {
+  const existingDebt: Debt = {
+    id: 'kpr-btn-existing',
+    name: 'KPR Subsidi BTN',
+    balance: 159_426_085,
+    interestRate: 5,
+    fixedRate: 5,
+    minPayment: 1_284_600,
+    purpose: 'productive',
+    category: 'KPR / Properti',
+    kprScheme: 'annuity',
+    tenorMonths: 180,
+    propertyPrice: 166_000_000,
+    downPayment: 6_000_000,
+  };
+
+  const dec8Tx: Transaction = {
+    id: 'tx-kpr-dec8',
+    date: '2026-12-08',
+    accountId: bankAcc.id,
+    type: 'expense',
+    category: 'Cicilan KPR',
+    description: 'Pembayaran AGF KPR BTN',
+    amount: 1_284_600,
+    linkedDebtId: existingDebt.id,
+    linkedDebtAction: 'pay',
+    linkedKprBreakdown: {
+      principalPart: 617_751,
+      interestPart: 666_849,
+      principalCoaCode: '2300',
+      interestCoaCode: '5810',
+      interestCategory: 'Beban Bunga Pinjaman / KPR',
+    },
+  };
+
+  const bankBalanceBefore = calculateAccountGLBalance(bankAcc, [dec8Tx]);
+
+  const reconciled = reconcileDebtAndPaymentBreakdown({
+    debt: existingDebt,
+    transactions: [dec8Tx],
+    targetBalance: 158_764_133,
+    kprAnnuityMethod: 'annual',
+    kprInitialPrincipal: 160_000_000,
+    paymentCorrection: {
+      transactionId: dec8Tx.id,
+      interestPart: 666_666,
+    },
+  });
+
+  assert.equal(reconciled.updatedDebt.balance, 158_764_133);
+  assert.equal(reconciled.updatedDebt.kprAnnuityMethod, 'annual');
+  assert.equal(reconciled.balanceDelta, 158_764_133 - 159_426_085);
+  assert.ok(reconciled.correctedTransaction);
+  assert.equal(reconciled.correctedTransaction.amount, 1_284_600);
+  assert.equal(reconciled.correctedTransaction.linkedKprBreakdown?.interestPart, 666_666);
+  assert.equal(reconciled.correctedTransaction.linkedKprBreakdown?.principalPart, 617_934);
+
+  // Bank account GL balance MUST NOT shift by even Rp 1
+  const bankBalanceAfter = calculateAccountGLBalance(bankAcc, reconciled.updatedTransactions);
+  assert.deepEqual(bankBalanceAfter, bankBalanceBefore);
+  assert.equal(bankBalanceAfter.glCalculatedBalance, 8_715_400);
+
+  // Double-entry journal for the corrected KPR payment must stay 100% balanced
+  const journal = buildTransactionJournal(reconciled.correctedTransaction, [bankAcc]);
+  const totalDebit = journal.lines.reduce((s, l) => s + l.debit, 0);
+  const totalCredit = journal.lines.reduce((s, l) => s + l.credit, 0);
+  assert.equal(totalDebit, 1_284_600);
+  assert.equal(totalCredit, 1_284_600);
+  assert.equal(
+    journal.lines.find((l) => l.coaCode === '2300')?.debit,
+    617_934
+  );
+  assert.equal(
+    journal.lines.find((l) => l.coaCode === '5810')?.debit,
+    666_666
+  );
+
+  // Next month (Jan 2027) automatic breakdown uses exact Annual-Rest BTN FLPP split
+  const nextMonthSplit = calculateKprInstallmentBreakdown({
+    debt: reconciled.updatedDebt,
+    paymentAmount: 1_284_600,
+    paymentDate: '2027-01-08',
+  });
+  assert.equal(nextMonthSplit.interestPart, 666_666);
+  assert.equal(nextMonthSplit.principalPart, 617_934);
+  assert.equal(nextMonthSplit.remainingBalanceAfter, 158_146_199);
 });
 
 test('classifyTransaction & accountingLedger accurately classify DP KPR, CC payments, transfers, sells, and emergency withdrawals', () => {
