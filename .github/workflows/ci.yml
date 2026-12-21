@@ -51,7 +51,7 @@ jobs:
         run: npm run build
 
       - name: Install Playwright Chromium
-        run: npx --yes playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Run Playwright browser E2E suite
-        run: npx --yes @playwright/test test
+        run: npm run test:e2e
