@@ -74,6 +74,7 @@ import {
 } from './components/SpringGlowCard';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
+  AppUiMode,
   Transaction,
   Account,
   AccountType,
@@ -96,12 +97,9 @@ import {
   MonthlyClosingStatement,
   SourceDocumentRecord,
   AuditPreparationItem,
-  DayBookEntry,
-  TdsBookingRecord,
-  PartyLedgerReconciliationRecord,
-  PettyCashEntryRecord,
   WorkspaceRole,
 } from './types';
+import { getUiModeCopy } from './utils/navigationAndMode';
 import { buildJournalLedger } from './utils/accountingLedger';
 import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
 import {
@@ -178,6 +176,10 @@ import {
 import { usePostgresDebouncedSync, SyncConflictInfo } from './hooks/usePostgresDebouncedSync';
 import { useBudgetAndEmergencyHandlers } from './hooks/useBudgetAndEmergencyHandlers';
 import { useSavingsAndSnapshotHandlers } from './hooks/useSavingsAndSnapshotHandlers';
+import { useInvestmentAndAssetHandlers } from './hooks/useInvestmentAndAssetHandlers';
+import { useDebtAndKprHandlers } from './hooks/useDebtAndKprHandlers';
+import { useAdjustingEntryHandlers } from './hooks/useAdjustingEntryHandlers';
+import { useTransactionCreationHandler } from './hooks/useTransactionCreationHandler';
 import {
   canRolePerformAction,
   WorkspacePermissionAction,
@@ -372,17 +374,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const [monthlyClosings, setMonthlyClosings] = useState<MonthlyClosingStatement[]>([]);
   const [sourceDocuments, setSourceDocuments] = useState<SourceDocumentRecord[]>([]);
   const [auditPreparationItems, setAuditPreparationItems] = useState<AuditPreparationItem[]>([]);
-  const [dayBookEntries, setDayBookEntries] = useState<DayBookEntry[]>([]);
-  const [tdsBookingPayments, setTdsBookingPayments] = useState<TdsBookingRecord[]>([]);
-  const [partyReconciliations, setPartyReconciliations] = useState<PartyLedgerReconciliationRecord[]>([]);
-  const [pettyCashEntries, setPettyCashEntries] = useState<PettyCashEntryRecord[]>([]);
   const [categorizationRules, setCategorizationRules] = useState<CategorizationRule[]>(
     DEFAULT_STARTER_CATEGORIZATION_RULES
   );
   const [fxRates, setFxRates] = useState<Record<string, number>>(DEFAULT_FX_RATES_TO_IDR);
+  const [uiMode, setUiMode] = useState<AppUiMode>('personal');
   const [offlinePendingCount, setOfflinePendingCount] = useState<number>(0);
 
-  // Hydrate user-scoped categorization rules, FX rates, and offline queue from localStorage
+  // Hydrate user-scoped preferences (local cache before Postgres authoritative hydration) and offline queue
   useEffect(() => {
     const uname = currentUser?.username;
     if (!uname) return;
@@ -398,6 +397,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         if (parsedFx && typeof parsedFx === 'object') {
           setFxRates(normalizeFxRates(parsedFx));
         }
+      }
+      const savedUiMode = window.localStorage.getItem(`fin_ui_mode_${uname}`);
+      if (savedUiMode === 'personal' || savedUiMode === 'advanced') {
+        setUiMode(savedUiMode);
       }
       setOfflinePendingCount(loadOfflineTransactionQueue(uname).length);
     } catch {
@@ -419,11 +422,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     });
     return false;
   };
-
-  const journalLedger = useMemo(
-    () => buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments),
-    [transactions, accounts, coaList, debts, masterCategories, investments]
-  );
 
   useEffect(() => {
     saveStoredCategories(masterCategories);
@@ -661,41 +659,81 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     }
   }, [currentUser, loadingPg, isPgHydrated]);
 
-  // Streamlined 4-Group Navigation (full accounting & personal capabilities, zero clutter)
-  const NAV_GROUPS = [
-    {
-      groupName: 'Utama & Harian',
-      items: [
-        { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-        { id: 'transactions', label: 'Jurnal & Transaksi', icon: ArrowRightLeft },
-        { id: 'accounts', label: 'Dompet & Rekening', icon: Coins },
-      ],
-    },
-    {
-      groupName: 'Anggaran & Kekayaan',
-      items: [
-        { id: 'budget', label: 'Anggaran Bulanan', icon: Settings },
-        { id: 'emergency-fund', label: 'Dana Darurat', icon: PiggyBank },
-        { id: 'investments', label: 'Investasi & Portofolio', icon: TrendingUp },
-        { id: 'debts', label: 'Utang & Cicilan KPR', icon: CreditCard },
-      ],
-    },
-    {
-      groupName: 'Laporan & Analisis',
-      items: [
-        { id: 'reports', label: 'Laporan & Pembukuan', icon: BookOpen },
-        { id: 'ai-analysis', label: 'Analisis Pengeluaran', icon: Activity, isAi: true },
-      ],
-    },
-    {
-      groupName: 'Pengaturan & Audit',
-      items: [
-        { id: 'master-categories', label: 'Master Kategori & COA', icon: FolderTree },
-      ],
-    },
-  ];
+  const uiModeCopy = useMemo(() => getUiModeCopy(uiMode), [uiMode]);
+
+  // Streamlined 4-Group Navigation adapted cleanly between Personal Ringkas & Akuntansi Lanjutan
+  const NAV_GROUPS = useMemo(
+    () => [
+      {
+        groupName: 'Utama & Harian',
+        displayLabel: 'Utama & Harian',
+        items: [
+          { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
+          {
+            id: 'transactions',
+            label: uiMode === 'personal' ? 'Catat & Riwayat' : 'Jurnal & Transaksi',
+            icon: ArrowRightLeft,
+          },
+          { id: 'accounts', label: 'Dompet & Rekening', icon: Coins },
+        ],
+      },
+      {
+        groupName: 'Anggaran & Kekayaan',
+        displayLabel: 'Anggaran & Kekayaan',
+        items: [
+          { id: 'budget', label: 'Anggaran Bulanan', icon: Settings },
+          { id: 'emergency-fund', label: 'Dana Darurat', icon: PiggyBank },
+          { id: 'investments', label: 'Investasi & Portofolio', icon: TrendingUp },
+          { id: 'debts', label: 'Utang & Cicilan KPR', icon: CreditCard },
+        ],
+      },
+      {
+        groupName: 'Laporan & Analisis',
+        displayLabel: 'Laporan & Analisis',
+        items: [
+          {
+            id: 'reports',
+            label: uiMode === 'personal' ? 'Laporan Keuangan' : 'Laporan & Pembukuan',
+            icon: BookOpen,
+          },
+          { id: 'ai-analysis', label: 'Analisis Pengeluaran', icon: Activity, isAi: true },
+        ],
+      },
+      {
+        groupName: 'Pengaturan & Audit',
+        displayLabel: uiMode === 'personal' ? 'Pengaturan & Data' : 'Pengaturan & Audit',
+        items:
+          uiMode === 'advanced'
+            ? [{ id: 'master-categories', label: 'Master Kategori & COA', icon: FolderTree }]
+            : [],
+      },
+    ],
+    [uiMode]
+  );
 
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const handleChangeUiMode = (nextMode: AppUiMode) => {
+    setUiMode(nextMode);
+    if (currentUser?.username) {
+      try {
+        window.localStorage.setItem(`fin_ui_mode_${currentUser.username}`, nextMode);
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    if (nextMode === 'personal' && activeTab === 'master-categories') {
+      setActiveTab('dashboard');
+    }
+    showToast({
+      type: 'info',
+      title: nextMode === 'personal' ? 'Mode Ringkas (Personal) Aktif' : 'Mode Akuntansi Lanjutan Aktif',
+      message:
+        nextMode === 'personal'
+          ? 'Tampilan disederhanakan untuk pembukuan pribadi harian. Fitur COA & audit tetap tersedia kapan saja lewat tombol mode.'
+          : 'Fitur lengkap Akuntansi PSAK, Master COA, Buku Besar, dan Audit Integritas kini ditampilkan.',
+      duration: 4000,
+    });
+  };
   const [pendingPayDebtId, setPendingPayDebtId] = useState<string | null>(null);
   const [pendingReportId, setPendingReportId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -734,6 +772,25 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const [showIntegrityModal, setShowIntegrityModal] = useState<boolean>(false);
   const [showSecurityModal, setShowSecurityModal] = useState<boolean>(false);
   const [showAuditLogModal, setShowAuditLogModal] = useState<boolean>(false);
+
+  // Lazy General Ledger computation: only build full double-entry journal lines when viewing Reports,
+  // Advanced Accounts GL, Accounting Integrity Audit, or Backup export — zero cost on Dashboard/Transactions.
+  const computeFreshJournalLedger = () =>
+    buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments);
+
+  const needsUiJournalLedger =
+    activeTab === 'reports' ||
+    (activeTab === 'accounts' && uiMode === 'advanced') ||
+    showIntegrityModal ||
+    showBackupModal;
+
+  const journalLedger = useMemo(
+    () =>
+      needsUiJournalLedger
+        ? buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments)
+        : { entries: [], lines: [] },
+    [needsUiJournalLedger, transactions, accounts, coaList, debts, masterCategories, investments]
+  );
 
   // Sync centralized audit logger active tenant scope
   useEffect(() => {
@@ -865,17 +922,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     if (Array.isArray(restoredData.auditPreparationItems)) {
       setAuditPreparationItems(restoredData.auditPreparationItems);
     }
-    if (Array.isArray(restoredData.dayBookEntries)) {
-      setDayBookEntries(restoredData.dayBookEntries);
+    if (Array.isArray(restoredData.categorizationRules)) {
+      setCategorizationRules(restoredData.categorizationRules);
     }
-    if (Array.isArray(restoredData.tdsBookingPayments)) {
-      setTdsBookingPayments(restoredData.tdsBookingPayments);
+    if (restoredData.fxRates && typeof restoredData.fxRates === 'object') {
+      setFxRates(normalizeFxRates(restoredData.fxRates));
     }
-    if (Array.isArray(restoredData.partyReconciliations)) {
-      setPartyReconciliations(restoredData.partyReconciliations);
-    }
-    if (Array.isArray(restoredData.pettyCashEntries)) {
-      setPettyCashEntries(restoredData.pettyCashEntries);
+    if (restoredData.uiMode === 'personal' || restoredData.uiMode === 'advanced') {
+      setUiMode(restoredData.uiMode);
     }
   };
 
@@ -968,30 +1022,20 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         usedLimit: Math.max(0, limit - recordedAvailableLimit),
       };
     });
-    const nextJournalLedger = buildJournalLedger(
-      nextTransactions,
-      nextAccounts,
-      nextCoaList,
-      nextDebts,
-      nextMasterCategories,
-      nextInvestments
-    );
     const nextChangeLogs = Array.isArray(pkg.masterChangeLogs) ? pkg.masterChangeLogs : [];
     const nextInvestmentGoals = Array.isArray(pkg.investmentGoals) ? pkg.investmentGoals : [];
     const nextMonthlyClosings = Array.isArray(pkg.monthlyClosings) ? pkg.monthlyClosings : [];
     const nextSourceDocuments = Array.isArray(pkg.sourceDocuments) ? pkg.sourceDocuments : [];
     const nextAuditPreparationItems = Array.isArray(pkg.auditPreparationItems) ? pkg.auditPreparationItems : [];
-    const nextDayBookEntries = Array.isArray(pkg.dayBookEntries) ? pkg.dayBookEntries : [];
-    const nextTdsBookingPayments = Array.isArray(pkg.tdsBookingPayments) ? pkg.tdsBookingPayments : [];
-    const nextPartyReconciliations = Array.isArray(pkg.partyReconciliations) ? pkg.partyReconciliations : [];
-    const nextPettyCashEntries = Array.isArray(pkg.pettyCashEntries) ? pkg.pettyCashEntries : [];
-    const nextCategorizationRules = Array.isArray((pkg as any).categorizationRules)
-      ? (pkg as any).categorizationRules
-      : null;
-    const nextFxRates =
-      (pkg as any).fxRates && typeof (pkg as any).fxRates === 'object'
-        ? normalizeFxRates((pkg as any).fxRates)
-        : null;
+    const nextCategorizationRules: CategorizationRule[] = Array.isArray(pkg.categorizationRules)
+      ? pkg.categorizationRules
+      : categorizationRules;
+    const nextFxRates: Record<string, number> =
+      pkg.fxRates && typeof pkg.fxRates === 'object'
+        ? normalizeFxRates(pkg.fxRates)
+        : fxRates;
+    const nextUiMode: AppUiMode =
+      pkg.uiMode === 'personal' || pkg.uiMode === 'advanced' ? pkg.uiMode : uiMode;
 
     setTransactions(nextTransactions);
     setAccounts(nextAccounts);
@@ -1019,12 +1063,24 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setMonthlyClosings(nextMonthlyClosings);
     setSourceDocuments(nextSourceDocuments);
     setAuditPreparationItems(nextAuditPreparationItems);
-    setDayBookEntries(nextDayBookEntries);
-    setTdsBookingPayments(nextTdsBookingPayments);
-    setPartyReconciliations(nextPartyReconciliations);
-    setPettyCashEntries(nextPettyCashEntries);
-    if (nextCategorizationRules) setCategorizationRules(nextCategorizationRules);
-    if (nextFxRates) setFxRates(nextFxRates);
+    setCategorizationRules(nextCategorizationRules);
+    setFxRates(nextFxRates);
+    setUiMode(nextUiMode);
+    if (currentUser?.username) {
+      try {
+        window.localStorage.setItem(
+          `fin_auto_rules_${currentUser.username}`,
+          JSON.stringify(nextCategorizationRules)
+        );
+        window.localStorage.setItem(
+          `fin_fx_rates_${currentUser.username}`,
+          JSON.stringify(nextFxRates)
+        );
+        window.localStorage.setItem(`fin_ui_mode_${currentUser.username}`, nextUiMode);
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
 
     return {
       transactions: nextTransactions,
@@ -1047,12 +1103,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       monthlyClosings: nextMonthlyClosings,
       sourceDocuments: nextSourceDocuments,
       auditPreparationItems: nextAuditPreparationItems,
-      dayBookEntries: nextDayBookEntries,
-      tdsBookingPayments: nextTdsBookingPayments,
-      partyReconciliations: nextPartyReconciliations,
-      pettyCashEntries: nextPettyCashEntries,
-      journalEntries: nextJournalLedger.entries,
-      journalLines: nextJournalLedger.lines,
+      categorizationRules: nextCategorizationRules,
+      fxRates: nextFxRates,
+      uiMode: nextUiMode,
     };
   };
 
@@ -1224,10 +1277,20 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             userFullName: currentUser.fullName,
             username: currentUser.username,
           };
+          const initialLedger = buildJournalLedger(
+            applied.transactions,
+            applied.accounts,
+            applied.coaList,
+            applied.debts,
+            applied.masterCategories,
+            applied.investments
+          );
           lastPgSyncSignatureRef.current = `${activeUserId}:${computeSyncDomainFingerprints(payloadToSave).compactSignature}`;
           const seedRes = await syncToPostgres(
             {
               ...payloadToSave,
+              journalEntries: initialLedger.entries,
+              journalLines: initialLedger.lines,
               ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
             },
             activeUserId
@@ -1315,7 +1378,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     };
   }, [currentUser, pgReloadCounter]);
 
-  // Debounced PostgreSQL sync extracted into dedicated hook with O(1) dirty-domain fingerprinting & receipt budget guard
+  // Debounced PostgreSQL sync extracted into dedicated hook with O(1) dirty-domain fingerprinting, lazy GL & receipt budget guard
   const syncPayloadMemo = useMemo(
     () => ({
       transactions,
@@ -1338,14 +1401,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       monthlyClosings,
       sourceDocuments,
       auditPreparationItems,
-      dayBookEntries,
-      tdsBookingPayments,
-      partyReconciliations,
-      pettyCashEntries,
       categorizationRules,
       fxRates,
-      journalEntries: journalLedger.entries,
-      journalLines: journalLedger.lines,
+      uiMode,
       userFullName: currentUser?.fullName || '',
       username: currentUser?.username || '',
     }),
@@ -1370,13 +1428,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       monthlyClosings,
       sourceDocuments,
       auditPreparationItems,
-      dayBookEntries,
-      tdsBookingPayments,
-      partyReconciliations,
-      pettyCashEntries,
       categorizationRules,
       fxRates,
-      journalLedger,
+      uiMode,
       currentUser,
     ]
   );
@@ -1387,6 +1441,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     isPgHydrated,
     pgHydrationError,
     payload: syncPayloadMemo,
+    getJournalLedger: computeFreshJournalLedger,
     lastPgSyncSignatureRef,
     syncRevisionRef,
     pendingLegacyLocalMigrationRef,
@@ -1412,9 +1467,12 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     const activeUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
     setIsResolvingConflict(true);
     try {
+      const freshLedger = computeFreshJournalLedger();
       const res = await syncToPostgres(
         {
           ...syncPayloadMemo,
+          journalEntries: freshLedger.entries,
+          journalLines: freshLedger.lines,
           forceOverwrite: true,
           forceFullSync: true,
         },
@@ -1505,650 +1563,23 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   // Core action handlers
 
-  // Add a standard log transaction
-  const handleAddTransaction = (newTx: Omit<Transaction, 'id'> & {
-    id?: string;
-    linkedDebtId?: string;
-    linkedDebtAction?: 'create' | 'pay';
-    linkedInvestmentId?: string;
-    linkedInvestmentAction?: 'buy' | 'sell';
-    linkedFixedAssetId?: string;
-    linkedFixedAssetAction?: 'buy';
-    unitPrice?: number;
-    units?: number;
-    unitName?: string;
-    newDebtDetails?: {
-      name: string;
-      interestRate: number;
-      minPayment: number;
-      purpose: 'productive' | 'consumptive';
-      category: string;
-      disbursementMode: 'cash' | 'direct_asset' | 'direct_expense';
-      disbursementCoaCode?: string;
-    };
-    newInvestmentDetails?: {
-      name: string;
-      category: string;
-      unitPrice?: number;
-      buybackUnitPrice?: number;
-      units?: number;
-      unitName?: string;
-    };
-  }): boolean => {
-    if (!canPerform('write_transaction')) {
-      showToast({
-        type: 'warning',
-        title: 'Mode Auditor (Hanya Baca)',
-        message: 'Peran Auditor tidak diizinkan menambahkan transaksi baru.',
-        duration: 4500,
-      });
-      return false;
-    }
-
-    // Offline capture queue: when browser has no connectivity, save transaction locally and replay once back online
-    if (typeof navigator !== 'undefined' && !navigator.onLine && currentUser?.username) {
-      enqueueOfflineTransaction(currentUser.username, newTx);
-      setOfflinePendingCount(loadOfflineTransactionQueue(currentUser.username).length);
-      showToast({
-        type: 'info',
-        title: 'Disimpan di Antrean Offline',
-        message: `"${newTx.description || newTx.category}" tersimpan secara lokal dan otomatis disinkronkan saat koneksi kembali.`,
-        duration: 4500,
-      });
-      return true;
-    }
-
-    // Period Lock Guard: block creating entries inside a closed & locked monthly period
-    const lockedPeriod = findLockedClosingForDate(newTx.date, monthlyClosings);
-    if (lockedPeriod) {
-      recordAuditEvent({
-        domain: 'closing_audit',
-        action: 'period_lock.blocked_create',
-        severity: 'warning',
-        summary: `Penambahan transaksi ${newTx.date} diblokir oleh periode terkunci ${lockedPeriod.closingNumber}.`,
-        metadata: { date: newTx.date, closingNumber: lockedPeriod.closingNumber },
-      });
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Transaksi bertanggal ${newTx.date} tidak dapat ditambahkan karena periode ${lockedPeriod.periodKey} sudah ditutup (Done). Buka kembali periode di Laporan -> Tutup Buku & Paket Audit bila diperlukan.`,
-        duration: 6000,
-      });
-      return false;
-    }
-
-    // Normalisasi Math.abs sejak gerbang masuk agar validasi & delta saldo selalu konsisten
-    const normalizedAmount = normalizeAbsAmount(newTx.amount);
-
-    // Protection & validation for unified Debt / KPR installment payment or payoff
-    let payTargetLabel = '';
-    let isFullDebtPayoff = false;
-    let resolvedDebtAccounting: ReturnType<typeof resolveDebtInstallmentAccounting> | null = null;
-    if (newTx.linkedDebtAction === 'pay') {
-      if (!newTx.linkedDebtId) {
-        showToast({
-          type: 'warning',
-          title: 'Pilih Target Hutang / KPR',
-          message: 'Silakan pilih hutang atau cicilan KPR yang ingin dibayar terlebih dahulu.',
-          duration: 4500,
-        });
-        return false;
-      }
-
-      if (normalizedAmount <= 0) {
-        showToast({
-          type: 'warning',
-          title: 'Nominal Tidak Valid',
-          message: 'Masukkan nominal pembayaran cicilan yang lebih besar dari Rp 0.',
-          duration: 4500,
-        });
-        return false;
-      }
-
-      const paymentSource = accounts.find((a) => a.id === newTx.accountId);
-      if (!paymentSource) {
-        showToast({
-          type: 'error',
-          title: 'Akun Sumber Tidak Valid',
-          message: 'Silakan pilih rekening sumber dana yang valid untuk membayar cicilan.',
-          duration: 5000,
-        });
-        return false;
-      }
-
-      if (paymentSource.currentBalance < normalizedAmount) {
-        showToast({
-          type: 'error',
-          title: 'Dana Tidak Mencukupi',
-          message: `Saldo ${paymentSource.name} (${formatCurrencyIDR(paymentSource.currentBalance)}) tidak cukup untuk membayar cicilan sebesar ${formatCurrencyIDR(normalizedAmount)}.`,
-          duration: 6000,
-        });
-        return false;
-      }
-
-      if (newTx.linkedDebtId.startsWith('acc-debt-')) {
-        const targetAccId = newTx.linkedDebtId.replace('acc-debt-', '');
-        if (targetAccId === paymentSource.id) {
-          showToast({
-            type: 'warning',
-            title: 'Rekening Pembayar Sama',
-            message: 'Pilih rekening kas/bank lain sebagai sumber dana pembayaran tagihan ini.',
-            duration: 5000,
-          });
-          return false;
-        }
-        const targetDebtAcc = accounts.find((a) => a.id === targetAccId);
-        if (!targetDebtAcc) {
-          showToast({
-            type: 'error',
-            title: 'Tagihan Tidak Ditemukan',
-            message: 'Data tagihan kartu kredit/paylater tidak ditemukan.',
-            duration: 5000,
-          });
-          return false;
-        }
-        const currentDebtBal = getAccountCreditBill(targetDebtAcc);
-        if (normalizedAmount > currentDebtBal) {
-          showToast({
-            type: 'warning',
-            title: 'Nominal Melebihi Sisa Tagihan',
-            message: `Nominal bayar (${formatCurrencyIDR(normalizedAmount)}) melebihi sisa tagihan "${targetDebtAcc.name}" (${formatCurrencyIDR(currentDebtBal)}).`,
-            duration: 5000,
-          });
-          return false;
-        }
-        payTargetLabel = targetDebtAcc.name;
-        isFullDebtPayoff = currentDebtBal - normalizedAmount <= 0;
-      } else {
-        const matchedDebt = debts.find((d) => d.id === newTx.linkedDebtId);
-        if (!matchedDebt) {
-          showToast({
-            type: 'error',
-            title: 'Hutang Tidak Ditemukan',
-            message: 'Data hutang atau KPR yang dipilih tidak tersedia atau sudah dihapus.',
-            duration: 5000,
-          });
-          return false;
-        }
-        const bankCoa = getAccountCoaMapping(paymentSource, coaList);
-        resolvedDebtAccounting = resolveDebtInstallmentAccounting({
-          tx: {
-            amount: normalizedAmount,
-            date: newTx.date,
-            coaDebitCode: newTx.coaDebitCode,
-            coaCreditCode: newTx.coaCreditCode,
-            linkedKprBreakdown: newTx.linkedKprBreakdown,
-          },
-          debt: matchedDebt,
-          baseCoaMapping: kprCoaMapping,
-          sourceAccountCoaCode: bankCoa.code,
-        });
-        const principalPayAmt = resolvedDebtAccounting.principalPayAmount;
-        const uncappedPrincipalPay = Math.max(
-          0,
-          normalizedAmount - resolvedDebtAccounting.interestExpenseAmount
-        );
-        if (uncappedPrincipalPay > matchedDebt.balance + 0.01 || principalPayAmt > matchedDebt.balance + 0.01) {
-          showToast({
-            type: 'warning',
-            title: 'Pokok Melebihi Sisa Hutang',
-            message: `Porsi pokok pembayaran (${formatCurrencyIDR(uncappedPrincipalPay)}) melebihi sisa pokok "${matchedDebt.name}" (${formatCurrencyIDR(matchedDebt.balance)}).`,
-            duration: 5000,
-          });
-          return false;
-        }
-        payTargetLabel = matchedDebt.name;
-        isFullDebtPayoff = matchedDebt.balance - principalPayAmt <= 0;
-      }
-    }
-
-    const txUnitPrice = newTx.unitPrice || newTx.newInvestmentDetails?.unitPrice;
-    const txUnits = newTx.units || newTx.newInvestmentDetails?.units;
-    const txUnitName = newTx.unitName || newTx.newInvestmentDetails?.unitName;
-
-    const txId = newTx.id || `tx-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-
-    // Pre-generate linked entity IDs so tx carries exact two-way references
-    let resolvedDebtId = newTx.linkedDebtId;
-    if (newTx.linkedDebtAction === 'create' && newTx.newDebtDetails && !resolvedDebtId) {
-      resolvedDebtId = `debt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    }
-
-    let resolvedInvestmentId = newTx.linkedInvestmentId;
-    if (newTx.linkedInvestmentAction === 'buy' && newTx.newInvestmentDetails && !resolvedInvestmentId) {
-      const nameLower = newTx.newInvestmentDetails.name.toLowerCase().trim();
-      const existingInv = investments.find((inv) => inv.name.toLowerCase().trim() === nameLower);
-      resolvedInvestmentId = existingInv
-        ? existingInv.id
-        : `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    }
-
-    const isEmergencyAddition =
-      newTx.category === 'Tabungan Darurat' && newTx.type === 'saving';
-    const isEmergencyReduction = newTx.category === 'Pencairan Dana Darurat';
-    const resolvedEmergencyTxId =
-      isEmergencyAddition || isEmergencyReduction
-        ? `etx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-        : undefined;
-
-    let resolvedCoaDebitCode = resolvedDebtAccounting?.coaDebitCode || newTx.coaDebitCode;
-    let resolvedCoaCreditCode = resolvedDebtAccounting?.coaCreditCode || newTx.coaCreditCode;
-    if ((!resolvedCoaDebitCode || !resolvedCoaCreditCode) && newTx.linkedDebtAction === 'pay' && resolvedDebtId && !resolvedDebtId.startsWith('acc-debt-')) {
-      const targetDebt = debts.find((d) => d.id === resolvedDebtId);
-      const isKprDebt = Boolean(targetDebt && (targetDebt.category === 'KPR / Properti' || Boolean(targetDebt.kprScheme)));
-      if (isKprDebt && targetDebt) {
-        const payAcc = accounts.find((a) => a.id === newTx.accountId);
-        const bankCoa = payAcc ? getAccountCoaMapping(payAcc, coaList) : { code: '1200', name: 'Bank' };
-        const effKpr = resolveEffectiveKprCoaMapping(kprCoaMapping, targetDebt.kprCoaSnapshot);
-        resolvedCoaDebitCode = effKpr.principalLiabilityCode;
-        resolvedCoaCreditCode = bankCoa.code;
-      }
-    }
-
-    const resolvedKprBreakdown = resolvedDebtAccounting?.linkedKprBreakdown ?? newTx.linkedKprBreakdown;
-    if (
-      newTx.linkedDebtAction === 'create' &&
-      /kpr|properti/i.test(newTx.newDebtDetails?.category || newTx.category)
-    ) {
-      resolvedCoaCreditCode = resolvedCoaCreditCode || kprCoaMapping.principalLiabilityCode;
-    }
-
-    const soldInvestment = newTx.linkedInvestmentAction === 'sell'
-      ? investments.find((investment) => investment.id === resolvedInvestmentId)
-      : undefined;
-    const soldInvestmentQuantity = soldInvestment?.quantity ?? soldInvestment?.units ?? 0;
-    const sellFeeOrTax =
-      newTx.linkedInvestmentAction === 'sell' ? normalizeAbsAmount(newTx.investmentFeeOrTax) : 0;
-    const soldInvestmentPrice =
-      txUnitPrice ||
-      soldInvestment?.unitPrice ||
-      soldInvestment?.currentUnitPrice ||
-      (soldInvestmentQuantity > 0 ? soldInvestment.balance / soldInvestmentQuantity : 0);
-    const soldQuantity = txUnits && txUnits > 0
-      ? txUnits
-      : soldInvestmentPrice > 0
-        ? (normalizedAmount + sellFeeOrTax) / soldInvestmentPrice
-        : 0;
-    if (
-      newTx.linkedInvestmentAction === 'sell' &&
-      soldInvestment &&
-      soldInvestmentQuantity > 0 &&
-      soldQuantity > soldInvestmentQuantity + 1e-6
-    ) {
-      showToast({
-        type: 'warning',
-        title: 'Unit Penjualan Melebihi Kepemilikan',
-        message: `Jumlah jual (${Number(soldQuantity.toFixed(4))} ${soldInvestment.unitName || 'Unit'}) melebihi kepemilikan "${soldInvestment.name}" (${Number(soldInvestmentQuantity.toFixed(4))} ${soldInvestment.unitName || 'Unit'}).`,
-        duration: 5000,
-      });
-      return false;
-    }
-    const avgCostPerUnit =
-      soldInvestment && soldInvestment.purchaseUnitPrice !== undefined && soldInvestment.purchaseUnitPrice > 0
-        ? normalizeAbsAmount(soldInvestment.purchaseUnitPrice)
-        : soldInvestment && soldInvestmentQuantity > 0
-          ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance) / soldInvestmentQuantity
-          : 0;
-    const isFullLiquidation =
-      Boolean(soldInvestment) &&
-      soldInvestmentQuantity > 0 &&
-      soldQuantity >= soldInvestmentQuantity - 1e-6;
-    const investmentCostBasis = soldInvestment && soldQuantity > 0
-      ? isFullLiquidation
-        ? normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance)
-        : Math.min(
-          normalizeAbsAmount(soldInvestment.initialCapital ?? soldInvestment.balance),
-          soldQuantity * avgCostPerUnit
-        )
-      : undefined;
-
-    const tx: Transaction = {
-      id: txId,
-      date: newTx.date,
-      accountId: newTx.accountId,
-      type: newTx.type,
-      ...(newTx.receiptType ? { receiptType: newTx.receiptType } : {}),
-      category: newTx.category,
-      description: newTx.description,
-      amount: normalizedAmount,
-      ...(resolvedCoaDebitCode ? { coaDebitCode: resolvedCoaDebitCode } : {}),
-      ...(resolvedCoaCreditCode ? { coaCreditCode: resolvedCoaCreditCode } : {}),
-      ...(resolvedKprBreakdown ? { linkedKprBreakdown: resolvedKprBreakdown } : {}),
-      linkedDebtId: resolvedDebtId,
-      linkedDebtAction: newTx.linkedDebtAction,
-      linkedInvestmentId: resolvedInvestmentId,
-      linkedInvestmentAction: newTx.linkedInvestmentAction,
-      linkedFixedAssetId: newTx.linkedFixedAssetId,
-      linkedFixedAssetAction: newTx.linkedFixedAssetAction,
-      linkedEmergencyTxId: resolvedEmergencyTxId,
-      debtDisbursementMode: newTx.debtDisbursementMode,
-      debtDisbursementCoaCode: newTx.debtDisbursementCoaCode,
-      unitPrice: txUnitPrice,
-      units: txUnits,
-      unitName: txUnitName,
-      ...(sellFeeOrTax > 0 ? { investmentFeeOrTax: sellFeeOrTax } : {}),
-      ...(newTx.investmentTaxTreatment ? { investmentTaxTreatment: newTx.investmentTaxTreatment } : {}),
-      ...(investmentCostBasis !== undefined ? { investmentCostBasis } : {}),
-      ...(newTx.isReimbursable ? { isReimbursable: true } : {}),
-      ...(newTx.reimbursementStatus ? { reimbursementStatus: newTx.reimbursementStatus } : {}),
-      ...(newTx.reimbursementCounterparty ? { reimbursementCounterparty: newTx.reimbursementCounterparty } : {}),
-      ...(newTx.linkedReimbursementSourceTxId ? { linkedReimbursementSourceTxId: newTx.linkedReimbursementSourceTxId } : {}),
-      ...(newTx.receiptImageDataUrl ? { receiptImageDataUrl: newTx.receiptImageDataUrl } : {}),
-      ...(newTx.receiptFileName ? { receiptFileName: newTx.receiptFileName } : {}),
-      ...(newTx.receiptAttachedAt ? { receiptAttachedAt: newTx.receiptAttachedAt } : {}),
-      ...(newTx.receiptNote ? { receiptNote: newTx.receiptNote } : {}),
-      ...(newTx.originalCurrency ? { originalCurrency: newTx.originalCurrency } : {}),
-      ...(newTx.originalAmount !== undefined ? { originalAmount: newTx.originalAmount } : {}),
-      ...(newTx.fxRateToIdr !== undefined ? { fxRateToIdr: newTx.fxRateToIdr } : {}),
-      ...(newTx.matchedRuleId ? { matchedRuleId: newTx.matchedRuleId } : {}),
-    };
-
-    setTransactions((prev) => [tx, ...prev]);
-
-    // Update the associated account balance via unified engine
-    setAccounts((prevAccounts) =>
-      prevAccounts.map((acc) => {
-        if (acc.id === tx.accountId) {
-          return applyAccountBalanceChange(acc, getTransactionAccountDelta(tx));
-        }
-        return acc;
-      })
-    );
-
-    // Interconnected accounting handlers
-
-    // 1. DANA DARURAT Integration (Single entry with bidirectional link)
-    if (resolvedEmergencyTxId && (isEmergencyAddition || isEmergencyReduction)) {
-      const sourceAcc = accounts.find((a) => a.id === tx.accountId);
-      const etx: EmergencyFundTransaction = {
-        id: resolvedEmergencyTxId,
-        date: tx.date,
-        type: isEmergencyAddition ? 'addition' : 'reduction',
-        amount: tx.amount,
-        location: sourceAcc ? sourceAcc.name : 'Rekening Utama',
-        description:
-          tx.description ||
-          (isEmergencyAddition ? 'Penyisihan Dana Darurat Bulanan' : 'Pencairan Dana Darurat'),
-        linkedTransactionId: tx.id,
-      };
-      setEmergencyTransactions((prev) => [...prev, etx]);
-    }
-
-    // 2. HUTANG Integration
-    if (newTx.linkedDebtAction === 'pay' && resolvedDebtId) {
-      if (resolvedDebtId.startsWith('acc-debt-')) {
-        const targetAccId = resolvedDebtId.replace('acc-debt-', '');
-        setAccounts((prevAccounts) =>
-          prevAccounts.map((acc) => {
-            if (acc.id === targetAccId) {
-              return applyCreditBillPayment(acc, tx.amount, 'pay');
-            }
-            return acc;
-          })
-        );
-      } else {
-        const principalPayAmt = tx.linkedKprBreakdown
-          ? normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown).principalPart
-          : (resolvedDebtAccounting?.principalPayAmount ?? tx.amount);
-        setDebts((prevDebts) =>
-          prevDebts.map((d) => {
-            if (d.id === resolvedDebtId) {
-              return {
-                ...d,
-                balance: Math.max(0, d.balance - principalPayAmt),
-              };
-            }
-            return d;
-          })
-        );
-      }
-
-      if (payTargetLabel) {
-        showToast({
-          type: 'success',
-          title: isFullDebtPayoff ? 'Pelunasan Hutang / KPR Berhasil' : 'Pembayaran Cicilan Berhasil',
-          message: isFullDebtPayoff
-            ? `"${payTargetLabel}" sebesar ${formatCurrencyIDR(tx.amount)} telah lunas dan tercatat di Jurnal Transaksi.`
-            : `Cicilan ${formatCurrencyIDR(tx.amount)} untuk "${payTargetLabel}" berhasil dicatat dan saldo hutang diperbarui.`,
-          duration: 4500,
-        });
-      }
-    } else if (newTx.linkedDebtAction === 'create' && newTx.newDebtDetails && resolvedDebtId) {
-      const d: Debt = {
-        id: resolvedDebtId,
-        name: newTx.newDebtDetails.name,
-        balance: tx.amount,
-        interestRate: newTx.newDebtDetails.interestRate,
-        minPayment: newTx.newDebtDetails.minPayment,
-        purpose: newTx.newDebtDetails.purpose,
-        category: newTx.newDebtDetails.category,
-        dueDay: 15,
-      };
-      setDebts((prev) => [...prev, d]);
-    }
-
-    // 3. INVESTASI Integration
-    if (newTx.linkedInvestmentAction === 'buy' && newTx.newInvestmentDetails) {
-      setInvestments((prevInv) => {
-        const nameLower = newTx.newInvestmentDetails!.name.toLowerCase().trim();
-        const existingIndex = prevInv.findIndex(
-          (inv) =>
-            (resolvedInvestmentId && inv.id === resolvedInvestmentId) ||
-            inv.name.toLowerCase().trim() === nameLower
-        );
-
-        let addedQty = 1;
-        let buyUnitPrice = tx.amount;
-
-        if (txUnits && txUnits > 0 && txUnitPrice && txUnitPrice > 0) {
-          addedQty = txUnits;
-          buyUnitPrice = txUnitPrice;
-        } else if (txUnitPrice && txUnitPrice > 0) {
-          buyUnitPrice = txUnitPrice;
-          addedQty = tx.amount / txUnitPrice;
-        } else if (txUnits && txUnits > 0) {
-          addedQty = txUnits;
-          buyUnitPrice = tx.amount / txUnits;
-        }
-
-        if (existingIndex > -1) {
-          return prevInv.map((inv, idx) => {
-            if (idx === existingIndex) {
-              const buyUpdate = computeGoldAwareBuyUpdate({
-                existing: inv,
-                name: newTx.newInvestmentDetails!.name,
-                category: newTx.newInvestmentDetails!.category,
-                unitName: txUnitName || inv.unitName,
-                buyAmount: tx.amount,
-                addedQty,
-                buyUnitPrice,
-                buybackUnitPrice: newTx.newInvestmentDetails?.buybackUnitPrice,
-              });
-              const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? buyUpdate.newAvgBuyPrice;
-              const changePct =
-                prevPrice > 0
-                  ? ((buyUpdate.effectiveValuationUnitPrice - prevPrice) / prevPrice) * 100
-                  : 0;
-              const existingHist = inv.priceHistory || [];
-              const nextHist = buyUpdate.shouldRecordValuationHistory
-                ? [
-                  ...existingHist.filter((ph) => ph.date !== tx.date),
-                  {
-                    id: `ph-buy-${tx.id}`,
-                    assetId: inv.id,
-                    assetName: inv.name,
-                    date: tx.date,
-                    unitPrice: buyUpdate.effectiveValuationUnitPrice,
-                    ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice
-                      ? { buyUnitPrice: buyUpdate.nextMarketBuyPrice }
-                      : {}),
-                    previousUnitPrice: prevPrice,
-                    changePercentage: Number(changePct.toFixed(2)),
-                    note: buyUpdate.isGold
-                      ? `Top Up DCA Emas (+${addedQty} ${txUnitName || inv.unitName || 'Gram'} · Update Buyback)`
-                      : `Top Up DCA (+${addedQty} ${txUnitName || inv.unitName || 'Unit'})`,
-                  },
-                ].sort((a, b) => a.date.localeCompare(b.date))
-                : existingHist;
-
-              return {
-                ...inv,
-                quantity: buyUpdate.newQty,
-                units: buyUpdate.newQty,
-                initialCapital: buyUpdate.newInitialCapital,
-                purchaseUnitPrice: buyUpdate.newAvgBuyPrice,
-                unitPrice: buyUpdate.effectiveValuationUnitPrice,
-                currentUnitPrice: buyUpdate.effectiveValuationUnitPrice,
-                ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice !== undefined
-                  ? { marketBuyPrice: buyUpdate.nextMarketBuyPrice }
-                  : {}),
-                balance: buyUpdate.newBalance,
-                unitName: txUnitName || inv.unitName || (buyUpdate.isGold ? 'Gram' : 'Unit'),
-                priceHistory: nextHist,
-              };
-            }
-            return inv;
-          });
-        } else {
-          const newInvId = resolvedInvestmentId || `inv-${Date.now()}`;
-          const buyUpdate = computeGoldAwareBuyUpdate({
-            existing: null,
-            name: newTx.newInvestmentDetails!.name,
-            category: newTx.newInvestmentDetails!.category,
-            unitName: txUnitName,
-            buyAmount: tx.amount,
-            addedQty,
-            buyUnitPrice,
-            buybackUnitPrice: newTx.newInvestmentDetails?.buybackUnitPrice,
-          });
-          const invAsset: InvestmentAsset = {
-            id: newInvId,
-            name: newTx.newInvestmentDetails!.name,
-            category: newTx.newInvestmentDetails!.category,
-            balance: buyUpdate.newBalance,
-            initialCapital: buyUpdate.newInitialCapital,
-            dateAdded: tx.date,
-            quantity: buyUpdate.newQty,
-            units: buyUpdate.newQty,
-            unitPrice: buyUpdate.effectiveValuationUnitPrice,
-            currentUnitPrice: buyUpdate.effectiveValuationUnitPrice,
-            purchaseUnitPrice: buyUpdate.newAvgBuyPrice,
-            ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice !== undefined
-              ? { marketBuyPrice: buyUpdate.nextMarketBuyPrice }
-              : {}),
-            unitName: txUnitName || (buyUpdate.isGold ? 'Gram' : 'Unit'),
-            priceHistory: [
-              {
-                id: `ph-init-${tx.id}`,
-                assetId: newInvId,
-                assetName: newTx.newInvestmentDetails!.name,
-                date: tx.date,
-                unitPrice: buyUpdate.effectiveValuationUnitPrice,
-                ...(buyUpdate.isGold && buyUpdate.nextMarketBuyPrice
-                  ? { buyUnitPrice: buyUpdate.nextMarketBuyPrice }
-                  : {}),
-                note: buyUpdate.isGold
-                  ? newTx.newInvestmentDetails?.buybackUnitPrice
-                    ? 'Pembelian Awal Emas (Harga Buyback Tercatat)'
-                    : 'Pembelian Awal Emas'
-                  : 'Pembelian Awal',
-              },
-            ],
-          };
-          return [...prevInv, invAsset];
-        }
-      });
-    } else if (newTx.linkedInvestmentAction === 'sell' && newTx.linkedInvestmentId) {
-      setInvestments((prevInv) =>
-        prevInv.map((inv) => {
-          if (inv.id === newTx.linkedInvestmentId) {
-            const currentCap = inv.initialCapital !== undefined ? inv.initialCapital : inv.balance;
-            const currentQty = inv.quantity ?? inv.units ?? 0;
-            const effectivePrice =
-              txUnitPrice || inv.unitPrice || inv.currentUnitPrice || (currentQty > 0 ? inv.balance / currentQty : 0);
-            const avgBuy =
-              inv.purchaseUnitPrice && inv.purchaseUnitPrice > 0
-                ? inv.purchaseUnitPrice
-                : currentQty > 0
-                  ? currentCap / currentQty
-                  : 0;
-
-            const soldQty =
-              txUnits && txUnits > 0
-                ? txUnits
-                : effectivePrice > 0
-                  ? (tx.amount + sellFeeOrTax) / effectivePrice
-                  : 0;
-            const newQty = Math.max(0, currentQty - soldQty);
-            const removedCap = investmentCostBasis !== undefined ? investmentCostBasis : soldQty * avgBuy;
-            const newCap = newQty <= 0.000001 ? 0 : Math.max(0, currentCap - removedCap);
-            const newBalance = newQty <= 0.000001 ? 0 : Math.max(0, newQty * effectivePrice);
-            const prevPrice = inv.currentUnitPrice ?? inv.unitPrice ?? effectivePrice;
-            const changePct = prevPrice > 0 ? ((effectivePrice - prevPrice) / prevPrice) * 100 : 0;
-            const existingHist = inv.priceHistory || [];
-            const sameDayExisting = existingHist.find((ph) => ph.date === tx.date);
-            const nextHist =
-              effectivePrice > 0
-                ? [
-                  ...existingHist.filter((ph) => ph.date !== tx.date),
-                  {
-                    id: `ph-sell-${tx.id}`,
-                    assetId: inv.id,
-                    assetName: inv.name,
-                    date: tx.date,
-                    unitPrice: effectivePrice,
-                    ...(sameDayExisting?.buyUnitPrice !== undefined
-                      ? { buyUnitPrice: sameDayExisting.buyUnitPrice }
-                      : inv.marketBuyPrice !== undefined
-                        ? { buyUnitPrice: inv.marketBuyPrice }
-                        : {}),
-                    previousUnitPrice: prevPrice,
-                    changePercentage: Number(changePct.toFixed(2)),
-                    note: `Penjualan (-${Number(soldQty.toFixed(4))} ${inv.unitName || 'Unit'})`,
-                  },
-                ].sort((a, b) => a.date.localeCompare(b.date))
-                : existingHist;
-
-            return {
-              ...inv,
-              quantity: newQty <= 0.000001 ? 0 : newQty,
-              units: newQty <= 0.000001 ? 0 : newQty,
-              initialCapital: newCap,
-              balance: newBalance,
-              currentUnitPrice: effectivePrice,
-              unitPrice: effectivePrice,
-              priceHistory: nextHist,
-            };
-          }
-          return inv;
-        })
-      );
-    } else if (tx.type === 'income' && resolvedInvestmentId && !newTx.linkedInvestmentAction) {
-      setInvestments((prevInv) =>
-        prevInv.map((inv) =>
-          inv.id === resolvedInvestmentId
-            ? { ...inv, dividendsOrInterest: (inv.dividendsOrInterest || 0) + tx.amount }
-            : inv
-        )
-      );
-    }
-
-    recordAuditEvent({
-      domain: 'transaction',
-      action: 'transaction.created',
-      summary: `Mencatat transaksi ${tx.type} (${tx.category}) sebesar ${formatCurrencyIDR(tx.amount)}.`,
-      entityId: tx.id,
-      metadata: {
-        type: tx.type,
-        category: tx.category,
-        amount: tx.amount,
-        date: tx.date,
-        accountId: tx.accountId,
-      },
-    });
-
-    return true;
-  };
+  // Add a standard log transaction (extracted into dedicated modular hook)
+  const { handleAddTransaction } = useTransactionCreationHandler({
+    currentUser,
+    accounts,
+    debts,
+    investments,
+    coaList,
+    kprCoaMapping,
+    monthlyClosings,
+    canPerform,
+    setTransactions,
+    setAccounts,
+    setEmergencyTransactions,
+    setDebts,
+    setInvestments,
+    setOfflinePendingCount,
+  });
 
   // Batch import bank / e-money statement rows atomically with period-lock protection
   const handleBatchImportTransactions = (
@@ -3018,1009 +2449,68 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     requireWritePermission,
   });
 
-  // Investment handlers (auto-appends priceHistory when market unit price changes)
-  const handleUpdateInvestment = (id: string, updatedFields: Partial<InvestmentAsset>) => {
-    if (!requireWritePermission('memperbarui portofolio investasi')) return;
-    const today = toLocalYYYYMMDD();
-    setInvestments((prev) =>
-      prev.map((inv) => {
-        if (inv.id === id) {
-          const oldPrice = inv.currentUnitPrice ?? inv.unitPrice ?? 0;
-          const merged = { ...inv, ...updatedFields };
-          if (updatedFields.quantity !== undefined) {
-            merged.units = updatedFields.quantity;
-          } else if (updatedFields.units !== undefined) {
-            merged.quantity = updatedFields.units;
-          }
-          if (updatedFields.unitPrice !== undefined) {
-            merged.currentUnitPrice = updatedFields.unitPrice;
-          } else if (updatedFields.currentUnitPrice !== undefined) {
-            merged.unitPrice = updatedFields.currentUnitPrice;
-          }
-          const newPrice = merged.currentUnitPrice ?? merged.unitPrice ?? 0;
-          const oldMarketBuy = inv.marketBuyPrice ?? 0;
-          const newMarketBuy = merged.marketBuyPrice ?? 0;
-          const isGold = isGoldInvestmentAsset(merged);
-          const priceChanged = Math.abs(newPrice - oldPrice) >= 0.01;
-          const marketBuyChanged = isGold && Math.abs(newMarketBuy - oldMarketBuy) >= 0.01;
-
-          if (
-            updatedFields.priceHistory === undefined &&
-            newPrice > 0 &&
-            (priceChanged || marketBuyChanged)
-          ) {
-            const existingHistory = inv.priceHistory || [];
-            const changePct = oldPrice > 0 ? ((newPrice - oldPrice) / oldPrice) * 100 : 0;
-            const seededHistory =
-              existingHistory.length === 0 && oldPrice > 0 && inv.dateAdded && inv.dateAdded < today
-                ? [
-                  {
-                    id: `ph-base-${inv.id}`,
-                    assetId: inv.id,
-                    assetName: merged.name,
-                    date: inv.dateAdded,
-                    unitPrice: oldPrice,
-                    ...(isGold && (oldMarketBuy > 0 || inv.purchaseUnitPrice)
-                      ? { buyUnitPrice: oldMarketBuy > 0 ? oldMarketBuy : inv.purchaseUnitPrice }
-                      : {}),
-                    note: isGold ? 'Harga Awal Emas Tercatat' : 'Harga Awal Tercatat',
-                  },
-                ]
-                : existingHistory;
-            merged.priceHistory = [
-              ...seededHistory.filter((ph) => ph.date !== today),
-              {
-                id: `ph-upd-${Date.now()}`,
-                assetId: inv.id,
-                assetName: merged.name,
-                date: today,
-                unitPrice: newPrice,
-                ...(isGold && newMarketBuy > 0 ? { buyUnitPrice: newMarketBuy } : {}),
-                previousUnitPrice: oldPrice > 0 ? oldPrice : undefined,
-                changePercentage: oldPrice > 0 ? Number(changePct.toFixed(2)) : undefined,
-                note: isGold
-                  ? 'Update Harga Emas (Buyback & Harga Beli)'
-                  : 'Update Harga Pasar (Mark-to-Market)',
-              },
-            ].sort((a, b) => a.date.localeCompare(b.date));
-          }
-          return merged;
-        }
-        return inv;
-      })
-    );
-  };
-
-  // Fixed Assets & KPR Equity Handlers
-  const handleAddFixedAsset = (payload: {
-    name: string;
-    category: FixedAssetCategory;
-    purchasePrice: number;
-    acquisitionDate: string;
-    annualRatePct: number;
-    fundingMode: 'account_deduction' | 'direct_record';
-    linkedAccountId?: string;
-    notes?: string;
-  }): boolean => {
-    const normalizedPrice = normalizeAbsAmount(payload.purchasePrice);
-    if (!payload.name.trim() || normalizedPrice <= 0) return false;
-
-    const lockedPeriod = findLockedClosingForDate(payload.acquisitionDate, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Pembelian/pencatatan aset tetap bertanggal ${payload.acquisitionDate} diblokir karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return false;
-    }
-
-    const fixedAssetId = generateUniqueId('fa');
-    let linkedTxId: string | undefined;
-
-    if (payload.fundingMode === 'account_deduction') {
-      const sourceAcc = accounts.find((a) => a.id === payload.linkedAccountId);
-      if (!sourceAcc) {
-        showToast({
-          type: 'error',
-          title: 'Rekening Tidak Ditemukan',
-          message: 'Pilih rekening sumber dana yang valid untuk mencatat pembelian aset tetap.',
-        });
-        return false;
-      }
-      if (!isCreditAccount(sourceAcc) && sourceAcc.currentBalance < normalizedPrice) {
-        showToast({
-          type: 'error',
-          title: 'Saldo Rekening Tidak Mencukupi',
-          message: `Saldo ${sourceAcc.name} (${formatCurrencyIDR(sourceAcc.currentBalance)}) kurang dari harga beli ${formatCurrencyIDR(normalizedPrice)}.`,
-        });
-        return false;
-      }
-
-      const preTxId = generateUniqueId('tx-fa');
-      const bankCoa = getAccountCoaMapping(sourceAcc, coaList);
-      const ok = handleAddTransaction({
-        id: preTxId,
-        date: payload.acquisitionDate || toLocalYYYYMMDD(),
-        accountId: sourceAcc.id,
-        type: 'expense',
-        category: 'Pembelian Aset Tetap',
-        description: `Pembelian Aset Tetap: ${payload.name.trim()}`,
-        amount: normalizedPrice,
-        coaDebitCode: '1610',
-        coaCreditCode: bankCoa.code,
-        linkedFixedAssetId: fixedAssetId,
-        linkedFixedAssetAction: 'buy',
-      });
-      if (!ok) return false;
-      linkedTxId = preTxId;
-    }
-
-    const newAsset: FixedAsset = {
-      id: fixedAssetId,
-      name: payload.name.trim(),
-      category: payload.category,
-      purchasePrice: normalizedPrice,
-      acquisitionDate: payload.acquisitionDate || toLocalYYYYMMDD(),
-      annualRatePct: Number.isFinite(payload.annualRatePct) ? payload.annualRatePct : 0,
-      rateEffectiveDate: payload.acquisitionDate || toLocalYYYYMMDD(),
-      fundingMode: payload.fundingMode,
-      linkedAccountId: payload.fundingMode === 'account_deduction' ? payload.linkedAccountId : undefined,
-      linkedTransactionId: linkedTxId,
-      isKprLinked: false,
-      manualAdjustments: [],
-      notes: payload.notes,
-    };
-
-    setFixedAssets((prev) => [newAsset, ...prev]);
-    showToast({
-      type: 'success',
-      title: 'Aset Tetap Ditambahkan',
-      message:
-        payload.fundingMode === 'account_deduction'
-          ? `Aset "${newAsset.name}" (${formatCurrencyIDR(normalizedPrice)}) berhasil dicatat dan dipotong dari saldo rekening.`
-          : `Aset "${newAsset.name}" (${formatCurrencyIDR(normalizedPrice)}) berhasil dicatat langsung ke daftar aset tetap.`,
-    });
-    return true;
-  };
-
-  const handleUpdateFixedAsset = (id: string, updated: Partial<FixedAsset>) => {
-    setFixedAssets((prev) =>
-      prev.map((asset) => (asset.id === id ? { ...asset, ...updated } : asset))
-    );
-  };
-
-  const handleDeleteFixedAsset = (id: string) => {
-    setFixedAssets((prev) => prev.filter((asset) => asset.id !== id));
-    showToast({
-      type: 'info',
-      title: 'Aset Tetap Dihapus',
-      message: 'Data aset tetap telah dihapus dari daftar kepemilikan.',
-    });
-  };
-
-  const handleAddFixedAssetAdjustment = (
-    assetId: string,
-    adjustment: Omit<FixedAssetAdjustment, 'id'>
-  ) => {
-    const lockedPeriod = findLockedClosingForDate(adjustment.date, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Penyesuaian aset bertanggal ${adjustment.date} diblokir karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-    const newAdj: FixedAssetAdjustment = {
-      ...adjustment,
-      amount: normalizeAbsAmount(adjustment.amount),
-      id: generateUniqueId('fa-adj'),
-    };
-    setFixedAssets((prev) =>
-      prev.map((asset) =>
-        asset.id === assetId
-          ? {
-            ...asset,
-            manualAdjustments: [newAdj, ...(asset.manualAdjustments || [])],
-          }
-          : asset
-      )
-    );
-    showToast({
-      type: 'success',
-      title: 'Penyesuaian Nilai Tercatat',
-      message: `${adjustment.type === 'appreciation' ? 'Penambahan nilai' : 'Penyusutan'} sebesar ${formatCurrencyIDR(newAdj.amount)} berhasil disimpan.`,
-    });
-  };
-
-  const handleDeleteFixedAssetAdjustment = (assetId: string, adjustmentId: string) => {
-    const targetAsset = fixedAssets.find((a) => a.id === assetId);
-    const targetAdj = targetAsset?.manualAdjustments?.find((adj) => adj.id === adjustmentId);
-    if (targetAdj) {
-      const lockedPeriod = findLockedClosingForDate(targetAdj.date, monthlyClosings);
-      if (lockedPeriod) {
-        showToast({
-          type: 'warning',
-          title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-          message: `Penyesuaian aset bertanggal ${targetAdj.date} tidak dapat dihapus karena periode sudah ditutup (Done).`,
-          duration: 5000,
-        });
-        return;
-      }
-    }
-    setFixedAssets((prev) =>
-      prev.map((asset) =>
-        asset.id === assetId
-          ? {
-            ...asset,
-            manualAdjustments: (asset.manualAdjustments || []).filter(
-              (adj) => adj.id !== adjustmentId
-            ),
-          }
-          : asset
-      )
-    );
-  };
-
-  const handleSyncFixedAssetDepreciation = (assetId: string) => {
-    const target =
-      fixedAssets.find((fa) => fa.id === assetId) ||
-      syncKprDebtsToFixedAssets(fixedAssets, debts).find((fa) => fa.id === assetId);
-    if (!target) return;
-
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const synced = buildSyncedFixedAssetDepreciationAdjustment(target, debts, todayStr, {
-      existingTransactions: transactions,
-    });
-
-    if (!synced.applied || !synced.adjustingTransaction || !synced.adjustment) {
-      showToast({
-        type: 'info',
-        title: 'Tidak Ada Penyusutan Tertunda',
-        message: `Penyusutan untuk "${target.name}" sudah tersinkronisasi sampai tanggal ${todayStr}.`,
-      });
-      return;
-    }
-
-    const lockedPeriod = findLockedClosingForDate(synced.adjustingTransaction.date, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Posting penyusutan bertanggal ${synced.adjustingTransaction.date} diblokir karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-
-    setFixedAssets((prev) =>
-      prev.some((fa) => fa.id === assetId)
-        ? prev.map((fa) => (fa.id === assetId ? synced.updatedAsset : fa))
-        : [...prev, synced.updatedAsset]
-    );
-    setTransactions((prev) => {
-      if (prev.some((t) => t.id === synced.adjustingTransaction!.id)) return prev;
-      return [synced.adjustingTransaction!, ...prev];
-    });
-    showToast({
-      type: 'success',
-      title: 'Penyusutan Aset Tetap Disinkronkan',
-      message: `Penyusutan "${target.name}" sebesar ${formatCurrencyIDR(synced.adjustment.amount)} (${synced.depreciation.elapsedDays} hr) telah dicatat ke riwayat aset & jurnal penyesuaian.`,
-      duration: 4500,
-    });
-  };
-
-  const handleSyncAllFixedAssetDepreciations = () => {
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const syncedList = syncKprDebtsToFixedAssets(fixedAssets, debts, todayStr);
-    const batch = buildBatchSyncedFixedAssetDepreciationAdjustments(syncedList, debts, todayStr, {
-      existingTransactions: transactions,
-    });
-
-    if (batch.appliedCount === 0 || batch.newAdjustingTransactions.length === 0) {
-      showToast({
-        type: 'info',
-        title: 'Semua Penyusutan Sudah Sinkron',
-        message: `Tidak ada penyusutan tertunda untuk aset tetap bersaldo susut sampai tanggal ${todayStr}.`,
-      });
-      return;
-    }
-
-    const updatedById = new Map<string, FixedAsset>();
-    batch.updatedAssets.forEach((asset) => {
-      updatedById.set(asset.id, asset);
-    });
-    const modifiedIds = new Set<string>(
-      batch.newAdjustingTransactions
-        .map((tx) => tx.linkedFixedAssetId)
-        .filter((id): id is string => Boolean(id))
-    );
-
-    setFixedAssets((prev) => {
-      const existingIds = new Set(prev.map((a) => a.id));
-      const merged = prev.map((a) => (modifiedIds.has(a.id) ? updatedById.get(a.id) || a : a));
-      batch.updatedAssets.forEach((a) => {
-        if (modifiedIds.has(a.id) && !existingIds.has(a.id)) {
-          merged.push(a);
-        }
-      });
-      return merged;
-    });
-
-    setTransactions((prev) => {
-      const existingIds = new Set(prev.map((t) => t.id));
-      const toAdd = batch.newAdjustingTransactions.filter((t) => !existingIds.has(t.id));
-      return toAdd.length > 0 ? [...toAdd, ...prev] : prev;
-    });
-
-    showToast({
-      type: 'success',
-      title: `${batch.appliedCount} Jurnal Penyusutan Diposting`,
-      message: `Total penyusutan sebesar ${formatCurrencyIDR(batch.totalDepreciationPosted)} telah dicatat ke jurnal non-kas (Dr 5960 / Cr 1690) dan nilai buku diperbarui.`,
-      duration: 5000,
-    });
-  };
-
-  // Debt tracker handlers
-
-  const handleUpdateCreditAccountDetails = (
-    accountId: string,
-    updates: { startingBalance?: number; initialDebt?: number; openingDate?: string; name?: string }
-  ) => {
-    setAccounts((prev) =>
-      prev.map((acc) => {
-        if (acc.id !== accountId) return acc;
-        const safeStart = updates.startingBalance !== undefined ? normalizeAbsAmount(updates.startingBalance) : acc.startingBalance;
-        const safeDebt = updates.initialDebt !== undefined ? normalizeAbsAmount(updates.initialDebt) : acc.initialDebt;
-        const safeDate = updates.openingDate !== undefined ? updates.openingDate : acc.openingDate;
-        const safeName = updates.name !== undefined ? updates.name : acc.name;
-        const creditAccount = isCreditAccount(acc);
-        const prevStart = normalizeAbsAmount(acc.creditLimit ?? acc.startingBalance);
-        const prevInitDebt = normalizeAbsAmount(acc.initialDebt ?? 0);
-        const nextInitDebt = creditAccount ? normalizeAbsAmount(safeDebt ?? prevInitDebt) : 0;
-        const deltaStart = safeStart - prevStart;
-        const deltaInitDebt = nextInitDebt - prevInitDebt;
-        const nextCurrentBalance = creditAccount
-          ? acc.currentBalance + deltaStart - deltaInitDebt
-          : acc.currentBalance + deltaStart;
-        const nextUsedLimit = creditAccount
-          ? Math.max(0, safeStart - nextCurrentBalance)
-          : acc.usedLimit;
-        return {
-          ...acc,
-          name: safeName,
-          startingBalance: safeStart,
-          currentBalance: nextCurrentBalance,
-          creditLimit: creditAccount ? safeStart : acc.creditLimit,
-          initialDebt: creditAccount ? nextInitDebt : acc.initialDebt,
-          usedLimit: nextUsedLimit,
-          openingDate: safeDate,
-          openingBalanceEntryId: acc.openingBalanceEntryId || `opening-${acc.id}`,
-        };
-      })
-    );
-  };
-
-  const handleAddDebt = (
-    newDebt: Omit<Debt, 'id'>,
-    bankLink?:
-      | string
-      | {
-        accountId: string;
-        linkAccount?: boolean;
-        disbursementMode?: 'cash' | 'direct_asset' | 'direct_expense';
-        disbursementCoaCode?: string;
-        transactionType?: 'income' | 'expense';
-        postKprInitialCostsToJournal?: boolean;
-        disbursementCashAmount?: number;
-      }
-  ) => {
-    if (!requireWritePermission('menambah data utang atau KPR')) return;
-    const normalizedDebtBalance = normalizeAbsAmount(newDebt.balance);
-    const normalizedDebtMinPayment = normalizeAbsAmount(newDebt.minPayment);
-    const normalizedDownPayment = normalizeAbsAmount(newDebt.downPayment);
-    const debtStartDate = newDebt.startDate || toLocalYYYYMMDD();
-    const lockedDebtPeriod = findLockedClosingForDate(debtStartDate, monthlyClosings);
-    if (lockedDebtPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedDebtPeriod.closingNumber} Terkunci`,
-        message: `Pencatatan utang baru bertanggal ${debtStartDate} diblokir karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-    const debtId = generateUniqueId('debt');
-    recordAuditEvent({
-      domain: 'debt',
-      action: 'debt.created',
-      summary: `Mencatat fasilitas utang "${newDebt.name}" sebesar ${formatCurrencyIDR(normalizedDebtBalance)}.`,
-      entityId: debtId,
-      metadata: {
-        category: newDebt.category,
-        balance: normalizedDebtBalance,
-        interestRate: newDebt.interestRate,
-      },
-    });
-    const d: Debt = {
-      ...newDebt,
-      balance: normalizedDebtBalance,
-      minPayment: normalizedDebtMinPayment,
-      ...(newDebt.downPayment !== undefined ? { downPayment: normalizedDownPayment } : {}),
-      id: debtId,
-    };
-    setDebts((prev) => [...prev, d]);
-
-    const shouldLinkAccount =
-      typeof bankLink === 'string'
-        ? Boolean(bankLink.trim())
-        : Boolean(bankLink?.accountId && bankLink.linkAccount !== false);
-
-    const resolvedAccountId = shouldLinkAccount
-      ? typeof bankLink === 'string'
-        ? bankLink
-        : bankLink?.accountId
-      : undefined;
-
-    const shouldPostKprInitialCosts =
-      typeof bankLink === 'object' && Boolean(bankLink?.postKprInitialCostsToJournal);
-
-    if (resolvedAccountId) {
-      const targetAcc = accounts.find((a) => a.id === resolvedAccountId);
-      if (targetAcc) {
-        const todayStr = toLocalYYYYMMDD();
-        const isKprDebt = newDebt.category === 'KPR / Properti' || Boolean(newDebt.kprScheme);
-        const bankCoa = getAccountCoaMapping(targetAcc, coaList);
-        const effKprCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, newDebt.kprCoaSnapshot);
-
-        const disbursementMode: 'cash' | 'direct_asset' | 'direct_expense' =
-          typeof bankLink === 'object' && bankLink?.disbursementMode
-            ? bankLink.disbursementMode
-            : typeof bankLink === 'object' && bankLink?.transactionType === 'income'
-              ? 'cash'
-              : isKprDebt ? 'direct_asset' : 'cash';
-
-        const isDirect = disbursementMode === 'direct_asset' || disbursementMode === 'direct_expense';
-        const disbursementCoaCode =
-          typeof bankLink === 'object' && bankLink?.disbursementCoaCode
-            ? bankLink.disbursementCoaCode
-            : isKprDebt
-              ? effKprCoa.propertyAssetCode
-              : disbursementMode === 'direct_asset'
-                ? '1610'
-                : disbursementMode === 'direct_expense'
-                  ? '5900'
-                  : undefined;
-
-        const liabilityCode = isKprDebt ? effKprCoa.principalLiabilityCode : '2300';
-        const primaryDebitCode = isDirect
-          ? (disbursementCoaCode || (isKprDebt ? effKprCoa.propertyAssetCode : '1610'))
-          : bankCoa.code;
-
-        const resolvedCashDisbursementAmount =
-          !isDirect &&
-            typeof bankLink === 'object' &&
-            typeof bankLink.disbursementCashAmount === 'number' &&
-            bankLink.disbursementCashAmount > 0
-            ? normalizeAbsAmount(bankLink.disbursementCashAmount)
-            : normalizedDebtBalance;
-
-        const primaryTx: Transaction = {
-          id: generateUniqueId('tx-debt'),
-          date: todayStr,
-          accountId: targetAcc.id,
-          type: 'income',
-          category: isKprDebt
-            ? effKprCoa.disbursementIncomeCategory || 'Pencairan KPR'
-            : 'Penerimaan Utang Baru',
-          description: isDirect
-            ? isKprDebt
-              ? `Pencairan KPR: ${newDebt.name} (Langsung Perolehan Properti)`
-              : `Pencairan Pinjaman: ${newDebt.name} (Diteruskan langsung untuk ${disbursementMode === 'direct_asset' ? 'aset' : 'biaya'})`
-            : isKprDebt
-              ? `Pencairan KPR: ${newDebt.name} ke ${targetAcc.name}`
-              : resolvedCashDisbursementAmount !== normalizedDebtBalance
-                ? `Pencairan Bersih ${newDebt.name} ke ${targetAcc.name} (Total kewajiban ${formatCurrencyIDR(normalizedDebtBalance)})`
-                : `Pencairan Pinjaman: ${newDebt.name} ke ${targetAcc.name}`,
-          amount: resolvedCashDisbursementAmount,
-          linkedDebtId: debtId,
-          linkedDebtAction: 'create',
-          debtDisbursementMode: disbursementMode,
-          debtDisbursementCoaCode: isDirect ? primaryDebitCode : undefined,
-          coaDebitCode: primaryDebitCode,
-          coaCreditCode: liabilityCode,
-        };
-
-        const generatedTxs: Transaction[] = [primaryTx];
-        // If upfront loan disbursement admin/provision fee was deducted from loan proceeds,
-        // post companion non-cash direct_expense tx (Dr 5910 / Cr 2300) so GL Liability === Principal on Day 0.
-        const upfrontLoanFeeDiff = !isDirect
-          ? Math.round(normalizedDebtBalance - resolvedCashDisbursementAmount)
-          : 0;
-        if (upfrontLoanFeeDiff > 0) {
-          generatedTxs.push({
-            id: generateUniqueId('tx-debt-fee'),
-            date: todayStr,
-            accountId: targetAcc.id,
-            type: 'income',
-            category: 'Biaya Admin & Provisi Pinjaman',
-            description: `Biaya Admin Pencairan Pinjaman (Potong Plafon): ${newDebt.name}`,
-            amount: upfrontLoanFeeDiff,
-            linkedDebtId: debtId,
-            linkedDebtAction: 'create',
-            debtDisbursementMode: 'direct_expense',
-            debtDisbursementCoaCode: '5910',
-            coaDebitCode: '5910',
-            coaCreditCode: liabilityCode,
-          });
-        }
-        let totalInitialCashOutflow = 0;
-
-        if (isKprDebt && shouldPostKprInitialCosts) {
-          const dpAmount = Math.round(normalizedDownPayment);
-          if (dpAmount > 0) {
-            generatedTxs.push({
-              id: generateUniqueId('tx-kpr-dp'),
-              date: todayStr,
-              accountId: targetAcc.id,
-              type: 'expense',
-              category: 'Uang Muka (DP) KPR',
-              description: `Uang Muka (DP) Properti KPR: ${newDebt.name}`,
-              amount: dpAmount,
-              linkedDebtId: debtId,
-              coaDebitCode: effKprCoa.propertyAssetCode,
-              coaCreditCode: bankCoa.code,
-            });
-            totalInitialCashOutflow += dpAmount;
-          }
-
-          if (newDebt.kprFeesSummary) {
-            const provisiLegalFee = Math.round(
-              normalizeAbsAmount(newDebt.kprFeesSummary.provisiFee) +
-              normalizeAbsAmount(newDebt.kprFeesSummary.adminFee) +
-              normalizeAbsAmount(newDebt.kprFeesSummary.appraisalFee) +
-              normalizeAbsAmount(newDebt.kprFeesSummary.notaryAjbFee)
-            );
-            if (provisiLegalFee > 0) {
-              generatedTxs.push({
-                id: generateUniqueId('tx-kpr-admin'),
-                date: todayStr,
-                accountId: targetAcc.id,
-                type: 'expense',
-                category: 'Biaya Provisi & Admin KPR',
-                description: `Biaya Provisi, Admin, Appraisal & Notaris KPR: ${newDebt.name}`,
-                amount: provisiLegalFee,
-                linkedDebtId: debtId,
-                coaDebitCode: effKprCoa.provisiAdminLegalCode,
-                coaCreditCode: bankCoa.code,
-              });
-              totalInitialCashOutflow += provisiLegalFee;
-            }
-
-            const taxInsuranceFee = Math.round(
-              normalizeAbsAmount(newDebt.kprFeesSummary.bphtbTax) +
-              normalizeAbsAmount(newDebt.kprFeesSummary.insuranceFee)
-            );
-            if (taxInsuranceFee > 0) {
-              generatedTxs.push({
-                id: generateUniqueId('tx-kpr-tax'),
-                date: todayStr,
-                accountId: targetAcc.id,
-                type: 'expense',
-                category: 'Pajak Properti (BPHTB & PBB)',
-                description: `BPHTB & Asuransi Akad KPR: ${newDebt.name}`,
-                amount: taxInsuranceFee,
-                linkedDebtId: debtId,
-                coaDebitCode: effKprCoa.taxInsuranceCode,
-                coaCreditCode: bankCoa.code,
-              });
-              totalInitialCashOutflow += taxInsuranceFee;
-            }
-          }
-        }
-
-        setTransactions((prev) => [...generatedTxs, ...prev]);
-        setAccounts((prevAccounts) =>
-          applyTransactionsToAccounts(prevAccounts, generatedTxs, 'apply')
-        );
-
-        const initialFeeNote =
-          totalInitialCashOutflow > 0
-            ? ` + ${generatedTxs.length - 1} jurnal COA DP & biaya akad (${formatCurrencyIDR(totalInitialCashOutflow)})`
-            : '';
-
-        showToast({
-          type: 'success',
-          title: 'Hutang & Rekening Tersinkronisasi',
-          message: isDirect
-            ? `Hutang "${newDebt.name}" dicatat dan diteruskan langsung ke ${disbursementMode === 'direct_asset' ? 'aset' : 'biaya'} (${formatCurrencyIDR(normalizedDebtBalance)})${initialFeeNote}. Saldo kas fisik ${targetAcc.name} tidak berubah.`
-            : resolvedCashDisbursementAmount !== normalizedDebtBalance
-              ? `Hutang "${newDebt.name}" dicatat (${formatCurrencyIDR(normalizedDebtBalance)}) dan dana cair bersih ${formatCurrencyIDR(resolvedCashDisbursementAmount)} masuk ke ${targetAcc.name}${initialFeeNote}.`
-              : `Hutang "${newDebt.name}" dicatat dan dana cair sebesar ${formatCurrencyIDR(normalizedDebtBalance)} masuk ke ${targetAcc.name}${initialFeeNote}.`,
-          duration: 4500,
-        });
-      } else {
-        showToast({
-          type: 'warning',
-          title: 'Akun Terhubung Tidak Ditemukan',
-          message: `Hutang "${newDebt.name}" disimpan, namun akun bank tujuan tidak ditemukan untuk sinkronisasi saldo.`,
-          duration: 5000,
-        });
-      }
-    }
-  };
-
-  const handleDeleteDebt = (id: string) => {
-    if (!requireWritePermission('menghapus data utang')) return;
-    const targetDebt = debts.find((d) => d.id === id);
-    setDebts((prev) => prev.filter((d) => d.id !== id));
-    recordAuditEvent({
-      domain: 'debt',
-      action: 'debt.deleted',
-      severity: 'warning',
-      summary: `Menghapus data utang "${targetDebt?.name || id}".`,
-      entityId: id,
-    });
-  };
-
-  const handleReconcileDebt = (payload: DebtReconciliationPayload) => {
-    if (!requireWritePermission('merekonsiliasi saldo utang / KPR')) return;
-    const targetDebt = debts.find((d) => d.id === payload.debtId);
-    if (!targetDebt) {
-      showToast({
-        type: 'warning',
-        title: 'Utang Tidak Ditemukan',
-        message: 'Data utang/KPR yang ingin dikoreksi tidak ditemukan.',
-        duration: 4000,
-      });
-      return;
-    }
-
-    let effectivePaymentCorrection = payload.paymentCorrection ?? null;
-    let skippedLockedTxDate: string | null = null;
-    if (effectivePaymentCorrection?.transactionId) {
-      const targetTx = transactions.find(
-        (t) =>
-          t.id === effectivePaymentCorrection?.transactionId &&
-          t.linkedDebtId === targetDebt.id &&
-          t.linkedDebtAction === 'pay'
-      );
-      if (targetTx && findLockedClosingForDate(targetTx.date, monthlyClosings)) {
-        skippedLockedTxDate = targetTx.date;
-        effectivePaymentCorrection = null;
-      }
-    }
-
-    const result = reconcileDebtAndPaymentBreakdown({
-      debt: targetDebt,
-      transactions,
-      targetBalance: payload.targetBalance,
-      kprAnnuityMethod: payload.kprAnnuityMethod,
-      kprInitialPrincipal: payload.kprInitialPrincipal,
-      interestRate: payload.interestRate,
-      minPayment: payload.minPayment,
-      paymentCorrection: effectivePaymentCorrection,
-      baseCoaMapping: kprCoaMapping,
-      postGlAdjustment: payload.postGlAdjustment ?? true,
-      adjustmentDate: payload.adjustmentDate,
-    });
-
-    setDebts((prev) =>
-      prev.map((d) => (d.id === targetDebt.id ? result.updatedDebt : d))
-    );
-
-    if (result.correctedTransaction || result.glAdjustmentTransaction) {
-      setTransactions(result.updatedTransactions);
-    }
-
-    recordAuditEvent({
-      domain: 'debt',
-      action: 'debt.reconciled',
-      severity: 'info',
-      summary: `Rekonsiliasi saldo "${targetDebt.name}" dari ${formatCurrencyIDR(targetDebt.balance)} menjadi ${formatCurrencyIDR(result.updatedDebt.balance)}${
-        result.correctedTransaction?.linkedKprBreakdown
-          ? ` + koreksi rincian bayar ${result.correctedTransaction.date} (Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart)} / Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart)})`
-          : ''
-      }.`,
-      entityId: targetDebt.id,
-      metadata: {
-        previousBalance: targetDebt.balance,
-        newBalance: result.updatedDebt.balance,
-        kprAnnuityMethod: result.updatedDebt.kprAnnuityMethod,
-        correctedTxId: result.correctedTransaction?.id,
-      },
-    });
-
-    if (skippedLockedTxDate) {
-      showToast({
-        type: 'warning',
-        title: 'Saldo Utang Diperbarui (Transaksi Terkunci)',
-        message: `Saldo pokok "${targetDebt.name}" diperbarui ke ${formatCurrencyIDR(result.updatedDebt.balance)}, namun transaksi tgl ${skippedLockedTxDate} berada pada periode Tutup Buku yang terkunci sehingga rincian transaksinya tidak diubah.`,
-        duration: 5500,
-      });
-    } else {
-      const txDetail = result.correctedTransaction?.linkedKprBreakdown
-        ? ` Rincian cicilan ${result.correctedTransaction.date} dikoreksi menjadi Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart)} & Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart)}.`
-        : '';
-      showToast({
-        type: 'success',
-        title: 'Saldo & Rincian Utang Diselaraskan',
-        message: `"${targetDebt.name}" diperbarui ke ${formatCurrencyIDR(result.updatedDebt.balance)} dan otomatis tersinkron ke database.${txDetail} Saldo rekening kas/bank Anda tetap aman tidak berubah.`,
-        duration: 5500,
-      });
-    }
-  };
-
-  // Adjusting entries handlers with Period Lock AC3 and immutable reversal
-  const handleApplyAdjustingEntries = (entries: AdjustingEntryDraft[]) => {
-    if (!entries || entries.length === 0) return;
-
-    const newTxs: Transaction[] = [];
-    const invDepTotals = new Map<string, number>();
-    const debtInterestTotals = new Map<string, number>();
-    let blockedLockedCount = 0;
-
-    entries.forEach((entry) => {
-      const normalizedAdjAmt = normalizeAbsAmount(entry.adjustmentAmount);
-      if (normalizedAdjAmt <= 0) return;
-      if (findLockedClosingForDate(entry.cutoffDate, monthlyClosings)) {
-        blockedLockedCount += 1;
-        return;
-      }
-      const isDep = entry.type === 'investment_depreciation';
-
-      newTxs.push({
-        id: generateUniqueId('tx-adj'),
-        date: entry.cutoffDate,
-        accountId: '',
-        type: 'expense',
-        category: isDep ? 'Depresiasi Aset Investasi' : 'Akrual Bunga Utang',
-        description: isDep
-          ? `[Penyesuaian Non-Kas] Depresiasi ${entry.targetName} (${entry.durationDays} hr @ ${entry.annualRatePct}%/thn)`
-          : `[Penyesuaian Non-Kas] Akrual Bunga ${entry.targetName} (${entry.durationDays} hr @ ${entry.annualRatePct}% APR)`,
-        amount: normalizedAdjAmt,
-        isAdjustment: true,
-        adjustmentType: entry.type,
-        adjustmentPeriodKey: entry.periodKey,
-        adjustmentRatePct: entry.annualRatePct,
-        adjustmentDurationDays: entry.durationDays,
-        coaDebitCode: entry.coaDebitCode,
-        coaCreditCode: entry.coaCreditCode,
-        ...(isDep
-          ? { linkedInvestmentId: entry.targetId }
-          : { linkedDebtId: entry.targetId }),
-      });
-
-      if (isDep) {
-        invDepTotals.set(entry.targetId, (invDepTotals.get(entry.targetId) || 0) + normalizedAdjAmt);
-      } else {
-        debtInterestTotals.set(entry.targetId, (debtInterestTotals.get(entry.targetId) || 0) + normalizedAdjAmt);
-      }
-    });
-
-    if (blockedLockedCount > 0) {
-      showToast({
-        type: 'warning',
-        title: 'Penyesuaian di Periode Terkunci Diblokir',
-        message: `${blockedLockedCount} entri penyesuaian jatuh pada periode yang sudah ditutup (Done). Buka kembali periode terlebih dahulu untuk mempostingnya.`,
-        duration: 6000,
-      });
-    }
-
-    if (newTxs.length === 0) return;
-
-    setTransactions((prev) => [...newTxs, ...prev]);
-
-    if (invDepTotals.size > 0) {
-      setInvestments((prevInv) =>
-        prevInv.map((inv) => {
-          const depAmt = invDepTotals.get(inv.id);
-          if (!depAmt) return inv;
-          const nextBal = Math.max(0, inv.balance - depAmt);
-          const qty = inv.quantity ?? inv.units ?? 0;
-          const nextUnitPrice = qty > 0 ? nextBal / qty : inv.currentUnitPrice ?? inv.unitPrice;
-          return {
-            ...inv,
-            balance: nextBal,
-            ...(qty > 0 ? { unitPrice: nextUnitPrice, currentUnitPrice: nextUnitPrice } : {}),
-          };
-        })
-      );
-    }
-
-    if (debtInterestTotals.size > 0) {
-      setDebts((prevDebts) =>
-        prevDebts.map((debt) => {
-          const accAmt = debtInterestTotals.get(debt.id);
-          if (!accAmt) return debt;
-          return {
-            ...debt,
-            balance: debt.balance + accAmt,
-          };
-        })
-      );
-    }
-
-    showToast({
-      type: 'success',
-      title: 'Jurnal Penyesuaian Diterapkan',
-      message: `${newTxs.length} jurnal non-kas berhasil diposting dan nilai aset investasi / utang pada Neraca telah disinkronkan.`,
-      duration: 4500,
-    });
-  };
-
-  /**
-   * AC3 Audit-Grade Immutable Reversing Entry:
-   * Never deletes the original adjusting entry; posts a balanced reversing journal instead
-   * entry with swapped COA Debit/Credit codes and restores the linked asset/debt balance.
-   */
-  const handleReverseAdjustingEntry = (txId: string) => {
-    const target = transactions.find((t) => t.id === txId && t.isAdjustment);
-    if (!target) return;
-
-    if (target.adjustmentType === 'reversal') {
-      showToast({
-        type: 'warning',
-        title: 'Sudah Berupa Jurnal Pembalik',
-        message: 'Entri ini adalah jurnal pembalik yang bersifat permanen demi jejak audit.',
-      });
-      return;
-    }
-
-    const alreadyReversed = transactions.some((t) => t.reversalOfTxId === target.id);
-    if (alreadyReversed) {
-      showToast({
-        type: 'info',
-        title: 'Sudah Pernah Dibalikkan',
-        message: 'Jurnal penyesuaian ini sudah memiliki jurnal pembalik aktif di buku besar.',
-      });
-      return;
-    }
-
-    // If original period is locked, date the reversing entry in the current open period (today)
-    const todayStr = toLocalYYYYMMDD();
-    const targetIsLocked = Boolean(findLockedClosingForDate(target.date, monthlyClosings));
-    const reversalDate = targetIsLocked ? todayStr : target.date;
-    const lockedReversalPeriod = findLockedClosingForDate(reversalDate, monthlyClosings);
-    if (lockedReversalPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedReversalPeriod.closingNumber} Terkunci`,
-        message: `Tidak dapat memposting jurnal pembalik bertanggal ${reversalDate} karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-
-    const safeAmt = normalizeAbsAmount(target.amount);
-    const swappedDebit = target.coaCreditCode || (target.adjustmentType === 'investment_depreciation' ? '1590' : '2390');
-    const swappedCredit = target.coaDebitCode || (target.adjustmentType === 'investment_depreciation' ? '5950' : '5810');
-
-    const reversingTx: Transaction = {
-      id: generateUniqueId('tx-rev'),
-      date: reversalDate,
-      accountId: target.accountId || '',
-      type: target.type === 'expense' ? 'income' : 'expense',
-      category: `Pembalik: ${target.category}`,
-      description: `[Jurnal Pembalik atas ${target.id}] ${target.description}`,
-      amount: safeAmt,
-      isAdjustment: true,
-      adjustmentType: 'reversal',
-      reversalOfTxId: target.id,
-      adjustmentPeriodKey: reversalDate.slice(0, 7),
-      coaDebitCode: swappedDebit,
-      coaCreditCode: swappedCredit,
-      ...(target.linkedInvestmentId ? { linkedInvestmentId: target.linkedInvestmentId } : {}),
-      ...(target.linkedDebtId ? { linkedDebtId: target.linkedDebtId } : {}),
-    };
-
-    setTransactions((prev) => [reversingTx, ...prev]);
-
-    if (target.adjustmentType === 'investment_depreciation' && target.linkedInvestmentId) {
-      setInvestments((prevInv) =>
-        prevInv.map((inv) => {
-          if (inv.id !== target.linkedInvestmentId) return inv;
-          const restoredBal = inv.balance + safeAmt;
-          const qty = inv.quantity ?? inv.units ?? 0;
-          const nextUnitPrice = qty > 0 ? restoredBal / qty : inv.currentUnitPrice ?? inv.unitPrice;
-          return {
-            ...inv,
-            balance: restoredBal,
-            ...(qty > 0 ? { unitPrice: nextUnitPrice, currentUnitPrice: nextUnitPrice } : {}),
-          };
-        })
-      );
-    } else if (target.adjustmentType === 'debt_interest_accrual' && target.linkedDebtId) {
-      setDebts((prevDebts) =>
-        prevDebts.map((d) =>
-          d.id === target.linkedDebtId
-            ? { ...d, balance: Math.max(0, d.balance - safeAmt) }
-            : d
-        )
-      );
-    } else if (target.adjustmentType === 'fixed_asset_depreciation' && target.linkedFixedAssetId) {
-      setFixedAssets((prevAssets) =>
-        prevAssets.map((fa) => {
-          if (fa.id !== target.linkedFixedAssetId) return fa;
-          const remainingAdjustments = (fa.manualAdjustments || []).filter(
-            (adj) =>
-              adj.id !== target.linkedFixedAssetAdjustmentId &&
-              !(adj.isAutoYearEnd && target.adjustmentPeriodKey && adj.periodKey === target.adjustmentPeriodKey)
-          );
-          const restoredRateEffectiveDate =
-            fa.rateEffectiveDate === target.date
-              ? target.previousRateEffectiveDate || fa.acquisitionDate
-              : fa.rateEffectiveDate;
-          return {
-            ...fa,
-            manualAdjustments: remainingAdjustments,
-            rateEffectiveDate: restoredRateEffectiveDate,
-          };
-        })
-      );
-    } else if (
-      target.adjustmentType === 'reconciliation' &&
-      Boolean(target.reconciliationEvidenceReference?.trim()) &&
-      Boolean(target.reconciliationEvidenceConfirmedAt) &&
-      target.accountId
-    ) {
-      const reconDelta = target.type === 'income' ? safeAmt : -safeAmt;
-      setAccounts((prevAccounts) =>
-        prevAccounts.map((acc) =>
-          acc.id === target.accountId
-            ? applyAccountBalanceChange(acc, -reconDelta)
-            : acc
-        )
-      );
-    }
-
-    showToast({
-      type: 'info',
-      title: 'Jurnal Pembalik Diposting (Immutable)',
-      message: `Jurnal pembalik bertanggal ${reversalDate} (${swappedDebit} / ${swappedCredit}) diposting untuk membalikkan "${target.description}" tanpa menghapus jejak audit asli.`,
-      duration: 5000,
-    });
-  };
-
-  const handlePostAuditJournalTransaction = (txData: Omit<Transaction, 'id'>): boolean => {
-    const lockedPeriod = findLockedClosingForDate(txData.date, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Jurnal bertanggal ${txData.date} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return false;
-    }
-    const newTx: Transaction = {
-      ...txData,
-      id: generateUniqueId('tx-audit'),
-      amount: normalizeAbsAmount(txData.amount),
-    };
-    setTransactions((prev) => [newTx, ...prev]);
-    // If subledger posting hits a mapped cash/bank account directly, keep account balance in sync with GL
-    if (newTx.adjustmentType === 'subledger_posting' && newTx.accountId) {
-      const matchedAcc = accounts.find((a) => a.id === newTx.accountId);
-      if (matchedAcc) {
-        const accCoaCode = getAccountCoaMapping(matchedAcc, coaList).code;
-        if (newTx.coaDebitCode === accCoaCode || newTx.coaCreditCode === accCoaCode) {
-          const delta = newTx.coaDebitCode === accCoaCode ? newTx.amount : -newTx.amount;
-          setAccounts((prevAccounts) =>
-            prevAccounts.map((acc) =>
-              acc.id === matchedAcc.id ? applyAccountBalanceChange(acc, delta) : acc
-            )
-          );
-        }
-      }
-    }
-    return true;
-  };
+  // Investment & Fixed Asset handlers (extracted to modular domain hook)
+  const {
+    handleUpdateInvestment,
+    handleAddFixedAsset,
+    handleUpdateFixedAsset,
+    handleDeleteFixedAsset,
+    handleAddFixedAssetAdjustment,
+    handleDeleteFixedAssetAdjustment,
+    handleSyncFixedAssetDepreciation,
+    handleSyncAllFixedAssetDepreciations,
+  } = useInvestmentAndAssetHandlers({
+    accounts,
+    debts,
+    transactions,
+    fixedAssets,
+    coaList,
+    monthlyClosings,
+    setInvestments,
+    setFixedAssets,
+    setTransactions,
+    handleAddTransaction,
+    requireWritePermission,
+    generateUniqueId,
+  });
+
+  // Debt, Credit Account & KPR Reconciliation handlers (extracted to modular domain hook)
+  const {
+    handleUpdateCreditAccountDetails,
+    handleAddDebt,
+    handleDeleteDebt,
+    handleReconcileDebt,
+  } = useDebtAndKprHandlers({
+    accounts,
+    debts,
+    transactions,
+    coaList,
+    kprCoaMapping,
+    monthlyClosings,
+    setAccounts,
+    setDebts,
+    setTransactions,
+    requireWritePermission,
+    generateUniqueId,
+  });
+
+  // Adjusting Entry & Immutable Reversal handlers (extracted to modular domain hook)
+  const {
+    handleApplyAdjustingEntries,
+    handleReverseAdjustingEntry,
+    handlePostAuditJournalTransaction,
+  } = useAdjustingEntryHandlers({
+    accounts,
+    transactions,
+    coaList,
+    monthlyClosings,
+    setAccounts,
+    setTransactions,
+    setInvestments,
+    setDebts,
+    setFixedAssets,
+    generateUniqueId,
+  });
 
   // AI suggestion application handler
   const handleApplyBudgetSuggestion = (category: string, recommendedLimit: number) => {
@@ -4465,10 +2955,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       setMonthlyClosings([]);
       setSourceDocuments([]);
       setAuditPreparationItems([]);
-      setDayBookEntries([]);
-      setTdsBookingPayments([]);
-      setPartyReconciliations([]);
-      setPettyCashEntries([]);
+      setCategorizationRules(DEFAULT_STARTER_CATEGORIZATION_RULES);
+      setFxRates(DEFAULT_FX_RATES_TO_IDR);
       setActiveTab('dashboard');
 
       // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
@@ -4505,10 +2993,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           monthlyClosings: [],
           sourceDocuments: [],
           auditPreparationItems: [],
-          dayBookEntries: [],
-          tdsBookingPayments: [],
-          partyReconciliations: [],
-          pettyCashEntries: [],
+          categorizationRules: DEFAULT_STARTER_CATEGORIZATION_RULES,
+          fxRates: DEFAULT_FX_RATES_TO_IDR,
+          uiMode,
           userFullName: currentUser.fullName,
           username: currentUser.username
         };
@@ -4612,10 +3099,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setMonthlyClosings([]);
     setSourceDocuments([]);
     setAuditPreparationItems([]);
-    setDayBookEntries([]);
-    setTdsBookingPayments([]);
-    setPartyReconciliations([]);
-    setPettyCashEntries([]);
+    setCategorizationRules(DEFAULT_STARTER_CATEGORIZATION_RULES);
+    setFxRates(DEFAULT_FX_RATES_TO_IDR);
+    setUiMode('personal');
     hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
     setCoaList([...DEFAULT_COA_LIST]);
     setMasterChangeLogs([]);
@@ -5607,7 +4093,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                   onClick={() => toggleNavGroup(group.groupName)}
                   className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group cursor-pointer"
                 >
-                  <span className="truncate">{group.groupName}</span>
+                  <span className="truncate">{group.displayLabel}</span>
                   {isOpen ? (
                     <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
                   ) : (
@@ -5691,34 +4177,36 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
                     {isAuditGroup && (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => setShowIntegrityModal(true)}
-                          title={
-                            glAccountMismatchCount > 0
-                              ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                              : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
-                          }
-                          className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                        >
-                          <span className="flex items-center gap-2.5 min-w-0">
+                        {uiMode === 'advanced' && (
+                          <button
+                            type="button"
+                            onClick={() => setShowIntegrityModal(true)}
+                            title={
+                              glAccountMismatchCount > 0
+                                ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
+                                : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                            }
+                            className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              {totalSyncedIssues > 0 ? (
+                                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                              ) : (
+                                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                              )}
+                              <span className="truncate">Audit Akuntansi</span>
+                            </span>
                             {totalSyncedIssues > 0 ? (
-                              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                              <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
+                                {totalSyncedIssues}
+                              </span>
                             ) : (
-                              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                              <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
+                                OK
+                              </span>
                             )}
-                            <span className="truncate">Audit Akuntansi</span>
-                          </span>
-                          {totalSyncedIssues > 0 ? (
-                            <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
-                              {totalSyncedIssues}
-                            </span>
-                          ) : (
-                            <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
-                              OK
-                            </span>
-                          )}
-                        </button>
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -5767,8 +4255,45 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           </div>
         )}
 
-        {/* Help Onboarding Trigger */}
-        <div className="px-3.5 pb-2.5 pt-1 shrink-0">
+        {/* Mode Tampilan (Ringkas Personal vs Akuntansi Lanjutan) & Help Trigger */}
+        <div className="px-3.5 pb-2.5 pt-1 space-y-2 shrink-0">
+          <div className="rounded-lg bg-slate-800/80 border border-slate-700/60 p-1.5">
+            <div className="flex items-center justify-between px-1.5 pb-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Mode Tampilan
+              </span>
+              <span className="text-[10px] font-semibold text-blue-300">
+                {uiModeCopy.modeShortLabel}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1" role="group" aria-label="Pilih mode tampilan aplikasi">
+              <button
+                type="button"
+                aria-pressed={uiMode === 'personal'}
+                onClick={() => uiMode !== 'personal' && handleChangeUiMode('personal')}
+                className={`px-2 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                  uiMode === 'personal'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
+                }`}
+              >
+                Ringkas
+              </button>
+              <button
+                type="button"
+                aria-pressed={uiMode === 'advanced'}
+                onClick={() => uiMode !== 'advanced' && handleChangeUiMode('advanced')}
+                className={`px-2 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                  uiMode === 'advanced'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
+                }`}
+              >
+                Akuntansi
+              </button>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={() => setShowOnboarding(true)}
@@ -5836,7 +4361,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               {activeTab === 'emergency-fund' && 'Dana Darurat'}
               {activeTab === 'debts' && 'Utang & Cicilan KPR'}
               {activeTab === 'investments' && 'Investasi & Portofolio'}
-              {activeTab === 'reports' && 'Laporan Keuangan (PSAK)'}
+              {activeTab === 'reports' &&
+                (uiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan (PSAK)')}
               {activeTab === 'ai-analysis' && 'Analisis Pengeluaran'}
               {activeTab === 'master-categories' && 'Master Kategori & COA'}
             </h1>
@@ -5853,6 +4379,18 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               </span>
             )}
 
+            {canPerform('write_transaction') && (
+              <button
+                type="button"
+                onClick={() => openTransactionEntry('expense', false)}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer whitespace-nowrap"
+                title="Catat transaksi baru secara cepat (Alt+N)"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Catat Cepat</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsGlobalSearchOpen(true)}
@@ -5860,7 +4398,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition text-xs font-semibold cursor-pointer"
             >
               <Search className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-              <span className="hidden md:inline">Cari transaksi, COA, laporan...</span>
+              <span className="hidden md:inline">
+                {uiMode === 'personal' ? 'Cari transaksi, dompet, laporan...' : 'Cari transaksi, COA, laporan...'}
+              </span>
               <span className="md:hidden">Cari</span>
               <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-500">
                 Ctrl K
@@ -5895,10 +4435,47 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               aria-label="Menu navigasi utama"
               className="sidebar-scroll relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-7.5rem)] overflow-y-auto"
             >
+              <div className="rounded-lg bg-slate-800/80 border border-slate-700/60 p-2">
+                <div className="flex items-center justify-between px-1 pb-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Mode Tampilan
+                  </span>
+                  <span className="text-[11px] font-semibold text-blue-300">
+                    {uiModeCopy.modeFullLabel}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Pilih mode tampilan aplikasi">
+                  <button
+                    type="button"
+                    aria-pressed={uiMode === 'personal'}
+                    onClick={() => uiMode !== 'personal' && handleChangeUiMode('personal')}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                      uiMode === 'personal'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
+                    }`}
+                  >
+                    Mode Ringkas
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={uiMode === 'advanced'}
+                    onClick={() => uiMode !== 'advanced' && handleChangeUiMode('advanced')}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                      uiMode === 'advanced'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
+                    }`}
+                  >
+                    Mode Akuntansi
+                  </button>
+                </div>
+              </div>
+
               {NAV_GROUPS.map((group) => (
                 <div key={group.groupName} className="space-y-1">
                   <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                    {group.groupName}
+                    {group.displayLabel}
                   </div>
                   {group.items.map((tab) => {
                     const Icon = tab.icon;
@@ -5965,30 +4542,32 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                       glAccountMismatchCount;
                     return (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            setShowIntegrityModal(true);
-                          }}
-                          className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            {totalSyncedIssues > 0 ? (
-                              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                            ) : (
-                              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                            )}
-                            <span>Audit Akuntansi</span>
-                          </span>
-                          {totalSyncedIssues > 0 ? (
-                            <span className="font-mono tabular-nums text-rose-400">
-                              {totalSyncedIssues}
+                        {uiMode === 'advanced' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              setShowIntegrityModal(true);
+                            }}
+                            className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5">
+                              {totalSyncedIssues > 0 ? (
+                                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+                              ) : (
+                                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                              )}
+                              <span>Audit Akuntansi</span>
                             </span>
-                          ) : (
-                            <span className="text-xs text-emerald-400">OK</span>
-                          )}
-                        </button>
+                            {totalSyncedIssues > 0 ? (
+                              <span className="font-mono tabular-nums text-rose-400">
+                                {totalSyncedIssues}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-emerald-400">OK</span>
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -6163,7 +4742,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     savingsGoals={savingsGoals}
                     savingsGoalCategories={referenceCatalog.savingsGoalCategories}
                     taxConfig={referenceCatalog.taxConfig}
-                    uiMode="advanced"
+                    uiMode={uiMode}
                     onAddSavingsGoal={handleAddSavingsGoal}
                     onUpdateSavingsGoal={handleUpdateSavingsGoal}
                     onDeleteSavingsGoal={handleDeleteSavingsGoal}
@@ -6212,7 +4791,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     initialSearchQuery={pendingTransactionSearch}
                     onClearInitialSearchQuery={() => setPendingTransactionSearch(null)}
                     fxRates={fxRates}
-                    uiMode="advanced"
+                    uiMode={uiMode}
                     onAddTransaction={handleAddTransaction}
                     onBatchImportTransactions={handleBatchImportTransactions}
                     onDeleteTransaction={handleDeleteTransaction}
@@ -6242,7 +4821,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     journalLines={journalLedger.lines}
                     coaList={coaList}
                     onUpdateAccounts={setAccounts}
-                    uiMode="advanced"
+                    uiMode={uiMode}
                     onUpdateAccountBalance={handleUpdateAccountBalance}
                     onUpdateAccountIcon={handleUpdateAccountIcon}
                     onUpdateAccountNumber={handleUpdateAccountNumber}
@@ -6366,7 +4945,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                       }}
                       onOpenBackupModal={() => setShowBackupModal(true)}
                       onUpdateAccounts={(updated) => setAccounts(updated)}
-                      uiMode="advanced"
+                      uiMode={uiMode}
                       initialCoaSearch={pendingCoaSearch}
                       onClearInitialCoaSearch={() => setPendingCoaSearch(null)}
                       onFactoryReset={() => {
@@ -6414,17 +4993,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     monthlyClosings={monthlyClosings}
                     sourceDocuments={sourceDocuments}
                     auditPreparationItems={auditPreparationItems}
-                    dayBookEntries={dayBookEntries}
-                    tdsBookingPayments={tdsBookingPayments}
-                    partyReconciliations={partyReconciliations}
-                    pettyCashEntries={pettyCashEntries}
                     onUpdateMonthlyClosings={setMonthlyClosings}
                     onUpdateSourceDocuments={setSourceDocuments}
                     onUpdateAuditPreparationItems={setAuditPreparationItems}
-                    onUpdateDayBookEntries={setDayBookEntries}
-                    onUpdateTdsBookingPayments={setTdsBookingPayments}
-                    onUpdatePartyReconciliations={setPartyReconciliations}
-                    onUpdatePettyCashEntries={setPettyCashEntries}
                     onPostAuditJournalTransaction={handlePostAuditJournalTransaction}
                     onUpdateMasterCategories={(newCats) => setMasterCategories(newCats)}
                     onResetMasterCategories={() => {
@@ -6452,7 +5023,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     onRescanCoa={handleRescanCoa}
                     initialReport={pendingReportId}
                     onConsumeInitialReport={() => setPendingReportId(null)}
-                    uiMode="advanced"
+                    uiMode={uiMode}
                   />
                 )}
 
@@ -6469,7 +5040,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     masterCategories={masterCategories}
                     savingsGoals={savingsGoals}
                     investmentGoals={investmentGoals}
-                    uiMode="advanced"
+                    uiMode={uiMode}
                     externalCleanupTarget={pendingSmartCleanupTarget}
                     onApplyBudgetSuggestion={handleApplyBudgetSuggestion}
                     onBatchApplyBudgets={handleBatchApplyBudgetSuggestions}
@@ -6487,7 +5058,11 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         </main>
 
         <footer className="hidden lg:block bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500 font-medium shrink-0">
-          <p>Nusantara Wealth · Manajemen Keuangan &amp; Pembukuan PSAK</p>
+          <p>
+            {uiMode === 'personal'
+              ? 'Nusantara Wealth · Pembukuan Keuangan Pribadi'
+              : 'Nusantara Wealth · Manajemen Keuangan Pribadi & Pembukuan PSAK'}
+          </p>
         </footer>
 
         {/* Onboarding Tutorial Modal (Lazy-Loaded On-Demand) */}
@@ -6652,10 +5227,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 monthlyClosings,
                 sourceDocuments,
                 auditPreparationItems,
-                dayBookEntries,
-                tdsBookingPayments,
-                partyReconciliations,
-                pettyCashEntries,
+                categorizationRules,
+                fxRates,
+                uiMode,
               }}
               onRestoreData={handleRestoreData}
               onOpenResetModal={handleResetData}

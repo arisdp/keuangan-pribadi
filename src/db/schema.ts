@@ -9,6 +9,7 @@ export const users = pgTable('users', {
   fullName: text('full_name').notNull(),
   role: text('role').notNull().default('owner'), // 'owner' | 'finance' | 'auditor'
   recoveryCodesJson: text('recovery_codes_json'), // JSON array of scrypt-hashed one-time recovery codes
+  tokenVersion: integer('token_version').notNull().default(0),
   isPremium: boolean('is_premium').default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
@@ -37,7 +38,7 @@ export const transactions = pgTable('transactions', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   date: text('date').notNull(),
-  accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  accountId: text('account_id').references(() => accounts.id, { onDelete: 'set null' }),
   type: text('type').notNull(), // 'income' | 'expense' | 'saving' | 'investment'
   receiptType: text('receipt_type'), // 'operating_income' | 'receivable_collection' | 'customer_advance' | 'loan_proceeds' | 'capital_injection'
   category: text('category').notNull(),
@@ -245,6 +246,9 @@ export const userMasterConfigs = pgTable('user_master_configs', {
   masterChangeLogs: jsonb('master_change_logs'),
   investmentGoals: jsonb('investment_goals'),
   referenceCatalog: jsonb('reference_catalog'),
+  categorizationRules: jsonb('categorization_rules'),
+  fxRates: jsonb('fx_rates'),
+  uiMode: text('ui_mode'),
   syncRevision: integer('sync_revision').notNull().default(1),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

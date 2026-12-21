@@ -15,6 +15,9 @@ import {
   DebtReconciliationPayload,
   isAnnualRestAnnuityDebt,
   normalizeAbsAmount,
+  normalizeDebtPaymentBreakdown,
+  resolveEffectiveKprCoaForEngine,
+  toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
 import { formatCurrencyIDR } from '../utils/formatters';
 
@@ -67,6 +70,8 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
   const [shouldCorrectPayment, setShouldCorrectPayment] = useState<boolean>(false);
   const [selectedTxId, setSelectedTxId] = useState<string>('');
   const [interestPartInput, setInterestPartInput] = useState<string>('');
+  const [postGlAdjustment, setPostGlAdjustment] = useState<boolean>(true);
+  const [adjustmentDate, setAdjustmentDate] = useState<string>(() => toLocalYYYYMMDD());
 
   useEffect(() => {
     if (!debt) return;
@@ -74,6 +79,8 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
     const detectedAnnual = isAnnualRestAnnuityDebt(debt);
     setKprAnnuityMethod(debt.kprAnnuityMethod || (detectedAnnual ? 'annual' : 'monthly'));
     setKprInitialPrincipal(initialPlafonFromDebt > 0 ? String(initialPlafonFromDebt) : '');
+    setPostGlAdjustment(true);
+    setAdjustmentDate(toLocalYYYYMMDD());
 
     if (linkedPayments.length > 0) {
       const latest = linkedPayments[0];
@@ -117,6 +124,18 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
   const computedPrincipalPart = selectedTx
     ? Math.max(0, selectedTxAmount - clampedInterestPart)
     : 0;
+
+  const prevSelectedPrincipal =
+    shouldCorrectPayment && selectedTx
+      ? selectedTx.linkedKprBreakdown
+        ? normalizeDebtPaymentBreakdown(selectedTxAmount, selectedTx.linkedKprBreakdown).principalPart
+        : selectedTxAmount
+      : 0;
+  const principalChangeFromPaymentPatch =
+    shouldCorrectPayment && selectedTx ? computedPrincipalPart - prevSelectedPrincipal : 0;
+  const glResidualDelta = Math.round(balanceDelta + principalChangeFromPaymentPatch);
+  const effectiveCoa = resolveEffectiveKprCoaForEngine(kprCoaMapping, debt.kprCoaSnapshot);
+  const liabilityCoaCode = isKpr ? effectiveCoa.principalLiabilityCode : '2300';
 
   const handleRecalculateSplitFromScheme = () => {
     if (!selectedTx) return;
@@ -163,6 +182,8 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
               interestPart: clampedInterestPart,
             }
           : null,
+      postGlAdjustment,
+      adjustmentDate,
     });
     onClose();
   };
@@ -420,6 +441,69 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
               </div>
             )}
           </div>
+
+          {/* Section 3: Non-Cash GL Adjustment Preview & Control */}
+          {Math.abs(glResidualDelta) >= 1 && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={postGlAdjustment}
+                  onChange={(e) => setPostGlAdjustment(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Catat Jurnal Penyesuaian Non-Kas GL untuk Selisih Historis
+                  </span>
+                  <span className="text-xs text-slate-600 block mt-0.5">
+                    Menjaga Neraca Buku Besar ({liabilityCoaCode}) 100% sinkron dengan saldo utang baru tanpa mengubah saldo rekening bank.
+                  </span>
+                </div>
+              </label>
+
+              {postGlAdjustment && (
+                <div className="space-y-2.5 pt-2 border-t border-blue-200/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="reconcile-adj-date"
+                      className="text-xs font-semibold text-slate-700"
+                    >
+                      Tanggal Jurnal Penyesuaian
+                    </label>
+                    <input
+                      id="reconcile-adj-date"
+                      type="date"
+                      value={adjustmentDate}
+                      onChange={(e) => setAdjustmentDate(e.target.value)}
+                      className="px-2.5 py-1 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    />
+                  </div>
+                  <div className="rounded-lg bg-white border border-blue-200/80 p-2.5 text-xs space-y-1">
+                    <div className="font-semibold text-slate-700">
+                      Pratinjau Entri Jurnal Non-Kas:
+                    </div>
+                    <div className="flex items-center justify-between font-mono tabular-nums">
+                      <span className="text-slate-600">
+                        Debit {glResidualDelta < 0 ? `${liabilityCoaCode} (Utang)` : '3100 (Ekuitas Awal)'}
+                      </span>
+                      <strong className="text-slate-900">
+                        {formatCurrencyIDR(Math.abs(glResidualDelta))}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between font-mono tabular-nums">
+                      <span className="text-slate-600">
+                        Kredit {glResidualDelta < 0 ? '3100 (Ekuitas Awal)' : `${liabilityCoaCode} (Utang)`}
+                      </span>
+                      <strong className="text-slate-900">
+                        {formatCurrencyIDR(Math.abs(glResidualDelta))}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
             <button

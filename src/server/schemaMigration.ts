@@ -84,6 +84,7 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name text DEFAULT 'Pengguna'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS role text DEFAULT 'owner'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_codes_json text`,
+        `ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer NOT NULL DEFAULT 0`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean DEFAULT false`,
         `CREATE TABLE IF NOT EXISTS accounts (
           id text PRIMARY KEY,
@@ -166,6 +167,7 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reconciliation_evidence_confirmed_at text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reconciliation_actual_balance numeric(15, 2)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reconciliation_recorded_balance numeric(15, 2)`,
+        `ALTER TABLE transactions ALTER COLUMN account_id DROP NOT NULL`,
         `CREATE TABLE IF NOT EXISTS journal_entries (
           id text PRIMARY KEY,
           user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -344,6 +346,9 @@ export async function ensureTablesExist(): Promise<boolean> {
         )`,
         `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS sync_revision integer NOT NULL DEFAULT 1`,
         `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS reference_catalog jsonb`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS categorization_rules jsonb`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS fx_rates jsonb`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS ui_mode text`,
         `CREATE TABLE IF NOT EXISTS monthly_closing_statements (
           id text PRIMARY KEY,
           user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,

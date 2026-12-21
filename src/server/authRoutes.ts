@@ -17,10 +17,12 @@ import {
   hashRecoveryCodesAsync,
   isCsrfRequestValid,
   isSecureRequest,
+  isSessionTokenVersionValid,
   isValidUserId,
   signSessionToken,
   verifyPasswordAsync,
 } from './security';
+import { getFieldEncryptionStatus } from './fieldEncryption';
 import { ensureTablesExist } from './schemaMigration';
 import {
   isSchemaMigrationEndpointAllowed,
@@ -113,12 +115,14 @@ authRouter.get('/health', async (_req, res) => {
       tableReady,
       sslEnabled: publicDbConnectionMetadata.sslEnabled,
     });
+    const encryptionStatus = getFieldEncryptionStatus();
     res.json({
       status: 'ok',
       database: tableReady ? 'connected' : 'table_warning',
       latencyMs,
       details: tableNote,
       connection: publicDbConnectionMetadata,
+      encryption: encryptionStatus,
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
@@ -424,6 +428,7 @@ authRouter.post('/auth/register', async (req, res) => {
       username: cleanUsername,
       fullName: cleanFullName,
       email: userEmail,
+      tokenVersion: 0,
     });
     res.setHeader(
       'Set-Cookie',
@@ -549,6 +554,7 @@ authRouter.post('/auth/login', async (req, res) => {
       username: u.username,
       fullName: u.fullName,
       email: u.email || '',
+      tokenVersion: Number(u.tokenVersion ?? 0),
     });
     res.setHeader(
       'Set-Cookie',
@@ -641,14 +647,42 @@ authRouter.get('/auth/recovery-codes/status', async (req, res) => {
   }
 });
 
-// Generate 8 fresh one-time recovery codes (scrypt-hashed in PostgreSQL; plaintext returned ONCE)
+// Generate 8 fresh one-time recovery codes (scrypt-hashed in PostgreSQL; requires CSRF + currentPassword confirmation)
 authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
+  if (!isCsrfRequestValid(req)) {
+    return res.status(403).json({ error: 'Permintaan tidak valid (CSRF check gagal).' });
+  }
   const session = extractSessionFromRequest(req);
   if (!session) {
     return res.status(401).json({ error: 'Sesi login tidak valid.' });
   }
   try {
+    const currentPassword = String(req.body?.currentPassword || '').trim();
+    if (!currentPassword) {
+      return res.status(400).json({
+        error: 'Masukkan kata sandi saat ini untuk mengonfirmasi pembuatan kode pemulihan baru.',
+      });
+    }
+
     await ensureTablesExist();
+    const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+    if (found.length === 0) {
+      return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    }
+    if (!isSessionTokenVersionValid(session.tv, found[0].tokenVersion)) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
+      return res.status(401).json({ error: 'Sesi login telah dicabut. Silakan login kembali.' });
+    }
+
+    const { valid } = await verifyPasswordAsync(
+      currentPassword,
+      found[0].passwordHash,
+      found[0].password
+    );
+    if (!valid) {
+      return res.status(401).json({ error: 'Kata sandi saat ini tidak cocok.' });
+    }
+
     const codes = generateRecoveryCodes(8);
     const hashedJson = await hashRecoveryCodesAsync(codes);
     await db
@@ -724,10 +758,11 @@ authRouter.post('/auth/reset-password-with-recovery-code', async (req, res) => {
         password: '***',
         passwordHash: nextPasswordHash,
         recoveryCodesJson: consumption.updatedJson,
+        tokenVersion: sql`COALESCE(${users.tokenVersion}, 0) + 1`,
       })
       .where(eq(users.id, targetUser.id));
 
-    dbLogger.info('Password reset completed via one-time recovery code', {
+    dbLogger.info('Password reset completed via one-time recovery code (all active sessions revoked)', {
       action: 'auth_reset_recovery_code',
       userId: targetUser.id,
     });
@@ -761,6 +796,7 @@ authRouter.get('/auth/me', async (req, res) => {
         fullName: users.fullName,
         email: users.email,
         role: users.role,
+        tokenVersion: users.tokenVersion,
       })
       .from(users)
       .where(eq(users.id, session.userId))
@@ -771,16 +807,31 @@ authRouter.get('/auth/me', async (req, res) => {
         .status(401)
         .json({ authenticated: false, error: 'Akun sesi tidak lagi ditemukan.' });
     }
+    if (!isSessionTokenVersionValid(session.tv, rows[0].tokenVersion)) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
+      return res.status(401).json({
+        authenticated: false,
+        error: 'Sesi telah dicabut karena perubahan kata sandi. Silakan login kembali.',
+        code: 'SESSION_REVOKED',
+      });
+    }
     const role = normalizeWorkspaceRole(rows[0].role);
     const refreshedToken = signSessionToken({
       userId: rows[0].id,
       username: rows[0].username,
       fullName: rows[0].fullName,
       email: rows[0].email || '',
+      tokenVersion: Number(rows[0].tokenVersion ?? 0),
     });
     res.json({
       authenticated: true,
-      user: { ...rows[0], role },
+      user: {
+        id: rows[0].id,
+        username: rows[0].username,
+        fullName: rows[0].fullName,
+        email: rows[0].email,
+        role,
+      },
       sessionToken: refreshedToken,
     });
   } catch (error: any) {
@@ -823,11 +874,29 @@ authRouter.post('/auth/change-password', async (req, res) => {
       return res.status(401).json({ error: 'Password saat ini tidak cocok.' });
     }
     const nextHash = await hashPasswordAsync(newPassword);
+    const nextTokenVersion = Number(found[0].tokenVersion ?? 0) + 1;
     await db
       .update(users)
-      .set({ password: '***', passwordHash: nextHash })
+      .set({ password: '***', passwordHash: nextHash, tokenVersion: nextTokenVersion })
       .where(eq(users.id, session.userId));
-    res.json({ success: true, message: 'Password berhasil diperbarui.' });
+
+    // Re-issue fresh session for current caller while immediately revoking all other devices
+    const freshToken = signSessionToken({
+      userId: found[0].id,
+      username: found[0].username,
+      fullName: found[0].fullName,
+      email: found[0].email || '',
+      tokenVersion: nextTokenVersion,
+    });
+    res.setHeader(
+      'Set-Cookie',
+      buildSessionCookieHeader(freshToken, { isSecureContext: isSecureRequest(req) })
+    );
+    res.json({
+      success: true,
+      message: 'Password berhasil diperbarui dan semua sesi di perangkat lain telah dicabut.',
+      sessionToken: freshToken,
+    });
   } catch (error: any) {
     dbLogger.error('Change password error', error, {
       action: 'auth_change_password',

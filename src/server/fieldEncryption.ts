@@ -79,6 +79,47 @@ function getConfiguredPrimaryMasterKey(): string {
   return EPHEMERAL_FALLBACK_KEY;
 }
 
+export interface FieldEncryptionKeyStatus {
+  mode: 'explicit' | 'fallback_session' | 'fallback_database_url' | 'ephemeral';
+  isProductionSafe: boolean;
+  warning: string | null;
+}
+
+/**
+ * Mengembalikan status sumber kunci enkripsi tanpa membocorkan nilai kunci apa pun.
+ * Penting untuk memperingatkan operator bila DATA_ENCRYPTION_KEY belum diatur secara eksplisit.
+ */
+export function getFieldEncryptionStatus(env: NodeJS.ProcessEnv = process.env): FieldEncryptionKeyStatus {
+  const dedicated = (env.DATA_ENCRYPTION_KEY || '').trim();
+  if (dedicated.length >= 16) {
+    return { mode: 'explicit', isProductionSafe: true, warning: null };
+  }
+  const sessionSecret = (env.SESSION_SECRET || '').trim();
+  if (sessionSecret.length >= 16) {
+    return {
+      mode: 'fallback_session',
+      isProductionSafe: false,
+      warning:
+        'DATA_ENCRYPTION_KEY belum diatur; enkripsi kolom bergantung pada SESSION_SECRET. Atur DATA_ENCRYPTION_KEY permanen (>=32 karakter) agar rotasi SESSION_SECRET tidak memutus dekripsi data.',
+    };
+  }
+  const dbUrl = (env.DATABASE_URL || '').trim();
+  if (dbUrl.length >= 16) {
+    return {
+      mode: 'fallback_database_url',
+      isProductionSafe: false,
+      warning:
+        'DATA_ENCRYPTION_KEY belum diatur; enkripsi kolom bergantung pada DATABASE_URL. Segera atur DATA_ENCRYPTION_KEY permanen agar rotasi password database tidak membuat data terenkripsi gagal didekripsi.',
+    };
+  }
+  return {
+    mode: 'ephemeral',
+    isProductionSafe: false,
+    warning:
+      'DATA_ENCRYPTION_KEY belum diatur dan menggunakan kunci acak sementara per-restart. Data terenkripsi tidak akan bisa didekripsi setelah server restart.',
+  };
+}
+
 function getDecryptionKeyRing(options?: FieldCryptoOptions): string[] {
   const keys: string[] = [];
   const pushUnique = (candidate?: string | null) => {

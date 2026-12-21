@@ -33,6 +33,7 @@ export interface SessionPayload {
   username: string;
   fullName: string;
   email: string;
+  tv?: number;
   iat: number;
   exp: number;
 }
@@ -87,7 +88,7 @@ export async function verifyPasswordAsync(
  * Signs an authenticated session payload with HMAC-SHA256 (`base64url(payload).base64url(sig)`).
  */
 export function signSessionToken(
-  user: { userId: string; username: string; fullName: string; email?: string },
+  user: { userId: string; username: string; fullName: string; email?: string; tokenVersion?: number },
   ttlSeconds: number = DEFAULT_SESSION_TTL_SECONDS
 ): string {
   const now = Date.now();
@@ -96,6 +97,7 @@ export function signSessionToken(
     username: user.username,
     fullName: user.fullName,
     email: user.email || '',
+    tv: Number.isInteger(user.tokenVersion) && (user.tokenVersion as number) >= 0 ? user.tokenVersion : 0,
     iat: now,
     exp: now + Math.max(60, ttlSeconds) * 1000,
   };
@@ -105,6 +107,15 @@ export function signSessionToken(
     .update(encodedPayload)
     .digest('base64url');
   return `${encodedPayload}.${sig}`;
+}
+
+export function isSessionTokenVersionValid(
+  tokenVersionFromToken: number | undefined | null,
+  currentDbTokenVersion: number | undefined | null
+): boolean {
+  const tokenTv = Number.isInteger(tokenVersionFromToken) ? Number(tokenVersionFromToken) : 0;
+  const dbTv = Number.isInteger(currentDbTokenVersion) ? Number(currentDbTokenVersion) : 0;
+  return tokenTv === dbTv;
 }
 
 /**

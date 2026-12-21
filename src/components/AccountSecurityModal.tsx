@@ -45,6 +45,7 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   // Recovery codes state
   const [remainingRecoveryCodes, setRemainingRecoveryCodes] = useState<number | null>(null);
   const [generatedRecoveryCodes, setGeneratedRecoveryCodes] = useState<string[] | null>(null);
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
   const [isGeneratingCodes, setIsGeneratingCodes] = useState(false);
 
   // Delete account states (UU PDP)
@@ -63,11 +64,20 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   }, [isOpen, currentUser]);
 
   const handleRegenerateRecoveryCodes = async () => {
+    if (!recoveryPasswordConfirm.trim()) {
+      showToast({
+        type: 'warning',
+        title: 'Konfirmasi Password Diperlukan',
+        message: 'Masukkan kata sandi saat ini sebelum membuat kode pemulihan baru.',
+      });
+      return;
+    }
     setIsGeneratingCodes(true);
     try {
-      const res = await regenerateRecoveryCodesPostgres();
+      const res = await regenerateRecoveryCodesPostgres(recoveryPasswordConfirm.trim());
       setGeneratedRecoveryCodes(res.codes);
       setRemainingRecoveryCodes(res.remainingCount);
+      setRecoveryPasswordConfirm('');
       showToast({
         type: 'success',
         title: 'Kode Pemulihan Dibuat',
@@ -330,18 +340,34 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={isGeneratingCodes}
-                    onClick={handleRegenerateRecoveryCodes}
-                    className="w-full py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-bold cursor-pointer disabled:opacity-60"
-                  >
-                    {isGeneratingCodes
-                      ? 'Membuat 8 Kode Pemulihan...'
-                      : remainingRecoveryCodes && remainingRecoveryCodes > 0
-                        ? 'Buat Ulang 8 Kode Pemulihan Baru'
-                        : 'Aktifkan & Buat 8 Kode Pemulihan'}
-                  </button>
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="recovery-confirm-password"
+                      className="block text-xs font-bold text-slate-600"
+                    >
+                      Konfirmasi Password Saat Ini (Wajib untuk Buat Kode Pemulihan)
+                    </label>
+                    <input
+                      id="recovery-confirm-password"
+                      type="password"
+                      value={recoveryPasswordConfirm}
+                      onChange={(e) => setRecoveryPasswordConfirm(e.target.value)}
+                      placeholder="Masukkan password akun saat ini"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={isGeneratingCodes || !recoveryPasswordConfirm.trim()}
+                      onClick={handleRegenerateRecoveryCodes}
+                      className="w-full py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {isGeneratingCodes
+                        ? 'Membuat 8 Kode Pemulihan...'
+                        : remainingRecoveryCodes && remainingRecoveryCodes > 0
+                          ? 'Buat Ulang 8 Kode Pemulihan Baru'
+                          : 'Aktifkan & Buat 8 Kode Pemulihan'}
+                    </button>
+                  </div>
                 </div>
               )}
             </form>

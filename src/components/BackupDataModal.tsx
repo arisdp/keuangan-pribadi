@@ -68,10 +68,9 @@ interface BackupDataModalProps {
     monthlyClosings?: any[];
     sourceDocuments?: any[];
     auditPreparationItems?: any[];
-    dayBookEntries?: any[];
-    tdsBookingPayments?: any[];
-    partyReconciliations?: any[];
-    pettyCashEntries?: any[];
+    categorizationRules?: any[];
+    fxRates?: Record<string, number>;
+    uiMode?: string;
   };
   onRestoreData: (restoredData: any) => void;
   onOpenResetModal?: () => void;

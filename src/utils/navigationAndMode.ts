@@ -24,11 +24,11 @@ export function getUiModeCopy(uiMode: AppUiMode): UiModeCopy {
   const isPersonal = uiMode === 'personal';
   return {
     isPersonal,
-    modeShortLabel: isPersonal ? 'Personal' : 'Usaha',
-    modeFullLabel: isPersonal ? 'Mode Personal' : 'Mode Usaha & Audit',
+    modeShortLabel: isPersonal ? 'Ringkas' : 'Akuntansi',
+    modeFullLabel: isPersonal ? 'Mode Ringkas (Personal)' : 'Mode Akuntansi Lanjutan',
     modeSwitchTooltip: isPersonal
-      ? 'Sedang di Mode Personal (ringkas tanpa kode COA/PSAK). Klik untuk beralih ke Mode Usaha & Audit.'
-      : 'Sedang di Mode Usaha & Audit (lengkap dengan COA, Buku Besar, dan PSAK). Klik untuk beralih ke Mode Personal.',
+      ? 'Sedang di Mode Ringkas (Personal, tanpa kode COA/PSAK). Klik untuk mengaktifkan Mode Akuntansi Lanjutan.'
+      : 'Sedang di Mode Akuntansi Lanjutan (lengkap dengan COA, Buku Besar, dan Tutup Buku). Klik untuk kembali ke Mode Ringkas.',
     showCoaBadges: !isPersonal,
     showAccountingDiagnostics: !isPersonal,
     accountHistoryHeadingPrefix: isPersonal ? 'Riwayat Mutasi' : 'Histori Jurnal',

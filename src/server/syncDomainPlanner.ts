@@ -20,10 +20,6 @@ export type SyncTableGroup =
   | 'monthlyClosings'
   | 'sourceDocuments'
   | 'auditPreparationItems'
-  | 'dayBookEntries'
-  | 'tdsBookingPayments'
-  | 'partyReconciliations'
-  | 'pettyCashEntries'
   | 'masterConfig';
 
 export const ALL_SYNC_TABLE_GROUPS: readonly SyncTableGroup[] = [
@@ -41,10 +37,6 @@ export const ALL_SYNC_TABLE_GROUPS: readonly SyncTableGroup[] = [
   'monthlyClosings',
   'sourceDocuments',
   'auditPreparationItems',
-  'dayBookEntries',
-  'tdsBookingPayments',
-  'partyReconciliations',
-  'pettyCashEntries',
   'masterConfig',
 ] as const;
 
@@ -58,6 +50,7 @@ const MASTER_CONFIG_DOMAIN_KEYS = new Set([
   'referenceCatalog',
   'categorizationRules',
   'fxRates',
+  'uiMode',
 ]);
 
 const DIRECT_DOMAIN_TO_GROUP: Record<string, SyncTableGroup> = {
@@ -76,10 +69,6 @@ const DIRECT_DOMAIN_TO_GROUP: Record<string, SyncTableGroup> = {
   monthlyClosings: 'monthlyClosings',
   sourceDocuments: 'sourceDocuments',
   auditPreparationItems: 'auditPreparationItems',
-  dayBookEntries: 'dayBookEntries',
-  tdsBookingPayments: 'tdsBookingPayments',
-  partyReconciliations: 'partyReconciliations',
-  pettyCashEntries: 'pettyCashEntries',
 };
 
 export interface SelectiveSyncPlan {

@@ -1,7 +1,16 @@
 import express from 'express';
-import { publicDbConnectionMetadata, isDatabaseConfigured } from '../db';
+import { db, publicDbConnectionMetadata, isDatabaseConfigured } from '../db';
+import { eq } from 'drizzle-orm';
+import { users } from '../db/schema';
 import { formatSafeServerError } from '../utils/dbLogger';
-import { extractSessionFromRequest, isCsrfRequestValid, isValidUserId } from './security';
+import {
+  buildClearSessionCookieHeader,
+  extractSessionFromRequest,
+  isCsrfRequestValid,
+  isSecureRequest,
+  isSessionTokenVersionValid,
+  isValidUserId,
+} from './security';
 import { ensureTablesExist, ensureUserExists, fixFkConstraints } from './schemaMigration';
 import { authRouter } from './authRoutes';
 import { syncRouter } from './syncRoutes';
@@ -36,8 +45,8 @@ apiRouter.use((req, res, next) => {
 // Public + self-guarded auth & diagnostic endpoints
 apiRouter.use(authRouter);
 
-// Strict authentication + CSRF middleware for all data routes (/sync, /transactions, etc.)
-apiRouter.use((req, res, next) => {
+// Strict authentication + tokenVersion revocation + CSRF middleware for all data routes
+apiRouter.use(async (req, res, next) => {
   if (req.path.startsWith('/auth/') || req.path === '/health') {
     return next();
   }
@@ -55,6 +64,25 @@ apiRouter.use((req, res, next) => {
       error: 'Sesi login Anda telah berakhir atau tidak valid. Silakan login kembali.',
       code: 'AUTH_SESSION_REQUIRED',
     });
+  }
+
+  try {
+    const userRows = await db
+      .select({ tokenVersion: users.tokenVersion })
+      .from(users)
+      .where(eq(users.id, session.userId))
+      .limit(1);
+
+    if (userRows.length > 0 && !isSessionTokenVersionValid(session.tv, userRows[0].tokenVersion)) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
+      return res.status(401).json({
+        error: 'Sesi login telah dicabut karena perubahan kata sandi. Silakan login kembali.',
+        code: 'SESSION_REVOKED',
+      });
+    }
+  } catch (err) {
+    // Allow schema migration bootstrap to run cleanly if token_version column is still migrating
+    console.warn('[Auth Middleware] tokenVersion check deferred:', formatSafeServerError(err).code);
   }
 
   (req as any).userId = session.userId;

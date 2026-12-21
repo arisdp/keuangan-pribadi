@@ -24,6 +24,14 @@ import {
   validateAndParseReceiptUpload,
 } from './receiptRoutes';
 import { aiRouter } from './aiRoutes';
+import {
+  computeAccountSignedDelta,
+  computeNextAccountBalances,
+} from './transactionRoutes';
+import {
+  planRemovedIds,
+  resolveSyncTransactionAccountId,
+} from './syncRoutes';
 import type { WorkspaceRole } from '../types';
 
 function testAuthAndCsrfMiddleware(
@@ -436,3 +444,113 @@ test('Modular aiRouter mounts all 3 domain sub-routers cleanly', () => {
   const stack = (aiRouter as any).stack || [];
   assert.equal(stack.length, 3, 'aiRouter should mount exactly 3 domain sub-routers');
 });
+
+test('Incremental CRUD account delta updates both currentBalance and usedLimit atomically for credit accounts', () => {
+  // Expense on credit card decreases available limit (currentBalance) and increases usedLimit
+  const expenseDelta = computeAccountSignedDelta('expense', 1_500_000);
+  assert.equal(expenseDelta, -1_500_000);
+
+  const afterExpense = computeNextAccountBalances({
+    type: 'credit',
+    startingBalance: 10_000_000,
+    creditLimit: 10_000_000,
+    currentBalance: 8_000_000,
+    signedDelta: expenseDelta,
+  });
+  assert.equal(afterExpense.nextBalance, 6_500_000);
+  assert.equal(afterExpense.nextUsedLimit, 3_500_000);
+
+  // Payment/income to credit card restores available limit and lowers usedLimit
+  const repaymentDelta = computeAccountSignedDelta('income', 2_000_000);
+  assert.equal(repaymentDelta, 2_000_000);
+
+  const afterRepayment = computeNextAccountBalances({
+    type: 'credit',
+    startingBalance: 10_000_000,
+    creditLimit: 10_000_000,
+    currentBalance: 6_500_000,
+    signedDelta: repaymentDelta,
+  });
+  assert.equal(afterRepayment.nextBalance, 8_500_000);
+  assert.equal(afterRepayment.nextUsedLimit, 1_500_000);
+
+  // Regular bank account keeps nextUsedLimit undefined
+  const afterBankSpend = computeNextAccountBalances({
+    type: 'bank',
+    startingBalance: 20_000_000,
+    creditLimit: null,
+    currentBalance: 15_000_000,
+    signedDelta: -250_000,
+  });
+  assert.equal(afterBankSpend.nextBalance, 14_750_000);
+  assert.equal(afterBankSpend.nextUsedLimit, undefined);
+});
+
+test('Sync domain planner excludes removed corporate ERP tables and maps uiMode, categorizationRules, and fxRates to masterConfig', () => {
+  const groups = new Set<string>(ALL_SYNC_TABLE_GROUPS);
+  assert.equal(groups.has('dayBookEntries'), false);
+  assert.equal(groups.has('tdsBookingPayments'), false);
+  assert.equal(groups.has('partyReconciliations'), false);
+  assert.equal(groups.has('pettyCashEntries'), false);
+
+  const plan = planSelectiveSyncDomains({
+    dirtyDomains: ['uiMode', 'categorizationRules', 'fxRates'],
+    forceFullSync: false,
+    isFirstRevision: false,
+  });
+  assert.equal(plan.isSelective, true);
+  assert.deepEqual(plan.appliedDomains, ['masterConfig']);
+  assert.equal(plan.groups.has('transactions'), false);
+});
+
+test('resolveSyncTransactionAccountId preserves NULL for non-cash adjusting entries and never pollutes fallback accounts', () => {
+  const validAccounts = new Set(['u1:acc-bca', 'u1:acc-gopay']);
+  const scope = (rawId: string) => (rawId.startsWith('u1:') ? rawId : `u1:${rawId}`);
+
+  // Valid cash transaction resolves to scoped account ID
+  assert.equal(
+    resolveSyncTransactionAccountId({
+      rawAccountId: 'acc-bca',
+      isAdjustment: false,
+      validAccountIds: validAccounts,
+      fallbackAccountId: 'u1:acc-bca',
+      scopeAccountId: scope,
+    }),
+    'u1:acc-bca'
+  );
+
+  // Non-cash adjusting entry with empty accountId MUST stay null (never polluted with fallbackAccountId)
+  assert.equal(
+    resolveSyncTransactionAccountId({
+      rawAccountId: '',
+      isAdjustment: true,
+      validAccountIds: validAccounts,
+      fallbackAccountId: 'u1:acc-bca',
+      scopeAccountId: scope,
+    }),
+    null
+  );
+
+  // Transaction with empty or orphaned accountId when accounts list is empty stays null instead of being wiped
+  assert.equal(
+    resolveSyncTransactionAccountId({
+      rawAccountId: 'acc-deleted',
+      isAdjustment: false,
+      validAccountIds: new Set(),
+      fallbackAccountId: undefined,
+      scopeAccountId: scope,
+    }),
+    null
+  );
+});
+
+test('planRemovedIds identifies only truly deleted records for diff-based UPSERT sync', () => {
+  const existing = ['u1:tx-1', 'u1:tx-2', 'u1:tx-3'];
+  const incoming = ['u1:tx-1', 'u1:tx-3', 'u1:tx-4'];
+  assert.deepEqual(planRemovedIds(existing, incoming), ['u1:tx-2']);
+
+  // When nothing was removed, returns empty array (zero deletes needed)
+  assert.deepEqual(planRemovedIds(['u1:tx-1'], ['u1:tx-1', 'u1:tx-2']), []);
+});
+
+

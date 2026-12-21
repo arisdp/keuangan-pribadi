@@ -8,6 +8,7 @@ import {
   safeDecryptFieldValue,
   encryptTableRow,
   decryptTableRow,
+  getFieldEncryptionStatus,
 } from './fieldEncryption';
 
 const TEST_MASTER_KEY = 'test-master-encryption-key-0123456789abcdef';
@@ -154,4 +155,35 @@ describe('server fieldEncryption (AES-256-GCM + HKDF per-user)', () => {
     });
     assert.deepEqual(decryptedDoc, rawDoc);
   });
+
+  it('reports non-secret encryption key mode diagnostics cleanly across explicit, fallback, and ephemeral configs', () => {
+    const explicit = getFieldEncryptionStatus({
+      DATA_ENCRYPTION_KEY: 'super-secret-explicit-key-value',
+      SESSION_SECRET: 'fallback-session-secret',
+      DATABASE_URL: 'postgres://user:pass@localhost/db',
+    });
+    assert.equal(explicit.mode, 'explicit');
+    assert.equal(explicit.isProductionSafe, true);
+    assert.equal(explicit.warning, null);
+
+    const fallbackSession = getFieldEncryptionStatus({
+      SESSION_SECRET: 'secret-session-val',
+    });
+    assert.equal(fallbackSession.mode, 'fallback_session');
+    assert.equal(fallbackSession.isProductionSafe, false);
+    assert.ok(fallbackSession.warning && !fallbackSession.warning.includes('secret-session-val'));
+
+    const fallbackDb = getFieldEncryptionStatus({
+      DATABASE_URL: 'postgres://user:mySecretPass@localhost/db',
+    });
+    assert.equal(fallbackDb.mode, 'fallback_database_url');
+    assert.equal(fallbackDb.isProductionSafe, false);
+    assert.ok(fallbackDb.warning && !fallbackDb.warning.includes('mySecretPass'));
+
+    const ephemeral = getFieldEncryptionStatus({});
+    assert.equal(ephemeral.mode, 'ephemeral');
+    assert.equal(ephemeral.isProductionSafe, false);
+    assert.ok(ephemeral.warning && ephemeral.warning.includes('DATA_ENCRYPTION_KEY'));
+  });
 });
+

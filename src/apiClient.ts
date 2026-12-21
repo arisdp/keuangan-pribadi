@@ -811,6 +811,9 @@ export const changePasswordPostgres = async (currentPassword: string, newPasswor
     throw new Error(intercepted.userMessage);
   }
 
+  if (typeof result.data?.sessionToken === 'string') {
+    setInMemorySessionToken(result.data.sessionToken);
+  }
   logClientInteraction({
     action: 'POST /api/db/auth/change-password',
     status: 'SUCCESS',
@@ -1332,6 +1335,19 @@ export const fetchPaginatedTransactionsPostgres = async (
   return result.data;
 };
 
+export interface IncrementalTransactionCrudResult {
+  ok: boolean;
+  item?: any;
+  deleted?: boolean;
+  id?: string;
+  syncRevision?: number;
+  isConflict?: boolean;
+  currentRevision?: number;
+  isUnauthorized?: boolean;
+  isForbiddenRole?: boolean;
+  error?: string;
+}
+
 export const createTransactionPostgres = async (payload: {
   id?: string;
   date: string;
@@ -1341,8 +1357,15 @@ export const createTransactionPostgres = async (payload: {
   description: string;
   amount: number;
   receiptType?: string;
-}): Promise<{ item: any; syncRevision?: number }> => {
-  const result = await apiFetchJson<{ item: any; syncRevision?: number; error?: string }>(
+  expectedRevision?: number | null;
+}): Promise<IncrementalTransactionCrudResult> => {
+  const result = await apiFetchJson<{
+    item?: any;
+    syncRevision?: number;
+    currentRevision?: number;
+    code?: string;
+    error?: string;
+  }>(
     '/api/db/transactions',
     {
       method: 'POST',
@@ -1351,10 +1374,17 @@ export const createTransactionPostgres = async (payload: {
     },
     'Gagal menyimpan transaksi baru.'
   );
-  if (!result.ok || !result.data) {
-    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal menyimpan transaksi.');
+  if (result.ok && result.data) {
+    return { ok: true, item: result.data.item, syncRevision: result.data.syncRevision };
   }
-  return result.data;
+  return {
+    ok: false,
+    isUnauthorized: result.status === 401,
+    isConflict: result.status === 409 || result.data?.code === 'SYNC_REVISION_CONFLICT',
+    currentRevision: result.data?.currentRevision,
+    isForbiddenRole: result.status === 403 || result.data?.code === 'FORBIDDEN_ROLE',
+    error: result.data?.error || result.error?.userMessage || 'Gagal menyimpan transaksi.',
+  };
 };
 
 export const updateTransactionPostgres = async (
@@ -1366,9 +1396,16 @@ export const updateTransactionPostgres = async (
     amount: number;
     type: 'income' | 'expense' | 'saving' | 'investment';
     accountId: string;
+    expectedRevision: number | null;
   }>
-): Promise<{ item: any; syncRevision?: number }> => {
-  const result = await apiFetchJson<{ item: any; syncRevision?: number; error?: string }>(
+): Promise<IncrementalTransactionCrudResult> => {
+  const result = await apiFetchJson<{
+    item?: any;
+    syncRevision?: number;
+    currentRevision?: number;
+    code?: string;
+    error?: string;
+  }>(
     `/api/db/transactions/${encodeURIComponent(id)}`,
     {
       method: 'PATCH',
@@ -1377,27 +1414,58 @@ export const updateTransactionPostgres = async (
     },
     'Gagal memperbarui transaksi.'
   );
-  if (!result.ok || !result.data) {
-    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal memperbarui transaksi.');
+  if (result.ok && result.data) {
+    return { ok: true, item: result.data.item, syncRevision: result.data.syncRevision };
   }
-  return result.data;
+  return {
+    ok: false,
+    isUnauthorized: result.status === 401,
+    isConflict: result.status === 409 || result.data?.code === 'SYNC_REVISION_CONFLICT',
+    currentRevision: result.data?.currentRevision,
+    isForbiddenRole: result.status === 403 || result.data?.code === 'FORBIDDEN_ROLE',
+    error: result.data?.error || result.error?.userMessage || 'Gagal memperbarui transaksi.',
+  };
 };
 
 export const deleteTransactionPostgres = async (
-  id: string
-): Promise<{ deleted: boolean; id: string; syncRevision?: number }> => {
-  const result = await apiFetchJson<{ deleted: boolean; id: string; syncRevision?: number; error?: string }>(
+  id: string,
+  expectedRevision?: number | null
+): Promise<IncrementalTransactionCrudResult> => {
+  const extraHeaders: Record<string, string> = {};
+  if (expectedRevision !== undefined && expectedRevision !== null) {
+    extraHeaders['X-Expected-Revision'] = String(expectedRevision);
+  }
+  const result = await apiFetchJson<{
+    deleted?: boolean;
+    id?: string;
+    syncRevision?: number;
+    currentRevision?: number;
+    code?: string;
+    error?: string;
+  }>(
     `/api/db/transactions/${encodeURIComponent(id)}`,
     {
       method: 'DELETE',
-      headers: buildSecureDbHeaders(),
+      headers: buildSecureDbHeaders(extraHeaders),
     },
     'Gagal menghapus transaksi.'
   );
-  if (!result.ok || !result.data) {
-    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal menghapus transaksi.');
+  if (result.ok && result.data) {
+    return {
+      ok: true,
+      deleted: result.data.deleted,
+      id: result.data.id,
+      syncRevision: result.data.syncRevision,
+    };
   }
-  return result.data;
+  return {
+    ok: false,
+    isUnauthorized: result.status === 401,
+    isConflict: result.status === 409 || result.data?.code === 'SYNC_REVISION_CONFLICT',
+    currentRevision: result.data?.currentRevision,
+    isForbiddenRole: result.status === 403 || result.data?.code === 'FORBIDDEN_ROLE',
+    error: result.data?.error || result.error?.userMessage || 'Gagal menghapus transaksi.',
+  };
 };
 
 export const getRecoveryCodesStatusPostgres = async (): Promise<{
@@ -1419,7 +1487,9 @@ export const getRecoveryCodesStatusPostgres = async (): Promise<{
   return result.data;
 };
 
-export const regenerateRecoveryCodesPostgres = async (): Promise<{
+export const regenerateRecoveryCodesPostgres = async (
+  currentPassword: string
+): Promise<{
   success: boolean;
   codes: string[];
   remainingCount: number;
@@ -1431,7 +1501,11 @@ export const regenerateRecoveryCodesPostgres = async (): Promise<{
     error?: string;
   }>(
     '/api/db/auth/recovery-codes/regenerate',
-    { method: 'POST', headers: buildSecureDbHeaders() },
+    {
+      method: 'POST',
+      headers: buildSecureDbHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ currentPassword }),
+    },
     'Gagal membuat kode pemulihan baru.'
   );
   if (!result.ok || !result.data) {

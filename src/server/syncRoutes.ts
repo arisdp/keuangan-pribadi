@@ -21,10 +21,6 @@ import {
   monthlyClosingStatements,
   sourceDocumentFilings,
   auditPreparationItems,
-  dayBookEntries,
-  tdsBookingPayments,
-  partyLedgerReconciliations,
-  pettyCashEntries,
 } from '../db/schema';
 import { formatSafeServerError } from '../utils/dbLogger';
 import {
@@ -155,6 +151,42 @@ function deduplicateById<T extends { id: string }>(arr: T[]): T[] {
   return Array.from(new Map(arr.map((item) => [item.id, item])).values());
 }
 
+/**
+ * Resolves the safe PostgreSQL accountId for a transaction row during sync.
+ * - Non-cash adjusting entries or any transaction without an accountId stay `null`
+ *   instead of being silently assigned to another bank account (`fallbackAccountId`).
+ * - If accounts are empty or an account was removed, transactions are preserved with `null`
+ *   rather than being wiped or reassigned to an unrelated wallet.
+ */
+export function resolveSyncTransactionAccountId(params: {
+  rawAccountId?: string | null;
+  isAdjustment?: boolean;
+  validAccountIds: ReadonlySet<string>;
+  fallbackAccountId?: string;
+  scopeAccountId: (rawId: string) => string;
+}): string | null {
+  const trimmed = typeof params.rawAccountId === 'string' ? params.rawAccountId.trim() : '';
+  if (!trimmed) {
+    return null;
+  }
+  const scoped = params.scopeAccountId(trimmed);
+  if (params.validAccountIds.has(scoped)) {
+    return scoped;
+  }
+  return null;
+}
+
+/**
+ * Computes which IDs should be removed during diff-based UPSERT sync.
+ */
+export function planRemovedIds(
+  existingIds: readonly string[],
+  incomingIds: readonly string[]
+): string[] {
+  const incomingSet = new Set(incomingIds);
+  return existingIds.filter((id) => !incomingSet.has(id));
+}
+
 // Full state sync GET
 syncRouter.get('/sync', async (req, res) => {
   try {
@@ -192,10 +224,6 @@ syncRouter.get('/sync', async (req, res) => {
       allMonthlyClosings,
       allSourceDocuments,
       allAuditPrepItems,
-      allDayBookEntries,
-      allTdsBookingPayments,
-      allPartyReconciliations,
-      allPettyCashEntries,
     ] = await Promise.all([
       db.select().from(accounts).where(eq(accounts.userId, userId)),
       db.select().from(transactions).where(eq(transactions.userId, userId)),
@@ -213,10 +241,6 @@ syncRouter.get('/sync', async (req, res) => {
       db.select().from(monthlyClosingStatements).where(eq(monthlyClosingStatements.userId, userId)),
       db.select().from(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId)),
       db.select().from(auditPreparationItems).where(eq(auditPreparationItems.userId, userId)),
-      db.select().from(dayBookEntries).where(eq(dayBookEntries.userId, userId)),
-      db.select().from(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId)),
-      db.select().from(partyLedgerReconciliations).where(eq(partyLedgerReconciliations.userId, userId)),
-      db.select().from(pettyCashEntries).where(eq(pettyCashEntries.userId, userId)),
     ]);
 
     const userInvestmentIds = allInvestments.map((i) => i.id);
@@ -266,10 +290,6 @@ syncRouter.get('/sync', async (req, res) => {
       allMonthlyClosings.length > 0 ||
       allSourceDocuments.length > 0 ||
       allAuditPrepItems.length > 0 ||
-      allDayBookEntries.length > 0 ||
-      allTdsBookingPayments.length > 0 ||
-      allPartyReconciliations.length > 0 ||
-      allPettyCashEntries.length > 0 ||
       Boolean(masterCfg);
 
     res.json({
@@ -279,9 +299,13 @@ syncRouter.get('/sync', async (req, res) => {
       fieldEncryptionActive: true,
       dedicatedEncryptionKeyConfigured: isDedicatedEncryptionKeyConfigured(),
       accounts: allAccounts.map((row) => decryptTableRow('accounts', mapToNum(row), userId)),
-      transactions: allTransactions.map((row) =>
-        decryptTableRow('transactions', mapToNum(row), userId)
-      ),
+      transactions: allTransactions.map((row) => {
+        const mapped = decryptTableRow('transactions', mapToNum(row), userId);
+        return {
+          ...mapped,
+          accountId: mapped.accountId ?? '',
+        };
+      }),
       budgets: allBudgets.map((b: any) => {
         const mapped = mapToNum(b);
         mapped.limit = mapped.limitAmount;
@@ -317,23 +341,6 @@ syncRouter.get('/sync', async (req, res) => {
       auditPreparationItems: allAuditPrepItems.map((row) =>
         decryptTableRow('audit_preparation_items', mapToNum(row), userId)
       ),
-      dayBookEntries: allDayBookEntries.map((row) =>
-        decryptTableRow('day_book_entries', mapToNum(row), userId)
-      ),
-      tdsBookingPayments: allTdsBookingPayments.map((row) =>
-        decryptTableRow('tds_booking_payments', mapToNum(row), userId)
-      ),
-      partyReconciliations: allPartyReconciliations.map((row) =>
-        decryptTableRow('party_ledger_reconciliations', mapToNum(row), userId)
-      ),
-      pettyCashEntries: allPettyCashEntries.map((row) => {
-        const mapped = decryptTableRow('petty_cash_entries', mapToNum(row), userId);
-        return {
-          ...mapped,
-          physicalCount: mapped.physicalCount !== undefined ? mapped.physicalCount : null,
-          countVariance: mapped.countVariance !== undefined ? mapped.countVariance : null,
-        };
-      }),
       coaList: Array.isArray(masterCfg?.coaList) ? masterCfg.coaList : null,
       masterCategories: Array.isArray(masterCfg?.masterCategories)
         ? masterCfg.masterCategories
@@ -350,6 +357,15 @@ syncRouter.get('/sync', async (req, res) => {
       referenceCatalog:
         masterCfg?.referenceCatalog && typeof masterCfg.referenceCatalog === 'object'
           ? masterCfg.referenceCatalog
+          : null,
+      categorizationRules: Array.isArray(masterCfg?.categorizationRules)
+        ? masterCfg.categorizationRules
+        : null,
+      fxRates:
+        masterCfg?.fxRates && typeof masterCfg.fxRates === 'object' ? masterCfg.fxRates : null,
+      uiMode:
+        masterCfg?.uiMode === 'personal' || masterCfg?.uiMode === 'advanced'
+          ? masterCfg.uiMode
           : null,
     });
   } catch (error: any) {
@@ -579,131 +595,187 @@ syncRouter.post(
             fallbackAccountId = existingAccRows[0]?.id;
           }
 
-          // 2. TRANSACTIONS (only when dirty)
-          if (shouldSync('transactions')) {
-            await tx.delete(transactions).where(eq(transactions.userId, userId));
-            if (fallbackAccountId) {
-              const mappedTransactions = (body.transactions || []).map((t: any, idx: number) => {
-                const mappedAccId = t.accountId ? ensureUserScopedId(t.accountId, 'acc', 0) : null;
-                const finalAccId =
-                  mappedAccId && validAccountIds.has(mappedAccId)
-                    ? mappedAccId
-                    : fallbackAccountId;
-                let mappedLinkedDebtId: string | null = null;
-                if (t.linkedDebtId && typeof t.linkedDebtId === 'string') {
-                  if (t.linkedDebtId.startsWith('acc-debt-')) {
-                    const targetAccRaw = t.linkedDebtId.slice('acc-debt-'.length);
-                    mappedLinkedDebtId = `acc-debt-${ensureUserScopedId(targetAccRaw, 'acc', 0)}`;
-                  } else {
-                    mappedLinkedDebtId = ensureUserScopedId(t.linkedDebtId, 'debt', 0);
-                  }
-                }
-                return {
-                  id: ensureUserScopedId(t.id, 'tx', idx),
-                  userId,
-                  date: String(t.date || new Date().toISOString().split('T')[0]),
-                  accountId: finalAccId,
-                  type: String(t.type || 'expense'),
-                  receiptType: t.receiptType ? String(t.receiptType) : null,
-                  category: String(t.category || 'Lainnya'),
-                  description: String(t.description || ''),
-                  amount: safeNumberString(t.amount, '0'),
-                  linkedDebtId: mappedLinkedDebtId,
-                  linkedDebtAction: t.linkedDebtAction ? String(t.linkedDebtAction) : null,
-                  linkedInvestmentId: t.linkedInvestmentId
-                    ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0)
-                    : null,
-                  linkedInvestmentAction: t.linkedInvestmentAction
-                    ? String(t.linkedInvestmentAction)
-                    : null,
-                  investmentCostBasis: safeNullableNumberString(t.investmentCostBasis),
-                  investmentFeeOrTax: safeNullableNumberString(t.investmentFeeOrTax),
-                  investmentTaxTreatment: t.investmentTaxTreatment
-                    ? String(t.investmentTaxTreatment)
-                    : null,
-                  investmentCostBasisReference: t.investmentCostBasisReference
-                    ? String(t.investmentCostBasisReference)
-                    : null,
-                  investmentCostBasisConfirmedAt: t.investmentCostBasisConfirmedAt
-                    ? String(t.investmentCostBasisConfirmedAt)
-                    : null,
-                  linkedFixedAssetId: t.linkedFixedAssetId
-                    ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0)
-                    : null,
-                  linkedFixedAssetAction: t.linkedFixedAssetAction
-                    ? String(t.linkedFixedAssetAction)
-                    : null,
-                  linkedEmergencyTxId: t.linkedEmergencyTxId
-                    ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0)
-                    : null,
-                  unitPrice: safeNullableNumberString(t.unitPrice),
-                  units: safeNullableNumberString(t.units),
-                  unitName: t.unitName ? String(t.unitName) : null,
-                  isAdjustment: Boolean(t.isAdjustment),
-                  adjustmentType: t.adjustmentType ? String(t.adjustmentType) : null,
-                  reversalOfTxId: t.reversalOfTxId
-                    ? ensureUserScopedId(t.reversalOfTxId, 'tx', 0)
-                    : null,
-                  reconciliationEvidenceReference: t.reconciliationEvidenceReference
-                    ? String(t.reconciliationEvidenceReference)
-                    : null,
-                  reconciliationEvidenceConfirmedAt: t.reconciliationEvidenceConfirmedAt
-                    ? String(t.reconciliationEvidenceConfirmedAt)
-                    : null,
-                  reconciliationActualBalance:
-                    t.reconciliationActualBalance != null
-                      ? Number(t.reconciliationActualBalance)
-                      : null,
-                  reconciliationRecordedBalance:
-                    t.reconciliationRecordedBalance != null
-                      ? Number(t.reconciliationRecordedBalance)
-                      : null,
-                  adjustmentPeriodKey: t.adjustmentPeriodKey ? String(t.adjustmentPeriodKey) : null,
-                  adjustmentRatePct: safeNullableNumberString(t.adjustmentRatePct),
-                  adjustmentDurationDays: safeNullableInt(t.adjustmentDurationDays),
-                  linkedFixedAssetAdjustmentId: t.linkedFixedAssetAdjustmentId
-                    ? String(t.linkedFixedAssetAdjustmentId)
-                    : null,
-                  previousRateEffectiveDate: t.previousRateEffectiveDate
-                    ? String(t.previousRateEffectiveDate)
-                    : null,
-                  coaDebitCode: t.coaDebitCode ? String(t.coaDebitCode) : null,
-                  coaCreditCode: t.coaCreditCode ? String(t.coaCreditCode) : null,
-                  linkedKprBreakdown:
-                    t.linkedKprBreakdown && typeof t.linkedKprBreakdown === 'object'
-                      ? t.linkedKprBreakdown
-                      : null,
-                  linkedAccountId: t.linkedAccountId
-                    ? ensureUserScopedId(t.linkedAccountId, 'acc', 0)
-                    : null,
-                  debtDisbursementMode: t.debtDisbursementMode
-                    ? String(t.debtDisbursementMode)
-                    : null,
-                  debtDisbursementCoaCode: t.debtDisbursementCoaCode
-                    ? String(t.debtDisbursementCoaCode)
-                    : null,
-                  entityId: 'personal',
-                  receiptStorageKey: t.receiptStorageKey ? String(t.receiptStorageKey) : null,
-                  receiptStorageProvider: t.receiptStorageProvider
-                    ? String(t.receiptStorageProvider)
-                    : null,
-                };
+          // 2. TRANSACTIONS — Safe diff-based UPSERT + delete-only-removed IDs (no blanket wipe, preserves nullable accountId for non-cash adjustments)
+          if (shouldSync('transactions') && Array.isArray(body.transactions)) {
+            const mappedTransactions = body.transactions.map((t: any, idx: number) => {
+              const isAdj = Boolean(t.isAdjustment);
+              const finalAccId = resolveSyncTransactionAccountId({
+                rawAccountId: t.accountId,
+                isAdjustment: isAdj,
+                validAccountIds,
+                fallbackAccountId,
+                scopeAccountId: (rawId) => ensureUserScopedId(rawId, 'acc', 0),
               });
-              const uniqueTransactions = deduplicateById(mappedTransactions).map((row) =>
-                encryptTableRow('transactions', row, userId)
-              );
-              if (uniqueTransactions.length > 0) {
-                await tx
-                  .insert(transactions)
-                  .values(uniqueTransactions as any)
-                  .onConflictDoNothing();
+              let mappedLinkedDebtId: string | null = null;
+              if (t.linkedDebtId && typeof t.linkedDebtId === 'string') {
+                if (t.linkedDebtId.startsWith('acc-debt-')) {
+                  const targetAccRaw = t.linkedDebtId.slice('acc-debt-'.length);
+                  mappedLinkedDebtId = `acc-debt-${ensureUserScopedId(targetAccRaw, 'acc', 0)}`;
+                } else {
+                  mappedLinkedDebtId = ensureUserScopedId(t.linkedDebtId, 'debt', 0);
+                }
               }
+              return {
+                id: ensureUserScopedId(t.id, 'tx', idx),
+                userId,
+                date: String(t.date || new Date().toISOString().split('T')[0]),
+                accountId: finalAccId,
+                type: String(t.type || 'expense'),
+                receiptType: t.receiptType ? String(t.receiptType) : null,
+                category: String(t.category || 'Lainnya'),
+                description: String(t.description || ''),
+                amount: safeNumberString(t.amount, '0'),
+                linkedDebtId: mappedLinkedDebtId,
+                linkedDebtAction: t.linkedDebtAction ? String(t.linkedDebtAction) : null,
+                linkedInvestmentId: t.linkedInvestmentId
+                  ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0)
+                  : null,
+                linkedInvestmentAction: t.linkedInvestmentAction
+                  ? String(t.linkedInvestmentAction)
+                  : null,
+                investmentCostBasis: safeNullableNumberString(t.investmentCostBasis),
+                investmentFeeOrTax: safeNullableNumberString(t.investmentFeeOrTax),
+                investmentTaxTreatment: t.investmentTaxTreatment
+                  ? String(t.investmentTaxTreatment)
+                  : null,
+                investmentCostBasisReference: t.investmentCostBasisReference
+                  ? String(t.investmentCostBasisReference)
+                  : null,
+                investmentCostBasisConfirmedAt: t.investmentCostBasisConfirmedAt
+                  ? String(t.investmentCostBasisConfirmedAt)
+                  : null,
+                linkedFixedAssetId: t.linkedFixedAssetId
+                  ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0)
+                  : null,
+                linkedFixedAssetAction: t.linkedFixedAssetAction
+                  ? String(t.linkedFixedAssetAction)
+                  : null,
+                linkedEmergencyTxId: t.linkedEmergencyTxId
+                  ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0)
+                  : null,
+                unitPrice: safeNullableNumberString(t.unitPrice),
+                units: safeNullableNumberString(t.units),
+                unitName: t.unitName ? String(t.unitName) : null,
+                isAdjustment: isAdj,
+                adjustmentType: t.adjustmentType ? String(t.adjustmentType) : null,
+                reversalOfTxId: t.reversalOfTxId
+                  ? ensureUserScopedId(t.reversalOfTxId, 'tx', 0)
+                  : null,
+                reconciliationEvidenceReference: t.reconciliationEvidenceReference
+                  ? String(t.reconciliationEvidenceReference)
+                  : null,
+                reconciliationEvidenceConfirmedAt: t.reconciliationEvidenceConfirmedAt
+                  ? String(t.reconciliationEvidenceConfirmedAt)
+                  : null,
+                reconciliationActualBalance: safeNullableNumberString(t.reconciliationActualBalance),
+                reconciliationRecordedBalance: safeNullableNumberString(t.reconciliationRecordedBalance),
+                adjustmentPeriodKey: t.adjustmentPeriodKey ? String(t.adjustmentPeriodKey) : null,
+                adjustmentRatePct: safeNullableNumberString(t.adjustmentRatePct),
+                adjustmentDurationDays: safeNullableInt(t.adjustmentDurationDays),
+                linkedFixedAssetAdjustmentId: t.linkedFixedAssetAdjustmentId
+                  ? String(t.linkedFixedAssetAdjustmentId)
+                  : null,
+                previousRateEffectiveDate: t.previousRateEffectiveDate
+                  ? String(t.previousRateEffectiveDate)
+                  : null,
+                coaDebitCode: t.coaDebitCode ? String(t.coaDebitCode) : null,
+                coaCreditCode: t.coaCreditCode ? String(t.coaCreditCode) : null,
+                linkedKprBreakdown:
+                  t.linkedKprBreakdown && typeof t.linkedKprBreakdown === 'object'
+                    ? t.linkedKprBreakdown
+                    : null,
+                linkedAccountId: t.linkedAccountId
+                  ? ensureUserScopedId(t.linkedAccountId, 'acc', 0)
+                  : null,
+                debtDisbursementMode: t.debtDisbursementMode
+                  ? String(t.debtDisbursementMode)
+                  : null,
+                debtDisbursementCoaCode: t.debtDisbursementCoaCode
+                  ? String(t.debtDisbursementCoaCode)
+                  : null,
+                entityId: 'personal',
+                receiptStorageKey: t.receiptStorageKey ? String(t.receiptStorageKey) : null,
+                receiptStorageProvider: t.receiptStorageProvider
+                  ? String(t.receiptStorageProvider)
+                  : null,
+              };
+            });
+
+            const uniqueTransactions = deduplicateById(mappedTransactions).map((row) =>
+              encryptTableRow('transactions', row, userId)
+            );
+            const incomingTxIds = uniqueTransactions.map((t) => t.id);
+
+            // Batch UPSERT incoming transactions (chunked to stay well under Postgres parameter limits)
+            const TX_BATCH_SIZE = 100;
+            for (let i = 0; i < uniqueTransactions.length; i += TX_BATCH_SIZE) {
+              const chunk = uniqueTransactions.slice(i, i + TX_BATCH_SIZE);
+              await tx
+                .insert(transactions)
+                .values(chunk as any)
+                .onConflictDoUpdate({
+                  target: transactions.id,
+                  set: {
+                    date: sql`excluded.date`,
+                    accountId: sql`excluded.account_id`,
+                    type: sql`excluded.type`,
+                    receiptType: sql`excluded.receipt_type`,
+                    category: sql`excluded.category`,
+                    description: sql`excluded.description`,
+                    amount: sql`excluded.amount`,
+                    linkedDebtId: sql`excluded.linked_debt_id`,
+                    linkedDebtAction: sql`excluded.linked_debt_action`,
+                    linkedInvestmentId: sql`excluded.linked_investment_id`,
+                    linkedInvestmentAction: sql`excluded.linked_investment_action`,
+                    investmentCostBasis: sql`excluded.investment_cost_basis`,
+                    investmentFeeOrTax: sql`excluded.investment_fee_or_tax`,
+                    investmentTaxTreatment: sql`excluded.investment_tax_treatment`,
+                    investmentCostBasisReference: sql`excluded.investment_cost_basis_reference`,
+                    investmentCostBasisConfirmedAt: sql`excluded.investment_cost_basis_confirmed_at`,
+                    linkedFixedAssetId: sql`excluded.linked_fixed_asset_id`,
+                    linkedFixedAssetAction: sql`excluded.linked_fixed_asset_action`,
+                    linkedEmergencyTxId: sql`excluded.linked_emergency_tx_id`,
+                    unitPrice: sql`excluded.unit_price`,
+                    units: sql`excluded.units`,
+                    unitName: sql`excluded.unit_name`,
+                    isAdjustment: sql`excluded.is_adjustment`,
+                    adjustmentType: sql`excluded.adjustment_type`,
+                    reversalOfTxId: sql`excluded.reversal_of_tx_id`,
+                    reconciliationEvidenceReference: sql`excluded.reconciliation_evidence_reference`,
+                    reconciliationEvidenceConfirmedAt: sql`excluded.reconciliation_evidence_confirmed_at`,
+                    reconciliationActualBalance: sql`excluded.reconciliation_actual_balance`,
+                    reconciliationRecordedBalance: sql`excluded.reconciliation_recorded_balance`,
+                    adjustmentPeriodKey: sql`excluded.adjustment_period_key`,
+                    adjustmentRatePct: sql`excluded.adjustment_rate_pct`,
+                    adjustmentDurationDays: sql`excluded.adjustment_duration_days`,
+                    linkedFixedAssetAdjustmentId: sql`excluded.linked_fixed_asset_adjustment_id`,
+                    previousRateEffectiveDate: sql`excluded.previous_rate_effective_date`,
+                    coaDebitCode: sql`excluded.coa_debit_code`,
+                    coaCreditCode: sql`excluded.coa_credit_code`,
+                    linkedKprBreakdown: sql`excluded.linked_kpr_breakdown`,
+                    linkedAccountId: sql`excluded.linked_account_id`,
+                    debtDisbursementMode: sql`excluded.debt_disbursement_mode`,
+                    debtDisbursementCoaCode: sql`excluded.debt_disbursement_coa_code`,
+                    entityId: sql`excluded.entity_id`,
+                    receiptStorageKey: sql`excluded.receipt_storage_key`,
+                    receiptStorageProvider: sql`excluded.receipt_storage_provider`,
+                  },
+                });
+            }
+
+            if (incomingTxIds.length === 0) {
+              await tx.delete(transactions).where(eq(transactions.userId, userId));
+            } else {
+              await tx
+                .delete(transactions)
+                .where(
+                  and(eq(transactions.userId, userId), notInArray(transactions.id, incomingTxIds))
+                );
             }
           }
 
-          // 3. JOURNAL ENTRIES & LINES (only when dirty)
+          // 3. JOURNAL ENTRIES & LINES — Safe diff-based UPSERT + delete-only-removed entries
           if (shouldSync('journal') && hasJournalPayload) {
-            await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
             const mappedEntries = deduplicateById(
               (body.journalEntries as any[]).map((entry, idx) =>
                 encryptTableRow(
@@ -723,10 +795,9 @@ syncRouter.post(
                     evidenceConfirmedAt: entry.evidenceConfirmedAt
                       ? String(entry.evidenceConfirmedAt)
                       : null,
-                    reconciliationActualBalance:
-                      entry.reconciliationActualBalance != null
-                        ? Number(entry.reconciliationActualBalance)
-                        : null,
+                    reconciliationActualBalance: safeNullableNumberString(
+                      entry.reconciliationActualBalance
+                    ),
                   },
                   userId
                 )
@@ -744,17 +815,73 @@ syncRouter.post(
                 credit: safeNumberString(line.credit, '0'),
               }))
             ).filter((line) => entryIds.has(line.journalEntryId));
-            if (mappedEntries.length > 0) {
+
+            const incomingEntryIds = mappedEntries.map((e) => e.id);
+            const incomingLineIds = mappedLines.map((l) => l.id);
+
+            const JE_BATCH_SIZE = 150;
+            for (let i = 0; i < mappedEntries.length; i += JE_BATCH_SIZE) {
+              const chunk = mappedEntries.slice(i, i + JE_BATCH_SIZE);
               await tx
                 .insert(journalEntries)
-                .values(mappedEntries as any)
-                .onConflictDoNothing();
+                .values(chunk as any)
+                .onConflictDoUpdate({
+                  target: journalEntries.id,
+                  set: {
+                    transactionId: sql`excluded.transaction_id`,
+                    date: sql`excluded.date`,
+                    description: sql`excluded.description`,
+                    sourceType: sql`excluded.source_type`,
+                    evidenceReference: sql`excluded.evidence_reference`,
+                    evidenceConfirmedAt: sql`excluded.evidence_confirmed_at`,
+                    reconciliationActualBalance: sql`excluded.reconciliation_actual_balance`,
+                  },
+                });
             }
-            if (mappedLines.length > 0) {
+
+            // Remove deleted journal entries first (cascades their lines), then sync active lines cleanly
+            if (incomingEntryIds.length === 0) {
+              await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
+            } else {
+              await tx
+                .delete(journalEntries)
+                .where(
+                  and(
+                    eq(journalEntries.userId, userId),
+                    notInArray(journalEntries.id, incomingEntryIds)
+                  )
+                );
+            }
+
+            if (incomingLineIds.length === 0) {
+              await tx.delete(journalLines).where(eq(journalLines.userId, userId));
+            } else {
+              await tx
+                .delete(journalLines)
+                .where(
+                  and(
+                    eq(journalLines.userId, userId),
+                    notInArray(journalLines.id, incomingLineIds)
+                  )
+                );
+            }
+
+            const JL_BATCH_SIZE = 200;
+            for (let i = 0; i < mappedLines.length; i += JL_BATCH_SIZE) {
+              const chunk = mappedLines.slice(i, i + JL_BATCH_SIZE);
               await tx
                 .insert(journalLines)
-                .values(mappedLines as any)
-                .onConflictDoNothing();
+                .values(chunk as any)
+                .onConflictDoUpdate({
+                  target: journalLines.id,
+                  set: {
+                    journalEntryId: sql`excluded.journal_entry_id`,
+                    lineNumber: sql`excluded.line_number`,
+                    coaCode: sql`excluded.coa_code`,
+                    debit: sql`excluded.debit`,
+                    credit: sql`excluded.credit`,
+                  },
+                });
             }
           }
 
@@ -1202,226 +1329,7 @@ syncRouter.post(
             }
           }
 
-          // 15. DAY BOOK ENTRIES (only when dirty)
-          if (shouldSync('dayBookEntries') && Array.isArray(body.dayBookEntries)) {
-            await tx.delete(dayBookEntries).where(eq(dayBookEntries.userId, userId));
-            if (body.dayBookEntries.length > 0) {
-              const mappedDayBook = deduplicateById(
-                body.dayBookEntries.map((entry: any, idx: number) => ({
-                  id: ensureUserScopedId(entry.id, 'db', idx),
-                  userId,
-                  entryNumber: String(entry.entryNumber || `DB-${idx + 1}`),
-                  entryDate: String(entry.entryDate || new Date().toISOString().split('T')[0]),
-                  rowType: String(entry.rowType || 'Day Summary'),
-                  bookSection: String(entry.bookSection || 'All Books'),
-                  transactionReference: entry.transactionReference
-                    ? String(entry.transactionReference)
-                    : null,
-                  voucherNumber: entry.voucherNumber ? String(entry.voucherNumber) : null,
-                  party: entry.party ? String(entry.party) : null,
-                  narration: entry.narration ? String(entry.narration) : null,
-                  mode: entry.mode ? String(entry.mode) : null,
-                  cashIn: safeNumberString(entry.cashIn, '0'),
-                  cashOut: safeNumberString(entry.cashOut, '0'),
-                  openingCashBalance: safeNumberString(entry.openingCashBalance, '0'),
-                  cashClosingBalance: safeNumberString(entry.cashClosingBalance, '0'),
-                  bankIn: safeNumberString(entry.bankIn, '0'),
-                  bankOut: safeNumberString(entry.bankOut, '0'),
-                  openingBankBalance: safeNumberString(entry.openingBankBalance, '0'),
-                  bankClosingBalance: safeNumberString(entry.bankClosingBalance, '0'),
-                  digitalIn: safeNumberString(entry.digitalIn, '0'),
-                  digitalOut: safeNumberString(entry.digitalOut, '0'),
-                  openingDigitalBalance: safeNumberString(entry.openingDigitalBalance, '0'),
-                  digitalClosingBalance: safeNumberString(entry.digitalClosingBalance, '0'),
-                  countedCashBalance: safeNullableNumberString(entry.countedCashBalance),
-                  countedBankBalance: safeNullableNumberString(entry.countedBankBalance),
-                  countedDigitalBalance: safeNullableNumberString(entry.countedDigitalBalance),
-                  debitCreditPresentation: String(entry.debitCreditPresentation || ''),
-                  sourceDocuments: entry.sourceDocuments ? String(entry.sourceDocuments) : null,
-                  duplicateCheck: String(entry.duplicateCheck || 'Not Checked'),
-                  balanceDifference: safeNullableNumberString(entry.balanceDifference),
-                  reconciliationStatus: String(entry.reconciliationStatus || 'Unknown'),
-                  preparedBy: entry.preparedBy ? String(entry.preparedBy) : null,
-                  reviewedBy: entry.reviewedBy ? String(entry.reviewedBy) : null,
-                  entryVerified: String(entry.entryVerified || 'Not started'),
-                  notes: entry.notes ? String(entry.notes) : null,
-                  updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('day_book_entries', row, userId));
-              if (mappedDayBook.length > 0) {
-                await tx
-                  .insert(dayBookEntries)
-                  .values(mappedDayBook as any)
-                  .onConflictDoNothing();
-              }
-            }
-          }
-
-          // 16. TDS BOOKING PAYMENTS (only when dirty)
-          if (shouldSync('tdsBookingPayments') && Array.isArray(body.tdsBookingPayments)) {
-            await tx.delete(tdsBookingPayments).where(eq(tdsBookingPayments.userId, userId));
-            if (body.tdsBookingPayments.length > 0) {
-              const mappedTds = deduplicateById(
-                body.tdsBookingPayments.map((rec: any, idx: number) => ({
-                  id: ensureUserScopedId(rec.id, 'tds', idx),
-                  userId,
-                  tdsRecordNumber: String(rec.tdsRecordNumber || `TDS-${idx + 1}`),
-                  taxPeriod: String(rec.taxPeriod || ''),
-                  natureOfPayment: String(rec.natureOfPayment || 'Lainnya'),
-                  payeeName: String(rec.payeeName || ''),
-                  payeePan: rec.payeePan ? String(rec.payeePan) : null,
-                  transactionReference: rec.transactionReference
-                    ? String(rec.transactionReference)
-                    : null,
-                  linkedTransactionId: rec.linkedTransactionId
-                    ? ensureUserScopedId(rec.linkedTransactionId, 'tx', 0)
-                    : null,
-                  paymentDate: String(rec.paymentDate || new Date().toISOString().split('T')[0]),
-                  grossPaymentBase: safeNumberString(rec.grossPaymentBase, '0'),
-                  tdsRatePct: safeNumberString(rec.tdsRatePct, '0'),
-                  tdsDeducted: safeNumberString(rec.tdsDeducted, '0'),
-                  deductedOn: rec.deductedOn ? String(rec.deductedOn) : null,
-                  tdsPayableLedger: String(rec.tdsPayableLedger || 'Utang Pajak / PPh'),
-                  depositDate: rec.depositDate ? String(rec.depositDate) : null,
-                  challanBankReference: rec.challanBankReference
-                    ? String(rec.challanBankReference)
-                    : null,
-                  amountDeposited: safeNumberString(rec.amountDeposited, '0'),
-                  returnFiledDate: rec.returnFiledDate ? String(rec.returnFiledDate) : null,
-                  returnReference: rec.returnReference ? String(rec.returnReference) : null,
-                  ledgerReconciliation: String(rec.ledgerReconciliation || 'Pending'),
-                  varianceAmount: safeNumberString(rec.varianceAmount, '0'),
-                  reconciliationFrequency: String(rec.reconciliationFrequency || 'Monthly'),
-                  preparedBy: rec.preparedBy ? String(rec.preparedBy) : null,
-                  reviewedBy: rec.reviewedBy ? String(rec.reviewedBy) : null,
-                  status: String(rec.status || 'Not started'),
-                  notes: rec.notes ? String(rec.notes) : null,
-                  updatedAt: rec.updatedAt ? String(rec.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('tds_booking_payments', row, userId));
-              if (mappedTds.length > 0) {
-                await tx
-                  .insert(tdsBookingPayments)
-                  .values(mappedTds as any)
-                  .onConflictDoNothing();
-              }
-            }
-          }
-
-          // 17. PARTY LEDGER RECONCILIATIONS (only when dirty)
-          if (shouldSync('partyReconciliations') && Array.isArray(body.partyReconciliations)) {
-            await tx
-              .delete(partyLedgerReconciliations)
-              .where(eq(partyLedgerReconciliations.userId, userId));
-            if (body.partyReconciliations.length > 0) {
-              const mappedPartyRecon = deduplicateById(
-                body.partyReconciliations.map((rec: any, idx: number) => ({
-                  id: ensureUserScopedId(rec.id, 'plr', idx),
-                  userId,
-                  reconciliationNumber: String(rec.reconciliationNumber || `PLR-${idx + 1}`),
-                  periodStart: String(rec.periodStart || new Date().toISOString().split('T')[0]),
-                  periodEnd: String(rec.periodEnd || new Date().toISOString().split('T')[0]),
-                  partyType: String(rec.partyType || 'Bank'),
-                  partyName: String(rec.partyName || 'Tanpa Nama Pihak'),
-                  partyPanVat: rec.partyPanVat ? String(rec.partyPanVat) : null,
-                  ledgerBalance: safeNumberString(rec.ledgerBalance, '0'),
-                  statementBalance: safeNumberString(rec.statementBalance, '0'),
-                  difference: safeNumberString(rec.difference, '0'),
-                  missingInvoices: rec.missingInvoices ? String(rec.missingInvoices) : null,
-                  missingReceiptsPayments: rec.missingReceiptsPayments
-                    ? String(rec.missingReceiptsPayments)
-                    : null,
-                  duplicateEntries: rec.duplicateEntries ? String(rec.duplicateEntries) : null,
-                  creditDebitNotes: rec.creditDebitNotes ? String(rec.creditDebitNotes) : null,
-                  unadjustedAdvances: rec.unadjustedAdvances
-                    ? String(rec.unadjustedAdvances)
-                    : null,
-                  confirmationSent: String(rec.confirmationSent || 'No'),
-                  confirmationDate: rec.confirmationDate ? String(rec.confirmationDate) : null,
-                  confirmationStatus: String(rec.confirmationStatus || 'Not Sent'),
-                  differenceReason: rec.differenceReason ? String(rec.differenceReason) : null,
-                  adjustmentRequired: String(rec.adjustmentRequired || 'No'),
-                  adjustmentEntry: rec.adjustmentEntry ? String(rec.adjustmentEntry) : null,
-                  adjustmentDate: rec.adjustmentDate ? String(rec.adjustmentDate) : null,
-                  adjustedBy: rec.adjustedBy ? String(rec.adjustedBy) : null,
-                  reconciliationFrequency: String(rec.reconciliationFrequency || 'Monthly'),
-                  reviewedBy: rec.reviewedBy ? String(rec.reviewedBy) : null,
-                  status: String(rec.status || 'Not started'),
-                  notes: rec.notes ? String(rec.notes) : null,
-                  updatedAt: rec.updatedAt ? String(rec.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('party_ledger_reconciliations', row, userId));
-              if (mappedPartyRecon.length > 0) {
-                await tx
-                  .insert(partyLedgerReconciliations)
-                  .values(mappedPartyRecon as any)
-                  .onConflictDoNothing();
-              }
-            }
-          }
-
-          // 18. PETTY CASH ENTRIES (only when dirty)
-          if (shouldSync('pettyCashEntries') && Array.isArray(body.pettyCashEntries)) {
-            await tx.delete(pettyCashEntries).where(eq(pettyCashEntries.userId, userId));
-            if (body.pettyCashEntries.length > 0) {
-              const mappedPettyCash = deduplicateById(
-                body.pettyCashEntries.map((entry: any, idx: number) => ({
-                  id: ensureUserScopedId(entry.id, 'pc', idx),
-                  userId,
-                  entryNumber: String(entry.entryNumber || `PC-${idx + 1}`),
-                  entryDate: String(entry.entryDate || new Date().toISOString().split('T')[0]),
-                  entryType: String(entry.entryType || 'Payment'),
-                  payee: String(entry.payee || ''),
-                  purpose: String(entry.purpose || ''),
-                  cashOut: safeNumberString(entry.cashOut, '0'),
-                  cashIn: safeNumberString(entry.cashIn, '0'),
-                  runningCashBalance: safeNumberString(entry.runningCashBalance, '0'),
-                  cashLimit: safeNumberString(entry.cashLimit, '0'),
-                  withinLimit: String(entry.withinLimit || 'Yes'),
-                  custodian: String(entry.custodian || ''),
-                  supportingDocument: entry.supportingDocument
-                    ? String(entry.supportingDocument)
-                    : null,
-                  documentReference: entry.documentReference
-                    ? String(entry.documentReference)
-                    : null,
-                  voucherNumber: entry.voucherNumber ? String(entry.voucherNumber) : null,
-                  approvedBy: entry.approvedBy ? String(entry.approvedBy) : null,
-                  physicalCountDate: entry.physicalCountDate
-                    ? String(entry.physicalCountDate)
-                    : null,
-                  physicalCount:
-                    entry.physicalCount === null ||
-                    entry.physicalCount === undefined ||
-                    entry.physicalCount === ''
-                      ? null
-                      : safeNumberString(entry.physicalCount, '0'),
-                  countVariance:
-                    entry.countVariance === null ||
-                    entry.countVariance === undefined ||
-                    entry.countVariance === ''
-                      ? null
-                      : safeNumberString(entry.countVariance, '0'),
-                  varianceStatus: String(entry.varianceStatus || 'Not counted'),
-                  investigationNotes: entry.investigationNotes
-                    ? String(entry.investigationNotes)
-                    : null,
-                  ledgerAccount: String(entry.ledgerAccount || '1110 - Kas Kecil'),
-                  entryVerified: String(entry.entryVerified || 'No'),
-                  notes: entry.notes ? String(entry.notes) : null,
-                  updatedAt: entry.updatedAt ? String(entry.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('petty_cash_entries', row, userId));
-              if (mappedPettyCash.length > 0) {
-                await tx
-                  .insert(pettyCashEntries)
-                  .values(mappedPettyCash as any)
-                  .onConflictDoNothing();
-              }
-            }
-          }
-
-          // 19. USER MASTER CONFIGS & ATOMIC REVISION BUMP
+          // 15. USER MASTER CONFIGS & ATOMIC REVISION BUMP (including cross-device categorizationRules, fxRates, and uiMode)
           if (shouldSync('masterConfig')) {
             const scopedInvestmentGoals = Array.isArray(body.investmentGoals)
               ? body.investmentGoals.map((g: any) => ({
@@ -1431,6 +1339,9 @@ syncRouter.post(
                     : undefined,
                 }))
               : null;
+
+            const normalizedUiMode =
+              body.uiMode === 'personal' || body.uiMode === 'advanced' ? body.uiMode : null;
 
             await tx
               .insert(userMasterConfigs)
@@ -1453,6 +1364,12 @@ syncRouter.post(
                   body.referenceCatalog && typeof body.referenceCatalog === 'object'
                     ? body.referenceCatalog
                     : null,
+                categorizationRules: Array.isArray(body.categorizationRules)
+                  ? body.categorizationRules
+                  : null,
+                fxRates:
+                  body.fxRates && typeof body.fxRates === 'object' ? body.fxRates : null,
+                uiMode: normalizedUiMode,
                 syncRevision: nextRevision,
                 updatedAt: new Date(),
               })
@@ -1482,6 +1399,14 @@ syncRouter.post(
                     body.referenceCatalog && typeof body.referenceCatalog === 'object'
                       ? body.referenceCatalog
                       : sql`${userMasterConfigs.referenceCatalog}`,
+                  categorizationRules: Array.isArray(body.categorizationRules)
+                    ? body.categorizationRules
+                    : sql`${userMasterConfigs.categorizationRules}`,
+                  fxRates:
+                    body.fxRates && typeof body.fxRates === 'object'
+                      ? body.fxRates
+                      : sql`${userMasterConfigs.fxRates}`,
+                  uiMode: normalizedUiMode ?? sql`${userMasterConfigs.uiMode}`,
                   syncRevision: nextRevision,
                   updatedAt: new Date(),
                 },

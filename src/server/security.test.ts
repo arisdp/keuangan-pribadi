@@ -14,6 +14,7 @@ import {
   hashRecoveryCodesAsync,
   isCsrfRequestValid,
   isSecureRequest,
+  isSessionTokenVersionValid,
   isValidUserId,
   parseCookieHeader,
   signSessionToken,
@@ -316,3 +317,33 @@ test('One-time recovery codes generate, hash with scrypt, and consume exactly on
   assert.equal(wrong.matched, false);
   assert.equal(wrong.remainingCount, 7);
 });
+
+test('Session tokenVersion embeds tv claim and invalidates older sessions after password rotation', () => {
+  const tokenV0 = signSessionToken(
+    { userId: 'user-rev', username: 'dina', fullName: 'Dina Putri', tokenVersion: 0 },
+    3600
+  );
+  const decodedV0 = verifySessionToken(tokenV0);
+  assert.ok(decodedV0);
+  assert.equal(decodedV0.tv, 0);
+
+  // Valid when DB version matches token version
+  assert.equal(isSessionTokenVersionValid(decodedV0.tv, 0), true);
+  // Revoked once password reset/change increments DB version to 1
+  assert.equal(isSessionTokenVersionValid(decodedV0.tv, 1), false);
+
+  const tokenV2 = signSessionToken(
+    { userId: 'user-rev', username: 'dina', fullName: 'Dina Putri', tokenVersion: 2 },
+    3600
+  );
+  const decodedV2 = verifySessionToken(tokenV2);
+  assert.ok(decodedV2);
+  assert.equal(decodedV2.tv, 2);
+  assert.equal(isSessionTokenVersionValid(decodedV2.tv, 2), true);
+  assert.equal(isSessionTokenVersionValid(decodedV2.tv, 3), false);
+
+  // Legacy tokens without tv default to 0: valid when DB tv is 0, revoked when DB tv > 0
+  assert.equal(isSessionTokenVersionValid(undefined, 0), true);
+  assert.equal(isSessionTokenVersionValid(undefined, 1), false);
+});
+
