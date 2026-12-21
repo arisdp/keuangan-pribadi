@@ -30,8 +30,6 @@ import {
   parseLocalDate,
   toLocalYYYYMMDD,
 } from './accountingEngine';
-import type { MonthlyDayBookSummary, TdsPeriodSummary } from './dayBookAndTds';
-import type { PartyReconSummary, PettyCashSummary } from './partyAndPettyCash';
 import {
   areJournalLinesBalanced,
   buildJournalLedger,
@@ -513,10 +511,6 @@ export function evaluateMonthlyClosingGates(
   options?: {
     mode?: AppUiMode;
     trialBalanceBalanced?: boolean;
-    dayBookSummary?: MonthlyDayBookSummary;
-    pettyCashSummary?: PettyCashSummary;
-    partyReconSummary?: PartyReconSummary;
-    tdsSummary?: TdsPeriodSummary;
   }
 ): MonthlyClosingGateEvaluation {
   const blockers: string[] = [];
@@ -525,15 +519,7 @@ export function evaluateMonthlyClosingGates(
   const activeGateFields = isPersonalMode
     ? CLOSING_GATE_FIELDS.filter((g) => PERSONAL_CLOSING_GATE_KEYS.has(g.key))
     : CLOSING_GATE_FIELDS;
-  const hasSubLedgerChecks =
-    !isPersonalMode &&
-    Boolean(
-      options?.dayBookSummary ||
-        options?.pettyCashSummary ||
-        options?.partyReconSummary ||
-        options?.tdsSummary
-    );
-  const totalGates = activeGateFields.length + 4 + (hasSubLedgerChecks ? 1 : 0);
+  const totalGates = activeGateFields.length + 4;
 
   if (record.entriesCompleted === 'Complete') {
     passed += 1;
@@ -567,70 +553,6 @@ export function evaluateMonthlyClosingGates(
   } else {
     if (!record.preparedBy.trim()) blockers.push('Kolom "Prepared By" (Penyusun) wajib diisi.');
     if (!record.financialPosition.trim()) blockers.push('Ringkasan naratif "Financial Position" wajib diisi.');
-  }
-
-  // AC2: Cross-pillar operational sub-ledger verification ("Never label a failed check Done")
-  if (hasSubLedgerChecks) {
-    const subLedgerBlockers: string[] = [];
-
-    if (options?.dayBookSummary) {
-      if (options.dayBookSummary.daysWithDuplicatesCount > 0) {
-        subLedgerBlockers.push(
-          `Day Book memiliki ${options.dayBookSummary.daysWithDuplicatesCount} hari dengan duplikat belum dibersihkan.`
-        );
-      }
-      if (options.dayBookSummary.daysWithVarianceCount > 0) {
-        subLedgerBlockers.push(
-          `Day Book memiliki ${options.dayBookSummary.daysWithVarianceCount} hari dengan selisih saldo (Variance).`
-        );
-      }
-    }
-
-    if (options?.pettyCashSummary && options.pettyCashSummary.totalEntries > 0) {
-      if (options.pettyCashSummary.closingBalance < -0.009) {
-        subLedgerBlockers.push('Kas Kecil (Petty Cash) bersaldo negatif — catat pengisian ulang / koreksi dahulu.');
-      }
-      if (options.pettyCashSummary.varianceCount > 0) {
-        subLedgerBlockers.push(
-          `Kas Kecil memiliki ${options.pettyCashSummary.varianceCount} temuan selisih hitung fisik (Short/Over) belum diselesaikan.`
-        );
-      }
-    }
-
-    if (options?.partyReconSummary && options.partyReconSummary.totalParties > 0) {
-      if (options.partyReconSummary.disputedCount > 0) {
-        subLedgerBlockers.push(
-          `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.disputedCount} pihak berstatus Disputed.`
-        );
-      }
-      if (!options.partyReconSummary.allDone) {
-        const remainingCount = options.partyReconSummary.totalParties - options.partyReconSummary.doneCount;
-        subLedgerBlockers.push(
-          options.partyReconSummary.unreconciledCount > 0
-            ? `Rekonsiliasi Pihak masih memiliki ${options.partyReconSummary.unreconciledCount} selisih saldo yang belum tuntas (Done).`
-            : `Rekonsiliasi Pihak masih memiliki ${remainingCount} pihak yang belum berstatus Done.`
-        );
-      }
-    }
-
-    if (options?.tdsSummary && options.tdsSummary.recordCount > 0) {
-      const absVar = options.tdsSummary.totalAbsVariance ?? Math.abs(options.tdsSummary.totalVariance);
-      if (options.tdsSummary.varianceCount > 0 || absVar >= 0.01) {
-        subLedgerBlockers.push(
-          `Register Pajak (TDS/PPh) masih memiliki selisih setor sebesar Rp ${Math.round(absVar).toLocaleString('id-ID')}.`
-        );
-      } else if (options.tdsSummary.pendingCount > 0 || !options.tdsSummary.allReconciled) {
-        subLedgerBlockers.push(
-          `Register Pajak (TDS/PPh) masih memiliki ${options.tdsSummary.pendingCount} catatan belum direkonsiliasi (Pending).`
-        );
-      }
-    }
-
-    if (subLedgerBlockers.length === 0) {
-      passed += 1;
-    } else {
-      blockers.push(...subLedgerBlockers);
-    }
   }
 
   return {
@@ -930,7 +852,7 @@ export function createStandardPersonalAuditChecklist(
       key: 'tax-spt',
       section: 'Tax & Statutory Documents',
       auditItem: 'SPT Tahunan OP, BPE & Bukti Setor Pajak (SSP/NTPN)',
-      documentRequired: 'Arsip SPT Tahunan sebelumnya + BPE resmi, bukti bayar PPh Final UMKM/PBB, & BPJS.',
+      documentRequired: 'Arsip SPT Tahunan sebelumnya + BPE resmi, bukti bayar PPh Orang Pribadi/PBB, & BPJS.',
       referenceLocation: `Audit File ${fy} / Section H`,
     },
     {

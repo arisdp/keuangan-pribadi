@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nusantara-wealth-v6';
-const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v6';
+const CACHE_NAME = 'nusantara-wealth-v7';
+const DYNAMIC_CACHE_NAME = 'nusantara-wealth-dynamic-v7';
 
 const STATIC_ASSETS = [
   '/',
@@ -82,33 +82,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation Requests (HTML Documents): Cache-First / Network Fallback for ultra-fast load
+  // Navigation Requests (HTML Documents): Network-First with offline cache fallback.
+  // Prevents stale index.html from referencing deleted content-hashed Vite JS chunks after deploys.
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        if (cachedResponse) {
-          // Revalidate in background to keep cache fresh
-          fetch(event.request).then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
-            }
-          }).catch(() => {});
-          return cachedResponse;
-        }
-
-        // If not in cache, fetch from network
-        return fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const responseClone = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-            }
-            return networkResponse;
-          })
-          .catch(() => {
-            return caches.match('/index.html').then((r) => r || caches.match('/')).then((r) => r || Response.error());
-          });
-      })
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches
+            .match(event.request)
+            .then((r) => r || caches.match('/index.html'))
+            .then((r) => r || caches.match('/'))
+            .then((r) => r || Response.error());
+        })
     );
     return;
   }

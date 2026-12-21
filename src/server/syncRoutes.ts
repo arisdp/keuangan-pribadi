@@ -1,6 +1,6 @@
 import express from 'express';
 import { db } from '../db';
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm';
 import {
   users,
   accounts,
@@ -48,10 +48,25 @@ import {
   normalizeWorkspaceRole,
 } from './rbacMiddleware';
 import { planSelectiveSyncDomains } from './syncDomainPlanner';
+import {
+  asRecord,
+  asRecordArray,
+  getErrorCode,
+  requireJsonObjectBody,
+} from './payloadValidators';
 import { canRolePerformAction } from '../utils/workspaceEntityEngine';
 import type { WorkspaceRole } from '../types';
 
 export const syncRouter = express.Router();
+
+type UnknownRecord = Record<string, unknown>;
+
+interface AuthenticatedSyncRequest extends express.Request {
+  userId?: string;
+  workspaceRole?: WorkspaceRole;
+}
+
+const SYNC_BATCH_SIZE = 100;
 
 const NUMERIC_KEYS = new Set([
   'startingBalance',
@@ -133,8 +148,8 @@ const NUMERIC_KEYS = new Set([
   'countVariance',
 ]);
 
-function mapToNum(obj: any) {
-  const result: any = {};
+function mapToNum<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
   for (const key in obj) {
     const val = obj[key];
     if (val === null || val === undefined) continue;
@@ -187,10 +202,154 @@ export function planRemovedIds(
   return existingIds.filter((id) => !incomingSet.has(id));
 }
 
+export const DEFAULT_INITIAL_SYNC_TX_LIMIT = 2500;
+export const MAX_SYNC_TX_LIMIT = 10000;
+export const MIN_SYNC_TX_LIMIT = 100;
+
+export interface WindowedSyncQueryOptions {
+  includeAll?: boolean;
+  sinceDate?: string;
+  limit?: number;
+}
+
+export interface WindowedSyncSliceResult<T extends { id: string; date: string }> {
+  items: T[];
+  totalTransactionCount: number;
+  loadedTransactionCount: number;
+  truncated: boolean;
+  windowSinceDate: string | null;
+  hasOlderHistory: boolean;
+}
+
+/**
+ * Slices a user's transaction list for windowed hydration so accounts with
+ * multi-year histories hydrate rapidly without unbounded payloads, while
+ * returning an exact `windowSinceDate` cutoff for safe partial writes.
+ */
+export function sliceTransactionsForWindowedSync<T extends { id: string; date: string }>(
+  allRows: readonly T[],
+  options: WindowedSyncQueryOptions = {}
+): WindowedSyncSliceResult<T> {
+  const totalTransactionCount = allRows.length;
+  const sortedDesc = [...allRows].sort((a, b) => {
+    const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
+
+  if (options.includeAll) {
+    return {
+      items: sortedDesc,
+      totalTransactionCount,
+      loadedTransactionCount: sortedDesc.length,
+      truncated: false,
+      windowSinceDate: null,
+      hasOlderHistory: false,
+    };
+  }
+
+  const validSinceDate =
+    typeof options.sinceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.sinceDate.trim())
+      ? options.sinceDate.trim()
+      : null;
+
+  const parsedLimit =
+    typeof options.limit === 'number' && Number.isFinite(options.limit)
+      ? Math.max(MIN_SYNC_TX_LIMIT, Math.min(MAX_SYNC_TX_LIMIT, Math.floor(options.limit)))
+      : DEFAULT_INITIAL_SYNC_TX_LIMIT;
+
+  const filtered = validSinceDate
+    ? sortedDesc.filter((row) => String(row.date || '') >= validSinceDate)
+    : sortedDesc;
+
+  const sliced = filtered.slice(0, parsedLimit);
+  const truncated = sliced.length < totalTransactionCount;
+
+  let windowSinceDate: string | null = null;
+  if (truncated) {
+    if (sliced.length > 0) {
+      windowSinceDate = String(sliced[sliced.length - 1].date || '') || validSinceDate;
+    } else {
+      windowSinceDate = validSinceDate;
+    }
+  }
+
+  return {
+    items: sliced,
+    totalTransactionCount,
+    loadedTransactionCount: sliced.length,
+    truncated,
+    windowSinceDate,
+    hasOlderHistory: truncated,
+  };
+}
+
+/**
+ * Pure helper to determine which stored rows are safe to delete when syncing
+ * from a potentially windowed client state (never deletes older rows outside the loaded window).
+ */
+export function planWindowSafeRemovals<T extends { id: string; date: string }>(
+  existingRows: readonly T[],
+  incomingIds: readonly string[],
+  syncWindowSinceDate?: string | null
+): string[] {
+  const incomingSet = new Set(incomingIds);
+  const validCutoff =
+    typeof syncWindowSinceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(syncWindowSinceDate.trim())
+      ? syncWindowSinceDate.trim()
+      : null;
+
+  return existingRows
+    .filter((row) => {
+      if (incomingSet.has(row.id)) return false;
+      if (validCutoff && String(row.date || '') < validCutoff) {
+        return false; // Preserve older archived history outside the loaded window
+      }
+      return true;
+    })
+    .map((row) => row.id);
+}
+
+export interface ParsedWindowedSyncParams {
+  includeAll: boolean;
+  sinceDate: string | null;
+  limit: number;
+}
+
+/**
+ * Normalizes and bounds query parameters for SQL-level windowed hydration in `GET /api/db/sync`.
+ */
+export function parseWindowedSyncQuery(
+  query: Record<string, unknown> | undefined
+): ParsedWindowedSyncParams {
+  const rawIncludeAll = query?.includeAll;
+  const includeAll =
+    rawIncludeAll === '1' ||
+    rawIncludeAll === 'true' ||
+    rawIncludeAll === 'yes' ||
+    rawIncludeAll === true;
+
+  const rawSinceDate = typeof query?.sinceDate === 'string' ? query.sinceDate.trim() : '';
+  const sinceDate = /^\d{4}-\d{2}-\d{2}$/.test(rawSinceDate) ? rawSinceDate : null;
+
+  const rawLimit =
+    typeof query?.limit === 'number'
+      ? query.limit
+      : typeof query?.limit === 'string' && query.limit.trim() !== ''
+      ? Number(query.limit)
+      : NaN;
+
+  const limit = Number.isFinite(rawLimit)
+    ? Math.max(MIN_SYNC_TX_LIMIT, Math.min(MAX_SYNC_TX_LIMIT, Math.floor(rawLimit)))
+    : DEFAULT_INITIAL_SYNC_TX_LIMIT;
+
+  return { includeAll, sinceDate, limit };
+}
+
 // Full state sync GET
-syncRouter.get('/sync', async (req, res) => {
+syncRouter.get('/sync', async (req: AuthenticatedSyncRequest, res) => {
   try {
-    const userId = (req as any).userId as string;
+    const userId = String(req.userId || '');
     await withDbRetry(async () => {
       await ensureTablesExist();
     });
@@ -206,10 +365,27 @@ syncRouter.get('/sync', async (req, res) => {
     }
 
     const userRole = normalizeWorkspaceRole(ownerCheck[0].role);
+    const windowQuery = parseWindowedSyncQuery(req.query as Record<string, unknown>);
+
+    const txWhereCondition =
+      !windowQuery.includeAll && windowQuery.sinceDate
+        ? and(eq(transactions.userId, userId), gte(transactions.date, windowQuery.sinceDate))
+        : eq(transactions.userId, userId);
+
+    const txSelectBase = db
+      .select()
+      .from(transactions)
+      .where(txWhereCondition)
+      .orderBy(desc(transactions.date), desc(transactions.id));
+
+    const txQueryPromise = windowQuery.includeAll
+      ? txSelectBase
+      : txSelectBase.limit(windowQuery.limit);
 
     const [
       allAccounts,
-      allTransactions,
+      loadedTransactions,
+      txCountRows,
       allBudgets,
       allDebts,
       allInvestments,
@@ -219,14 +395,16 @@ syncRouter.get('/sync', async (req, res) => {
       efConfigs,
       allEfTxs,
       masterConfigRows,
-      allJournalEntries,
-      allJournalLines,
       allMonthlyClosings,
       allSourceDocuments,
       allAuditPrepItems,
     ] = await Promise.all([
       db.select().from(accounts).where(eq(accounts.userId, userId)),
-      db.select().from(transactions).where(eq(transactions.userId, userId)),
+      txQueryPromise,
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(transactions)
+        .where(eq(transactions.userId, userId)),
       db.select().from(budgets).where(eq(budgets.userId, userId)),
       db.select().from(debts).where(eq(debts.userId, userId)),
       db.select().from(investments).where(eq(investments.userId, userId)),
@@ -236,27 +414,67 @@ syncRouter.get('/sync', async (req, res) => {
       db.select().from(emergencyFundConfigs).where(eq(emergencyFundConfigs.userId, userId)),
       db.select().from(emergencyFundTransactions).where(eq(emergencyFundTransactions.userId, userId)),
       db.select().from(userMasterConfigs).where(eq(userMasterConfigs.userId, userId)),
-      db.select().from(journalEntries).where(eq(journalEntries.userId, userId)),
-      db.select().from(journalLines).where(eq(journalLines.userId, userId)),
       db.select().from(monthlyClosingStatements).where(eq(monthlyClosingStatements.userId, userId)),
       db.select().from(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId)),
       db.select().from(auditPreparationItems).where(eq(auditPreparationItems.userId, userId)),
     ]);
 
+    const totalTransactionCount = Number(txCountRows[0]?.count ?? loadedTransactions.length);
+    const loadedTransactionCount = loadedTransactions.length;
+    const truncated = !windowQuery.includeAll && loadedTransactionCount < totalTransactionCount;
+    const windowSinceDate = truncated
+      ? loadedTransactions.length > 0
+        ? String(loadedTransactions[loadedTransactions.length - 1].date || '') ||
+          windowQuery.sinceDate
+        : windowQuery.sinceDate
+      : null;
+
+    // Fetch journal_entries & journal_lines scoped directly in PostgreSQL via composite indexes
+    // so archived multi-year journal rows are never loaded into Node.js memory during initial hydration.
+    const loadedJournalEntries =
+      truncated && windowSinceDate
+        ? await db
+            .select()
+            .from(journalEntries)
+            .where(and(eq(journalEntries.userId, userId), gte(journalEntries.date, windowSinceDate)))
+        : await db.select().from(journalEntries).where(eq(journalEntries.userId, userId));
+
+    let loadedJournalLines: (typeof journalLines.$inferSelect)[] = [];
+    if (!truncated) {
+      loadedJournalLines = await db
+        .select()
+        .from(journalLines)
+        .where(eq(journalLines.userId, userId));
+    } else if (loadedJournalEntries.length > 0) {
+      const entryIds = loadedJournalEntries.map((e) => e.id);
+      const LINE_BATCH_SIZE = 500;
+      const lineChunks: Promise<(typeof journalLines.$inferSelect)[]>[] = [];
+      for (let i = 0; i < entryIds.length; i += LINE_BATCH_SIZE) {
+        const batch = entryIds.slice(i, i + LINE_BATCH_SIZE);
+        lineChunks.push(
+          db
+            .select()
+            .from(journalLines)
+            .where(and(eq(journalLines.userId, userId), inArray(journalLines.journalEntryId, batch)))
+        );
+      }
+      loadedJournalLines = (await Promise.all(lineChunks)).flat();
+    }
+
     const userInvestmentIds = allInvestments.map((i) => i.id);
     const userDebtIds = allDebts.map((d) => d.id);
 
-    const allInvestmentPriceHistories =
+    const [allInvestmentPriceHistories, allDebtPayments] = await Promise.all([
       userInvestmentIds.length > 0
-        ? await db
+        ? db
             .select()
             .from(investmentPriceHistory)
             .where(inArray(investmentPriceHistory.assetId, userInvestmentIds))
-        : [];
-    const allDebtPayments =
+        : Promise.resolve([]),
       userDebtIds.length > 0
-        ? await db.select().from(debtPayments).where(inArray(debtPayments.debtId, userDebtIds))
-        : [];
+        ? db.select().from(debtPayments).where(inArray(debtPayments.debtId, userDebtIds))
+        : Promise.resolve([]),
+    ]);
 
     const formattedInvestments = allInvestments.map((inv) => {
       const histories = allInvestmentPriceHistories
@@ -278,7 +496,7 @@ syncRouter.get('/sync', async (req, res) => {
     const masterCfg = masterConfigRows[0];
     const hasSavedState =
       allAccounts.length > 0 ||
-      allTransactions.length > 0 ||
+      totalTransactionCount > 0 ||
       allBudgets.length > 0 ||
       allDebts.length > 0 ||
       allInvestments.length > 0 ||
@@ -296,17 +514,24 @@ syncRouter.get('/sync', async (req, res) => {
       hasSavedState,
       role: userRole,
       syncRevision: Number(masterCfg?.syncRevision ?? 1),
+      syncMeta: {
+        totalTransactionCount,
+        loadedTransactionCount,
+        truncated,
+        windowSinceDate,
+        hasOlderHistory: truncated,
+      },
       fieldEncryptionActive: true,
       dedicatedEncryptionKeyConfigured: isDedicatedEncryptionKeyConfigured(),
       accounts: allAccounts.map((row) => decryptTableRow('accounts', mapToNum(row), userId)),
-      transactions: allTransactions.map((row) => {
+      transactions: loadedTransactions.map((row) => {
         const mapped = decryptTableRow('transactions', mapToNum(row), userId);
         return {
           ...mapped,
           accountId: mapped.accountId ?? '',
         };
       }),
-      budgets: allBudgets.map((b: any) => {
+      budgets: allBudgets.map((b) => {
         const mapped = mapToNum(b);
         mapped.limit = mapped.limitAmount;
         delete mapped.limitAmount;
@@ -328,10 +553,10 @@ syncRouter.get('/sync', async (req, res) => {
       emergencyTransactions: allEfTxs.map((row) =>
         decryptTableRow('emergency_fund_transactions', mapToNum(row), userId)
       ),
-      journalEntries: allJournalEntries.map((row) =>
+      journalEntries: loadedJournalEntries.map((row) =>
         decryptTableRow('journal_entries', mapToNum(row), userId)
       ),
-      journalLines: allJournalLines.map(mapToNum),
+      journalLines: loadedJournalLines.map(mapToNum),
       monthlyClosings: allMonthlyClosings.map((row) =>
         decryptTableRow('monthly_closing_statements', mapToNum(row), userId)
       ),
@@ -368,7 +593,7 @@ syncRouter.get('/sync', async (req, res) => {
           ? masterCfg.uiMode
           : null,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('GET /sync Error:', formatSafeServerError(error));
     res.status(500).json({
       error: 'Failed to sync data',
@@ -381,11 +606,12 @@ syncRouter.get('/sync', async (req, res) => {
 syncRouter.post(
   '/sync',
   createRequireWorkspacePermission('write_transaction'),
-  async (req, res) => {
+  async (req: AuthenticatedSyncRequest, res) => {
     try {
-      const userId = (req as any).userId as string;
-      const userRole = ((req as any).workspaceRole || 'owner') as WorkspaceRole;
-      const body = req.body || {};
+      const userId = String(req.userId || '');
+      const userRole: WorkspaceRole = req.workspaceRole || 'owner';
+      const body = requireJsonObjectBody(req, res, 'Payload sinkronisasi harus berupa objek JSON.');
+      if (!body) return;
 
       const hasJournalPayload =
         Array.isArray(body.journalEntries) && Array.isArray(body.journalLines);
@@ -450,8 +676,12 @@ syncRouter.post(
           // Validate balanced journal payload ONLY when journal is being written
           if (shouldSync('journal') && hasJournalPayload) {
             const validation = validateBalancedJournalPayload(
-              body.journalEntries,
-              body.journalLines
+              asRecordArray(body.journalEntries) as unknown as Parameters<
+                typeof validateBalancedJournalPayload
+              >[0],
+              asRecordArray(body.journalLines) as unknown as Parameters<
+                typeof validateBalancedJournalPayload
+              >[1]
             );
             if (!validation.valid) {
               throw Object.assign(new Error('JOURNAL_VALIDATION_FAILED'), {
@@ -470,8 +700,9 @@ syncRouter.post(
 
             // RBAC check if a non-owner attempts to reopen a previously locked period
             if (shouldSync('monthlyClosings') && Array.isArray(body.monthlyClosings)) {
-              const incomingByKey = new Map<string, any>(
-                body.monthlyClosings.map((c: any) => [String(c?.periodKey || ''), c])
+              const incomingClosings = asRecordArray(body.monthlyClosings);
+              const incomingByKey = new Map<string, UnknownRecord>(
+                incomingClosings.map((c) => [String(c.periodKey || ''), c])
               );
               const attemptedReopen = existingClosings.some((ex) => {
                 if (ex.status !== 'Done' || ex.isPeriodLocked === false) return false;
@@ -517,11 +748,11 @@ syncRouter.post(
           let fallbackAccountId: string | undefined;
 
           if (shouldSync('accounts')) {
-            const mappedAccounts = (body.accounts || []).map((a: any, idx: number) =>
+            const mappedAccounts = asRecordArray(body.accounts).map((a, idx) =>
               encryptTableRow(
                 'accounts',
                 {
-                  id: ensureUserScopedId(a.id, 'acc', idx),
+                  id: ensureUserScopedId(typeof a.id === 'string' ? a.id : undefined, 'acc', idx),
                   userId,
                   name: String(a.name || 'Rekening'),
                   type: String(a.type || 'cash'),
@@ -548,29 +779,32 @@ syncRouter.post(
               )
             );
 
-            const uniqueAccounts = deduplicateById(mappedAccounts);
-            for (const accRow of uniqueAccounts as Record<string, any>[]) {
+            const uniqueAccounts = deduplicateById(
+              mappedAccounts as Array<typeof accounts.$inferInsert>
+            );
+            for (let i = 0; i < uniqueAccounts.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueAccounts.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(accounts)
-                .values(accRow as any)
+                .values(chunk)
                 .onConflictDoUpdate({
                   target: accounts.id,
                   set: {
-                    name: accRow.name,
-                    type: accRow.type,
-                    startingBalance: accRow.startingBalance,
-                    currentBalance: accRow.currentBalance,
-                    accountNumber: accRow.accountNumber,
-                    creditLimit: accRow.creditLimit,
-                    usedLimit: accRow.usedLimit,
-                    initialDebt: accRow.initialDebt,
-                    openingDate: accRow.openingDate,
-                    openingBalanceEntryId: accRow.openingBalanceEntryId,
-                    dueDay: accRow.dueDay,
-                    interestRate: accRow.interestRate,
-                    minPayment: accRow.minPayment,
-                    coaCode: accRow.coaCode,
-                    entityId: accRow.entityId,
+                    name: sql`excluded.name`,
+                    type: sql`excluded.type`,
+                    startingBalance: sql`excluded.starting_balance`,
+                    currentBalance: sql`excluded.current_balance`,
+                    accountNumber: sql`excluded.account_number`,
+                    creditLimit: sql`excluded.credit_limit`,
+                    usedLimit: sql`excluded.used_limit`,
+                    initialDebt: sql`excluded.initial_debt`,
+                    openingDate: sql`excluded.opening_date`,
+                    openingBalanceEntryId: sql`excluded.opening_balance_entry_id`,
+                    dueDay: sql`excluded.due_day`,
+                    interestRate: sql`excluded.interest_rate`,
+                    minPayment: sql`excluded.min_payment`,
+                    coaCode: sql`excluded.coa_code`,
+                    entityId: sql`excluded.entity_id`,
                   },
                 });
             }
@@ -597,10 +831,12 @@ syncRouter.post(
 
           // 2. TRANSACTIONS — Safe diff-based UPSERT + delete-only-removed IDs (no blanket wipe, preserves nullable accountId for non-cash adjustments)
           if (shouldSync('transactions') && Array.isArray(body.transactions)) {
-            const mappedTransactions = body.transactions.map((t: any, idx: number) => {
+            const mappedTransactions: Array<typeof transactions.$inferInsert> = asRecordArray(
+              body.transactions
+            ).map((t, idx) => {
               const isAdj = Boolean(t.isAdjustment);
               const finalAccId = resolveSyncTransactionAccountId({
-                rawAccountId: t.accountId,
+                rawAccountId: typeof t.accountId === 'string' ? t.accountId : null,
                 isAdjustment: isAdj,
                 validAccountIds,
                 fallbackAccountId,
@@ -616,7 +852,7 @@ syncRouter.post(
                 }
               }
               return {
-                id: ensureUserScopedId(t.id, 'tx', idx),
+                id: ensureUserScopedId(typeof t.id === 'string' ? t.id : undefined, 'tx', idx),
                 userId,
                 date: String(t.date || new Date().toISOString().split('T')[0]),
                 accountId: finalAccId,
@@ -627,9 +863,10 @@ syncRouter.post(
                 amount: safeNumberString(t.amount, '0'),
                 linkedDebtId: mappedLinkedDebtId,
                 linkedDebtAction: t.linkedDebtAction ? String(t.linkedDebtAction) : null,
-                linkedInvestmentId: t.linkedInvestmentId
-                  ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0)
-                  : null,
+                linkedInvestmentId:
+                  typeof t.linkedInvestmentId === 'string' && t.linkedInvestmentId
+                    ? ensureUserScopedId(t.linkedInvestmentId, 'inv', 0)
+                    : null,
                 linkedInvestmentAction: t.linkedInvestmentAction
                   ? String(t.linkedInvestmentAction)
                   : null,
@@ -644,23 +881,26 @@ syncRouter.post(
                 investmentCostBasisConfirmedAt: t.investmentCostBasisConfirmedAt
                   ? String(t.investmentCostBasisConfirmedAt)
                   : null,
-                linkedFixedAssetId: t.linkedFixedAssetId
-                  ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0)
-                  : null,
+                linkedFixedAssetId:
+                  typeof t.linkedFixedAssetId === 'string' && t.linkedFixedAssetId
+                    ? ensureUserScopedId(t.linkedFixedAssetId, 'fa', 0)
+                    : null,
                 linkedFixedAssetAction: t.linkedFixedAssetAction
                   ? String(t.linkedFixedAssetAction)
                   : null,
-                linkedEmergencyTxId: t.linkedEmergencyTxId
-                  ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0)
-                  : null,
+                linkedEmergencyTxId:
+                  typeof t.linkedEmergencyTxId === 'string' && t.linkedEmergencyTxId
+                    ? ensureUserScopedId(t.linkedEmergencyTxId, 'etx', 0)
+                    : null,
                 unitPrice: safeNullableNumberString(t.unitPrice),
                 units: safeNullableNumberString(t.units),
                 unitName: t.unitName ? String(t.unitName) : null,
                 isAdjustment: isAdj,
                 adjustmentType: t.adjustmentType ? String(t.adjustmentType) : null,
-                reversalOfTxId: t.reversalOfTxId
-                  ? ensureUserScopedId(t.reversalOfTxId, 'tx', 0)
-                  : null,
+                reversalOfTxId:
+                  typeof t.reversalOfTxId === 'string' && t.reversalOfTxId
+                    ? ensureUserScopedId(t.reversalOfTxId, 'tx', 0)
+                    : null,
                 reconciliationEvidenceReference: t.reconciliationEvidenceReference
                   ? String(t.reconciliationEvidenceReference)
                   : null,
@@ -684,9 +924,10 @@ syncRouter.post(
                   t.linkedKprBreakdown && typeof t.linkedKprBreakdown === 'object'
                     ? t.linkedKprBreakdown
                     : null,
-                linkedAccountId: t.linkedAccountId
-                  ? ensureUserScopedId(t.linkedAccountId, 'acc', 0)
-                  : null,
+                linkedAccountId:
+                  typeof t.linkedAccountId === 'string' && t.linkedAccountId
+                    ? ensureUserScopedId(t.linkedAccountId, 'acc', 0)
+                    : null,
                 debtDisbursementMode: t.debtDisbursementMode
                   ? String(t.debtDisbursementMode)
                   : null,
@@ -712,7 +953,7 @@ syncRouter.post(
               const chunk = uniqueTransactions.slice(i, i + TX_BATCH_SIZE);
               await tx
                 .insert(transactions)
-                .values(chunk as any)
+                .values(chunk)
                 .onConflictDoUpdate({
                   target: transactions.id,
                   set: {
@@ -763,8 +1004,35 @@ syncRouter.post(
                 });
             }
 
+            const syncWindowSinceDate =
+              typeof body.syncWindowSinceDate === 'string' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(body.syncWindowSinceDate.trim())
+                ? body.syncWindowSinceDate.trim()
+                : null;
+
             if (incomingTxIds.length === 0) {
-              await tx.delete(transactions).where(eq(transactions.userId, userId));
+              if (syncWindowSinceDate) {
+                await tx
+                  .delete(transactions)
+                  .where(
+                    and(
+                      eq(transactions.userId, userId),
+                      gte(transactions.date, syncWindowSinceDate)
+                    )
+                  );
+              } else {
+                await tx.delete(transactions).where(eq(transactions.userId, userId));
+              }
+            } else if (syncWindowSinceDate) {
+              await tx
+                .delete(transactions)
+                .where(
+                  and(
+                    eq(transactions.userId, userId),
+                    gte(transactions.date, syncWindowSinceDate),
+                    notInArray(transactions.id, incomingTxIds)
+                  )
+                );
             } else {
               await tx
                 .delete(transactions)
@@ -776,16 +1044,21 @@ syncRouter.post(
 
           // 3. JOURNAL ENTRIES & LINES — Safe diff-based UPSERT + delete-only-removed entries
           if (shouldSync('journal') && hasJournalPayload) {
-            const mappedEntries = deduplicateById(
-              (body.journalEntries as any[]).map((entry, idx) =>
+            const mappedEntries: Array<typeof journalEntries.$inferInsert> = deduplicateById(
+              asRecordArray(body.journalEntries).map((entry, idx) =>
                 encryptTableRow(
                   'journal_entries',
                   {
-                    id: ensureUserScopedId(entry.id, 'journal', idx),
+                    id: ensureUserScopedId(
+                      typeof entry.id === 'string' ? entry.id : undefined,
+                      'journal',
+                      idx
+                    ),
                     userId,
-                    transactionId: entry.transactionId
-                      ? ensureUserScopedId(entry.transactionId, 'tx', 0)
-                      : null,
+                    transactionId:
+                      typeof entry.transactionId === 'string' && entry.transactionId
+                        ? ensureUserScopedId(entry.transactionId, 'tx', 0)
+                        : null,
                     date: String(entry.date || ''),
                     description: String(entry.description || ''),
                     sourceType: String(entry.sourceType || 'transaction'),
@@ -804,11 +1077,19 @@ syncRouter.post(
               )
             );
             const entryIds = new Set(mappedEntries.map((entry) => entry.id));
-            const mappedLines = deduplicateById(
-              (body.journalLines as any[]).map((line, idx) => ({
-                id: ensureUserScopedId(line.id, 'journal-line', idx),
+            const mappedLines: Array<typeof journalLines.$inferInsert> = deduplicateById(
+              asRecordArray(body.journalLines).map((line, idx) => ({
+                id: ensureUserScopedId(
+                  typeof line.id === 'string' ? line.id : undefined,
+                  'journal-line',
+                  idx
+                ),
                 userId,
-                journalEntryId: ensureUserScopedId(line.journalEntryId, 'journal', 0),
+                journalEntryId: ensureUserScopedId(
+                  typeof line.journalEntryId === 'string' ? line.journalEntryId : undefined,
+                  'journal',
+                  0
+                ),
                 lineNumber: safeInt(line.lineNumber, 0),
                 coaCode: String(line.coaCode || ''),
                 debit: safeNumberString(line.debit, '0'),
@@ -824,7 +1105,7 @@ syncRouter.post(
               const chunk = mappedEntries.slice(i, i + JE_BATCH_SIZE);
               await tx
                 .insert(journalEntries)
-                .values(chunk as any)
+                .values(chunk)
                 .onConflictDoUpdate({
                   target: journalEntries.id,
                   set: {
@@ -839,9 +1120,36 @@ syncRouter.post(
                 });
             }
 
-            // Remove deleted journal entries first (cascades their lines), then sync active lines cleanly
+            const journalWindowSinceDate =
+              typeof body.syncWindowSinceDate === 'string' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(body.syncWindowSinceDate.trim())
+                ? body.syncWindowSinceDate.trim()
+                : null;
+
+            // Remove deleted journal entries first (cascades their lines), respecting windowed cutoff
             if (incomingEntryIds.length === 0) {
-              await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
+              if (journalWindowSinceDate) {
+                await tx
+                  .delete(journalEntries)
+                  .where(
+                    and(
+                      eq(journalEntries.userId, userId),
+                      gte(journalEntries.date, journalWindowSinceDate)
+                    )
+                  );
+              } else {
+                await tx.delete(journalEntries).where(eq(journalEntries.userId, userId));
+              }
+            } else if (journalWindowSinceDate) {
+              await tx
+                .delete(journalEntries)
+                .where(
+                  and(
+                    eq(journalEntries.userId, userId),
+                    gte(journalEntries.date, journalWindowSinceDate),
+                    notInArray(journalEntries.id, incomingEntryIds)
+                  )
+                );
             } else {
               await tx
                 .delete(journalEntries)
@@ -854,7 +1162,22 @@ syncRouter.post(
             }
 
             if (incomingLineIds.length === 0) {
-              await tx.delete(journalLines).where(eq(journalLines.userId, userId));
+              if (!journalWindowSinceDate) {
+                await tx.delete(journalLines).where(eq(journalLines.userId, userId));
+              }
+            } else if (journalWindowSinceDate) {
+              // In windowed mode only prune obsolete lines belonging to entries inside the active window
+              if (incomingEntryIds.length > 0) {
+                await tx
+                  .delete(journalLines)
+                  .where(
+                    and(
+                      eq(journalLines.userId, userId),
+                      inArray(journalLines.journalEntryId, incomingEntryIds),
+                      notInArray(journalLines.id, incomingLineIds)
+                    )
+                  );
+              }
             } else {
               await tx
                 .delete(journalLines)
@@ -871,7 +1194,7 @@ syncRouter.post(
               const chunk = mappedLines.slice(i, i + JL_BATCH_SIZE);
               await tx
                 .insert(journalLines)
-                .values(chunk as any)
+                .values(chunk)
                 .onConflictDoUpdate({
                   target: journalLines.id,
                   set: {
@@ -885,82 +1208,135 @@ syncRouter.post(
             }
           }
 
-          // 4. BUDGETS (only when dirty)
+          // 4. BUDGETS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('budgets')) {
-            await tx.delete(budgets).where(eq(budgets.userId, userId));
-            const mappedBudgets = (body.budgets || []).map((b: any, idx: number) => ({
-              id: ensureUserScopedId(b.id, `b_${b.category || 'cat'}`, idx),
+            const mappedBudgets: Array<typeof budgets.$inferInsert> = asRecordArray(
+              body.budgets
+            ).map((b, idx) => ({
+              id: ensureUserScopedId(
+                typeof b.id === 'string' ? b.id : undefined,
+                `b_${String(b.category || 'cat')}`,
+                idx
+              ),
               userId,
               category: String(b.category || 'Umum'),
               type: String(b.type || 'expense'),
               limitAmount: safeNumberString(b.limitAmount ?? b.limit, '0'),
             }));
             const uniqueBudgets = deduplicateById(mappedBudgets);
-            if (uniqueBudgets.length > 0) {
+            const incomingBudgetIds = uniqueBudgets.map((b) => b.id);
+            for (let i = 0; i < uniqueBudgets.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueBudgets.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(budgets)
-                .values(uniqueBudgets as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: budgets.id,
+                  set: {
+                    category: sql`excluded.category`,
+                    type: sql`excluded.type`,
+                    limitAmount: sql`excluded.limit_amount`,
+                  },
+                });
+            }
+            if (incomingBudgetIds.length === 0) {
+              await tx.delete(budgets).where(eq(budgets.userId, userId));
+            } else {
+              await tx
+                .delete(budgets)
+                .where(and(eq(budgets.userId, userId), notInArray(budgets.id, incomingBudgetIds)));
             }
           }
 
-          // 5. DEBTS & DEBT PAYMENTS (only when dirty)
+          // 5. DEBTS & DEBT PAYMENTS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('debts')) {
-            await tx.execute(sql`
-              DELETE FROM debt_payments
-              WHERE debt_id IN (SELECT id FROM debts WHERE user_id = ${userId});
-            `);
-            await tx.delete(debts).where(eq(debts.userId, userId));
-
-            const mappedDebts = (body.debts || []).map((d: any, idx: number) => ({
-              id: ensureUserScopedId(d.id, 'debt', idx),
-              userId,
-              name: String(d.name || 'Utang'),
-              balance: safeNumberString(d.balance, '0'),
-              interestRate: safeNumberString(d.interestRate, '0'),
-              minPayment: safeNumberString(d.minPayment, '0'),
-              purpose: String(d.purpose || 'Lainnya'),
-              category: String(d.category || 'Utang Konsumtif'),
-              dueDay: safeNullableInt(d.dueDay),
-              dueDate: d.dueDate ? String(d.dueDate) : null,
-              startDate: d.startDate ? String(d.startDate) : null,
-              kprScheme: d.kprScheme ? String(d.kprScheme) : null,
-              kprAnnuityMethod:
-                d.kprAnnuityMethod === 'annual' || d.kprAnnuityMethod === 'monthly'
-                  ? d.kprAnnuityMethod
-                  : null,
-              kprPresetId: d.kprPresetId ? String(d.kprPresetId) : null,
-              propertyPrice: safeNullableNumberString(d.propertyPrice),
-              downPayment: safeNullableNumberString(d.downPayment),
-              tenorMonths: safeNullableInt(d.tenorMonths),
-              fixedRate: safeNullableNumberString(d.fixedRate),
-              fixedYears: safeNullableInt(d.fixedYears),
-              floatingRate: safeNullableNumberString(d.floatingRate),
-              kprFeesSummary:
-                d.kprFeesSummary && typeof d.kprFeesSummary === 'object' ? d.kprFeesSummary : null,
-              kprCoaSnapshot:
-                d.kprCoaSnapshot && typeof d.kprCoaSnapshot === 'object' ? d.kprCoaSnapshot : null,
-            }));
+            const rawDebts = asRecordArray(body.debts);
+            const mappedDebts: Array<typeof debts.$inferInsert> = rawDebts.map(
+              (d, idx) => ({
+                id: ensureUserScopedId(d.id as string | undefined, 'debt', idx),
+                userId,
+                name: String(d.name || 'Utang'),
+                balance: safeNumberString(d.balance, '0'),
+                interestRate: safeNumberString(d.interestRate, '0'),
+                minPayment: safeNumberString(d.minPayment, '0'),
+                purpose: String(d.purpose || 'Lainnya'),
+                category: String(d.category || 'Utang Konsumtif'),
+                dueDay: safeNullableInt(d.dueDay),
+                dueDate: d.dueDate ? String(d.dueDate) : null,
+                startDate: d.startDate ? String(d.startDate) : null,
+                kprScheme: d.kprScheme ? String(d.kprScheme) : null,
+                kprAnnuityMethod:
+                  d.kprAnnuityMethod === 'annual' || d.kprAnnuityMethod === 'monthly'
+                    ? d.kprAnnuityMethod
+                    : null,
+                kprPresetId: d.kprPresetId ? String(d.kprPresetId) : null,
+                propertyPrice: safeNullableNumberString(d.propertyPrice),
+                downPayment: safeNullableNumberString(d.downPayment),
+                tenorMonths: safeNullableInt(d.tenorMonths),
+                fixedRate: safeNullableNumberString(d.fixedRate),
+                fixedYears: safeNullableInt(d.fixedYears),
+                floatingRate: safeNullableNumberString(d.floatingRate),
+                kprFeesSummary:
+                  d.kprFeesSummary && typeof d.kprFeesSummary === 'object' ? d.kprFeesSummary : null,
+                kprCoaSnapshot:
+                  d.kprCoaSnapshot && typeof d.kprCoaSnapshot === 'object' ? d.kprCoaSnapshot : null,
+              })
+            );
             const uniqueDebts = deduplicateById(mappedDebts);
-            if (uniqueDebts.length > 0) {
+            const incomingDebtIds = uniqueDebts.map((d) => d.id);
+
+            for (let i = 0; i < uniqueDebts.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueDebts.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(debts)
-                .values(uniqueDebts as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: debts.id,
+                  set: {
+                    name: sql`excluded.name`,
+                    balance: sql`excluded.balance`,
+                    interestRate: sql`excluded.interest_rate`,
+                    minPayment: sql`excluded.min_payment`,
+                    purpose: sql`excluded.purpose`,
+                    category: sql`excluded.category`,
+                    dueDay: sql`excluded.due_day`,
+                    dueDate: sql`excluded.due_date`,
+                    startDate: sql`excluded.start_date`,
+                    kprScheme: sql`excluded.kpr_scheme`,
+                    kprAnnuityMethod: sql`excluded.kpr_annuity_method`,
+                    kprPresetId: sql`excluded.kpr_preset_id`,
+                    propertyPrice: sql`excluded.property_price`,
+                    downPayment: sql`excluded.down_payment`,
+                    tenorMonths: sql`excluded.tenor_months`,
+                    fixedRate: sql`excluded.fixed_rate`,
+                    fixedYears: sql`excluded.fixed_years`,
+                    floatingRate: sql`excluded.floating_rate`,
+                    kprFeesSummary: sql`excluded.kpr_fees_summary`,
+                    kprCoaSnapshot: sql`excluded.kpr_coa_snapshot`,
+                  },
+                });
             }
-            const validDebtIds = new Set(uniqueDebts.map((d) => d.id));
-            const mappedPayments: any[] = [];
-            for (const rawDebt of body.debts || []) {
-              const parentDebtId = ensureUserScopedId(rawDebt.id, 'debt', 0);
+
+            if (incomingDebtIds.length === 0) {
+              await tx.delete(debts).where(eq(debts.userId, userId));
+            } else {
+              await tx
+                .delete(debts)
+                .where(and(eq(debts.userId, userId), notInArray(debts.id, incomingDebtIds)));
+            }
+
+            const validDebtIds = new Set(incomingDebtIds);
+            const mappedPayments: Array<typeof debtPayments.$inferInsert> = [];
+            for (const rawDebt of rawDebts) {
+              const parentDebtId = ensureUserScopedId(rawDebt.id as string | undefined, 'debt', 0);
               if (
                 validDebtIds.has(parentDebtId) &&
-                rawDebt.paymentHistory &&
                 Array.isArray(rawDebt.paymentHistory)
               ) {
                 for (let phIdx = 0; phIdx < rawDebt.paymentHistory.length; phIdx++) {
-                  const ph = rawDebt.paymentHistory[phIdx];
+                  const ph = rawDebt.paymentHistory[phIdx] as UnknownRecord;
                   mappedPayments.push({
-                    id: ensureUserScopedId(ph.id, 'ph', phIdx),
+                    id: ensureUserScopedId(ph.id as string | undefined, 'ph', phIdx),
                     debtId: parentDebtId,
                     date: String(ph.date || new Date().toISOString().split('T')[0]),
                     amountPaid: safeNumberString(ph.amountPaid ?? ph.amount, '0'),
@@ -969,24 +1345,47 @@ syncRouter.post(
               }
             }
             const uniquePayments = deduplicateById(mappedPayments);
-            if (uniquePayments.length > 0) {
+            const incomingPaymentIds = uniquePayments.map((p) => p.id);
+
+            for (let i = 0; i < uniquePayments.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniquePayments.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(debtPayments)
-                .values(uniquePayments as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: debtPayments.id,
+                  set: {
+                    debtId: sql`excluded.debt_id`,
+                    date: sql`excluded.date`,
+                    amountPaid: sql`excluded.amount_paid`,
+                  },
+                });
+            }
+
+            if (incomingDebtIds.length > 0) {
+              if (incomingPaymentIds.length === 0) {
+                await tx
+                  .delete(debtPayments)
+                  .where(inArray(debtPayments.debtId, incomingDebtIds));
+              } else {
+                await tx
+                  .delete(debtPayments)
+                  .where(
+                    and(
+                      inArray(debtPayments.debtId, incomingDebtIds),
+                      notInArray(debtPayments.id, incomingPaymentIds)
+                    )
+                  );
+              }
             }
           }
 
-          // 6. INVESTMENTS & PRICE HISTORY (only when dirty)
+          // 6. INVESTMENTS & PRICE HISTORY — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('investments')) {
-            await tx.execute(sql`
-              DELETE FROM investment_price_history
-              WHERE asset_id IN (SELECT id FROM investments WHERE user_id = ${userId});
-            `);
-            await tx.delete(investments).where(eq(investments.userId, userId));
-
-            const mappedInvestments = (body.investments || []).map((i: any, idx: number) => ({
-              id: ensureUserScopedId(i.id, 'inv', idx),
+            const rawInvestments = asRecordArray(body.investments);
+            const mappedInvestments: Array<typeof investments.$inferInsert> = rawInvestments.map(
+              (i, idx) => ({
+              id: ensureUserScopedId(i.id as string | undefined, 'inv', idx),
               userId,
               name: String(i.name || 'Aset'),
               category: String(i.category || 'Lainnya'),
@@ -1003,25 +1402,50 @@ syncRouter.post(
               dividendsOrInterest: safeNullableNumberString(i.dividendsOrInterest),
             }));
             const uniqueInvestments = deduplicateById(mappedInvestments);
-            if (uniqueInvestments.length > 0) {
+            const incomingInvIds = uniqueInvestments.map((i) => i.id);
+
+            for (let i = 0; i < uniqueInvestments.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueInvestments.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(investments)
-                .values(uniqueInvestments as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: investments.id,
+                  set: {
+                    name: sql`excluded.name`,
+                    category: sql`excluded.category`,
+                    balance: sql`excluded.balance`,
+                    dateAdded: sql`excluded.date_added`,
+                    initialCapital: sql`excluded.initial_capital`,
+                    quantity: sql`excluded.quantity`,
+                    unitPrice: sql`excluded.unit_price`,
+                    units: sql`excluded.units`,
+                    unitName: sql`excluded.unit_name`,
+                    purchaseUnitPrice: sql`excluded.purchase_unit_price`,
+                    currentUnitPrice: sql`excluded.current_unit_price`,
+                    marketBuyPrice: sql`excluded.market_buy_price`,
+                    dividendsOrInterest: sql`excluded.dividends_or_interest`,
+                  },
+                });
             }
-            const validInvIds = new Set(uniqueInvestments.map((i) => i.id));
-            const mappedPriceHistories: any[] = [];
-            for (const rawInv of body.investments || []) {
-              const parentAssetId = ensureUserScopedId(rawInv.id, 'inv', 0);
-              if (
-                validInvIds.has(parentAssetId) &&
-                rawInv.priceHistory &&
-                Array.isArray(rawInv.priceHistory)
-              ) {
+
+            if (incomingInvIds.length === 0) {
+              await tx.delete(investments).where(eq(investments.userId, userId));
+            } else {
+              await tx
+                .delete(investments)
+                .where(and(eq(investments.userId, userId), notInArray(investments.id, incomingInvIds)));
+            }
+
+            const validInvIds = new Set(incomingInvIds);
+            const mappedPriceHistories: Array<typeof investmentPriceHistory.$inferInsert> = [];
+            for (const rawInv of rawInvestments) {
+              const parentAssetId = ensureUserScopedId(rawInv.id as string | undefined, 'inv', 0);
+              if (validInvIds.has(parentAssetId) && Array.isArray(rawInv.priceHistory)) {
                 for (let iphIdx = 0; iphIdx < rawInv.priceHistory.length; iphIdx++) {
-                  const ph = rawInv.priceHistory[iphIdx];
+                  const ph = rawInv.priceHistory[iphIdx] as UnknownRecord;
                   mappedPriceHistories.push({
-                    id: ensureUserScopedId(ph.id, 'iph', iphIdx),
+                    id: ensureUserScopedId(ph.id as string | undefined, 'iph', iphIdx),
                     assetId: parentAssetId,
                     assetName: String(ph.assetName || rawInv.name || 'Aset'),
                     date: String(ph.date || new Date().toISOString().split('T')[0]),
@@ -1037,19 +1461,52 @@ syncRouter.post(
             const uniquePriceHistories = deduplicateById(mappedPriceHistories).map((row) =>
               encryptTableRow('investment_price_history', row, userId)
             );
-            if (uniquePriceHistories.length > 0) {
+            const incomingPriceIds = uniquePriceHistories.map((p) => p.id);
+
+            for (let i = 0; i < uniquePriceHistories.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniquePriceHistories.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(investmentPriceHistory)
-                .values(uniquePriceHistories as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: investmentPriceHistory.id,
+                  set: {
+                    assetId: sql`excluded.asset_id`,
+                    assetName: sql`excluded.asset_name`,
+                    date: sql`excluded.date`,
+                    unitPrice: sql`excluded.unit_price`,
+                    buyUnitPrice: sql`excluded.buy_unit_price`,
+                    previousUnitPrice: sql`excluded.previous_unit_price`,
+                    changePercentage: sql`excluded.change_percentage`,
+                    note: sql`excluded.note`,
+                  },
+                });
+            }
+
+            if (incomingInvIds.length > 0) {
+              if (incomingPriceIds.length === 0) {
+                await tx
+                  .delete(investmentPriceHistory)
+                  .where(inArray(investmentPriceHistory.assetId, incomingInvIds));
+              } else {
+                await tx
+                  .delete(investmentPriceHistory)
+                  .where(
+                    and(
+                      inArray(investmentPriceHistory.assetId, incomingInvIds),
+                      notInArray(investmentPriceHistory.id, incomingPriceIds)
+                    )
+                  );
+              }
             }
           }
 
-          // 7. FIXED ASSETS (only when dirty)
+          // 7. FIXED ASSETS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('fixedAssets')) {
-            await tx.delete(fixedAssets).where(eq(fixedAssets.userId, userId));
-            const mappedFixedAssets = (body.fixedAssets || []).map((fa: any, idx: number) => ({
-              id: ensureUserScopedId(fa.id, 'fa', idx),
+            const mappedFixedAssets: Array<typeof fixedAssets.$inferInsert> = asRecordArray(
+              body.fixedAssets
+            ).map((fa, idx) => ({
+              id: ensureUserScopedId(fa.id as string | undefined, 'fa', idx),
               userId,
               name: String(fa.name || 'Aset Tetap'),
               category: String(fa.category || 'Lainnya'),
@@ -1059,12 +1516,14 @@ syncRouter.post(
               rateEffectiveDate: fa.rateEffectiveDate ? String(fa.rateEffectiveDate) : null,
               fundingMode: String(fa.fundingMode || 'direct_record'),
               linkedAccountId: fa.linkedAccountId
-                ? ensureUserScopedId(fa.linkedAccountId, 'acc', 0)
+                ? ensureUserScopedId(String(fa.linkedAccountId), 'acc', 0)
                 : null,
               linkedTransactionId: fa.linkedTransactionId
-                ? ensureUserScopedId(fa.linkedTransactionId, 'tx', 0)
+                ? ensureUserScopedId(String(fa.linkedTransactionId), 'tx', 0)
                 : null,
-              linkedDebtId: fa.linkedDebtId ? ensureUserScopedId(fa.linkedDebtId, 'debt', 0) : null,
+              linkedDebtId: fa.linkedDebtId
+                ? ensureUserScopedId(String(fa.linkedDebtId), 'debt', 0)
+                : null,
               isKprLinked: Boolean(fa.isKprLinked),
               kprPaidPrincipalLock: safeNullableNumberString(fa.kprPaidPrincipalLock),
               kprIsPaidOff: Boolean(fa.kprIsPaidOff),
@@ -1074,60 +1533,125 @@ syncRouter.post(
             const uniqueFixedAssets = deduplicateById(mappedFixedAssets).map((row) =>
               encryptTableRow('fixed_assets', row, userId)
             );
-            if (uniqueFixedAssets.length > 0) {
+            const incomingFaIds = uniqueFixedAssets.map((fa) => fa.id);
+
+            for (let i = 0; i < uniqueFixedAssets.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueFixedAssets.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(fixedAssets)
-                .values(uniqueFixedAssets as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: fixedAssets.id,
+                  set: {
+                    name: sql`excluded.name`,
+                    category: sql`excluded.category`,
+                    purchasePrice: sql`excluded.purchase_price`,
+                    acquisitionDate: sql`excluded.acquisition_date`,
+                    annualRatePct: sql`excluded.annual_rate_pct`,
+                    rateEffectiveDate: sql`excluded.rate_effective_date`,
+                    fundingMode: sql`excluded.funding_mode`,
+                    linkedAccountId: sql`excluded.linked_account_id`,
+                    linkedTransactionId: sql`excluded.linked_transaction_id`,
+                    linkedDebtId: sql`excluded.linked_debt_id`,
+                    isKprLinked: sql`excluded.is_kpr_linked`,
+                    kprPaidPrincipalLock: sql`excluded.kpr_paid_principal_lock`,
+                    kprIsPaidOff: sql`excluded.kpr_is_paid_off`,
+                    manualAdjustments: sql`excluded.manual_adjustments`,
+                    notes: sql`excluded.notes`,
+                  },
+                });
+            }
+
+            if (incomingFaIds.length === 0) {
+              await tx.delete(fixedAssets).where(eq(fixedAssets.userId, userId));
+            } else {
+              await tx
+                .delete(fixedAssets)
+                .where(and(eq(fixedAssets.userId, userId), notInArray(fixedAssets.id, incomingFaIds)));
             }
           }
 
-          // 8. RECURRING TRANSACTIONS (only when dirty)
+          // 8. RECURRING TRANSACTIONS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('recurringTransactions')) {
-            await tx
-              .delete(recurringTransactions)
-              .where(eq(recurringTransactions.userId, userId));
-            if (fallbackAccountId) {
-              const mappedRecurring = (body.recurringTransactions || []).map(
-                (r: any, idx: number) => {
-                  const mappedAccId = r.accountId ? ensureUserScopedId(r.accountId, 'acc', 0) : null;
-                  const finalAccId =
-                    mappedAccId && validAccountIds.has(mappedAccId)
-                      ? mappedAccId
-                      : fallbackAccountId;
-                  return {
-                    id: ensureUserScopedId(r.id, 'rec', idx),
-                    userId,
-                    title: String(r.title || 'Transaksi Rutin'),
-                    type: String(r.type || 'expense'),
-                    category: String(r.category || 'Lainnya'),
-                    amount: safeNumberString(r.amount, '0'),
-                    accountId: finalAccId,
-                    frequency: String(r.frequency || 'monthly'),
-                    dayOfMonth: safeInt(r.dayOfMonth, 1),
-                    isActive: Boolean(r.isActive ?? true),
-                    description: r.description ? String(r.description) : null,
-                    lastProcessedDate: r.lastProcessedDate ? String(r.lastProcessedDate) : null,
-                  };
-                }
-              );
+            if (!fallbackAccountId) {
+              await tx
+                .delete(recurringTransactions)
+                .where(eq(recurringTransactions.userId, userId));
+            } else {
+              const mappedRecurring: Array<typeof recurringTransactions.$inferInsert> =
+                asRecordArray(body.recurringTransactions).map((r, idx) => {
+                const mappedAccId = r.accountId
+                  ? ensureUserScopedId(String(r.accountId), 'acc', 0)
+                  : null;
+                const finalAccId =
+                  mappedAccId && validAccountIds.has(mappedAccId)
+                    ? mappedAccId
+                    : fallbackAccountId;
+                return {
+                  id: ensureUserScopedId(r.id as string | undefined, 'rec', idx),
+                  userId,
+                  title: String(r.title || 'Transaksi Rutin'),
+                  type: String(r.type || 'expense'),
+                  category: String(r.category || 'Lainnya'),
+                  amount: safeNumberString(r.amount, '0'),
+                  accountId: finalAccId,
+                  frequency: String(r.frequency || 'monthly'),
+                  dayOfMonth: safeInt(r.dayOfMonth, 1),
+                  isActive: Boolean(r.isActive ?? true),
+                  description: r.description ? String(r.description) : null,
+                  lastProcessedDate: r.lastProcessedDate ? String(r.lastProcessedDate) : null,
+                };
+              });
               const uniqueRecurring = deduplicateById(mappedRecurring).map((row) =>
                 encryptTableRow('recurring_transactions', row, userId)
               );
-              if (uniqueRecurring.length > 0) {
+              const incomingRecIds = uniqueRecurring.map((r) => r.id);
+
+              for (let i = 0; i < uniqueRecurring.length; i += SYNC_BATCH_SIZE) {
+                const chunk = uniqueRecurring.slice(i, i + SYNC_BATCH_SIZE);
                 await tx
                   .insert(recurringTransactions)
-                  .values(uniqueRecurring as any)
-                  .onConflictDoNothing();
+                  .values(chunk)
+                  .onConflictDoUpdate({
+                    target: recurringTransactions.id,
+                    set: {
+                      title: sql`excluded.title`,
+                      type: sql`excluded.type`,
+                      category: sql`excluded.category`,
+                      amount: sql`excluded.amount`,
+                      accountId: sql`excluded.account_id`,
+                      frequency: sql`excluded.frequency`,
+                      dayOfMonth: sql`excluded.day_of_month`,
+                      isActive: sql`excluded.is_active`,
+                      description: sql`excluded.description`,
+                      lastProcessedDate: sql`excluded.last_processed_date`,
+                    },
+                  });
+              }
+
+              if (incomingRecIds.length === 0) {
+                await tx
+                  .delete(recurringTransactions)
+                  .where(eq(recurringTransactions.userId, userId));
+              } else {
+                await tx
+                  .delete(recurringTransactions)
+                  .where(
+                    and(
+                      eq(recurringTransactions.userId, userId),
+                      notInArray(recurringTransactions.id, incomingRecIds)
+                    )
+                  );
               }
             }
           }
 
-          // 9. SAVINGS GOALS (only when dirty)
+          // 9. SAVINGS GOALS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('savingsGoals')) {
-            await tx.delete(savingsGoals).where(eq(savingsGoals.userId, userId));
-            const mappedSavingsGoals = (body.savingsGoals || []).map((sg: any, idx: number) => ({
-              id: ensureUserScopedId(sg.id, 'sg', idx),
+            const mappedSavingsGoals: Array<typeof savingsGoals.$inferInsert> = asRecordArray(
+              body.savingsGoals
+            ).map((sg, idx) => ({
+              id: ensureUserScopedId(sg.id as string | undefined, 'sg', idx),
               userId,
               title: String(sg.title || 'Target'),
               targetAmount: safeNumberString(sg.targetAmount, '0'),
@@ -1139,35 +1663,62 @@ syncRouter.post(
             const uniqueSavingsGoals = deduplicateById(mappedSavingsGoals).map((row) =>
               encryptTableRow('savings_goals', row, userId)
             );
-            if (uniqueSavingsGoals.length > 0) {
+            const incomingSgIds = uniqueSavingsGoals.map((sg) => sg.id);
+
+            for (let i = 0; i < uniqueSavingsGoals.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueSavingsGoals.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(savingsGoals)
-                .values(uniqueSavingsGoals as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: savingsGoals.id,
+                  set: {
+                    title: sql`excluded.title`,
+                    targetAmount: sql`excluded.target_amount`,
+                    currentAmount: sql`excluded.current_amount`,
+                    targetDate: sql`excluded.target_date`,
+                    category: sql`excluded.category`,
+                    notes: sql`excluded.notes`,
+                  },
+                });
+            }
+
+            if (incomingSgIds.length === 0) {
+              await tx.delete(savingsGoals).where(eq(savingsGoals.userId, userId));
+            } else {
+              await tx
+                .delete(savingsGoals)
+                .where(and(eq(savingsGoals.userId, userId), notInArray(savingsGoals.id, incomingSgIds)));
             }
           }
 
-          // 10. EMERGENCY FUND CONFIG (only when dirty)
-          if (shouldSync('emergencyConfig') && body.emergencyConfig) {
-            await tx.delete(emergencyFundConfigs).where(eq(emergencyFundConfigs.userId, userId));
+          // 10. EMERGENCY FUND CONFIG — Single-row atomic UPSERT (zero delete)
+          const emergencyConfigRec = asRecord(body.emergencyConfig);
+          if (shouldSync('emergencyConfig') && emergencyConfigRec) {
             await tx
               .insert(emergencyFundConfigs)
               .values({
                 userId,
-                jobStability: String(body.emergencyConfig.jobStability || 'medium'),
-                dependents: safeInt(body.emergencyConfig.dependents, 0),
-                monthlyExpense: safeNumberString(body.emergencyConfig.monthlyExpense, '0'),
+                jobStability: String(emergencyConfigRec.jobStability || 'medium'),
+                dependents: safeInt(emergencyConfigRec.dependents, 0),
+                monthlyExpense: safeNumberString(emergencyConfigRec.monthlyExpense, '0'),
               })
-              .onConflictDoNothing();
+              .onConflictDoUpdate({
+                target: emergencyFundConfigs.userId,
+                set: {
+                  jobStability: sql`excluded.job_stability`,
+                  dependents: sql`excluded.dependents`,
+                  monthlyExpense: sql`excluded.monthly_expense`,
+                },
+              });
           }
 
-          // 11. EMERGENCY FUND TRANSACTIONS (only when dirty)
+          // 11. EMERGENCY FUND TRANSACTIONS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('emergencyTransactions')) {
-            await tx
-              .delete(emergencyFundTransactions)
-              .where(eq(emergencyFundTransactions.userId, userId));
-            const mappedEfTxs = (body.emergencyTransactions || []).map((et: any, idx: number) => ({
-              id: ensureUserScopedId(et.id, 'etx', idx),
+            const mappedEfTxs: Array<typeof emergencyFundTransactions.$inferInsert> = asRecordArray(
+              body.emergencyTransactions
+            ).map((et, idx) => ({
+              id: ensureUserScopedId(et.id as string | undefined, 'etx', idx),
               userId,
               date: String(et.date || new Date().toISOString().split('T')[0]),
               type: String(et.type || 'addition'),
@@ -1178,165 +1729,324 @@ syncRouter.post(
             const uniqueEfTxs = deduplicateById(mappedEfTxs).map((row) =>
               encryptTableRow('emergency_fund_transactions', row, userId)
             );
-            if (uniqueEfTxs.length > 0) {
+            const incomingEfIds = uniqueEfTxs.map((et) => et.id);
+
+            for (let i = 0; i < uniqueEfTxs.length; i += SYNC_BATCH_SIZE) {
+              const chunk = uniqueEfTxs.slice(i, i + SYNC_BATCH_SIZE);
               await tx
                 .insert(emergencyFundTransactions)
-                .values(uniqueEfTxs as any)
-                .onConflictDoNothing();
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: emergencyFundTransactions.id,
+                  set: {
+                    date: sql`excluded.date`,
+                    type: sql`excluded.type`,
+                    amount: sql`excluded.amount`,
+                    location: sql`excluded.location`,
+                    description: sql`excluded.description`,
+                  },
+                });
+            }
+
+            if (incomingEfIds.length === 0) {
+              await tx
+                .delete(emergencyFundTransactions)
+                .where(eq(emergencyFundTransactions.userId, userId));
+            } else {
+              await tx
+                .delete(emergencyFundTransactions)
+                .where(
+                  and(
+                    eq(emergencyFundTransactions.userId, userId),
+                    notInArray(emergencyFundTransactions.id, incomingEfIds)
+                  )
+                );
             }
           }
 
-          // 12. MONTHLY CLOSINGS (only when dirty)
+          // 12. MONTHLY CLOSINGS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('monthlyClosings') && Array.isArray(body.monthlyClosings)) {
-            await tx
-              .delete(monthlyClosingStatements)
-              .where(eq(monthlyClosingStatements.userId, userId));
-            if (body.monthlyClosings.length > 0) {
-              const mappedClosings = deduplicateById(
-                body.monthlyClosings.map((mc: any, idx: number) => ({
-                  id: ensureUserScopedId(mc.id, 'mc', idx),
-                  userId,
-                  closingNumber: String(mc.closingNumber || `CL-${mc.periodKey || idx}`),
-                  periodKey: String(mc.periodKey || ''),
-                  periodStart: String(mc.periodStart || ''),
-                  periodEnd: String(mc.periodEnd || ''),
-                  entriesCompleted: String(mc.entriesCompleted || 'Incomplete'),
-                  cashReconciled: String(mc.cashReconciled || 'Pending'),
-                  bankReconciled: String(mc.bankReconciled || 'Pending'),
-                  partyLedgersReconciled: String(mc.partyLedgersReconciled || 'Pending'),
-                  inventoryReconciled: String(mc.inventoryReconciled || 'Pending'),
-                  tdsReconciled: String(mc.tdsReconciled || 'Pending'),
-                  otherStatutoryLiabilitiesReconciled: String(
-                    mc.otherStatutoryLiabilitiesReconciled || 'Pending'
-                  ),
-                  receivablesReviewed: String(mc.receivablesReviewed || 'Pending'),
-                  payablesReviewed: String(mc.payablesReviewed || 'Pending'),
-                  depreciationRecorded: safeNumberString(mc.depreciationRecorded, '0'),
-                  accrualsPrepaymentsReviewed: String(mc.accrualsPrepaymentsReviewed || 'Pending'),
-                  vatTaxAccountReviewed: String(mc.vatTaxAccountReviewed || 'Pending'),
-                  trialBalancePrepared: String(mc.trialBalancePrepared || 'Pending'),
-                  financialStatementsPrepared: String(mc.financialStatementsPrepared || 'Pending'),
-                  revenue: safeNumberString(mc.revenue, '0'),
-                  grossProfit: safeNumberString(mc.grossProfit, '0'),
-                  netProfitLoss: safeNumberString(mc.netProfitLoss, '0'),
-                  receivablesOutstanding: safeNumberString(mc.receivablesOutstanding, '0'),
-                  payablesOutstanding: safeNumberString(mc.payablesOutstanding, '0'),
-                  workingCapital: safeNumberString(mc.workingCapital, '0'),
-                  cashFlowPosition: safeNumberString(mc.cashFlowPosition, '0'),
-                  financialPosition: String(mc.financialPosition || ''),
-                  openAdjustments: safeInt(mc.openAdjustments, 0),
-                  closingDate: mc.closingDate ? String(mc.closingDate) : null,
-                  preparedBy: String(mc.preparedBy || ''),
-                  reviewedBy: String(mc.reviewedBy || ''),
-                  status: String(mc.status || 'In progress'),
-                  isPeriodLocked: Boolean(mc.isPeriodLocked),
-                  reopenedReason: mc.reopenedReason ? String(mc.reopenedReason) : null,
-                  notes: String(mc.notes || ''),
-                  updatedAt: mc.updatedAt ? String(mc.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('monthly_closing_statements', row, userId));
-              if (mappedClosings.length > 0) {
-                await tx
-                  .insert(monthlyClosingStatements)
-                  .values(mappedClosings as any)
-                  .onConflictDoNothing();
-              }
+            const mappedClosings: Array<typeof monthlyClosingStatements.$inferInsert> = deduplicateById(
+              body.monthlyClosings.map((mc: UnknownRecord, idx: number) => ({
+                id: ensureUserScopedId(mc.id as string | undefined, 'mc', idx),
+                userId,
+                closingNumber: String(mc.closingNumber || `CL-${String(mc.periodKey || idx)}`),
+                periodKey: String(mc.periodKey || ''),
+                periodStart: String(mc.periodStart || ''),
+                periodEnd: String(mc.periodEnd || ''),
+                entriesCompleted: String(mc.entriesCompleted || 'Incomplete'),
+                cashReconciled: String(mc.cashReconciled || 'Pending'),
+                bankReconciled: String(mc.bankReconciled || 'Pending'),
+                partyLedgersReconciled: String(mc.partyLedgersReconciled || 'Pending'),
+                inventoryReconciled: String(mc.inventoryReconciled || 'Pending'),
+                tdsReconciled: String(mc.tdsReconciled || 'Pending'),
+                otherStatutoryLiabilitiesReconciled: String(
+                  mc.otherStatutoryLiabilitiesReconciled || 'Pending'
+                ),
+                receivablesReviewed: String(mc.receivablesReviewed || 'Pending'),
+                payablesReviewed: String(mc.payablesReviewed || 'Pending'),
+                depreciationRecorded: safeNumberString(mc.depreciationRecorded, '0'),
+                accrualsPrepaymentsReviewed: String(mc.accrualsPrepaymentsReviewed || 'Pending'),
+                vatTaxAccountReviewed: String(mc.vatTaxAccountReviewed || 'Pending'),
+                trialBalancePrepared: String(mc.trialBalancePrepared || 'Pending'),
+                financialStatementsPrepared: String(mc.financialStatementsPrepared || 'Pending'),
+                revenue: safeNumberString(mc.revenue, '0'),
+                grossProfit: safeNumberString(mc.grossProfit, '0'),
+                netProfitLoss: safeNumberString(mc.netProfitLoss, '0'),
+                receivablesOutstanding: safeNumberString(mc.receivablesOutstanding, '0'),
+                payablesOutstanding: safeNumberString(mc.payablesOutstanding, '0'),
+                workingCapital: safeNumberString(mc.workingCapital, '0'),
+                cashFlowPosition: safeNumberString(mc.cashFlowPosition, '0'),
+                financialPosition: String(mc.financialPosition || ''),
+                openAdjustments: safeInt(mc.openAdjustments, 0),
+                closingDate: mc.closingDate ? String(mc.closingDate) : null,
+                preparedBy: String(mc.preparedBy || ''),
+                reviewedBy: String(mc.reviewedBy || ''),
+                status: String(mc.status || 'In progress'),
+                isPeriodLocked: Boolean(mc.isPeriodLocked),
+                reopenedReason: mc.reopenedReason ? String(mc.reopenedReason) : null,
+                notes: String(mc.notes || ''),
+                updatedAt: mc.updatedAt ? String(mc.updatedAt) : new Date().toISOString(),
+              }))
+            ).map((row) => encryptTableRow('monthly_closing_statements', row, userId));
+            const incomingClosingIds = mappedClosings.map((mc) => mc.id);
+
+            for (let i = 0; i < mappedClosings.length; i += SYNC_BATCH_SIZE) {
+              const chunk = mappedClosings.slice(i, i + SYNC_BATCH_SIZE);
+              await tx
+                .insert(monthlyClosingStatements)
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: monthlyClosingStatements.id,
+                  set: {
+                    closingNumber: sql`excluded.closing_number`,
+                    periodKey: sql`excluded.period_key`,
+                    periodStart: sql`excluded.period_start`,
+                    periodEnd: sql`excluded.period_end`,
+                    entriesCompleted: sql`excluded.entries_completed`,
+                    cashReconciled: sql`excluded.cash_reconciled`,
+                    bankReconciled: sql`excluded.bank_reconciled`,
+                    partyLedgersReconciled: sql`excluded.party_ledgers_reconciled`,
+                    inventoryReconciled: sql`excluded.inventory_reconciled`,
+                    tdsReconciled: sql`excluded.tds_reconciled`,
+                    otherStatutoryLiabilitiesReconciled: sql`excluded.other_statutory_liabilities_reconciled`,
+                    receivablesReviewed: sql`excluded.receivables_reviewed`,
+                    payablesReviewed: sql`excluded.payables_reviewed`,
+                    depreciationRecorded: sql`excluded.depreciation_recorded`,
+                    accrualsPrepaymentsReviewed: sql`excluded.accruals_prepayments_reviewed`,
+                    vatTaxAccountReviewed: sql`excluded.vat_tax_account_reviewed`,
+                    trialBalancePrepared: sql`excluded.trial_balance_prepared`,
+                    financialStatementsPrepared: sql`excluded.financial_statements_prepared`,
+                    revenue: sql`excluded.revenue`,
+                    grossProfit: sql`excluded.gross_profit`,
+                    netProfitLoss: sql`excluded.net_profit_loss`,
+                    receivablesOutstanding: sql`excluded.receivables_outstanding`,
+                    payablesOutstanding: sql`excluded.payables_outstanding`,
+                    workingCapital: sql`excluded.working_capital`,
+                    cashFlowPosition: sql`excluded.cash_flow_position`,
+                    financialPosition: sql`excluded.financial_position`,
+                    openAdjustments: sql`excluded.open_adjustments`,
+                    closingDate: sql`excluded.closing_date`,
+                    preparedBy: sql`excluded.prepared_by`,
+                    reviewedBy: sql`excluded.reviewed_by`,
+                    status: sql`excluded.status`,
+                    isPeriodLocked: sql`excluded.is_period_locked`,
+                    reopenedReason: sql`excluded.reopened_reason`,
+                    notes: sql`excluded.notes`,
+                    updatedAt: sql`excluded.updated_at`,
+                  },
+                });
+            }
+
+            if (incomingClosingIds.length === 0) {
+              await tx
+                .delete(monthlyClosingStatements)
+                .where(eq(monthlyClosingStatements.userId, userId));
+            } else {
+              await tx
+                .delete(monthlyClosingStatements)
+                .where(
+                  and(
+                    eq(monthlyClosingStatements.userId, userId),
+                    notInArray(monthlyClosingStatements.id, incomingClosingIds)
+                  )
+                );
             }
           }
 
-          // 13. SOURCE DOCUMENTS (only when dirty)
+          // 13. SOURCE DOCUMENTS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('sourceDocuments') && Array.isArray(body.sourceDocuments)) {
-            await tx.delete(sourceDocumentFilings).where(eq(sourceDocumentFilings.userId, userId));
-            if (body.sourceDocuments.length > 0) {
-              const mappedDocs = deduplicateById(
-                body.sourceDocuments.map((doc: any, idx: number) => ({
-                  id: ensureUserScopedId(doc.id, 'doc', idx),
-                  userId,
-                  documentReference: String(doc.documentReference || `DOC-${idx + 1}`),
-                  documentType: String(doc.documentType || 'Other'),
-                  documentNumber: String(doc.documentNumber || ''),
-                  documentDate: String(doc.documentDate || new Date().toISOString().split('T')[0]),
-                  partyName: String(doc.partyName || ''),
-                  partyTaxId: doc.partyTaxId ? String(doc.partyTaxId) : null,
-                  amount: safeNumberString(doc.amount, '0'),
-                  currency: String(doc.currency || 'IDR'),
-                  taxAmount: safeNumberString(doc.taxAmount, '0'),
-                  tdsAmount: safeNumberString(doc.tdsAmount, '0'),
-                  sourceDepartment: String(doc.sourceDepartment || 'Finance'),
-                  indexKey: String(doc.indexKey || ''),
-                  storageLocation: String(doc.storageLocation || ''),
-                  retentionPeriod: String(doc.retentionPeriod || '10 tahun'),
-                  linkedVoucher: doc.linkedVoucher ? String(doc.linkedVoucher) : null,
-                  linkedTransactionId: doc.linkedTransactionId
-                    ? ensureUserScopedId(doc.linkedTransactionId, 'tx', 0)
-                    : null,
-                  documentAvailability: String(doc.documentAvailability || 'Original on file'),
-                  verificationStatus: String(doc.verificationStatus || 'Not started'),
-                  verifiedBy: doc.verifiedBy ? String(doc.verifiedBy) : null,
-                  verifiedDate: doc.verifiedDate ? String(doc.verifiedDate) : null,
-                  notes: doc.notes ? String(doc.notes) : null,
-                  updatedAt: doc.updatedAt ? String(doc.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('source_document_filings', row, userId));
-              if (mappedDocs.length > 0) {
-                await tx
-                  .insert(sourceDocumentFilings)
-                  .values(mappedDocs as any)
-                  .onConflictDoNothing();
-              }
+            const mappedDocs: Array<typeof sourceDocumentFilings.$inferInsert> = deduplicateById(
+              body.sourceDocuments.map((doc: UnknownRecord, idx: number) => ({
+                id: ensureUserScopedId(doc.id as string | undefined, 'doc', idx),
+                userId,
+                documentReference: String(doc.documentReference || `DOC-${idx + 1}`),
+                documentType: String(doc.documentType || 'Other'),
+                documentNumber: String(doc.documentNumber || ''),
+                documentDate: String(doc.documentDate || new Date().toISOString().split('T')[0]),
+                partyName: String(doc.partyName || ''),
+                partyTaxId: doc.partyTaxId ? String(doc.partyTaxId) : null,
+                amount: safeNumberString(doc.amount, '0'),
+                currency: String(doc.currency || 'IDR'),
+                taxAmount: safeNumberString(doc.taxAmount, '0'),
+                tdsAmount: safeNumberString(doc.tdsAmount, '0'),
+                sourceDepartment: String(doc.sourceDepartment || 'Finance'),
+                indexKey: String(doc.indexKey || ''),
+                storageLocation: String(doc.storageLocation || ''),
+                retentionPeriod: String(doc.retentionPeriod || '10 tahun'),
+                linkedVoucher: doc.linkedVoucher ? String(doc.linkedVoucher) : null,
+                linkedTransactionId: doc.linkedTransactionId
+                  ? ensureUserScopedId(String(doc.linkedTransactionId), 'tx', 0)
+                  : null,
+                documentAvailability: String(doc.documentAvailability || 'Original on file'),
+                verificationStatus: String(doc.verificationStatus || 'Not started'),
+                verifiedBy: doc.verifiedBy ? String(doc.verifiedBy) : null,
+                verifiedDate: doc.verifiedDate ? String(doc.verifiedDate) : null,
+                notes: doc.notes ? String(doc.notes) : null,
+                updatedAt: doc.updatedAt ? String(doc.updatedAt) : new Date().toISOString(),
+              }))
+            ).map((row) => encryptTableRow('source_document_filings', row, userId));
+            const incomingDocIds = mappedDocs.map((doc) => doc.id);
+
+            for (let i = 0; i < mappedDocs.length; i += SYNC_BATCH_SIZE) {
+              const chunk = mappedDocs.slice(i, i + SYNC_BATCH_SIZE);
+              await tx
+                .insert(sourceDocumentFilings)
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: sourceDocumentFilings.id,
+                  set: {
+                    documentReference: sql`excluded.document_reference`,
+                    documentType: sql`excluded.document_type`,
+                    documentNumber: sql`excluded.document_number`,
+                    documentDate: sql`excluded.document_date`,
+                    partyName: sql`excluded.party_name`,
+                    partyTaxId: sql`excluded.party_tax_id`,
+                    amount: sql`excluded.amount`,
+                    currency: sql`excluded.currency`,
+                    taxAmount: sql`excluded.tax_amount`,
+                    tdsAmount: sql`excluded.tds_amount`,
+                    sourceDepartment: sql`excluded.source_department`,
+                    indexKey: sql`excluded.index_key`,
+                    storageLocation: sql`excluded.storage_location`,
+                    retentionPeriod: sql`excluded.retention_period`,
+                    linkedVoucher: sql`excluded.linked_voucher`,
+                    linkedTransactionId: sql`excluded.linked_transaction_id`,
+                    documentAvailability: sql`excluded.document_availability`,
+                    verificationStatus: sql`excluded.verification_status`,
+                    verifiedBy: sql`excluded.verified_by`,
+                    verifiedDate: sql`excluded.verified_date`,
+                    notes: sql`excluded.notes`,
+                    updatedAt: sql`excluded.updated_at`,
+                  },
+                });
+            }
+
+            if (incomingDocIds.length === 0) {
+              await tx
+                .delete(sourceDocumentFilings)
+                .where(eq(sourceDocumentFilings.userId, userId));
+            } else {
+              await tx
+                .delete(sourceDocumentFilings)
+                .where(
+                  and(
+                    eq(sourceDocumentFilings.userId, userId),
+                    notInArray(sourceDocumentFilings.id, incomingDocIds)
+                  )
+                );
             }
           }
 
-          // 14. AUDIT PREPARATION ITEMS (only when dirty)
+          // 14. AUDIT PREPARATION ITEMS — Safe chunked diff-based UPSERT + delete-only-removed IDs
           if (shouldSync('auditPreparationItems') && Array.isArray(body.auditPreparationItems)) {
-            await tx.delete(auditPreparationItems).where(eq(auditPreparationItems.userId, userId));
-            if (body.auditPreparationItems.length > 0) {
-              const mappedAuditItems = deduplicateById(
-                body.auditPreparationItems.map((item: any, idx: number) => ({
-                  id: ensureUserScopedId(item.id, 'aud', idx),
-                  userId,
-                  auditItem: String(item.auditItem || 'Audit Item'),
-                  section: String(item.section || 'Financial Information'),
-                  documentRequired: String(item.documentRequired || ''),
-                  referenceLocation: String(item.referenceLocation || ''),
-                  periodCovered: String(item.periodCovered || ''),
-                  requestedDate: String(
-                    item.requestedDate || new Date().toISOString().split('T')[0]
-                  ),
-                  receivedDate: item.receivedDate ? String(item.receivedDate) : null,
-                  daysPending: safeInt(item.daysPending, 0),
-                  preparedBy: String(item.preparedBy || ''),
-                  reviewedBy: String(item.reviewedBy || ''),
-                  queryRaised: String(item.queryRaised || 'No'),
-                  queryDetail: item.queryDetail ? String(item.queryDetail) : null,
-                  auditorNote: item.auditorNote ? String(item.auditorNote) : null,
-                  adjustmentRequired: String(item.adjustmentRequired || 'No'),
-                  adjustmentReference: item.adjustmentReference
-                    ? String(item.adjustmentReference)
-                    : null,
-                  adjusted: String(item.adjusted || 'Not Required'),
-                  status: String(item.status || 'Not started'),
-                  notes: item.notes ? String(item.notes) : null,
-                  updatedAt: item.updatedAt ? String(item.updatedAt) : new Date().toISOString(),
-                }))
-              ).map((row) => encryptTableRow('audit_preparation_items', row, userId));
-              if (mappedAuditItems.length > 0) {
-                await tx
-                  .insert(auditPreparationItems)
-                  .values(mappedAuditItems as any)
-                  .onConflictDoNothing();
-              }
+            const mappedAuditItems: Array<typeof auditPreparationItems.$inferInsert> = deduplicateById(
+              body.auditPreparationItems.map((item: UnknownRecord, idx: number) => ({
+                id: ensureUserScopedId(item.id as string | undefined, 'aud', idx),
+                userId,
+                auditItem: String(item.auditItem || 'Audit Item'),
+                section: String(item.section || 'Financial Information'),
+                documentRequired: String(item.documentRequired || ''),
+                referenceLocation: String(item.referenceLocation || ''),
+                periodCovered: String(item.periodCovered || ''),
+                requestedDate: String(
+                  item.requestedDate || new Date().toISOString().split('T')[0]
+                ),
+                receivedDate: item.receivedDate ? String(item.receivedDate) : null,
+                daysPending: safeInt(item.daysPending, 0),
+                preparedBy: String(item.preparedBy || ''),
+                reviewedBy: String(item.reviewedBy || ''),
+                queryRaised: String(item.queryRaised || 'No'),
+                queryDetail: item.queryDetail ? String(item.queryDetail) : null,
+                auditorNote: item.auditorNote ? String(item.auditorNote) : null,
+                adjustmentRequired: String(item.adjustmentRequired || 'No'),
+                adjustmentReference: item.adjustmentReference
+                  ? String(item.adjustmentReference)
+                  : null,
+                adjusted: String(item.adjusted || 'Not Required'),
+                status: String(item.status || 'Not started'),
+                notes: item.notes ? String(item.notes) : null,
+                updatedAt: item.updatedAt ? String(item.updatedAt) : new Date().toISOString(),
+              }))
+            ).map((row) => encryptTableRow('audit_preparation_items', row, userId));
+            const incomingAuditIds = mappedAuditItems.map((item) => item.id);
+
+            for (let i = 0; i < mappedAuditItems.length; i += SYNC_BATCH_SIZE) {
+              const chunk = mappedAuditItems.slice(i, i + SYNC_BATCH_SIZE);
+              await tx
+                .insert(auditPreparationItems)
+                .values(chunk)
+                .onConflictDoUpdate({
+                  target: auditPreparationItems.id,
+                  set: {
+                    auditItem: sql`excluded.audit_item`,
+                    section: sql`excluded.section`,
+                    documentRequired: sql`excluded.document_required`,
+                    referenceLocation: sql`excluded.reference_location`,
+                    periodCovered: sql`excluded.period_covered`,
+                    requestedDate: sql`excluded.requested_date`,
+                    receivedDate: sql`excluded.received_date`,
+                    daysPending: sql`excluded.days_pending`,
+                    preparedBy: sql`excluded.prepared_by`,
+                    reviewedBy: sql`excluded.reviewed_by`,
+                    queryRaised: sql`excluded.query_raised`,
+                    queryDetail: sql`excluded.query_detail`,
+                    auditorNote: sql`excluded.auditor_note`,
+                    adjustmentRequired: sql`excluded.adjustment_required`,
+                    adjustmentReference: sql`excluded.adjustment_reference`,
+                    adjusted: sql`excluded.adjusted`,
+                    status: sql`excluded.status`,
+                    notes: sql`excluded.notes`,
+                    updatedAt: sql`excluded.updated_at`,
+                  },
+                });
+            }
+
+            if (incomingAuditIds.length === 0) {
+              await tx
+                .delete(auditPreparationItems)
+                .where(eq(auditPreparationItems.userId, userId));
+            } else {
+              await tx
+                .delete(auditPreparationItems)
+                .where(
+                  and(
+                    eq(auditPreparationItems.userId, userId),
+                    notInArray(auditPreparationItems.id, incomingAuditIds)
+                  )
+                );
             }
           }
 
           // 15. USER MASTER CONFIGS & ATOMIC REVISION BUMP (including cross-device categorizationRules, fxRates, and uiMode)
           if (shouldSync('masterConfig')) {
             const scopedInvestmentGoals = Array.isArray(body.investmentGoals)
-              ? body.investmentGoals.map((g: any) => ({
+              ? asRecordArray(body.investmentGoals).map((g) => ({
                   ...g,
-                  linkedAssetId: g?.linkedAssetId
-                    ? ensureUserScopedId(g.linkedAssetId, 'inv', 0)
-                    : undefined,
+                  linkedAssetId:
+                    typeof g.linkedAssetId === 'string' && g.linkedAssetId
+                      ? ensureUserScopedId(g.linkedAssetId, 'inv', 0)
+                      : undefined,
                 }))
               : null;
 
@@ -1458,24 +2168,24 @@ syncRouter.post(
         selective: isSelective,
         appliedDomains,
       });
-    } catch (error: any) {
-      if (error?.isJournalValidation) {
+    } catch (error: unknown) {
+      const errorObj =
+        error && typeof error === 'object' ? (error as Record<string, unknown>) : null;
+      if (errorObj?.isJournalValidation) {
+        const validationErrors = Array.isArray(errorObj.validationErrors)
+          ? errorObj.validationErrors.map((v) => String(v))
+          : [];
         return res.status(422).json({
           error:
             'Validasi jurnal double-entry gagal: entri tidak seimbang atau baris jurnal yatim.',
           code: 'JOURNAL_VALIDATION_FAILED',
-          details: (error.validationErrors || []).slice(0, 5).join(' | '),
-          validationErrors: error.validationErrors || [],
+          details: validationErrors.slice(0, 5).join(' | '),
+          validationErrors,
         });
       }
       const safeErr = formatSafeServerError(error);
       console.error('POST /sync Error:', safeErr);
-      const pgCode =
-        typeof error?.code === 'string'
-          ? error.code
-          : typeof error?.cause?.code === 'string'
-            ? error.cause.code
-            : '500';
+      const pgCode = getErrorCode(error) || '500';
       res.status(500).json({
         error: 'Failed to save data',
         details: 'Gagal menyimpan data ke database server. Silakan coba kembali.',

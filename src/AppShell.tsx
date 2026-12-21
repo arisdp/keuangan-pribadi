@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { LoginScreen } from './components/LoginScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { secureStorage } from './utils/secureStorage';
 import { User } from './types';
 
@@ -53,24 +54,30 @@ export function AppShell() {
   };
 
   if (!hasSession) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <ErrorBoundary fallbackTitle="Layar Autentikasi Nusantara Wealth">
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
+      </ErrorBoundary>
+    );
   }
 
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center gap-3 p-6 text-slate-700 font-sans">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-display font-bold flex items-center justify-center">
-            N
+    <ErrorBoundary fallbackTitle="Ruang Kerja Nusantara Wealth">
+      <Suspense
+        fallback={
+          <div className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center gap-3 p-6 text-slate-700 font-sans">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-display font-bold flex items-center justify-center">
+              N
+            </div>
+            <p className="text-sm font-medium text-slate-600">
+              Memuat ruang kerja Nusantara Wealth...
+            </p>
           </div>
-          <p className="text-sm font-medium text-slate-600">
-            Memuat ruang kerja Nusantara Wealth...
-          </p>
-        </div>
-      }
-    >
-      <AuthenticatedApp onLogout={handleShellLogout} />
-    </Suspense>
+        }
+      >
+        <AuthenticatedApp onLogout={handleShellLogout} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

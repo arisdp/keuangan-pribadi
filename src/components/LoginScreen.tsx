@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   Wallet,
@@ -10,11 +10,15 @@ import {
   RefreshCw,
   ArrowLeft,
   Send,
+  Mail,
+  KeyRound,
 } from 'lucide-react';
 import { User } from '../types';
 import {
   loginUserPostgres,
   registerUserPostgres,
+  requestForgotPasswordPostgres,
+  resetPasswordWithEmailTokenPostgres,
   resetPasswordWithRecoveryCodePostgres,
   checkPostgresHealth,
 } from '../apiClient';
@@ -36,8 +40,13 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [rememberSession, setRememberSession] = useState<boolean>(true);
   const [dataChoice, setDataChoice] = useState<'empty' | 'sample'>('empty');
 
-  // Forgot password (recovery code) state
+  // Forgot password (email link/token & one-time recovery code) state
+  const [forgotMethod, setForgotMethod] = useState<'email' | 'recovery'>('email');
   const [forgotIdentifier, setForgotIdentifier] = useState<string>('');
+  const [emailResetSent, setEmailResetSent] = useState<boolean>(false);
+  const [emailResetNotice, setEmailResetNotice] = useState<string>('');
+  const [emailTokenInput, setEmailTokenInput] = useState<string>('');
+  const [emailNewPassword, setEmailNewPassword] = useState<string>('');
   const [recoveryCodeInput, setRecoveryCodeInput] = useState<string>('');
   const [recoveryNewPassword, setRecoveryNewPassword] = useState<string>('');
   const [resetResult, setResetResult] = useState<{ message: string; remainingRecoveryCodes?: number } | null>(
@@ -52,6 +61,27 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [loading, setLoading] = useState<boolean>(false);
   const [testingConnection, setTestingConnection] = useState<boolean>(false);
 
+  // Detect ?resetToken=... deep link from transactional email and scrub token from browser URL
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tokenFromUrl = params.get('resetToken')?.trim();
+      if (tokenFromUrl && tokenFromUrl.length >= 32) {
+        setAuthMode('forgot');
+        setForgotMethod('email');
+        setEmailTokenInput(tokenFromUrl);
+        setEmailResetSent(true);
+        setSuccess('Tautan reset dari email terdeteksi. Silakan masukkan kata sandi baru Anda.');
+        params.delete('resetToken');
+        const remainingQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // Ignore URL parsing errors in restricted environments
+    }
+  }, []);
+
   const clearFeedback = () => {
     setError('');
     setErrorDetails('');
@@ -64,6 +94,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     clearFeedback();
     if (nextMode !== 'forgot') {
       setResetResult(null);
+      setEmailResetSent(false);
+      setEmailResetNotice('');
     }
   };
 
@@ -224,6 +256,64 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     }
   };
 
+  const handleRequestEmailReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearFeedback();
+    setResetResult(null);
+
+    const cleanInput = forgotIdentifier.trim();
+    if (!cleanInput) {
+      setError('Alamat email atau username wajib diisi.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await requestForgotPasswordPostgres(cleanInput);
+      setEmailResetSent(true);
+      setEmailResetNotice(res.message);
+      setSuccess(res.message);
+    } catch (err: unknown) {
+      const rawMsg =
+        err instanceof Error ? err.message : 'Gagal mengirim permintaan reset kata sandi.';
+      setError(rawMsg);
+      setIsConnectionError(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmEmailTokenReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearFeedback();
+    setResetResult(null);
+
+    const cleanToken = emailTokenInput.trim();
+    if (cleanToken.length < 32 || emailNewPassword.length < 6) {
+      setError('Token reset email yang valid dan kata sandi baru (min. 6 karakter) wajib diisi.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await resetPasswordWithEmailTokenPostgres({
+        token: cleanToken,
+        newPassword: emailNewPassword,
+      });
+      setSuccess(res.message);
+      setResetResult({ message: res.message });
+      setEmailTokenInput('');
+      setEmailNewPassword('');
+    } catch (err: unknown) {
+      const rawMsg =
+        err instanceof Error ? err.message : 'Gagal mengatur ulang kata sandi dengan token email.';
+      setError(rawMsg);
+      setIsConnectionError(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     clearFeedback();
@@ -251,8 +341,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       });
       setRecoveryCodeInput('');
       setRecoveryNewPassword('');
-    } catch (err: any) {
-      const rawMsg = err?.message || 'Gagal mengatur ulang kata sandi.';
+    } catch (err: unknown) {
+      const rawMsg = err instanceof Error ? err.message : 'Gagal mengatur ulang kata sandi.';
       setError(rawMsg);
       setIsConnectionError(false);
     } finally {
@@ -373,85 +463,261 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   <span>Kembali ke halaman masuk</span>
                 </button>
 
-                <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
-                  <div>
-                    <label htmlFor="forgot-identifier" className={labelClassName}>
-                      Alamat Email atau Username
-                    </label>
-                    <input
-                      id="forgot-identifier"
-                      type="text"
-                      placeholder="nama@email.com atau username"
-                      value={forgotIdentifier}
-                      onChange={(e) => setForgotIdentifier(e.target.value)}
-                      className={inputClassName}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="forgot-recovery-code" className={labelClassName}>
-                      Kode Pemulihan 1x Pakai (Recovery Code)
-                    </label>
-                    <input
-                      id="forgot-recovery-code"
-                      type="text"
-                      placeholder="Contoh: NW-ABCD-EFGH"
-                      value={recoveryCodeInput}
-                      onChange={(e) => setRecoveryCodeInput(e.target.value.toUpperCase())}
-                      className={`${inputClassName} font-mono uppercase`}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="forgot-new-password" className={labelClassName}>
-                      Kata Sandi Baru (min. 6 karakter)
-                    </label>
-                    <input
-                      id="forgot-new-password"
-                      type="password"
-                      placeholder="Masukkan kata sandi baru"
-                      value={recoveryNewPassword}
-                      onChange={(e) => setRecoveryNewPassword(e.target.value)}
-                      className={inputClassName}
-                      autoComplete="new-password"
-                      minLength={6}
-                      required
-                    />
-                  </div>
-
-                  {resetResult && (
-                    <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg space-y-1.5 text-left">
-                      <div className="text-xs text-emerald-800 font-semibold flex items-center gap-2">
-                        <CheckCircle2
-                          className="h-4 w-4 text-emerald-700 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>Kata sandi berhasil diatur ulang</span>
-                      </div>
-                      <p className="text-xs text-emerald-900 leading-relaxed">
-                        {resetResult.message}
-                        {typeof resetResult.remainingRecoveryCodes === 'number'
-                          ? ` Sisa kode pemulihan aktif: ${resetResult.remainingRecoveryCodes}.`
-                          : ''}
-                      </p>
-                    </div>
-                  )}
-
+                {/* Method Switcher: Transactional Email Link/Token vs 1x Recovery Code */}
+                <div
+                  role="tablist"
+                  aria-label="Metode pemulihan kata sandi"
+                  className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200"
+                >
                   <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:text-slate-600 text-white text-sm font-semibold transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                    type="button"
+                    role="tab"
+                    aria-selected={forgotMethod === 'email'}
+                    onClick={() => {
+                      setForgotMethod('email');
+                      clearFeedback();
+                    }}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      forgotMethod === 'email'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
                   >
-                    {loading ? (
-                      <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
-                    ) : (
-                      <Send className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    <span>{loading ? 'Mengatur ulang kata sandi...' : 'Atur Ulang Kata Sandi'}</span>
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Reset via Email</span>
                   </button>
-                </form>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={forgotMethod === 'recovery'}
+                    onClick={() => {
+                      setForgotMethod('recovery');
+                      clearFeedback();
+                    }}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      forgotMethod === 'recovery'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Kode Pemulihan</span>
+                  </button>
+                </div>
+
+                {forgotMethod === 'email' ? (
+                  <div className="flex flex-col gap-4">
+                    {/* Step A: Request email link/token */}
+                    <form onSubmit={handleRequestEmailReset} className="flex flex-col gap-3">
+                      <div>
+                        <label htmlFor="forgot-email-identifier" className={labelClassName}>
+                          Alamat Email atau Username Terdaftar
+                        </label>
+                        <input
+                          id="forgot-email-identifier"
+                          type="text"
+                          placeholder="nama@email.com atau username"
+                          value={forgotIdentifier}
+                          onChange={(e) => setForgotIdentifier(e.target.value)}
+                          className={inputClassName}
+                          required
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:text-slate-600 text-white text-sm font-semibold transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        {loading ? (
+                          <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                        ) : (
+                          <Mail className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        <span>
+                          {loading ? 'Memproses permintaan...' : 'Kirim Tautan Reset ke Email'}
+                        </span>
+                      </button>
+                    </form>
+
+                    {emailResetNotice && (
+                      <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-3">
+                        {emailResetNotice}
+                      </p>
+                    )}
+
+                    {/* Step B: Confirm email token & set new password */}
+                    <div className="pt-3 border-t border-slate-200">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-semibold text-slate-800">
+                          Sudah menerima token reset email?
+                        </span>
+                        {!emailResetSent && (
+                          <button
+                            type="button"
+                            onClick={() => setEmailResetSent(true)}
+                            className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
+                          >
+                            Masukkan token
+                          </button>
+                        )}
+                      </div>
+
+                      {(emailResetSent || emailTokenInput.length > 0) && (
+                        <form
+                          onSubmit={handleConfirmEmailTokenReset}
+                          className="flex flex-col gap-3 mt-2"
+                        >
+                          <div>
+                            <label htmlFor="forgot-email-token" className={labelClassName}>
+                              Token Reset dari Email (1x pakai, berlaku 30 menit)
+                            </label>
+                            <input
+                              id="forgot-email-token"
+                              type="text"
+                              placeholder="Tempel token reset dari email Anda"
+                              value={emailTokenInput}
+                              onChange={(e) => setEmailTokenInput(e.target.value)}
+                              className={`${inputClassName} font-mono text-xs`}
+                              autoComplete="off"
+                              required
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="forgot-email-new-password" className={labelClassName}>
+                              Kata Sandi Baru (min. 6 karakter)
+                            </label>
+                            <input
+                              id="forgot-email-new-password"
+                              type="password"
+                              placeholder="Masukkan kata sandi baru"
+                              value={emailNewPassword}
+                              onChange={(e) => setEmailNewPassword(e.target.value)}
+                              className={inputClassName}
+                              autoComplete="new-password"
+                              minLength={6}
+                              required
+                            />
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={loading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:text-slate-600 text-white text-sm font-semibold transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            {loading ? (
+                              <RefreshCw
+                                className="h-4 w-4 animate-spin text-white"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Send className="h-4 w-4" aria-hidden="true" />
+                            )}
+                            <span>
+                              {loading ? 'Menyimpan kata sandi...' : 'Simpan Kata Sandi Baru'}
+                            </span>
+                          </button>
+                        </form>
+                      )}
+                    </div>
+
+                    {resetResult && (
+                      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg space-y-1.5 text-left">
+                        <div className="text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                          <CheckCircle2
+                            className="h-4 w-4 text-emerald-700 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Kata sandi berhasil diatur ulang</span>
+                        </div>
+                        <p className="text-xs text-emerald-900 leading-relaxed">
+                          {resetResult.message}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
+                    <div>
+                      <label htmlFor="forgot-identifier" className={labelClassName}>
+                        Alamat Email atau Username
+                      </label>
+                      <input
+                        id="forgot-identifier"
+                        type="text"
+                        placeholder="nama@email.com atau username"
+                        value={forgotIdentifier}
+                        onChange={(e) => setForgotIdentifier(e.target.value)}
+                        className={inputClassName}
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="forgot-recovery-code" className={labelClassName}>
+                        Kode Pemulihan 1x Pakai (Recovery Code)
+                      </label>
+                      <input
+                        id="forgot-recovery-code"
+                        type="text"
+                        placeholder="Contoh: NW-ABCD-EFGH"
+                        value={recoveryCodeInput}
+                        onChange={(e) => setRecoveryCodeInput(e.target.value.toUpperCase())}
+                        className={`${inputClassName} font-mono uppercase`}
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="forgot-new-password" className={labelClassName}>
+                        Kata Sandi Baru (min. 6 karakter)
+                      </label>
+                      <input
+                        id="forgot-new-password"
+                        type="password"
+                        placeholder="Masukkan kata sandi baru"
+                        value={recoveryNewPassword}
+                        onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                        className={inputClassName}
+                        autoComplete="new-password"
+                        minLength={6}
+                        required
+                      />
+                    </div>
+
+                    {resetResult && (
+                      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg space-y-1.5 text-left">
+                        <div className="text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                          <CheckCircle2
+                            className="h-4 w-4 text-emerald-700 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Kata sandi berhasil diatur ulang</span>
+                        </div>
+                        <p className="text-xs text-emerald-900 leading-relaxed">
+                          {resetResult.message}
+                          {typeof resetResult.remainingRecoveryCodes === 'number'
+                            ? ` Sisa kode pemulihan aktif: ${resetResult.remainingRecoveryCodes}.`
+                            : ''}
+                        </p>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:text-slate-600 text-white text-sm font-semibold transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {loading ? (
+                        <RefreshCw className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                      ) : (
+                        <Send className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{loading ? 'Mengatur ulang kata sandi...' : 'Atur Ulang Kata Sandi'}</span>
+                    </button>
+                  </form>
+                )}
               </div>
             ) : (
               <form

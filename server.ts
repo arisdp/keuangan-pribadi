@@ -5,12 +5,9 @@ import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import { apiRouter, ensureTablesExist } from "./src/server/api";
 import { formatSafeServerError } from "./src/utils/dbLogger";
-import {
-  createSlidingWindowRateLimiter,
-  extractSessionFromRequest,
-  getClientIp,
-  isCsrfRequestValid,
-} from "./src/server/security";
+import { getClientIp } from "./src/server/security";
+import { createSharedRateLimiter } from "./src/server/sharedRateLimiter";
+import { createSessionAuthMiddleware } from "./src/server/sessionGuard";
 import { fxRouter } from "./src/server/fxRoutes";
 import { aiRouter } from "./src/server/aiRoutes";
 
@@ -41,43 +38,39 @@ async function startServer() {
   // Mount API router
   app.use("/api/db", apiRouter);
 
-  // S4 Hardening: Protect all AI /api/* endpoints (except public health & /api/db routes) with session auth & rate limit
-  const aiRateLimiter = createSlidingWindowRateLimiter({
+  // S4 Hardening: Protect all AI & FX /api/* endpoints (except public health & /api/db routes)
+  // with CSRF validation, session auth, DB tokenVersion revocation check, and per-user rate limit.
+  const aiRateLimiter = createSharedRateLimiter({
     windowMs: 15 * 60 * 1000,
     maxRequests: 60,
   });
-  app.use("/api", (req, res, next) => {
-    if (
-      req.path === "/health" ||
-      req.path.startsWith("/db/") ||
-      req.path === "/db"
-    ) {
-      return next();
-    }
-    if (!isCsrfRequestValid(req)) {
-      return res.status(403).json({
-        error: "Permintaan lintas-asal tidak diizinkan.",
-        code: "CSRF_CHECK_FAILED",
-      });
-    }
-    const session = extractSessionFromRequest(req);
-    if (!session) {
-      return res.status(401).json({
-        error: "Sesi login diperlukan untuk menggunakan layanan analisis AI.",
-        code: "AUTH_SESSION_REQUIRED",
-      });
-    }
-    const decision = aiRateLimiter.check(`ai:${session.userId}:${getClientIp(req)}`);
-    if (!decision.allowed) {
-      res.setHeader("Retry-After", String(decision.retryAfterSeconds));
-      return res.status(429).json({
-        error: "Batas permintaan AI sementara tercapai. Silakan coba lagi beberapa menit lagi.",
-        retryAfterSeconds: decision.retryAfterSeconds,
-      });
-    }
-    (req as any).userId = session.userId;
-    return next();
-  });
+  app.use(
+    "/api",
+    createSessionAuthMiddleware({
+      authRequiredMessage:
+        "Sesi login diperlukan untuk menggunakan layanan analisis AI.",
+      skipPath: (req) =>
+        req.path === "/health" ||
+        req.path.startsWith("/db/") ||
+        req.path === "/db",
+      rejectMissingUser: true,
+      afterAuthenticated: async (req, res) => {
+        const decision = await aiRateLimiter.check(
+          `ai:${req.userId || "anon"}:${getClientIp(req)}`
+        );
+        if (!decision.allowed) {
+          res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+          res.status(429).json({
+            error:
+              "Batas permintaan AI sementara tercapai. Silakan coba lagi beberapa menit lagi.",
+            retryAfterSeconds: decision.retryAfterSeconds,
+          });
+          return false;
+        }
+        return true;
+      },
+    })
+  );
 
   // Auto-synchronize PostgreSQL schema and missing columns on server startup
   ensureTablesExist().catch(err => {

@@ -5,27 +5,40 @@ import { hashPasswordAsync } from './security';
 let ensureTablesPromise: Promise<boolean> | null = null;
 let fkConstraintsFixed = false;
 
-export const safeNumberString = (val: any, fallback = '0'): string => {
+function readErrorField(err: unknown, field: 'message' | 'code'): string {
+  if (!err || typeof err !== 'object') return '';
+  const rec = err as Record<string, unknown>;
+  const direct = rec[field];
+  if (typeof direct === 'string' && direct) return direct;
+  const cause = rec.cause;
+  if (cause && typeof cause === 'object') {
+    const nested = (cause as Record<string, unknown>)[field];
+    if (typeof nested === 'string' && nested) return nested;
+  }
+  return '';
+}
+
+export const safeNumberString = (val: unknown, fallback = '0'): string => {
   if (val === null || val === undefined || val === '') return fallback;
   const num = Number(val);
   return isNaN(num) ? fallback : String(num);
 };
 
-export const safeNullableNumberString = (val: any): string | null => {
+export const safeNullableNumberString = (val: unknown): string | null => {
   if (val === null || val === undefined || val === '') return null;
   const num = Number(val);
   return isNaN(num) ? null : String(num);
 };
 
-export const safeInt = (val: any, fallback = 0): number => {
+export const safeInt = (val: unknown, fallback = 0): number => {
   if (val === null || val === undefined || val === '') return fallback;
-  const num = parseInt(val, 10);
+  const num = parseInt(String(val), 10);
   return isNaN(num) ? fallback : num;
 };
 
-export const safeNullableInt = (val: any): number | null => {
+export const safeNullableInt = (val: unknown): number | null => {
   if (val === null || val === undefined || val === '') return null;
-  const num = parseInt(val, 10);
+  const num = parseInt(String(val), 10);
   return isNaN(num) ? null : num;
 };
 
@@ -34,10 +47,10 @@ export async function withDbRetry<T>(fn: () => Promise<T>, maxRetries = 3): Prom
   while (true) {
     try {
       return await fn();
-    } catch (err: any) {
+    } catch (err: unknown) {
       attempt++;
-      const msg = String(err?.message || err?.cause?.message || err || '');
-      const code = String(err?.code || err?.cause?.code || '');
+      const msg = readErrorField(err, 'message') || String(err || '');
+      const code = readErrorField(err, 'code');
       const isConnError =
         ['57P01', '57P02', '57P03', '08000', '08001', '08003', '08006'].includes(code) ||
         /terminated|connection|CLOSED|ECONNRESET|ETIMEDOUT|endpoint|compute/i.test(msg);
@@ -84,6 +97,8 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name text DEFAULT 'Pengguna'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS role text DEFAULT 'owner'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_codes_json text`,
+        `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_reset_token_hash text`,
+        `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_reset_expires_at timestamp`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer NOT NULL DEFAULT 0`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean DEFAULT false`,
         `CREATE TABLE IF NOT EXISTS accounts (
@@ -440,137 +455,6 @@ export async function ensureTablesExist(): Promise<boolean> {
           updated_at text
         )`,
         `CREATE INDEX IF NOT EXISTS audit_prep_user_status_idx ON audit_preparation_items(user_id, status)`,
-        `CREATE TABLE IF NOT EXISTS day_book_entries (
-          id text PRIMARY KEY,
-          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          entry_number text NOT NULL,
-          entry_date text NOT NULL,
-          row_type text NOT NULL DEFAULT 'Day Summary',
-          book_section text NOT NULL DEFAULT 'All Books',
-          transaction_reference text,
-          voucher_number text,
-          party text,
-          narration text,
-          mode text,
-          cash_in numeric(15, 2) NOT NULL DEFAULT 0,
-          cash_out numeric(15, 2) NOT NULL DEFAULT 0,
-          opening_cash_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          cash_closing_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          bank_in numeric(15, 2) NOT NULL DEFAULT 0,
-          bank_out numeric(15, 2) NOT NULL DEFAULT 0,
-          opening_bank_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          bank_closing_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          digital_in numeric(15, 2) NOT NULL DEFAULT 0,
-          digital_out numeric(15, 2) NOT NULL DEFAULT 0,
-          opening_digital_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          digital_closing_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          counted_cash_balance numeric(15, 2),
-          counted_bank_balance numeric(15, 2),
-          counted_digital_balance numeric(15, 2),
-          debit_credit_presentation text NOT NULL DEFAULT '',
-          source_documents text,
-          duplicate_check text NOT NULL DEFAULT 'Not Checked',
-          balance_difference numeric(15, 2),
-          reconciliation_status text NOT NULL DEFAULT 'Unknown',
-          prepared_by text,
-          reviewed_by text,
-          entry_verified text NOT NULL DEFAULT 'Not started',
-          notes text,
-          updated_at text
-        )`,
-        `CREATE INDEX IF NOT EXISTS day_book_user_date_idx ON day_book_entries(user_id, entry_date)`,
-        `CREATE TABLE IF NOT EXISTS tds_booking_payments (
-          id text PRIMARY KEY,
-          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          tds_record_number text NOT NULL,
-          tax_period text NOT NULL,
-          nature_of_payment text NOT NULL,
-          payee_name text NOT NULL DEFAULT '',
-          payee_pan text,
-          transaction_reference text,
-          linked_transaction_id text,
-          payment_date text NOT NULL,
-          gross_payment_base numeric(15, 2) NOT NULL DEFAULT 0,
-          tds_rate_pct numeric(8, 4) NOT NULL DEFAULT 0,
-          tds_deducted numeric(15, 2) NOT NULL DEFAULT 0,
-          deducted_on text,
-          tds_payable_ledger text NOT NULL DEFAULT 'Utang Pajak / PPh',
-          deposit_date text,
-          challan_bank_reference text,
-          amount_deposited numeric(15, 2) NOT NULL DEFAULT 0,
-          return_filed_date text,
-          return_reference text,
-          ledger_reconciliation text NOT NULL DEFAULT 'Pending',
-          variance_amount numeric(15, 2) NOT NULL DEFAULT 0,
-          reconciliation_frequency text NOT NULL DEFAULT 'Monthly',
-          prepared_by text,
-          reviewed_by text,
-          status text NOT NULL DEFAULT 'Not started',
-          notes text,
-          updated_at text
-        )`,
-        `CREATE INDEX IF NOT EXISTS tds_booking_user_period_idx ON tds_booking_payments(user_id, tax_period)`,
-        `CREATE TABLE IF NOT EXISTS party_ledger_reconciliations (
-          id text PRIMARY KEY,
-          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          reconciliation_number text NOT NULL,
-          period_start text NOT NULL,
-          period_end text NOT NULL,
-          party_type text NOT NULL DEFAULT 'Bank',
-          party_name text NOT NULL,
-          party_pan_vat text,
-          ledger_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          statement_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          difference numeric(15, 2) NOT NULL DEFAULT 0,
-          missing_invoices text,
-          missing_receipts_payments text,
-          duplicate_entries text,
-          credit_debit_notes text,
-          unadjusted_advances text,
-          confirmation_sent text NOT NULL DEFAULT 'No',
-          confirmation_date text,
-          confirmation_status text NOT NULL DEFAULT 'Not Sent',
-          difference_reason text,
-          adjustment_required text NOT NULL DEFAULT 'No',
-          adjustment_entry text,
-          adjustment_date text,
-          adjusted_by text,
-          reconciliation_frequency text NOT NULL DEFAULT 'Monthly',
-          reviewed_by text,
-          status text NOT NULL DEFAULT 'Not started',
-          notes text,
-          updated_at text
-        )`,
-        `CREATE INDEX IF NOT EXISTS party_recon_user_period_idx ON party_ledger_reconciliations(user_id, period_end)`,
-        `CREATE TABLE IF NOT EXISTS petty_cash_entries (
-          id text PRIMARY KEY,
-          user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          entry_number text NOT NULL,
-          entry_date text NOT NULL,
-          entry_type text NOT NULL DEFAULT 'Payment',
-          payee text NOT NULL DEFAULT '',
-          purpose text NOT NULL DEFAULT '',
-          cash_out numeric(15, 2) NOT NULL DEFAULT 0,
-          cash_in numeric(15, 2) NOT NULL DEFAULT 0,
-          running_cash_balance numeric(15, 2) NOT NULL DEFAULT 0,
-          cash_limit numeric(15, 2) NOT NULL DEFAULT 0,
-          within_limit text NOT NULL DEFAULT 'Yes',
-          custodian text NOT NULL DEFAULT '',
-          supporting_document text,
-          document_reference text,
-          voucher_number text,
-          approved_by text,
-          physical_count_date text,
-          physical_count numeric(15, 2),
-          count_variance numeric(15, 2),
-          variance_status text NOT NULL DEFAULT 'Not counted',
-          investigation_notes text,
-          ledger_account text NOT NULL DEFAULT '1110 - Kas Kecil',
-          entry_verified text NOT NULL DEFAULT 'No',
-          notes text,
-          updated_at text
-        )`,
-        `CREATE INDEX IF NOT EXISTS petty_cash_user_date_idx ON petty_cash_entries(user_id, entry_date)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt_type text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reversal_of_tx_id text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_fee_or_tax numeric(15, 2)`,
@@ -588,15 +472,37 @@ export async function ensureTablesExist(): Promise<boolean> {
           created_at timestamp DEFAULT now()
         )`,
         `CREATE INDEX IF NOT EXISTS receipt_attachments_user_idx ON receipt_attachments(user_id, created_at DESC)`,
+        // Shared rate-limit buckets table for multi-instance readiness
+        `CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+          bucket_key text PRIMARY KEY,
+          window_start_ms bigint NOT NULL,
+          request_count integer NOT NULL DEFAULT 0,
+          updated_at timestamp DEFAULT now()
+        )`,
+        // Composite & FK performance indexes on core tables (prevents sequential scans during windowed sync & pagination)
+        `CREATE INDEX IF NOT EXISTS transactions_user_date_id_idx ON transactions(user_id, date DESC, id DESC)`,
+        `CREATE INDEX IF NOT EXISTS transactions_user_account_idx ON transactions(user_id, account_id)`,
+        `CREATE INDEX IF NOT EXISTS accounts_user_idx ON accounts(user_id)`,
+        `CREATE INDEX IF NOT EXISTS budgets_user_idx ON budgets(user_id)`,
+        `CREATE INDEX IF NOT EXISTS debts_user_idx ON debts(user_id)`,
+        `CREATE INDEX IF NOT EXISTS debt_payments_debt_idx ON debt_payments(debt_id)`,
+        `CREATE INDEX IF NOT EXISTS investments_user_idx ON investments(user_id)`,
+        `CREATE INDEX IF NOT EXISTS investment_price_history_asset_date_idx ON investment_price_history(asset_id, date DESC)`,
+        `CREATE INDEX IF NOT EXISTS fixed_assets_user_idx ON fixed_assets(user_id)`,
+        `CREATE INDEX IF NOT EXISTS recurring_transactions_user_idx ON recurring_transactions(user_id)`,
+        `CREATE INDEX IF NOT EXISTS savings_goals_user_idx ON savings_goals(user_id)`,
+        `CREATE INDEX IF NOT EXISTS emergency_fund_tx_user_idx ON emergency_fund_transactions(user_id)`,
+        `CREATE INDEX IF NOT EXISTS journal_lines_entry_idx ON journal_lines(journal_entry_id)`,
       ];
 
       for (const q of tableQueries) {
         try {
           await pool.query(q);
-        } catch (singleErr: any) {
+        } catch (singleErr: unknown) {
+          const errCode = readErrorField(singleErr, 'code');
           dbLogger.warn('Table initialization sub-query skipped', {
             action: 'ensureTablesExist',
-            statusCode: singleErr?.code ? Number(singleErr.code) || 0 : 0,
+            statusCode: errCode ? Number(errCode) || 0 : 0,
           });
         }
       }
@@ -620,7 +526,7 @@ export async function ensureTablesExist(): Promise<boolean> {
 
       dbLogger.info('Database tables verified successfully', { action: 'ensureTablesExist' });
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       dbLogger.error('Failed to auto-create tables in PostgreSQL', err, {
         action: 'ensureTablesExist',
       });
@@ -684,7 +590,7 @@ export async function ensureUserExists(
 
       dbLogger.info('User record provisioned in PostgreSQL', { action: 'ensureUserExists' });
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     dbLogger.error('Failed to provision user record in PostgreSQL', err, {
       action: 'ensureUserExists',
     });
@@ -713,8 +619,8 @@ export async function fixFkConstraints(): Promise<void> {
       if (cName && tName) {
         try {
           await pool.query(`ALTER TABLE "${tName}" DROP CONSTRAINT IF EXISTS "${cName}" CASCADE`);
-        } catch (e: any) {
-          const msg = e?.message || String(e);
+        } catch (e: unknown) {
+          const msg = readErrorField(e, 'message') || String(e);
           if (!msg.includes('must be owner')) {
             dbLogger.warn('Skipped dropping FK constraint', {
               action: 'fixFkConstraints',
@@ -757,8 +663,8 @@ export async function fixFkConstraints(): Promise<void> {
     for (const addQ of addFks) {
       try {
         await pool.query(addQ);
-      } catch (e: any) {
-        const msg = e?.message || String(e);
+      } catch (e: unknown) {
+        const msg = readErrorField(e, 'message') || String(e);
         if (!msg.includes('must be owner') && !msg.includes('already exists')) {
           dbLogger.warn('Skipped re-adding FK constraint', { action: 'fixFkConstraints' });
         }

@@ -5,6 +5,11 @@ import {
   parseGeminiJsonResponse,
 } from "../geminiInteractions";
 import {
+  asRecord,
+  asRecordArray,
+  requireJsonObjectBody,
+} from "../payloadValidators";
+import {
   generateContentWithRetry,
   handleGeminiRouteError,
   requireGeminiApiKey,
@@ -15,7 +20,9 @@ export const reportingAndAnomalyRouter = express.Router();
 // API Route - AI Income Statement Performance Summary (gemini-4-hydrogen)
 reportingAndAnomalyRouter.post("/income-statement-summary", async (req, res) => {
   try {
-    const { periodLabel, selectedCategories, months, totals } = req.body || {};
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const { periodLabel, selectedCategories, months, totals } = body;
 
     if (!Array.isArray(months) || months.length === 0 || !periodLabel) {
       return res.status(400).json({
@@ -36,15 +43,15 @@ reportingAndAnomalyRouter.post("/income-statement-summary", async (req, res) => 
     const hasCategoryFilter =
       Array.isArray(selectedCategories) && selectedCategories.length > 0;
     const scopeDescription = hasCategoryFilter
-      ? `Kategori terfilter (${selectedCategories.length}): ${selectedCategories
-        .map((c: { coaCode?: string; name?: string }) =>
-          c?.coaCode ? `[${c.coaCode}] ${c.name}` : c?.name || ""
+      ? `Kategori terfilter (${selectedCategories.length}): ${asRecordArray(selectedCategories)
+        .map((c) =>
+          c.coaCode ? `[${String(c.coaCode)}] ${String(c.name || "")}` : String(c.name || "")
         )
         .filter(Boolean)
         .join(", ")}`
       : "Seluruh kategori Pendapatan Operasional (4xxx) dan Beban Operasional (5xxx)";
 
-    const compactMonths = months.slice(-12).map((m: any) => ({
+    const compactMonths = asRecordArray(months).slice(-12).map((m) => ({
       bulan: m.fullMonthLabel || m.monthLabel,
       pendapatan: Number(m.totalIncome) || 0,
       pengeluaran: Number(m.totalExpense) || 0,
@@ -138,7 +145,7 @@ Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Income Statement Summary",
@@ -151,6 +158,8 @@ Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di
 // API Route - AI Savings Target Completion Date Projection (gemini-4-hydrogen)
 reportingAndAnomalyRouter.post("/savings-projection", async (req, res) => {
   try {
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
     const {
       currentDateStr,
       activeMonthLabel,
@@ -164,7 +173,7 @@ reportingAndAnomalyRouter.post("/savings-projection", async (req, res) => {
       totalGoalTarget,
       remainingTotalGoalGap,
       nearestGoal,
-    } = req.body || {};
+    } = body;
 
     if (!Array.isArray(monthlyHistory3M) || monthlyHistory3M.length === 0) {
       return res.status(400).json({
@@ -290,7 +299,7 @@ Aturan Perhitungan:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Savings Projection",
@@ -303,6 +312,8 @@ Aturan Perhitungan:
 // 12. AI Market Dividend Yield & Growth Estimator for DRIP Calculator
 reportingAndAnomalyRouter.post('/estimate-asset-yield', async (req, res) => {
   try {
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
     const {
       ticker,
       assetName,
@@ -311,7 +322,7 @@ reportingAndAnomalyRouter.post('/estimate-asset-yield', async (req, res) => {
       currentBalance,
       localYieldPct,
       localGrowthPct,
-    } = req.body || {};
+    } = body;
 
     if (!assetName || typeof assetName !== "string") {
       return res.status(400).json({
@@ -411,12 +422,12 @@ Tugas:
       rawFreq === "monthly" || rawFreq === "quarterly" ? rawFreq : "annually";
 
     const groundingChunks =
-      (response as any).candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
     const sources = Array.isArray(groundingChunks)
       ? groundingChunks
-        .filter((chunk: any) => chunk?.web?.uri)
+        .filter((chunk) => Boolean(chunk?.web?.uri))
         .slice(0, 3)
-        .map((chunk: any) => ({
+        .map((chunk) => ({
           title: String(chunk.web.title || chunk.web.uri),
           uri: String(chunk.web.uri),
         }))
@@ -438,7 +449,7 @@ Tugas:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Estimate Asset Yield",
@@ -451,7 +462,9 @@ Tugas:
 // 13. AI Suggested Category for Smart Cleanup Anomalies (gemini-4-hydrogen)
 reportingAndAnomalyRouter.post("/smart-cleanup-suggest-categories", async (req, res) => {
   try {
-    const { anomalies, availableCategories, budgetHints } = req.body || {};
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const { anomalies, availableCategories, budgetHints } = body;
 
     if (!Array.isArray(anomalies) || anomalies.length === 0) {
       return res.status(400).json({
@@ -485,30 +498,26 @@ reportingAndAnomalyRouter.post("/smart-cleanup-suggest-categories", async (req, 
       },
     });
 
-    const compactAnomalies = anomalies.slice(0, 12).map((anom: any) => ({
-      anomalyCategory: String(anom?.anomalyCategory || "").trim(),
-      increasePct: Number(anom?.increasePct) || 0,
-      currentMonthAmount: Number(anom?.currentMonthAmount) || 0,
-      threeMonthAvgAmount: Number(anom?.threeMonthAvgAmount) || 0,
-      transactions: Array.isArray(anom?.transactions)
-        ? anom.transactions.slice(0, 25).map((tx: any) => ({
-          id: String(tx?.id || ""),
-          description: String(tx?.description || "").trim() || "(Tanpa deskripsi)",
-          amount: Number(tx?.amount) || 0,
-          date: String(tx?.date || ""),
-          accountName: String(tx?.accountName || ""),
-        }))
-        : [],
+    const compactAnomalies = asRecordArray(anomalies).slice(0, 12).map((anom) => ({
+      anomalyCategory: String(anom.anomalyCategory || "").trim(),
+      increasePct: Number(anom.increasePct) || 0,
+      currentMonthAmount: Number(anom.currentMonthAmount) || 0,
+      threeMonthAvgAmount: Number(anom.threeMonthAvgAmount) || 0,
+      transactions: asRecordArray(anom.transactions).slice(0, 25).map((tx) => ({
+        id: String(tx.id || ""),
+        description: String(tx.description || "").trim() || "(Tanpa deskripsi)",
+        amount: Number(tx.amount) || 0,
+        date: String(tx.date || ""),
+        accountName: String(tx.accountName || ""),
+      })),
     }));
 
-    const compactBudgetHints = Array.isArray(budgetHints)
-      ? budgetHints.slice(0, 30).map((b: any) => ({
-        category: String(b?.category || "").trim(),
-        limit: Number(b?.limit) || 0,
-        spent: Number(b?.spent) || 0,
-        headroom: Math.max(0, (Number(b?.limit) || 0) - (Number(b?.spent) || 0)),
-      }))
-      : [];
+    const compactBudgetHints = asRecordArray(budgetHints).slice(0, 30).map((b) => ({
+      category: String(b.category || "").trim(),
+      limit: Number(b.limit) || 0,
+      spent: Number(b.spent) || 0,
+      headroom: Math.max(0, (Number(b.limit) || 0) - (Number(b.spent) || 0)),
+    }));
 
     const prompt = `Anda adalah asisten klasifikasi akuntansi dan keuangan pribadi Indonesia.
 Tugas Anda adalah menganalisis transaksi pemicu lonjakan pengeluaran (> +30%) di setiap kelompok anomali pada Smart Cleanup, lalu menyarankan kategori tujuan ('Suggested Category') yang PALING TEPAT berdasarkan deskripsi transaksi sebenarnya.
@@ -584,8 +593,8 @@ Aturan Ketat:
       });
     }
 
-    const parsedRaw = JSON.parse(rawText);
-    const parsedArray = Array.isArray(parsedRaw) ? parsedRaw : [];
+    const parsedRaw: unknown = JSON.parse(rawText);
+    const parsedArray = asRecordArray(parsedRaw);
 
     const canonicalCatMap = new Map<string, string>();
     cleanedCategories.forEach((cat) => canonicalCatMap.set(cat.toLowerCase(), cat));
@@ -594,8 +603,8 @@ Aturan Ketat:
       const inputCatLower = inputGroup.anomalyCategory.toLowerCase();
       const validTxIdSet = new Set(inputGroup.transactions.map((t) => t.id));
       const match = parsedArray.find(
-        (item: any) =>
-          String(item?.anomalyCategory || "").trim().toLowerCase() === inputCatLower
+        (item) =>
+          String(item.anomalyCategory || "").trim().toLowerCase() === inputCatLower
       );
 
       const rawSuggested = String(match?.suggestedCategory || "").trim();
@@ -645,7 +654,7 @@ Aturan Ketat:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Smart Cleanup Suggest Categories",
@@ -658,7 +667,9 @@ Aturan Ketat:
 // 14. AI Automatic Insights for Top Problematic Main Anomaly Categories (gemini-4-hydrogen)
 reportingAndAnomalyRouter.post("/anomaly-auto-insights", async (req, res) => {
   try {
-    const { periodLabel, metricMode, monthCount, topCategories } = req.body || {};
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const { periodLabel, metricMode, monthCount, topCategories } = body;
 
     if (!Array.isArray(topCategories) || topCategories.length === 0) {
       return res.status(400).json({
@@ -676,28 +687,24 @@ reportingAndAnomalyRouter.post("/anomaly-auto-insights", async (req, res) => {
       },
     });
 
-    const compactTopCategories = topCategories.slice(0, 3).map((cat: any) => ({
-      mainCategory: String(cat?.mainCategory || "").trim() || "Lainnya",
-      spikeCount: Math.max(1, Number(cat?.spikeCount) || 1),
-      totalExcessAmount: Math.max(0, Math.round(Number(cat?.totalExcessAmount) || 0)),
-      maxSpikePct: Math.max(0, Math.round(Number(cat?.maxSpikePct) || 0)),
-      sharePct: Math.max(0, Number(cat?.sharePct) || 0),
-      subCategories: Array.isArray(cat?.subCategories)
-        ? cat.subCategories.slice(0, 5).map((sub: any) => ({
-          category: String(sub?.category || "").trim(),
-          spikeCount: Number(sub?.spikeCount) || 0,
-          totalExcessAmount: Math.round(Number(sub?.totalExcessAmount) || 0),
-          peakSpikePct: Math.round(Number(sub?.peakSpikePct) || 0),
-        }))
-        : [],
-      sampleTransactions: Array.isArray(cat?.sampleTransactions)
-        ? cat.sampleTransactions.slice(0, 5).map((tx: any) => ({
-          description: String(tx?.description || "").trim() || "(Tanpa deskripsi)",
-          amount: Math.round(Number(tx?.amount) || 0),
-          category: String(tx?.category || "").trim(),
-          date: String(tx?.date || ""),
-        }))
-        : [],
+    const compactTopCategories = asRecordArray(topCategories).slice(0, 3).map((cat) => ({
+      mainCategory: String(cat.mainCategory || "").trim() || "Lainnya",
+      spikeCount: Math.max(1, Number(cat.spikeCount) || 1),
+      totalExcessAmount: Math.max(0, Math.round(Number(cat.totalExcessAmount) || 0)),
+      maxSpikePct: Math.max(0, Math.round(Number(cat.maxSpikePct) || 0)),
+      sharePct: Math.max(0, Number(cat.sharePct) || 0),
+      subCategories: asRecordArray(cat.subCategories).slice(0, 5).map((sub) => ({
+        category: String(sub.category || "").trim(),
+        spikeCount: Number(sub.spikeCount) || 0,
+        totalExcessAmount: Math.round(Number(sub.totalExcessAmount) || 0),
+        peakSpikePct: Math.round(Number(sub.peakSpikePct) || 0),
+      })),
+      sampleTransactions: asRecordArray(cat.sampleTransactions).slice(0, 5).map((tx) => ({
+        description: String(tx.description || "").trim() || "(Tanpa deskripsi)",
+        amount: Math.round(Number(tx.amount) || 0),
+        category: String(tx.category || "").trim(),
+        date: String(tx.date || ""),
+      })),
     }));
 
     const resolvedMonths = Math.max(1, Math.min(12, Number(monthCount) || 6));
@@ -787,14 +794,14 @@ Tugas Anda:
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const rawInsights = Array.isArray(parsed?.insights) ? parsed.insights : [];
+    const parsed = asRecord(JSON.parse(rawText));
+    const rawInsights = asRecordArray(parsed.insights);
 
     const normalizedInsights = compactTopCategories.map((inputCat, idx) => {
       const match =
         rawInsights.find(
-          (item: any) =>
-            String(item?.mainCategory || "").trim().toLowerCase() ===
+          (item) =>
+            String(item.mainCategory || "").trim().toLowerCase() ===
             inputCat.mainCategory.toLowerCase()
         ) || rawInsights[idx];
 
@@ -847,7 +854,7 @@ Tugas Anda:
 
     return res.json({
       executiveSummary:
-        String(parsed?.executiveSummary || "").trim() ||
+        String(parsed.executiveSummary || "").trim() ||
         `Kategori ${compactTopCategories[0].mainCategory} menjadi penyumbang anomali tertinggi pada periode ${String(
           periodLabel || "terpilih"
         )}.`,
@@ -857,7 +864,7 @@ Tugas Anda:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Anomaly Auto Insights",
@@ -870,7 +877,9 @@ Tugas Anda:
 // 15. AI Historical Anomaly Investigation Chat (gemini-4-hydrogen)
 reportingAndAnomalyRouter.post("/anomaly-history-chat", async (req, res) => {
   try {
-    const { messages, historyContext } = req.body || {};
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const { messages, historyContext } = body;
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({
@@ -888,9 +897,9 @@ reportingAndAnomalyRouter.post("/anomaly-history-chat", async (req, res) => {
       },
     });
 
-    const recentMessages = messages.slice(-8).map((m: any) => ({
-      role: m?.role === "assistant" ? "assistant" : "user",
-      text: String(m?.text || "").trim().slice(0, 1200),
+    const recentMessages = asRecordArray(messages).slice(-8).map((m) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      text: String(m.text || "").trim().slice(0, 1200),
     }));
 
     const latestUserMessage =
@@ -957,15 +966,15 @@ Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di a
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const answer = String(parsed?.answer || "").trim();
+    const parsed = asRecord(JSON.parse(rawText));
+    const answer = String(parsed.answer || "").trim();
     if (!answer) {
       return res.status(502).json({
         error: "Jawaban AI kosong. Silakan ulangi pertanyaan Anda.",
       });
     }
 
-    const citedCategories = Array.isArray(parsed?.citedCategories)
+    const citedCategories = Array.isArray(parsed.citedCategories)
       ? parsed.citedCategories
         .map((c: unknown) => String(c || "").trim())
         .filter(Boolean)
@@ -980,7 +989,7 @@ Jawab pertanyaan terbaru pengguna secara akurat dan berbasis bukti historis di a
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Anomaly History Chat",

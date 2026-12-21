@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, integer, decimal, boolean, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, integer, bigint, decimal, boolean, jsonb } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
@@ -9,6 +9,8 @@ export const users = pgTable('users', {
   fullName: text('full_name').notNull(),
   role: text('role').notNull().default('owner'), // 'owner' | 'finance' | 'auditor'
   recoveryCodesJson: text('recovery_codes_json'), // JSON array of scrypt-hashed one-time recovery codes
+  passwordResetTokenHash: text('password_reset_token_hash'), // SHA-256 hex digest of single-use email reset token
+  passwordResetExpiresAt: timestamp('password_reset_expires_at'),
   tokenVersion: integer('token_version').notNull().default(0),
   isPremium: boolean('is_premium').default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -344,142 +346,7 @@ export const auditPreparationItems = pgTable('audit_preparation_items', {
   updatedAt: text('updated_at'),
 });
 
-// 20. Day Book Entries Table (Daily Cash, Bank & Digital Book — 31 skill fields + counted balances)
-export const dayBookEntries = pgTable('day_book_entries', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  entryNumber: text('entry_number').notNull(),
-  entryDate: text('entry_date').notNull(),
-  rowType: text('row_type').notNull().default('Day Summary'),
-  bookSection: text('book_section').notNull().default('All Books'),
-  transactionReference: text('transaction_reference'),
-  voucherNumber: text('voucher_number'),
-  party: text('party'),
-  narration: text('narration'),
-  mode: text('mode'),
-  cashIn: decimal('cash_in', { precision: 15, scale: 2 }).notNull().default('0'),
-  cashOut: decimal('cash_out', { precision: 15, scale: 2 }).notNull().default('0'),
-  openingCashBalance: decimal('opening_cash_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  cashClosingBalance: decimal('cash_closing_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  bankIn: decimal('bank_in', { precision: 15, scale: 2 }).notNull().default('0'),
-  bankOut: decimal('bank_out', { precision: 15, scale: 2 }).notNull().default('0'),
-  openingBankBalance: decimal('opening_bank_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  bankClosingBalance: decimal('bank_closing_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  digitalIn: decimal('digital_in', { precision: 15, scale: 2 }).notNull().default('0'),
-  digitalOut: decimal('digital_out', { precision: 15, scale: 2 }).notNull().default('0'),
-  openingDigitalBalance: decimal('opening_digital_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  digitalClosingBalance: decimal('digital_closing_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  countedCashBalance: decimal('counted_cash_balance', { precision: 15, scale: 2 }),
-  countedBankBalance: decimal('counted_bank_balance', { precision: 15, scale: 2 }),
-  countedDigitalBalance: decimal('counted_digital_balance', { precision: 15, scale: 2 }),
-  debitCreditPresentation: text('debit_credit_presentation').notNull().default(''),
-  sourceDocuments: text('source_documents'),
-  duplicateCheck: text('duplicate_check').notNull().default('Not Checked'),
-  balanceDifference: decimal('balance_difference', { precision: 15, scale: 2 }),
-  reconciliationStatus: text('reconciliation_status').notNull().default('Unknown'),
-  preparedBy: text('prepared_by'),
-  reviewedBy: text('reviewed_by'),
-  entryVerified: text('entry_verified').notNull().default('Not started'),
-  notes: text('notes'),
-  updatedAt: text('updated_at'),
-});
-
-// 21. TDS Booking & Payment Table (Withholding Tax / Bukti Potong PPh Register — 25 skill fields)
-export const tdsBookingPayments = pgTable('tds_booking_payments', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  tdsRecordNumber: text('tds_record_number').notNull(),
-  taxPeriod: text('tax_period').notNull(),
-  natureOfPayment: text('nature_of_payment').notNull(),
-  payeeName: text('payee_name').notNull().default(''),
-  payeePan: text('payee_pan'),
-  transactionReference: text('transaction_reference'),
-  linkedTransactionId: text('linked_transaction_id'),
-  paymentDate: text('payment_date').notNull(),
-  grossPaymentBase: decimal('gross_payment_base', { precision: 15, scale: 2 }).notNull().default('0'),
-  tdsRatePct: decimal('tds_rate_pct', { precision: 8, scale: 4 }).notNull().default('0'),
-  tdsDeducted: decimal('tds_deducted', { precision: 15, scale: 2 }).notNull().default('0'),
-  deductedOn: text('deducted_on'),
-  tdsPayableLedger: text('tds_payable_ledger').notNull().default('Utang Pajak / PPh'),
-  depositDate: text('deposit_date'),
-  challanBankReference: text('challan_bank_reference'),
-  amountDeposited: decimal('amount_deposited', { precision: 15, scale: 2 }).notNull().default('0'),
-  returnFiledDate: text('return_filed_date'),
-  returnReference: text('return_reference'),
-  ledgerReconciliation: text('ledger_reconciliation').notNull().default('Pending'),
-  varianceAmount: decimal('variance_amount', { precision: 15, scale: 2 }).notNull().default('0'),
-  reconciliationFrequency: text('reconciliation_frequency').notNull().default('Monthly'),
-  preparedBy: text('prepared_by'),
-  reviewedBy: text('reviewed_by'),
-  status: text('status').notNull().default('Not started'),
-  notes: text('notes'),
-  updatedAt: text('updated_at'),
-});
-
-// 22. Party Ledger Reconciliation Table (27 skill fields)
-export const partyLedgerReconciliations = pgTable('party_ledger_reconciliations', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  reconciliationNumber: text('reconciliation_number').notNull(),
-  periodStart: text('period_start').notNull(),
-  periodEnd: text('period_end').notNull(),
-  partyType: text('party_type').notNull().default('Bank'),
-  partyName: text('party_name').notNull(),
-  partyPanVat: text('party_pan_vat'),
-  ledgerBalance: decimal('ledger_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  statementBalance: decimal('statement_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  difference: decimal('difference', { precision: 15, scale: 2 }).notNull().default('0'),
-  missingInvoices: text('missing_invoices'),
-  missingReceiptsPayments: text('missing_receipts_payments'),
-  duplicateEntries: text('duplicate_entries'),
-  creditDebitNotes: text('credit_debit_notes'),
-  unadjustedAdvances: text('unadjusted_advances'),
-  confirmationSent: text('confirmation_sent').notNull().default('No'),
-  confirmationDate: text('confirmation_date'),
-  confirmationStatus: text('confirmation_status').notNull().default('Not Sent'),
-  differenceReason: text('difference_reason'),
-  adjustmentRequired: text('adjustment_required').notNull().default('No'),
-  adjustmentEntry: text('adjustment_entry'),
-  adjustmentDate: text('adjustment_date'),
-  adjustedBy: text('adjusted_by'),
-  reconciliationFrequency: text('reconciliation_frequency').notNull().default('Monthly'),
-  reviewedBy: text('reviewed_by'),
-  status: text('status').notNull().default('Not started'),
-  notes: text('notes'),
-  updatedAt: text('updated_at'),
-});
-
-// 23. Petty Cash Management Table (24 skill fields)
-export const pettyCashEntries = pgTable('petty_cash_entries', {
-  id: text('id').primaryKey(),
-  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  entryNumber: text('entry_number').notNull(),
-  entryDate: text('entry_date').notNull(),
-  entryType: text('entry_type').notNull().default('Payment'),
-  payee: text('payee').notNull().default(''),
-  purpose: text('purpose').notNull().default(''),
-  cashOut: decimal('cash_out', { precision: 15, scale: 2 }).notNull().default('0'),
-  cashIn: decimal('cash_in', { precision: 15, scale: 2 }).notNull().default('0'),
-  runningCashBalance: decimal('running_cash_balance', { precision: 15, scale: 2 }).notNull().default('0'),
-  cashLimit: decimal('cash_limit', { precision: 15, scale: 2 }).notNull().default('0'),
-  withinLimit: text('within_limit').notNull().default('Yes'),
-  custodian: text('custodian').notNull().default(''),
-  supportingDocument: text('supporting_document'),
-  documentReference: text('document_reference'),
-  voucherNumber: text('voucher_number'),
-  approvedBy: text('approved_by'),
-  physicalCountDate: text('physical_count_date'),
-  physicalCount: decimal('physical_count', { precision: 15, scale: 2 }),
-  countVariance: decimal('count_variance', { precision: 15, scale: 2 }),
-  varianceStatus: text('variance_status').notNull().default('Not counted'),
-  investigationNotes: text('investigation_notes'),
-  ledgerAccount: text('ledger_account').notNull().default('1110 - Kas Kecil'),
-  entryVerified: text('entry_verified').notNull().default('No'),
-  notes: text('notes'),
-  updatedAt: text('updated_at'),
-});
-
-// 24. Receipt Attachments Table (Out-of-band binary-validated receipt storage for cross-device sync)
+// 20. Receipt Attachments Table (Out-of-band binary-validated receipt storage for cross-device sync)
 export const receiptAttachments = pgTable('receipt_attachments', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -489,4 +356,12 @@ export const receiptAttachments = pgTable('receipt_attachments', {
   sizeBytes: integer('size_bytes').notNull(),
   dataBase64: text('data_base64').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
+});
+
+// 21. Shared Rate-Limit Buckets Table (PostgreSQL-backed multi-instance rate limiting)
+export const rateLimitBuckets = pgTable('rate_limit_buckets', {
+  bucketKey: text('bucket_key').primaryKey(),
+  windowStartMs: bigint('window_start_ms', { mode: 'number' }).notNull(),
+  requestCount: integer('request_count').notNull().default(0),
+  updatedAt: timestamp('updated_at').defaultNow(),
 });

@@ -3,6 +3,7 @@ import {
   createTransactionPostgres,
   deleteTransactionPostgres,
   syncToPostgres,
+  syncToPostgresKeepalive,
   updateTransactionPostgres,
 } from '../apiClient';
 import { recordAuditEvent } from '../utils/auditLogger';
@@ -46,6 +47,7 @@ export interface UsePostgresDebouncedSyncParams {
   } | null>;
   onSessionExpired: () => void;
   onSyncConflict: (info: SyncConflictInfo) => void;
+  syncWindowSinceDate?: string | null;
   debounceMs?: number;
 }
 
@@ -157,6 +159,7 @@ export function usePostgresDebouncedSync({
   pendingLegacyLocalMigrationRef,
   onSessionExpired,
   onSyncConflict,
+  syncWindowSinceDate = null,
   debounceMs = 900,
 }: UsePostgresDebouncedSyncParams): void {
   const prevFingerprintsRef = useRef<SyncDomainFingerprints | null>(null);
@@ -164,6 +167,11 @@ export function usePostgresDebouncedSync({
   const receiptOffloadWarnedRef = useRef<boolean>(false);
   const getJournalLedgerRef = useRef(getJournalLedger);
   getJournalLedgerRef.current = getJournalLedger;
+
+  // Anti-data-loss lifecycle refs: track un-flushed debounce work and active HTTP writes
+  const pendingTimerRef = useRef<number | null>(null);
+  const inFlightSyncCountRef = useRef<number>(0);
+  const pendingEmergencyFlushRef = useRef<(() => boolean) | null>(null);
 
   // Seed baseline fingerprints once hydrated so the very first edit computes exact dirtyDomains
   useEffect(() => {
@@ -174,8 +182,57 @@ export function usePostgresDebouncedSync({
     if (!isPgHydrated) {
       prevFingerprintsRef.current = null;
       prevTransactionsRef.current = null;
+      pendingEmergencyFlushRef.current = null;
     }
   }, [isPgHydrated]);
+
+  // Tab-close / app-background protection: flush pending dirty state via keepalive & warn on beforeunload
+  useEffect(() => {
+    const flushEmergencyIfPending = () => {
+      if (pendingTimerRef.current !== null) {
+        window.clearTimeout(pendingTimerRef.current);
+        pendingTimerRef.current = null;
+      }
+      const flushFn = pendingEmergencyFlushRef.current;
+      if (flushFn) {
+        pendingEmergencyFlushRef.current = null;
+        flushFn();
+      }
+    };
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      const hasUnsavedWork =
+        pendingEmergencyFlushRef.current !== null || inFlightSyncCountRef.current > 0;
+      if (!hasUnsavedWork) return;
+      flushEmergencyIfPending();
+      e.preventDefault();
+      e.returnValue = '';
+    };
+
+    const handlePageHide = () => {
+      if (pendingEmergencyFlushRef.current !== null) {
+        flushEmergencyIfPending();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === 'hidden' &&
+        pendingEmergencyFlushRef.current !== null
+      ) {
+        flushEmergencyIfPending();
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handlePageHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (
@@ -186,22 +243,103 @@ export function usePostgresDebouncedSync({
       syncPaused ||
       isReadOnlyRole
     ) {
+      pendingEmergencyFlushRef.current = null;
       return;
     }
     const activeUserId =
-      currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
+      currentUser.uid ||
+      (currentUser as User & { id?: string }).id ||
+      `user-${currentUser.username}`;
 
-    const timer = window.setTimeout(() => {
+    const prepareSyncSnapshot = () => {
       const { fingerprints, compactSignature } = computeSyncDomainFingerprints(payload);
       const scopedSignature = `${activeUserId}:${compactSignature}`;
-
       if (scopedSignature === lastPgSyncSignatureRef.current) {
+        return null;
+      }
+      const dirtyDomains = detectDirtySyncDomains(prevFingerprintsRef.current, fingerprints);
+      return {
+        fingerprints,
+        scopedSignature,
+        dirtyDomains,
+        prevFingerprintsSnapshot: prevFingerprintsRef.current,
+        prevTransactionsSnapshot: prevTransactionsRef.current,
+      };
+    };
+
+    const buildSelectiveSyncBody = (dirtyDomains: string[]) => {
+      const receiptBudget = enforceInlineReceiptSyncBudget(payload.transactions, activeUserId);
+      if (receiptBudget.offloadedReceiptCount > 0 && !receiptOffloadWarnedRef.current) {
+        receiptOffloadWarnedRef.current = true;
+        showToast({
+          type: 'info',
+          title: 'Optimasi Lampiran Struk Aktif',
+          message: `${receiptBudget.offloadedReceiptCount} foto struk lama disimpan di penyimpanan lokal agar sinkronisasi database tetap cepat dan di bawah batas ukuran payload.`,
+          duration: 5000,
+        });
+      }
+
+      const needsLazyJournal =
+        Boolean(getJournalLedgerRef.current) &&
+        (dirtyDomains.length === 0 ||
+          dirtyDomains.some((d) => LEDGER_AFFECTING_DOMAINS.has(d)));
+      const lazyLedger = needsLazyJournal ? getJournalLedgerRef.current?.() : null;
+      const effectiveDirtyDomains =
+        lazyLedger && dirtyDomains.length > 0 && !dirtyDomains.includes('journalEntries')
+          ? [...dirtyDomains, 'journalEntries']
+          : dirtyDomains;
+
+      const syncBody: Record<string, unknown> = {
+        ...payload,
+        ...(lazyLedger
+          ? {
+              journalEntries: lazyLedger.entries,
+              journalLines: lazyLedger.lines,
+            }
+          : {}),
+        transactions: receiptBudget.transactionsForSync,
+        dirtyDomains: effectiveDirtyDomains,
+        ...(syncWindowSinceDate ? { syncWindowSinceDate } : {}),
+        ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+      };
+
+      return { syncBody, lazyLedger, effectiveDirtyDomains, receiptBudget };
+    };
+
+    // Check synchronously if state actually differs from last synced signature so beforeunload knows immediately
+    const preview = prepareSyncSnapshot();
+    if (!preview) {
+      pendingEmergencyFlushRef.current = null;
+      return;
+    }
+
+    // Register synchronous keepalive emergency flush for tab close / backgrounding before debounce fires
+    pendingEmergencyFlushRef.current = () => {
+      const snapshot = prepareSyncSnapshot();
+      if (!snapshot) return false;
+      const { syncBody } = buildSelectiveSyncBody(snapshot.dirtyDomains);
+      lastPgSyncSignatureRef.current = snapshot.scopedSignature;
+      prevFingerprintsRef.current = snapshot.fingerprints;
+      prevTransactionsRef.current = payload.transactions;
+      return syncToPostgresKeepalive(syncBody, activeUserId);
+    };
+
+    const timer = window.setTimeout(() => {
+      pendingTimerRef.current = null;
+      pendingEmergencyFlushRef.current = null;
+
+      const snapshot = prepareSyncSnapshot();
+      if (!snapshot) {
         return;
       }
 
-      const dirtyDomains = detectDirtySyncDomains(prevFingerprintsRef.current, fingerprints);
-      const prevFingerprintsSnapshot = prevFingerprintsRef.current;
-      const prevTransactionsSnapshot = prevTransactionsRef.current;
+      const {
+        fingerprints,
+        scopedSignature,
+        dirtyDomains,
+        prevFingerprintsSnapshot,
+        prevTransactionsSnapshot,
+      } = snapshot;
       const incrementalDelta =
         !pendingLegacyLocalMigrationRef.current && syncRevisionRef.current !== null
           ? detectSinglePlainTransactionDelta(
@@ -216,41 +354,14 @@ export function usePostgresDebouncedSync({
       prevTransactionsRef.current = payload.transactions;
 
       const runSelectiveSync = () => {
-        const receiptBudget = enforceInlineReceiptSyncBudget(payload.transactions, activeUserId);
-        if (receiptBudget.offloadedReceiptCount > 0 && !receiptOffloadWarnedRef.current) {
-          receiptOffloadWarnedRef.current = true;
-          showToast({
-            type: 'info',
-            title: 'Optimasi Lampiran Struk Aktif',
-            message: `${receiptBudget.offloadedReceiptCount} foto struk lama disimpan di penyimpanan lokal agar sinkronisasi database tetap cepat dan di bawah batas ukuran payload.`,
-            duration: 5000,
-          });
-        }
+        const { syncBody, lazyLedger, effectiveDirtyDomains, receiptBudget } =
+          buildSelectiveSyncBody(dirtyDomains);
 
-        const needsLazyJournal =
-          Boolean(getJournalLedgerRef.current) &&
-          (dirtyDomains.length === 0 ||
-            dirtyDomains.some((d) => LEDGER_AFFECTING_DOMAINS.has(d)));
-        const lazyLedger = needsLazyJournal ? getJournalLedgerRef.current?.() : null;
-        const effectiveDirtyDomains =
-          lazyLedger && dirtyDomains.length > 0 && !dirtyDomains.includes('journalEntries')
-            ? [...dirtyDomains, 'journalEntries']
-            : dirtyDomains;
-
-        const syncBody = {
-          ...payload,
-          ...(lazyLedger
-            ? {
-                journalEntries: lazyLedger.entries,
-                journalLines: lazyLedger.lines,
-              }
-            : {}),
-          transactions: receiptBudget.transactionsForSync,
-          dirtyDomains: effectiveDirtyDomains,
-          ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
-        };
-
+        inFlightSyncCountRef.current += 1;
         return syncToPostgres(syncBody, activeUserId)
+          .finally(() => {
+            inFlightSyncCountRef.current = Math.max(0, inFlightSyncCountRef.current - 1);
+          })
           .then((res) => {
             if (res?.success) {
               if (typeof res.syncRevision === 'number') {
@@ -411,7 +522,11 @@ export function usePostgresDebouncedSync({
           return deleteTransactionPostgres(incrementalDelta.id, expectedRev);
         };
 
+        inFlightSyncCountRef.current += 1;
         runIncremental()
+          .finally(() => {
+            inFlightSyncCountRef.current = Math.max(0, inFlightSyncCountRef.current - 1);
+          })
           .then((res) => {
             if (res.ok) {
               if (typeof res.syncRevision === 'number') {
@@ -475,7 +590,14 @@ export function usePostgresDebouncedSync({
       void runSelectiveSync();
     }, debounceMs);
 
-    return () => window.clearTimeout(timer);
+    pendingTimerRef.current = timer;
+
+    return () => {
+      if (pendingTimerRef.current !== null) {
+        window.clearTimeout(pendingTimerRef.current);
+        pendingTimerRef.current = null;
+      }
+    };
   }, [
     currentUser,
     loadingPg,

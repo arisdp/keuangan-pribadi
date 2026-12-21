@@ -1,6 +1,12 @@
 import express from "express";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import { parseGeminiJsonResponse } from "../geminiInteractions";
+import {
+  asRecordArray,
+  asStringArray,
+  asTrimmedString,
+  requireJsonObjectBody,
+} from "../payloadValidators";
 import {
   generateContentWithRetry,
   handleGeminiRouteError,
@@ -11,7 +17,9 @@ export const coreAnalyticsRouter = express.Router();
 
 // API Route - Automated Expense Analysis & Recommendations (Gemini Powered)
 coreAnalyticsRouter.post("/analyze", async (req, res) => {
-  const { transactions, budgets, debts, emergencyFund, investments } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const { transactions, budgets, debts, emergencyFund, investments } = body;
   try {
     const apiKey = requireGeminiApiKey(res, "Analisis Keuangan AI");
     if (!apiKey) return;
@@ -89,7 +97,7 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat langsung di-parse 
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Analysis",
@@ -101,7 +109,9 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat langsung di-parse 
 
 // API Route - Detect Spending Anomalies & Spikes (Gemini Powered)
 coreAnalyticsRouter.post("/detect-anomalies", async (req, res) => {
-  const { transactions, budgets } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const { transactions, budgets } = body;
   try {
     const apiKey = requireGeminiApiKey(res, "Deteksi Anomali AI");
     if (!apiKey) return;
@@ -176,7 +186,7 @@ Pastikan respons Anda adalah murni JSON valid.`;
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Anomaly Detection",
@@ -188,7 +198,9 @@ Pastikan respons Anda adalah murni JSON valid.`;
 
 // API Route - Compare Monthly Expenses (Gemini Powered)
 coreAnalyticsRouter.post("/compare-monthly-expenses", async (req, res) => {
-  const { transactions, budgets } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const { transactions, budgets } = body;
   try {
     const apiKey = requireGeminiApiKey(res, "Komparasi Pengeluaran Bulanan AI");
     if (!apiKey) return;
@@ -276,7 +288,7 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat di-parse langsung 
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Monthly Comparison",
@@ -288,7 +300,9 @@ Pastikan respons Anda adalah murni JSON yang valid yang dapat di-parse langsung 
 
 // API Route - Analyze 3-Month Spending Trend & Savings Recommendations (Gemini Powered)
 coreAnalyticsRouter.post("/analyze-3month-trend", async (req, res) => {
-  const { transactions, budgets } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const { transactions, budgets } = body;
   try {
     const apiKey = requireGeminiApiKey(res, "Analisis Tren 3 Bulan AI");
     if (!apiKey) return;
@@ -375,7 +389,7 @@ Pastikan respons murni JSON valid.`;
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI 3-Month Trend Analysis",
@@ -387,7 +401,11 @@ Pastikan respons murni JSON valid.`;
 
 // API Route - Suggest Transaction Category (Gemini Powered)
 coreAnalyticsRouter.post("/suggest-category", async (req, res) => {
-  const { description, existingCategories, transactionHistory } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const description = asTrimmedString(body.description);
+  const existingCategories = asStringArray(body.existingCategories);
+  const transactionHistory = asRecordArray(body.transactionHistory);
   try {
     const apiKey = requireGeminiApiKey(res, "Rekomendasi Kategori AI");
     if (!apiKey) return;
@@ -405,15 +423,19 @@ coreAnalyticsRouter.post("/suggest-category", async (req, res) => {
       }
     });
 
-    const historyContext = Array.isArray(transactionHistory) && transactionHistory.length > 0
-      ? `\nRiwayat transaksi sebelumnya:\n` + transactionHistory.slice(0, 15).map(t => `- "${t.description}" -> Kategori: ${t.category}`).join('\n')
+    const historyContext = transactionHistory.length > 0
+      ? `\nRiwayat transaksi sebelumnya:\n` +
+        transactionHistory
+          .slice(0, 15)
+          .map((t) => `- "${asTrimmedString(t.description)}" -> Kategori: ${asTrimmedString(t.category)}`)
+          .join('\n')
       : '';
 
     const prompt = `Anda adalah asisten keuangan pintar.
 Tugas Anda adalah mengategorikan transaksi berdasarkan deskripsi atau nama merchant berikut: "${description}".
 
 Daftar kategori yang sudah ada dan hirarki master kategori pengguna (UTAMAKAN memilih dari daftar ini jika relevan):
-${existingCategories && existingCategories.length > 0 ? existingCategories.join(', ') : 'Belum ada kategori.'}
+${existingCategories.length > 0 ? existingCategories.join(', ') : 'Belum ada kategori.'}
 ${historyContext}
 
 Harap berikan respons berupa JSON dengan format:
@@ -432,10 +454,10 @@ Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
     });
 
     const resultText = response.text || "{}";
-    const resultJson = parseGeminiJsonResponse(resultText);
+    const resultJson = parseGeminiJsonResponse<{ suggestedCategory?: string }>(resultText);
 
-    return res.json({ category: resultJson.suggestedCategory || "Lainnya" });
-  } catch (error: any) {
+    return res.json({ category: asTrimmedString(resultJson.suggestedCategory) || "Lainnya" });
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Category Suggestion",
@@ -447,8 +469,10 @@ Berikan hanya JSON yang valid, tanpa tambahan teks apapun.`;
 
 // API Route - Portfolio Diversification Analysis & Rebalancing Recommendation (Gemini Powered)
 coreAnalyticsRouter.post("/analyze-diversification", async (req, res) => {
-  const { investments, riskProfile } = req.body;
-  const targetRiskProfile = riskProfile || 'moderat';
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const investments = body.investments;
+  const targetRiskProfile = asTrimmedString(body.riskProfile) || 'moderat';
   try {
     const apiKey = requireGeminiApiKey(res, "Analisis Diversifikasi Portofolio AI");
     if (!apiKey) return;
@@ -522,7 +546,7 @@ Pastikan respons murni JSON yang dapat langsung di-parse dengan JSON.parse().`;
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Diversification",
@@ -534,7 +558,9 @@ Pastikan respons murni JSON yang dapat langsung di-parse dengan JSON.parse().`;
 
 // API Route - Weekly Financial Insights & Anomalies (Gemini Powered)
 coreAnalyticsRouter.post("/weekly-insights", async (req, res) => {
-  const { transactions, budgets, debts } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const { transactions, budgets, debts } = body;
   try {
     const apiKey = requireGeminiApiKey(res, "Wawasan Keuangan Mingguan AI");
     if (!apiKey) return;
@@ -598,7 +624,7 @@ Pastikan respons adalah murni JSON valid yang dapat langsung di-parse dengan JSO
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Weekly Insights",
@@ -610,12 +636,16 @@ Pastikan respons adalah murni JSON valid yang dapat langsung di-parse dengan JSO
 
 // API Route - Natural Language Transaction Parser (Gemini Powered)
 coreAnalyticsRouter.post("/parse-natural-transaction", async (req, res) => {
-  const { promptText, availableAccounts = [], availableCategories = [] } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const promptText = asTrimmedString(body.promptText);
+  const availableAccounts = Array.isArray(body.availableAccounts) ? body.availableAccounts : [];
+  const availableCategories = Array.isArray(body.availableCategories) ? body.availableCategories : [];
   try {
     const apiKey = requireGeminiApiKey(res, "Parser Transaksi Bahasa Alami AI");
     if (!apiKey) return;
 
-    if (!promptText || typeof promptText !== 'string' || !promptText.trim()) {
+    if (!promptText) {
       return res.status(400).json({ error: "Deskripsi teks bahasa alami tidak boleh kosong." });
     }
 
@@ -674,7 +704,7 @@ Pastikan respons murni JSON valid yang dapat di-parse dengan JSON.parse().`;
 
     const resultText = response.text || "{}";
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Parse Natural Transaction",
@@ -686,7 +716,14 @@ Pastikan respons murni JSON valid yang dapat di-parse dengan JSON.parse().`;
 
 // API Route - Uncategorized Transactions AI Cleanup Suggestion
 coreAnalyticsRouter.post("/suggest-category-cleanup", async (req, res) => {
-  const { uncategorizedTransactions = [], availableCategories = [] } = req.body;
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const uncategorizedTransactions = Array.isArray(body.uncategorizedTransactions)
+    ? body.uncategorizedTransactions
+    : [];
+  const availableCategories = Array.isArray(body.availableCategories)
+    ? body.availableCategories
+    : [];
   try {
     const apiKey = requireGeminiApiKey(res, "Pembersihan Kategori Transaksi AI");
     if (!apiKey) return;
@@ -743,7 +780,7 @@ Pastikan respons murni JSON valid.`;
 
     const resultText = response.text || '{"suggestions":[]}';
     return res.json(parseGeminiJsonResponse(resultText));
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Category Cleanup",
@@ -755,9 +792,14 @@ Pastikan respons murni JSON valid.`;
 
 // API Route - AI Transaction Category Consolidation Scanner (Gemini Powered)
 coreAnalyticsRouter.post("/analyze-category-consolidation", async (req, res) => {
-  const { transactions = [], masterCategoryNames = [], budgets = [] } = req.body || {};
+  const body = requireJsonObjectBody(req, res);
+  if (!body) return;
+  const txList = asRecordArray(body.transactions);
+  const masterCategoryNames = Array.isArray(body.masterCategoryNames)
+    ? body.masterCategoryNames
+    : [];
+  const budgets = Array.isArray(body.budgets) ? body.budgets : [];
   try {
-    const txList = Array.isArray(transactions) ? transactions : [];
     if (txList.length === 0) {
       return res.json({
         totalUniqueCategories: 0,
@@ -781,8 +823,8 @@ coreAnalyticsRouter.post("/analyze-category-consolidation", async (req, res) => 
     }>();
 
     for (const tx of txList) {
-      const cat = String(tx?.category || 'Lainnya').trim();
-      const type = String(tx?.type || 'expense');
+      const cat = asTrimmedString(tx.category) || 'Lainnya';
+      const type = asTrimmedString(tx.type) || 'expense';
       if (cat === 'Mutasi Masuk' || cat === 'Mutasi Keluar') continue;
       const key = `${type}::${cat}`;
       const prev = categorySummaryMap.get(key) || {
@@ -793,9 +835,10 @@ coreAnalyticsRouter.post("/analyze-category-consolidation", async (req, res) => 
         sampleDescriptions: [],
       };
       prev.txCount += 1;
-      prev.totalAmount += Math.abs(Number(tx?.amount) || 0);
-      if (tx?.description && prev.sampleDescriptions.length < 3 && !prev.sampleDescriptions.includes(tx.description)) {
-        prev.sampleDescriptions.push(String(tx.description));
+      prev.totalAmount += Math.abs(Number(tx.amount) || 0);
+      const txDesc = asTrimmedString(tx.description);
+      if (txDesc && prev.sampleDescriptions.length < 3 && !prev.sampleDescriptions.includes(txDesc)) {
+        prev.sampleDescriptions.push(txDesc);
       }
       categorySummaryMap.set(key, prev);
     }
@@ -875,7 +918,7 @@ Aturan Ketat:
       });
     }
     return res.json(parsed);
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Category Consolidation",

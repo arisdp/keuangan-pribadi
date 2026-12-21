@@ -284,25 +284,39 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     { id: 'tax-calculator', label: 'Estimasi Pajak & Zakat', icon: Calculator, category: 'planning' },
   ];
 
+  const PERSONAL_ESSENTIAL_REPORT_IDS: ReadonlySet<ReportId> = new Set([
+    'income-statement',
+    'cashflow',
+    'balance-sheet',
+    'budget-realization',
+    'tax-calculator',
+    'monthly-closing',
+  ]);
+
   const visibleReportItems = useMemo(() => {
     if (!isPersonalMode) return reportItems;
     return reportItems
-      .filter((item) => item.id !== 'adjusting-entries' && item.id !== 'ai-reconciliation')
+      .filter((item) => PERSONAL_ESSENTIAL_REPORT_IDS.has(item.id))
       .map((item) => {
-        if (item.id === 'monthly-closing') return { ...item, label: 'Tutup Buku Pribadi' };
-        if (item.id === 'integrity-report') return { ...item, label: 'Cek Kesehatan Data' };
+        if (item.id === 'income-statement') return { ...item, label: 'Ringkasan Bulanan' };
+        if (item.id === 'balance-sheet') return { ...item, label: 'Kekayaan Bersih' };
+        if (item.id === 'monthly-closing') return { ...item, label: 'Tutup Buku Bulanan' };
+        if (item.id === 'tax-calculator') return { ...item, label: 'Pajak & Zakat' };
         return item;
       });
   }, [isPersonalMode]);
 
   // Sub-tab selection with non-blocking React transition
   const [isReportPending, startReportTransition] = useTransition();
-  const [activeReport, setActiveReport] = useState<ReportId>('pivot-tree');
+  const [activeReport, setActiveReport] = useState<ReportId>(
+    isPersonalMode ? 'income-statement' : 'pivot-tree'
+  );
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<ReportCategoryId>('statements');
 
   useEffect(() => {
-    if (isPersonalMode && (activeReport === 'adjusting-entries' || activeReport === 'ai-reconciliation')) {
-      setActiveReport('monthly-closing');
+    if (isPersonalMode && !PERSONAL_ESSENTIAL_REPORT_IDS.has(activeReport)) {
+      setActiveReport('income-statement');
+      setSelectedCategoryFilter('statements');
     }
   }, [isPersonalMode, activeReport]);
 
@@ -310,7 +324,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     if (!initialReport) return;
     const matched = reportItems.find((item) => item.id === initialReport);
     if (matched) {
-      if (isPersonalMode && (matched.id === 'adjusting-entries' || matched.id === 'ai-reconciliation')) {
+      if (isPersonalMode && !PERSONAL_ESSENTIAL_REPORT_IDS.has(matched.id)) {
         onChangeUiMode?.('advanced');
       }
       setSelectedCategoryFilter(matched.category);
@@ -1115,12 +1129,19 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           </div>
 
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto">
-            {([
-              { id: 'statements', label: 'Laporan Keuangan' },
-              { id: 'audit', label: 'Audit & Tutup Buku' },
-              { id: 'analytics', label: 'Analisis Visual' },
-              { id: 'planning', label: 'Rasio & Pajak' },
-            ] as const).map((cat) => (
+            {(isPersonalMode
+              ? ([
+                  { id: 'statements', label: 'Laporan Utama' },
+                  { id: 'planning', label: 'Anggaran & Pajak' },
+                  { id: 'audit', label: 'Tutup Buku' },
+                ] as const)
+              : ([
+                  { id: 'statements', label: 'Laporan Keuangan' },
+                  { id: 'audit', label: 'Audit & Tutup Buku' },
+                  { id: 'analytics', label: 'Analisis Visual' },
+                  { id: 'planning', label: 'Rasio & Pajak' },
+                ] as const)
+            ).map((cat) => (
               <button
                 key={cat.id}
                 type="button"
@@ -1174,14 +1195,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </button>
               );
             })}
-          {isPersonalMode && selectedCategoryFilter === 'audit' && onChangeUiMode && (
+          {isPersonalMode && onChangeUiMode && (
             <button
               type="button"
               onClick={() => onChangeUiMode('advanced')}
-              className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+              className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer whitespace-nowrap"
             >
               <Sliders className="h-3.5 w-3.5 text-blue-700" />
-              <span>Buka Adjusting Entries &amp; Audit COA (Mode Usaha / Audit)</span>
+              <span>Buka 13 Laporan Lengkap (Mode Akuntansi)</span>
             </button>
           )}
         </div>

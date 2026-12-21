@@ -503,7 +503,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
             Catatan Penting Pelaporan SPT Tahunan:
           </div>
           <p className="leading-relaxed text-blue-900/90 font-medium">
-            Batas akhir pelaporan SPT Tahunan PPh Orang Pribadi adalah <span className="font-extrabold">31 Maret</span> setiap tahunnya. Pastikan menyimpan bukti potong (Form 1721-A1 untuk karyawan atau rekapitulasi omzet untuk UMKM) untuk melengkapi pelaporan secara online melalui situs DJP Online.
+            Batas akhir pelaporan SPT Tahunan PPh Orang Pribadi adalah <span className="font-extrabold">31 Maret</span> setiap tahunnya. Pastikan menyimpan bukti potong (Form 1721-A1 untuk karyawan atau rekapitulasi penghasilan bruto untuk pekerja bebas/usaha perorangan) untuk melengkapi pelaporan secara online melalui situs DJP Online.
           </p>
         </div>
       </div>

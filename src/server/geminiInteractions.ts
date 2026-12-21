@@ -235,32 +235,69 @@ export function buildInteractionParamsFromLegacyRequest(
   return params;
 }
 
+interface RawInteractionAnnotation {
+  type?: unknown;
+  url?: unknown;
+  title?: unknown;
+}
+
+interface RawInteractionContentBlock {
+  type?: unknown;
+  annotations?: unknown;
+}
+
+interface RawInteractionStep {
+  type?: unknown;
+  content?: unknown;
+  arguments?: { queries?: unknown };
+}
+
+interface RawInteractionLike {
+  output_text?: unknown;
+  steps?: unknown;
+}
+
 /**
  * Extracts text output and grounded web citations / search queries from an `Interaction`
  * into a shape compatible with route handlers reading `.text` and `.candidates[0].groundingMetadata`.
  */
-export function extractInteractionResponse(interaction: any): NormalizedInteractionResult {
-  const text = typeof interaction?.output_text === "string" ? interaction.output_text : "";
+export function extractInteractionResponse(interaction: unknown): NormalizedInteractionResult {
+  const raw = (interaction && typeof interaction === "object"
+    ? interaction
+    : {}) as RawInteractionLike;
+  const text = typeof raw.output_text === "string" ? raw.output_text : "";
   const seenUrls = new Set<string>();
   const groundingChunks: Array<{ web: { uri: string; title: string } }> = [];
   const webSearchQueries: string[] = [];
 
-  const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
+  const steps = Array.isArray(raw.steps) ? raw.steps : [];
   for (const step of steps) {
     if (!step || typeof step !== "object") continue;
+    const typedStep = step as RawInteractionStep;
 
-    if (step.type === "model_output" && Array.isArray(step.content)) {
-      for (const block of step.content) {
-        if (block?.type === "text" && Array.isArray(block.annotations)) {
-          for (const ann of block.annotations) {
-            if (ann?.type === "url_citation" && typeof ann.url === "string" && ann.url.trim()) {
-              const uri = ann.url.trim();
+    if (typedStep.type === "model_output" && Array.isArray(typedStep.content)) {
+      for (const block of typedStep.content) {
+        if (!block || typeof block !== "object") continue;
+        const typedBlock = block as RawInteractionContentBlock;
+        if (typedBlock.type === "text" && Array.isArray(typedBlock.annotations)) {
+          for (const ann of typedBlock.annotations) {
+            if (!ann || typeof ann !== "object") continue;
+            const typedAnn = ann as RawInteractionAnnotation;
+            if (
+              typedAnn.type === "url_citation" &&
+              typeof typedAnn.url === "string" &&
+              typedAnn.url.trim()
+            ) {
+              const uri = typedAnn.url.trim();
               if (!seenUrls.has(uri)) {
                 seenUrls.add(uri);
                 groundingChunks.push({
                   web: {
                     uri,
-                    title: typeof ann.title === "string" && ann.title.trim() ? ann.title.trim() : uri,
+                    title:
+                      typeof typedAnn.title === "string" && typedAnn.title.trim()
+                        ? typedAnn.title.trim()
+                        : uri,
                   },
                 });
               }
@@ -268,8 +305,8 @@ export function extractInteractionResponse(interaction: any): NormalizedInteract
           }
         }
       }
-    } else if (step.type === "google_search_call") {
-      const queries = step?.arguments?.queries;
+    } else if (typedStep.type === "google_search_call") {
+      const queries = typedStep.arguments?.queries;
       if (Array.isArray(queries)) {
         for (const q of queries) {
           const cleaned = String(q || "").trim();
@@ -294,18 +331,31 @@ export function extractInteractionResponse(interaction: any): NormalizedInteract
   };
 }
 
+interface ErrorLike {
+  message?: unknown;
+  body?: unknown;
+  status?: unknown;
+  statusCode?: unknown;
+  code?: unknown;
+}
+
+function asErrorLike(error: unknown): ErrorLike {
+  return error && typeof error === "object" ? (error as ErrorLike) : {};
+}
+
 /**
  * Combines error message and HTTP body (used by `@google/genai` 3.x Interactions errors)
  * into a lowercase diagnostic string for status & error-type classification.
  */
-export function getCombinedGeminiErrorText(error: any): string {
+export function getCombinedGeminiErrorText(error: unknown): string {
+  const err = asErrorLike(error);
   const parts: string[] = [];
-  if (typeof error?.message === "string") parts.push(error.message);
-  if (typeof error?.body === "string") {
-    parts.push(error.body);
-  } else if (error?.body && typeof error.body === "object") {
+  if (typeof err.message === "string") parts.push(err.message);
+  if (typeof err.body === "string") {
+    parts.push(err.body);
+  } else if (err.body && typeof err.body === "object") {
     try {
-      parts.push(JSON.stringify(error.body));
+      parts.push(JSON.stringify(err.body));
     } catch {
       // ignore serialization failure
     }
@@ -313,8 +363,9 @@ export function getCombinedGeminiErrorText(error: any): string {
   return parts.join(" ").toLowerCase();
 }
 
-export function getGeminiErrorStatus(error: any): number {
-  const rawStatus = Number(error?.status ?? error?.statusCode ?? error?.code ?? 0);
+export function getGeminiErrorStatus(error: unknown): number {
+  const err = asErrorLike(error);
+  const rawStatus = Number(err.status ?? err.statusCode ?? err.code ?? 0);
   if (Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus < 600) {
     return rawStatus;
   }
@@ -326,7 +377,7 @@ export function getGeminiErrorStatus(error: any): number {
   return 500;
 }
 
-export function isGeminiApiKeyOrPermissionError(error: any): boolean {
+export function isGeminiApiKeyOrPermissionError(error: unknown): boolean {
   const combined = getCombinedGeminiErrorText(error);
   return (
     combined.includes("api_key_invalid") ||
@@ -336,7 +387,7 @@ export function isGeminiApiKeyOrPermissionError(error: any): boolean {
   );
 }
 
-export function isTransientGeminiError(error: any): boolean {
+export function isTransientGeminiError(error: unknown): boolean {
   const status = getGeminiErrorStatus(error);
   if ([429, 500, 502, 503, 504].includes(status)) return true;
   const msg = getCombinedGeminiErrorText(error);
@@ -353,12 +404,14 @@ export function isTransientGeminiError(error: any): boolean {
 /**
  * Strips optional markdown code fences before parsing JSON responses.
  */
-export function parseGeminiJsonResponse<T = any>(rawText: string): T {
+export function parseGeminiJsonResponse<T = Record<string, unknown>>(rawText: string): T {
   const trimmed = String(rawText || "").trim();
   const fencedMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
   return JSON.parse(candidate) as T;
 }
+
+type InteractionCreateParams = Parameters<GoogleGenAI["interactions"]["create"]>[0];
 
 /**
  * Executes a Gemini request via the modern Interactions API (`ai.interactions.create`)
@@ -382,9 +435,11 @@ export async function executeGeminiInteractionWithRetry(
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const interaction = await ai.interactions.create(interactionParams as any);
+      const interaction = await ai.interactions.create(
+        interactionParams as unknown as InteractionCreateParams
+      );
       return extractInteractionResponse(interaction);
-    } catch (err: any) {
+    } catch (err: unknown) {
       lastError = err;
       if (!isTransientGeminiError(err) || attempt === maxRetries) {
         break;
@@ -414,9 +469,11 @@ export async function executeGeminiInteractionWithRetry(
           delete fallbackParams.generation_config;
         }
       }
-      const fallbackInteraction = await ai.interactions.create(fallbackParams as any);
+      const fallbackInteraction = await ai.interactions.create(
+        fallbackParams as unknown as InteractionCreateParams
+      );
       return extractInteractionResponse(fallbackInteraction);
-    } catch (fallbackErr) {
+    } catch (fallbackErr: unknown) {
       lastError = fallbackErr;
     }
   }

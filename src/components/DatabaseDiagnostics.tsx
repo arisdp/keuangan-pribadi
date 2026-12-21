@@ -97,7 +97,7 @@ export const DatabaseDiagnostics: React.FC = () => {
               </tr>
             ) : filteredRows.length > 0 ? (
               filteredRows.map((row, idx) => (
-                <tr key={row.id || idx} className="hover:bg-slate-50 transition">
+                <tr key={String(row.id ?? idx)} className="hover:bg-slate-50 transition">
                   <td className="py-2.5 px-4 text-slate-500 text-xs font-sans font-bold">{idx + 1}</td>
                   {fields.map((f) => {
                     const val = row[f];

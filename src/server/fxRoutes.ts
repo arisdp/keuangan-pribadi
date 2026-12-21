@@ -40,12 +40,16 @@ fxRouter.get("/fx-rates", async (_req, res) => {
     clearTimeout(timeout);
 
     if (upstream.ok) {
-      const json: any = await upstream.json();
-      const raw = json?.rates;
-      if (raw && typeof raw === "object") {
+      const json: unknown = await upstream.json();
+      const raw =
+        json && typeof json === "object" && "rates" in json
+          ? (json as { rates?: unknown }).rates
+          : null;
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        const rateMap = raw as Record<string, unknown>;
         const computed: Record<string, number> = { IDR: 1 };
         for (const code of ["USD", "SGD", "EUR", "AUD", "JPY", "MYR"]) {
-          const perIdr = Number(raw[code]);
+          const perIdr = Number(rateMap[code]);
           if (Number.isFinite(perIdr) && perIdr > 0) {
             computed[code] = Math.round((1 / perIdr) * 100) / 100;
           } else {
