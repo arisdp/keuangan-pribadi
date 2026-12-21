@@ -8,6 +8,8 @@ const MOCK_USER = {
 };
 
 const MOCK_SYNC_RESPONSE = {
+  hasSavedState: true,
+  role: 'owner',
   accounts: [
     {
       id: 'acc-bca',
@@ -27,18 +29,17 @@ const MOCK_SYNC_RESPONSE = {
   recurringTransactions: [],
   savingsGoals: [],
   investmentGoals: [],
-  emergencyFund: {
-    targetMonths: 6,
-    monthlyExpenseEstimate: 4_000_000,
-    employmentType: 'tetap',
+  emergencyConfig: {
+    jobStability: 'medium',
     dependents: 0,
+    monthlyExpense: 4_000_000,
   },
   emergencyTransactions: [],
   monthlyClosings: [],
   sourceDocuments: [],
   auditPreparationItems: [],
   syncRevision: 1,
-  meta: {
+  syncMeta: {
     truncated: false,
     totalTransactionCount: 0,
     loadedTransactionCount: 0,
@@ -85,7 +86,24 @@ test.describe('Nusantara Wealth Core Browser Flows', () => {
 
     await page.addInitScript((user) => {
       window.localStorage.setItem('fin_current_user', JSON.stringify(user));
+      window.localStorage.setItem(`fin_${user.username}_onboarding_seen`, 'true');
     }, MOCK_USER);
+
+    await page.route('**/api/fx-rates*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ rates: { IDR: 1, USD: 16250 }, source: 'mock', cached: true }),
+      });
+    });
+
+    await page.route('**/api/db/health*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'ok', connected: true }),
+      });
+    });
 
     await page.route('**/api/db/sync*', async (route) => {
       if (route.request().method() === 'GET') {
