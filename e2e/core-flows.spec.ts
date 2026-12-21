@@ -1,5 +1,50 @@
 import { test, expect } from '@playwright/test';
 
+const MOCK_USER = {
+  username: 'e2e_user',
+  fullName: 'Pengguna Uji E2E',
+  uid: 'user-e2e-1',
+  role: 'owner',
+};
+
+const MOCK_SYNC_RESPONSE = {
+  accounts: [
+    {
+      id: 'acc-bca',
+      name: 'BCA Tabungan',
+      type: 'bank',
+      startingBalance: 10_000_000,
+      currentBalance: 10_000_000,
+      currency: 'IDR',
+      coaCode: '1120',
+    },
+  ],
+  transactions: [],
+  budgets: [],
+  debts: [],
+  investments: [],
+  fixedAssets: [],
+  recurringTransactions: [],
+  savingsGoals: [],
+  investmentGoals: [],
+  emergencyFund: {
+    targetMonths: 6,
+    monthlyExpenseEstimate: 4_000_000,
+    employmentType: 'tetap',
+    dependents: 0,
+  },
+  emergencyTransactions: [],
+  monthlyClosings: [],
+  sourceDocuments: [],
+  auditPreparationItems: [],
+  syncRevision: 1,
+  meta: {
+    truncated: false,
+    totalTransactionCount: 0,
+    loadedTransactionCount: 0,
+  },
+};
+
 test.describe('Nusantara Wealth Core Browser Flows', () => {
   test('renders login screen without console errors or horizontal overflow', async ({ page }) => {
     const pageErrors: string[] = [];
@@ -30,5 +75,63 @@ test.describe('Nusantara Wealth Core Browser Flows', () => {
       await forgotBtn.click();
       await expect(page.getByText(/pemulihan|reset/i).first()).toBeVisible();
     }
+  });
+
+  test('authenticated dashboard loads, opens Catat Cepat 1-tap template, and navigates tabs cleanly', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.addInitScript((user) => {
+      window.localStorage.setItem('fin_current_user', JSON.stringify(user));
+    }, MOCK_USER);
+
+    await page.route('**/api/db/sync*', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(MOCK_SYNC_RESPONSE),
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, syncRevision: 2 }),
+        });
+      }
+    });
+
+    await page.route('**/api/db/transactions*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, syncRevision: 2 }),
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: /Ringkasan Keuangan/i })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const hasHorizontalOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+    });
+    expect(hasHorizontalOverflow).toBe(false);
+
+    // Open Catat Cepat and verify 1-tap template fills amount cleanly
+    const quickAddBtn = page.getByRole('button', { name: /Catat Cepat/i }).first();
+    if (await quickAddBtn.isVisible()) {
+      await quickAddBtn.click();
+      const coffeeBtn = page.getByRole('button', { name: /Kopi/i }).first();
+      await expect(coffeeBtn).toBeVisible();
+      await coffeeBtn.click();
+      await expect(page.locator('#quick-tx-amount')).toHaveValue('25.000');
+      await page.keyboard.press('Escape');
+    }
+
+    expect(pageErrors).toEqual([]);
   });
 });

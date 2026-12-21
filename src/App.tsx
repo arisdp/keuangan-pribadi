@@ -61,11 +61,14 @@ import {
 import {
   enqueueOfflineTransaction,
   flushOfflineTransactionQueue,
+  hydrateOfflineQueueFromIndexedDb,
   loadOfflineTransactionQueue,
 } from './utils/offlineQueueEngine';
 import { OfflineQueueIndicator } from './components/OfflineQueueIndicator';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppHeaderAndMobileDrawer } from './components/layout/AppHeaderAndMobileDrawer';
+import { AppConfirmModals } from './components/layout/AppConfirmModals';
+import type { BackupRestorePayload } from './components/BackupDataModal';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   AppUiMode,
@@ -408,6 +411,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         setUiMode(savedUiMode);
       }
       setOfflinePendingCount(loadOfflineTransactionQueue(uname).length);
+      void hydrateOfflineQueueFromIndexedDb(uname).then((items) => {
+        setOfflinePendingCount(items.length);
+      });
     } catch {
       // Ignore localStorage parse errors safely
     }
@@ -809,7 +815,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     validateMasterIntegrityOnLoad(accounts, coaList, transactions);
   }, [currentUser, isPgHydrated, accounts, transactions, coaList]);
 
-  const handleRestoreData = (restoredData: any) => {
+  const handleRestoreData = (restoredData: BackupRestorePayload) => {
     if (!currentUser) return;
 
     recordAuditEvent({
@@ -1346,15 +1352,16 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             debts: applied.debts.length,
           },
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
+          const errMessage = err instanceof Error ? err.message : 'Kesalahan tak terduga saat memuat data PostgreSQL.';
           recordAuditEvent({
             domain: 'sync',
             action: 'sync.hydration_error',
             severity: 'critical',
-            summary: err?.message || 'Kesalahan tak terduga saat memuat data PostgreSQL.',
+            summary: errMessage,
           });
-          setPgHydrationError(err?.message || 'Terjadi kesalahan saat memuat data dari PostgreSQL.');
+          setPgHydrationError(errMessage || 'Terjadi kesalahan saat memuat data dari PostgreSQL.');
         }
       } finally {
         if (!cancelled) {
@@ -3401,6 +3408,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     accounts={accountsWithIcons}
                     budgets={budgets}
                     debts={debts}
+                    recurringTransactions={recurringTransactions}
+                    onRunRecurringNow={handleManualRunRecurringTransaction}
                     masterCategories={masterCategories}
                     coaList={coaList}
                     emergencyConfig={emergencyConfig}
@@ -3748,105 +3757,21 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           )}
         </Suspense>
 
-        {showLogoutModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
-            <div role="dialog" aria-modal="true" aria-label="Konfirmasi Keluar" className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-lg space-y-5">
-              <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl shrink-0">
-                  <LogOut className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base">Konfirmasi Keluar</h3>
-                  <p className="text-xs text-slate-600 font-medium">
-                    Apakah Anda yakin ingin keluar dari akun Nusantara Wealth?
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600">
-                Pengguna saat ini: <strong className="text-slate-900 font-bold">{currentUser?.fullName || currentUser?.username}</strong>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLogoutModal(false)}
-                  className="px-4 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={executeLogout}
-                  className="px-4 py-2.5 min-h-[44px] rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-2"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Ya, Keluar Akun
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showResetDataModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 animate-fadeIn">
-            <div role="dialog" aria-modal="true" aria-label="Reset Seluruh Data Keuangan" className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-lg space-y-5">
-              <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl shrink-0">
-                  <AlertTriangle className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base">Reset Seluruh Data Keuangan</h3>
-                  <p className="text-xs text-slate-600 font-medium">
-                    Menghapus seluruh transaksi lama, utang, investasi, transaksi berulang, dan target, serta menyisakan data default awal (saldo Rp 0).
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 space-y-1">
-                <p className="font-bold text-slate-800">Yang akan dipertahankan (kondisi awal Rp 0):</p>
-                <p>• Akun default (Dompet Tunai, Rekening Bank, Gopay / E-Wallet) saldo Rp 0</p>
-                <p>• Kategori master, COA standar, &amp; anggaran default limit Rp 0</p>
-              </div>
-
-              <div className="space-y-3">
-                <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                  Untuk mengonfirmasi penghapusan permanen (lokal &amp; cloud), ketik kata <strong className="text-rose-700 font-bold">HAPUS</strong> di bawah ini:
-                </p>
-                <input
-                  type="text"
-                  placeholder="Ketik HAPUS"
-                  value={resetConfirmText}
-                  onChange={(e) => setResetConfirmText(e.target.value)}
-                  disabled={isResettingData}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-rose-500/50"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowResetDataModal(false);
-                    setResetConfirmText('');
-                  }}
-                  disabled={isResettingData}
-                  className="px-4 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={resetConfirmText.trim() !== 'HAPUS' || isResettingData}
-                  onClick={executeResetData}
-                  className="px-4 py-2.5 min-h-[44px] rounded-lg bg-rose-700 hover:bg-rose-800 disabled:bg-slate-300 text-white font-semibold text-xs transition cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {isResettingData ? 'Mereset Data...' : 'Reset Semua Data'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <AppConfirmModals
+          currentUser={currentUser}
+          showLogoutModal={showLogoutModal}
+          onCancelLogout={() => setShowLogoutModal(false)}
+          onConfirmLogout={executeLogout}
+          showResetDataModal={showResetDataModal}
+          resetConfirmText={resetConfirmText}
+          setResetConfirmText={setResetConfirmText}
+          isResettingData={isResettingData}
+          onCancelResetData={() => {
+            setShowResetDataModal(false);
+            setResetConfirmText('');
+          }}
+          onConfirmResetData={executeResetData}
+        />
 
         {/* LAZY-LOADED SYSTEM & AUDIT MODALS (Loaded Only When Opened) */}
         <Suspense fallback={null}>

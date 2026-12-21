@@ -29,8 +29,10 @@ import {
   Transaction,
   Account,
   CategoryBudget,
+  CategorizationRule,
   Debt,
   InvestmentAsset,
+  InvestmentGoal,
   FixedAsset,
   EmergencyFundConfig,
   EmergencyFundTransaction,
@@ -38,41 +40,53 @@ import {
   SavingsGoal,
   JournalEntry,
   JournalLine,
+  KprPreset,
+  KprCoaMappingConfig,
+  MonthlyClosingStatement,
+  SourceDocumentRecord,
+  AuditPreparationItem,
   User
 } from '../types';
 import { CategoryNode } from '../categoryHierarchy';
+import type { AccountCOA, MasterChangeLog } from '../coaUtils';
+import type { MasterReferenceCatalog } from '../utils/masterReferenceCatalog';
+
+export interface BackupAppDataSnapshot {
+  transactions: Transaction[];
+  accounts: Account[];
+  budgets: CategoryBudget[];
+  debts: Debt[];
+  investments: InvestmentAsset[];
+  fixedAssets?: FixedAsset[];
+  emergencyConfig: EmergencyFundConfig;
+  emergencyTransactions: EmergencyFundTransaction[];
+  journalEntries?: JournalEntry[];
+  journalLines?: JournalLine[];
+  masterCategories: CategoryNode[];
+  recurringTransactions: RecurringTransaction[];
+  savingsGoals: SavingsGoal[];
+  coaList?: AccountCOA[];
+  masterChangeLogs?: MasterChangeLog[];
+  kprPresets?: KprPreset[];
+  kprCoaMapping?: KprCoaMappingConfig;
+  investmentGoals?: InvestmentGoal[];
+  referenceCatalog?: MasterReferenceCatalog;
+  monthlyClosings?: MonthlyClosingStatement[];
+  sourceDocuments?: SourceDocumentRecord[];
+  auditPreparationItems?: AuditPreparationItem[];
+  categorizationRules?: CategorizationRule[];
+  fxRates?: Record<string, number>;
+  uiMode?: string;
+}
+
+export type BackupRestorePayload = Partial<BackupAppDataSnapshot> & Record<string, unknown>;
 
 interface BackupDataModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: User | null;
-  appData: {
-    transactions: Transaction[];
-    accounts: Account[];
-    budgets: CategoryBudget[];
-    debts: Debt[];
-    investments: InvestmentAsset[];
-    fixedAssets?: FixedAsset[];
-    emergencyConfig: EmergencyFundConfig;
-    emergencyTransactions: EmergencyFundTransaction[];
-    journalEntries?: JournalEntry[];
-    journalLines?: JournalLine[];
-    masterCategories: CategoryNode[];
-    recurringTransactions: RecurringTransaction[];
-    savingsGoals: SavingsGoal[];
-    coaList?: any[];
-    kprPresets?: any[];
-    kprCoaMapping?: any;
-    investmentGoals?: any[];
-    referenceCatalog?: any;
-    monthlyClosings?: any[];
-    sourceDocuments?: any[];
-    auditPreparationItems?: any[];
-    categorizationRules?: any[];
-    fxRates?: Record<string, number>;
-    uiMode?: string;
-  };
-  onRestoreData: (restoredData: any) => void;
+  appData: BackupAppDataSnapshot;
+  onRestoreData: (restoredData: BackupRestorePayload) => void;
   onOpenResetModal?: () => void;
 }
 
@@ -144,9 +158,9 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
       downloadAnchor.remove();
 
       setBackupSuccessNotice(`Berhasil mengunduh file backup terenkripsi '${filename}'! Simpan kata sandi Anda untuk proses restore.`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.error('Backup encryption failed');
-      setBackupErrorNotice(err?.message || 'Gagal mengenkripsi data backup.');
+      setBackupErrorNotice(err instanceof Error ? err.message : 'Gagal mengenkripsi data backup.');
     } finally {
       setIsExporting(false);
     }
@@ -192,16 +206,18 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
         throw new Error('Struktur data backup tidak valid.');
       }
 
-      onRestoreData(decrypted);
+      onRestoreData(decrypted as BackupRestorePayload);
       setRestoreSuccessNotice('Data berhasil didekripsi dan dipulihkan sepenuhnya ke dalam aplikasi!');
       
       setTimeout(() => {
         onClose();
         setRestoreSuccessNotice(null);
       }, 2000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.error('Backup restore failed');
-      setRestoreErrorNotice(err?.message || 'Gagal mendekripsi file. Pastikan kata sandi benar.');
+      setRestoreErrorNotice(
+        err instanceof Error ? err.message : 'Gagal mendekripsi file. Pastikan kata sandi benar.'
+      );
     } finally {
       setIsImporting(false);
     }

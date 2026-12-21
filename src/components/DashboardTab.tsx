@@ -79,6 +79,8 @@ import { computeDebtCyclePaymentStatus } from '../utils/debtProgressAndMilestone
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
 import { QuickStartSetupCard } from './dashboard/QuickStartSetupCard';
+import { UpcomingRecurringBillsCard } from './dashboard/UpcomingRecurringBillsCard';
+import type { RecurringTransaction } from '../types';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   DEFAULT_TAX_CONFIG,
@@ -160,6 +162,8 @@ interface DashboardTabProps {
   onCaptureNetWorthSnapshot?: () => void;
   onDeleteNetWorthSnapshot?: (id: string) => void;
   onOpenBatchPriceUpdater?: () => void;
+  recurringTransactions?: RecurringTransaction[];
+  onRunRecurringNow?: (id: string) => void;
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -197,6 +201,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onCaptureNetWorthSnapshot,
   onDeleteNetWorthSnapshot,
   onOpenBatchPriceUpdater,
+  recurringTransactions = [],
+  onRunRecurringNow,
 }) => {
   const [dashboardSubTab, setDashboardSubTab] = React.useState<'overview' | 'trends' | 'health'>('overview');
   const [categoryChartMode, setCategoryChartMode] = React.useState<'pie' | 'bar'>('pie');
@@ -1352,6 +1358,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         onSyncAllFixedAssetDepreciations={onSyncAllFixedAssetDepreciations}
         onQuickAction={onQuickAction}
       />
+
+      {/* TAGIHAN & TRANSAKSI BERULANG 7 HARI KE DEPAN (1-KETUK) */}
+      {onRunRecurringNow && recurringTransactions.length > 0 && (
+        <UpcomingRecurringBillsCard
+          recurringTransactions={recurringTransactions}
+          accounts={accounts}
+          onRunRecurringNow={onRunRecurringNow}
+          onViewAllRecurring={() => onQuickAction('transactions')}
+        />
+      )}
 
       {/* RINGKASAN LAJU ANGGARAN HARIAN (SAFE-TO-SPEND TODAY) */}
       {currentMonthBudgetPacing.totalBudgetLimit > 0 && (
