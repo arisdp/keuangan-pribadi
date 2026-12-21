@@ -631,7 +631,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
           {
             id: 'transactions',
-            label: uiMode === 'personal' ? 'Catat & Riwayat' : 'Jurnal & Transaksi',
+            label: uiMode === 'personal' ? 'Transaksi & Mutasi' : 'Jurnal & Transaksi',
             icon: ArrowRightLeft,
           },
           { id: 'accounts', label: 'Dompet & Rekening', icon: Coins },
@@ -3375,10 +3375,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         <div className="px-3.5 pb-2.5 pt-1 space-y-2 shrink-0">
           <div className="rounded-lg bg-slate-800/80 border border-slate-700/60 p-1.5">
             <div className="flex items-center justify-between px-1.5 pb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Mode Tampilan
               </span>
-              <span className="text-[10px] font-semibold text-blue-300">
+              <span className="text-xs font-semibold text-blue-300">
                 {uiModeCopy.modeShortLabel}
               </span>
             </div>
@@ -3387,7 +3387,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 type="button"
                 aria-pressed={uiMode === 'personal'}
                 onClick={() => uiMode !== 'personal' && handleChangeUiMode('personal')}
-                className={`px-2 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                className={`px-2 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                   uiMode === 'personal'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
@@ -3399,7 +3399,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 type="button"
                 aria-pressed={uiMode === 'advanced'}
                 onClick={() => uiMode !== 'advanced' && handleChangeUiMode('advanced')}
-                className={`px-2 py-1.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                className={`px-2 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                   uiMode === 'advanced'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
@@ -3488,7 +3488,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             {activeWorkspaceRole === 'auditor' && (
               <span
                 title="Akun ini memiliki peran Auditor / Peninjau (hanya-baca)"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] font-bold"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900 text-white text-xs font-bold"
               >
                 <ShieldAlert className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                 <span className="hidden md:inline">Mode Hanya-Baca</span>
@@ -3499,7 +3499,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               <button
                 type="button"
                 onClick={() => setShowQuickAddModal(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer whitespace-nowrap"
                 title="Catat transaksi baru secara cepat (Alt+N)"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
@@ -3511,14 +3511,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               type="button"
               onClick={() => setIsGlobalSearchOpen(true)}
               aria-label="Buka pencarian global (Ctrl+K)"
-              className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition text-xs font-semibold cursor-pointer"
             >
               <Search className="h-3.5 w-3.5 text-slate-500 shrink-0" />
               <span className="hidden md:inline">
                 {uiMode === 'personal' ? 'Cari transaksi, dompet, laporan...' : 'Cari transaksi, COA, laporan...'}
               </span>
               <span className="md:hidden">Cari</span>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-500">
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs font-semibold text-slate-500">
                 Ctrl K
               </kbd>
             </button>
@@ -3553,10 +3553,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             >
               <div className="rounded-lg bg-slate-800/80 border border-slate-700/60 p-2">
                 <div className="flex items-center justify-between px-1 pb-1.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Mode Tampilan
                   </span>
-                  <span className="text-[11px] font-semibold text-blue-300">
+                  <span className="text-xs font-semibold text-blue-300">
                     {uiModeCopy.modeFullLabel}
                   </span>
                 </div>
@@ -3565,7 +3565,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     type="button"
                     aria-pressed={uiMode === 'personal'}
                     onClick={() => uiMode !== 'personal' && handleChangeUiMode('personal')}
-                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[44px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                       uiMode === 'personal'
                         ? 'bg-blue-600 text-white shadow-sm'
                         : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
@@ -3577,7 +3577,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     type="button"
                     aria-pressed={uiMode === 'advanced'}
                     onClick={() => uiMode !== 'advanced' && handleChangeUiMode('advanced')}
-                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[44px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                       uiMode === 'advanced'
                         ? 'bg-blue-600 text-white shadow-sm'
                         : 'text-slate-300 hover:text-white hover:bg-slate-700/70'

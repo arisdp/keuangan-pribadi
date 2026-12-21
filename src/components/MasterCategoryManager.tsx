@@ -349,7 +349,7 @@ const MasterChangeLogTable: React.FC<{
           <select
             value={filterAction}
             onChange={(e) => setFilterAction(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none"
+            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <option value="ALL">Semua Jenis Aksi</option>
             <option value="CREATE">CREATE (Tambah)</option>

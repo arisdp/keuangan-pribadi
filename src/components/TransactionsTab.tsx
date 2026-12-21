@@ -37,7 +37,7 @@ import { AiCategoryCleanupModal } from './transactions/AiCategoryCleanupModal';
 import { TransactionFilterPanel } from './transactions/TransactionFilterPanel';
 import { TransactionDesktopTable } from './transactions/TransactionDesktopTable';
 import { TransactionInvestmentLinkSection } from './TransactionInvestmentLinkSection';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Wand2, Pencil } from 'lucide-react';
+import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Pencil } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 
 const BankStatementImportModal = lazy(() =>
@@ -1670,7 +1670,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               className="px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer border bg-white hover:bg-slate-50 text-slate-700 border-slate-200 whitespace-nowrap"
               title="Kelola aturan auto-kategorisasi permanen"
             >
-              <Wand2 className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
               <span>Aturan ({categorizationRules.filter((r) => r.isActive).length})</span>
             </button>
             {allDebts.filter((d) => d.balance > 0).length > 0 && (

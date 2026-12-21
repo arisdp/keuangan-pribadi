@@ -122,7 +122,7 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
     {
       value: 'Aktif',
       badgeClass: 'bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/15 hover:border-blue-400/50',
-      dotClass: 'bg-blue-400 animate-pulse',
+      dotClass: 'bg-blue-400',
       optionDotClass: 'bg-blue-400',
     },
     {
@@ -279,7 +279,7 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
               {pgHydrationError ? (
                 <AlertTriangle className="h-5 w-5 text-rose-400" />
               ) : (
-                <Database className="h-5 w-5 animate-pulse" />
+                <Database className="h-5 w-5" />
               )}
             </div>
             <div className="min-w-0">

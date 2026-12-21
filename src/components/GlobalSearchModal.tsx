@@ -44,7 +44,7 @@ const GroupIcon: React.FC<{ group: GlobalSearchResultGroup }> = ({ group }) => {
     case 'account':
       return <Wallet className="h-4 w-4 text-emerald-600 shrink-0" />;
     case 'coa':
-      return <BookOpen className="h-4 w-4 text-indigo-600 shrink-0" />;
+      return <BookOpen className="h-4 w-4 text-blue-700 shrink-0" />;
     case 'transaction':
       return <Receipt className="h-4 w-4 text-slate-600 shrink-0" />;
   }
@@ -145,7 +145,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Cari transaksi, rekening, kode COA (mis. 5100), atau buka laporan..."
-            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 font-medium focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md px-1"
           />
           {query && (
             <button

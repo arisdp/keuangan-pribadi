@@ -295,7 +295,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const netWorth = totalCurrentAssets - totalDebts;
 
   // Calculate Financial Health Status based on Current Assets vs Total Debts
-  let healthStatus: 'Sehat' | 'Waspada' | 'Kritis' = 'Sehat';
+  let healthStatus: 'Sehat' | 'Waspada' | 'Kritis' | 'Belum Ada Data' = 'Sehat';
   let healthColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
   let healthDesc = 'Aset lancar Anda jauh melebihi utang Anda. Kondisi keuangan Anda prima dan sangat sehat!';
   let healthRatioText = 'Rasio Utang 0%';
@@ -317,10 +317,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       healthDesc = `Kondisi kritis! Utang Anda sangat tinggi (${debtToAssetRatio.toFixed(1)}% dari total aset lancar). Segera kurangi pengeluaran non-primer.`;
     }
   } else if (totalCurrentAssets === 0) {
-    healthStatus = 'Waspada';
-    healthColor = 'bg-amber-50 text-amber-700 border-amber-200';
-    healthDesc = 'Belum ada aset terdaftar. Mulai isi rekening tabungan atau tabung dana darurat Anda.';
-    healthRatioText = 'Rasio Utang 0%';
+    healthStatus = 'Belum Ada Data';
+    healthColor = 'bg-slate-50 text-slate-600 border-slate-200';
+    healthDesc = 'Belum ada aset terdaftar. Mulai isi rekening tabungan atau catat transaksi pertama Anda.';
+    healthRatioText = 'Siap dicatat';
   }
 
   // 2. Calculate current month dynamically
@@ -1256,17 +1256,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-6">
-      {/* Top Header Bar with Title, Time Range Filter, and Focus Mode Toggle */}
-      <motion.div variants={cardVariants} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 bg-white p-4 sm:p-4.5 rounded-xl shadow-xs border">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-blue-600 shrink-0" aria-hidden="true" />
-            Ringkasan Keuangan
-          </h2>
-          <p className="text-xs text-slate-500 font-medium">
-            Pantau saldo bersih, pengeluaran, anggaran, dan target tabungan Anda.
-          </p>
-        </div>
+      {/* Top Toolbar: Subtitle, Time Range Filter, and Focus Mode Toggle */}
+      <motion.div variants={cardVariants} className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white px-4 py-3 rounded-xl border border-slate-200">
+        <p className="text-xs sm:text-sm text-slate-600 font-medium">
+          Pantau saldo bersih, pengeluaran, anggaran, dan target tabungan Anda.
+        </p>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
           {/* Kontrol Filter Rentang Waktu */}
@@ -1467,7 +1461,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             label:
               uiMode === 'personal'
                 ? 'Target Tabungan'
-                : `Kesehatan & Target (${Math.round(cfpHealthMetrics.healthScore)}/100)`,
+                : totalCurrentAssets === 0 && totalDebts === 0 && transactions.length === 0
+                  ? 'Kesehatan & Target'
+                  : `Kesehatan & Target (${Math.round(cfpHealthMetrics.healthScore)}/100)`,
             icon: Activity,
           },
         ] as const).map((tab) => {

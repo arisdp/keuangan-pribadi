@@ -319,7 +319,7 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
                     htmlFor="reconcile-kpr-plafon"
                     className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    Plafon Pinjaman Awal KPR (Rp) — Opsional
+                    Plafon Pinjaman Awal KPR (Rp, Opsional)
                   </label>
                   <FormattedNumberInput
                     id="reconcile-kpr-plafon"

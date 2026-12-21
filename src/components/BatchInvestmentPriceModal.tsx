@@ -388,7 +388,7 @@ export const BatchInvestmentPriceModal: React.FC<BatchInvestmentPriceModalProps>
                                     onChange={(_raw, numVal) =>
                                       handlePriceChange(row.asset.id, numVal, row.oldUnitPrice)
                                     }
-                                    className="w-full bg-transparent text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none"
+                                    className="w-full bg-transparent text-xs font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
                                   />
                                 </div>
                               </td>
@@ -409,7 +409,7 @@ export const BatchInvestmentPriceModal: React.FC<BatchInvestmentPriceModalProps>
                                           )
                                         }
                                         placeholder="Opsional"
-                                        className="w-full bg-transparent text-xs font-mono tabular-nums font-semibold text-slate-900 focus:outline-none"
+                                        className="w-full bg-transparent text-xs font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
                                       />
                                     </div>
                                   ) : (
@@ -508,7 +508,7 @@ export const BatchInvestmentPriceModal: React.FC<BatchInvestmentPriceModalProps>
                                   onChange={(_raw, numVal) =>
                                     handlePriceChange(row.asset.id, numVal, row.oldUnitPrice)
                                   }
-                                  className="w-full bg-transparent text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none"
+                                  className="w-full bg-transparent text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
                                 />
                               </div>
                             </div>
@@ -530,7 +530,7 @@ export const BatchInvestmentPriceModal: React.FC<BatchInvestmentPriceModalProps>
                                       )
                                     }
                                     placeholder="Opsional"
-                                    className="w-full bg-transparent text-sm font-mono tabular-nums font-semibold text-slate-900 focus:outline-none"
+                                    className="w-full bg-transparent text-sm font-mono tabular-nums font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
                                   />
                                 </div>
                               </div>

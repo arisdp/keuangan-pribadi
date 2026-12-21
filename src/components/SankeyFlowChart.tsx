@@ -662,7 +662,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                     setSelectedSubCategory(null);
                   }}
                   aria-label="Pilih bulan"
-                  className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer"
                 >
                   {(availableMonthKeys.length > 0 ? availableMonthKeys : [currentLocalMonth]).map(
                     (mk) => (
@@ -685,7 +685,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                     setSelectedSubCategory(null);
                   }}
                   aria-label="Pilih kuartal"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
                 >
                   {([1, 2, 3, 4] as const).map((q) => (
                     <option key={q} value={q}>
@@ -701,7 +701,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                     setSelectedSubCategory(null);
                   }}
                   aria-label="Pilih tahun kuartal"
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold font-mono tabular-nums text-slate-800 focus:outline-none cursor-pointer"
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold font-mono tabular-nums text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
                 >
                   {availableYears.map((yr) => (
                     <option key={yr} value={yr}>
@@ -723,7 +723,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
                     setSelectedSubCategory(null);
                   }}
                   aria-label="Pilih tahun"
-                  className="bg-transparent text-xs font-semibold font-mono tabular-nums text-slate-800 focus:outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-semibold font-mono tabular-nums text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer"
                 >
                   {availableYears.map((yr) => (
                     <option key={yr} value={yr}>

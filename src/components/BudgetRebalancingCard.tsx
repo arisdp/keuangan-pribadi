@@ -199,7 +199,7 @@ export const BudgetRebalancingCard: React.FC<BudgetRebalancingCardProps> = ({
                 setTargetYm(e.target.value);
                 setAppliedCategories(new Set());
               }}
-              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer"
             />
           </div>
 

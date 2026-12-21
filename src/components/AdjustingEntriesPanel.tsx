@@ -331,7 +331,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                   type="date"
                   value={cutoffDate}
                   onChange={(e) => setCutoffDate(e.target.value || todayStr)}
-                  className="bg-transparent text-xs font-mono font-bold text-slate-800 focus:outline-none mt-0.5"
+                  className="bg-transparent text-xs font-mono font-bold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded mt-0.5"
                 />
               </div>
             </div>

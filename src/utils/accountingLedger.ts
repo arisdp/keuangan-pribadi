@@ -142,7 +142,7 @@ export function buildTransactionJournal(
       entries.push(makeEntry(
         `journal-${transactionId}-principal`,
         date,
-        `${description} — pokok`,
+        `${description} (pokok)`,
         transaction.linkedKprBreakdown.principalCoaCode || transaction.coaDebitCode || LIABILITY_CODE,
         sourceCode,
         principal,
@@ -154,7 +154,7 @@ export function buildTransactionJournal(
       entries.push(makeEntry(
         `journal-${transactionId}-interest`,
         date,
-        `${description} — bunga`,
+        `${description} (bunga)`,
         transaction.linkedKprBreakdown.interestCoaCode || '5810',
         sourceCode,
         interest,
@@ -393,8 +393,8 @@ export function buildJournalLedger(
     const accountCode = getAccountCode(account.id, accounts, coaList);
     const id = account.openingBalanceEntryId || `opening-${account.id}`;
     const ledger = creditAccount
-      ? makeEntry(id, account.openingDate || '', `Saldo awal kewajiban — ${account.name}`, OPENING_EQUITY_CODE, accountCode, openingAmount, 'opening_balance')
-      : makeEntry(id, account.openingDate || '', `Saldo awal — ${account.name}`, accountCode, OPENING_EQUITY_CODE, openingAmount, 'opening_balance');
+      ? makeEntry(id, account.openingDate || '', `Saldo awal kewajiban: ${account.name}`, OPENING_EQUITY_CODE, accountCode, openingAmount, 'opening_balance')
+      : makeEntry(id, account.openingDate || '', `Saldo awal: ${account.name}`, accountCode, OPENING_EQUITY_CODE, openingAmount, 'opening_balance');
     return [ledger];
   });
 
@@ -441,8 +441,8 @@ export function buildJournalLedger(
       ? debt.kprCoaSnapshot?.propertyAssetCode || '1600'
       : OPENING_EQUITY_CODE;
     const entryLabel = isKpr
-      ? `Saldo awal kewajiban KPR — ${debt.name}`
-      : `Saldo awal kewajiban pinjaman — ${debt.name}`;
+      ? `Saldo awal kewajiban KPR: ${debt.name}`
+      : `Saldo awal kewajiban pinjaman: ${debt.name}`;
 
     return [
       makeEntry(
@@ -519,7 +519,7 @@ export function buildJournalLedger(
         makeEntry(
           `opening-inv-${inv.id}`,
           inv.dateAdded || '',
-          `Saldo awal investasi — ${inv.name}`,
+          `Saldo awal investasi: ${inv.name}`,
           '1500',
           OPENING_EQUITY_CODE,
           openingCostBasis,
@@ -538,7 +538,7 @@ export function buildJournalLedger(
         makeEntry(
           `mtm-inv-${inv.id}`,
           '',
-          `Penyesuaian nilai pasar (MTM) — ${inv.name}`,
+          `Penyesuaian nilai pasar (MTM): ${inv.name}`,
           INVESTMENT_MTM_ASSET_CODE,
           INVESTMENT_OCI_EQUITY_CODE,
           fairValueDelta,
@@ -550,7 +550,7 @@ export function buildJournalLedger(
         makeEntry(
           `mtm-inv-${inv.id}`,
           '',
-          `Penyesuaian nilai pasar (MTM) — ${inv.name}`,
+          `Penyesuaian nilai pasar (MTM): ${inv.name}`,
           INVESTMENT_OCI_EQUITY_CODE,
           INVESTMENT_MTM_ASSET_CODE,
           Math.abs(fairValueDelta),

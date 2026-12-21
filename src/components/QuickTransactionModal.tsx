@@ -335,7 +335,7 @@ export const QuickTransactionModal: React.FC<QuickTransactionModalProps> = ({
                 ))}
               </select>
               {selectedAccount && (
-                <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+                <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
                   Saldo: {formatCurrencyIDR(selectedAccount.currentBalance)}
                 </p>
               )}

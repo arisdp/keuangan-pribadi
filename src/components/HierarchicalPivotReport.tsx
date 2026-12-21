@@ -437,7 +437,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
                 const nextYear = e.target.value;
                 startTransition(() => setSelectedYear(nextYear));
               }}
-              className="bg-transparent text-xs font-black text-slate-800 focus:outline-none cursor-pointer"
+              className="bg-transparent text-xs font-black text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer"
             >
               <option value="all">Semua Tahun</option>
               {availableYears.map((y) => (

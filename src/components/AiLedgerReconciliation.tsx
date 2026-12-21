@@ -228,7 +228,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none pr-2 cursor-pointer"
+            className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded pr-2 cursor-pointer"
           >
             <option value="all">Semua Periode Transaksi</option>
             {monthList.map((m) => (

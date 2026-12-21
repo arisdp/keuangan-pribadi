@@ -278,7 +278,7 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
 
           {isLoadingRemote ? (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-10 text-center text-xs text-slate-600 flex flex-col items-center gap-2">
-              <Cloud className="w-5 h-5 text-blue-500 animate-pulse" />
+              <Cloud className="w-5 h-5 text-blue-600" aria-hidden="true" />
               <span>Memuat bukti struk dari server...</span>
             </div>
           ) : previewUrl ? (

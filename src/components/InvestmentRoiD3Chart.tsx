@@ -504,7 +504,7 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium text-slate-700 focus:outline-none"
+            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-medium text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <option value="all">Semua Kategori Aset</option>
             {categories.map((cat) => (

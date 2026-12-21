@@ -681,7 +681,7 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
       emailDeliveryConfigured: emailConfigured,
       message: emailConfigured
         ? `Jika akun dengan email atau username tersebut terdaftar, tautan dan token reset kata sandi (berlaku ${PASSWORD_RESET_TOKEN_TTL_MINUTES} menit) telah dikirim ke email terdaftar. Anda juga dapat menggunakan Kode Pemulihan 1x pakai.`
-        : 'Permintaan telah dicatat. Layanan pengiriman email transaksional belum diaktifkan pada server ini—gunakan Kode Pemulihan 1x pakai Anda untuk mengatur ulang kata sandi secara langsung.',
+        : 'Permintaan telah dicatat. Layanan pengiriman email transaksional belum diaktifkan pada server ini. Gunakan Kode Pemulihan 1x pakai Anda untuk mengatur ulang kata sandi secara langsung.',
     });
   } catch (error: unknown) {
     dbLogger.error('Forgot password endpoint error', error, { action: 'auth_forgot_password' });

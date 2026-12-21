@@ -351,7 +351,7 @@ export const MonthlyExpenseD3TrendChart: React.FC<MonthlyExpenseD3TrendChartProp
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[150px] truncate"
+              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer max-w-[150px] truncate"
             >
               <option value="all">Semua Kategori</option>
               {categoriesList.map((cat) => (

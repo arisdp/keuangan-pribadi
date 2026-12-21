@@ -498,7 +498,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
                       id="import-target-account"
                       value={effectiveAccountId}
                       onChange={(e) => setTargetAccountId(e.target.value)}
-                      className="flex-1 min-w-0 bg-transparent text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer"
+                      className="flex-1 min-w-0 bg-transparent text-xs font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer"
                     >
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
@@ -1004,7 +1004,7 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
                       aria-label="Ubah rekening tujuan impor"
                       value={effectiveAccountId}
                       onChange={(e) => handleChangeTargetAccountInReview(e.target.value)}
-                      className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                      className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded cursor-pointer"
                     >
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>

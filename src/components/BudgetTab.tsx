@@ -387,7 +387,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded cursor-pointer"
               />
             </div>
 

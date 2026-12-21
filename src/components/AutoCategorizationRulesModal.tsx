@@ -3,7 +3,7 @@ import {
   Check,
   Play,
   Plus,
-  Sparkles,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react';
@@ -328,7 +328,7 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                 onClick={handleLoadStarters}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                <Tag className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
                 Muat Template Umum (PLN/Gojek/Makan)
               </button>
               <button
