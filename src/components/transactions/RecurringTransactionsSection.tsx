@@ -25,8 +25,8 @@ import {
   groupUnifiedCategoryOptions,
 } from '../../categoryHierarchy';
 import type { AccountCOA } from '../../coaUtils';
-import { FormattedNumberInput } from '../FormattedNumberInput';
-import { AccountBrandBadge, CategoryIconBadge } from '../FinanceIcons';
+import { FormattedNumberInput } from '../ui/FormattedNumberInput';
+import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { showToast } from '../../utils/toast';
 
 export interface RecurringTransactionsSectionProps {

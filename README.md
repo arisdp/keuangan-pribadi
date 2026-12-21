@@ -108,12 +108,12 @@ Seluruh dokumentasi teknis terorganisir dalam 5 kelompok pada **[Indeks Dokument
 ## Teknologi yang Digunakan
 
 - **Sistem Desain (`DESIGN.md`)**: Minimalism & Corporate Ledger Modern (Light-First `#F8FAFC`/`#FFFFFF` dengan jangkar sidebar gelap `#0F172A`, tipografi 3 font **Plus Jakarta Sans** + **Commissioner** + **IBM Plex Mono `tabular-nums`**, layar login terpusat responsif mobile/tablet/desktop, scrollbar kustom gelap `.sidebar-scroll`, dan kepatuhan aksesibilitas WCAG AA).
-- **Frontend**: React 19, TypeScript, Vite (`AppShell` entry ringan, `lazyWithRetry`, komponen layout modular `AppSidebar` & `AppHeaderAndMobileDrawer`, `manualChunks` code-splitting, custom domain hooks), Tailwind CSS v4, Motion
+- **Frontend**: React 19, TypeScript, Vite (`AppShell` entry ringan, `lazyWithRetry`, struktur terorganisir 11 subfolder domain di `src/components/{ai,budget,dashboard,debt,investments,layout,master,modals,reports,transactions,ui}`, `manualChunks` code-splitting, custom domain hooks), Tailwind CSS v4, Motion
 - **Visualisasi Data**: Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons
-- **Backend**: Express.js modular (`server.ts`, `authRoutes`, `syncRoutes`, `transactionRoutes`, `receiptRoutes`, `rbacMiddleware`, `versionedMigrations`, `ai/*`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
-- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (**24 tabel** + migrasi SQL berversi `schema_migrations` + paginasi & CRUD transaksi inkremental `/api/db/transactions` + penguncian `SELECT ... FOR UPDATE`)
+- **Backend**: Express.js modular (`server.ts` dengan *graceful shutdown* `SIGTERM`/`SIGINT` & readiness probe `/api/ready`, `authRoutes`, `syncRoutes`, `transactionRoutes`, `receiptRoutes`, `fxRoutes` termasuk `/api/gold-price`, `rbacMiddleware`, `versionedMigrations`, `ai/*`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
+- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (**24 tabel** + migrasi SQL berversi `schema_migrations` + paginasi & CRUD transaksi inkremental `/api/db/transactions` + penguncian `SELECT ... FOR UPDATE` + *Smart Merge* konflik `409`)
 - **Kecerdasan Buatan**: `@google/genai` (23 endpoint AI modular via `/api/*`)
-- **Utilitas & CI**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` + antrean offline IndexedDB), dan GitHub Actions CI (`.github/workflows/ci.yml`: `lint` + `test` + `build` + Playwright Browser E2E `e2e/core-flows.spec.ts`)
+- **Utilitas & CI**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` + antrean offline IndexedDB), dan GitHub Actions CI (`.github/workflows/ci.yml`: `npm audit` security gate + `lint` + `test` + `build` + Playwright Browser E2E `e2e/core-flows.spec.ts`)
 
 ---
 

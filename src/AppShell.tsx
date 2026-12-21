@@ -1,6 +1,6 @@
 import { Suspense, useState } from 'react';
-import { LoginScreen } from './components/LoginScreen';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { LoginScreen } from './components/layout/LoginScreen';
+import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { secureStorage } from './utils/secureStorage';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { PENDING_INITIAL_SEED_STORAGE_KEY } from './utils/authSessionConstants';

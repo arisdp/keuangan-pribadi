@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computePaginationSlice } from '../components/TablePaginationBar';
+import { computePaginationSlice } from '../components/ui/TablePaginationBar';
 import { hashAiPayload } from './aiClientCache';
 import { runGlobalSearch } from './globalSearchEngine';
 import { DEFAULT_COA_LIST } from '../coaUtils';

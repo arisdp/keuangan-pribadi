@@ -20,8 +20,8 @@ import {
   getAccountCreditBill,
 } from '../../utils/accountingEngine';
 import { getInvestmentEffectiveMarketValue } from '../../utils/goldPricing';
-import { AccountBrandBadge } from '../FinanceIcons';
-import { AnimatedKpiNumber } from '../AnimatedKpiNumber';
+import { AccountBrandBadge } from '../ui/FinanceIcons';
+import { AnimatedKpiNumber } from '../ui/AnimatedKpiNumber';
 import {
   FixedAssetDepreciationDetail,
   FixedAssetModalRow,

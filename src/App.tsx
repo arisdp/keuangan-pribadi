@@ -1,5 +1,5 @@
 import { syncToPostgres, syncFromPostgres, logoutUserPostgres } from './apiClient';
-import { GlobalToastContainer } from './components/GlobalToastContainer';
+import { GlobalToastContainer } from './components/layout/GlobalToastContainer';
 import { showToast } from './utils/toast';
 import {
   clearAuditEvents,
@@ -7,7 +7,7 @@ import {
   setAuditActiveUser,
 } from './utils/auditLogger';
 import { formatCurrencyIDR } from './utils/formatters';
-import type { ImportedTransactionInput } from './components/BankStatementImportModal';
+import type { ImportedTransactionInput } from './components/modals/BankStatementImportModal';
 import type { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
@@ -64,11 +64,11 @@ import {
   hydrateOfflineQueueFromIndexedDb,
   loadOfflineTransactionQueue,
 } from './utils/offlineQueueEngine';
-import { OfflineQueueIndicator } from './components/OfflineQueueIndicator';
+import { OfflineQueueIndicator } from './components/layout/OfflineQueueIndicator';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppHeaderAndMobileDrawer } from './components/layout/AppHeaderAndMobileDrawer';
 import { AppConfirmModals } from './components/layout/AppConfirmModals';
-import type { BackupRestorePayload } from './components/BackupDataModal';
+import type { BackupRestorePayload } from './components/modals/BackupDataModal';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   AppUiMode,
@@ -127,46 +127,47 @@ import {
 } from './categoryHierarchy';
 
 const LoginScreen = lazy(() =>
-  import('./components/LoginScreen').then((m) => ({ default: m.LoginScreen }))
+  import('./components/layout/LoginScreen').then((m) => ({ default: m.LoginScreen }))
 );
 const PostgresHydrationScreen = lazy(() =>
-  import('./components/PostgresHydrationScreen').then((m) => ({
+  import('./components/layout/PostgresHydrationScreen').then((m) => ({
     default: m.PostgresHydrationScreen,
   }))
 );
-import type { AdjustingEntryDraft } from './components/AdjustingEntriesPanel';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { MobileBottomNav } from './components/MobileBottomNav';
-import type { TransactionEntryIntent } from './components/TransactionsTab';
+import type { AdjustingEntryDraft } from './components/reports/AdjustingEntriesPanel';
+import { ErrorBoundary } from './components/layout/ErrorBoundary';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import type { TransactionEntryIntent } from './components/transactions/TransactionsTab';
 
 const DashboardTab = lazy(() =>
-  import('./components/DashboardTab').then((m) => ({ default: m.DashboardTab }))
+  import('./components/dashboard/DashboardTab').then((m) => ({ default: m.DashboardTab }))
 );
 const OnboardingModal = lazy(() =>
-  import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
+  import('./components/modals/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
 );
 const BackupDataModal = lazy(() =>
-  import('./components/BackupDataModal').then((m) => ({ default: m.BackupDataModal }))
+  import('./components/modals/BackupDataModal').then((m) => ({ default: m.BackupDataModal }))
 );
 const AccountingIntegrityModal = lazy(() =>
-  import('./components/AccountingIntegrityModal').then((m) => ({ default: m.AccountingIntegrityModal }))
+  import('./components/modals/AccountingIntegrityModal').then((m) => ({ default: m.AccountingIntegrityModal }))
 );
 const AccountSecurityModal = lazy(() =>
-  import('./components/AccountSecurityModal').then((m) => ({ default: m.AccountSecurityModal }))
+  import('./components/modals/AccountSecurityModal').then((m) => ({ default: m.AccountSecurityModal }))
 );
 const AuditLogModal = lazy(() =>
-  import('./components/AuditLogModal').then((m) => ({ default: m.AuditLogModal }))
+  import('./components/modals/AuditLogModal').then((m) => ({ default: m.AuditLogModal }))
 );
 const BatchInvestmentPriceModal = lazy(() =>
-  import('./components/BatchInvestmentPriceModal').then((m) => ({ default: m.BatchInvestmentPriceModal }))
+  import('./components/modals/BatchInvestmentPriceModal').then((m) => ({ default: m.BatchInvestmentPriceModal }))
 );
 const GlobalSearchModal = lazy(() =>
-  import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
+  import('./components/modals/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
 );
 const QuickTransactionModal = lazy(() =>
-  import('./components/QuickTransactionModal').then((m) => ({ default: m.QuickTransactionModal }))
+  import('./components/modals/QuickTransactionModal').then((m) => ({ default: m.QuickTransactionModal }))
 );
 import { buildUnifiedDebts } from './utils/unifiedDebts';
+import { smartMergeTransactionsOnConflict } from './utils/syncConflictMerge';
 import type { GlobalSearchActionPayload } from './utils/globalSearchEngine';
 import {
   applyCompensatingUndoToState,
@@ -194,31 +195,31 @@ import {
 import { PENDING_INITIAL_SEED_STORAGE_KEY } from './utils/authSessionConstants';
 
 const TransactionsTab = lazy(() =>
-  import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
+  import('./components/transactions/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
 );
 const BudgetTab = lazy(() =>
-  import('./components/BudgetTab').then((m) => ({ default: m.BudgetTab }))
+  import('./components/budget/BudgetTab').then((m) => ({ default: m.BudgetTab }))
 );
 const EmergencyFundTab = lazy(() =>
-  import('./components/EmergencyFundTab').then((m) => ({ default: m.EmergencyFundTab }))
+  import('./components/budget/EmergencyFundTab').then((m) => ({ default: m.EmergencyFundTab }))
 );
 const DebtTab = lazy(() =>
-  import('./components/DebtTab').then((m) => ({ default: m.DebtTab }))
+  import('./components/debt/DebtTab').then((m) => ({ default: m.DebtTab }))
 );
 const AiAnalysisTab = lazy(() =>
-  import('./components/AiAnalysisTab').then((m) => ({ default: m.AiAnalysisTab }))
+  import('./components/ai/AiAnalysisTab').then((m) => ({ default: m.AiAnalysisTab }))
 );
 const AccountsTab = lazy(() =>
-  import('./components/AccountsTab').then((m) => ({ default: m.AccountsTab }))
+  import('./components/master/AccountsTab').then((m) => ({ default: m.AccountsTab }))
 );
 const InvestmentTab = lazy(() =>
-  import('./components/InvestmentTab').then((m) => ({ default: m.InvestmentTab }))
+  import('./components/investments/InvestmentTab').then((m) => ({ default: m.InvestmentTab }))
 );
 const ReportsTab = lazy(() =>
-  import('./components/ReportsTab').then((m) => ({ default: m.ReportsTab }))
+  import('./components/reports/ReportsTab').then((m) => ({ default: m.ReportsTab }))
 );
 const MasterCategoryManager = lazy(() =>
-  import('./components/MasterCategoryManager').then((m) => ({ default: m.MasterCategoryManager }))
+  import('./components/master/MasterCategoryManager').then((m) => ({ default: m.MasterCategoryManager }))
 );
 import {
   applyBatchEnvelopeTransfers,
@@ -235,7 +236,7 @@ import {
   recordNetWorthSnapshot,
   saveNetWorthSnapshots,
 } from './utils/portfolioValuationEngine';
-import { DEFAULT_INVESTMENT_GOALS } from './components/InvestmentGoalSection';
+import { DEFAULT_INVESTMENT_GOALS } from './components/investments/InvestmentGoalSection';
 import {
   validateMasterIntegrityOnLoad,
   getStoredCoaList,
@@ -1459,6 +1460,47 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const handleReloadLatestFromServer = () => {
     setSyncConflict(null);
     setPgReloadCounter((prev) => prev + 1);
+  };
+
+  const handleSmartMergeConflict = async () => {
+    if (!currentUser || isResolvingConflict) return;
+    const activeUserId = currentUser.uid || currentUser.id || `user-${currentUser.username}`;
+    setIsResolvingConflict(true);
+    try {
+      const serverSnapshot = await syncFromPostgres(activeUserId, { includeAll: includeAllHistory });
+      if (!serverSnapshot) {
+        showToast({
+          type: 'error',
+          title: 'Gagal Memuat Versi Server',
+          message: 'Tidak dapat mengambil data terbaru dari server untuk digabungkan.',
+        });
+        return;
+      }
+      const serverTxs = Array.isArray(serverSnapshot.transactions) ? serverSnapshot.transactions : [];
+      const serverAccounts = Array.isArray(serverSnapshot.accounts) ? serverSnapshot.accounts : accounts;
+      const merged = smartMergeTransactionsOnConflict(transactions, serverTxs, serverAccounts);
+
+      setTransactions(merged.mergedTransactions);
+      setAccounts(merged.mergedAccounts);
+      if (typeof serverSnapshot.syncRevision === 'number') {
+        syncRevisionRef.current = serverSnapshot.syncRevision;
+      }
+      setSyncConflict(null);
+      showToast({
+        type: 'success',
+        title: 'Data Berhasil Digabungkan',
+        message: `${merged.addedFromLocalCount} transaksi lokal baru digabungkan dengan ${merged.keptFromServerCount} transaksi server tanpa kehilangan data.`,
+        duration: 5000,
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Gagal Menggabungkan Data',
+        message: 'Terjadi kendala saat menggabungkan data. Anda dapat mencoba muat ulang.',
+      });
+    } finally {
+      setIsResolvingConflict(false);
+    }
   };
 
   const handleLoadAllHistory = () => {
@@ -3299,7 +3341,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                   <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <h2 className="text-xs sm:text-sm font-extrabold text-amber-950">
-                      Konflik Revisi Data Terdeteksi — Sinkronisasi Otomatis Dijeda
+                      Konflik Revisi Data Terdeteksi: Sinkronisasi Otomatis Dijeda
                     </h2>
                     <p className="text-xs text-amber-900 mt-0.5 leading-relaxed">
                       Data di server sudah diperbarui dari tab atau perangkat lain
@@ -3311,6 +3353,15 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isResolvingConflict}
+                    onClick={handleSmartMergeConflict}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Gabungkan Data (Smart Merge)
+                  </button>
                   <button
                     type="button"
                     disabled={isResolvingConflict}

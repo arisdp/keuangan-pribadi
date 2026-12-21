@@ -9,7 +9,7 @@ import type {
 } from '../types';
 import type { AccountCOA } from '../coaUtils';
 import { getAccountCoaMapping } from '../coaUtils';
-import type { AdjustingEntryDraft } from '../components/AdjustingEntriesPanel';
+import type { AdjustingEntryDraft } from '../components/reports/AdjustingEntriesPanel';
 import {
   applyAccountBalanceChange,
   normalizeAbsAmount,

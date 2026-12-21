@@ -4,7 +4,7 @@ import { Camera, Coins, Pencil, Trash2 } from 'lucide-react';
 import { Account, AppUiMode, KprCoaMappingConfig, Transaction } from '../../types';
 import type { CategoryNode } from '../../categoryHierarchy';
 import type { AccountCOA } from '../../coaUtils';
-import { AccountBrandBadge, CategoryIconBadge } from '../FinanceIcons';
+import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { formatCurrencyAmount } from '../../utils/currencyFxEngine';
 import { resolveTransactionCoaCodes } from '../../utils/kprPresets';
 

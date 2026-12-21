@@ -9,7 +9,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { WeeklyFinancialPrioritiesResult } from '../../utils/accountingEngine';
-import { AnimatedKpiNumber } from '../AnimatedKpiNumber';
+import { AnimatedKpiNumber } from '../ui/AnimatedKpiNumber';
 
 const cardVariants = {
   hidden: { opacity: 0, y: 20 },

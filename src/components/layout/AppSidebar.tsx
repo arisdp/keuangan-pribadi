@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { AppUiMode, User } from '../../types';
-import { PWAInstallButton } from '../PWAInstallButton';
-import { AnomalyTopSummaryTooltip } from '../AnomalyTopSummaryTooltip';
+import { PWAInstallButton } from './PWAInstallButton';
+import { AnomalyTopSummaryTooltip } from '../ai/AnomalyTopSummaryTooltip';
 import type { CategoryAnomalyDetectionResult } from '../../utils/anomalyDetection';
 
 export interface AppNavItem {

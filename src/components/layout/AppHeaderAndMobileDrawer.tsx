@@ -14,8 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { AppUiMode, User, WorkspaceRole } from '../../types';
-import { PWAInstallButton } from '../PWAInstallButton';
-import { AnomalyTopSummaryTooltip } from '../AnomalyTopSummaryTooltip';
+import { PWAInstallButton } from './PWAInstallButton';
+import { AnomalyTopSummaryTooltip } from '../ai/AnomalyTopSummaryTooltip';
 import type { CategoryAnomalyDetectionResult } from '../../utils/anomalyDetection';
 import type { AppNavGroup } from './AppSidebar';
 

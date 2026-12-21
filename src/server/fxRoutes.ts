@@ -81,3 +81,77 @@ fxRouter.get("/fx-rates", async (_req, res) => {
     cached: false,
   });
 });
+
+const TROY_OUNCE_TO_GRAMS = 31.1034768;
+const FALLBACK_GOLD_BUY_IDR = 1_750_000;
+const FALLBACK_GOLD_BUYBACK_IDR = 1_610_000;
+
+let goldPriceCache: {
+  buyPricePerGramIDR: number;
+  buybackPricePerGramIDR: number;
+  source: string;
+  updatedAt: string;
+  expiresAt: number;
+} | null = null;
+
+fxRouter.get("/gold-price", async (_req, res) => {
+  const now = Date.now();
+  if (goldPriceCache && goldPriceCache.expiresAt > now) {
+    return res.json({
+      buyPricePerGramIDR: goldPriceCache.buyPricePerGramIDR,
+      buybackPricePerGramIDR: goldPriceCache.buybackPricePerGramIDR,
+      source: goldPriceCache.source,
+      updatedAt: goldPriceCache.updatedAt,
+      cached: true,
+    });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const resp = await fetch("https://api.gold-api.com/price/XAU", {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (resp.ok) {
+      const json: unknown = await resp.json();
+      const usdPerOz =
+        json && typeof json === "object" && "price" in json
+          ? Number((json as { price?: unknown }).price)
+          : 0;
+      const usdToIdr = fxRatesCache?.rates?.USD || FALLBACK_FX_RATES.USD;
+
+      if (Number.isFinite(usdPerOz) && usdPerOz > 500) {
+        const spotIdrPerGram = (usdPerOz * usdToIdr) / TROY_OUNCE_TO_GRAMS;
+        // Retail gold bar (Antam/UBS) typically trades ~4% above spot, buyback ~5% below retail
+        const buyPricePerGramIDR = Math.round((spotIdrPerGram * 1.04) / 1000) * 1000;
+        const buybackPricePerGramIDR = Math.round((buyPricePerGramIDR * 0.92) / 1000) * 1000;
+        goldPriceCache = {
+          buyPricePerGramIDR,
+          buybackPricePerGramIDR,
+          source: "gold-api.com (spot XAU)",
+          updatedAt: new Date().toISOString(),
+          expiresAt: now + 6 * 60 * 60 * 1000,
+        };
+        return res.json({
+          buyPricePerGramIDR,
+          buybackPricePerGramIDR,
+          source: goldPriceCache.source,
+          updatedAt: goldPriceCache.updatedAt,
+          cached: false,
+        });
+      }
+    }
+  } catch {
+    // Fall through to safe local reference when upstream gold API is unavailable
+  }
+
+  return res.json({
+    buyPricePerGramIDR: FALLBACK_GOLD_BUY_IDR,
+    buybackPricePerGramIDR: FALLBACK_GOLD_BUYBACK_IDR,
+    source: "referensi-lokal",
+    updatedAt: new Date().toISOString(),
+    cached: false,
+  });
+});

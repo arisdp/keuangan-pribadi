@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LoginScreen } from './LoginScreen';
-import { ErrorBoundary } from './ErrorBoundary';
-import { TransactionServerPaginationBar } from './TransactionServerPaginationBar';
+import { LoginScreen } from './layout/LoginScreen';
+import { ErrorBoundary } from './layout/ErrorBoundary';
+import { TransactionServerPaginationBar } from './transactions/TransactionServerPaginationBar';
 
 test('UI Render: LoginScreen renders brand header, credential inputs, and submit action cleanly', () => {
   const html = renderToStaticMarkup(

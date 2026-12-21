@@ -4,6 +4,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import { apiRouter, ensureTablesExist } from "./src/server/api";
+import { pool, isDatabaseConfigured } from "./src/db";
 import { formatSafeServerError } from "./src/utils/dbLogger";
 import { getClientIp } from "./src/server/security";
 import { createSharedRateLimiter } from "./src/server/sharedRateLimiter";
@@ -77,9 +78,43 @@ async function startServer() {
     console.error('[Database Migration Startup Error]:', formatSafeServerError(err));
   });
 
-  // API Route - Health Check
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+  // API Route - Liveness & Deep Readiness Health Check
+  app.get("/api/health", async (req, res) => {
+    const deep = req.query.deep === "1" || req.query.deep === "true";
+    if (!deep) {
+      return res.json({ status: "ok", timestamp: new Date().toISOString() });
+    }
+    if (!isDatabaseConfigured) {
+      return res.status(503).json({ status: "degraded", db: "unconfigured" });
+    }
+    try {
+      await Promise.race([
+        pool.query("SELECT 1"),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("DB readiness timeout")), 2500)
+        ),
+      ]);
+      return res.json({ status: "ok", db: "connected", timestamp: new Date().toISOString() });
+    } catch {
+      return res.status(503).json({ status: "degraded", db: "unreachable" });
+    }
+  });
+
+  app.get("/api/ready", async (_req, res) => {
+    if (!isDatabaseConfigured) {
+      return res.status(503).json({ status: "degraded", db: "unconfigured" });
+    }
+    try {
+      await Promise.race([
+        pool.query("SELECT 1"),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("DB readiness timeout")), 2500)
+        ),
+      ]);
+      return res.json({ status: "ready", db: "connected" });
+    } catch {
+      return res.status(503).json({ status: "degraded", db: "unreachable" });
+    }
   });
 
   // API Route - Live Valas FX Rates (modular router)
@@ -173,6 +208,35 @@ export class ErrorOverlay extends (typeof HTMLElement !== 'undefined' ? HTMLElem
   httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
+
+  let isShuttingDown = false;
+  const gracefulShutdown = (signal: string) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`[Server] Received ${signal}. Closing HTTP server and PostgreSQL pool...`);
+
+    const forceTimer = setTimeout(() => {
+      console.error("[Server] Forced exit after 10s shutdown timeout.");
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+
+    httpServer.close(async () => {
+      try {
+        if (isDatabaseConfigured) {
+          await pool.end();
+        }
+        console.log("[Server] Graceful shutdown completed.");
+        process.exit(0);
+      } catch (err) {
+        console.error("[Server] Error closing DB pool during shutdown:", formatSafeServerError(err));
+        process.exit(1);
+      }
+    });
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 }
 
 startServer();
