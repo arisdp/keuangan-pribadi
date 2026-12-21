@@ -39,10 +39,6 @@ import {
   computePettyCashSummary,
 } from '../utils/partyAndPettyCash';
 import { exportMonthlyClosingPackPDF } from '../utils/exportFinancialReports';
-import { DayBookRegisterPanel } from './DayBookRegisterPanel';
-import { TdsRegisterPanel } from './TdsRegisterPanel';
-import { PartyLedgerReconPanel } from './PartyLedgerReconPanel';
-import { PettyCashRegisterPanel } from './PettyCashRegisterPanel';
 import {
   CLOSING_GATE_FIELDS,
   PERSONAL_CLOSING_GATE_KEYS,
@@ -125,14 +121,7 @@ interface MonthlyClosingAuditPanelProps {
   onChangeUiMode?: (mode: AppUiMode) => void;
 }
 
-type AuditSubTab =
-  | 'closing'
-  | 'day-book'
-  | 'petty-cash'
-  | 'party-recon'
-  | 'tds'
-  | 'documents'
-  | 'audit-prep';
+type AuditSubTab = 'closing' | 'documents' | 'audit-prep';
 
 export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> = ({
   transactions,
@@ -169,18 +158,6 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
   const [activeSubTab, setActiveSubTab] = useState<AuditSubTab>('closing');
   const [showCorporateGatesInPersonal, setShowCorporateGatesInPersonal] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (
-      isPersonalMode &&
-      (activeSubTab === 'day-book' ||
-        activeSubTab === 'petty-cash' ||
-        activeSubTab === 'party-recon' ||
-        activeSubTab === 'tds')
-    ) {
-      setActiveSubTab('closing');
-    }
-  }, [isPersonalMode, activeSubTab]);
 
   // Sub-tab 1: Monthly closing state
   const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>(defaultPeriodKey);
@@ -1192,110 +1169,6 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               {closedPeriodsCount}
             </span>
           </button>
-
-          {!isPersonalMode && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('day-book')}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
-                  activeSubTab === 'day-book'
-                    ? 'bg-white text-slate-900 border-white shadow-md'
-                    : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <BookOpen className={`h-4 w-4 shrink-0 ${activeSubTab === 'day-book' ? 'text-blue-700' : 'text-blue-300'}`} />
-                  <div className="min-w-0">
-                    <div className="text-xs font-black truncate">2. Day Book</div>
-                    <div className={`text-xs truncate ${activeSubTab === 'day-book' ? 'text-slate-600' : 'text-slate-300'}`}>
-                      Kas, Bank &amp; Digital
-                    </div>
-                  </div>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
-                  activeSubTab === 'day-book' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
-                }`}>
-                  {periodDayBookSummary.reconciledDaysCount}/{periodDayBookSummary.activeDaysCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('petty-cash')}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
-                  activeSubTab === 'petty-cash'
-                    ? 'bg-white text-slate-900 border-white shadow-md'
-                    : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Coins className={`h-4 w-4 shrink-0 ${activeSubTab === 'petty-cash' ? 'text-amber-700' : 'text-amber-300'}`} />
-                  <div className="min-w-0">
-                    <div className="text-xs font-black truncate">3. Kas Kecil</div>
-                    <div className={`text-xs truncate ${activeSubTab === 'petty-cash' ? 'text-slate-600' : 'text-slate-300'}`}>
-                      Imprest &amp; Opname
-                    </div>
-                  </div>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
-                  activeSubTab === 'petty-cash' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
-                }`}>
-                  {periodPettyCashSummary.totalEntries}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('party-recon')}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
-                  activeSubTab === 'party-recon'
-                    ? 'bg-white text-slate-900 border-white shadow-md'
-                    : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Users className={`h-4 w-4 shrink-0 ${activeSubTab === 'party-recon' ? 'text-blue-700' : 'text-blue-300'}`} />
-                  <div className="min-w-0">
-                    <div className="text-xs font-black truncate">4. Rekonsiliasi</div>
-                    <div className={`text-xs truncate ${activeSubTab === 'party-recon' ? 'text-slate-600' : 'text-slate-300'}`}>
-                      Bank &amp; Kreditur
-                    </div>
-                  </div>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
-                  activeSubTab === 'party-recon' ? 'bg-blue-100 text-blue-800' : 'bg-white/10 text-blue-300'
-                }`}>
-                  {periodPartyReconSummary.doneCount}/{periodPartyReconSummary.totalParties}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('tds')}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left border transition cursor-pointer ${
-                  activeSubTab === 'tds'
-                    ? 'bg-white text-slate-900 border-white shadow-md'
-                    : 'bg-white/5 text-slate-200 border-white/10 hover:bg-white/10'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Receipt className={`h-4 w-4 shrink-0 ${activeSubTab === 'tds' ? 'text-amber-700' : 'text-amber-300'}`} />
-                  <div className="min-w-0">
-                    <div className="text-xs font-black truncate">5. Pajak (TDS)</div>
-                    <div className={`text-xs truncate ${activeSubTab === 'tds' ? 'text-slate-600' : 'text-slate-300'}`}>
-                      PPh &amp; NTPN
-                    </div>
-                  </div>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-md text-xs font-black font-mono shrink-0 ${
-                  activeSubTab === 'tds' ? 'bg-amber-100 text-amber-800' : 'bg-white/10 text-amber-300'
-                }`}>
-                  {periodTdsSummary.recordCount}
-                </span>
-              </button>
-            </>
-          )}
 
           <button
             type="button"
@@ -3010,69 +2883,6 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             </div>
           </div>
         </div>
-      )}
-      {/* Sub-tab 2: Day Book */}
-      {activeSubTab === 'day-book' && (
-        <DayBookRegisterPanel
-          selectedPeriodKey={liveSnapshot.periodKey}
-          transactions={transactions}
-          accounts={accounts}
-          sourceDocuments={sourceDocuments}
-          dayBookEntries={dayBookEntries}
-          onUpdateDayBookEntries={(next) => onUpdateDayBookEntries?.(next)}
-          currentUserName={currentUserName}
-          dayBookModes={referenceCatalog?.dayBookModes || DEFAULT_DAY_BOOK_MODES}
-          isPeriodLocked={isSelectedPeriodLocked}
-        />
-      )}
-
-      {/* Sub-tab 3: Petty Cash Register */}
-      {activeSubTab === 'petty-cash' && (
-        <PettyCashRegisterPanel
-          selectedPeriodKey={liveSnapshot.periodKey}
-          pettyCashEntries={pettyCashEntries}
-          onUpdatePettyCashEntries={(next) => onUpdatePettyCashEntries?.(next)}
-          supportingDocOptions={
-            referenceCatalog?.pettyCashSupportingDocs || DEFAULT_PETTY_CASH_SUPPORTING_DOCS
-          }
-          currentUserName={currentUserName}
-          isPeriodLocked={isSelectedPeriodLocked}
-          glPettyCashBalance={glPettyCashBalance}
-          postedRefSet={postedSubLedgerRefs}
-          onPostToJournal={onPostAuditJournalTransaction ? handlePostPettyCashToGl : undefined}
-        />
-      )}
-
-      {/* Sub-tab 4: Party Ledger Reconciliation */}
-      {activeSubTab === 'party-recon' && (
-        <PartyLedgerReconPanel
-          selectedPeriodKey={liveSnapshot.periodKey}
-          accounts={accounts}
-          debts={debts}
-          partyReconciliations={partyReconciliations}
-          onUpdatePartyReconciliations={(next) => onUpdatePartyReconciliations?.(next)}
-          partyTypes={referenceCatalog?.partyTypes || DEFAULT_PARTY_TYPES}
-          currentUserName={currentUserName}
-          isPeriodLocked={isSelectedPeriodLocked}
-          postedRefSet={postedSubLedgerRefs}
-          onPostAdjustmentToJournal={onPostAuditJournalTransaction ? handlePostPartyAdjToGl : undefined}
-        />
-      )}
-
-      {/* Sub-tab 5: TDS Booking & Payment */}
-      {activeSubTab === 'tds' && (
-        <TdsRegisterPanel
-          selectedPeriodKey={liveSnapshot.periodKey}
-          transactions={transactions}
-          tdsBookingPayments={tdsBookingPayments}
-          onUpdateTdsBookingPayments={(next) => onUpdateTdsBookingPayments?.(next)}
-          tdsPaymentNatures={referenceCatalog?.tdsPaymentNatures || DEFAULT_TDS_PAYMENT_NATURES}
-          currentUserName={currentUserName}
-          isPeriodLocked={isSelectedPeriodLocked}
-          glTdsPayableBalance={glTdsPayableBalance}
-          postedRefSet={postedSubLedgerRefs}
-          onPostTdsToJournal={onPostAuditJournalTransaction ? handlePostTdsToGl : undefined}
-        />
       )}
     </div>
   );

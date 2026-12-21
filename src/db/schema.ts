@@ -8,6 +8,7 @@ export const users = pgTable('users', {
   email: text('email').unique(),
   fullName: text('full_name').notNull(),
   role: text('role').notNull().default('owner'), // 'owner' | 'finance' | 'auditor'
+  recoveryCodesJson: text('recovery_codes_json'), // JSON array of scrypt-hashed one-time recovery codes
   isPremium: boolean('is_premium').default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

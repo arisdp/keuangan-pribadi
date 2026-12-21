@@ -83,6 +83,7 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS email text`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name text DEFAULT 'Pengguna'`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS role text DEFAULT 'owner'`,
+        `ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_codes_json text`,
         `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean DEFAULT false`,
         `CREATE TABLE IF NOT EXISTS accounts (
           id text PRIMARY KEY,

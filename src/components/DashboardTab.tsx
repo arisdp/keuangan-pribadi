@@ -3292,6 +3292,40 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       {/* Sub-tab 1: Fokus Minggu Ini (Ringkas, Bebas Duplikasi & Cepat di Mobile) */}
       {dashboardSubTab === 'overview' && (
         <div className="space-y-6">
+          {onQuickAction && (
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Aksi Cepat Harian</h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Catat transaksi harian, bayar cicilan, atau pantau anggaran dalam satu klik.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onQuickAction('transactions')}
+                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  + Catat Transaksi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onQuickAction('debt')}
+                  className="min-h-[40px] px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Cicilan &amp; KPR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onQuickAction('budget')}
+                  className="min-h-[40px] px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Cek Anggaran
+                </button>
+              </div>
+            </div>
+          )}
+
           <WawasanAI
             result={weeklyPrioritiesResult}
             lastAnalyzedAt={lastAnalyzedAt}

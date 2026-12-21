@@ -15,7 +15,7 @@ import { User } from '../types';
 import {
   loginUserPostgres,
   registerUserPostgres,
-  requestForgotPasswordPostgres,
+  resetPasswordWithRecoveryCodePostgres,
   checkPostgresHealth,
 } from '../apiClient';
 
@@ -36,9 +36,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [rememberSession, setRememberSession] = useState<boolean>(true);
   const [dataChoice, setDataChoice] = useState<'empty' | 'sample'>('empty');
 
-  // Forgot password state
+  // Forgot password (recovery code) state
   const [forgotIdentifier, setForgotIdentifier] = useState<string>('');
-  const [resetResult, setResetResult] = useState<{ message: string; resetLink?: string } | null>(
+  const [recoveryCodeInput, setRecoveryCodeInput] = useState<string>('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState<string>('');
+  const [resetResult, setResetResult] = useState<{ message: string; remainingRecoveryCodes?: number } | null>(
     null
   );
 
@@ -228,26 +230,30 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     setResetResult(null);
 
     const cleanInput = forgotIdentifier.trim();
-    if (!cleanInput) {
-      setError('Masukkan username atau alamat email Anda.');
+    const cleanCode = recoveryCodeInput.trim();
+    if (!cleanInput || !cleanCode || recoveryNewPassword.length < 6) {
+      setError('Username/email, kode pemulihan 1x pakai, dan kata sandi baru (min. 6 karakter) wajib diisi.');
       return;
     }
 
     setLoading(true);
 
     try {
-      const res = await requestForgotPasswordPostgres(cleanInput);
-      setSuccess('Instruksi pemulihan kata sandi telah diproses.');
+      const res = await resetPasswordWithRecoveryCodePostgres({
+        identifier: cleanInput,
+        recoveryCode: cleanCode,
+        newPassword: recoveryNewPassword,
+      });
+      setSuccess(res.message);
       setResetResult({
         message: res.message,
-        resetLink: res.resetLink,
+        remainingRecoveryCodes: res.remainingRecoveryCodes,
       });
+      setRecoveryCodeInput('');
+      setRecoveryNewPassword('');
     } catch (err: any) {
-      const rawMsg = err?.message || 'Gagal memproses permintaan pemulihan kata sandi.';
+      const rawMsg = err?.message || 'Gagal mengatur ulang kata sandi.';
       setError(rawMsg);
-      if (rawMsg.toLowerCase().includes('tidak terdaftar')) {
-        setErrorDetails('Periksa kembali ejaan username atau alamat email yang Anda masukkan.');
-      }
       setIsConnectionError(false);
     } finally {
       setLoading(false);
@@ -383,33 +389,53 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                     />
                   </div>
 
+                  <div>
+                    <label htmlFor="forgot-recovery-code" className={labelClassName}>
+                      Kode Pemulihan 1x Pakai (Recovery Code)
+                    </label>
+                    <input
+                      id="forgot-recovery-code"
+                      type="text"
+                      placeholder="Contoh: NW-ABCD-EFGH"
+                      value={recoveryCodeInput}
+                      onChange={(e) => setRecoveryCodeInput(e.target.value.toUpperCase())}
+                      className={`${inputClassName} font-mono uppercase`}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="forgot-new-password" className={labelClassName}>
+                      Kata Sandi Baru (min. 6 karakter)
+                    </label>
+                    <input
+                      id="forgot-new-password"
+                      type="password"
+                      placeholder="Masukkan kata sandi baru"
+                      value={recoveryNewPassword}
+                      onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                      className={inputClassName}
+                      autoComplete="new-password"
+                      minLength={6}
+                      required
+                    />
+                  </div>
+
                   {resetResult && (
-                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-left">
-                      <div className="text-xs text-emerald-700 font-semibold flex items-center gap-2">
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg space-y-1.5 text-left">
+                      <div className="text-xs text-emerald-800 font-semibold flex items-center gap-2">
                         <CheckCircle2
                           className="h-4 w-4 text-emerald-700 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>Permintaan pemulihan diterima</span>
+                        <span>Kata sandi berhasil diatur ulang</span>
                       </div>
-                      <p className="text-xs text-slate-700 leading-relaxed">
+                      <p className="text-xs text-emerald-900 leading-relaxed">
                         {resetResult.message}
+                        {typeof resetResult.remainingRecoveryCodes === 'number'
+                          ? ` Sisa kode pemulihan aktif: ${resetResult.remainingRecoveryCodes}.`
+                          : ''}
                       </p>
-                      {resetResult.resetLink && (
-                        <div className="bg-white p-2.5 rounded-md border border-slate-200 text-xs text-blue-700 break-all">
-                          <span className="text-slate-600 font-medium block mb-1">
-                            Tautan Pemulihan Kata Sandi:
-                          </span>
-                          <a
-                            href={resetResult.resetLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-mono underline hover:text-blue-800"
-                          >
-                            {resetResult.resetLink}
-                          </a>
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -423,7 +449,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                     ) : (
                       <Send className="h-4 w-4" aria-hidden="true" />
                     )}
-                    <span>{loading ? 'Mengirim instruksi...' : 'Kirim Tautan Pemulihan'}</span>
+                    <span>{loading ? 'Mengatur ulang kata sandi...' : 'Atur Ulang Kata Sandi'}</span>
                   </button>
                 </form>
               </div>

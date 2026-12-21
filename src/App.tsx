@@ -3706,13 +3706,15 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       minPayment: payload.minPayment,
       paymentCorrection: effectivePaymentCorrection,
       baseCoaMapping: kprCoaMapping,
+      postGlAdjustment: payload.postGlAdjustment ?? true,
+      adjustmentDate: payload.adjustmentDate,
     });
 
     setDebts((prev) =>
       prev.map((d) => (d.id === targetDebt.id ? result.updatedDebt : d))
     );
 
-    if (result.correctedTransaction) {
+    if (result.correctedTransaction || result.glAdjustmentTransaction) {
       setTransactions(result.updatedTransactions);
     }
 

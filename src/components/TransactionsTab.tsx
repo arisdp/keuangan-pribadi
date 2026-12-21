@@ -31,6 +31,7 @@ import {
 } from '../utils/quickAddEngine';
 import type { ResolvedStatementFormat } from '../utils/statementImporter';
 import { useServerTransactionPagination } from '../hooks/useServerTransactionPagination';
+import { TransactionServerPaginationBar } from './TransactionServerPaginationBar';
 import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Wand2, Pencil } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../coaUtils';
 
@@ -3558,89 +3559,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
 
         {/* Server-Side Pagination Query Bar (GET /api/db/transactions) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-          <div className="flex items-center gap-2 text-slate-600">
-            <span className="font-semibold text-slate-800">
-              {serverPager.isServerMode
-                ? `Mode Server: Halaman ${serverPager.pagination.page}/${serverPager.pagination.totalPages} (${serverPager.pagination.total} transaksi)`
-                : `Mode Lokal (${transactions.length} transaksi termuat)`}
-            </span>
-            {serverPager.error && (
-              <span className="text-rose-700 font-medium">{serverPager.error}</span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {serverPager.isServerMode && (
-              <>
-                <button
-                  type="button"
-                  disabled={serverPager.loading || !serverPager.pagination.hasPrev}
-                  onClick={() =>
-                    void serverPager.loadPage({
-                      page: serverPager.pagination.page - 1,
-                      type: filterType !== 'all' ? (filterType as TransactionType) : undefined,
-                      category: filterCategory !== 'all' ? filterCategory : undefined,
-                      accountId: filterAccountId !== 'all' ? filterAccountId : undefined,
-                      dateFrom: filterStartDate || undefined,
-                      dateTo: filterEndDate || undefined,
-                      search: searchQuery || undefined,
-                    })
-                  }
-                  className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 font-semibold text-slate-700 cursor-pointer"
-                >
-                  Sebelumnya
-                </button>
-                <button
-                  type="button"
-                  disabled={serverPager.loading || !serverPager.pagination.hasNext}
-                  onClick={() =>
-                    void serverPager.loadPage({
-                      page: serverPager.pagination.page + 1,
-                      type: filterType !== 'all' ? (filterType as TransactionType) : undefined,
-                      category: filterCategory !== 'all' ? filterCategory : undefined,
-                      accountId: filterAccountId !== 'all' ? filterAccountId : undefined,
-                      dateFrom: filterStartDate || undefined,
-                      dateTo: filterEndDate || undefined,
-                      search: searchQuery || undefined,
-                    })
-                  }
-                  className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 font-semibold text-slate-700 cursor-pointer"
-                >
-                  Berikutnya
-                </button>
-                <button
-                  type="button"
-                  onClick={serverPager.exitServerMode}
-                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-600 cursor-pointer"
-                >
-                  Kembali Lokal
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              disabled={serverPager.loading}
-              onClick={() =>
-                void serverPager.loadPage({
-                  page: 1,
-                  type: filterType !== 'all' ? (filterType as TransactionType) : undefined,
-                  category: filterCategory !== 'all' ? filterCategory : undefined,
-                  accountId: filterAccountId !== 'all' ? filterAccountId : undefined,
-                  dateFrom: filterStartDate || undefined,
-                  dateTo: filterEndDate || undefined,
-                  search: searchQuery || undefined,
-                })
-              }
-              className="px-3 py-1 rounded-md bg-blue-700 hover:bg-blue-600 disabled:opacity-60 text-white font-semibold transition-colors cursor-pointer"
-            >
-              {serverPager.loading
-                ? 'Memuat...'
-                : serverPager.isServerMode
-                  ? 'Segarkan Halaman Server'
-                  : 'Muat Paginasi Server'}
-            </button>
-          </div>
-        </div>
+        <TransactionServerPaginationBar
+          localCount={transactions.length}
+          isServerMode={serverPager.isServerMode}
+          loading={serverPager.loading}
+          error={serverPager.error}
+          pagination={serverPager.pagination}
+          currentFilters={{
+            type: filterType !== 'all' ? (filterType as TransactionType) : undefined,
+            category: filterCategory !== 'all' ? filterCategory : undefined,
+            accountId: filterAccountId !== 'all' ? filterAccountId : undefined,
+            dateFrom: filterStartDate || undefined,
+            dateTo: filterEndDate || undefined,
+            search: searchQuery || undefined,
+          }}
+          onLoadPage={serverPager.loadPage}
+          onExitServerMode={serverPager.exitServerMode}
+        />
 
         {/* Active Filter Badges & Reset Bar */}
         {hasActiveFilters && (

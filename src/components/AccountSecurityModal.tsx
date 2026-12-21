@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { User } from '../types';
-import { changePasswordPostgres, deleteAccountPostgres } from '../apiClient';
+import {
+  changePasswordPostgres,
+  deleteAccountPostgres,
+  getRecoveryCodesStatusPostgres,
+  regenerateRecoveryCodesPostgres,
+} from '../apiClient';
 import { showToast } from '../utils/toast';
 import {
   AlertTriangle,
@@ -37,6 +42,11 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
+  // Recovery codes state
+  const [remainingRecoveryCodes, setRemainingRecoveryCodes] = useState<number | null>(null);
+  const [generatedRecoveryCodes, setGeneratedRecoveryCodes] = useState<string[] | null>(null);
+  const [isGeneratingCodes, setIsGeneratingCodes] = useState(false);
+
   // Delete account states (UU PDP)
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -44,6 +54,36 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEscapeClose(isOpen && Boolean(currentUser), onClose);
+
+  useEffect(() => {
+    if (!isOpen || !currentUser) return;
+    getRecoveryCodesStatusPostgres()
+      .then((res) => setRemainingRecoveryCodes(res.remainingCount))
+      .catch(() => setRemainingRecoveryCodes(null));
+  }, [isOpen, currentUser]);
+
+  const handleRegenerateRecoveryCodes = async () => {
+    setIsGeneratingCodes(true);
+    try {
+      const res = await regenerateRecoveryCodesPostgres();
+      setGeneratedRecoveryCodes(res.codes);
+      setRemainingRecoveryCodes(res.remainingCount);
+      showToast({
+        type: 'success',
+        title: 'Kode Pemulihan Dibuat',
+        message: 'Simpan 8 kode pemulihan ini di tempat aman. Kode hanya ditampilkan satu kali.',
+        duration: 6000,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Membuat Kode Pemulihan',
+        message: err?.message || 'Silakan coba lagi beberapa saat.',
+      });
+    } finally {
+      setIsGeneratingCodes(false);
+    }
+  };
 
   if (!isOpen || !currentUser) return null;
 
@@ -246,6 +286,64 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 <Lock className="h-3.5 w-3.5" />
                 {isSavingPassword ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
               </button>
+
+              {!isGoogleUser && (
+                <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">Kode Pemulihan 1x Pakai (Recovery Codes)</p>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Digunakan di halaman Lupa Kata Sandi agar akun Anda tidak pernah terkunci permanen.
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono font-bold px-2 py-1 rounded-md bg-slate-100 text-slate-700 shrink-0">
+                      {remainingRecoveryCodes !== null ? `Sisa ${remainingRecoveryCodes} kode` : 'Memuat...'}
+                    </span>
+                  </div>
+
+                  {generatedRecoveryCodes && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                      <p className="text-xs font-bold text-amber-900">
+                        Simpan sekarang! Kode ini hanya tampil sekali dan disimpan terenkripsi di server:
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5 font-mono text-xs font-bold text-slate-900">
+                        {generatedRecoveryCodes.map((code) => (
+                          <div key={code} className="bg-white px-2.5 py-1.5 rounded-md border border-amber-200 text-center">
+                            {code}
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n')).catch(() => {});
+                          showToast({
+                            type: 'success',
+                            title: 'Kode Disalin',
+                            message: '8 kode pemulihan telah disalin ke clipboard.',
+                          });
+                        }}
+                        className="w-full py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer"
+                      >
+                        Salin Semua Kode Pemulihan
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isGeneratingCodes}
+                    onClick={handleRegenerateRecoveryCodes}
+                    className="w-full py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {isGeneratingCodes
+                      ? 'Membuat 8 Kode Pemulihan...'
+                      : remainingRecoveryCodes && remainingRecoveryCodes > 0
+                        ? 'Buat Ulang 8 Kode Pemulihan Baru'
+                        : 'Aktifkan & Buat 8 Kode Pemulihan'}
+                  </button>
+                </div>
+              )}
             </form>
           )}
 

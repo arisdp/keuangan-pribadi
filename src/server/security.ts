@@ -588,3 +588,105 @@ export function validateLockedPeriodIntegrity(params: {
     lockedPeriodsChecked: enforcedLockedPeriods.length,
   };
 }
+
+const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function normalizeRecoveryCodeInput(raw: string): string {
+  return String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+/**
+ * Generates cryptographically random one-time recovery codes (format: NW-XXXX-XXXX)
+ * without visually ambiguous characters (0, O, 1, I).
+ */
+export function generateRecoveryCodes(count = 8): string[] {
+  const safeCount = Math.max(4, Math.min(12, Math.floor(count)));
+  const codes = new Set<string>();
+  while (codes.size < safeCount) {
+    const bytes = crypto.randomBytes(8);
+    let part1 = '';
+    let part2 = '';
+    for (let i = 0; i < 4; i++) {
+      part1 += RECOVERY_CODE_ALPHABET[bytes[i] % RECOVERY_CODE_ALPHABET.length];
+      part2 += RECOVERY_CODE_ALPHABET[bytes[i + 4] % RECOVERY_CODE_ALPHABET.length];
+    }
+    codes.add(`NW-${part1}-${part2}`);
+  }
+  return Array.from(codes);
+}
+
+export async function hashRecoveryCodesAsync(codes: string[]): Promise<string> {
+  const hashed: string[] = [];
+  for (const code of codes) {
+    const normalized = normalizeRecoveryCodeInput(code);
+    if (!normalized) continue;
+    hashed.push(await hashPasswordAsync(normalized));
+  }
+  return JSON.stringify(hashed);
+}
+
+export function countRemainingRecoveryCodes(codesJson?: string | null): number {
+  if (!codesJson) return 0;
+  try {
+    const parsed = JSON.parse(codesJson);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x.length > 0).length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Verifies a user-supplied recovery code against stored scrypt hashes and atomically
+ * removes the matched code so every recovery code can only be used once.
+ */
+export async function consumeRecoveryCodeAsync(
+  codesJson: string | null | undefined,
+  inputCode: string
+): Promise<{ matched: boolean; remainingCount: number; updatedJson: string }> {
+  const normalized = normalizeRecoveryCodeInput(inputCode);
+  let storedHashes: string[] = [];
+  if (codesJson) {
+    try {
+      const parsed = JSON.parse(codesJson);
+      if (Array.isArray(parsed)) {
+        storedHashes = parsed.filter((x) => typeof x === 'string' && x.length > 0);
+      }
+    } catch {
+      storedHashes = [];
+    }
+  }
+
+  if (!normalized || storedHashes.length === 0) {
+    return {
+      matched: false,
+      remainingCount: storedHashes.length,
+      updatedJson: JSON.stringify(storedHashes),
+    };
+  }
+
+  let matchedIndex = -1;
+  for (let i = 0; i < storedHashes.length; i++) {
+    const verification = await verifyPasswordAsync(normalized, storedHashes[i]);
+    if (verification.valid) {
+      matchedIndex = i;
+      break;
+    }
+  }
+
+  if (matchedIndex === -1) {
+    return {
+      matched: false,
+      remainingCount: storedHashes.length,
+      updatedJson: JSON.stringify(storedHashes),
+    };
+  }
+
+  const nextHashes = storedHashes.filter((_, idx) => idx !== matchedIndex);
+  return {
+    matched: true,
+    remainingCount: nextHashes.length,
+    updatedJson: JSON.stringify(nextHashes),
+  };
+}

@@ -1400,6 +1400,71 @@ export const deleteTransactionPostgres = async (
   return result.data;
 };
 
+export const getRecoveryCodesStatusPostgres = async (): Promise<{
+  hasRecoveryCodes: boolean;
+  remainingCount: number;
+}> => {
+  const result = await apiFetchJson<{
+    hasRecoveryCodes: boolean;
+    remainingCount: number;
+    error?: string;
+  }>(
+    '/api/db/auth/recovery-codes/status',
+    { method: 'GET', headers: buildSecureDbHeaders() },
+    'Gagal memeriksa status kode pemulihan.'
+  );
+  if (!result.ok || !result.data) {
+    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal memeriksa status kode pemulihan.');
+  }
+  return result.data;
+};
+
+export const regenerateRecoveryCodesPostgres = async (): Promise<{
+  success: boolean;
+  codes: string[];
+  remainingCount: number;
+}> => {
+  const result = await apiFetchJson<{
+    success: boolean;
+    codes: string[];
+    remainingCount: number;
+    error?: string;
+  }>(
+    '/api/db/auth/recovery-codes/regenerate',
+    { method: 'POST', headers: buildSecureDbHeaders() },
+    'Gagal membuat kode pemulihan baru.'
+  );
+  if (!result.ok || !result.data) {
+    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal membuat kode pemulihan baru.');
+  }
+  return result.data;
+};
+
+export const resetPasswordWithRecoveryCodePostgres = async (params: {
+  identifier: string;
+  recoveryCode: string;
+  newPassword: string;
+}): Promise<{ success: boolean; message: string; remainingRecoveryCodes: number }> => {
+  const result = await apiFetchJson<{
+    success: boolean;
+    message: string;
+    remainingRecoveryCodes: number;
+    error?: string;
+  }>(
+    '/api/db/auth/reset-password-with-recovery-code',
+    {
+      method: 'POST',
+      headers: buildSecureDbHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(params),
+    },
+    'Gagal mengatur ulang kata sandi.'
+  );
+  if (!result.ok || !result.data) {
+    throw new Error(result.data?.error || result.error?.userMessage || 'Gagal mengatur ulang kata sandi.');
+  }
+  return result.data;
+};
+
 export interface UploadedReceiptResult {
   storageKey: string;
   provider: 'server_blob';

@@ -7,10 +7,14 @@ import { dbLogger, formatSafeServerError } from '../utils/dbLogger';
 import {
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
+  consumeRecoveryCodeAsync,
+  countRemainingRecoveryCodes,
   createSlidingWindowRateLimiter,
   extractSessionFromRequest,
+  generateRecoveryCodes,
   getClientIp,
   hashPasswordAsync,
+  hashRecoveryCodesAsync,
   isCsrfRequestValid,
   isSecureRequest,
   isValidUserId,
@@ -602,13 +606,141 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
     dbLogger.info('Password reset request processed', { action: 'auth_forgot_password' });
     res.json({
       success: true,
-      message: 'Jika akun terdaftar, instruksi pemulihan password telah diproses.',
+      message: 'Gunakan salah satu Kode Pemulihan (Recovery Code) 1x pakai Anda untuk mengatur ulang kata sandi secara langsung.',
     });
   } catch (error: any) {
     dbLogger.error('Forgot password endpoint error', error, { action: 'auth_forgot_password' });
     res.status(500).json({
       error: 'Gagal memproses permintaan reset password',
       details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.',
+    });
+  }
+});
+
+// Get count of remaining one-time recovery codes for the signed-in user
+authRouter.get('/auth/recovery-codes/status', async (req, res) => {
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Sesi login tidak valid.' });
+  }
+  try {
+    await ensureTablesExist();
+    const rows = await db
+      .select({ recoveryCodesJson: users.recoveryCodesJson })
+      .from(users)
+      .where(eq(users.id, session.userId))
+      .limit(1);
+    const remainingCount = countRemainingRecoveryCodes(rows[0]?.recoveryCodesJson);
+    return res.json({
+      hasRecoveryCodes: remainingCount > 0,
+      remainingCount,
+    });
+  } catch (error: any) {
+    dbLogger.error('Recovery code status error', error, { action: 'auth_recovery_status' });
+    return res.status(500).json({ error: 'Gagal memeriksa status kode pemulihan.' });
+  }
+});
+
+// Generate 8 fresh one-time recovery codes (scrypt-hashed in PostgreSQL; plaintext returned ONCE)
+authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Sesi login tidak valid.' });
+  }
+  try {
+    await ensureTablesExist();
+    const codes = generateRecoveryCodes(8);
+    const hashedJson = await hashRecoveryCodesAsync(codes);
+    await db
+      .update(users)
+      .set({ recoveryCodesJson: hashedJson })
+      .where(eq(users.id, session.userId));
+
+    dbLogger.info('One-time recovery codes regenerated', {
+      action: 'auth_recovery_regenerate',
+      userId: session.userId,
+    });
+
+    return res.json({
+      success: true,
+      codes,
+      remainingCount: codes.length,
+    });
+  } catch (error: any) {
+    dbLogger.error('Recovery code regenerate error', error, { action: 'auth_recovery_regenerate' });
+    return res.status(500).json({ error: 'Gagal membuat kode pemulihan baru.' });
+  }
+});
+
+// Real password reset using a one-time recovery code (rate-limited, consumes code atomically)
+authRouter.post('/auth/reset-password-with-recovery-code', async (req, res) => {
+  if (!enforceAuthRateLimit(req, res, 'forgot')) return;
+  try {
+    const { identifier, recoveryCode, newPassword } = req.body || {};
+    const cleanIdentifier = String(identifier || '').trim();
+    const cleanCode = String(recoveryCode || '').trim();
+    const cleanNewPassword = String(newPassword || '');
+
+    if (!cleanIdentifier || !cleanCode || cleanNewPassword.length < 6) {
+      return res.status(400).json({
+        error: 'Username/email, kode pemulihan, dan kata sandi baru (minimal 6 karakter) wajib diisi.',
+      });
+    }
+
+    await ensureTablesExist();
+    const lowerIdentifier = cleanIdentifier.toLowerCase();
+    const matchedUsers = await db
+      .select({
+        id: users.id,
+        recoveryCodesJson: users.recoveryCodesJson,
+      })
+      .from(users)
+      .where(
+        or(
+          sql`lower(trim(${users.username})) = ${lowerIdentifier}`,
+          sql`lower(trim(${users.email})) = ${lowerIdentifier}`
+        )
+      )
+      .limit(1);
+
+    const targetUser = matchedUsers[0];
+    if (!targetUser || !targetUser.recoveryCodesJson) {
+      return res.status(400).json({
+        error: 'Username/email atau kode pemulihan tidak cocok, atau kode pemulihan belum diaktifkan di Pengaturan Keamanan.',
+      });
+    }
+
+    const consumption = await consumeRecoveryCodeAsync(targetUser.recoveryCodesJson, cleanCode);
+    if (!consumption.matched) {
+      return res.status(400).json({
+        error: 'Kode pemulihan salah atau sudah pernah digunakan.',
+      });
+    }
+
+    const nextPasswordHash = await hashPasswordAsync(cleanNewPassword);
+    await db
+      .update(users)
+      .set({
+        password: '***',
+        passwordHash: nextPasswordHash,
+        recoveryCodesJson: consumption.updatedJson,
+      })
+      .where(eq(users.id, targetUser.id));
+
+    dbLogger.info('Password reset completed via one-time recovery code', {
+      action: 'auth_reset_recovery_code',
+      userId: targetUser.id,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Kata sandi berhasil diatur ulang. Silakan masuk menggunakan kata sandi baru Anda.',
+      remainingRecoveryCodes: consumption.remainingCount,
+    });
+  } catch (error: any) {
+    dbLogger.error('Recovery code password reset error', error, { action: 'auth_reset_recovery_code' });
+    return res.status(500).json({
+      error: 'Gagal mengatur ulang kata sandi. Silakan coba beberapa saat lagi.',
     });
   }
 });

@@ -4,10 +4,14 @@ import {
   SESSION_COOKIE_NAME,
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
+  consumeRecoveryCodeAsync,
+  countRemainingRecoveryCodes,
   createSlidingWindowRateLimiter,
   ensureStrictUserScopedId,
   extractSessionFromRequest,
+  generateRecoveryCodes,
   hashPasswordAsync,
+  hashRecoveryCodesAsync,
   isCsrfRequestValid,
   isSecureRequest,
   isValidUserId,
@@ -290,4 +294,25 @@ test('S9: dbLogger isolates operational logs strictly per authenticated userId',
   const logsNoUser = dbLogger.getRecentLogs(10);
   assert.equal(logsNoUser.length, 1);
   assert.ok(logsNoUser[0].message.includes('System ping ok'));
+});
+
+test('One-time recovery codes generate, hash with scrypt, and consume exactly once', async () => {
+  const codes = generateRecoveryCodes(8);
+  assert.equal(codes.length, 8);
+  assert.ok(codes.every((c) => /^NW-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(c)));
+
+  const hashedJson = await hashRecoveryCodesAsync(codes);
+  assert.equal(countRemainingRecoveryCodes(hashedJson), 8);
+
+  const firstUse = await consumeRecoveryCodeAsync(hashedJson, codes[0].toLowerCase().replace(/-/g, ''));
+  assert.equal(firstUse.matched, true);
+  assert.equal(firstUse.remainingCount, 7);
+
+  const replay = await consumeRecoveryCodeAsync(firstUse.updatedJson, codes[0]);
+  assert.equal(replay.matched, false);
+  assert.equal(replay.remainingCount, 7);
+
+  const wrong = await consumeRecoveryCodeAsync(firstUse.updatedJson, 'NW-ZZZZ-9999');
+  assert.equal(wrong.matched, false);
+  assert.equal(wrong.remainingCount, 7);
 });
