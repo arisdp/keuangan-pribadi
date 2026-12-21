@@ -13,7 +13,7 @@ Nusantara Wealth mengusung pendekatan **Refined Utilitarian Fintech**: antarmuka
 | **Framework & Styling** | React `19` + Tailwind CSS `v4` (`@tailwindcss/vite`) | Gaya global di `src/index.css` via `@import "tailwindcss";`. Hindari CSS kustom terpisah kecuali keyframe global. |
 | **Tema Aktif** | `src/ThemeContext.tsx` | Aplikasi utama menggunakan **Light Mode** secara konsisten (`root.classList.remove('dark')`), sementara komponen gelap khusus (*sidebar*, layar login, dan kartu sinkronisasi database) memakai palet **Slate 900/950**. |
 | **Animasi & Fisika** | `motion/react` (`motion` `^12.23.24` / Framer Motion) | Digunakan untuk *hover/tap micro-interaction*, *expand/collapse* pegas (*spring*), dan transisi state halus. |
-| **Ikonografi** | `lucide-react` + `src/components/FinanceIcons.tsx` | Ketebalan garis seragam (`stroke`), dipadukan dengan badge brand bank/e-wallet/transportasi di `FinanceIcons.tsx`. |
+| **Ikonografi** | `lucide-react` + `src/components/ui/FinanceIcons.tsx` | Ketebalan garis seragam (`stroke`), dipadukan dengan badge brand bank/e-wallet/transportasi di `FinanceIcons.tsx`. |
 | **Visualisasi Data** | Recharts `^3.9` & D3 `^7.9` | Tooltip dan label angka selalu menggunakan `font-mono tabular-nums`. |
 
 ---
@@ -118,7 +118,7 @@ Struktur internal kartu:
    - Menggunakan `<motion.div>` dengan animasi elevasi, skala halus, bayangan berlapis, serta garis kilau atas tipis (`bg-gradient-to-r from-transparent via-blue-400/50 to-transparent`) yang muncul lembut saat *hover*.
 
 ### 5.2 Master Kategori, COA & Katalog Referensi
-Lokasi: `src/components/MasterCategoryManager.tsx` & `src/components/MasterReferenceCatalogPanel.tsx`.
+Lokasi: `src/components/master/MasterCategoryManager.tsx` & `src/components/master/MasterReferenceCatalogPanel.tsx`.
 
 - **Pohon Hirarki Kategori (`renderTreeNodes`)**:
   - Setiap node memakai `flex-col md:flex-row md:items-center` dengan padding `p-3 sm:p-3.5 md:py-2.5 md:px-3.5`.

@@ -32,6 +32,24 @@ export class ErrorBoundary extends React.Component<Props, State> {
   public override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     logger.error('ErrorBoundary caught UI error:', error?.name || 'RenderError');
     this.setState({ error, errorInfo });
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      try {
+        void fetch('/api/client-error', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            name: String(error?.name || 'RenderError').slice(0, 80),
+            section: String(this.props.fallbackTitle || 'workspace').slice(0, 80),
+            message: String(error?.message || '').slice(0, 240),
+          }),
+        }).catch(() => {
+          // Ignore telemetry network errors silently
+        });
+      } catch {
+        // Ignore telemetry serialization errors
+      }
+    }
   }
 
   private handleReset = () => {

@@ -52,6 +52,8 @@ async function startServer() {
         "Sesi login diperlukan untuk menggunakan layanan analisis AI.",
       skipPath: (req) =>
         req.path === "/health" ||
+        req.path === "/ready" ||
+        req.path === "/client-error" ||
         req.path.startsWith("/db/") ||
         req.path === "/db",
       rejectMissingUser: true,
@@ -115,6 +117,25 @@ async function startServer() {
     } catch {
       return res.status(503).json({ status: "degraded", db: "unreachable" });
     }
+  });
+
+  // API Route - Sanitized Client Runtime Error Telemetry (no PII / no financial payloads)
+  const clientErrorRateLimiter = createSharedRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    maxRequests: 20,
+  });
+
+  app.post("/api/client-error", async (req, res) => {
+    const decision = await clientErrorRateLimiter.check(`client-err:${getClientIp(req)}`);
+    if (!decision.allowed) {
+      return res.status(429).end();
+    }
+    const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
+    const errorName = String(body.name || "ClientError").slice(0, 80);
+    const section = String(body.section || "unknown").slice(0, 80);
+    const message = String(body.message || "").slice(0, 240);
+    console.error(`[ClientTelemetry] section=${section} name=${errorName} msg=${message}`);
+    return res.status(204).end();
   });
 
   // API Route - Live Valas FX Rates (modular router)
