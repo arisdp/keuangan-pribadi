@@ -36,6 +36,48 @@ const QUICK_AMOUNT_PRESETS = [
   { label: '500rb', value: 500_000 },
 ];
 
+const ONE_TAP_EXPENSE_TEMPLATES = [
+  {
+    label: 'Kopi',
+    amount: 25_000,
+    description: 'Kopi harian',
+    categoryKeywords: ['kopi', 'makan', 'minum', 'kuliner', 'konsumsi'],
+  },
+  {
+    label: 'Makan Siang',
+    amount: 35_000,
+    description: 'Makan siang',
+    categoryKeywords: ['makan', 'minum', 'kuliner', 'konsumsi'],
+  },
+  {
+    label: 'Bensin',
+    amount: 50_000,
+    description: 'Isi bensin',
+    categoryKeywords: ['bensin', 'bbm', 'transport', 'kendaraan'],
+  },
+  {
+    label: 'Parkir',
+    amount: 5_000,
+    description: 'Biaya parkir',
+    categoryKeywords: ['parkir', 'tol', 'transport', 'kendaraan'],
+  },
+  {
+    label: 'Belanja Harian',
+    amount: 100_000,
+    description: 'Belanja kebutuhan harian',
+    categoryKeywords: ['belanja', 'groceries', 'kebutuhan', 'rumah tangga'],
+  },
+] as const;
+
+function matchBestCategory(options: string[], keywords: readonly string[]): string {
+  const lowerOpts = options.map((opt) => ({ raw: opt, lower: opt.toLowerCase() }));
+  for (const kw of keywords) {
+    const found = lowerOpts.find((o) => o.lower.includes(kw));
+    if (found) return found.raw;
+  }
+  return options[0] || '';
+}
+
 function parseAmountDigits(raw: string): number {
   const digits = raw.replace(/[^\d]/g, '');
   if (!digits) return 0;
@@ -263,6 +305,36 @@ export const QuickTransactionModal: React.FC<QuickTransactionModalProps> = ({
               );
             })}
           </div>
+
+          {/* 1-Tap Routine Templates (Expense only) */}
+          {kind === 'expense' && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-slate-600">
+                Template 1-Ketuk
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ONE_TAP_EXPENSE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => {
+                      setAmountStr(formatThousandInput(tpl.amount));
+                      setDescription(tpl.description);
+                      const matched = matchBestCategory(categoryOptions, tpl.categoryKeywords);
+                      if (matched) setCategory(matched);
+                      setErrorMsg(null);
+                    }}
+                    className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-semibold text-slate-700 hover:text-blue-700 transition-colors cursor-pointer"
+                  >
+                    {tpl.label}{' '}
+                    <span className="font-mono tabular-nums text-slate-500">
+                      {tpl.amount / 1000}rb
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Amount Input + Quick Tap Presets */}
           <div className="space-y-2">

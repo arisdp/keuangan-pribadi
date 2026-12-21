@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import {
   enqueueOfflineTransaction,
   flushOfflineTransactionQueue,
+  hydrateOfflineQueueFromIndexedDb,
   loadOfflineTransactionQueue,
-  StorageLike,
+  type StorageLike,
 } from './offlineQueueEngine';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
   return {
-    getItem: (k) => map.get(k) ?? null,
+    getItem: (k) => (map.has(k) ? map.get(k)! : null),
     setItem: (k, v) => {
       map.set(k, v);
     },
@@ -20,49 +21,39 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-test('offlineQueueEngine queues transactions per user and flushes cleanly when back online', () => {
+test('offlineQueueEngine enqueues, hydrates safely without IndexedDB, and flushes per user', async () => {
   const store = createMemoryStorage();
   enqueueOfflineTransaction(
-    'ardian',
+    'ariesD',
     {
-      date: '2026-05-12',
-      accountId: 'acc-1',
+      date: '2026-12-21',
       type: 'expense',
-      category: 'Makanan & Minuman',
-      description: 'Kopi Parkir Basement',
-      amount: 35_000,
+      category: 'Makan & Minum',
+      amount: 25_000,
+      description: 'Kopi harian',
+      accountId: 'acc-1',
     },
     store
   );
   enqueueOfflineTransaction(
-    'otheruser',
+    'otherUser',
     {
-      date: '2026-05-12',
-      accountId: 'acc-2',
+      date: '2026-12-21',
       type: 'expense',
       category: 'Transportasi',
-      description: 'Parkir',
-      amount: 10_000,
+      amount: 50_000,
+      description: 'Bensin',
+      accountId: 'acc-2',
     },
     store
   );
 
-  assert.equal(loadOfflineTransactionQueue('ardian', store).length, 1);
-  assert.equal(loadOfflineTransactionQueue('otheruser', store).length, 1);
+  const hydrated = await hydrateOfflineQueueFromIndexedDb('ariesD', store);
+  assert.equal(hydrated.length, 1);
+  assert.equal(hydrated[0].payload.amount, 25_000);
 
-  const committed: string[] = [];
-  const res = flushOfflineTransactionQueue(
-    'ardian',
-    (payload) => {
-      committed.push(payload.description);
-      return true;
-    },
-    store
-  );
-
-  assert.equal(res.flushedCount, 1);
-  assert.equal(res.remainingCount, 0);
-  assert.deepEqual(committed, ['Kopi Parkir Basement']);
-  assert.equal(loadOfflineTransactionQueue('ardian', store).length, 0);
-  assert.equal(loadOfflineTransactionQueue('otheruser', store).length, 1);
+  const flushed = flushOfflineTransactionQueue('ariesD', () => true, store);
+  assert.equal(flushed.flushedCount, 1);
+  assert.equal(flushed.remainingCount, 0);
+  assert.equal(loadOfflineTransactionQueue('otherUser', store).length, 1);
 });

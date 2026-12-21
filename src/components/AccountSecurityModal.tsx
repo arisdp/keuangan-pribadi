@@ -84,11 +84,11 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
         message: 'Simpan 8 kode pemulihan ini di tempat aman. Kode hanya ditampilkan satu kali.',
         duration: 6000,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast({
         type: 'error',
         title: 'Gagal Membuat Kode Pemulihan',
-        message: err?.message || 'Silakan coba lagi beberapa saat.',
+        message: err instanceof Error ? err.message : 'Silakan coba lagi beberapa saat.',
       });
     } finally {
       setIsGeneratingCodes(false);
@@ -129,8 +129,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
         title: 'Password Diperbarui',
         message: 'Kata sandi akun Anda berhasil diubah secara aman di server.',
       });
-    } catch (err: any) {
-      setPasswordError(err?.message || 'Gagal memperbarui kata sandi.');
+    } catch (err: unknown) {
+      setPasswordError(err instanceof Error ? err.message : 'Gagal memperbarui kata sandi.');
     } finally {
       setIsSavingPassword(false);
     }
@@ -160,8 +160,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
       });
       onClose();
       onAccountDeleted();
-    } catch (err: any) {
-      setDeleteError(err?.message || 'Gagal menghapus akun.');
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : 'Gagal menghapus akun.');
     } finally {
       setIsDeleting(false);
     }

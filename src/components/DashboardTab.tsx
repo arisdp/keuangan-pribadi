@@ -78,6 +78,7 @@ import { getInvestmentEffectiveMarketValue } from '../utils/goldPricing';
 import { computeDebtCyclePaymentStatus } from '../utils/debtProgressAndMilestones';
 import { formatterIDR } from '../utils/formatters';
 import { showToast } from '../utils/toast';
+import { QuickStartSetupCard } from './dashboard/QuickStartSetupCard';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   DEFAULT_TAX_CONFIG,
@@ -1313,6 +1314,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </button>
         </div>
       </motion.div>
+
+      {/* PANDUAN MULAI CEPAT 60 DETIK (HANYA SAAT AKUN MASIH KOSONG) */}
+      {totalCurrentAssets === 0 && totalDebts === 0 && transactions.length === 0 && (
+        <QuickStartSetupCard onQuickAction={onQuickAction} />
+      )}
 
       {/* PANEL RINGKASAN UTAMA TERPADU: SNAPSHOT KEUANGAN & NERACA BERSIH REAL-TIME */}
       <NeracaKekayaanBersih

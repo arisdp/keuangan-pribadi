@@ -21,7 +21,8 @@
 
 ### 1. Ringkasan & Analisis
 - **Dashboard Utama**:
-  - Ringkasan posisi kekayaan bersih (*Net Worth*), total saldo kas & bank, pemasukan vs pengeluaran bulanan, serta grafik tren dan komposisi arus kas.
+  - **Panduan Mulai Cepat 60 Detik (`QuickStartSetupCard`)**: Muncul otomatis pada akun baru/kosong untuk menuntun pengisian saldo awal dompet, transaksi pertama, dan cicilan KPR.
+  - Ringkasan posisi kekayaan bersih (*Net Worth*), total saldo kas & bank, pemasukan vs pengeluaran bulanan, serta grafik tren dan komposisi arus kas dengan status kosong netral (`Belum Ada Data`).
   - **Goal Tracker (Target Tabungan)**: Membuat dan memantau progres target tabungan (misalnya dana liburan atau DP rumah) lengkap dengan simulasi setoran.
   - **Mode Fokus Privasi**: Menyembunyikan nominal saldo sensitif di layar saat mengakses aplikasi di tempat umum.
   - **Kalkulator Pajak**: Estimasi pajak penghasilan berdasarkan riwayat pemasukan yang tercatat.
@@ -37,7 +38,8 @@
   - Proyeksi likuiditas jangka pendek–menengah, **Rekonsiliasi Ledger AI**, **Adjusting Entries berbuktikan** dengan jurnal pembalik *immutable*, dan ekspor/cetak laporan CSV & PDF.
 
 ### 2. Operasional Harian
-- **Jurnal Transaksi**:
+- **Transaksi & Mutasi (`Catat Cepat` + Halaman Transaksi)**:
+  - **Catat Cepat (`Alt+N`) dengan Template 1-Ketuk**: Preset pengeluaran rutin (`Kopi 25rb`, `Makan Siang 35rb`, `Bensin 50rb`, `Parkir 5rb`, `Belanja Harian 100rb`) untuk pencatatan transaksi harian dalam hitungan detik.
   - Pencatatan transaksi lengkap untuk tipe **Pemasukan**, **Pengeluaran**, **Tabungan**, dan **Investasi** yang otomatis memperbarui saldo rekening, dana darurat, portofolio investasi, dan sisa pokok utang terkait.
   - **Import Mutasi Bank PDF, CSV, TSV, & TXT**: Mendukung unggah e-statement **PDF** (termasuk PDF ber-password bank BCA/Mandiri/BRI/BNI/e-wallet yang diproses 100% lokal di browser via `pdfjs-dist` *lazy-loaded*), deteksi duplikat otomatis, dan pemetaan kolom fleksibel.
   - **Input Natural Language**: Catat transaksi dengan kalimat bebas (misalnya *"Beli kopi 45rb pakai Gopay"*) untuk otomatis mengisi nominal, kategori, dan akun.
@@ -81,7 +83,7 @@ Untuk menjaga konsistensi laporan keuangan dan saldo buku besar lintas perangkat
 - **Visualisasi Sankey Berperforma Tinggi**: Modul `src/utils/cashFlowSankey.ts` membangun indeks periode berbasis `Map` (`O(1)` per periode `Semua`, `Bulanan`, `Kuartal`, `Tahunan`) yang dipadukan dengan `useTransition` dan paginasi `TransactionDrillDownTable` di `ReportsTab`.
 
 ### 2. Mekanisme Sinkronisasi Data (`PostgreSQL Single Source of Truth`)
-- **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data transaksi, rekening (termasuk `coaCode`), anggaran, utang & KPR, aset tetap, investasi & histori harga, dana darurat, transaksi berulang, target tabungan & investasi, hingga konfigurasi master (`coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`) **dimuat langsung saat login dari `/api/db/sync` dan disimpan secara atomik di PostgreSQL**—tanpa menyimpan atau memulihkan data keuangan di `localStorage` browser maupun menimpa data pengguna dengan dataset sampel saat login di komputer berbeda.
+- **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data transaksi, rekening (termasuk `coaCode`), anggaran, utang & KPR, aset tetap, investasi & histori harga, dana darurat, transaksi berulang, target tabungan & investasi, hingga konfigurasi master (`coaList`, `masterCategories`, `kprPresets`, `kprCoaMapping`, `masterChangeLogs`) **dimuat langsung saat login dari `/api/db/sync` dan disimpan secara atomik di PostgreSQL** (termasuk CRUD transaksi inkremental `POST/PATCH/DELETE /api/db/transactions` dan migrasi skema SQL berversi melalui tabel `schema_migrations`).
 - **Selective Cloud Sync, Atomic Revision Locking & Isolasi User**: Perubahan pada aplikasi memicu pembaruan selektif per domain (*dirtyDomains* + *payload signature*) ke `POST /api/db/sync` (debounce `450ms`), diproses dalam transaksi database PostgreSQL yang terisolasi per `userId` (`withDbRetry` + penguncian baris atomik `SELECT ... FOR UPDATE` pada `sync_revision` + kontrol akses peran `owner`/`finance`/`auditor` untuk kolaborasi keluarga/penasihat keuangan pribadi).
 
 ```mermaid
@@ -97,42 +99,41 @@ Seluruh dokumentasi teknis terorganisir dalam 5 kelompok pada **[Indeks Dokument
 - **[Audit Menyeluruh & Roadmap Pengembangan](./docs/AUDIT_AND_ROADMAP.md)** — Riwayat audit perhitungan menyeluruh, verifikasi 46/46 COA PostgreSQL, pemfokusan ulang ruang lingkup Personal Finance, kontrol siklus akuntansi, keamanan, dan roadmap.
 - **[Mesin Akuntansi, 46 COA & Emas Dual-Pricing](./docs/ACCOUNTING_ENGINE.md)** — Spesifikasi 46 akun COA (`1100–5970`), 13 sifat transaksi, MTM `1580`/`3300 OCI`, Emas Dual-Pricing, IRR aktuaria KPR flat, Pajak PPh Pribadi UU HPP, dan Zakat Mal/Profesi.
 - **[Siklus Hidup AccountingEngine & Integritas Ledger](./docs/ACCOUNTING_ENGINE_LIFECYCLE_AND_INTEGRITY.md)** & **[Protokol Validasi Ledger & Modal Audit](./docs/LedgerIntegrity.md)** — 6 fase siklus hidup mesin akuntansi, diagram alur Mermaid, dan panduan `AccountingIntegrityModal`.
-- **[Spesifikasi API & Database 24 Tabel](./docs/API_AND_DATABASE.md)** & **[Protokol Sinkronisasi Data PostgreSQL](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)** — Rincian 24 tabel Drizzle ORM (termasuk `receipt_attachments`), router backend modular, cookie sesi `HttpOnly`, penguncian revisi atomik `FOR UPDATE` (`409`), validasi double-entry `422`, dan 23 endpoint Gemini AI.
-- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** & **[Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)** — Kontrol keamanan aktif, RBAC personal/peninjau (`owner`/`finance`/`auditor`), hak privasi UU PDP, dan rencana pengukuran analitik.
-- **[Arsitektur Sistem](./docs/ARCHITECTURE.md)**, **[Referensi Modul Inti & Tipe](./docs/CORE_MODULES_AND_TYPES.md)**, & **[Katalog Komponen UI](./docs/COMPONENTS_AND_EXTENSION_GUIDE.md)** — Panduan lengkap pengembang.
+- **[Spesifikasi API & Database 24 Tabel](./docs/API_AND_DATABASE.md)** & **[Protokol Sinkronisasi Data PostgreSQL](./docs/DATA_SYNCHRONIZATION_PROTOCOL.md)**: Rincian 24 tabel Drizzle ORM (termasuk `receipt_attachments` dan `schema_migrations`), router backend modular, cookie sesi `HttpOnly`, kode pemulihan 1x pakai, penguncian revisi atomik `FOR UPDATE` (`409`), validasi double-entry `422`, dan 23 endpoint Gemini AI.
+- **[Panduan Keamanan & Hardening](./docs/SECURITY.md)** & **[Analytics Tracking Plan](./docs/ANALYTICS_TRACKING_PLAN.md)**: Kontrol keamanan aktif, RBAC personal/peninjau (`owner`/`finance`/`auditor`), hak privasi UU PDP, dan rencana pengukuran analitik.
+- **[Arsitektur Sistem](./docs/ARCHITECTURE.md)**, **[Referensi Modul Inti & Tipe](./docs/CORE_MODULES_AND_TYPES.md)**, & **[Katalog Komponen UI](./docs/COMPONENTS_AND_EXTENSION_GUIDE.md)**: Panduan lengkap pengembang.
 
 ---
 
 ## Teknologi yang Digunakan
 
 - **Sistem Desain (`DESIGN.md`)**: Minimalism & Corporate Ledger Modern (Light-First `#F8FAFC`/`#FFFFFF` dengan jangkar sidebar gelap `#0F172A`, tipografi 3 font **Plus Jakarta Sans** + **Commissioner** + **IBM Plex Mono `tabular-nums`**, layar login terpusat responsif mobile/tablet/desktop, scrollbar kustom gelap `.sidebar-scroll`, dan kepatuhan aksesibilitas WCAG AA).
-- **Frontend**: React 19, TypeScript, Vite (`AppShell` entry ringan, `React.lazy` & `manualChunks` code-splitting, 7 custom domain hooks), Tailwind CSS v4, Motion
+- **Frontend**: React 19, TypeScript, Vite (`AppShell` entry ringan, `lazyWithRetry`, komponen layout modular `AppSidebar` & `AppHeaderAndMobileDrawer`, `manualChunks` code-splitting, custom domain hooks), Tailwind CSS v4, Motion
 - **Visualisasi Data**: Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons
-- **Backend**: Express.js modular (`server.ts`, `authRoutes`, `syncRoutes`, `transactionRoutes`, `receiptRoutes`, `rbacMiddleware`, `ai/*`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
-- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (**24 tabel** termasuk `receipt_attachments` + paginasi & CRUD transaksi sisi server `/api/db/transactions` + penguncian `SELECT ... FOR UPDATE`)
+- **Backend**: Express.js modular (`server.ts`, `authRoutes`, `syncRoutes`, `transactionRoutes`, `receiptRoutes`, `rbacMiddleware`, `versionedMigrations`, `ai/*`), `tsx`, Strict CSP (`connect-src` Google Fonts + `worker-src 'self' blob:`)
+- **Database**: PostgreSQL (Neon Cloud PostgreSQL via `pg` + SSL), Drizzle ORM (**24 tabel** + migrasi SQL berversi `schema_migrations` + paginasi & CRUD transaksi inkremental `/api/db/transactions` + penguncian `SELECT ... FOR UPDATE`)
 - **Kecerdasan Buatan**: `@google/genai` (23 endpoint AI modular via `/api/*`)
-- **Utilitas & CI**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE `xlsx` lama, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` v5), dan GitHub Actions CI (`.github/workflows/ci.yml`: `lint` + `test` + `build`)
+- **Utilitas & CI**: `pdfjs-dist` (ekstraksi e-statement PDF lokal di browser, *lazy-loaded*), `write-excel-file` (ekspor Excel `.xlsx` bebas CVE, *lazy-loaded*), `jspdf` & `html2canvas` (ekspor laporan PDF), Progressive Web App (`manifest.json` + `sw.js` + antrean offline IndexedDB), dan GitHub Actions CI (`.github/workflows/ci.yml`: `lint` + `test` + `build` + Playwright Browser E2E `e2e/core-flows.spec.ts`)
 
 ---
 
 ## Struktur Navigasi Aplikasi
 
-Menu samping (*sidebar*) pada layar desktop terkunci setinggi viewport penuh dengan area konten yang dapat digulir secara mandiri dan terbagi menjadi 5 kelompok:
+Menu samping (*sidebar*) pada layar desktop terkunci setinggi viewport penuh dengan area konten yang dapat digulir secara mandiri dan menyesuaikan mode tampilan (**Ringkas** / **Akuntansi**):
 
-1. **Ringkasan & Analisis**: *Dashboard Utama*, *Asisten Cerdas AI*, *Laporan & Akuntansi*
-2. **Operasional Harian**: *Jurnal Transaksi*
-3. **Perencanaan & Anggaran**: *Rencana Anggaran*, *Dana Darurat*
-4. **Portofolio & Utang**: *Investasi & Portofolio*, *Utang & Pelunasan*
-5. **Master Data & Konfigurasi Keuangan**: *Master Akun & Rekening*, *Master Kategori & COA*
+1. **Utama & Harian**: *Dashboard Utama*, *Transaksi & Mutasi* (atau *Jurnal & Transaksi* di mode Akuntansi), *Dompet & Rekening*
+2. **Anggaran & Kekayaan**: *Anggaran Bulanan*, *Dana Darurat*, *Investasi & Portofolio*, *Utang & Cicilan KPR*
+3. **Laporan & Analisis**: *Laporan Keuangan*, *Analisis Pengeluaran*
+4. **Pengaturan & Audit**: *Master Kategori & COA*, *Audit Akuntansi* (mode Akuntansi), *Log Audit*, *Akun & Keamanan*, *Backup & Restore*
 
 ---
 
 ## Keamanan, Sinkronisasi & PWA
 
-- **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data finansial dan konfigurasi master (`Master COA`, kategori, KPR, `coaCode` rekening, dan log master) diambil dan disimpan langsung pada PostgreSQL (`/api/db/sync`) melalui query berparameter Drizzle ORM yang terisolasi per `userId`. Browser tidak lagi menyimpan salinan data keuangan di `LocalStorage`, sehingga membuka akun dari komputer yang berbeda selalu menampilkan data yang 100% identik.
-- **Autentikasi Sesi `HttpOnly` & Proteksi Log Produksi**: Autentikasi menggunakan cookie **`nw_session`** tertandatangani **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Secure` di produksi) yang diterbitkan oleh `/auth/login` dan `/auth/register`, password di-hash dengan `crypto.scrypt` asinkron + `timingSafeEqual`, seluruh endpoint auth & endpoint AI dilindungi *sliding-window rate limiter*, serta log/error sensitif disamarkan secara terpusat (`dbLogger` & `logger`). Rincian lengkap dan sisa backlog produksi tersedia di [docs/SECURITY.md](./docs/SECURITY.md) dan [docs/AUDIT_AND_ROADMAP.md](./docs/AUDIT_AND_ROADMAP.md).
-- **Backup & Restore**: Fitur cadangkan (*export*) dan pulihkan (*import*) seluruh data aplikasi ke dalam berkas JSON terenkripsi **PBKDF2 + AES-GCM-256** melalui tombol **Backup** di header global.
-- **Progressive Web App (PWA)**: Mendukung instalasi aplikasi ke perangkat serta pengingat transaksi berulang via Service Worker (`/sw.js`). *(Catatan: data keuangan memerlukan koneksi ke PostgreSQL untuk sinkronisasi; belum tersedia antrean outbox offline.)*
+- **PostgreSQL sebagai Sumber Tunggal (*Single Source of Truth*)**: Seluruh data finansial dan konfigurasi master (`Master COA`, kategori, KPR, `coaCode` rekening, dan log master) diambil dan disimpan langsung pada PostgreSQL (`/api/db/sync` dan `/api/db/transactions`) melalui query berparameter Drizzle ORM yang terisolasi per `userId`, dengan migrasi skema berversi (`schema_migrations`).
+- **Autentikasi Sesi `HttpOnly`, Recovery Codes & Proteksi Log Produksi**: Autentikasi menggunakan cookie **`nw_session`** tertandatangani **HMAC-SHA256** (`HttpOnly; SameSite=Lax; Secure` di produksi) dengan `tokenVersion` revocation, **One-Time Recovery Codes** untuk pemulihan kata sandi, password di-hash dengan `crypto.scrypt` asinkron + `timingSafeEqual`, seluruh endpoint auth & endpoint AI dilindungi *rate limiter*, serta log/error sensitif disamarkan secara terpusat (`dbLogger` & `logger`).
+- **Backup & Restore**: Fitur cadangkan (*export*) dan pulihkan (*import*) seluruh data aplikasi ke dalam berkas JSON terenkripsi **PBKDF2 + AES-GCM-256** melalui menu **Backup & Restore**.
+- **Progressive Web App (PWA) & Antrean Offline**: Mendukung instalasi aplikasi ke perangkat, pengingat transaksi berulang via Service Worker (`/sw.js`), serta **Offline Write Queue dengan mirror IndexedDB** (`src/utils/offlineQueueEngine.ts`) yang menampung pencatatan transaksi saat koneksi terputus dan menyinkronkannya kembali saat perangkat online.
 
 ---
 

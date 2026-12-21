@@ -1,6 +1,7 @@
 import { pool, isDatabaseConfigured } from '../db';
 import { dbLogger, formatSafeServerError } from '../utils/dbLogger';
 import { hashPasswordAsync } from './security';
+import { runVersionedMigrations } from './versionedMigrations';
 
 let ensureTablesPromise: Promise<boolean> | null = null;
 let fkConstraintsFixed = false;
@@ -523,8 +524,11 @@ export async function ensureTablesExist(): Promise<boolean> {
       }
 
       await fixFkConstraints();
-
-      dbLogger.info('Database tables verified successfully', { action: 'ensureTablesExist' });
+      const migrationRes = await runVersionedMigrations(pool);
+      dbLogger.info(
+        `Database tables & versioned migrations verified (applied=${migrationRes.appliedVersions.length}, skipped=${migrationRes.skippedVersions.length})`,
+        { action: 'ensureTablesExist' }
+      );
       return true;
     } catch (err: unknown) {
       dbLogger.error('Failed to auto-create tables in PostgreSQL', err, {

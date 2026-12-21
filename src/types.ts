@@ -445,6 +445,7 @@ export interface User {
   password?: string;
   isPremium?: boolean;
   uid?: string;
+  id?: string;
   role?: WorkspaceRole;
 }
 

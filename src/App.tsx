@@ -63,10 +63,9 @@ import {
   flushOfflineTransactionQueue,
   loadOfflineTransactionQueue,
 } from './utils/offlineQueueEngine';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineQueueIndicator } from './components/OfflineQueueIndicator';
-import { AnomalyTopSummaryTooltip } from './components/AnomalyTopSummaryTooltip';
-import { PostgresHydrationScreen } from './components/PostgresHydrationScreen';
+import { AppSidebar } from './components/layout/AppSidebar';
+import { AppHeaderAndMobileDrawer } from './components/layout/AppHeaderAndMobileDrawer';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   AppUiMode,
@@ -124,7 +123,14 @@ import {
   saveStoredCategories
 } from './categoryHierarchy';
 
-import { LoginScreen } from './components/LoginScreen';
+const LoginScreen = lazy(() =>
+  import('./components/LoginScreen').then((m) => ({ default: m.LoginScreen }))
+);
+const PostgresHydrationScreen = lazy(() =>
+  import('./components/PostgresHydrationScreen').then((m) => ({
+    default: m.PostgresHydrationScreen,
+  }))
+);
 import type { AdjustingEntryDraft } from './components/AdjustingEntriesPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -755,7 +761,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   // Sync centralized audit logger active tenant scope
   useEffect(() => {
     const activeUserId = currentUser
-      ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+      ? currentUser.uid || currentUser.id || `user-${currentUser.username}`
       : null;
     setAuditActiveUser(activeUserId);
   }, [currentUser]);
@@ -2964,7 +2970,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
       // 3. Immediately persist clean state to PostgreSQL (single source of truth)
       if (currentUser) {
-        const activeUserId = currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`;
+        const activeUserId = currentUser.uid || currentUser.id || `user-${currentUser.username}`;
 
         const cleanPayload = {
           transactions: [],
@@ -3032,7 +3038,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     dataChoice: 'empty' | 'sample',
     isNewRegistration = false
   ) => {
-    const activeUserId = user.uid || (user as any).id || `user-${user.username}`;
+    const activeUserId = user.uid || user.id || `user-${user.username}`;
     setAuditActiveUser(activeUserId);
     recordAuditEvent({
       domain: 'auth',
@@ -3060,7 +3066,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   const executeLogout = () => {
     const exitingUserId = currentUser
-      ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+      ? currentUser.uid || currentUser.id || `user-${currentUser.username}`
       : undefined;
     if (exitingUserId) {
       clearAuditEvents(exitingUserId);
@@ -3158,608 +3164,107 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   };
 
   if (!currentUser) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <Suspense fallback={<div className="min-h-dvh bg-slate-50" />}>
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
+      </Suspense>
+    );
   }
 
   if (!isPgHydrated) {
     return (
-      <PostgresHydrationScreen
-        currentUser={currentUser}
-        pgHydrationError={pgHydrationError}
-        pgReloadCounter={pgReloadCounter}
-        onRetryHydration={() => setPgReloadCounter((c) => c + 1)}
-        onLogout={executeLogout}
-        accounts={accounts}
-        transactions={transactions}
-        budgets={budgets}
-        debts={debts}
-        investments={investments}
-        fixedAssets={fixedAssets}
-        emergencyTransactions={emergencyTransactions}
-        savingsGoals={savingsGoals}
-        totalEmergencyBalance={totalEmergencyBalance}
-        formatCurrencyIDR={formatCurrencyIDR}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-dvh bg-slate-950 text-slate-200 flex items-center justify-center text-sm font-medium">
+            Menyiapkan sinkronisasi data...
+          </div>
+        }
+      >
+        <PostgresHydrationScreen
+          currentUser={currentUser}
+          pgHydrationError={pgHydrationError}
+          pgReloadCounter={pgReloadCounter}
+          onRetryHydration={() => setPgReloadCounter((c) => c + 1)}
+          onLogout={executeLogout}
+          accounts={accounts}
+          transactions={transactions}
+          budgets={budgets}
+          debts={debts}
+          investments={investments}
+          fixedAssets={fixedAssets}
+          emergencyTransactions={emergencyTransactions}
+          savingsGoals={savingsGoals}
+          totalEmergencyBalance={totalEmergencyBalance}
+          formatCurrencyIDR={formatCurrencyIDR}
+        />
+      </Suspense>
     );
   }
 
+  const totalSyncedIssues =
+    coaScanResult.totalLedgerAnomalies +
+    coaScanResult.totalDuplicates +
+    glAccountMismatchCount;
+
   return (
     <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-slate-50 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900">
-
-      <aside aria-label="Navigasi samping" className="hidden lg:flex lg:h-full w-full min-w-0 bg-slate-900 text-white flex-col border-r border-slate-800/80 overflow-hidden">
-        <div className="p-6 flex items-center gap-3 border-b border-slate-800 shrink-0">
-          <div className="w-8 h-8 bg-blue-600 rounded-md flex items-center justify-center font-bold text-white">N</div>
-          <span className="text-lg font-bold tracking-tight text-white">Nusantara Wealth</span>
-        </div>
-
-        <nav aria-label="Menu utama" className="sidebar-scroll flex-1 min-h-0 pl-3 pr-1.5 py-4 space-y-4 overflow-y-auto">
-          {NAV_GROUPS.map((group) => {
-            const isOpen = openNavGroups[group.groupName] ?? true;
-            const isAuditGroup = group.groupName === 'Pengaturan & Audit';
-            const totalSyncedIssues =
-              coaScanResult.totalLedgerAnomalies +
-              coaScanResult.totalDuplicates +
-              glAccountMismatchCount;
-
-            return (
-              <div key={group.groupName} className={`space-y-1 ${isAuditGroup ? 'pt-2 border-t border-slate-800/80' : ''}`}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => toggleNavGroup(group.groupName)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wide hover:text-slate-200 transition group cursor-pointer"
-                >
-                  <span className="truncate">{group.displayLabel}</span>
-                  {isOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-200 shrink-0" aria-hidden="true" />
-                  )}
-                </button>
-
-                {isOpen && (
-                  <div className="space-y-0.5 pl-1">
-                    {group.items.map((tab) => {
-                      const Icon = tab.icon;
-                      const isActive = activeTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          aria-current={isActive ? 'page' : undefined}
-                          onClick={() => {
-                            setActiveTab(tab.id);
-                            setAiNavTooltipPos(null);
-                            scrollWorkspaceToTop();
-                          }}
-                          onMouseEnter={(e) => {
-                            if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setAiNavTooltipPos({
-                                top: Math.min(rect.top, window.innerHeight - 260),
-                                left: rect.right + 10,
-                              });
-                            }
-                          }}
-                          onMouseLeave={() => {
-                            if (tab.id === 'ai-analysis') {
-                              setAiNavTooltipPos(null);
-                            }
-                          }}
-                          onFocus={(e) => {
-                            if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setAiNavTooltipPos({
-                                top: Math.min(rect.top, window.innerHeight - 260),
-                                left: rect.right + 10,
-                              });
-                            }
-                          }}
-                          onBlur={() => {
-                            if (tab.id === 'ai-analysis') {
-                              setAiNavTooltipPos(null);
-                            }
-                          }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 text-left cursor-pointer ${isActive
-                              ? 'bg-blue-600 text-white font-semibold'
-                              : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon
-                              className={`h-4 w-4 shrink-0 ${isActive
-                                  ? 'text-white'
-                                  : tab.isAi
-                                    ? 'text-blue-300'
-                                    : 'text-slate-400'
-                                }`}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{tab.label}</span>
-                          </div>
-                          {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
-                            <span
-                              className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${isActive
-                                  ? 'bg-amber-300 text-slate-950'
-                                  : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                                }`}
-                            >
-                              {anomalyDetectionResult.anomalies.length}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-
-                    {isAuditGroup && (
-                      <>
-                        {uiMode === 'advanced' && (
-                          <button
-                            type="button"
-                            onClick={() => setShowIntegrityModal(true)}
-                            title={
-                              glAccountMismatchCount > 0
-                                ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                                : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
-                            }
-                            className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                          >
-                            <span className="flex items-center gap-2.5 min-w-0">
-                              {totalSyncedIssues > 0 ? (
-                                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                              ) : (
-                                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                              )}
-                              <span className="truncate">Audit Akuntansi</span>
-                            </span>
-                            {totalSyncedIssues > 0 ? (
-                              <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">
-                                {totalSyncedIssues}
-                              </span>
-                            ) : (
-                              <span className="text-xs font-semibold text-emerald-400/90 shrink-0">
-                                OK
-                              </span>
-                            )}
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setShowAuditLogModal(true)}
-                          title="Buka Log Audit Aktivitas & Perubahan State Finansial (Ekspor JSON/CSV)"
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                        >
-                          <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
-                          <span className="truncate">Log Audit</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowSecurityModal(true)}
-                          title="Keamanan Akun: Ganti Kata Sandi, Kebijakan Privasi & Hapus Akun (UU PDP)"
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                        >
-                          <Settings className="h-4 w-4 text-slate-400 shrink-0" />
-                          <span className="truncate">Akun &amp; Keamanan</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowBackupModal(true)}
-                          title="Cadangkan Seluruh Data Aplikasi ke File JSON Terenkripsi"
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                        >
-                          <Shield className="h-4 w-4 text-blue-400 shrink-0" />
-                          <span className="truncate">Backup &amp; Restore</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
-        {aiNavTooltipPos && anomalyDetectionResult.anomalies.length > 0 && (
-          <div
-            className="fixed z-50"
-            style={{ top: aiNavTooltipPos.top, left: aiNavTooltipPos.left }}
-          >
-            <AnomalyTopSummaryTooltip detectionResult={anomalyDetectionResult} />
-          </div>
-        )}
-
-        {/* Mode Tampilan (Ringkas Personal vs Akuntansi Lanjutan) & Help Trigger */}
-        <div className="px-3.5 pb-2.5 pt-1 space-y-2 shrink-0">
-          <div className="rounded-lg bg-slate-800/80 border border-slate-700/60 p-1.5">
-            <div className="flex items-center justify-between px-1.5 pb-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Mode Tampilan
-              </span>
-              <span className="text-xs font-semibold text-blue-300">
-                {uiModeCopy.modeShortLabel}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-1" role="group" aria-label="Pilih mode tampilan aplikasi">
-              <button
-                type="button"
-                aria-pressed={uiMode === 'personal'}
-                onClick={() => uiMode !== 'personal' && handleChangeUiMode('personal')}
-                className={`px-2 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                  uiMode === 'personal'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
-                }`}
-              >
-                Ringkas
-              </button>
-              <button
-                type="button"
-                aria-pressed={uiMode === 'advanced'}
-                onClick={() => uiMode !== 'advanced' && handleChangeUiMode('advanced')}
-                className={`px-2 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                  uiMode === 'advanced'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
-                }`}
-              >
-                Akuntansi
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowOnboarding(true)}
-            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-slate-800/90 text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-700/80 transition-colors cursor-pointer border border-slate-700/50 whitespace-nowrap"
-          >
-            <HelpCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>Panduan Nusantara Wealth</span>
-          </button>
-        </div>
-
-        {/* User Profile & Logout Footer */}
-        <div className="p-3.5 border-t border-slate-800 space-y-2.5 shrink-0">
-          <div
-            className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-slate-800/50 border border-slate-800/80"
-            title={`Masuk sebagai ${currentUser?.fullName || 'Pengguna'} (@${currentUser?.username || 'user'})`}
-          >
-            <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-sm shadow-inner shrink-0">
-              {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-100 truncate">
-                {currentUser?.fullName || 'Pengguna'}
-              </p>
-              <p className="text-xs text-slate-400 font-medium truncate">
-                @{currentUser?.username || 'user'}
-              </p>
-            </div>
-          </div>
-
-          <PWAInstallButton variant="sidebar" />
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Keluar (Logout)"
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-rose-300 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 hover:border-rose-500 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0" />
-            <span>Keluar</span>
-          </button>
-        </div>
-      </aside>
+      <AppSidebar
+        navGroups={NAV_GROUPS}
+        openNavGroups={openNavGroups}
+        toggleNavGroup={toggleNavGroup}
+        activeTab={activeTab}
+        onSelectTab={(tabId) => {
+          setActiveTab(tabId);
+          scrollWorkspaceToTop();
+        }}
+        uiMode={uiMode}
+        uiModeShortLabel={uiModeCopy.modeShortLabel}
+        onChangeUiMode={handleChangeUiMode}
+        anomalyDetectionResult={anomalyDetectionResult}
+        aiNavTooltipPos={aiNavTooltipPos}
+        setAiNavTooltipPos={setAiNavTooltipPos}
+        totalSyncedIssues={totalSyncedIssues}
+        glAccountMismatchCount={glAccountMismatchCount}
+        currentUser={currentUser}
+        onOpenIntegrityModal={() => setShowIntegrityModal(true)}
+        onOpenAuditLogModal={() => setShowAuditLogModal(true)}
+        onOpenSecurityModal={() => setShowSecurityModal(true)}
+        onOpenBackupModal={() => setShowBackupModal(true)}
+        onOpenOnboarding={() => setShowOnboarding(true)}
+        onLogout={handleLogout}
+      />
 
       <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-dvh lg:min-h-0 lg:h-full min-w-0 w-full">
-
-        <header className="min-h-14 sm:min-h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 sm:px-6 lg:px-8 py-1.5 sm:py-2 shrink-0 sticky top-0 z-20 gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button
-              ref={mobileMenuTriggerRef}
-              type="button"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-drawer"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-2.5 py-2 bg-slate-100 rounded-lg text-slate-800 hover:bg-slate-200 border border-slate-200 shrink-0 text-xs font-semibold cursor-pointer"
-              aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
-            </button>
-
-            <h1 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 tracking-tight truncate">
-              {activeTab === 'dashboard' && 'Ringkasan Keuangan'}
-              {activeTab === 'transactions' && 'Transaksi & Mutasi'}
-              {activeTab === 'accounts' && 'Rekening & Dompet'}
-              {activeTab === 'budget' && 'Anggaran Bulanan'}
-              {activeTab === 'emergency-fund' && 'Dana Darurat'}
-              {activeTab === 'debts' && 'Utang & Cicilan KPR'}
-              {activeTab === 'investments' && 'Investasi & Portofolio'}
-              {activeTab === 'reports' &&
-                (uiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan (PSAK)')}
-              {activeTab === 'ai-analysis' && 'Analisis Pengeluaran'}
-              {activeTab === 'master-categories' && 'Master Kategori & COA'}
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {activeWorkspaceRole === 'auditor' && (
-              <span
-                title="Akun ini memiliki peran Auditor / Peninjau (hanya-baca)"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900 text-white text-xs font-bold"
-              >
-                <ShieldAlert className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                <span className="hidden md:inline">Mode Hanya-Baca</span>
-              </span>
-            )}
-
-            {canPerform('write_transaction') && (
-              <button
-                type="button"
-                onClick={() => setShowQuickAddModal(true)}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer whitespace-nowrap"
-                title="Catat transaksi baru secara cepat (Alt+N)"
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">Catat Cepat</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setIsGlobalSearchOpen(true)}
-              aria-label="Buka pencarian global (Ctrl+K)"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition text-xs font-semibold cursor-pointer"
-            >
-              <Search className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-              <span className="hidden md:inline">
-                {uiMode === 'personal' ? 'Cari transaksi, dompet, laporan...' : 'Cari transaksi, COA, laporan...'}
-              </span>
-              <span className="md:hidden">Cari</span>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs font-semibold text-slate-500">
-                Ctrl K
-              </kbd>
-            </button>
-
-            <div className="text-right">
-              <p className="text-xs text-slate-600 font-medium leading-tight">
-                Total Kas &amp; Bank
-              </p>
-              <p className="text-xs sm:text-sm font-bold text-blue-700 font-mono tabular-nums">
-                {formatCurrencyIDR(calculateTotalLiquidCash(accounts))}
-              </p>
-            </div>
-          </div>
-        </header>
-
-        {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-x-0 top-14 sm:top-16 bottom-16 z-30 flex flex-col">
-            <div
-              className="fixed inset-x-0 top-14 sm:top-16 bottom-16 bg-slate-950/50"
-              aria-hidden="true"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                mobileMenuTriggerRef.current?.focus();
-              }}
-            />
-            <div
-              id="mobile-nav-drawer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Menu navigasi utama"
-              className="sidebar-scroll relative z-10 bg-slate-900 text-white p-4 space-y-4 border-b border-slate-800 shadow-lg max-h-[calc(100dvh-7.5rem)] overflow-y-auto"
-            >
-              <div className="rounded-lg bg-slate-800/80 border border-slate-700/60 p-2">
-                <div className="flex items-center justify-between px-1 pb-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Mode Tampilan
-                  </span>
-                  <span className="text-xs font-semibold text-blue-300">
-                    {uiModeCopy.modeFullLabel}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Pilih mode tampilan aplikasi">
-                  <button
-                    type="button"
-                    aria-pressed={uiMode === 'personal'}
-                    onClick={() => uiMode !== 'personal' && handleChangeUiMode('personal')}
-                    className={`min-h-[44px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                      uiMode === 'personal'
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
-                    }`}
-                  >
-                    Mode Ringkas
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={uiMode === 'advanced'}
-                    onClick={() => uiMode !== 'advanced' && handleChangeUiMode('advanced')}
-                    className={`min-h-[44px] px-2.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                      uiMode === 'advanced'
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-300 hover:text-white hover:bg-slate-700/70'
-                    }`}
-                  >
-                    Mode Akuntansi
-                  </button>
-                </div>
-              </div>
-
-              {NAV_GROUPS.map((group) => (
-                <div key={group.groupName} className="space-y-1">
-                  <div className="px-2 py-1 text-xs font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-800/80 mb-1">
-                    {group.displayLabel}
-                  </div>
-                  {group.items.map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <div key={tab.id} className="relative">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTab(tab.id);
-                            setShowMobileAiTooltip(false);
-                            setMobileMenuOpen(false);
-                          }}
-                          onMouseEnter={() => {
-                            if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
-                              setShowMobileAiTooltip(true);
-                            }
-                          }}
-                          onMouseLeave={() => {
-                            if (tab.id === 'ai-analysis') setShowMobileAiTooltip(false);
-                          }}
-                          onFocus={() => {
-                            if (tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0) {
-                              setShowMobileAiTooltip(true);
-                            }
-                          }}
-                          onBlur={() => {
-                            if (tab.id === 'ai-analysis') setShowMobileAiTooltip(false);
-                          }}
-                          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold transition ${isActive
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : tab.isAi ? 'text-blue-400' : 'text-slate-400'}`} />
-                            <span className="truncate">{tab.label}</span>
-                          </div>
-                          {tab.id === 'ai-analysis' && anomalyDetectionResult.anomalies.length > 0 && (
-                            <span
-                              className={`px-1.5 py-0.5 text-xs font-bold rounded whitespace-nowrap shrink-0 ${isActive ? 'bg-amber-300 text-slate-950' : 'bg-amber-500/20 text-amber-200'
-                                }`}
-                            >
-                              {anomalyDetectionResult.anomalies.length}
-                            </span>
-                          )}
-                        </button>
-
-                        {tab.id === 'ai-analysis' &&
-                          showMobileAiTooltip &&
-                          anomalyDetectionResult.anomalies.length > 0 && (
-                            <div className="mt-1.5 z-40">
-                              <AnomalyTopSummaryTooltip detectionResult={anomalyDetectionResult} />
-                            </div>
-                          )}
-                      </div>
-                    );
-                  })}
-
-                  {group.groupName === 'Pengaturan & Audit' && (() => {
-                    const totalSyncedIssues =
-                      coaScanResult.totalLedgerAnomalies +
-                      coaScanResult.totalDuplicates +
-                      glAccountMismatchCount;
-                    return (
-                      <>
-                        {uiMode === 'advanced' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMobileMenuOpen(false);
-                              setShowIntegrityModal(true);
-                            }}
-                            className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                          >
-                            <span className="flex items-center gap-2.5">
-                              {totalSyncedIssues > 0 ? (
-                                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                              ) : (
-                                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                              )}
-                              <span>Audit Akuntansi</span>
-                            </span>
-                            {totalSyncedIssues > 0 ? (
-                              <span className="font-mono tabular-nums text-rose-400">
-                                {totalSyncedIssues}
-                              </span>
-                            ) : (
-                              <span className="text-xs text-emerald-400">OK</span>
-                            )}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            setShowAuditLogModal(true);
-                          }}
-                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                        >
-                          <ScrollText className="h-4 w-4 text-slate-400 shrink-0" />
-                          <span>Log Audit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            setShowSecurityModal(true);
-                          }}
-                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                        >
-                          <Settings className="h-4 w-4 text-slate-400 shrink-0" />
-                          <span>Akun &amp; Keamanan</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            setShowBackupModal(true);
-                          }}
-                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                        >
-                          <Shield className="h-4 w-4 text-blue-400 shrink-0" />
-                          <span>Backup &amp; Restore</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            setShowOnboarding(true);
-                          }}
-                          className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-                        >
-                          <HelpCircle className="h-4 w-4 text-slate-400 shrink-0" />
-                          <span>Panduan Nusantara Wealth</span>
-                        </button>
-                      </>
-                    );
-                  })()}
-                </div>
-              ))}
-
-              <div className="pt-3 border-t border-slate-800 space-y-2.5">
-                <PWAInstallButton variant="drawer" />
-                <div className="flex items-center gap-3 px-3 py-2 bg-slate-800/60 rounded-xl border border-slate-800">
-                  <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-extrabold text-xs shrink-0">
-                    {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-100 truncate">{currentUser?.fullName || 'Pengguna'}</p>
-                    <p className="text-xs text-slate-400 truncate">@{currentUser?.username || 'user'}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleLogout();
-                  }}
-                  className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-rose-200 hover:text-white bg-rose-500/15 hover:bg-rose-700 border border-rose-500/30 transition"
-                >
-                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Keluar</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <AppHeaderAndMobileDrawer
+          activeTab={activeTab}
+          uiMode={uiMode}
+          uiModeFullLabel={uiModeCopy.modeFullLabel}
+          onChangeUiMode={handleChangeUiMode}
+          activeWorkspaceRole={activeWorkspaceRole}
+          canWriteTransaction={canPerform('write_transaction')}
+          totalLiquidCashFormatted={formatCurrencyIDR(calculateTotalLiquidCash(accounts))}
+          mobileMenuOpen={mobileMenuOpen}
+          setMobileMenuOpen={setMobileMenuOpen}
+          mobileMenuTriggerRef={mobileMenuTriggerRef}
+          navGroups={NAV_GROUPS}
+          onSelectTab={(tabId) => {
+            setActiveTab(tabId);
+            scrollWorkspaceToTop();
+          }}
+          anomalyDetectionResult={anomalyDetectionResult}
+          showMobileAiTooltip={showMobileAiTooltip}
+          setShowMobileAiTooltip={setShowMobileAiTooltip}
+          totalSyncedIssues={totalSyncedIssues}
+          currentUser={currentUser}
+          onOpenQuickAdd={() => setShowQuickAddModal(true)}
+          onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
+          onOpenIntegrityModal={() => setShowIntegrityModal(true)}
+          onOpenAuditLogModal={() => setShowAuditLogModal(true)}
+          onOpenSecurityModal={() => setShowSecurityModal(true)}
+          onOpenBackupModal={() => setShowBackupModal(true)}
+          onOpenOnboarding={() => setShowOnboarding(true)}
+          onLogout={handleLogout}
+        />
 
         <main
           ref={mainScrollRef}
@@ -4360,7 +3865,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               onClose={() => setShowAuditLogModal(false)}
               userId={
                 currentUser
-                  ? currentUser.uid || (currentUser as any).id || `user-${currentUser.username}`
+                  ? currentUser.uid || currentUser.id || `user-${currentUser.username}`
                   : 'anonymous'
               }
               userDisplayName={currentUser?.fullName || currentUser?.username}
