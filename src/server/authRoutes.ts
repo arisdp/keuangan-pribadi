@@ -9,19 +9,32 @@ import {
   buildSessionCookieHeader,
   consumeRecoveryCodeAsync,
   countRemainingRecoveryCodes,
-  createSlidingWindowRateLimiter,
   extractSessionFromRequest,
+  generatePasswordResetToken,
   generateRecoveryCodes,
   getClientIp,
   hashPasswordAsync,
+  hashPasswordResetToken,
   hashRecoveryCodesAsync,
   isCsrfRequestValid,
   isSecureRequest,
   isSessionTokenVersionValid,
   isValidUserId,
+  PASSWORD_RESET_TOKEN_TTL_MINUTES,
   signSessionToken,
   verifyPasswordAsync,
+  verifyPasswordResetToken,
 } from './security';
+import { createSharedRateLimiter } from './sharedRateLimiter';
+import {
+  getErrorCode,
+  getErrorMessage,
+  requireJsonObjectBody,
+} from './payloadValidators';
+import {
+  isTransactionalEmailConfigured,
+  sendPasswordResetEmail,
+} from './emailService';
 import { getFieldEncryptionStatus } from './fieldEncryption';
 import { ensureTablesExist } from './schemaMigration';
 import {
@@ -32,18 +45,18 @@ import {
 
 export const authRouter = express.Router();
 
-const authRateLimiter = createSlidingWindowRateLimiter({
+const authRateLimiter = createSharedRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 12,
 });
 
-function enforceAuthRateLimit(
+async function enforceAuthRateLimit(
   req: express.Request,
   res: express.Response,
   scope: string
-): boolean {
+): Promise<boolean> {
   const key = `${scope}:${getClientIp(req)}`;
-  const decision = authRateLimiter.check(key);
+  const decision = await authRateLimiter.check(key);
   if (!decision.allowed) {
     res.setHeader('Retry-After', String(decision.retryAfterSeconds));
     res.status(429).json({
@@ -76,10 +89,7 @@ const ALLOWED_SCHEMA_TABLES = new Set([
   'monthly_closing_statements',
   'source_document_filings',
   'audit_preparation_items',
-  'day_book_entries',
-  'tds_booking_payments',
-  'party_ledger_reconciliations',
-  'petty_cash_entries',
+  'receipt_attachments',
 ]);
 
 authRouter.get('/health', async (_req, res) => {
@@ -125,7 +135,7 @@ authRouter.get('/health', async (_req, res) => {
       encryption: encryptionStatus,
       timestamp: new Date().toISOString(),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     const latencyMs = Date.now() - startTime;
     dbLogger.error('Database health check failed', error, { action: 'health' });
     res.status(500).json({
@@ -150,7 +160,7 @@ authRouter.get('/logs', async (req, res) => {
     const limit = Math.min(Number(req.query.limit) || 5, 20);
     const logs = dbLogger.getRecentLogs(limit, session.userId);
     res.json({ logs });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('GET /logs Error:', formatSafeServerError(error));
     res.status(500).json({ error: 'Failed to retrieve operational logs' });
   }
@@ -187,7 +197,7 @@ authRouter.get('/schema', async (req, res) => {
       tableName,
       columns: result.rows,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('GET /schema Error:', formatSafeServerError(error));
     res.status(500).json({
       success: false,
@@ -228,9 +238,9 @@ authRouter.get('/inspect-users', async (req, res) => {
       success: true,
       rows: result.rows,
       rowCount: result.rowCount,
-      fields: result.fields ? result.fields.map((f: any) => f.name) : [],
+      fields: result.fields ? result.fields.map((f) => f.name) : [],
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('GET /inspect-users Error:', formatSafeServerError(error));
     res.status(500).json({
       success: false,
@@ -279,7 +289,7 @@ authRouter.post('/fix-users-schema', async (req, res) => {
       success: true,
       message: 'Berhasil menyelaraskan skema tabel users. Seluruh kolom pendukung telah tersedia.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POST /fix-users-schema Error:', formatSafeServerError(error));
     res.status(500).json({
       success: false,
@@ -335,7 +345,7 @@ authRouter.post('/rebuild-schema', async (req, res) => {
       success: true,
       message: 'Berhasil membuat ulang skema tabel users.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('POST /rebuild-schema Error:', formatSafeServerError(error));
     res.status(500).json({
       success: false,
@@ -345,11 +355,13 @@ authRouter.post('/rebuild-schema', async (req, res) => {
 });
 
 authRouter.post('/auth/register', async (req, res) => {
-  if (!enforceAuthRateLimit(req, res, 'register')) return;
+  if (!(await enforceAuthRateLimit(req, res, 'register'))) return;
   dbLogger.info('Registration request received', { action: 'auth_register' });
 
   try {
-    const { username, password, fullName, email } = req.body || {};
+    const body = requireJsonObjectBody(req, res, 'Data pendaftaran harus berupa objek JSON.');
+    if (!body) return;
+    const { username, password, fullName, email } = body;
     const cleanUsername = String(username || '').trim();
     const cleanPassword = String(password || '').trim();
     const cleanFullName = String(fullName || '').trim();
@@ -371,10 +383,10 @@ authRouter.post('/auth/register', async (req, res) => {
     }
 
     await ensureTablesExist();
-    let existingUser: any[] = [];
+    let existingUser: Array<typeof users.$inferSelect> = [];
     try {
       existingUser = await db.select().from(users).where(or(...conditions));
-    } catch (checkErr: any) {
+    } catch (checkErr: unknown) {
       dbLogger.error('Database query error while checking existing user', checkErr, {
         action: 'auth_register',
       });
@@ -405,13 +417,13 @@ authRouter.post('/auth/register', async (req, res) => {
         role: 'owner',
       });
       dbLogger.info('User registered successfully', { action: 'auth_register' });
-    } catch (insertErr: any) {
+    } catch (insertErr: unknown) {
       dbLogger.error('Database insert constraint violation on registration', insertErr, {
         action: 'auth_register',
       });
       const errStr = String(insertErr || '').toLowerCase();
       if (
-        insertErr?.code === '23505' ||
+        getErrorCode(insertErr) === '23505' ||
         errStr.includes('unique') ||
         errStr.includes('duplicate')
       ) {
@@ -445,9 +457,9 @@ authRouter.post('/auth/register', async (req, res) => {
       },
       sessionToken,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Database registration error', error, { action: 'auth_register' });
-    const errMsg = error?.message || '';
+    const errMsg = getErrorMessage(error);
     if (
       errMsg.toLowerCase().includes('failed query') ||
       errMsg.toLowerCase().includes('unique') ||
@@ -466,9 +478,11 @@ authRouter.post('/auth/register', async (req, res) => {
 });
 
 authRouter.post('/auth/login', async (req, res) => {
-  if (!enforceAuthRateLimit(req, res, 'login')) return;
+  if (!(await enforceAuthRateLimit(req, res, 'login'))) return;
   try {
-    const { username, email, password } = req.body || {};
+    const body = requireJsonObjectBody(req, res, 'Kredensial login harus berupa objek JSON.');
+    if (!body) return;
+    const { username, email, password } = body;
     const cleanIdentifier = String(username || email || '').trim();
     const cleanPassword = String(password || '').trim();
 
@@ -478,7 +492,7 @@ authRouter.post('/auth/login', async (req, res) => {
     }
 
     const lowerIdentifier = cleanIdentifier.toLowerCase();
-    let foundUsers: any[] = [];
+    let foundUsers: Array<typeof users.$inferSelect> = [];
     try {
       foundUsers = await db
         .select()
@@ -489,7 +503,7 @@ authRouter.post('/auth/login', async (req, res) => {
             sql`lower(trim(${users.email})) = ${lowerIdentifier}`
           )
         );
-    } catch (queryErr: any) {
+    } catch (queryErr: unknown) {
       dbLogger.error('Database query error during login; attempting table check', queryErr, {
         action: 'auth_login',
       });
@@ -506,7 +520,7 @@ authRouter.post('/auth/login', async (req, res) => {
               sql`lower(trim(${users.email})) = ${lowerIdentifier}`
             )
           );
-      } catch (retryErr: any) {
+      } catch (retryErr: unknown) {
         dbLogger.error('Retry login query failed', retryErr, { action: 'auth_login' });
         return res.status(500).json({
           error: 'Gagal mengeksekusi query database PostgreSQL',
@@ -566,7 +580,7 @@ authRouter.post('/auth/login', async (req, res) => {
       user: { id: u.id, username: u.username, fullName: u.fullName, email: u.email, role },
       sessionToken,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Login authentication error', error, { action: 'auth_login' });
     res.status(500).json({
       error: 'Gagal melakukan otentikasi login',
@@ -576,9 +590,11 @@ authRouter.post('/auth/login', async (req, res) => {
 });
 
 authRouter.post('/auth/forgot-password', async (req, res) => {
-  if (!enforceAuthRateLimit(req, res, 'forgot')) return;
+  if (!(await enforceAuthRateLimit(req, res, 'forgot'))) return;
   try {
-    const { identifier } = req.body || {};
+    const body = requireJsonObjectBody(req, res, 'Payload permintaan reset password tidak valid.');
+    if (!body) return;
+    const { identifier } = body;
     const cleanIdentifier = String(identifier || '').trim();
 
     if (!cleanIdentifier) {
@@ -588,18 +604,31 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
       return res.status(400).json({ error: 'Username atau Email wajib diisi' });
     }
 
+    await ensureTablesExist();
+
     const lowerIdentifier = cleanIdentifier.toLowerCase();
+    let matchedUser:
+      | { id: string; email: string | null; fullName: string | null; username: string }
+      | undefined;
+
     try {
-      await db
-        .select({ id: users.id })
+      const rows = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          username: users.username,
+        })
         .from(users)
         .where(
           or(
             sql`lower(trim(${users.username})) = ${lowerIdentifier}`,
             sql`lower(trim(${users.email})) = ${lowerIdentifier}`
           )
-        );
-    } catch (queryErr: any) {
+        )
+        .limit(1);
+      matchedUser = rows[0];
+    } catch (queryErr: unknown) {
       dbLogger.error('Database query error during forgot password lookup', queryErr, {
         action: 'auth_forgot_password',
       });
@@ -609,15 +638,151 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
       });
     }
 
+    const emailConfigured = isTransactionalEmailConfigured();
+
+    if (matchedUser && matchedUser.email && matchedUser.email.includes('@')) {
+      try {
+        const { rawToken, tokenHash, expiresAt } = generatePasswordResetToken(
+          PASSWORD_RESET_TOKEN_TTL_MINUTES
+        );
+
+        await db
+          .update(users)
+          .set({
+            passwordResetTokenHash: tokenHash,
+            passwordResetExpiresAt: expiresAt,
+          })
+          .where(eq(users.id, matchedUser.id));
+
+        const dispatchResult = await sendPasswordResetEmail({
+          toEmail: matchedUser.email,
+          recipientName: matchedUser.fullName || matchedUser.username,
+          resetToken: rawToken,
+          expiresMinutes: PASSWORD_RESET_TOKEN_TTL_MINUTES,
+        });
+
+        dbLogger.info('Password reset email dispatch completed', {
+          action: 'auth_forgot_password_dispatch',
+          userId: matchedUser.id,
+          sent: dispatchResult.sent,
+          provider: dispatchResult.provider,
+        });
+      } catch (dispatchErr: unknown) {
+        // Never leak token or internal provider error to caller (anti-enumeration)
+        dbLogger.error('Password reset token persistence or email dispatch failed', dispatchErr, {
+          action: 'auth_forgot_password_dispatch',
+        });
+      }
+    }
+
     dbLogger.info('Password reset request processed', { action: 'auth_forgot_password' });
-    res.json({
+    return res.json({
       success: true,
-      message: 'Gunakan salah satu Kode Pemulihan (Recovery Code) 1x pakai Anda untuk mengatur ulang kata sandi secara langsung.',
+      emailDeliveryConfigured: emailConfigured,
+      message: emailConfigured
+        ? `Jika akun dengan email atau username tersebut terdaftar, tautan dan token reset kata sandi (berlaku ${PASSWORD_RESET_TOKEN_TTL_MINUTES} menit) telah dikirim ke email terdaftar. Anda juga dapat menggunakan Kode Pemulihan 1x pakai.`
+        : 'Permintaan telah dicatat. Layanan pengiriman email transaksional belum diaktifkan pada server ini—gunakan Kode Pemulihan 1x pakai Anda untuk mengatur ulang kata sandi secara langsung.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Forgot password endpoint error', error, { action: 'auth_forgot_password' });
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Gagal memproses permintaan reset password',
+      details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.',
+    });
+  }
+});
+
+// Redeem single-use email password reset token (SHA-256 verified, 30-min TTL, revokes all prior sessions)
+authRouter.post('/auth/reset-password-token', async (req, res) => {
+  if (!(await enforceAuthRateLimit(req, res, 'reset_token'))) return;
+  try {
+    const body = requireJsonObjectBody(req, res, 'Payload reset token tidak valid.');
+    if (!body) return;
+    const rawToken = String(body.token || '').trim();
+    const newPassword = String(body.newPassword || '');
+
+    if (!rawToken || rawToken.length < 32) {
+      return res.status(400).json({
+        error: 'Token reset kata sandi tidak valid atau tidak lengkap.',
+      });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        error: 'Kata sandi baru minimal terdiri dari 6 karakter.',
+      });
+    }
+
+    await ensureTablesExist();
+
+    const tokenHash = hashPasswordResetToken(rawToken);
+    const found = await db
+      .select({
+        id: users.id,
+        passwordResetTokenHash: users.passwordResetTokenHash,
+        passwordResetExpiresAt: users.passwordResetExpiresAt,
+      })
+      .from(users)
+      .where(eq(users.passwordResetTokenHash, tokenHash))
+      .limit(1);
+
+    const targetUser = found[0];
+    if (!targetUser) {
+      return res.status(400).json({
+        error: 'Token reset tidak ditemukan, sudah digunakan, atau telah kedaluwarsa.',
+      });
+    }
+
+    const verification = verifyPasswordResetToken({
+      rawToken,
+      storedHash: targetUser.passwordResetTokenHash,
+      expiresAt: targetUser.passwordResetExpiresAt,
+    });
+
+    if (!verification.valid) {
+      if (verification.reason === 'expired') {
+        await db
+          .update(users)
+          .set({
+            passwordResetTokenHash: null,
+            passwordResetExpiresAt: null,
+          })
+          .where(eq(users.id, targetUser.id));
+        return res.status(400).json({
+          error: 'Token reset kata sandi telah kedaluwarsa. Silakan minta tautan reset baru.',
+        });
+      }
+      return res.status(400).json({
+        error: 'Token reset tidak valid atau sudah digunakan.',
+      });
+    }
+
+    const newPasswordHash = await hashPasswordAsync(newPassword);
+
+    await db
+      .update(users)
+      .set({
+        password: '***',
+        passwordHash: newPasswordHash,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null,
+        tokenVersion: sql`${users.tokenVersion} + 1`,
+      })
+      .where(eq(users.id, targetUser.id));
+
+    dbLogger.info('Password reset completed via single-use email token', {
+      action: 'auth_reset_password_token',
+      userId: targetUser.id,
+    });
+
+    return res.json({
+      success: true,
+      message:
+        'Kata sandi berhasil diperbarui dan semua sesi perangkat sebelumnya telah dikeluarkan. Silakan masuk dengan kata sandi baru Anda.',
+    });
+  } catch (error: unknown) {
+    dbLogger.error('Reset password token error', error, { action: 'auth_reset_password_token' });
+    return res.status(500).json({
+      error: 'Gagal mengatur ulang kata sandi dengan token email.',
       details: 'Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.',
     });
   }
@@ -641,7 +806,7 @@ authRouter.get('/auth/recovery-codes/status', async (req, res) => {
       hasRecoveryCodes: remainingCount > 0,
       remainingCount,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Recovery code status error', error, { action: 'auth_recovery_status' });
     return res.status(500).json({ error: 'Gagal memeriksa status kode pemulihan.' });
   }
@@ -657,7 +822,9 @@ authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
     return res.status(401).json({ error: 'Sesi login tidak valid.' });
   }
   try {
-    const currentPassword = String(req.body?.currentPassword || '').trim();
+    const body = requireJsonObjectBody(req, res, 'Payload konfirmasi kata sandi tidak valid.');
+    if (!body) return;
+    const currentPassword = String(body.currentPassword || '').trim();
     if (!currentPassword) {
       return res.status(400).json({
         error: 'Masukkan kata sandi saat ini untuk mengonfirmasi pembuatan kode pemulihan baru.',
@@ -700,7 +867,7 @@ authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
       codes,
       remainingCount: codes.length,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Recovery code regenerate error', error, { action: 'auth_recovery_regenerate' });
     return res.status(500).json({ error: 'Gagal membuat kode pemulihan baru.' });
   }
@@ -708,9 +875,11 @@ authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
 
 // Real password reset using a one-time recovery code (rate-limited, consumes code atomically)
 authRouter.post('/auth/reset-password-with-recovery-code', async (req, res) => {
-  if (!enforceAuthRateLimit(req, res, 'forgot')) return;
+  if (!(await enforceAuthRateLimit(req, res, 'forgot'))) return;
   try {
-    const { identifier, recoveryCode, newPassword } = req.body || {};
+    const body = requireJsonObjectBody(req, res, 'Payload kode pemulihan tidak valid.');
+    if (!body) return;
+    const { identifier, recoveryCode, newPassword } = body;
     const cleanIdentifier = String(identifier || '').trim();
     const cleanCode = String(recoveryCode || '').trim();
     const cleanNewPassword = String(newPassword || '');
@@ -772,7 +941,7 @@ authRouter.post('/auth/reset-password-with-recovery-code', async (req, res) => {
       message: 'Kata sandi berhasil diatur ulang. Silakan masuk menggunakan kata sandi baru Anda.',
       remainingRecoveryCodes: consumption.remainingCount,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Recovery code password reset error', error, { action: 'auth_reset_recovery_code' });
     return res.status(500).json({
       error: 'Gagal mengatur ulang kata sandi. Silakan coba beberapa saat lagi.',
@@ -834,7 +1003,7 @@ authRouter.get('/auth/me', async (req, res) => {
       },
       sessionToken: refreshedToken,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('GET /auth/me error', error, { action: 'auth_me' });
     res.status(500).json({ error: 'Gagal memeriksa sesi aktif.' });
   }
@@ -854,8 +1023,10 @@ authRouter.post('/auth/change-password', async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
   }
   try {
-    const currentPassword = String(req.body?.currentPassword || '').trim();
-    const newPassword = String(req.body?.newPassword || '').trim();
+    const body = requireJsonObjectBody(req, res, 'Payload ubah kata sandi tidak valid.');
+    if (!body) return;
+    const currentPassword = String(body.currentPassword || '').trim();
+    const newPassword = String(body.newPassword || '').trim();
     if (!currentPassword || newPassword.length < 6) {
       return res.status(400).json({
         error: 'Password saat ini wajib diisi dan password baru minimal 6 karakter.',
@@ -897,7 +1068,7 @@ authRouter.post('/auth/change-password', async (req, res) => {
       message: 'Password berhasil diperbarui dan semua sesi di perangkat lain telah dicabut.',
       sessionToken: freshToken,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('Change password error', error, {
       action: 'auth_change_password',
       ownerUserId: session.userId,
@@ -916,10 +1087,12 @@ authRouter.delete('/me', async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
   }
   try {
-    const confirmText = String(req.body?.confirmText || '')
+    const body = requireJsonObjectBody(req, res, 'Payload konfirmasi penghapusan akun tidak valid.');
+    if (!body) return;
+    const confirmText = String(body.confirmText || '')
       .trim()
       .toUpperCase();
-    const password = String(req.body?.password || '').trim();
+    const password = String(body.password || '').trim();
     if (confirmText !== 'HAPUS AKUN') {
       return res.status(400).json({
         error: 'Ketik persis "HAPUS AKUN" untuk mengonfirmasi penghapusan akun permanen.',
@@ -965,7 +1138,7 @@ authRouter.delete('/me', async (req, res) => {
       success: true,
       message: 'Akun dan seluruh data terkait telah dihapus secara permanen.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     dbLogger.error('DELETE /me error', error, {
       action: 'delete_account',
       ownerUserId: session.userId,

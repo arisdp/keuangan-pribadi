@@ -7,7 +7,11 @@ import {
   MARKET_BUCKET_LABELS,
   RefinancingMarketBucket,
 } from "../../utils/debtRefinancing";
-import { parseGeminiJsonResponse } from "../geminiInteractions";
+import {
+  asRecord,
+  asRecordArray,
+  requireJsonObjectBody,
+} from "../payloadValidators";
 import {
   generateContentWithRetry,
   handleGeminiRouteError,
@@ -19,7 +23,9 @@ export const planningAndDebtRouter = express.Router();
 // 16. AI Budget Projection (3-Month Avg + Price Increase Trend -> Next Month Budget)
 planningAndDebtRouter.post("/ai-budget-projection", async (req, res) => {
   try {
-    const { targetMonthLabel, basisRangeLabel, monthLabels, categories } = req.body || {};
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const { targetMonthLabel, basisRangeLabel, monthLabels, categories } = body;
 
     if (!Array.isArray(categories) || categories.length === 0) {
       return res.status(400).json({
@@ -37,20 +43,20 @@ planningAndDebtRouter.post("/ai-budget-projection", async (req, res) => {
       },
     });
 
-    const compactCategories = categories.slice(0, 18).map((item: any) => ({
-      category: String(item?.category || "").trim() || "Lainnya",
-      monthlyAmounts: Array.isArray(item?.monthlyAmounts)
+    const compactCategories = asRecordArray(categories).slice(0, 18).map((item) => ({
+      category: String(item.category || "").trim() || "Lainnya",
+      monthlyAmounts: Array.isArray(item.monthlyAmounts)
         ? item.monthlyAmounts.slice(0, 3).map((v: unknown) => Math.max(0, Math.round(Number(v) || 0)))
         : [0, 0, 0],
-      threeMonthAvg: Math.max(0, Math.round(Number(item?.threeMonthAvg) || 0)),
-      activeMonthsCount: Math.max(1, Math.min(3, Number(item?.activeMonthsCount) || 1)),
-      txCount3Months: Math.max(1, Number(item?.txCount3Months) || 1),
-      avgTicketOverall: Math.max(0, Math.round(Number(item?.avgTicketOverall) || 0)),
-      ticketEscalationPct: Number(item?.ticketEscalationPct) || 0,
-      spendVelocityPct: Number(item?.spendVelocityPct) || 0,
-      historicalPriceTrendPct: Number(item?.historicalPriceTrendPct) || 0,
-      baselineProjectedBudget: Math.max(0, Math.round(Number(item?.baselineProjectedBudget) || 0)),
-      currentBudgetLimit: Math.max(0, Math.round(Number(item?.currentBudgetLimit) || 0)),
+      threeMonthAvg: Math.max(0, Math.round(Number(item.threeMonthAvg) || 0)),
+      activeMonthsCount: Math.max(1, Math.min(3, Number(item.activeMonthsCount) || 1)),
+      txCount3Months: Math.max(1, Number(item.txCount3Months) || 1),
+      avgTicketOverall: Math.max(0, Math.round(Number(item.avgTicketOverall) || 0)),
+      ticketEscalationPct: Number(item.ticketEscalationPct) || 0,
+      spendVelocityPct: Number(item.spendVelocityPct) || 0,
+      historicalPriceTrendPct: Number(item.historicalPriceTrendPct) || 0,
+      baselineProjectedBudget: Math.max(0, Math.round(Number(item.baselineProjectedBudget) || 0)),
+      currentBudgetLimit: Math.max(0, Math.round(Number(item.currentBudgetLimit) || 0)),
     }));
 
     const resolvedMonths = Array.isArray(monthLabels) && monthLabels.length === 3
@@ -137,14 +143,14 @@ Aturan Ketat:
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const rawProjections = Array.isArray(parsed?.projections) ? parsed.projections : [];
+    const parsed = asRecord(JSON.parse(rawText));
+    const rawProjections = asRecordArray(parsed.projections);
 
     const normalizedProjections = compactCategories.map((inputCat, idx) => {
       const match =
         rawProjections.find(
-          (p: any) =>
-            String(p?.category || "").trim().toLowerCase() === inputCat.category.toLowerCase()
+          (p) =>
+            String(p.category || "").trim().toLowerCase() === inputCat.category.toLowerCase()
         ) || rawProjections[idx];
 
       const rawPct = Number(match?.priceTrendAdjustmentPct);
@@ -182,10 +188,10 @@ Aturan Ketat:
 
     return res.json({
       headlineSummary:
-        String(parsed?.headlineSummary || "").trim() ||
+        String(parsed.headlineSummary || "").trim() ||
         `Proyeksi kebutuhan anggaran ${String(targetMonthLabel || "bulan depan")} disusun dari rata-rata 3 bulan terakhir dengan penyesuaian tren kenaikan biaya per kategori.`,
       macroInflationNote:
-        String(parsed?.macroInflationNote || "").trim() ||
+        String(parsed.macroInflationNote || "").trim() ||
         "Pantau kategori dengan tren kenaikan di atas rata-rata agar batas pengeluaran bulan depan tetap terjaga.",
       projections: normalizedProjections,
       generatedAt: new Date().toLocaleTimeString("id-ID", {
@@ -193,7 +199,7 @@ Aturan Ketat:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Budget Projection",
@@ -206,8 +212,11 @@ Aturan Ketat:
 // 17. AI Financial Insights (3 Key Spending Habit Highlights via gemini-4-hydrogen)
 planningAndDebtRouter.post("/ai-financial-insights", async (req, res) => {
   try {
-    const snapshot = req.body?.snapshot;
-    if (!snapshot || !snapshot.hasData || !Array.isArray(snapshot.topCategories) || snapshot.topCategories.length === 0) {
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const snapshot = asRecord(body.snapshot);
+    const snapshotTopCategories = asRecordArray(snapshot.topCategories);
+    if (!snapshot.hasData || snapshotTopCategories.length === 0) {
       return res.status(400).json({
         error: "Data pengeluaran bulan berjalan diperlukan untuk menyusun AI Financial Insights.",
       });
@@ -235,7 +244,7 @@ ${JSON.stringify(
         totalCurrentIncome: snapshot.totalCurrentIncome,
         totalCurrentSaving: snapshot.totalCurrentSaving,
         savingsRatePct: snapshot.savingsRatePct,
-        topCategories: (snapshot.topCategories || []).slice(0, 6),
+        topCategories: snapshotTopCategories.slice(0, 6),
         overBudgetCategories: snapshot.overBudgetCategories || [],
         activeGoalsCount: snapshot.activeGoalsCount || 0,
         totalGoalRemaining: snapshot.totalGoalRemaining || 0,
@@ -313,8 +322,8 @@ Aturan Ketat:
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const rawInsights = Array.isArray(parsed?.insights) ? parsed.insights.slice(0, 3) : [];
+    const parsed = asRecord(JSON.parse(rawText));
+    const rawInsights = asRecordArray(parsed.insights).slice(0, 3);
     if (rawInsights.length === 0) {
       return res.status(502).json({
         error: "Respons poin AI Financial Insights kosong. Silakan coba lagi.",
@@ -324,26 +333,26 @@ Aturan Ketat:
     const allowedTypes = new Set(["top_category", "habit_pattern", "savings_action"]);
     const defaultTypes = ["top_category", "habit_pattern", "savings_action"];
 
-    const normalizedInsights = rawInsights.map((item: any, idx: number) => {
-      const rawType = String(item?.type || "").trim();
+    const normalizedInsights = rawInsights.map((item, idx) => {
+      const rawType = String(item.type || "").trim();
       return {
         type: allowedTypes.has(rawType) ? rawType : defaultTypes[idx % 3],
-        category: String(item?.category || snapshot.topCategories[0]?.category || "Pengeluaran").trim(),
-        title: String(item?.title || `Poin Analisis ${idx + 1}`).trim(),
-        description: String(item?.description || "").trim(),
-        metricLabel: String(item?.metricLabel || "").trim(),
+        category: String(item.category || snapshotTopCategories[0]?.category || "Pengeluaran").trim(),
+        title: String(item.title || `Poin Analisis ${idx + 1}`).trim(),
+        description: String(item.description || "").trim(),
+        metricLabel: String(item.metricLabel || "").trim(),
       };
     });
 
     return res.json({
-      headline: String(parsed?.headline || "").trim(),
+      headline: String(parsed.headline || "").trim(),
       insights: normalizedInsights,
       generatedAt: new Date().toLocaleTimeString("id-ID", {
         hour: "2-digit",
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Financial Insights",
@@ -356,8 +365,11 @@ Aturan Ketat:
 // 18. AI Financial Goal Tracker (Monthly Saving Allocation Adjustment via gemini-4-hydrogen)
 planningAndDebtRouter.post("/ai-goal-tracker", async (req, res) => {
   try {
-    const evaluation = req.body?.evaluation;
-    if (!evaluation || !Array.isArray(evaluation.goals) || evaluation.goals.length === 0) {
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const evaluation = asRecord(body.evaluation);
+    const rawGoals = asRecordArray(evaluation.goals);
+    if (rawGoals.length === 0) {
       return res.status(400).json({
         error: "Minimal satu target tabungan atau investasi diperlukan untuk analisis Goal Tracker.",
       });
@@ -373,21 +385,25 @@ planningAndDebtRouter.post("/ai-goal-tracker", async (req, res) => {
       },
     });
 
-    const compactGoals = evaluation.goals.slice(0, 12).map((g: any) => ({
-      id: String(g?.id || ""),
-      title: String(g?.title || ""),
-      goalKind: g?.goalKind === "investment" ? "investment" : "saving",
-      category: String(g?.category || ""),
-      targetAmount: Math.max(0, Math.round(Number(g?.targetAmount) || 0)),
-      currentAmount: Math.max(0, Math.round(Number(g?.currentAmount) || 0)),
-      remainingAmount: Math.max(0, Math.round(Number(g?.remainingAmount) || 0)),
-      monthsRemaining: Math.max(1, Number(g?.monthsRemaining) || 1),
-      isOverdue: Boolean(g?.isOverdue),
-      requiredMonthlySaving: Math.max(0, Math.round(Number(g?.requiredMonthlySaving) || 0)),
-      actualMonthlySavingRate: Math.max(0, Math.round(Number(g?.actualMonthlySavingRate) || 0)),
-      monthlyGap: Math.max(0, Math.round(Number(g?.monthlyGap) || 0)),
-      status: String(g?.status || "behind"),
+    const compactGoals = rawGoals.slice(0, 12).map((g) => ({
+      id: String(g.id || ""),
+      title: String(g.title || ""),
+      goalKind: g.goalKind === "investment" ? "investment" : "saving",
+      category: String(g.category || ""),
+      targetAmount: Math.max(0, Math.round(Number(g.targetAmount) || 0)),
+      currentAmount: Math.max(0, Math.round(Number(g.currentAmount) || 0)),
+      remainingAmount: Math.max(0, Math.round(Number(g.remainingAmount) || 0)),
+      monthsRemaining: Math.max(1, Number(g.monthsRemaining) || 1),
+      isOverdue: Boolean(g.isOverdue),
+      requiredMonthlySaving: Math.max(0, Math.round(Number(g.requiredMonthlySaving) || 0)),
+      actualMonthlySavingRate: Math.max(0, Math.round(Number(g.actualMonthlySavingRate) || 0)),
+      monthlyGap: Math.max(0, Math.round(Number(g.monthlyGap) || 0)),
+      status: String(g.status || "behind"),
     }));
+
+    const trimCandidates = Array.isArray(evaluation.trimCandidateCategories)
+      ? evaluation.trimCandidateCategories.slice(0, 6)
+      : [];
 
     const prompt = `Anda adalah perencana keuangan pribadi Indonesia.
 Evaluasi progres target keuangan pengguna terhadap sisa waktu hingga tanggal target, lalu berikan rekomendasi penyesuaian alokasi tabungan/investasi bulanan yang realistis agar target yang tertinggal dapat tercapai.
@@ -400,7 +416,7 @@ Ringkasan Arus Kas & Tabungan 3 Bulan Terakhir:
 - Rata-rata Investasi Aktual/bln: ${Math.round(Number(evaluation.avgMonthlyInvestmentRate3M) || 0)}
 
 Pos Pengeluaran Terbesar yang Dapat Dievaluasi:
-${JSON.stringify((evaluation.trimCandidateCategories || []).slice(0, 6), null, 2)}
+${JSON.stringify(trimCandidates, null, 2)}
 
 Daftar Target Keuangan Pengguna:
 ${JSON.stringify(compactGoals, null, 2)}
@@ -474,12 +490,12 @@ Aturan Ketat:
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const rawRecs = Array.isArray(parsed?.recommendations) ? parsed.recommendations : [];
+    const parsed = asRecord(JSON.parse(rawText));
+    const rawRecs = asRecordArray(parsed.recommendations);
 
     const normalizedRecommendations = compactGoals.map((g, idx) => {
       const match =
-        rawRecs.find((r: any) => String(r?.goalId || "").trim() === g.id) || rawRecs[idx];
+        rawRecs.find((r) => String(r.goalId || "").trim() === g.id) || rawRecs[idx];
 
       const rawAlloc = Number(match?.recommendedMonthlyAllocation);
       const fallbackAlloc =
@@ -519,7 +535,7 @@ Aturan Ketat:
 
     return res.json({
       overallAssessment:
-        String(parsed?.overallAssessment || "").trim() ||
+        String(parsed.overallAssessment || "").trim() ||
         "Evaluasi progres target dan rekomendasi penyesuaian alokasi bulanan selesai disusun.",
       totalRecommendedMonthlySaving,
       recommendations: normalizedRecommendations,
@@ -528,7 +544,7 @@ Aturan Ketat:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Financial Goal Tracker",
@@ -541,8 +557,11 @@ Aturan Ketat:
 // 19. AI Deep Debt Strategy & Effective Interest Analysis (gemini-4-hydrogen)
 planningAndDebtRouter.post("/ai-debt-strategy", async (req, res) => {
   try {
-    const payload = req.body?.payload;
-    if (!payload || !Array.isArray(payload.debts) || payload.debts.length === 0) {
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const payload = asRecord(body.payload);
+    const rawDebts = asRecordArray(payload.debts);
+    if (rawDebts.length === 0) {
       return res.status(400).json({
         error: "Minimal satu pinjaman aktif diperlukan untuk analisis strategi utang AI.",
       });
@@ -558,27 +577,29 @@ planningAndDebtRouter.post("/ai-debt-strategy", async (req, res) => {
       },
     });
 
-    const compactDebts = payload.debts.slice(0, 15).map((d: any) => ({
-      id: String(d?.id || ""),
-      name: String(d?.name || ""),
-      category: String(d?.category || "Pinjaman"),
-      balance: Math.max(0, Math.round(Number(d?.balance) || 0)),
-      nominalApr: Number(d?.nominalApr) || 0,
-      effectiveApr: Number(d?.effectiveApr) || 0,
-      aprMethodNote: String(d?.aprMethodNote || ""),
-      interestTierLabel: String(d?.interestTierLabel || ""),
-      monthlyInterestCost: Math.max(0, Math.round(Number(d?.monthlyInterestCost) || 0)),
-      minPayment: Math.max(0, Math.round(Number(d?.minPayment) || 0)),
-      purpose: String(d?.purpose || "consumptive"),
+    const compactDebts = rawDebts.slice(0, 15).map((d) => ({
+      id: String(d.id || ""),
+      name: String(d.name || ""),
+      category: String(d.category || "Pinjaman"),
+      balance: Math.max(0, Math.round(Number(d.balance) || 0)),
+      nominalApr: Number(d.nominalApr) || 0,
+      effectiveApr: Number(d.effectiveApr) || 0,
+      aprMethodNote: String(d.aprMethodNote || ""),
+      interestTierLabel: String(d.interestTierLabel || ""),
+      monthlyInterestCost: Math.max(0, Math.round(Number(d.monthlyInterestCost) || 0)),
+      minPayment: Math.max(0, Math.round(Number(d.minPayment) || 0)),
+      purpose: String(d.purpose || "consumptive"),
     }));
 
-    const avalancheMonths = Math.max(0, Math.round(Number(payload?.avalancheSummary?.totalMonths) || 0));
-    const avalancheInterest = Math.max(0, Math.round(Number(payload?.avalancheSummary?.totalInterestPaid) || 0));
-    const snowballMonths = Math.max(0, Math.round(Number(payload?.snowballSummary?.totalMonths) || 0));
-    const snowballInterest = Math.max(0, Math.round(Number(payload?.snowballSummary?.totalInterestPaid) || 0));
-    const freeMonthlySurplus = Math.round(Number(payload?.freeMonthlySurplus) || 0);
-    const currentExtraMonthly = Math.max(0, Math.round(Number(payload?.currentExtraMonthly) || 0));
-    const totalMonthlyInterestBurn = Math.max(0, Math.round(Number(payload?.totalMonthlyInterestBurn) || 0));
+    const avalancheSummary = asRecord(payload.avalancheSummary);
+    const snowballSummary = asRecord(payload.snowballSummary);
+    const avalancheMonths = Math.max(0, Math.round(Number(avalancheSummary.totalMonths) || 0));
+    const avalancheInterest = Math.max(0, Math.round(Number(avalancheSummary.totalInterestPaid) || 0));
+    const snowballMonths = Math.max(0, Math.round(Number(snowballSummary.totalMonths) || 0));
+    const snowballInterest = Math.max(0, Math.round(Number(snowballSummary.totalInterestPaid) || 0));
+    const freeMonthlySurplus = Math.round(Number(payload.freeMonthlySurplus) || 0);
+    const currentExtraMonthly = Math.max(0, Math.round(Number(payload.currentExtraMonthly) || 0));
+    const totalMonthlyInterestBurn = Math.max(0, Math.round(Number(payload.totalMonthlyInterestBurn) || 0));
 
     const prompt = `Anda adalah penasihat restrukturisasi dan strategi pelunasan utang pribadi Indonesia.
 Tugas Anda adalah menganalisis daftar pinjaman aktif pengguna berdasarkan BUNGA EFEKTIF tahunan, beban bunga bulanan, sifat utang (konsumtif vs produktif), serta perbandingan matematis metode Debt Avalanche vs Debt Snowball.
@@ -677,34 +698,34 @@ Aturan Ketat:
       });
     }
 
-    const parsed = JSON.parse(rawText);
+    const parsed = asRecord(JSON.parse(rawText));
     const strategy: "avalanche" | "snowball" =
-      String(parsed?.recommendedStrategy || "").toLowerCase() === "snowball"
+      String(parsed.recommendedStrategy || "").toLowerCase() === "snowball"
         ? "snowball"
         : "avalanche";
 
     const highestFallback = compactDebts[0];
     const highestMatched =
-      compactDebts.find((d: any) => d.id === String(parsed?.highestInterestDebtId || "")) ||
+      compactDebts.find((d) => d.id === String(parsed.highestInterestDebtId || "")) ||
       highestFallback;
 
     const targetFallback =
       strategy === "snowball"
-        ? [...compactDebts].sort((a: any, b: any) => a.balance - b.balance)[0]
+        ? [...compactDebts].sort((a, b) => a.balance - b.balance)[0]
         : highestFallback;
     const targetMatched =
-      compactDebts.find((d: any) => d.id === String(parsed?.targetPriorityDebtId || "")) ||
+      compactDebts.find((d) => d.id === String(parsed.targetPriorityDebtId || "")) ||
       targetFallback;
 
-    const rawExtra = Number(parsed?.recommendedExtraMonthly);
+    const rawExtra = Number(parsed.recommendedExtraMonthly);
     const recommendedExtraMonthly =
       Number.isFinite(rawExtra) && rawExtra > 0
         ? Math.max(50000, Math.round(rawExtra / 50000) * 50000)
         : Math.max(100000, currentExtraMonthly || 250000);
 
-    const actionSteps = Array.isArray(parsed?.actionSteps)
+    const actionSteps = Array.isArray(parsed.actionSteps)
       ? parsed.actionSteps
-        .map((s: any) => String(s || "").trim())
+        .map((s: unknown) => String(s || "").trim())
         .filter(Boolean)
         .slice(0, 3)
       : [];
@@ -712,12 +733,12 @@ Aturan Ketat:
     return res.json({
       recommendedStrategy: strategy,
       strategyHeadline:
-        String(parsed?.strategyHeadline || "").trim() ||
+        String(parsed.strategyHeadline || "").trim() ||
         `Prioritaskan Strategi ${strategy === "avalanche" ? "Debt Avalanche" : "Debt Snowball"}`,
-      strategyRationale: String(parsed?.strategyRationale || "").trim(),
+      strategyRationale: String(parsed.strategyRationale || "").trim(),
       highestInterestDebtId: highestMatched.id,
       highestInterestDebtName: highestMatched.name,
-      highestInterestReason: String(parsed?.highestInterestReason || "").trim(),
+      highestInterestReason: String(parsed.highestInterestReason || "").trim(),
       targetPriorityDebtId: targetMatched.id,
       targetPriorityDebtName: targetMatched.name,
       recommendedExtraMonthly,
@@ -727,7 +748,7 @@ Aturan Ketat:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Debt Strategy",
@@ -740,8 +761,10 @@ Aturan Ketat:
 // 20. AI Monthly Cash Flow Surplus & Highest-Interest Debt Allocation Optimizer (gemini-4-hydrogen)
 planningAndDebtRouter.post("/ai-cashflow-debt-allocation", async (req, res) => {
   try {
-    const payload = req.body?.payload;
-    if (!payload || typeof payload !== "object") {
+    const body = requireJsonObjectBody(req, res);
+    if (!body) return;
+    const payload = asRecord(body.payload);
+    if (Object.keys(payload).length === 0) {
       return res.status(400).json({
         error: "Data ringkasan arus kas dan kewajiban aktif diperlukan untuk analisis AI.",
       });
@@ -864,41 +887,39 @@ Aturan Ketat:
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const rawPosture = String(parsed?.recommendedPosture || "").toLowerCase();
+    const parsed = asRecord(JSON.parse(rawText));
+    const rawPosture = String(parsed.recommendedPosture || "").toLowerCase();
     const recommendedPosture: "conservative" | "balanced" | "aggressive" =
       rawPosture === "conservative" || rawPosture === "aggressive"
         ? rawPosture
         : "balanced";
 
-    const expenseOptimizationIdeas = Array.isArray(parsed?.expenseOptimizationIdeas)
-      ? parsed.expenseOptimizationIdeas
-        .slice(0, 3)
-        .map((item: any) => ({
-          category: String(item?.category || "Pengeluaran").trim(),
-          suggestedMonthlySaving: Math.max(
-            0,
-            Math.round((Number(item?.suggestedMonthlySaving) || 0) / 25000) * 25000
-          ),
-          actionNote: String(item?.actionNote || "").trim(),
-        }))
-        .filter((item: any) => Boolean(item.actionNote))
-      : [];
+    const expenseOptimizationIdeas = asRecordArray(parsed.expenseOptimizationIdeas)
+      .slice(0, 3)
+      .map((item) => ({
+        category: String(item.category || "Pengeluaran").trim(),
+        suggestedMonthlySaving: Math.max(
+          0,
+          Math.round((Number(item.suggestedMonthlySaving) || 0) / 25000) * 25000
+        ),
+        actionNote: String(item.actionNote || "").trim(),
+      }))
+      .filter((item) => Boolean(item.actionNote));
 
-    const monthlyExecutionPlan = Array.isArray(parsed?.monthlyExecutionPlan)
+    const monthlyExecutionPlan = Array.isArray(parsed.monthlyExecutionPlan)
       ? parsed.monthlyExecutionPlan
-        .map((step: any) => String(step || "").trim())
+        .map((step: unknown) => String(step || "").trim())
         .filter(Boolean)
         .slice(0, 3)
       : [];
 
     return res.json({
       headline:
-        String(parsed?.headline || "").trim() ||
+        String(parsed.headline || "").trim() ||
         "Optimasi Surplus Arus Kas ke Utang Bunga Tertinggi",
-      cashflowVerdict: String(parsed?.cashflowVerdict || "").trim(),
+      cashflowVerdict: String(parsed.cashflowVerdict || "").trim(),
       recommendedPosture,
-      postureReason: String(parsed?.postureReason || "").trim(),
+      postureReason: String(parsed.postureReason || "").trim(),
       expenseOptimizationIdeas,
       monthlyExecutionPlan,
       generatedAt: new Date().toLocaleTimeString("id-ID", {
@@ -906,7 +927,7 @@ Aturan Ketat:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Cashflow Debt Allocation",
@@ -919,27 +940,28 @@ Aturan Ketat:
 // API Route - Dynamic Interest Savings Tip for Debt Acceleration Dashboard (Gemini Powered)
 planningAndDebtRouter.post("/debt-interest-savings-tip", async (req, res) => {
   try {
+    const payload = requireJsonObjectBody(req, res);
+    if (!payload) return;
+
     const apiKey = requireGeminiApiKey(res, "analisis Gemini lanjutan");
     if (!apiKey) return;
 
-    const payload = req.body || {};
-    const rawDebts = Array.isArray(payload.debts) ? payload.debts : [];
-    const sanitizedDebts = rawDebts
+    const sanitizedDebts = asRecordArray(payload.debts)
       .slice(0, 30)
-      .map((d: any) => {
-        const id = String(d?.id || "").trim().slice(0, 128);
-        const name = String(d?.name || "").trim().slice(0, 120);
-        const category = String(d?.category || "Pinjaman").trim().slice(0, 60);
-        const balance = Math.max(0, Math.round(Number(d?.balance) || 0));
+      .map((d) => {
+        const id = String(d.id || "").trim().slice(0, 128);
+        const name = String(d.name || "").trim().slice(0, 120);
+        const category = String(d.category || "Pinjaman").trim().slice(0, 60);
+        const balance = Math.max(0, Math.round(Number(d.balance) || 0));
         const effectiveApr = Math.max(
           0,
-          Math.min(500, Number((Number(d?.effectiveApr ?? d?.interestRate) || 0).toFixed(2)))
+          Math.min(500, Number((Number(d.effectiveApr ?? d.interestRate) || 0).toFixed(2)))
         );
-        const minPayment = Math.max(0, Math.round(Number(d?.minPayment) || 0));
+        const minPayment = Math.max(0, Math.round(Number(d.minPayment) || 0));
         const monthlyInterestCost = Math.max(
           0,
           Math.round(
-            Number(d?.monthlyInterestCost) || (balance * (effectiveApr / 100)) / 12
+            Number(d.monthlyInterestCost) || (balance * (effectiveApr / 100)) / 12
           )
         );
         return {
@@ -952,7 +974,7 @@ planningAndDebtRouter.post("/debt-interest-savings-tip", async (req, res) => {
           monthlyInterestCost,
         };
       })
-      .filter((d: any) => d.id && d.name && d.balance > 0);
+      .filter((d) => Boolean(d.id && d.name && d.balance > 0));
 
     if (sanitizedDebts.length === 0) {
       return res.status(400).json({
@@ -966,14 +988,12 @@ planningAndDebtRouter.post("/debt-interest-savings-tip", async (req, res) => {
         ? "snowball"
         : "avalanche";
     const extraMonthly = Math.max(0, Math.round(Number(payload.extraMonthly) || 0));
-    const sim = payload.simulationSummary && typeof payload.simulationSummary === "object"
-      ? payload.simulationSummary
-      : {};
+    const sim = asRecord(payload.simulationSummary);
 
     const simulationContext = {
-      totalActiveBalance: sanitizedDebts.reduce((s: number, d: any) => s + d.balance, 0),
+      totalActiveBalance: sanitizedDebts.reduce((s, d) => s + d.balance, 0),
       totalMonthlyInterestBurn: sanitizedDebts.reduce(
-        (s: number, d: any) => s + d.monthlyInterestCost,
+        (s, d) => s + d.monthlyInterestCost,
         0
       ),
       extraMonthlyPayment: extraMonthly,
@@ -1079,30 +1099,30 @@ Aturan Ketat:
       });
     }
 
-    const parsed = JSON.parse(rawText);
+    const parsed = asRecord(JSON.parse(rawText));
 
     // Ground returned targetDebtId strictly against sanitized input debts
-    const rawTargetId = String(parsed?.targetDebtId || "").trim();
+    const rawTargetId = String(parsed.targetDebtId || "").trim();
     const sortedByImpact = [...sanitizedDebts].sort(
-      (a: any, b: any) =>
+      (a, b) =>
         b.effectiveApr - a.effectiveApr ||
         b.monthlyInterestCost - a.monthlyInterestCost ||
         b.balance - a.balance
     );
     const matchedDebt =
-      sanitizedDebts.find((d: any) => d.id === rawTargetId) ||
+      sanitizedDebts.find((d) => d.id === rawTargetId) ||
       sanitizedDebts.find(
-        (d: any) => d.name.toLowerCase() === rawTargetId.toLowerCase()
+        (d) => d.name.toLowerCase() === rawTargetId.toLowerCase()
       ) ||
       sortedByImpact[0];
 
-    const rawStrategy = String(parsed?.recommendedStrategy || "").toLowerCase();
+    const rawStrategy = String(parsed.recommendedStrategy || "").toLowerCase();
     const recommendedStrategy: "avalanche" | "snowball" =
       rawStrategy === "snowball" ? "snowball" : "avalanche";
 
-    const actionSteps = Array.isArray(parsed?.actionSteps)
+    const actionSteps = Array.isArray(parsed.actionSteps)
       ? parsed.actionSteps
-        .map((step: any) => String(step || "").trim())
+        .map((step: unknown) => String(step || "").trim())
         .filter(Boolean)
         .slice(0, 3)
       : [];
@@ -1115,13 +1135,13 @@ Aturan Ketat:
       targetDebtApr: matchedDebt.effectiveApr,
       targetDebtMonthlyInterest: matchedDebt.monthlyInterestCost,
       headline:
-        String(parsed?.headline || "").trim() ||
+        String(parsed.headline || "").trim() ||
         `Prioritaskan ${matchedDebt.name} untuk Pangkas Bunga Terbesar`,
       recommendedStrategy,
-      rationale: String(parsed?.rationale || "").trim(),
-      impactSummary: String(parsed?.impactSummary || "").trim(),
+      rationale: String(parsed.rationale || "").trim(),
+      impactSummary: String(parsed.impactSummary || "").trim(),
       estimatedInterestImpactText: String(
-        parsed?.estimatedInterestImpactText || ""
+        parsed.estimatedInterestImpactText || ""
       ).trim(),
       actionSteps,
       generatedAt: new Date().toLocaleTimeString("id-ID", {
@@ -1129,7 +1149,7 @@ Aturan Ketat:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Debt Interest Savings Tip",
@@ -1143,25 +1163,26 @@ Aturan Ketat:
 // API Route - Refinancing Eligibility Calculator: Search-Grounded Market Interest Rates (Gemini + Google Search)
 planningAndDebtRouter.post("/debt-refinancing-rates", async (req, res) => {
   try {
+    const payload = requireJsonObjectBody(req, res);
+    if (!payload) return;
+
     const apiKey = requireGeminiApiKey(res, "Gemini Search Grounding");
     if (!apiKey) return;
 
-    const payload = req.body && typeof req.body === "object" ? req.body : {};
-    const rawDebts = Array.isArray(payload.debts) ? payload.debts : [];
     const region = String(payload.region || "Indonesia").trim().slice(0, 60) || "Indonesia";
 
-    const sanitizedDebts = rawDebts
+    const sanitizedDebts = asRecordArray(payload.debts)
       .slice(0, 30)
-      .map((d: any) => {
-        const id = String(d?.id || "").trim().slice(0, 128);
-        const name = String(d?.name || "").trim().slice(0, 120);
-        const category = String(d?.category || "Pinjaman").trim().slice(0, 60);
-        const balance = Math.max(0, Math.round(Number(d?.balance) || 0));
+      .map((d) => {
+        const id = String(d.id || "").trim().slice(0, 128);
+        const name = String(d.name || "").trim().slice(0, 120);
+        const category = String(d.category || "Pinjaman").trim().slice(0, 60);
+        const balance = Math.max(0, Math.round(Number(d.balance) || 0));
         const effectiveApr = Math.max(
           0,
-          Math.min(500, Number((Number(d?.effectiveApr ?? d?.interestRate) || 0).toFixed(2)))
+          Math.min(500, Number((Number(d.effectiveApr ?? d.interestRate) || 0).toFixed(2)))
         );
-        const minPayment = Math.max(0, Math.round(Number(d?.minPayment) || 0));
+        const minPayment = Math.max(0, Math.round(Number(d.minPayment) || 0));
         const bucket = classifyDebtMarketBucket(category, name);
         return {
           id,
@@ -1174,7 +1195,7 @@ planningAndDebtRouter.post("/debt-refinancing-rates", async (req, res) => {
           minPayment,
         };
       })
-      .filter((d: any) => d.id && d.name && d.balance > 0);
+      .filter((d) => Boolean(d.id && d.name && d.balance > 0));
 
     if (sanitizedDebts.length === 0) {
       return res.status(400).json({
@@ -1184,7 +1205,7 @@ planningAndDebtRouter.post("/debt-refinancing-rates", async (req, res) => {
     }
 
     const uniqueBuckets = Array.from(
-      new Set<RefinancingMarketBucket>(sanitizedDebts.map((d: any) => d.bucket))
+      new Set<RefinancingMarketBucket>(sanitizedDebts.map((d) => d.bucket))
     );
     const bucketListSummary = uniqueBuckets.map((b) => ({
       bucket: b,
@@ -1254,7 +1275,7 @@ Tugas Anda:
     });
 
     const rawText = (response.text || "").trim();
-    const parsed = extractJsonObjectFromGroundedText<any>(rawText);
+    const parsed = extractJsonObjectFromGroundedText<Record<string, unknown>>(rawText);
 
     if (!parsed || !Array.isArray(parsed.benchmarks)) {
       return res.status(502).json({
@@ -1263,39 +1284,50 @@ Tugas Anda:
       });
     }
 
-    const validBucketSet = new Set<string>(Object.keys(MARKET_BUCKET_LABELS));
-    const normalizedBenchmarks = new Map<RefinancingMarketBucket, any>();
+    interface NormalizedBenchmark {
+      bucket: RefinancingMarketBucket;
+      label: string;
+      typicalRateLow: number;
+      typicalRateHigh: number;
+      suggestedRefiApr: number;
+      typicalFeePct: number;
+      productExample: string;
+      notes: string;
+    }
 
-    for (const item of parsed.benchmarks) {
-      const rawBucket = String(item?.bucket || "").trim().toLowerCase();
+    const validBucketSet = new Set<string>(Object.keys(MARKET_BUCKET_LABELS));
+    const normalizedBenchmarks = new Map<RefinancingMarketBucket, NormalizedBenchmark>();
+
+    for (const item of asRecordArray(parsed.benchmarks)) {
+      const rawBucket = String(item.bucket || "").trim().toLowerCase();
       if (!validBucketSet.has(rawBucket)) continue;
       const bucket = rawBucket as RefinancingMarketBucket;
-      const low = Math.max(0, Math.min(100, Number(item?.typicalRateLow)));
+      const low = Math.max(0, Math.min(100, Number(item.typicalRateLow)));
       const high = Math.max(
         Number.isFinite(low) ? low : 0,
-        Math.min(100, Number(item?.typicalRateHigh))
+        Math.min(100, Number(item.typicalRateHigh))
       );
-      const suggestedRaw = Number(item?.suggestedRefiApr);
+      const suggestedRaw = Number(item.suggestedRefiApr);
       const suggested = Number.isFinite(suggestedRaw)
         ? Math.max(0, Math.min(100, Number(suggestedRaw.toFixed(2))))
         : Number.isFinite(low) && Number.isFinite(high)
           ? Number(((low + high) / 2).toFixed(2))
           : 0;
-      const feeRaw = Number(item?.typicalFeePct);
+      const feeRaw = Number(item.typicalFeePct);
       const feePct = Number.isFinite(feeRaw)
         ? Math.max(0, Math.min(20, Number(feeRaw.toFixed(2))))
         : DEFAULT_REFI_FEE_PCT_BY_BUCKET[bucket];
 
       normalizedBenchmarks.set(bucket, {
         bucket,
-        label: String(item?.label || MARKET_BUCKET_LABELS[bucket]).trim().slice(0, 80),
+        label: String(item.label || MARKET_BUCKET_LABELS[bucket]).trim().slice(0, 80),
         typicalRateLow: Number.isFinite(low) ? Number(low.toFixed(2)) : suggested,
         typicalRateHigh: Number.isFinite(high) ? Number(high.toFixed(2)) : suggested,
         suggestedRefiApr: suggested,
         typicalFeePct: feePct,
         productExample:
-          String(item?.productExample || MARKET_BUCKET_LABELS[bucket]).trim().slice(0, 100),
-        notes: String(item?.notes || "").trim().slice(0, 260),
+          String(item.productExample || MARKET_BUCKET_LABELS[bucket]).trim().slice(0, 100),
+        notes: String(item.notes || "").trim().slice(0, 260),
       });
     }
 
@@ -1307,29 +1339,27 @@ Tugas Anda:
       });
     }
 
-    const validDebtIds = new Set<string>(sanitizedDebts.map((d: any) => d.id));
-    const debtRecommendations = Array.isArray(parsed.debtRecommendations)
-      ? parsed.debtRecommendations
-        .map((rec: any) => {
-          const debtId = String(rec?.debtId || "").trim();
-          if (!validDebtIds.has(debtId)) return null;
-          const aprRaw = Number(rec?.suggestedMarketApr);
-          const suggestedMarketApr = Number.isFinite(aprRaw)
-            ? Math.max(0, Math.min(100, Number(aprRaw.toFixed(2))))
-            : undefined;
-          return {
-            debtId,
-            ...(suggestedMarketApr !== undefined ? { suggestedMarketApr } : {}),
-            refinancingOption: String(rec?.refinancingOption || "").trim().slice(0, 100),
-            rationale: String(rec?.rationale || "").trim().slice(0, 320),
-          };
-        })
-        .filter(Boolean)
-      : [];
+    const validDebtIds = new Set<string>(sanitizedDebts.map((d) => d.id));
+    const debtRecommendations = asRecordArray(parsed.debtRecommendations)
+      .map((rec) => {
+        const debtId = String(rec.debtId || "").trim();
+        if (!validDebtIds.has(debtId)) return null;
+        const aprRaw = Number(rec.suggestedMarketApr);
+        const suggestedMarketApr = Number.isFinite(aprRaw)
+          ? Math.max(0, Math.min(100, Number(aprRaw.toFixed(2))))
+          : undefined;
+        return {
+          debtId,
+          ...(suggestedMarketApr !== undefined ? { suggestedMarketApr } : {}),
+          refinancingOption: String(rec.refinancingOption || "").trim().slice(0, 100),
+          rationale: String(rec.rationale || "").trim().slice(0, 320),
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
 
     // Extract Google Search grounding citations & web search queries
-    const groundingMetadata: any = response.candidates?.[0]?.groundingMetadata || {};
-    const rawChunks = Array.isArray(groundingMetadata.groundingChunks)
+    const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
+    const rawChunks = Array.isArray(groundingMetadata?.groundingChunks)
       ? groundingMetadata.groundingChunks
       : [];
     const seenUris = new Set<string>();
@@ -1345,9 +1375,9 @@ Tugas Anda:
       if (groundingSources.length >= 8) break;
     }
 
-    const searchQueries = Array.isArray(groundingMetadata.webSearchQueries)
+    const searchQueries = Array.isArray(groundingMetadata?.webSearchQueries)
       ? groundingMetadata.webSearchQueries
-        .map((q: any) => String(q || "").trim())
+        .map((q) => String(q || "").trim())
         .filter(Boolean)
         .slice(0, 6)
       : [];
@@ -1367,7 +1397,7 @@ Tugas Anda:
         minute: "2-digit",
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleGeminiRouteError(
       res,
       "AI Debt Refinancing Rates",

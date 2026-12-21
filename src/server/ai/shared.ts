@@ -6,6 +6,7 @@ import {
   executeGeminiInteractionWithRetry,
   getGeminiErrorStatus,
   isGeminiApiKeyOrPermissionError,
+  type LegacyGenerateContentRequest,
 } from "../geminiInteractions";
 
 export async function generateContentWithRetry(
@@ -13,14 +14,16 @@ export async function generateContentWithRetry(
   request: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
   options?: { maxRetries?: number; baseDelayMs?: number; fallbackModel?: string }
 ) {
-  const interactionParams = buildInteractionParamsFromLegacyRequest(request as any);
+  const interactionParams = buildInteractionParamsFromLegacyRequest(
+    request as unknown as LegacyGenerateContentRequest
+  );
   return executeGeminiInteractionWithRetry(ai, interactionParams, options);
 }
 
 export function handleGeminiRouteError(
   res: express.Response,
   label: string,
-  error: any,
+  error: unknown,
   defaultMessage: string,
   options?: { includeCode?: boolean; fallbackStatus?: number }
 ) {
@@ -32,7 +35,7 @@ export function handleGeminiRouteError(
   const safeErr = formatSafeServerError(error);
 
   if (status === 503 || status === 429) {
-    console.log(`[${label}] Upstream transient HTTP ${status}:`, safeErr);
+    console.warn(`[${label}] Upstream transient HTTP ${status}:`, safeErr);
   } else {
     console.error(`[${label} Error]:`, safeErr);
   }

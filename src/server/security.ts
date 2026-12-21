@@ -389,9 +389,22 @@ export interface JournalValidationResult {
   checkedLines: number;
 }
 
+export interface JournalEntryLike {
+  id?: unknown;
+  date?: unknown;
+  [key: string]: unknown;
+}
+
+export interface JournalLineLike {
+  journalEntryId?: unknown;
+  coaCode?: unknown;
+  debit?: unknown;
+  credit?: unknown;
+}
+
 export function validateBalancedJournalPayload(
-  entries: any[],
-  lines: any[]
+  entries: readonly JournalEntryLike[],
+  lines: readonly JournalLineLike[]
 ): JournalValidationResult {
   const errors: string[] = [];
   const safeEntries = Array.isArray(entries) ? entries : [];
@@ -482,7 +495,29 @@ const stripUserPrefix = (rawId: unknown, userId: string): string => {
   return s.startsWith(prefix) ? s.slice(prefix.length) : s;
 };
 
-const buildTxAuditFingerprint = (tx: any, userId: string): string => {
+export interface AuditTransactionLike {
+  id?: unknown;
+  date?: unknown;
+  accountId?: unknown;
+  type?: unknown;
+  receiptType?: unknown;
+  category?: unknown;
+  amount?: unknown;
+  isAdjustment?: unknown;
+  coaDebitCode?: unknown;
+  coaCreditCode?: unknown;
+}
+
+export interface AuditClosingLike {
+  closingNumber?: unknown;
+  periodKey?: unknown;
+  periodStart?: unknown;
+  periodEnd?: unknown;
+  status?: unknown;
+  isPeriodLocked?: unknown;
+}
+
+const buildTxAuditFingerprint = (tx: AuditTransactionLike | null | undefined, userId: string): string => {
   const date = String(tx?.date || '').trim().slice(0, 10);
   const acc = stripUserPrefix(tx?.accountId, userId);
   const type = String(tx?.type || '').trim();
@@ -504,10 +539,10 @@ const buildTxAuditFingerprint = (tx: any, userId: string): string => {
  */
 export function validateLockedPeriodIntegrity(params: {
   userId: string;
-  existingTransactions: any[];
-  incomingTransactions: any[];
-  existingClosings: any[];
-  incomingClosings?: any[] | null;
+  existingTransactions: readonly AuditTransactionLike[];
+  incomingTransactions: readonly AuditTransactionLike[];
+  existingClosings: readonly AuditClosingLike[];
+  incomingClosings?: readonly AuditClosingLike[] | null;
   allowLockedPeriodReset?: boolean;
 }): LockedPeriodValidationResult {
   if (params.allowLockedPeriodReset) {
@@ -523,7 +558,7 @@ export function validateLockedPeriodIntegrity(params: {
 
   // If client explicitly sent incomingClosings, only enforce periods that REMAIN locked
   // (so reopening a closing period via UI passes cleanly).
-  const incomingClosingByKey = new Map<string, any>();
+  const incomingClosingByKey = new Map<string, AuditClosingLike>();
   if (Array.isArray(params.incomingClosings)) {
     params.incomingClosings.forEach((c) => {
       if (c?.periodKey) incomingClosingByKey.set(String(c.periodKey), c);
@@ -701,3 +736,52 @@ export async function consumeRecoveryCodeAsync(
     updatedJson: JSON.stringify(nextHashes),
   };
 }
+
+export const PASSWORD_RESET_TOKEN_TTL_MINUTES = 30;
+
+/**
+ * Generates a high-entropy 256-bit single-use password reset token along with its
+ * SHA-256 hex digest (only the digest is stored in PostgreSQL; the raw token is only sent by email).
+ */
+export function generatePasswordResetToken(ttlMinutes = PASSWORD_RESET_TOKEN_TTL_MINUTES): {
+  rawToken: string;
+  tokenHash: string;
+  expiresAt: Date;
+} {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashPasswordResetToken(rawToken);
+  const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+  return { rawToken, tokenHash, expiresAt };
+}
+
+export function hashPasswordResetToken(rawToken: string): string {
+  const clean = String(rawToken || '').trim();
+  return crypto.createHash('sha256').update(clean).digest('hex');
+}
+
+/**
+ * Constant-time verification of a single-use email password reset token against
+ * the stored SHA-256 digest and expiration timestamp.
+ */
+export function verifyPasswordResetToken(params: {
+  rawToken: string;
+  storedHash: string | null | undefined;
+  expiresAt: Date | string | null | undefined;
+  now?: Date;
+}): { valid: boolean; reason?: 'missing' | 'expired' | 'mismatch' } {
+  const clean = String(params.rawToken || '').trim();
+  if (!clean || !params.storedHash || !params.expiresAt) {
+    return { valid: false, reason: 'missing' };
+  }
+  const expiryDate = params.expiresAt instanceof Date ? params.expiresAt : new Date(params.expiresAt);
+  const nowDate = params.now ?? new Date();
+  if (Number.isNaN(expiryDate.getTime()) || expiryDate.getTime() <= nowDate.getTime()) {
+    return { valid: false, reason: 'expired' };
+  }
+  const candidateHash = hashPasswordResetToken(clean);
+  if (!constantTimeEquals(candidateHash, params.storedHash)) {
+    return { valid: false, reason: 'mismatch' };
+  }
+  return { valid: true };
+}
+

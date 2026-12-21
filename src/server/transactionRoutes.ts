@@ -1,7 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
 import { db } from '../db';
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
 import {
   accounts,
   journalEntries,
@@ -17,9 +17,16 @@ import { ensureTablesExist, withDbRetry } from './schemaMigration';
 import { createRequireWorkspacePermission } from './rbacMiddleware';
 import { canRolePerformAction } from '../utils/workspaceEntityEngine';
 import { buildTransactionJournal } from '../utils/accountingLedger';
-import type { Account, Transaction } from '../types';
+import type { AuthenticatedExpressRequest } from './sessionGuard';
+import { requireJsonObjectBody } from './payloadValidators';
+import type { Account, Transaction, WorkspaceRole } from '../types';
 
 export const transactionRouter = express.Router();
+
+type DbTransactionExecutor = Parameters<Parameters<typeof db.transaction>[0]>[0];
+interface AuthenticatedTransactionRequest extends AuthenticatedExpressRequest {
+  workspaceRole?: WorkspaceRole;
+}
 
 class SyncRevisionConflictError extends Error {
   currentRevision: number;
@@ -64,7 +71,7 @@ function parseExpectedRevision(req: express.Request): number | null {
 }
 
 async function lockAndBumpSyncRevision(
-  tx: any,
+  tx: DbTransactionExecutor,
   userId: string,
   expectedRevision?: number | null
 ): Promise<number> {
@@ -98,7 +105,7 @@ async function lockAndBumpSyncRevision(
 }
 
 async function applyIncrementalAccountBalanceDelta(
-  tx: any,
+  tx: DbTransactionExecutor,
   userId: string,
   accountId: string,
   signedDelta: number
@@ -120,7 +127,7 @@ async function applyIncrementalAccountBalanceDelta(
     signedDelta,
   });
 
-  const updateSet: Record<string, any> = {
+  const updateSet: { currentBalance: string; usedLimit?: string } = {
     currentBalance: String(nextBalance),
   };
   if (nextUsedLimit !== undefined) {
@@ -145,7 +152,7 @@ async function applyIncrementalAccountBalanceDelta(
 }
 
 async function upsertIncrementalTransactionJournal(
-  tx: any,
+  tx: DbTransactionExecutor,
   userId: string,
   plainTx: Transaction,
   accountObj: Account | null
@@ -177,12 +184,12 @@ async function upsertIncrementalTransactionJournal(
             : null,
       },
       userId
-    );
+    ) as typeof journalEntries.$inferInsert;
 
-    await tx.insert(journalEntries).values(encryptedEntry as any);
+    await tx.insert(journalEntries).values(encryptedEntry);
 
     const matchingLines = ledger.lines.filter((line) => line.journalEntryId === entry.id);
-    const lineValues = matchingLines.map((line, idx) => ({
+    const lineValues: Array<typeof journalLines.$inferInsert> = matchingLines.map((line, idx) => ({
       id: ensureStrictUserScopedId(`${entryId}-l${idx + 1}`, userId, 'jl', idx),
       userId,
       journalEntryId: entryId,
@@ -193,15 +200,15 @@ async function upsertIncrementalTransactionJournal(
     }));
 
     if (lineValues.length > 0) {
-      await tx.insert(journalLines).values(lineValues as any);
+      await tx.insert(journalLines).values(lineValues);
     }
   }
 }
 
 // Server-side paginated & filtered transactions endpoint (scales cleanly past 10,000+ rows)
-transactionRouter.get('/transactions', async (req, res) => {
+transactionRouter.get('/transactions', async (req: AuthenticatedTransactionRequest, res) => {
   try {
-    const userId = (req as any).userId as string;
+    const userId = String(req.userId || '');
     await withDbRetry(async () => {
       await ensureTablesExist();
     });
@@ -215,7 +222,7 @@ transactionRouter.get('/transactions', async (req, res) => {
     const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo.trim() : '';
     const searchQuery = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
 
-    const conditions: any[] = [eq(transactions.userId, userId)];
+    const conditions: SQL[] = [eq(transactions.userId, userId)];
     if (typeFilter && ['income', 'expense', 'saving', 'investment'].includes(typeFilter)) {
       conditions.push(eq(transactions.type, typeFilter));
     }
@@ -239,7 +246,7 @@ transactionRouter.get('/transactions', async (req, res) => {
       // Streaming chunked scan over encrypted descriptions — no arbitrary 5,000-row ceiling
       const CHUNK_SIZE = 1000;
       const targetOffset = (page - 1) * limit;
-      const pageItems: any[] = [];
+      const pageItems: Array<Record<string, unknown>> = [];
       let totalMatched = 0;
       let dbOffset = 0;
 
@@ -255,7 +262,7 @@ transactionRouter.get('/transactions', async (req, res) => {
         if (chunk.length === 0) break;
 
         for (const row of chunk) {
-          const decrypted: any = decryptTableRow('transactions', row, userId);
+          const decrypted = decryptTableRow('transactions', row, userId);
           const descText = String(decrypted.description || '').toLowerCase();
           const catText = String(decrypted.category || '').toLowerCase();
           if (descText.includes(searchQuery) || catText.includes(searchQuery)) {
@@ -307,7 +314,7 @@ transactionRouter.get('/transactions', async (req, res) => {
       items,
       pagination: { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('GET /transactions Error:', formatSafeServerError(error));
     return res.status(500).json({
       error: 'Gagal memuat daftar transaksi terpaginasi.',
@@ -319,10 +326,11 @@ transactionRouter.get('/transactions', async (req, res) => {
 transactionRouter.post(
   '/transactions',
   createRequireWorkspacePermission('write_transaction'),
-  async (req, res) => {
+  async (req: AuthenticatedTransactionRequest, res) => {
     try {
-      const userId = (req as any).userId as string;
-      const body = req.body || {};
+      const userId = String(req.userId || '');
+      const body = requireJsonObjectBody(req, res, 'Payload transaksi harus berupa objek JSON.');
+      if (!body) return;
       const expectedRevision = parseExpectedRevision(req);
       const date = typeof body.date === 'string' ? body.date.trim() : '';
       const type = typeof body.type === 'string' ? body.type.trim() : '';
@@ -388,14 +396,18 @@ transactionRouter.post(
         receiptStorageProvider:
           typeof body.receiptStorageProvider === 'string' ? body.receiptStorageProvider : null,
       };
-      const rowToInsert = encryptTableRow('transactions', plainRow, userId);
+      const rowToInsert = encryptTableRow(
+        'transactions',
+        plainRow,
+        userId
+      ) as typeof transactions.$inferInsert;
 
       const signedDelta = computeAccountSignedDelta(type, amount);
       let nextRevision = 1;
 
       await db.transaction(async (tx) => {
         nextRevision = await lockAndBumpSyncRevision(tx, userId, expectedRevision);
-        await tx.insert(transactions).values(rowToInsert as any);
+        await tx.insert(transactions).values(rowToInsert);
         const updatedAcc = await applyIncrementalAccountBalanceDelta(
           tx,
           userId,
@@ -424,7 +436,7 @@ transactionRouter.post(
         item: decryptTableRow('transactions', rowToInsert, userId),
         syncRevision: nextRevision,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof SyncRevisionConflictError) {
         return res.status(409).json({
           error: 'Data telah berubah di perangkat atau tab lain. Muat ulang sebelum menyimpan.',
@@ -441,9 +453,11 @@ transactionRouter.post(
 transactionRouter.patch(
   '/transactions/:id',
   createRequireWorkspacePermission('write_transaction'),
-  async (req, res) => {
+  async (req: AuthenticatedTransactionRequest, res) => {
     try {
-      const userId = (req as any).userId as string;
+      const userId = String(req.userId || '');
+      const body = requireJsonObjectBody(req, res, 'Payload pembaruan transaksi harus berupa objek JSON.');
+      if (!body) return;
       const expectedRevision = parseExpectedRevision(req);
       const rawId = String(req.params.id || '').trim();
       if (!rawId) return res.status(400).json({ error: 'ID transaksi wajib diisi.' });
@@ -464,8 +478,7 @@ transactionRouter.patch(
       }
 
       const existing = existingRows[0];
-      const existingDecrypted: any = decryptTableRow('transactions', existing, userId);
-      const body = req.body || {};
+      const existingDecrypted = decryptTableRow('transactions', existing, userId);
       const nextDate =
         typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date.trim())
           ? body.date.trim()
@@ -517,7 +530,7 @@ transactionRouter.patch(
           ? body.description.trim()
           : String(existingDecrypted.description || '');
 
-      const patch: Record<string, any> = {
+      const patch: Partial<typeof transactions.$inferInsert> = {
         date: nextDate,
         type: nextType,
         amount: String(nextAmount),
@@ -529,28 +542,38 @@ transactionRouter.patch(
       const oldDelta = computeAccountSignedDelta(existing.type, Number(existing.amount));
       const newDelta = computeAccountSignedDelta(nextType, nextAmount);
 
-      const encryptedPatch = encryptTableRow('transactions', patch, userId);
+      const encryptedPatch = encryptTableRow(
+        'transactions',
+        patch,
+        userId
+      ) as Partial<typeof transactions.$inferInsert>;
       let nextRevision = 1;
 
       await db.transaction(async (tx) => {
         nextRevision = await lockAndBumpSyncRevision(tx, userId, expectedRevision);
         await tx
           .update(transactions)
-          .set(encryptedPatch as any)
+          .set(encryptedPatch)
           .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)));
 
         let targetAccObj: Account | null = null;
         if (nextAccountId === existing.accountId) {
-          const balanceDiff = newDelta - oldDelta;
-          targetAccObj = await applyIncrementalAccountBalanceDelta(
-            tx,
-            userId,
-            existing.accountId,
-            Math.abs(balanceDiff) > 0.0001 ? balanceDiff : 0
-          );
+          if (existing.accountId) {
+            const balanceDiff = newDelta - oldDelta;
+            targetAccObj = await applyIncrementalAccountBalanceDelta(
+              tx,
+              userId,
+              existing.accountId,
+              Math.abs(balanceDiff) > 0.0001 ? balanceDiff : 0
+            );
+          }
         } else {
-          await applyIncrementalAccountBalanceDelta(tx, userId, existing.accountId, -oldDelta);
-          targetAccObj = await applyIncrementalAccountBalanceDelta(tx, userId, nextAccountId, newDelta);
+          if (existing.accountId) {
+            await applyIncrementalAccountBalanceDelta(tx, userId, existing.accountId, -oldDelta);
+          }
+          if (nextAccountId) {
+            targetAccObj = await applyIncrementalAccountBalanceDelta(tx, userId, nextAccountId, newDelta);
+          }
         }
 
         await upsertIncrementalTransactionJournal(
@@ -559,7 +582,7 @@ transactionRouter.patch(
           {
             id: scopedId,
             date: nextDate,
-            accountId: nextAccountId,
+            accountId: nextAccountId || '',
             type: nextType as Transaction['type'],
             category: nextCategory,
             description: nextDescription,
@@ -575,7 +598,7 @@ transactionRouter.patch(
         item: decryptTableRow('transactions', updated, userId),
         syncRevision: nextRevision,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof SyncRevisionConflictError) {
         return res.status(409).json({
           error: 'Data telah berubah di perangkat atau tab lain. Muat ulang sebelum menyimpan.',
@@ -592,11 +615,11 @@ transactionRouter.patch(
 transactionRouter.delete(
   '/transactions/:id',
   createRequireWorkspacePermission('write_transaction'),
-  async (req, res) => {
+  async (req: AuthenticatedTransactionRequest, res) => {
     try {
-      const userId = (req as any).userId as string;
+      const userId = String(req.userId || '');
       const expectedRevision = parseExpectedRevision(req);
-      const role = (req as any).workspaceRole;
+      const role = req.workspaceRole;
       if (!canRolePerformAction(role, 'write_transaction')) {
         return res.status(403).json({
           error: 'Akses ditolak untuk menghapus transaksi.',
@@ -652,11 +675,13 @@ transactionRouter.delete(
         await tx
           .delete(transactions)
           .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)));
-        await applyIncrementalAccountBalanceDelta(tx, userId, existing.accountId, revertDelta);
+        if (existing.accountId) {
+          await applyIncrementalAccountBalanceDelta(tx, userId, existing.accountId, revertDelta);
+        }
       });
 
       return res.json({ deleted: true, id: scopedId, syncRevision: nextRevision });
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof SyncRevisionConflictError) {
         return res.status(409).json({
           error: 'Data telah berubah di perangkat atau tab lain. Muat ulang sebelum menghapus.',

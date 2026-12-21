@@ -312,7 +312,7 @@ test('AC1: computeMonthlyClosingSnapshot reconstructs historical AS-OF periodEnd
   assert.equal(janSnap.workingCapital, 29_000_000);
 });
 
-test('AC2: evaluateMonthlyClosingGates automatically blocks Done when any of the 4 operational sub-ledgers has open issues', () => {
+test('AC2: evaluateMonthlyClosingGates blocks Done when trial balance is unbalanced or open adjustments remain', () => {
   const snap = computeMonthlyClosingSnapshot({
     periodKey: '2026-11',
     transactions: [],
@@ -339,56 +339,24 @@ test('AC2: evaluateMonthlyClosingGates automatically blocks Done when any of the
     financialPosition: 'Solven & rapi.',
   };
 
-  // Disputed Party Recon MUST block closing even when all manual switches say Yes
-  const blockedByParty = evaluateMonthlyClosingGates(ready, {
-    trialBalanceBalanced: true,
-    partyReconSummary: {
-      totalParties: 2,
-      doneCount: 1,
-      confirmedCount: 1,
-      disputedCount: 1,
-      unreconciledCount: 1,
-      totalAbsDifference: 250_000,
-      allDone: false,
-    },
+  // Unbalanced trial balance MUST block closing even when all manual switches say Yes
+  const blockedByTrialBalance = evaluateMonthlyClosingGates(ready, {
+    trialBalanceBalanced: false,
   });
-  assert.equal(blockedByParty.canClose, false);
-  assert.ok(blockedByParty.blockers.some((b) => b.includes('Disputed')));
+  assert.equal(blockedByTrialBalance.canClose, false);
+  assert.ok(blockedByTrialBalance.blockers.some((b) => b.includes('Neraca Saldo')));
 
-  // Petty Cash Short variance MUST block closing
-  const blockedByPettyCash = evaluateMonthlyClosingGates(ready, {
-    trialBalanceBalanced: true,
-    pettyCashSummary: {
-      totalEntries: 3,
-      totalCashIn: 2_000_000,
-      totalCashOut: 500_000,
-      closingBalance: 1_500_000,
-      cashLimit: 2_000_000,
-      withinLimit: true,
-      verifiedCount: 2,
-      countedCount: 1,
-      uncountedCount: 2,
-      varianceCount: 1,
-      latestCountDate: '2026-11-30',
-      latestCountVariance: 50_000,
-      latestVarianceStatus: 'Short',
-    },
-  });
-  assert.equal(blockedByPettyCash.canClose, false);
-  assert.ok(blockedByPettyCash.blockers.some((b) => b.includes('Kas Kecil')));
+  // Open adjustments MUST block closing
+  const blockedByOpenAdj = evaluateMonthlyClosingGates(
+    { ...ready, openAdjustments: 2 },
+    { trialBalanceBalanced: true }
+  );
+  assert.equal(blockedByOpenAdj.canClose, false);
+  assert.ok(blockedByOpenAdj.blockers.some((b) => b.includes('Open Adjustments')));
 
-  // Clean sub-ledgers pass cleanly
+  // Clean record with balanced trial balance passes cleanly
   const cleanEval = evaluateMonthlyClosingGates(ready, {
     trialBalanceBalanced: true,
-    partyReconSummary: {
-      totalParties: 2,
-      doneCount: 2,
-      confirmedCount: 2,
-      disputedCount: 0,
-      unreconciledCount: 0,
-      totalAbsDifference: 0,
-      allDone: true,
-    },
   });
   assert.equal(cleanEval.canClose, true);
 });
@@ -437,36 +405,20 @@ test('Paket C: evaluateMonthlyClosingGates in personal mode validates 6 personal
   personalReady.openAdjustments = 0;
   personalReady.financialPosition = 'Kas dan investasi pribadi sudah cocok.';
 
-  const pendingTdsSummary = {
-    recordCount: 1,
-    totalGrossBase: 10_000_000,
-    totalDeducted: 500_000,
-    totalDeposited: 0,
-    totalVariance: 500_000,
-    reconciledCount: 0,
-    varianceCount: 1,
-    pendingCount: 1,
-    doneCount: 0,
-    filedCount: 0,
-    allReconciled: false,
-  };
-
-  // Corporate-only gates remain Pending (tdsReconciled, partyLedgersReconciled, etc.)
+  // Personal mode validates 6 personal gates cleanly
   const personalEval = evaluateMonthlyClosingGates(personalReady, {
     mode: 'personal',
     trialBalanceBalanced: true,
-    tdsSummary: pendingTdsSummary,
   });
   assert.equal(personalEval.canClose, true);
   assert.equal(personalEval.totalGates, 10);
   assert.equal(personalEval.passedGates, 10);
 
-  // Advanced mode MUST still block when corporate gates or TDS are incomplete
+  // Advanced mode MUST still require the additional advanced closing gates
   const advancedEval = evaluateMonthlyClosingGates(personalReady, {
     mode: 'advanced',
     trialBalanceBalanced: true,
-    tdsSummary: pendingTdsSummary,
   });
   assert.equal(advancedEval.canClose, false);
-  assert.ok(advancedEval.blockers.some((b) => b.includes('TDS')));
+  assert.ok(advancedEval.blockers.length > 0);
 });

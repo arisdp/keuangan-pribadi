@@ -32,6 +32,11 @@ export async function resolveUserWorkspaceRole(userId: string): Promise<Workspac
   return normalizeWorkspaceRole(rows[0]?.role);
 }
 
+export interface WorkspaceAuthenticatedRequest extends Request {
+  userId?: string;
+  workspaceRole?: WorkspaceRole;
+}
+
 /**
  * Factory for Express RBAC middleware enforcing server-side role permissions.
  * Accepts an optional `roleResolver` for dependency injection in HTTP integration tests.
@@ -40,8 +45,8 @@ export function createRequireWorkspacePermission(
   action: WorkspacePermissionAction,
   roleResolver: (userId: string) => Promise<WorkspaceRole> = resolveUserWorkspaceRole
 ) {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    const userId = (req as any).userId as string | undefined;
+  return async (req: WorkspaceAuthenticatedRequest, res: Response, next: NextFunction) => {
+    const userId = req.userId;
     if (!userId) {
       return res.status(401).json({
         error: 'Sesi login Anda diperlukan untuk mengakses fitur ini.',
@@ -51,7 +56,7 @@ export function createRequireWorkspacePermission(
 
     try {
       const role = await roleResolver(userId);
-      (req as any).workspaceRole = role;
+      req.workspaceRole = role;
 
       if (!canRolePerformAction(role, action)) {
         return res.status(403).json({

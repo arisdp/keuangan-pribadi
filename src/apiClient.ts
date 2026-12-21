@@ -1,6 +1,60 @@
 import { showToast } from './utils/toast';
 import { secureStorage } from './utils/secureStorage';
 import { filterSensitiveLogText } from './utils/logger';
+import type { Transaction, WorkspaceRole } from './types';
+
+export class ApiClientError extends Error {
+  details: string;
+  isSystemError: boolean;
+
+  constructor(message: string, options: { details?: string; isSystemError?: boolean } = {}) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.details = options.details ?? '';
+    this.isSystemError = Boolean(options.isSystemError);
+  }
+}
+
+export interface AuthUserPayload {
+  id: string;
+  username: string;
+  email?: string;
+  fullName: string;
+  role?: WorkspaceRole;
+}
+
+export interface AuthSessionResponse {
+  success?: boolean;
+  authenticated?: boolean;
+  user?: AuthUserPayload;
+  sessionToken?: string;
+  message?: string;
+  error?: string;
+}
+
+interface HealthApiResponse {
+  status?: string;
+  database?: string;
+  details?: string;
+  timestamp?: string;
+  connection?: {
+    provider?: string;
+    configured?: boolean;
+    sslMode?: PostgresSslMode;
+    sslEnabled?: boolean;
+    isPooled?: boolean;
+  };
+}
+
+interface SyncApiResponse {
+  success?: boolean;
+  syncRevision?: number;
+  selective?: boolean;
+  appliedDomains?: string[];
+  currentRevision?: number;
+  code?: string;
+  error?: string;
+}
 
 export const DEFAULT_POSTGRES_PROVIDER = 'Neon PostgreSQL';
 export const DEFAULT_POSTGRES_SSL_MODE: PostgresSslMode = 'require';
@@ -90,7 +144,7 @@ export function isDatabaseOrSystemError(
  */
 export function sanitizeApiErrorResponse(input: {
   status?: number;
-  body?: any;
+  body?: unknown;
   rawText?: string;
   networkError?: unknown;
   fallbackValidationMessage?: string;
@@ -107,7 +161,10 @@ export function sanitizeApiErrorResponse(input: {
   }
 
   const statusCode = input.status;
-  const body = input.body && typeof input.body === 'object' ? input.body : null;
+  const body =
+    input.body && typeof input.body === 'object'
+      ? (input.body as Record<string, unknown>)
+      : null;
   const candidateCode = String(body?.sqlState || body?.code || '').trim().toUpperCase();
 
   const rawCombined = [
@@ -172,7 +229,7 @@ export function sanitizeApiErrorResponse(input: {
   };
 }
 
-interface InterceptedFetchResult<T = any> {
+interface InterceptedFetchResult<T = unknown> {
   ok: boolean;
   status: number;
   data: T | null;
@@ -241,7 +298,7 @@ export function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
  * Pembungkus fetch terpusat untuk seluruh panggilan di apiClient.ts
  * agar setiap respons error melewati interceptor penyensor database secara konsisten.
  */
-async function apiFetchJson<T = any>(
+async function apiFetchJson<T = unknown>(
   url: string,
   init?: RequestInit,
   fallbackValidationMessage?: string
@@ -259,7 +316,7 @@ async function apiFetchJson<T = any>(
   }
 
   let rawText = '';
-  let parsedBody: any = null;
+  let parsedBody: unknown = null;
   try {
     rawText = await res.text();
     parsedBody = rawText ? JSON.parse(rawText) : null;
@@ -271,7 +328,7 @@ async function apiFetchJson<T = any>(
     return {
       ok: false,
       status: res.status,
-      data: parsedBody,
+      data: parsedBody as T | null,
       error: sanitizeApiErrorResponse({
         status: res.status,
         body: parsedBody,
@@ -433,8 +490,13 @@ export const clearClientInteractionLogs = () => {
   } catch {}
 };
 
-export const fetchServerDbLogs = async (limit = 5, _userId?: string) => {
-  const result = await apiFetchJson<{ logs?: any[] }>(`/api/db/logs?limit=${limit}`);
+export const fetchServerDbLogs = async (
+  limit = 5,
+  _userId?: string
+): Promise<Array<Record<string, unknown>>> => {
+  const result = await apiFetchJson<{ logs?: Array<Record<string, unknown>> }>(
+    `/api/db/logs?limit=${limit}`
+  );
   if (!result.ok || !result.data) {
     return [];
   }
@@ -477,7 +539,7 @@ export const checkTableSchema = async (tableName = 'users'): Promise<TableSchema
 
 export interface UsersInspectionResult {
   success: boolean;
-  rows: any[];
+  rows: Array<Record<string, unknown>>;
   rowCount: number;
   fields: string[];
   error?: string;
@@ -559,16 +621,16 @@ export const checkPostgresHealth = async (): Promise<HealthCheckResult> => {
     return offlineResult;
   }
 
-  const result = await apiFetchJson<any>('/api/db/health', {
+  const result = await apiFetchJson<HealthApiResponse>('/api/db/health', {
     method: 'GET',
     cache: 'no-store',
     headers: buildSecureDbHeaders(),
   });
   const latencyMs = Date.now() - startTime;
-  const data = result.data || {};
+  const data: HealthApiResponse = result.data || {};
 
-  const connInfo = data.connection || activePostgresConfig;
-  if (data.connection) {
+  const connInfo = data.connection;
+  if (connInfo) {
     activePostgresConfig = {
       ...activePostgresConfig,
       provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
@@ -585,10 +647,10 @@ export const checkPostgresHealth = async (): Promise<HealthCheckResult> => {
       status: 'ok',
       database: 'connected',
       latencyMs,
-      provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
-      sslMode: connInfo.sslMode || activePostgresConfig.sslMode,
-      sslEnabled: connInfo.sslEnabled ?? true,
-      details: `Koneksi ke server API dan layanan database (SSL: ${connInfo.sslMode || DEFAULT_POSTGRES_SSL_MODE}) berjalan normal.`,
+      provider: connInfo?.provider || activePostgresConfig.provider || DEFAULT_POSTGRES_PROVIDER,
+      sslMode: connInfo?.sslMode || activePostgresConfig.sslMode,
+      sslEnabled: connInfo?.sslEnabled ?? true,
+      details: `Koneksi ke server API dan layanan database (SSL: ${connInfo?.sslMode || DEFAULT_POSTGRES_SSL_MODE}) berjalan normal.`,
       timestamp: data.timestamp || new Date().toISOString()
     };
     logClientInteraction({
@@ -608,9 +670,9 @@ export const checkPostgresHealth = async (): Promise<HealthCheckResult> => {
     status: isUnreachable ? 'unreachable' : 'error',
     database: 'disconnected',
     latencyMs,
-    provider: connInfo.provider || DEFAULT_POSTGRES_PROVIDER,
-    sslMode: connInfo.sslMode || activePostgresConfig.sslMode,
-    sslEnabled: connInfo.sslEnabled ?? true,
+    provider: connInfo?.provider || activePostgresConfig.provider || DEFAULT_POSTGRES_PROVIDER,
+    sslMode: connInfo?.sslMode || activePostgresConfig.sslMode,
+    sslEnabled: connInfo?.sslEnabled ?? true,
     details: safeDetails,
     timestamp: new Date().toISOString()
   };
@@ -627,8 +689,10 @@ export const checkPostgresHealth = async (): Promise<HealthCheckResult> => {
   return errResult;
 };
 
-export const loginUserPostgres = async (credentials: PostgresUserCredentials) => {
-  const result = await apiFetchJson<any>(
+export const loginUserPostgres = async (
+  credentials: PostgresUserCredentials
+): Promise<AuthSessionResponse | null> => {
+  const result = await apiFetchJson<AuthSessionResponse>(
     '/api/db/auth/login',
     {
       method: 'POST',
@@ -650,10 +714,10 @@ export const loginUserPostgres = async (credentials: PostgresUserCredentials) =>
       errorCode: intercepted.errorCode,
     });
 
-    const errObj: any = new Error(intercepted.userMessage);
-    errObj.details = intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '';
-    errObj.isSystemError = intercepted.isSystemError;
-    throw errObj;
+    throw new ApiClientError(intercepted.userMessage, {
+      details: intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '',
+      isSystemError: intercepted.isSystemError,
+    });
   }
 
   if (typeof result.data?.sessionToken === 'string') {
@@ -670,8 +734,13 @@ export const loginUserPostgres = async (credentials: PostgresUserCredentials) =>
   return result.data;
 };
 
-export const registerUserPostgres = async (userData: { username: string; password?: string; email?: string; fullName: string }) => {
-  const result = await apiFetchJson<any>(
+export const registerUserPostgres = async (userData: {
+  username: string;
+  password?: string;
+  email?: string;
+  fullName: string;
+}): Promise<AuthSessionResponse | null> => {
+  const result = await apiFetchJson<AuthSessionResponse>(
     '/api/db/auth/register',
     {
       method: 'POST',
@@ -693,10 +762,10 @@ export const registerUserPostgres = async (userData: { username: string; passwor
       errorCode: intercepted.errorCode,
     });
 
-    const errObj: any = new Error(intercepted.userMessage);
-    errObj.details = intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '';
-    errObj.isSystemError = intercepted.isSystemError;
-    throw errObj;
+    throw new ApiClientError(intercepted.userMessage, {
+      details: intercepted.isSystemError ? SYSTEM_ERROR_MESSAGE : '',
+      isSystemError: intercepted.isSystemError,
+    });
   }
 
   if (typeof result.data?.sessionToken === 'string') {
@@ -713,8 +782,16 @@ export const registerUserPostgres = async (userData: { username: string; passwor
   return result.data;
 };
 
-export const requestForgotPasswordPostgres = async (identifier: string) => {
-  const result = await apiFetchJson<any>(
+export interface ForgotPasswordResponse {
+  success: boolean;
+  message: string;
+  emailDeliveryConfigured?: boolean;
+}
+
+export const requestForgotPasswordPostgres = async (
+  identifier: string
+): Promise<ForgotPasswordResponse> => {
+  const result = await apiFetchJson<ForgotPasswordResponse>(
     '/api/db/auth/forgot-password',
     {
       method: 'POST',
@@ -726,7 +803,7 @@ export const requestForgotPasswordPostgres = async (identifier: string) => {
     'Gagal memproses permintaan pemulihan password.'
   );
 
-  if (!result.ok) {
+  if (!result.ok || !result.data) {
     const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
     logClientInteraction({
       action: 'POST /api/db/auth/forgot-password',
@@ -742,7 +819,50 @@ export const requestForgotPasswordPostgres = async (identifier: string) => {
     action: 'POST /api/db/auth/forgot-password',
     status: 'SUCCESS',
     statusCode: result.status,
-    message: 'Permintaan pemulihan password telah diproses'
+    message: 'Permintaan pemulihan password telah diproses',
+  });
+
+  return result.data;
+};
+
+export const resetPasswordWithEmailTokenPostgres = async (params: {
+  token: string;
+  newPassword: string;
+}): Promise<{ success: boolean; message: string }> => {
+  const result = await apiFetchJson<{ success: boolean; message: string }>(
+    '/api/db/auth/reset-password-token',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        token: params.token,
+        newPassword: params.newPassword,
+      }),
+    },
+    'Gagal mengatur ulang kata sandi dengan token email.'
+  );
+
+  if (!result.ok || !result.data) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
+    logClientInteraction({
+      action: 'POST /api/db/auth/reset-password-token',
+      status: 'FAILURE',
+      statusCode: result.status || undefined,
+      message: intercepted.isSystemError
+        ? SYSTEM_ERROR_MESSAGE
+        : 'Reset kata sandi dengan token email gagal',
+      errorCode: intercepted.errorCode,
+    });
+    throw new Error(intercepted.userMessage);
+  }
+
+  logClientInteraction({
+    action: 'POST /api/db/auth/reset-password-token',
+    status: 'SUCCESS',
+    statusCode: result.status,
+    message: 'Kata sandi berhasil diatur ulang via token email',
   });
 
   return result.data;
@@ -750,9 +870,9 @@ export const requestForgotPasswordPostgres = async (identifier: string) => {
 
 export const fetchCurrentSessionUser = async (): Promise<{
   authenticated: boolean;
-  user?: { id: string; username: string; email?: string; fullName: string; role?: 'owner' | 'finance' | 'auditor' };
+  user?: AuthUserPayload;
 }> => {
-  const result = await apiFetchJson<any>('/api/db/auth/me', {
+  const result = await apiFetchJson<AuthSessionResponse>('/api/db/auth/me', {
     method: 'GET',
     cache: 'no-store',
   });
@@ -772,7 +892,7 @@ export const fetchCurrentSessionUser = async (): Promise<{
 };
 
 export const logoutUserPostgres = async (): Promise<{ success: boolean }> => {
-  const result = await apiFetchJson<any>('/api/db/auth/logout', {
+  const result = await apiFetchJson<{ success?: boolean }>('/api/db/auth/logout', {
     method: 'POST',
     headers: buildSecureDbHeaders(),
   });
@@ -786,8 +906,11 @@ export const logoutUserPostgres = async (): Promise<{ success: boolean }> => {
   return { success: result.ok };
 };
 
-export const changePasswordPostgres = async (currentPassword: string, newPassword: string) => {
-  const result = await apiFetchJson<any>(
+export const changePasswordPostgres = async (
+  currentPassword: string,
+  newPassword: string
+): Promise<AuthSessionResponse | null> => {
+  const result = await apiFetchJson<AuthSessionResponse>(
     '/api/db/auth/change-password',
     {
       method: 'POST',
@@ -824,8 +947,11 @@ export const changePasswordPostgres = async (currentPassword: string, newPasswor
   return result.data;
 };
 
-export const deleteAccountPostgres = async (confirmText: string, password?: string) => {
-  const result = await apiFetchJson<any>(
+export const deleteAccountPostgres = async (
+  confirmText: string,
+  password?: string
+): Promise<{ success?: boolean; message?: string } | null> => {
+  const result = await apiFetchJson<{ success?: boolean; message?: string }>(
     '/api/db/me',
     {
       method: 'DELETE',
@@ -875,7 +1001,10 @@ export interface SyncToPostgresResult {
   isValidationError?: boolean;
 }
 
-export const syncToPostgres = async (data: any, userId: string): Promise<SyncToPostgresResult> => {
+export const syncToPostgres = async (
+  data: Record<string, unknown>,
+  userId: string
+): Promise<SyncToPostgresResult> => {
   if (!userId || typeof userId !== 'string' || !userId.trim()) {
     return { success: false, fallback: false, error: 'Sesi pengguna tidak valid.' };
   }
@@ -883,18 +1012,24 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
   const cleanUserId = userId.trim();
 
   // Enforce valid userId association (sensitive text fields including accountNumber are encrypted server-side with AES-256-GCM)
-  const sanitizedData = { ...data };
+  const sanitizedData: Record<string, unknown> = { ...data };
   if (Array.isArray(sanitizedData.accounts)) {
-    sanitizedData.accounts = sanitizedData.accounts.map((acc: any) => ({
-      ...acc,
-      userId: acc.userId && String(acc.userId).trim() ? String(acc.userId).trim() : cleanUserId
-    }));
+    sanitizedData.accounts = sanitizedData.accounts.map((acc) => {
+      const rec = acc && typeof acc === 'object' ? (acc as Record<string, unknown>) : {};
+      return {
+        ...rec,
+        userId: rec.userId && String(rec.userId).trim() ? String(rec.userId).trim() : cleanUserId,
+      };
+    });
   }
   if (Array.isArray(sanitizedData.transactions)) {
-    sanitizedData.transactions = sanitizedData.transactions.map((t: any) => ({
-      ...t,
-      userId: t.userId && String(t.userId).trim() ? String(t.userId).trim() : cleanUserId
-    }));
+    sanitizedData.transactions = sanitizedData.transactions.map((t) => {
+      const rec = t && typeof t === 'object' ? (t as Record<string, unknown>) : {};
+      return {
+        ...rec,
+        userId: rec.userId && String(rec.userId).trim() ? String(rec.userId).trim() : cleanUserId,
+      };
+    });
   }
 
   // Exponential backoff retry mechanism with global error response redaction
@@ -908,7 +1043,7 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
       await new Promise((resolve) => setTimeout(resolve, backoffDelay));
     }
 
-    const result = await apiFetchJson<any>('/api/db/sync', {
+    const result = await apiFetchJson<SyncApiResponse>('/api/db/sync', {
       method: 'POST',
       headers: buildSecureDbHeaders({
         'Content-Type': 'application/json',
@@ -1088,8 +1223,88 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
   return { success: false, fallback: false, error: lastErrorMsg };
 };
 
-export const syncFromPostgres = async (_userId?: string) => {
-  const result = await apiFetchJson<any>('/api/db/sync', {
+/**
+ * Emergency best-effort flush invoked on `pagehide` / `visibilitychange` (`hidden`) / `beforeunload`
+ * so recent changes waiting inside the debounce timer are dispatched before a tab closes.
+ * Uses `keepalive: true` when payload size is safely under the browser 64 KB keepalive ceiling.
+ */
+export const syncToPostgresKeepalive = (
+  data: Record<string, unknown>,
+  userId: string
+): boolean => {
+  if (!userId || typeof userId !== 'string' || !userId.trim()) {
+    return false;
+  }
+  const cleanUserId = userId.trim();
+  const sanitizedData: Record<string, unknown> = { ...data };
+  if (Array.isArray(sanitizedData.accounts)) {
+    sanitizedData.accounts = sanitizedData.accounts.map((acc) => {
+      const rec = acc && typeof acc === 'object' ? (acc as Record<string, unknown>) : {};
+      return {
+        ...rec,
+        userId: rec.userId && String(rec.userId).trim() ? String(rec.userId).trim() : cleanUserId,
+      };
+    });
+  }
+  if (Array.isArray(sanitizedData.transactions)) {
+    sanitizedData.transactions = sanitizedData.transactions.map((t) => {
+      const rec = t && typeof t === 'object' ? (t as Record<string, unknown>) : {};
+      return {
+        ...rec,
+        userId: rec.userId && String(rec.userId).trim() ? String(rec.userId).trim() : cleanUserId,
+      };
+    });
+  }
+
+  try {
+    const serialized = JSON.stringify(sanitizedData);
+    const byteLength =
+      typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(serialized).length
+        : serialized.length;
+    const useKeepalive = byteLength <= 60_000;
+
+    void apiFetch('/api/db/sync', {
+      method: 'POST',
+      headers: buildSecureDbHeaders({
+        'Content-Type': 'application/json',
+      }),
+      body: serialized,
+      ...(useKeepalive ? { keepalive: true } : {}),
+    }).catch(() => {
+      // Best-effort flush on tab teardown; silent catch avoids unhandled rejections during unload
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export interface SyncFromPostgresOptions {
+  /** ISO date YYYY-MM-DD lower bound for windowed hydration (e.g., last 24 months). */
+  sinceDate?: string;
+  /** Maximum number of recent transactions to hydrate in initial payload. */
+  limit?: number;
+  /** Explicitly request full historical hydration bypassing default window. */
+  includeAll?: boolean;
+}
+
+export const syncFromPostgres = async (
+  _userId?: string,
+  options?: SyncFromPostgresOptions
+) => {
+  const qs = new URLSearchParams();
+  if (options?.includeAll) {
+    qs.set('includeAll', '1');
+  } else {
+    if (options?.sinceDate) qs.set('sinceDate', options.sinceDate);
+    if (typeof options?.limit === 'number' && options.limit > 0) {
+      qs.set('limit', String(Math.floor(options.limit)));
+    }
+  }
+  const url = qs.toString() ? `/api/db/sync?${qs.toString()}` : '/api/db/sync';
+
+  const result = await apiFetchJson<Record<string, unknown>>(url, {
     headers: buildSecureDbHeaders()
   });
 
@@ -1299,7 +1514,7 @@ export interface PaginatedTransactionsQuery {
 }
 
 export interface PaginatedTransactionsResponse {
-  items: any[];
+  items: Transaction[];
   pagination: {
     page: number;
     limit: number;
@@ -1337,7 +1552,7 @@ export const fetchPaginatedTransactionsPostgres = async (
 
 export interface IncrementalTransactionCrudResult {
   ok: boolean;
-  item?: any;
+  item?: Transaction;
   deleted?: boolean;
   id?: string;
   syncRevision?: number;
@@ -1360,7 +1575,7 @@ export const createTransactionPostgres = async (payload: {
   expectedRevision?: number | null;
 }): Promise<IncrementalTransactionCrudResult> => {
   const result = await apiFetchJson<{
-    item?: any;
+    item?: Transaction;
     syncRevision?: number;
     currentRevision?: number;
     code?: string;
@@ -1400,7 +1615,7 @@ export const updateTransactionPostgres = async (
   }>
 ): Promise<IncrementalTransactionCrudResult> => {
   const result = await apiFetchJson<{
-    item?: any;
+    item?: Transaction;
     syncRevision?: number;
     currentRevision?: number;
     code?: string;

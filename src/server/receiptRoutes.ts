@@ -6,6 +6,8 @@ import { receiptAttachments } from '../db/schema';
 import { formatSafeServerError } from '../utils/dbLogger';
 import { ensureTablesExist, withDbRetry } from './schemaMigration';
 import { createRequireWorkspacePermission } from './rbacMiddleware';
+import type { AuthenticatedExpressRequest } from './sessionGuard';
+import { requireJsonObjectBody } from './payloadValidators';
 
 export const receiptRouter = express.Router();
 
@@ -113,10 +115,11 @@ const SAFE_RECEIPT_KEY_REGEX = /^rcpt_[A-Za-z0-9_-]{8,120}$/;
 receiptRouter.post(
   '/receipts',
   createRequireWorkspacePermission('write_transaction'),
-  async (req, res) => {
+  async (req: AuthenticatedExpressRequest, res) => {
     try {
-      const userId = (req as any).userId as string;
-      const body = req.body || {};
+      const userId = String(req.userId || '');
+      const body = requireJsonObjectBody(req, res, 'Payload unggahan struk harus berupa JSON.');
+      if (!body) return;
 
       const parsed = validateAndParseReceiptUpload(body.dataUrl, body.fileName);
       if (!parsed.valid || !parsed.mimeType || !parsed.base64Payload || !parsed.sizeBytes) {
@@ -153,16 +156,16 @@ receiptRouter.post(
         mimeType: parsed.mimeType,
         sizeBytes: parsed.sizeBytes,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('POST /receipts Error:', formatSafeServerError(error));
       return res.status(500).json({ error: 'Gagal mengunggah bukti struk ke server.' });
     }
   }
 );
 
-receiptRouter.get('/receipts/:key', async (req, res) => {
+receiptRouter.get('/receipts/:key', async (req: AuthenticatedExpressRequest, res) => {
   try {
-    const userId = (req as any).userId as string;
+    const userId = String(req.userId || '');
     const key = String(req.params.key || '').trim();
     if (!SAFE_RECEIPT_KEY_REGEX.test(key)) {
       return res.status(400).json({ error: 'Kunci bukti struk tidak valid.' });
@@ -190,7 +193,7 @@ receiptRouter.get('/receipts/:key', async (req, res) => {
       sizeBytes: row.sizeBytes,
       dataUrl: `data:${row.mimeType};base64,${row.dataBase64}`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('GET /receipts/:key Error:', formatSafeServerError(error));
     return res.status(500).json({ error: 'Gagal memuat bukti struk dari server.' });
   }
@@ -199,9 +202,9 @@ receiptRouter.get('/receipts/:key', async (req, res) => {
 receiptRouter.delete(
   '/receipts/:key',
   createRequireWorkspacePermission('write_transaction'),
-  async (req, res) => {
+  async (req: AuthenticatedExpressRequest, res) => {
     try {
-      const userId = (req as any).userId as string;
+      const userId = String(req.userId || '');
       const key = String(req.params.key || '').trim();
       if (!SAFE_RECEIPT_KEY_REGEX.test(key)) {
         return res.status(400).json({ error: 'Kunci bukti struk tidak valid.' });
@@ -216,7 +219,7 @@ receiptRouter.delete(
         .where(and(eq(receiptAttachments.userId, userId), eq(receiptAttachments.id, key)));
 
       return res.json({ deleted: true, storageKey: key });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('DELETE /receipts/:key Error:', formatSafeServerError(error));
       return res.status(500).json({ error: 'Gagal menghapus bukti struk.' });
     }

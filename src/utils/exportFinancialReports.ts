@@ -19,8 +19,6 @@ import {
   MonthlyClosingGateEvaluation,
   MonthlyClosingLiveSnapshot,
 } from './monthlyClosingAudit';
-import { MonthlyDayBookSummary, TdsPeriodSummary } from './dayBookAndTds';
-import { PartyReconSummary, PettyCashSummary } from './partyAndPettyCash';
 import {
   isOperatingIncome,
   isOperatingExpense,
@@ -1058,17 +1056,13 @@ export function exportMonthlyBalanceAndIncomePDF(params: {
 
 /**
  * Menghasilkan dokumen PDF vektor A4 Paket Tutup Buku Bulanan & Kesiapan Audit:
- * Ringkasan Kinerja & MoM, Matriks Gerbang Rekonsiliasi, Neraca Saldo, Day Book,
- * Bukti Potong Pajak (TDS/PPh), Cakupan Dokumen Sumber, dan Checklist Audit 10 Seksi.
+ * Ringkasan Kinerja & MoM, Matriks Gerbang Rekonsiliasi, Neraca Saldo,
+ * Cakupan Dokumen Sumber, dan Checklist Audit 10 Seksi.
  */
 export function exportMonthlyClosingPackPDF(params: {
   closing: MonthlyClosingStatement;
   snapshot: MonthlyClosingLiveSnapshot;
   gateEval: MonthlyClosingGateEvaluation;
-  dayBookSummary?: MonthlyDayBookSummary;
-  tdsSummary?: TdsPeriodSummary;
-  partyReconSummary?: PartyReconSummary;
-  pettyCashSummary?: PettyCashSummary;
   periodDocuments: SourceDocumentRecord[];
   auditItems: AuditPreparationItem[];
 }): string {
@@ -1076,10 +1070,6 @@ export function exportMonthlyClosingPackPDF(params: {
     closing,
     snapshot,
     gateEval,
-    dayBookSummary,
-    tdsSummary,
-    partyReconSummary,
-    pettyCashSummary,
     periodDocuments,
     auditItems,
   } = params;
@@ -1327,103 +1317,14 @@ export function exportMonthlyClosingPackPDF(params: {
   }
   y += 5;
 
-  // --- SECTION III (OPTIONAL): SUB-LEDGER TAMBAHAN ---
-  if (dayBookSummary || tdsSummary || pettyCashSummary || partyReconSummary) {
-    drawSectionHeading(
-      'BAGIAN III · RINGKASAN SUB-LEDGER TAMBAHAN',
-      `Periode ${closing.periodKey}`
-    );
-    if (dayBookSummary) {
-      drawKeyValueRow(
-        'Day Book — Hari Aktif / Terekonsiliasi / Verified Done',
-        `${dayBookSummary.activeDaysCount} hari / ${dayBookSummary.reconciledDaysCount} recon / ${dayBookSummary.verifiedDoneDaysCount} done`
-      );
-      drawKeyValueRow(
-        'Day Book — Total Kas Masuk / Keluar',
-        `+${formatRp(dayBookSummary.totalCashIn)} / -${formatRp(dayBookSummary.totalCashOut)}`,
-        { indent: true }
-      );
-      drawKeyValueRow(
-        'Day Book — Total Bank Masuk / Keluar',
-        `+${formatRp(dayBookSummary.totalBankIn)} / -${formatRp(dayBookSummary.totalBankOut)}`,
-        { indent: true }
-      );
-      drawKeyValueRow(
-        'Day Book — Total Digital Masuk / Keluar',
-        `+${formatRp(dayBookSummary.totalDigitalIn)} / -${formatRp(dayBookSummary.totalDigitalOut)}`,
-        { indent: true }
-      );
-      drawKeyValueRow(
-        'Day Book — Indikasi Duplikat / Hari Berselisih',
-        `${dayBookSummary.daysWithDuplicatesCount} hari duplikat · ${dayBookSummary.daysWithVarianceCount} hari selisih`,
-        {
-          valueColor:
-            dayBookSummary.daysWithDuplicatesCount === 0 && dayBookSummary.daysWithVarianceCount === 0
-              ? [6, 95, 70]
-              : [190, 18, 60],
-        }
-      );
-    }
-    if (tdsSummary) {
-      drawKeyValueRow(
-        'TDS / PPh — Total Potongan vs Setoran (NTPN)',
-        `${formatRp(tdsSummary.totalDeducted)} dipotong / ${formatRp(tdsSummary.totalDeposited)} disetor`
-      );
-      drawKeyValueRow(
-        'TDS / PPh — Selisih Buku Besar & Status Rekonsiliasi',
-        `${formatRp(tdsSummary.totalVariance)} (${tdsSummary.reconciledCount} recon, ${tdsSummary.varianceCount} variance, ${tdsSummary.pendingCount} pending)`,
-        {
-          bold: true,
-          fill: tdsSummary.allReconciled ? [236, 253, 245] : [255, 251, 235],
-          valueColor: tdsSummary.allReconciled ? [6, 95, 70] : [180, 83, 9],
-        }
-      );
-    }
-    if (pettyCashSummary) {
-      const countLabel =
-        pettyCashSummary.latestVarianceStatus === 'Not counted'
-          ? 'Belum Dihitung Fisik (Not counted)'
-          : `${pettyCashSummary.latestVarianceStatus}${
-              pettyCashSummary.latestCountVariance !== null
-                ? ` · Var ${formatRp(pettyCashSummary.latestCountVariance)}`
-                : ''
-            }`;
-      drawKeyValueRow(
-        'Kas Kecil (Petty Cash) — Saldo Berjalan & Batas Imprest',
-        `${formatRp(pettyCashSummary.closingBalance)} (${pettyCashSummary.withinLimit ? 'Within Limit' : 'Melebihi Limit'} · ${pettyCashSummary.verifiedCount}/${pettyCashSummary.totalEntries} verified)`
-      );
-      drawKeyValueRow('Kas Kecil — Status Hitung Fisik Terakhir', countLabel, {
-        valueColor:
-          pettyCashSummary.latestVarianceStatus === 'Matched'
-            ? [6, 95, 70]
-            : pettyCashSummary.latestVarianceStatus === 'Not counted'
-            ? [71, 85, 105]
-            : [190, 18, 60],
-      });
-    }
-    if (partyReconSummary) {
-      drawKeyValueRow(
-        'Rekonsiliasi Pihak (Bank, Kartu & Kreditur)',
-        `${partyReconSummary.doneCount}/${partyReconSummary.totalParties} Done · ${partyReconSummary.confirmedCount} Confirmed · ${partyReconSummary.disputedCount} Disputed · Selisih ${formatRp(partyReconSummary.totalAbsDifference)}`,
-        {
-          valueColor:
-            partyReconSummary.disputedCount === 0 && partyReconSummary.totalAbsDifference < 0.01
-              ? [6, 95, 70]
-              : [180, 83, 9],
-        }
-      );
-    }
-    y += 5;
-  }
-
-  // --- SECTION IV: DOKUMEN SUMBER & CHECKLIST AUDIT 10 SEKSI ---
+  // --- SECTION III: DOKUMEN SUMBER & CHECKLIST AUDIT 10 SEKSI ---
   const auditDone = auditItems.filter((a) => a.status === 'Done').length;
   const openQueries = auditItems.filter((a) => a.queryRaised === 'Yes' && a.status !== 'Done').length;
   const openAuditAdj = auditItems.filter(
     (a) => a.adjustmentRequired === 'Yes' && a.adjusted !== 'Yes'
   ).length;
   drawSectionHeading(
-    'BAGIAN IV · ARSIP DOKUMEN SUMBER & CHECKLIST AUDIT (10 SEKSI)',
+    'BAGIAN III · ARSIP DOKUMEN SUMBER & CHECKLIST AUDIT (10 SEKSI)',
     `${auditDone}/${auditItems.length} Item Audit Selesai`
   );
   drawKeyValueRow(

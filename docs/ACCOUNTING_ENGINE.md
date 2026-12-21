@@ -156,11 +156,10 @@ Keempat rasio standar *Certified Financial Planner* dihitung sebagai berikut:
 
 ## 9. Pajak Penghasilan (UU HPP 2026) & Zakat Mal / Profesi
 
-### 9.1 Kalkulator Pajak (`TaxCalculatorCard.tsx`)
-Menghitung estimasi pajak tahunan berdasarkan histori pemasukan tahun terpilih untuk 3 profil dengan **pemisahan penghasilan investasi PPh Final / Bebas Pajak (`final`/`exempt`, termasuk gain `4320`) vs penghasilan progresif (`progressive`)**:
+### 9.1 Kalkulator Pajak Penghasilan Pribadi (`TaxCalculatorCard.tsx`)
+Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun terpilih untuk **2 profil wajib pajak orang pribadi** dengan **pemisahan penghasilan investasi PPh Final / Bebas Pajak (`final`/`exempt`, termasuk gain `4320`) vs penghasilan progresif (`progressive`)**:
 1. **Karyawan (PPh 21)**: Pengurangan Biaya Jabatan (`5%` maks Rp 6.000.000/tahun) + pengurang tambahan → PTKP (`TK/0` Rp 54 jt s.d. `K/3` Rp 72 jt) → PKP dibulatkan ke bawah ribuan penuh (Pasal 17 ayat 4 UU PPh) → 5 lapis tarif progresif UU HPP (`5%`, `15%`, `25%`, `30%`, `35%`).
-2. **UMKM / PP 55 Tahun 2022**: Omzet bruto `<= Rp 500 Juta/tahun` dikenakan `0%` (Bebas Pajak), dan selisih omzet `> Rp 500 Juta` dikenakan PPh Final `0.5%`.
-3. **Pekerja Bebas / Freelance (NPPN 50%)**: Penghasilan neto `50%` dari bruto dikurangi pengurang tambahan dan PTKP → **5 lapis penuh tarif progresif UU HPP**.
+2. **Pekerja Bebas / Freelance (NPPN 50%)**: Penghasilan neto `50%` dari bruto dikurangi pengurang tambahan dan PTKP → **5 lapis penuh tarif progresif UU HPP**.
 
 ### 9.2 Kalkulator Zakat Mal & Zakat Profesi (`ZakatCalculatorCard.tsx` di `ReportsTab`)
 - **Zakat Mal (Harta — 2,5%)**: Menjumlahkan Kas/Bank + Portofolio Investasi (berbasis valuasi buyback NRV `getInvestmentEffectiveMarketValue`) + Dana Darurat, lalu **dikurangi utang jangka pendek jatuh tempo** (`calculateCreditPaylaterBills(accounts)`). Nisab mengacu pada **85 gram emas** (otomatis mendeteksi harga buyback emas portofolio bila tersedia).
