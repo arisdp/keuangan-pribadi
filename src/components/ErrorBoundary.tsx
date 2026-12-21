@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { AlertTriangle, RotateCcw, ShieldAlert } from 'lucide-react';
 import { logger } from '../utils/logger';
+import { isDynamicImportError } from '../utils/lazyWithRetry';
 
 interface Props {
   children: React.ReactNode;
@@ -34,6 +35,10 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   private handleReset = () => {
+    if (this.state.error && isDynamicImportError(this.state.error) && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, error: null, errorInfo: null });
     if (this.props.onReset) {
       this.props.onReset();

@@ -1,12 +1,14 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { LoginScreen } from './components/LoginScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { secureStorage } from './utils/secureStorage';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+import { PENDING_INITIAL_SEED_STORAGE_KEY } from './utils/authSessionConstants';
 import { User } from './types';
 
-const AuthenticatedApp = lazy(() => import('./App'));
+const AuthenticatedApp = lazyWithRetry(() => import('./App'));
 
-export const PENDING_INITIAL_SEED_STORAGE_KEY = 'nw_pending_initial_seed';
+export { PENDING_INITIAL_SEED_STORAGE_KEY };
 
 export interface InitialAuthTransition {
   user: User;

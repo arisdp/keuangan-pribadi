@@ -182,7 +182,7 @@ import {
   canRolePerformAction,
   WorkspacePermissionAction,
 } from './utils/workspaceEntityEngine';
-import { PENDING_INITIAL_SEED_STORAGE_KEY } from './AppShell';
+import { PENDING_INITIAL_SEED_STORAGE_KEY } from './utils/authSessionConstants';
 
 const TransactionsTab = lazy(() =>
   import('./components/TransactionsTab').then((m) => ({ default: m.TransactionsTab }))
