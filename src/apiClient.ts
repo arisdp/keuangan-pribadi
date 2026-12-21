@@ -327,9 +327,9 @@ export function parseSecurePostgresConfig(connectionUrl?: string): PostgresConne
     sslMode: rawSslMode,
     ssl: sslEnabled
       ? {
-          mode: rawSslMode,
-          rejectUnauthorized: isStrictVerify,
-        }
+        mode: rawSslMode,
+        rejectUnauthorized: isStrictVerify,
+      }
       : false,
     isPooled: host.includes('-pooler'),
     sanitizedUrl: `postgresql://***@protected-cloud-db?sslmode=${rawSslMode}`,
@@ -430,7 +430,7 @@ export const getClientInteractionLogs = (): ClientLogEntry[] => {
 export const clearClientInteractionLogs = () => {
   try {
     secureStorage.removeItem(CLIENT_LOGS_KEY);
-  } catch {}
+  } catch { }
 };
 
 export const fetchServerDbLogs = async (limit = 5, _userId?: string) => {
@@ -1038,7 +1038,7 @@ export const syncToPostgres = async (data: any, userId: string): Promise<SyncToP
         attempt++;
         try {
           await checkPostgresHealth();
-        } catch {}
+        } catch { }
         continue;
       }
 
@@ -1186,8 +1186,8 @@ export const fetchDebtInterestSavingsTip = async (
   if (!result.ok || !result.data || !result.data.targetDebtId) {
     const serverMsg =
       typeof result.data?.error === 'string' &&
-      result.data.error.trim() &&
-      !isDatabaseOrSystemError(result.data.error)
+        result.data.error.trim() &&
+        !isDatabaseOrSystemError(result.data.error)
         ? filterSensitiveLogText(result.data.error.trim())
         : null;
     const errorMessage =
@@ -1216,13 +1216,13 @@ export interface DebtRefinancingRatesRequest {
 
 export interface DebtRefinancingBenchmark {
   bucket:
-    | 'kpr'
-    | 'credit-card'
-    | 'paylater'
-    | 'personal-loan'
-    | 'vehicle-loan'
-    | 'business-loan'
-    | 'other';
+  | 'kpr'
+  | 'credit-card'
+  | 'paylater'
+  | 'personal-loan'
+  | 'vehicle-loan'
+  | 'business-loan'
+  | 'other';
   label: string;
   typicalRateLow: number;
   typicalRateHigh: number;
@@ -1273,8 +1273,8 @@ export const fetchDebtRefinancingRates = async (
   if (!result.ok || !result.data || !Array.isArray(result.data.benchmarks)) {
     const serverMsg =
       typeof result.data?.error === 'string' &&
-      result.data.error.trim() &&
-      !isDatabaseOrSystemError(result.data.error)
+        result.data.error.trim() &&
+        !isDatabaseOrSystemError(result.data.error)
         ? filterSensitiveLogText(result.data.error.trim())
         : null;
     const errorMessage =
@@ -1602,6 +1602,3 @@ export const deleteReceiptPostgres = async (storageKey: string): Promise<{ delet
   );
   return { deleted: Boolean(result.ok && result.data?.deleted) };
 };
-
-
-
