@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useTransition } from 'react';
 import { apiFetch } from '../../apiClient';
 import { readAiClientCache, writeAiClientCache } from '../../utils/aiClientCache';
-import { Transaction, Account, KprCoaMappingConfig } from '../../types';
+import { AppUiMode, Transaction, Account, KprCoaMappingConfig } from '../../types';
 import {
   CategoryNode,
   DEFAULT_CATEGORY_HIERARCHY,
@@ -93,6 +93,7 @@ interface LaporanLabaRugiProps {
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   periodIndex?: SankeyPeriodIndex;
+  uiMode?: AppUiMode;
   onExportMonthCSV?: (monthPoint: MonthlyIncomeStatementPoint) => void;
   onExportMonthPDF?: (monthPoint: MonthlyIncomeStatementPoint) => void;
   onSelectedMonthChange?: (monthPoint: MonthlyIncomeStatementPoint) => void;
@@ -167,10 +168,12 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   kprCoaMapping,
   periodIndex,
+  uiMode = 'advanced',
   onExportMonthCSV,
   onExportMonthPDF,
   onSelectedMonthChange,
 }) => {
+  const isPersonalMode = uiMode === 'personal';
   const [isPending, startTransition] = useTransition();
   const [periodRange, setPeriodRange] = useState<IncomeStatementPeriodRange>('6m');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
@@ -875,9 +878,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         coaList={coaList}
                         size="xs"
                       />
-                      <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
-                        [{coaInfo.coaCode}]
-                      </span>
+                      {!isPersonalMode && (
+                        <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
+                          [{coaInfo.coaCode}]
+                        </span>
+                      )}
                       <span
                         className={`truncate ${
                           isCatExpanded ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'
@@ -896,14 +901,16 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
                   {isCatExpanded && (
                     <div className="bg-slate-50/50">
-                      <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
-                        <span className="font-mono font-bold text-blue-700">
-                          [{coaInfo.coaCode}] {coaInfo.coaName}
-                        </span>
-                        {' · '}
-                        <span className="font-semibold text-slate-700">{coaInfo.reportName}:</span>{' '}
-                        {coaInfo.reportExplanation}
-                      </div>
+                      {!isPersonalMode && (
+                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
+                          <span className="font-mono font-bold text-blue-700">
+                            [{coaInfo.coaCode}] {coaInfo.coaName}
+                          </span>
+                          {' · '}
+                          <span className="font-semibold text-slate-700">{coaInfo.reportName}:</span>{' '}
+                          {coaInfo.reportExplanation}
+                        </div>
+                      )}
 
                       {cat.transactions.length === 0 ? (
                         <div className="px-3 py-2.5 text-xs text-slate-500">
@@ -1026,9 +1033,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       coaList={coaList}
                       size="xs"
                     />
-                    <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
-                      [{coaInfo.coaCode}]
-                    </span>
+                    {!isPersonalMode && (
+                      <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
+                        [{coaInfo.coaCode}]
+                      </span>
+                    )}
                     <span
                       className={`truncate ${
                         isExpanded ? 'font-bold text-slate-900' : 'font-medium text-slate-700'
@@ -1057,13 +1066,15 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
               {isExpanded && (
                 <div className="border-t border-slate-200 bg-white rounded-b-xl overflow-hidden">
-                  <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
-                    <span className="font-mono font-bold text-blue-700">
-                      [{coaInfo.coaCode}] {coaInfo.coaName}
-                    </span>
-                    {' · '}
-                    {coaInfo.reportExplanation}
-                  </div>
+                  {!isPersonalMode && (
+                    <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
+                      <span className="font-mono font-bold text-blue-700">
+                        [{coaInfo.coaCode}] {coaInfo.coaName}
+                      </span>
+                      {' · '}
+                      {coaInfo.reportExplanation}
+                    </div>
+                  )}
                   {txCount === 0 ? (
                     <div className="px-3 py-2.5 text-xs text-slate-500">
                       Tidak ada rincian transaksi untuk kategori ini.
@@ -1136,7 +1147,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Menghitung Pendapatan Operasional (COA 4xxx) dikurangi Beban Operasional & Bunga KPR (COA 5xxx). Transfer internal (1xxx) dan pelunasan pokok utang (2xxx) dikecualikan agar Laba Bersih tetap objektif.
+              {isPersonalMode
+                ? 'Menghitung total Pemasukan dikurangi Pengeluaran & Bunga KPR per kategori. Transfer antar dompet dan pelunasan pokok utang dikecualikan agar sisa kas bersih tetap akurat.'
+                : 'Menghitung Pendapatan Operasional (COA 4xxx) dikurangi Beban Operasional & Bunga KPR (COA 5xxx). Transfer internal (1xxx) dan pelunasan pokok utang (2xxx) dikecualikan agar Laba Bersih tetap objektif.'}
             </p>
           </div>
 
@@ -1222,7 +1235,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         type="text"
                         value={categorySearchQuery}
                         onChange={(e) => setCategorySearchQuery(e.target.value)}
-                        placeholder="Cari nama kategori atau kode COA (mis. 5100)..."
+                        placeholder={
+                        isPersonalMode
+                          ? 'Cari nama kategori (mis. Makan, Gaji)...'
+                          : 'Cari nama kategori atau kode COA (mis. 5100)...'
+                      }
                         className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                       {categorySearchQuery && (
@@ -1302,9 +1319,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate leading-tight">{opt.categoryName}</p>
-                                    <p className="text-xs text-slate-500 font-mono truncate">
-                                      [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
-                                    </p>
+                                    {!isPersonalMode && (
+                                      <p className="text-xs text-slate-500 font-mono truncate">
+                                        [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
                                 {opt.periodTotal > 0 && (
@@ -1357,9 +1376,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate leading-tight">{opt.categoryName}</p>
-                                    <p className="text-xs text-slate-500 font-mono truncate">
-                                      [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
-                                    </p>
+                                    {!isPersonalMode && (
+                                      <p className="text-xs text-slate-500 font-mono truncate">
+                                        [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
                                 {opt.periodTotal > 0 && (
@@ -1433,9 +1454,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       }`}
                       title="Klik untuk hapus dari filter"
                     >
-                      <span className="font-mono text-xs font-bold text-blue-700">
-                        [{coaCode}]
-                      </span>
+                      {!isPersonalMode && (
+                        <span className="font-mono text-xs font-bold text-blue-700">
+                          [{coaCode}]
+                        </span>
+                      )}
                       <span>{catName}</span>
                       <X className="h-3 w-3 text-slate-500" />
                     </button>
@@ -1450,7 +1473,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 Reset ke Semua Kategori
               </button>
             </div>
-            {singleSelectedSeries && (
+            {singleSelectedSeries && !isPersonalMode && (
               <p className="text-xs text-slate-600">
                 <span className="font-mono font-bold text-blue-700">
                   [{singleSelectedSeries.coaInfo.coaCode}] {singleSelectedSeries.coaInfo.coaName}
@@ -1641,7 +1664,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               {activeChartSeries.length > 1
                 ? `Perbandingan Tren Kategori Terpilih (${activePeriodMeta.badgeText})`
                 : singleSelectedSeries
-                ? `Tren Kategori: [${singleSelectedSeries.coaInfo.coaCode}] ${singleSelectedSeries.categoryName} (${activePeriodMeta.badgeText})`
+                ? isPersonalMode
+                  ? `Tren Kategori: ${singleSelectedSeries.categoryName} (${activePeriodMeta.badgeText})`
+                  : `Tren Kategori: [${singleSelectedSeries.coaInfo.coaCode}] ${singleSelectedSeries.categoryName} (${activePeriodMeta.badgeText})`
                 : `Tren Pertumbuhan Laba Bersih (${activePeriodMeta.badgeText})`}
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -1778,9 +1803,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                       className="w-2.5 h-2.5 rounded-full shrink-0"
                                       style={{ backgroundColor: s.color }}
                                     />
-                                    <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
-                                      [{s.coaInfo.coaCode}]
-                                    </span>
+                                    {!isPersonalMode && (
+                                      <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
+                                        [{s.coaInfo.coaCode}]
+                                      </span>
+                                    )}
                                     <span className="font-semibold text-slate-800 truncate max-w-[130px]">
                                       {s.categoryName}
                                     </span>
@@ -1881,7 +1908,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         key={s.dataKey}
                         type="monotone"
                         dataKey={s.dataKey}
-                        name={`[${s.coaInfo.coaCode}] ${s.categoryName}`}
+                        name={isPersonalMode ? s.categoryName : `[${s.coaInfo.coaCode}] ${s.categoryName}`}
                         stroke={s.color}
                         strokeOpacity={isSeriesActiveInHoveredMonth ? 1 : 0.14}
                         strokeWidth={
@@ -2021,9 +2048,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: s.color }}
                   />
-                  <span className="font-mono text-xs font-bold text-slate-500">
-                    [{s.coaInfo.coaCode}]
-                  </span>
+                  {!isPersonalMode && (
+                    <span className="font-mono text-xs font-bold text-slate-500">
+                      [{s.coaInfo.coaCode}]
+                    </span>
+                  )}
                   <span className="truncate max-w-[140px]">{s.categoryName}</span>
                   {hoveredSeriesVal !== null && (
                     <span className="font-mono tabular-nums text-xs font-bold text-slate-900 pl-0.5">
@@ -2141,9 +2170,11 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   className="w-2.5 h-2.5 rounded-xs shrink-0"
                                   style={{ backgroundColor: s.color }}
                                 />
-                                <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
-                                  [{s.coaInfo.coaCode}]
-                                </span>
+                                {!isPersonalMode && (
+                                  <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
+                                    [{s.coaInfo.coaCode}]
+                                  </span>
+                                )}
                                 <span className="text-slate-700 font-medium truncate max-w-[130px]">
                                   {s.categoryName}
                                 </span>
@@ -2209,7 +2240,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                   <Bar
                     key={`bar-${s.dataKey}`}
                     dataKey={s.dataKey}
-                    name={`[${s.coaInfo.coaCode}] ${s.categoryName}`}
+                    name={isPersonalMode ? s.categoryName : `[${s.coaInfo.coaCode}] ${s.categoryName}`}
                     fill={s.color}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={monthsCount > 8 ? 16 : 26}
@@ -2283,7 +2314,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 {isCategoryFilterActive && ' (Terfilter)'}
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                Klik baris bulan untuk menampilkan rincian kategori, kode COA, dan transaksi pemicunya.
+                {isPersonalMode
+                  ? 'Klik baris bulan untuk menampilkan rincian kategori dan transaksi pemicunya.'
+                  : 'Klik baris bulan untuk menampilkan rincian kategori, kode COA, dan transaksi pemicunya.'}
               </p>
             </div>
             <span className="text-xs font-semibold text-slate-500 shrink-0">
@@ -2398,7 +2431,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                                 <div>
                                   <p className="text-xs font-black text-slate-900">
-                                    Rincian Kategori, COA & Transaksi: {m.fullMonthLabel}
+                                    {isPersonalMode
+                                      ? `Rincian Kategori & Transaksi: ${m.fullMonthLabel}`
+                                      : `Rincian Kategori, COA & Transaksi: ${m.fullMonthLabel}`}
                                   </p>
                                   <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                                     {formatterIDR.format(m.totalIncome)} −{' '}
@@ -2416,7 +2451,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                       {formatterIDR.format(Math.abs(m.netProfitLoss))}
                                     </span>
                                     <span className="font-sans text-slate-500 ml-2">
-                                      · Klik kategori untuk buka penjelasan COA & transaksi
+                                      {isPersonalMode
+                                        ? '· Klik kategori untuk buka rincian transaksi'
+                                        : '· Klik kategori untuk buka penjelasan COA & transaksi'}
                                     </span>
                                   </p>
                                 </div>
@@ -2487,13 +2524,16 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
             <div>
               <p className="text-xs font-bold text-blue-700">
-                Rincian Kategori & COA Bulan Terpilih
+                {isPersonalMode ? 'Rincian Kategori Bulan Terpilih' : 'Rincian Kategori & COA Bulan Terpilih'}
               </p>
               <h4 className="text-base font-black text-slate-900 mt-0.5">
                 {selectedMonthData.fullMonthLabel}
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                {selectedMonthData.txCount} transaksi tercatat · Klik kategori untuk lihat pos COA & transaksi
+                {selectedMonthData.txCount} transaksi tercatat ·{' '}
+                {isPersonalMode
+                  ? 'Klik kategori untuk lihat rincian transaksi'
+                  : 'Klik kategori untuk lihat pos COA & transaksi'}
               </p>
               {hoveredMonthPoint && (
                 <p className="text-xs font-semibold text-blue-700 mt-1">
@@ -2594,7 +2634,8 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
             </p>
           </div>
 
-          {/* Compact Accounting Guide: How Master Categories & COA connect to this report */}
+          {/* Compact Accounting Guide: How Master Categories & COA connect to this report (Advanced Mode only) */}
+          {!isPersonalMode && (
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2 text-xs text-slate-600">
             <div className="flex items-center gap-1.5 font-extrabold text-slate-800">
               <Info className="h-3.5 w-3.5 text-blue-600 shrink-0" />
@@ -2615,6 +2656,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               </li>
             </ul>
           </div>
+          )}
         </div>
       </div>
     </div>

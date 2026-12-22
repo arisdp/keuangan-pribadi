@@ -44,6 +44,7 @@ export type CoaCategoryKind = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Exp
 export type CoaNormalBalanceKind = 'Debet' | 'Kredit';
 
 interface MasterCategoryCoaModalsProps {
+  isPersonalMode?: boolean;
   coaList: AccountCOA[];
   flatCategories: FlatCategoryOption[];
   allCategoryNames: string[];
@@ -122,6 +123,7 @@ interface MasterCategoryCoaModalsProps {
 }
 
 export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = ({
+  isPersonalMode = false,
   coaList,
   flatCategories,
   allCategoryNames,
@@ -263,22 +265,28 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
                 />
               </div>
 
-              <div>
-                <label className="block text-slate-600 font-bold mb-1">
-                  Tautkan ke Kode Perkiraan (COA) <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={newCategoryCoaCode}
-                  onChange={(e) => setNewCategoryCoaCode(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {coaList.map((coa) => (
-                    <option key={coa.code} value={coa.code}>
-                      [{coa.code}] {coa.name} ({coa.category})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {isPersonalMode ? (
+                <p className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
+                  Pengelompokan pembukuan diatur otomatis mengikuti grup induk kategori, sehingga Anda cukup mengisi nama dan ikon kategori.
+                </p>
+              ) : (
+                <div>
+                  <label className="block text-slate-600 font-bold mb-1">
+                    Tautkan ke Kode Perkiraan (COA) <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={newCategoryCoaCode}
+                    onChange={(e) => setNewCategoryCoaCode(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {coaList.map((coa) => (
+                      <option key={coa.code} value={coa.code}>
+                        [{coa.code}] {coa.name} ({coa.category})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-slate-600 font-bold mb-1">
@@ -363,31 +371,37 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
             </div>
 
             <form onSubmit={handleSaveCategoryCoaLink} className="space-y-4 text-xs">
-              <div>
-                <label className="block text-slate-600 font-bold mb-1">
-                  Kode Perkiraan COA Terhubung
-                </label>
-                <select
-                  value={editCatCoaCode}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    setEditCatCoaCode(code);
-                    const matchedCoa = coaList.find((c) => c.code === code);
-                    if (matchedCoa) {
-                      setEditCatExplanation(
-                        `Masuk ke [${matchedCoa.code}] ${matchedCoa.name}. ${getCoaReportScope(matchedCoa.category).impactSummary}`
-                      );
-                    }
-                  }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {coaList.map((coa) => (
-                    <option key={coa.code} value={coa.code}>
-                      [{coa.code}] {coa.name} ({coa.category})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {isPersonalMode ? (
+                <p className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
+                  Pengelompokan akuntansi kategori ini dikelola otomatis di belakang layar. Anda cukup menyesuaikan ikon atau catatan kategori.
+                </p>
+              ) : (
+                <div>
+                  <label className="block text-slate-600 font-bold mb-1">
+                    Kode Perkiraan COA Terhubung
+                  </label>
+                  <select
+                    value={editCatCoaCode}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setEditCatCoaCode(code);
+                      const matchedCoa = coaList.find((c) => c.code === code);
+                      if (matchedCoa) {
+                        setEditCatExplanation(
+                          `Masuk ke [${matchedCoa.code}] ${matchedCoa.name}. ${getCoaReportScope(matchedCoa.category).impactSummary}`
+                        );
+                      }
+                    }}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {coaList.map((coa) => (
+                      <option key={coa.code} value={coa.code}>
+                        [{coa.code}] {coa.name} ({coa.category})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-slate-600 font-bold mb-1">

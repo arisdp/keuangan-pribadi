@@ -1847,31 +1847,41 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     )}
                   </div>
 
-                  {/* Secondary Row: COA Mapping & Auto-Detected Brand */}
-                  <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
-                    <span
-                      className="text-xs font-mono tabular-nums font-semibold text-blue-700 break-words min-w-0"
-                      title={`${coaInfo.coaName} · ${coaInfo.reportName}`}
-                    >
-                      [{coaInfo.coaCode}] {coaInfo.coaName}
-                    </span>
+                  {/* Secondary Row: COA Mapping (Advanced Mode only) & Auto-Detected Brand */}
+                  {(!isPersonalMode ||
+                    (node.type !== 'type' &&
+                      !node.iconKey &&
+                      categoryVisual.kind === 'brand' &&
+                      categoryVisual.source === 'auto-brand')) && (
+                    <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
+                      {!isPersonalMode && (
+                        <span
+                          className="text-xs font-mono tabular-nums font-semibold text-blue-700 break-words min-w-0"
+                          title={`${coaInfo.coaName} · ${coaInfo.reportName}`}
+                        >
+                          [{coaInfo.coaCode}] {coaInfo.coaName}
+                        </span>
+                      )}
 
-                    {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
-                      <span
-                        className="text-xs font-medium text-blue-700 whitespace-nowrap"
-                        title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
-                      >
-                        Brand {categoryVisual.brand.shortLabel}
-                      </span>
-                    )}
-                  </div>
+                      {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
+                        <span
+                          className="text-xs font-medium text-blue-700 whitespace-nowrap"
+                          title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
+                        >
+                          Brand {categoryVisual.brand.shortLabel}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                  {/* Accounting & Report Explanation line */}
-                  <p className="text-xs text-slate-500 leading-snug line-clamp-2 sm:line-clamp-1 break-words">
-                    <span className="font-medium text-slate-600">{coaInfo.reportName}</span>
-                    {' · '}
-                    {coaInfo.reportExplanation}
-                  </p>
+                  {/* Accounting & Report Explanation line (Advanced Mode only) */}
+                  {!isPersonalMode && (
+                    <p className="text-xs text-slate-500 leading-snug line-clamp-2 sm:line-clamp-1 break-words">
+                      <span className="font-medium text-slate-600">{coaInfo.reportName}</span>
+                      {' · '}
+                      {coaInfo.reportExplanation}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -3237,6 +3247,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       </div>
 
       <MasterCategoryCoaModals
+        isPersonalMode={isPersonalMode}
         coaList={coaList}
         flatCategories={flatCategories}
         allCategoryNames={allCategoryNames}

@@ -1238,6 +1238,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             masterCategories={masterCategories}
             kprCoaMapping={kprCoaMapping}
             periodIndex={sankeyPeriodIndex}
+            uiMode={uiMode}
             onSelectedMonthChange={(pt: MonthlyIncomeStatementPoint) => {
               setSelectedIncomeMonthPoint((prev) =>
                 prev.monthKey === pt.monthKey && prev.fullMonthLabel === pt.fullMonthLabel

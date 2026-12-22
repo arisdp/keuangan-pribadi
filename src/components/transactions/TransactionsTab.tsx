@@ -598,7 +598,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           coaCode: item.coaCode,
           coaName: item.coaName,
           count: item.count,
-          reason: `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName} (COA ${item.coaCode})`,
+          reason:
+            uiMode === 'personal'
+              ? `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName}`
+              : `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName} (COA ${item.coaCode})`,
           isMasterCoa: true,
         };
       }
@@ -2123,7 +2126,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             setCategory(item.categoryName);
                             setHasManuallySelectedCategory(true);
                           }}
-                          title={`Otomatis masuk ke COA [${item.coaCode}] ${item.coaName}`}
+                          title={
+                          uiMode === 'personal'
+                            ? `Pilih kategori ${item.categoryName}`
+                            : `Otomatis masuk ke COA [${item.coaCode}] ${item.coaName}`
+                        }
                           className={`text-xs px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1.5 cursor-pointer ${
                             isSelected
                               ? 'bg-blue-600 text-white border-blue-600 shadow-xs'

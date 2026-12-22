@@ -675,10 +675,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       {
         groupName: 'Pengaturan & Audit',
         displayLabel: uiMode === 'personal' ? 'Pengaturan & Data' : 'Pengaturan & Audit',
-        items:
-          uiMode === 'advanced'
-            ? [{ id: 'master-categories', label: 'Master Kategori & COA', icon: FolderTree }]
-            : [],
+        items: [
+          {
+            id: 'master-categories',
+            label: uiMode === 'personal' ? 'Master Kategori' : 'Master Kategori & COA',
+            icon: FolderTree,
+          },
+        ],
       },
     ],
     [uiMode]
@@ -694,15 +697,12 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         // Ignore storage quota errors
       }
     }
-    if (nextMode === 'personal' && activeTab === 'master-categories') {
-      setActiveTab('dashboard');
-    }
     showToast({
       type: 'info',
       title: nextMode === 'personal' ? 'Mode Ringkas (Personal) Aktif' : 'Mode Akuntansi Lanjutan Aktif',
       message:
         nextMode === 'personal'
-          ? 'Tampilan disederhanakan untuk pembukuan pribadi harian. Fitur COA & audit tetap tersedia kapan saja lewat tombol mode.'
+          ? 'Tampilan fokus pada Kategori saja; pemetaan akuntansi (COA) berjalan otomatis di belakang layar.'
           : 'Fitur lengkap Akuntansi PSAK, Master COA, Buku Besar, dan Audit Integritas kini ditampilkan.',
       duration: 4000,
     });
