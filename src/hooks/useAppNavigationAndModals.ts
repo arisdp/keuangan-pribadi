@@ -95,7 +95,6 @@ export function useAppNavigationAndModals({
     useState<TransactionEntryIntent | null>(null);
   const [pendingTransactionSearch, setPendingTransactionSearch] = useState<string | null>(null);
   const [pendingFocusAccountId, setPendingFocusAccountId] = useState<string | null>(null);
-  const [pendingCoaSearch, setPendingCoaSearch] = useState<string | null>(null);
   const [pendingPayDebtId, setPendingPayDebtId] = useState<string | null>(null);
 
   // Navigation drawer & sidebar group collapse state
@@ -199,8 +198,6 @@ export function useAppNavigationAndModals({
     setPendingTransactionSearch,
     pendingFocusAccountId,
     setPendingFocusAccountId,
-    pendingCoaSearch,
-    setPendingCoaSearch,
     pendingPayDebtId,
     setPendingPayDebtId,
     mobileMenuOpen,

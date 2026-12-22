@@ -20,7 +20,6 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   resolveDisplayCategoryName,
 } from '../../categoryHierarchy';
-import { AccountCOA, CoaScanResult } from '../../coaUtils';
 import { getUiModeCopy } from '../../utils/navigationAndMode';
 import {
   DEFAULT_TAX_CONFIG,
@@ -111,6 +110,7 @@ import {
   calculateBalanceSheet,
   calculateFixedAssetValuation,
   getOperatingExpenseDetail,
+  LedgerAnomalyScanResult,
   MonthlyIncomeStatementPoint,
   normalizeAbsAmount,
   syncKprDebtsToFixedAssets,
@@ -151,7 +151,6 @@ interface ReportsTabProps {
   transactions: Transaction[];
   accounts: Account[];
   journalLines: JournalLine[];
-  coaList: AccountCOA[];
   budgets: CategoryBudget[];
   debts: Debt[];
   investments: InvestmentAsset[];
@@ -180,8 +179,8 @@ interface ReportsTabProps {
   onApplyAdjustments?: (entries: AdjustingEntryDraft[]) => void;
   onReverseAdjustment?: (txId: string) => void;
   onOpenIntegrityModal?: () => void;
-  coaScanResult?: CoaScanResult;
-  onRescanCoa?: () => CoaScanResult | void;
+  ledgerScanResult?: LedgerAnomalyScanResult;
+  onRescanLedger?: () => LedgerAnomalyScanResult | void;
   initialReport?: string | null;
   onConsumeInitialReport?: () => void;
   onActiveReportChange?: (reportId: string) => void;
@@ -200,7 +199,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   transactions,
   accounts,
   journalLines,
-  coaList,
   budgets,
   debts,
   investments,
@@ -229,8 +227,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onApplyAdjustments,
   onReverseAdjustment,
   onOpenIntegrityModal,
-  coaScanResult,
-  onRescanCoa,
+  ledgerScanResult,
+  onRescanLedger,
   initialReport = null,
   onConsumeInitialReport,
   onActiveReportChange,
@@ -1323,7 +1321,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <LaporanLabaRugi
             transactions={transactions}
             accounts={accounts}
-            coaList={coaList}
             masterCategories={masterCategories}
             kprCoaMapping={kprCoaMapping}
             periodIndex={sankeyPeriodIndex}
@@ -1354,7 +1351,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           transactions={transactions}
           investments={investments}
           debts={debts}
-          coaList={coaList}
           kprCoaMapping={kprCoaMapping}
           onApplyAdjustments={(entries) => onApplyAdjustments?.(entries)}
           onReverseAdjustment={(txId) => onReverseAdjustment?.(txId)}
@@ -1369,7 +1365,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           debts={debts}
           investments={investments}
           fixedAssets={fixedAssets}
-          coaList={coaList}
           masterCategories={masterCategories}
           referenceCatalog={referenceCatalog}
           currentUserName={currentUserName}
@@ -1505,7 +1500,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <IntegrityReport
             accounts={accounts}
             transactions={transactions}
-            coaList={coaList}
             masterCategories={masterCategories}
             investments={investments}
             debts={debts}
@@ -1515,8 +1509,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             netWorthSnapshots={netWorthSnapshots}
             fxRates={fxRates}
             onCaptureNetWorthSnapshot={onCaptureNetWorthSnapshot}
-            coaScanResult={coaScanResult}
-            onRescanCoa={onRescanCoa}
+            ledgerScanResult={ledgerScanResult}
+            onRescanLedger={onRescanLedger}
             onOpenIntegrityModal={onOpenIntegrityModal}
             onUpdateAccounts={onUpdateAccounts}
             onUpdateTransactions={onUpdateTransactions}

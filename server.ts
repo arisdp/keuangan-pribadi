@@ -11,6 +11,11 @@ import { createSharedRateLimiter } from "./src/server/sharedRateLimiter";
 import { createSessionAuthMiddleware } from "./src/server/sessionGuard";
 import { fxRouter } from "./src/server/fxRoutes";
 import { aiRouter } from "./src/server/aiRoutes";
+import {
+  createHttpCompressionMiddleware,
+  getProductionCspHeader,
+  getStaticAssetCacheControl,
+} from "./src/server/httpCompression";
 
 dotenv.config();
 
@@ -20,20 +25,19 @@ async function startServer() {
 
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
-  app.use((req, res, next) => {
+  app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (process.env.NODE_ENV === "production") {
       res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-      res.setHeader(
-        "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'"
-      );
+      res.setHeader("Content-Security-Policy", getProductionCspHeader());
     }
     next();
   });
 
+  app.use(createHttpCompressionMiddleware());
   app.use(express.json({ limit: "5mb" }));
 
   // Mount API router
@@ -220,8 +224,15 @@ export class ErrorOverlay extends (typeof HTMLElement !== 'undefined' ? HTMLElem
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.use(
+      express.static(distPath, {
+        setHeaders(res, filePath) {
+          res.setHeader("Cache-Control", getStaticAssetCacheControl(filePath));
+        },
+      })
+    );
+    app.get('*', (_req, res) => {
+      res.setHeader("Cache-Control", "no-cache");
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

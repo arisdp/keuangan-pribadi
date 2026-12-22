@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { computePaginationSlice } from '../components/ui/TablePaginationBar';
 import { hashAiPayload } from './aiClientCache';
 import { runGlobalSearch } from './globalSearchEngine';
-import { DEFAULT_COA_LIST } from '../coaUtils';
 import { Account, Transaction } from '../types';
 
 test('computePaginationSlice slices pages safely and clamps out-of-range page numbers', () => {
@@ -37,7 +36,7 @@ test('hashAiPayload produces stable deterministic hash for identical payloads an
   assert.ok(h1.length > 0);
 });
 
-test('runGlobalSearch finds quick actions, reports, accounts, COA codes, and transactions', () => {
+test('runGlobalSearch finds quick actions, reports, accounts, and transactions without COA results', () => {
   const accounts: Account[] = [
     {
       id: 'acc-bca',
@@ -59,33 +58,17 @@ test('runGlobalSearch finds quick actions, reports, accounts, COA codes, and tra
     },
   ];
 
-  const defaultResults = runGlobalSearch('', {
-    transactions,
-    accounts,
-    coaList: DEFAULT_COA_LIST,
-  });
+  const defaultResults = runGlobalSearch('', { transactions, accounts });
   assert.ok(defaultResults.some((r) => r.group === 'quick-action'));
   assert.ok(defaultResults.some((r) => r.group === 'menu'));
 
-  const txResults = runGlobalSearch('kenangan', {
-    transactions,
-    accounts,
-    coaList: DEFAULT_COA_LIST,
-  });
+  const txResults = runGlobalSearch('kenangan', { transactions, accounts });
   assert.equal(txResults.filter((r) => r.group === 'transaction').length, 1);
   assert.equal(txResults.find((r) => r.group === 'transaction')?.payload.kind, 'open-transaction');
 
-  const coaResults = runGlobalSearch('1100', {
-    transactions,
-    accounts,
-    coaList: DEFAULT_COA_LIST,
-  });
-  assert.ok(coaResults.some((r) => r.group === 'coa' && r.meta === '1100'));
+  const menuResults = runGlobalSearch('neraca', { transactions, accounts });
+  assert.ok(menuResults.some((r) => r.group === 'menu' && r.payload.kind === 'open-report'));
 
-  const accResults = runGlobalSearch('bca utama', {
-    transactions,
-    accounts,
-    coaList: DEFAULT_COA_LIST,
-  });
+  const accResults = runGlobalSearch('bca utama', { transactions, accounts });
   assert.ok(accResults.some((r) => r.group === 'account' && r.title === 'Tabungan BCA Utama'));
 });

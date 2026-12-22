@@ -1,12 +1,11 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Camera, Coins, Pencil, Trash2 } from 'lucide-react';
-import { Account, AppUiMode, KprCoaMappingConfig, Transaction } from '../../types';
+import { Account, Transaction } from '../../types';
 import {
   CategoryNode,
   resolveDisplayCategoryName,
 } from '../../categoryHierarchy';
-import type { AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { formatCurrencyAmount } from '../../utils/currencyFxEngine';
 
@@ -14,9 +13,6 @@ export interface TransactionDesktopTableProps {
   filteredTransactions: Transaction[];
   accounts: Account[];
   masterCategories?: CategoryNode[];
-  storedCoaList: AccountCOA[];
-  kprCoaMapping?: KprCoaMappingConfig;
-  uiMode: AppUiMode;
   selectedTxIds: Set<string>;
   setSelectedTxIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   newlyAddedTxIds: Set<string>;
@@ -32,9 +28,6 @@ export const TransactionDesktopTable: React.FC<TransactionDesktopTableProps> = (
   filteredTransactions,
   accounts,
   masterCategories,
-  storedCoaList,
-  kprCoaMapping,
-  uiMode,
   selectedTxIds,
   setSelectedTxIds,
   newlyAddedTxIds,

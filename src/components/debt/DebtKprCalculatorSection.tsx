@@ -604,11 +604,9 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                       />
                       <span className="text-xs text-slate-700 leading-snug">
                         <strong className="text-slate-900">
-                          Catat Sekaligus Jurnal Biaya Akad &amp; DP ke COA:
+                          Catat Sekaligus Biaya Akad &amp; Uang Muka (DP):
                         </strong>{' '}
-                        Otomatis memposting Uang Muka (COA {effectiveKprCoa.propertyAssetCode}),
-                        Provisi/Admin/Appraisal/Notaris (COA {effectiveKprCoa.provisiAdminLegalCode}),
-                        dan BPHTB/Asuransi (COA {effectiveKprCoa.taxInsuranceCode}).
+                        Otomatis mencatat Uang Muka Properti, Provisi/Admin/Appraisal/Notaris, dan BPHTB/Asuransi ke buku transaksi.
                       </span>
                     </label>
                   </div>
@@ -752,12 +750,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                       {formatterIDR.format(kprCalculation.totalInitialCashNeeded)}
                     </span>
                   </div>
-                  <div className="pt-1.5 border-t border-slate-700/60 text-xs font-mono tabular-nums text-slate-400">
-                    Pemetaan COA: Aset {effectiveKprCoa.propertyAssetCode} · Utang{' '}
-                    {effectiveKprCoa.principalLiabilityCode} · Bunga{' '}
-                    {effectiveKprCoa.interestExpenseCode} · Legal{' '}
-                    {effectiveKprCoa.provisiAdminLegalCode} · Pajak{' '}
-                    {effectiveKprCoa.taxInsuranceCode}
+                  <div className="pt-1.5 border-t border-slate-700/60 text-xs text-slate-400">
+                    Kategori Pencatatan: {effectiveKprCoa.disbursementIncomeCategory} ·{' '}
+                    {effectiveKprCoa.principalPaymentCategory} ·{' '}
+                    {effectiveKprCoa.interestExpenseCategory}
                   </div>
                 </div>
 

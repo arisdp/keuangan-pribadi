@@ -55,6 +55,10 @@ export interface NetWorthSnapshot {
   investmentValue: number;
   fixedAssetValue: number;
   emergencyFundValue: number;
+  /** Optional total IDR balance of non-IDR wallets at snapshot time for FX roll-forward reconciliation */
+  foreignCurrencyExposureIdr?: number;
+  /** Optional FX rates to IDR captured for held non-IDR currencies at snapshot time */
+  fxSnapshotRates?: Record<string, number>;
   source: 'manual' | 'batch_price_update';
   note?: string;
 }

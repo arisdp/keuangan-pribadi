@@ -1,7 +1,6 @@
 import React from 'react';
 import { Camera, Coins, Pencil, Trash2 } from 'lucide-react';
-import { Account, KprCoaMappingConfig, Transaction } from '../../types';
-import { AccountCOA } from '../../coaUtils';
+import { Account, Transaction } from '../../types';
 import { CategoryNode, resolveDisplayCategoryName } from '../../categoryHierarchy';
 import { formatCurrencyAmount } from '../../utils/currencyFxEngine';
 import { formatCurrencyIDR } from '../../utils/formatters';
@@ -11,8 +10,6 @@ export interface MobileTransactionCardListProps {
   transactions: Transaction[];
   accounts: Account[];
   masterCategories: CategoryNode[];
-  storedCoaList: AccountCOA[];
-  kprCoaMapping: KprCoaMappingConfig;
   selectedTxIds: Set<string>;
   newlyAddedTxIds: Set<string>;
   onToggleSelect: (txId: string, checked: boolean) => void;
@@ -27,8 +24,6 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
   transactions,
   accounts,
   masterCategories,
-  storedCoaList,
-  kprCoaMapping,
   selectedTxIds,
   newlyAddedTxIds,
   onToggleSelect,

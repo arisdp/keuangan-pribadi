@@ -8,7 +8,6 @@ import {
   flattenCategoryHierarchy,
   getUnifiedCategoryOptionsForType,
   groupUnifiedCategoryOptions,
-  resolveCategoryCoaInfo,
 } from '../../categoryHierarchy';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from '../ai/AiCategorizationAssistantPanel';
@@ -35,8 +34,7 @@ import { AiCategoryCleanupModal } from './AiCategoryCleanupModal';
 import { TransactionFilterPanel } from './TransactionFilterPanel';
 import { TransactionDesktopTable } from './TransactionDesktopTable';
 import { TransactionInvestmentLinkSection } from './TransactionInvestmentLinkSection';
-import { PlusCircle, Trash2, Calendar, FileText, ArrowUpRight, Wallet, Search, AlertTriangle, ShieldCheck, CheckCircle2, RefreshCw, SlidersHorizontal, X, ChevronDown, ChevronUp, Tag, TrendingUp, Award, Layers, Home, Download, Upload } from 'lucide-react';
-import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../../coaUtils';
+import { PlusCircle, Trash2, Calendar, FileText, ArrowUpRight, Wallet, Search, AlertTriangle, ShieldCheck, CheckCircle2, RefreshCw, SlidersHorizontal, X, ChevronDown, ChevronUp, Tag, TrendingUp, Award, Home, Download, Upload } from 'lucide-react';
 
 const BankStatementImportModal = lazy(() =>
   import('../modals/BankStatementImportModal').then((m) => ({ default: m.BankStatementImportModal }))
@@ -57,7 +55,7 @@ import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
 } from '../../utils/masterReferenceCatalog';
-import { DEFAULT_KPR_COA_MAPPING, resolveEffectiveKprCoaMapping, resolveTransactionCoaCodes } from '../../utils/kprPresets';
+import { DEFAULT_KPR_COA_MAPPING } from '../../utils/kprPresets';
 import { showToast } from '../../utils/toast';
 import { downloadCurrentMonthTransactionsSummaryCSV } from '../../utils/exportMonthlyTransactionsCsv';
 import {
@@ -83,7 +81,6 @@ interface TransactionsTabProps {
   investments: InvestmentAsset[];
   recurringTransactions?: RecurringTransaction[];
   masterCategories?: CategoryNode[];
-  coaList?: AccountCOA[];
   referenceCatalog?: MasterReferenceCatalog;
   kprCoaMapping?: KprCoaMappingConfig;
   preselectedPayDebtId?: string | null;
@@ -173,7 +170,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   investments = [],
   recurringTransactions = [],
   masterCategories = [],
-  coaList,
   referenceCatalog = DEFAULT_MASTER_REFERENCE_CATALOG,
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   preselectedPayDebtId = null,
@@ -452,12 +448,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     );
   }, [transactions]);
 
-  // Load Master COA list reactively from PostgreSQL-hydrated coaList prop (fallback to coaUtils store)
-  const storedCoaList = React.useMemo(
-    () => (coaList && coaList.length > 0 ? coaList : getStoredCoaList()),
-    [coaList]
-  );
-
   const debtCategoryOptions = React.useMemo(
     () =>
       referenceCatalog.debtCategories && referenceCatalog.debtCategories.length > 0
@@ -482,18 +472,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     [referenceCatalog.investmentUnits]
   );
 
-  // Unified Category Options (Master Kategori + otomatis terhubung ke Master COA) per Transaction Type
+  // Unified Category Options from Master Kategori per Transaction Type
   const unifiedCategoryOptions = React.useMemo(
     () =>
       getUnifiedCategoryOptionsForType({
         transactionType: type,
         masterCategories,
-        coaList: storedCoaList,
         transactions,
         budgets,
-        kprCoaMapping,
       }),
-    [type, masterCategories, storedCoaList, transactions, budgets, kprCoaMapping]
+    [type, masterCategories, transactions, budgets]
   );
 
   const unifiedCategoryGroups = React.useMemo(
@@ -501,38 +489,24 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     [unifiedCategoryOptions]
   );
 
-  const selectedCategoryCoaInfo = React.useMemo(
-    () =>
-      resolveCategoryCoaInfo(
-        category,
-        masterCategories,
-        storedCoaList,
-        kprCoaMapping,
-        type === 'income' ? 'income' : 'expense'
-      ),
-    [category, masterCategories, storedCoaList, kprCoaMapping, type]
-  );
-
   // Top Frequent Unified Categories per Transaction Type based on usage history
-  const masterCoaCategoryAutosuggestions = React.useMemo(() => {
+  const categoryAutosuggestions = React.useMemo(() => {
     const mapped = unifiedCategoryOptions.map((opt) => ({
-      coaCode: opt.coaCode,
-      coaName: opt.coaName,
       categoryName: opt.name,
+      groupName: opt.groupName,
       description: opt.description,
       reportName: opt.reportName,
       count: opt.usageCount,
-      isMasterCoa: true,
     }));
 
     return mapped.sort((a, b) => {
       if (b.count !== a.count) return b.count - a.count;
-      return a.coaCode.localeCompare(b.coaCode);
+      return a.categoryName.localeCompare(b.categoryName);
     });
   }, [unifiedCategoryOptions]);
 
-  // Match Description with Unified Category + Linked COA & Historical Transactions for Autosuggestion
-  const masterCoaDescriptionSuggestion = React.useMemo(() => {
+  // Match Description with Master Kategori & Historical Transactions for Autosuggestion
+  const descriptionCategorySuggestion = React.useMemo(() => {
     const query = description.trim().toLowerCase();
     if (query.length < 2) return null;
 
@@ -556,77 +530,55 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     const sortedHist = Object.entries(catCounts).sort((a, b) => b[1].count - a[1].count);
     if (sortedHist.length > 0) {
       const topCat = sortedHist[0][0];
-      const resolved = resolveCategoryCoaInfo(
-        topCat,
-        masterCategories,
-        storedCoaList,
-        kprCoaMapping,
-        type === 'income' ? 'income' : 'expense'
-      );
       return {
         category: topCat,
-        coaCode: resolved.coaCode,
-        coaName: resolved.coaName,
         count: sortedHist[0][1].count,
         reason: `Cocok histori "${sortedHist[0][1].sampleDesc}" → Kategori ${topCat}`,
-        isMasterCoa: true,
       };
     }
 
-    // 2. Keyword match against Unified Category name, linked COA name, or explanation
+    // 2. Keyword match against Master Kategori name or explanation
     const words = query.split(/\s+/).filter((w) => w.length >= 3);
-    for (const item of masterCoaCategoryAutosuggestions) {
+    for (const item of categoryAutosuggestions) {
       const catLower = item.categoryName.toLowerCase();
-      const coaLower = item.coaName.toLowerCase();
       const descLower = item.description.toLowerCase();
 
       const isKeywordMatch = words.some(
-        (w) => catLower.includes(w) || coaLower.includes(w) || descLower.includes(w)
+        (w) => catLower.includes(w) || descLower.includes(w)
       );
 
-      if (
-        isKeywordMatch ||
-        catLower.includes(query) ||
-        query.includes(catLower) ||
-        coaLower.includes(query)
-      ) {
+      if (isKeywordMatch || catLower.includes(query) || query.includes(catLower)) {
         return {
           category: item.categoryName,
-          coaCode: item.coaCode,
-          coaName: item.coaName,
           count: item.count,
-          reason:
-            uiMode === 'personal'
-              ? `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName}`
-              : `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName} (COA ${item.coaCode})`,
-          isMasterCoa: true,
+          reason: `Kata kunci "${query}" cocok dengan Kategori ${item.categoryName}`,
         };
       }
     }
 
     return null;
-  }, [description, type, masterCoaCategoryAutosuggestions, transactions, masterCategories, storedCoaList, kprCoaMapping]);
+  }, [description, type, categoryAutosuggestions, transactions]);
 
-  // Auto-apply suggested category if description matches Master COA/Histori and user hasn't explicitly chosen
+  // Auto-apply suggested category if description matches Master Kategori/Histori and user hasn't explicitly chosen
   React.useEffect(() => {
     if (
-      masterCoaDescriptionSuggestion &&
+      descriptionCategorySuggestion &&
       !hasManuallySelectedCategory &&
-      masterCoaDescriptionSuggestion.category !== category
+      descriptionCategorySuggestion.category !== category
     ) {
-      setCategory(masterCoaDescriptionSuggestion.category);
+      setCategory(descriptionCategorySuggestion.category);
     }
-  }, [masterCoaDescriptionSuggestion, hasManuallySelectedCategory, category]);
+  }, [descriptionCategorySuggestion, hasManuallySelectedCategory, category]);
 
-  // Default to top-ranked Master COA category when type changes if user hasn't manually locked in
+  // Default to top-ranked category when type changes if user hasn't manually locked in
   React.useEffect(() => {
-    if (masterCoaCategoryAutosuggestions.length > 0) {
-      const topCat = masterCoaCategoryAutosuggestions[0].categoryName;
+    if (categoryAutosuggestions.length > 0) {
+      const topCat = categoryAutosuggestions[0].categoryName;
       if (!hasManuallySelectedCategory) {
         setCategory(topCat);
       }
     }
-  }, [type, masterCoaCategoryAutosuggestions, hasManuallySelectedCategory]);
+  }, [type, categoryAutosuggestions, hasManuallySelectedCategory]);
 
   const handleSuggestCategory = async () => {
     if (!description.trim()) return;
@@ -1163,31 +1115,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       : (effectiveUnits && parsedAmount > 0 ? parsedAmount / effectiveUnits : undefined);
     const effectiveUnitName = invUnitName === 'Lot' ? 'Lembar' : invUnitName;
 
-    let resolvedCoaDebitCode: string | undefined;
-    let resolvedCoaCreditCode: string | undefined;
-    const sourceAccObj = accounts.find((a) => a.id === accountId);
-    const sourceAccCoa = sourceAccObj ? getAccountCoaMapping(sourceAccObj, storedCoaList) : { code: '1200', name: 'Rekening Bank' };
-
-    if (isDebtPay && linkedDebtId) {
-      const targetDebt = allDebts.find((d) => d.id === linkedDebtId);
-      const isKprDebt = Boolean(
-        targetDebt && (targetDebt.category === 'KPR / Properti' || Boolean((targetDebt as Debt).kprScheme))
-      );
-      if (isKprDebt && targetDebt) {
-        const effKprCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, (targetDebt as Debt).kprCoaSnapshot);
-        resolvedCoaDebitCode = effKprCoa.principalLiabilityCode;
-        resolvedCoaCreditCode = sourceAccCoa.code;
-      }
-    }
-
-    if (!resolvedCoaDebitCode || !resolvedCoaCreditCode) {
-      const autoCoa = resolveTransactionCoaCodes({ type, category, accountId }, accounts, storedCoaList, kprCoaMapping);
-      if (autoCoa.isKprRelated) {
-        resolvedCoaDebitCode = autoCoa.debitCode;
-        resolvedCoaCreditCode = autoCoa.creditCode;
-      }
-    }
-
     let resolvedKprBreakdown: Transaction['linkedKprBreakdown'] | undefined;
     if (isDebtPay && linkedDebtId) {
       const targetDebt = allDebts.find((d) => d.id === linkedDebtId);
@@ -1197,7 +1124,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           paymentAmount: parsedAmount,
           paymentDate: date,
           baseCoaMapping: kprCoaMapping,
-          creditAccountCoaCode: sourceAccCoa.code,
+          creditAccountCoaCode: '',
         });
         if (splitPrincipalInterest && (targetDebt.interestRate || 0) > 0) {
           const interestAmt = Math.min(parsedAmount, Math.max(0, parseFloat(interestPortion) || 0));
@@ -1205,16 +1132,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           resolvedKprBreakdown = {
             principalPart: principalAmt,
             interestPart: interestAmt,
-            principalCoaCode: splitInfo.principalDebitCode,
-            interestCoaCode: splitInfo.interestExpenseCode,
             interestCategory: splitInfo.interestExpenseCategory,
           };
         } else if (splitInfo.isKpr || (targetDebt.interestRate || 0) > 0) {
           resolvedKprBreakdown = {
             principalPart: parsedAmount,
             interestPart: 0,
-            principalCoaCode: splitInfo.principalDebitCode,
-            interestCoaCode: splitInfo.interestExpenseCode,
             interestCategory: splitInfo.interestExpenseCategory,
           };
         }
@@ -1244,8 +1167,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           }
         : {}),
       ...(liveMatchedRule ? { matchedRuleId: liveMatchedRule.id } : {}),
-      coaDebitCode: resolvedCoaDebitCode,
-      coaCreditCode: resolvedCoaCreditCode,
       linkedKprBreakdown: resolvedKprBreakdown,
       unitPrice: isInvestmentContext ? effectiveUnitPrice : undefined,
       units: isInvestmentContext ? effectiveUnits : undefined,
@@ -1304,7 +1225,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
   // Recurring transaction modal & form state are owned by RecurringTransactionsSection.
 
-  // Get unified canonical categories per Transaction Type (Master Kategori terhubung otomatis ke Master COA)
+  // Get unified canonical categories per Transaction Type from Master Kategori
   const getCategoriesByType = (t: TransactionType) => {
     const options =
       t === type
@@ -1312,10 +1233,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         : getUnifiedCategoryOptionsForType({
             transactionType: t,
             masterCategories,
-            coaList: storedCoaList,
             transactions,
             budgets,
-            kprCoaMapping,
           });
     return [...options]
       .sort((a, b) => {
@@ -1950,7 +1869,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </select>
             </div>
 
-            {/* Kategori dengan Autosuggestion Master COA */}
+            {/* Kategori dengan Autosuggestion Master Kategori */}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2">
@@ -1962,10 +1881,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </span>
                   )}
                 </div>
-                {masterCoaDescriptionSuggestion && (
+                {descriptionCategorySuggestion && (
                   <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                     <Award className="h-3 w-3 text-blue-600" />
-                    {uiMode === 'personal' ? 'Saran Kategori' : 'Saran Kategori & COA'}
+                    Saran Kategori
                   </span>
                 )}
               </div>
@@ -1981,10 +1900,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 {unifiedCategoryGroups.map((group) => (
                   <optgroup key={group.groupName} label={group.groupName}>
                     {group.items.map((opt) => {
-                      const label =
-                        uiMode === 'advanced'
-                          ? `${opt.name} · [${opt.coaCode}]${opt.usageCount > 0 ? ` (${opt.usageCount}x)` : ''}`
-                          : `${opt.name}${opt.usageCount > 0 ? ` (${opt.usageCount}x)` : ''}`;
+                      const label = `${opt.name}${opt.usageCount > 0 ? ` (${opt.usageCount}x)` : ''}`;
                       return (
                         <option key={opt.name} value={opt.name}>
                           {label}
@@ -2003,37 +1919,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   )}
               </select>
 
-              {/* Single Unified Category -> Auto-Mapped COA Read-only Indicator (Advanced Mode only) */}
-              {uiMode === 'advanced' && category && (
-                <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Layers className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                    <span className="truncate">
-                      Pemetaan Akuntansi Otomatis:{' '}
-                      <strong className="font-mono text-slate-800">
-                        [{selectedCategoryCoaInfo.coaCode}]
-                      </strong>{' '}
-                      <span className="font-semibold text-slate-700">
-                        {selectedCategoryCoaInfo.coaName}
-                      </span>
-                    </span>
-                  </div>
-                  <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-xs font-bold text-slate-600 shrink-0">
-                    {selectedCategoryCoaInfo.reportName === 'Neraca (Posisi Keuangan)' ? 'Neraca' : 'Laba-Rugi'}
-                  </span>
-                </div>
-              )}
-
-              {masterCoaDescriptionSuggestion && (
+              {descriptionCategorySuggestion && (
                 <div className="mt-2 p-2.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 text-blue-900 font-medium min-w-0">
                     <Tag className="h-4 w-4 text-blue-600 shrink-0" />
                     <div className="truncate text-xs">
                       <span className="font-extrabold text-blue-800">Rekomendasi Kategori:</span>{' '}
-                      <span className="font-bold">{masterCoaDescriptionSuggestion.category}</span>{' '}
-                      {masterCoaDescriptionSuggestion.count > 0 && (
+                      <span className="font-bold">{descriptionCategorySuggestion.category}</span>{' '}
+                      {descriptionCategorySuggestion.count > 0 && (
                         <span className="text-xs text-blue-700 font-bold">
-                          ({masterCoaDescriptionSuggestion.count}x terpakai)
+                          ({descriptionCategorySuggestion.count}x terpakai)
                         </span>
                       )}
                     </div>
@@ -2041,7 +1936,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setCategory(masterCoaDescriptionSuggestion.category);
+                      setCategory(descriptionCategorySuggestion.category);
                       setHasManuallySelectedCategory(true);
                     }}
                     className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition shrink-0 cursor-pointer shadow-xs flex items-center gap-1"
@@ -2052,7 +1947,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               )}
 
               {/* Top Frequent Unified Categories Quick Chips */}
-              {masterCoaCategoryAutosuggestions.length > 0 && (
+              {categoryAutosuggestions.length > 0 && (
                 <div className="mt-2.5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                     <span className="flex items-center gap-1 text-slate-600">
@@ -2060,11 +1955,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {masterCoaCategoryAutosuggestions.slice(0, 6).map((item) => {
+                    {categoryAutosuggestions.slice(0, 6).map((item) => {
                       const isSelected = category === item.categoryName;
                       return (
                         <button
-                          key={`${item.coaCode}-${item.categoryName}`}
+                          key={item.categoryName}
                           type="button"
                           onClick={() => {
                             setCategory(item.categoryName);
@@ -2200,13 +2095,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </div>
 
                       {(selectedDebtObj.category === 'KPR / Properti' || Boolean((selectedDebtObj as Debt).kprScheme)) && (() => {
-                        const srcCoa = sourceAccObj ? getAccountCoaMapping(sourceAccObj, storedCoaList) : { code: '1200', name: 'Bank' };
                         const schemePreview = calculateKprInstallmentBreakdown({
                           debt: selectedDebtObj as Debt,
                           paymentAmount: parsedPayAmt > 0 ? parsedPayAmt : (selectedDebtObj.minPayment || selectedDebtObj.balance || 0),
                           paymentDate: date,
                           baseCoaMapping: kprCoaMapping,
-                          creditAccountCoaCode: srcCoa.code,
+                          creditAccountCoaCode: '',
                         });
                         return (
                           <div className="text-xs font-mono tabular-nums text-blue-700 bg-blue-50/70 border border-blue-100 rounded-lg px-2.5 py-1.5 space-y-0.5">
@@ -2521,15 +2415,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         onChange={(e) => setNewDebtDisbursementCoaCode(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
                       >
-                        {storedCoaList
-                          .filter((coa) =>
-                            coa.category === (newDebtDisbursementMode === 'direct_asset' ? 'Asset' : 'Expense') &&
-                            coa.normalBalance === 'Debet' &&
-                            (newDebtDisbursementMode !== 'direct_asset' || !['1100', '1190', '1200', '1300'].includes(coa.code))
-                          )
-                          .map((coa) => (
-                            <option key={coa.code} value={coa.code}>{coa.name}</option>
-                          ))}
+                        {newDebtDisbursementMode === 'direct_asset' ? (
+                          <>
+                            <option value="1610">Aset Tetap (Kendaraan / Elektronik)</option>
+                            <option value="1600">Aset Properti &amp; KPR</option>
+                            <option value="1500">Portofolio Investasi</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="5900">Pengeluaran Operasional Lainnya</option>
+                            <option value="5600">Kesehatan &amp; Medis</option>
+                            <option value="5700">Pendidikan</option>
+                            <option value="5830">Renovasi &amp; Properti</option>
+                          </>
+                        )}
                       </select>
                     </div>
                   )}
@@ -2734,9 +2633,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           transactions={transactions}
           budgets={budgets}
           masterCategories={masterCategories}
-          storedCoaList={storedCoaList}
-          kprCoaMapping={kprCoaMapping}
-          uiMode={uiMode}
           formatterIDR={formatterIDR}
           getDaysUntilDue={getDaysUntilDue}
           getCategoriesByType={getCategoriesByType}
@@ -3060,8 +2956,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           transactions={filteredTransactions}
           accounts={accounts}
           masterCategories={masterCategories}
-          storedCoaList={storedCoaList}
-          kprCoaMapping={kprCoaMapping}
           selectedTxIds={selectedTxIds}
           newlyAddedTxIds={newlyAddedTxIds}
           onToggleSelect={(txId, checked) => {
@@ -3094,9 +2988,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           filteredTransactions={filteredTransactions}
           accounts={accounts}
           masterCategories={masterCategories}
-          storedCoaList={storedCoaList}
-          kprCoaMapping={kprCoaMapping}
-          uiMode={uiMode}
           selectedTxIds={selectedTxIds}
           setSelectedTxIds={setSelectedTxIds}
           newlyAddedTxIds={newlyAddedTxIds}
@@ -3220,7 +3111,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 ...transactions.map((t) => t.category).filter(Boolean),
               ])
             ).sort()}
-            coaList={storedCoaList}
           />
         )}
 

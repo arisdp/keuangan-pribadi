@@ -11,7 +11,6 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   resolveCategoryIdByName,
 } from '../categoryHierarchy';
-import type { AccountCOA } from '../coaUtils';
 import {
   applyTransactionsToAccounts,
   DebtReconciliationPayload,
@@ -43,7 +42,6 @@ export interface UseDebtAndKprHandlersParams {
   debts: Debt[];
   transactions: Transaction[];
   masterCategories?: CategoryNode[];
-  coaList: AccountCOA[];
   kprCoaMapping: KprCoaMappingConfig;
   monthlyClosings: MonthlyClosingStatement[];
   setAccounts: Dispatch<SetStateAction<Account[]>>;
@@ -58,7 +56,6 @@ export function useDebtAndKprHandlers({
   debts,
   transactions,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
-  coaList: _coaList,
   kprCoaMapping,
   monthlyClosings,
   setAccounts,

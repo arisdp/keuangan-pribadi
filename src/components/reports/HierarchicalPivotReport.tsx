@@ -421,7 +421,6 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
               <CategoryIconBadge
                 categoryName={node.name}
                 transactionType={node.transactionType}
-                coaCode={node.coaCode}
                 iconKey={node.iconKey}
                 categories={masterCategories}
                 size="xs"

@@ -5,9 +5,7 @@ import {
   flattenCategoryHierarchy,
   getUnifiedCategoryOptionsForType,
   groupUnifiedCategoryOptions,
-  resolveCategoryCoaInfo,
 } from '../categoryHierarchy';
-import { DEFAULT_COA_LIST } from '../coaUtils';
 import { DEFAULT_MASTER_REFERENCE_CATALOG } from './masterReferenceCatalog';
 import { Account, Transaction } from '../types';
 import {
@@ -37,15 +35,13 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
 
     const audit = runMasterDataAudit({
       categories: DEFAULT_CATEGORY_HIERARCHY,
-      coaList: DEFAULT_COA_LIST,
       accounts,
       transactions,
       referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
     });
 
     assert.equal(audit.totalOpenIssues, 0);
-    assert.equal(audit.categoryCoaCoveragePct, 100);
-    assert.equal(audit.accountCoaCoveragePct, 100);
+    assert.equal(audit.categoryHealthPct, 100);
     assert.equal(audit.transactionCategoryCoveragePct, 100);
   });
 
@@ -91,10 +87,6 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
     });
 
     const ids = new Set(audit.findings.map((f) => f.id));
-    // COA warnings must NOT appear in Category-only mode
-    assert.equal(ids.has('missing-default-coas'), false);
-    assert.equal(ids.has('invalid-category-coa-links'), false);
-    assert.equal(ids.has('accounts-missing-explicit-coa'), false);
     // Real category & catalog integrity issues MUST appear
     assert.ok(ids.has('duplicate-category-names'));
     assert.ok(ids.has('orphan-transaction-categories'));
@@ -124,16 +116,14 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
       referenceCatalog: cleanedCatalog.nextCatalog,
     });
     assert.equal(finalAudit.totalOpenIssues, 0);
-    assert.equal(finalAudit.categoryCoaCoveragePct, 100);
-    assert.equal(finalAudit.accountCoaCoveragePct, 100);
+    assert.equal(finalAudit.categoryHealthPct, 100);
     assert.equal(finalAudit.transactionCategoryCoveragePct, 100);
   });
 
-  it('unifies category & COA options without duplicating raw system COA names or container headers', () => {
+  it('unifies category options from Master Kategori without duplicating container headers or non-cash adjustments', () => {
     const expenseOptions = getUnifiedCategoryOptionsForType({
       transactionType: 'expense',
       masterCategories: DEFAULT_CATEGORY_HIERARCHY,
-      coaList: DEFAULT_COA_LIST,
       transactions: [
         { type: 'expense', category: 'Makanan' },
         { type: 'expense', category: 'Makanan' },
@@ -144,14 +134,12 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
     const names = expenseOptions.map((o) => o.name);
     assert.ok(names.includes('Makanan'));
     assert.ok(names.includes('Bensin Kustom'));
-    // Must not dump raw duplicate COA ledger titles or container groups or non-cash closing adjustments
     assert.equal(names.includes('Beban Makanan & Minuman'), false);
     assert.equal(names.includes('Kebutuhan Pribadi'), false);
     assert.equal(names.includes('Penyusutan Aset Tetap'), false);
 
     const makananOpt = expenseOptions.find((o) => o.name === 'Makanan');
-    assert.equal(makananOpt?.coaCode, '5100');
-    assert.equal(makananOpt?.coaName, 'Beban Makanan & Minuman');
+    assert.equal(makananOpt?.reportName, 'Laporan Laba-Rugi');
     assert.equal(makananOpt?.usageCount, 2);
 
     const grouped = groupUnifiedCategoryOptions(expenseOptions);
@@ -161,15 +149,16 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
     const investOptions = getUnifiedCategoryOptionsForType({
       transactionType: 'investment',
       masterCategories: DEFAULT_CATEGORY_HIERARCHY,
-      coaList: DEFAULT_COA_LIST,
     });
-    assert.ok(investOptions.some((o) => o.name === 'Logam Mulia (Emas)' && o.coaCode === '1500'));
-    assert.ok(investOptions.some((o) => o.name === 'Investasi Saham' && o.coaCode === '1500'));
-
-    // Fallback alias check
-    assert.equal(resolveCategoryCoaInfo('Cryptocurrency', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST).coaCode, '1500');
-    assert.equal(resolveCategoryCoaInfo('Bisnis Riil', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST).coaCode, '1500');
-    assert.equal(resolveCategoryCoaInfo('Lainnya', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST, undefined, 'expense').coaCode, '5900');
-    assert.equal(resolveCategoryCoaInfo('Lainnya', DEFAULT_CATEGORY_HIERARCHY, DEFAULT_COA_LIST, undefined, 'income').coaCode, '4400');
+    assert.ok(
+      investOptions.some(
+        (o) => o.name === 'Logam Mulia (Emas)' && o.reportName === 'Neraca (Posisi Keuangan)'
+      )
+    );
+    assert.ok(
+      investOptions.some(
+        (o) => o.name === 'Investasi Saham' && o.reportName === 'Neraca (Posisi Keuangan)'
+      )
+    );
   });
 });

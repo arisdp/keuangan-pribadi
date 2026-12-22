@@ -14,7 +14,6 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   resolveCategoryIdByName,
 } from '../categoryHierarchy';
-import type { AccountCOA } from '../coaUtils';
 import {
   buildBatchSyncedFixedAssetDepreciationAdjustments,
   buildSyncedFixedAssetDepreciationAdjustment,
@@ -45,7 +44,6 @@ export interface UseInvestmentAndAssetHandlersParams {
   transactions: Transaction[];
   fixedAssets: FixedAsset[];
   masterCategories?: CategoryNode[];
-  coaList: AccountCOA[];
   monthlyClosings: MonthlyClosingStatement[];
   setInvestments: Dispatch<SetStateAction<InvestmentAsset[]>>;
   setFixedAssets: Dispatch<SetStateAction<FixedAsset[]>>;
@@ -67,7 +65,6 @@ export function useInvestmentAndAssetHandlers({
   transactions,
   fixedAssets,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
-  coaList: _coaList,
   monthlyClosings,
   setInvestments,
   setFixedAssets,

@@ -89,11 +89,9 @@ import {
   inferInitialIconPickerFilter,
   resolveAccountVisual,
   resolveCategoryVisual,
-  resolveCoaVisual,
   toBrandIconKey,
   toSemanticIconKey,
 } from '../../utils/iconRegistry';
-import { AccountCOA } from '../../coaUtils';
 import { CategoryNode } from '../../categoryHierarchy';
 
 export type FinanceIconSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -478,7 +476,7 @@ export const AccountBrandBadge: React.FC<AccountBrandBadgeProps> = ({
   return <BrandSpecBadge brand={resolved.brand} size={size} className={className} />;
 };
 
-// Semantic and brand-aware icon badges for categories and COA
+// Semantic and brand-aware icon badges for categories
 
 export interface SemanticIconBadgeProps {
   spec: SemanticIconSpec;
@@ -516,10 +514,8 @@ export const ResolvedVisualBadge: React.FC<{
 export interface CategoryIconBadgeProps {
   categoryName?: string;
   transactionType?: string;
-  coaCode?: string;
   iconKey?: string;
   categories?: CategoryNode[];
-  coaList?: AccountCOA[];
   size?: FinanceIconSize;
   className?: string;
 }
@@ -527,51 +523,16 @@ export interface CategoryIconBadgeProps {
 export const CategoryIconBadge: React.FC<CategoryIconBadgeProps> = ({
   categoryName,
   transactionType,
-  coaCode,
   iconKey,
   categories,
-  coaList,
   size = 'sm',
   className = '',
 }) => {
   const visual = resolveCategoryVisual({
     name: categoryName,
     transactionType,
-    coaCode,
     iconKey,
     categories,
-    coaList,
-  });
-  return <ResolvedVisualBadge visual={visual} size={size} className={className} />;
-};
-
-export interface CoaIconBadgeProps {
-  coa?: Partial<AccountCOA>;
-  code?: string;
-  name?: string;
-  category?: AccountCOA['category'] | string;
-  iconKey?: string;
-  coaList?: AccountCOA[];
-  size?: FinanceIconSize;
-  className?: string;
-}
-
-export const CoaIconBadge: React.FC<CoaIconBadgeProps> = ({
-  coa,
-  code,
-  name,
-  category,
-  iconKey,
-  coaList,
-  size = 'sm',
-  className = '',
-}) => {
-  const visual = resolveCoaVisual({
-    code: coa?.code ?? code,
-    name: coa?.name ?? name,
-    category: coa?.category ?? category,
-    iconKey: coa?.iconKey ?? iconKey,
-    coaList,
   });
   return <ResolvedVisualBadge visual={visual} size={size} className={className} />;
 };
@@ -586,10 +547,8 @@ export interface IconPickerButtonProps {
   autoContext?: {
     name?: string;
     type?: string;
-    code?: string;
     category?: string;
     transactionType?: string;
-    coaCode?: string;
   };
   buttonLabel?: string;
   compact?: boolean;
@@ -624,7 +583,6 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
       mode,
       name: autoContext?.name,
       type: autoContext?.type,
-      code: autoContext?.code || autoContext?.coaCode,
       category: autoContext?.category,
       transactionType: autoContext?.transactionType,
       value,
@@ -642,7 +600,6 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
             mode,
             name: autoContext?.name,
             type: autoContext?.type,
-            code: autoContext?.code || autoContext?.coaCode,
             category: autoContext?.category,
             transactionType: autoContext?.transactionType,
             value,
@@ -678,26 +635,15 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
         type: autoContext?.type,
       });
     }
-    if (autoContext?.code && !autoContext?.transactionType) {
-      return resolveCoaVisual({
-        code: autoContext.code,
-        name: autoContext.name,
-        category: autoContext.category,
-      });
-    }
     return resolveCategoryVisual({
       name: autoContext?.name,
       transactionType: autoContext?.transactionType,
-      coaCode: autoContext?.coaCode || autoContext?.code,
     });
   }, [
     mode,
     autoContext?.name,
     autoContext?.type,
-    autoContext?.code,
-    autoContext?.category,
     autoContext?.transactionType,
-    autoContext?.coaCode,
   ]);
 
   const activeVisual: ResolvedEntityIcon = useMemo(() => {
@@ -709,18 +655,9 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
         iconKey: value,
       });
     }
-    if (autoContext?.code && !autoContext?.transactionType) {
-      return resolveCoaVisual({
-        code: autoContext.code,
-        name: autoContext.name,
-        category: autoContext.category,
-        iconKey: value,
-      });
-    }
     return resolveCategoryVisual({
       name: autoContext?.name,
       transactionType: autoContext?.transactionType,
-      coaCode: autoContext?.coaCode || autoContext?.code,
       iconKey: value,
     });
   }, [mode, value, autoVisual, autoContext]);
@@ -848,7 +785,7 @@ export const IconPickerButton: React.FC<IconPickerButtonProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800">
-              {mode === 'account' ? 'Pilih Ikon Akun & Brand' : 'Pilih Ikon Kategori, COA & Brand'}
+              {mode === 'account' ? 'Pilih Ikon Akun & Brand' : 'Pilih Ikon Kategori & Brand'}
             </span>
             <button
               type="button"

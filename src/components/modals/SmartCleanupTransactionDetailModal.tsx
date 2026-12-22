@@ -11,7 +11,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { Account, AccountType, Transaction } from '../../types';
-import { getMasterChangeLogs } from '../../coaUtils';
+import { getMasterChangeLogs } from '../../utils/masterChangeLog';
 import { TriggerTransactionItem } from '../../utils/anomalyDetection';
 import { formatterIDR } from '../../utils/formatters';
 import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
@@ -184,15 +184,9 @@ export const SmartCleanupTransactionDetailModal: React.FC<
                 {renderAccountTypeIcon(account?.type)}
                 <span className="truncate">{accountDisplayName}</span>
               </div>
-              {(account?.accountNumber || account?.coaCode || tx.coaCreditCode) && (
+              {account?.accountNumber && (
                 <div className="text-xs font-mono tabular-nums text-slate-500">
-                  {account?.accountNumber ? `No. ${maskSensitiveAccountNumber(account.accountNumber, account.type)}` : ''}
-                  {account?.accountNumber && (account?.coaCode || tx.coaCreditCode)
-                    ? ' · '
-                    : ''}
-                  {account?.coaCode || tx.coaCreditCode
-                    ? `COA ${account?.coaCode || tx.coaCreditCode}`
-                    : ''}
+                  {`No. ${maskSensitiveAccountNumber(account.accountNumber, account.type)}`}
                 </div>
               )}
             </div>

@@ -170,11 +170,7 @@ export const AccountingHistoryReview: React.FC<AccountingHistoryReviewProps> = (
       </div>
 
       <p className="mt-4 text-xs text-slate-600">
-        Pola pembanding: <a className="underline" href="https://github.com/moneymanagerex/moneymanagerex/blob/1581fce40bd4467f7742f35e88021413af0ce9b3/src/model/StockModel.cpp" target="_blank" rel="noreferrer">Money Manager EX</a> menghitung laba terealisasi dengan harga rata-rata per saham;
-        {' '}<a className="underline" href="https://github.com/ananthakumaran/paisa/blob/e461de91bcd7773fc3a057fa04a397564aa10062/docs/reference/sheets.md" target="_blank" rel="noreferrer">Paisa</a> mendukung FIFO;
-        {' '}<a className="underline" href="https://github.com/ghostfolio/ghostfolio/blob/040b121c2d7438355d84c4cbad2628a9960c6a61/apps/api/src/app/portfolio/calculator/portfolio-calculator.ts" target="_blank" rel="noreferrer">Ghostfolio</a> menghitung valuasi dari aktivitas beli/jual;
-        {' '}<a className="underline" href="https://github.com/firefly-iii/firefly-iii/blob/cb8f968da72ac11d177986ca8d7028b66fcb209e/app/Repositories/TransactionGroup/TransactionGroupRepository.php" target="_blank" rel="noreferrer">Firefly III</a> mengelompokkan jurnal transaksi terkait.
-        Ini referensi implementasi, bukan penetapan kebijakan SAK/PSAK. Metode dan bukti perlu ditetapkan akuntan sesuai instrumen.
+        Catatan: Ringkasan ini membantu memeriksa konsistensi catatan keuangan pribadi Anda dan bukan merupakan penetapan kebijakan akuntansi resmi.
       </p>
     </section>
   );

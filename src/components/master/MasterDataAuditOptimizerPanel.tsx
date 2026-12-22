@@ -8,8 +8,6 @@ import {
   ArrowRight,
   CheckCircle2,
   FolderTree,
-  Layers,
-  FileSpreadsheet,
   BookOpen,
 } from 'lucide-react';
 import {
@@ -24,29 +22,20 @@ interface MasterDataAuditOptimizerPanelProps {
   audit: MasterDataAuditSummary;
   onExecuteSingleFix: (fixId: MasterAuditFixId) => void;
   onExecuteAllSafeFixes: () => void;
-  onNavigateToSubTab: (
-    subTab:
-      | 'hierarchy'
-      | 'coa'
-      | 'tree-view'
-      | 'reference-catalog'
-      | 'setup-reference'
-  ) => void;
+  onNavigateToSubTab: (subTab: 'hierarchy' | 'reference-catalog') => void;
 }
 
 const DOMAIN_FILTERS: Array<{ key: 'all' | MasterAuditDomain; label: string }> = [
   { key: 'all', label: 'Semua' },
   { key: 'category', label: 'Kategori' },
-  { key: 'coa', label: 'COA' },
-  { key: 'account', label: 'Akun' },
+  { key: 'account', label: 'Rekening' },
   { key: 'transaction', label: 'Transaksi' },
   { key: 'catalog', label: 'Katalog' },
 ];
 
 const DOMAIN_LABEL: Record<MasterAuditDomain, string> = {
   category: 'Master Kategori',
-  coa: 'Master COA',
-  account: 'Akun & Saldo',
+  account: 'Rekening & Saldo',
   transaction: 'Transaksi Historis',
   catalog: 'Katalog Referensi',
 };
@@ -114,12 +103,12 @@ export const MasterDataAuditOptimizerPanel: React.FC<
                   Audit &amp; Optimasi Data Master
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Pemeriksaan menyeluruh atas Kategori, COA, Akun, Transaksi Orphan, dan Katalog Referensi
+                  Pemeriksaan kelengkapan Master Kategori, rekening, kategori transaksi belum terdaftar, dan katalog referensi
                 </p>
               </div>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed max-w-3xl pt-1">
-              Setiap perbaikan bersifat <span className="font-semibold text-emerald-700">aman &amp; non-destruktif</span>, tidak pernah menghapus transaksi atau menimpa kode COA valid Anda, serta otomatis tercatat pada Log Master.
+              Setiap perbaikan bersifat <span className="font-semibold text-emerald-700">aman &amp; non-destruktif</span>, tidak pernah menghapus transaksi Anda, serta otomatis tercatat pada Log Master.
             </p>
           </div>
 
@@ -161,28 +150,28 @@ export const MasterDataAuditOptimizerPanel: React.FC<
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <div className="text-xs font-medium text-slate-600">
-              Tautan COA Kategori
+              Kebersihan Master Kategori
             </div>
             <div className="mt-1 flex items-baseline gap-2 tabular-nums">
               <span className="text-xl font-bold text-slate-900">
-                {audit.categoryCoaCoveragePct}%
+                {audit.categoryHealthPct}%
               </span>
               <span className="text-xs text-slate-500">
-                {audit.totalCategoryItems} item · {audit.totalCoaEntries} COA
+                {audit.totalCategoryItems} item aktif
               </span>
             </div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <div className="text-xs font-medium text-slate-600">
-              COA Eksplisit Akun
+              Rekening Terdaftar
             </div>
             <div className="mt-1 flex items-baseline gap-2 tabular-nums">
               <span className="text-xl font-bold text-slate-900">
-                {audit.accountCoaCoveragePct}%
+                {audit.totalAccounts}
               </span>
               <span className="text-xs text-slate-500">
-                {audit.totalAccounts} akun aktif
+                rekening aktif
               </span>
             </div>
           </div>
@@ -246,7 +235,7 @@ export const MasterDataAuditOptimizerPanel: React.FC<
                 Seluruh Data Master Optimal &amp; Konsisten
               </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Tidak ada tautan COA rusak, kategori duplikat, akun tak terpetakan, atau transaksi orphan. Anda dapat melanjutkan pengelolaan harian dengan cepat melalui pintasan berikut:
+                Tidak ada kategori ganda, kategori transaksi belum terdaftar, atau duplikat katalog referensi. Lanjutkan pengelolaan lewat pintasan berikut:
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -257,22 +246,6 @@ export const MasterDataAuditOptimizerPanel: React.FC<
               >
                 <FolderTree className="h-3.5 w-3.5" />
                 Kelola Kategori
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateToSubTab('coa')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 transition cursor-pointer"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                Kelola COA
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateToSubTab('setup-reference')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 transition cursor-pointer"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                Impor Referensi Setup
               </button>
               <button
                 type="button"

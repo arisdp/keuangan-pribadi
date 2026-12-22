@@ -4,7 +4,6 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   resolveCategoryIdByName,
 } from '../categoryHierarchy';
-import type { AccountCOA } from '../coaUtils';
 import type {
   Account,
   Debt,
@@ -71,7 +70,6 @@ export interface UseTransactionCreationHandlerParams {
   debts: Debt[];
   investments: InvestmentAsset[];
   masterCategories?: CategoryNode[];
-  coaList: AccountCOA[];
   kprCoaMapping: KprCoaMappingConfig;
   monthlyClosings: MonthlyClosingStatement[];
   canPerform: (action: WorkspacePermissionAction) => boolean;
@@ -94,7 +92,6 @@ export function useTransactionCreationHandler({
   debts,
   investments,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
-  coaList,
   kprCoaMapping,
   monthlyClosings,
   canPerform,

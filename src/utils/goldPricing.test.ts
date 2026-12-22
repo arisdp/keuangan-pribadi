@@ -6,8 +6,8 @@ import {
   getInvestmentEffectiveMarketValue,
   isGoldInvestmentAsset,
 } from './goldPricing';
-import { buildJournalLedger, calculateCoaLedgerBalances, areJournalLinesBalanced } from './accountingLedger';
-import { DEFAULT_COA_LIST } from '../coaUtils';
+import { calculateBalanceSheet } from './accountingEngine';
+import { calculateCategoryLedgerBalances } from './categoryLedgerBalances';
 import { Account, InvestmentAsset, Transaction } from '../types';
 
 test('isGoldInvestmentAsset detects gold categories and names accurately without false positives', () => {
@@ -139,14 +139,13 @@ test('Gold DCA Top-Up calculates weighted Avg Buy Price from Harga Beli and NEVE
   assert.equal(profitMetrics.spreadPerUnit, 130_000);
 });
 
-test('Gold Buyback valuation reconciles cleanly with double-entry COA 1500 / 1580 / 3300 OCI', () => {
+test('Gold Buyback valuation reconciles cleanly in Category-native Balance Sheet and Neraca Saldo', () => {
   const bank: Account = {
     id: 'acc-bank',
     name: 'Bank BCA',
     type: 'bank',
     startingBalance: 20_000_000,
     currentBalance: 12_500_000,
-    coaCode: '1200',
   };
   const gold: InvestmentAsset = {
     id: 'inv-gold-1',
@@ -178,18 +177,22 @@ test('Gold Buyback valuation reconciles cleanly with double-entry COA 1500 / 158
     unitName: 'Gram',
   };
 
-  const ledger = buildJournalLedger([buyTx], [bank], DEFAULT_COA_LIST, [], undefined, [gold]);
-  assert.equal(areJournalLinesBalanced(ledger.lines), true);
+  const bs = calculateBalanceSheet([bank], [], [gold], [], [], [buyTx]);
+  assert.equal(bs.liquidAssets, 12_500_000);
+  assert.equal(bs.investmentAssets, 6_900_000); // Net Balance Sheet value = Buyback NRV!
+  assert.equal(bs.totalAssets, 19_400_000);
+  assert.equal(bs.equity, 19_400_000);
 
-  const balances = calculateCoaLedgerBalances(ledger.lines, DEFAULT_COA_LIST);
-  const coa1500 = balances.find((b) => b.coaCode === '1500')?.balance ?? 0;
-  const coa1580 = balances.find((b) => b.coaCode === '1580')?.balance ?? 0;
-  const coa3300 = balances.find((b) => b.coaCode === '3300')?.balance ?? 0;
-
-  assert.equal(coa1500, 7_500_000); // Cost basis at Harga Beli
-  assert.equal(coa1580, -600_000); // Buyback spread MTM adjustment
-  assert.equal(coa1500 + coa1580, 6_900_000); // Net Balance Sheet value = Buyback NRV!
-  assert.equal(coa3300, -600_000); // Unrealized OCI reserve (does NOT pollute 4xxx/5xxx P&L)
+  const summary = calculateCategoryLedgerBalances({
+    transactions: [buyTx],
+    accounts: [bank],
+    debts: [],
+    investments: [gold],
+    fixedAssets: [],
+    emergencyBalance: 0,
+  });
+  assert.equal(summary.isReconciled, true);
+  assert.equal(summary.totalTrialDebit, summary.totalTrialCredit);
 });
 
 test('Re-buying a sold-out gold asset resets stale buyback price & getInvestmentEffectiveMarketValue uses buyback', () => {

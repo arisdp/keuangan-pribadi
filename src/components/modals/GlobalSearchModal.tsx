@@ -5,12 +5,10 @@ import {
   Zap,
   Compass,
   Wallet,
-  BookOpen,
   Receipt,
   CornerDownLeft,
 } from 'lucide-react';
 import { Account, Transaction } from '../../types';
-import { AccountCOA } from '../../coaUtils';
 import {
   GlobalSearchActionPayload,
   GlobalSearchResultGroup,
@@ -23,7 +21,6 @@ interface GlobalSearchModalProps {
   onClose: () => void;
   transactions: Transaction[];
   accounts: Account[];
-  coaList: AccountCOA[];
   onSelectResult: (payload: GlobalSearchActionPayload) => void;
 }
 
@@ -31,7 +28,6 @@ const GROUP_LABELS: Record<GlobalSearchResultGroup, string> = {
   'quick-action': 'Aksi Cepat',
   menu: 'Menu & Laporan',
   account: 'Rekening & Dompet',
-  coa: 'Kode Perkiraan (COA)',
   transaction: 'Transaksi Terbaru',
 };
 
@@ -43,8 +39,6 @@ const GroupIcon: React.FC<{ group: GlobalSearchResultGroup }> = ({ group }) => {
       return <Compass className="h-4 w-4 text-blue-600 shrink-0" />;
     case 'account':
       return <Wallet className="h-4 w-4 text-emerald-600 shrink-0" />;
-    case 'coa':
-      return <BookOpen className="h-4 w-4 text-blue-700 shrink-0" />;
     case 'transaction':
       return <Receipt className="h-4 w-4 text-slate-600 shrink-0" />;
   }
@@ -55,7 +49,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onClose,
   transactions,
   accounts,
-  coaList,
   onSelectResult,
 }) => {
   const [query, setQuery] = useState('');
@@ -63,8 +56,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const results = useMemo(
-    () => runGlobalSearch(query, { transactions, accounts, coaList }),
-    [query, transactions, accounts, coaList]
+    () => runGlobalSearch(query, { transactions, accounts }),
+    [query, transactions, accounts]
   );
 
   useEffect(() => {
@@ -144,7 +137,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Cari transaksi, rekening, kode COA (mis. 5100), atau buka laporan..."
+            placeholder="Cari transaksi, rekening, kategori, atau buka laporan..."
             className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md px-1"
           />
           {query && (
@@ -173,7 +166,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 Tidak ada hasil untuk &ldquo;{query}&rdquo;
               </p>
               <p className="text-xs text-slate-500">
-                Coba ketik nama toko/deskripsi transaksi, nama bank, kode COA, atau nama laporan.
+                Coba ketik nama toko/deskripsi transaksi, nama bank, kategori, atau nama laporan.
               </p>
             </div>
           ) : (

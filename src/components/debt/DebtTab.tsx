@@ -70,7 +70,6 @@ import {
   calculateLoanFromProviderRule,
   toLoanProviderPresets,
 } from '../../utils/loanProviderPresets';
-import { AccountCOA, DEFAULT_COA_LIST } from '../../coaUtils';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   SerializableLoanProviderPreset,
@@ -169,7 +168,6 @@ interface DebtTabProps {
   debts: Debt[];
   accounts: Account[];
   transactions?: Transaction[];
-  coaList?: AccountCOA[];
   debtCategories?: string[];
   loanProviderPresets?: SerializableLoanProviderPreset[];
   kprPresets?: KprPreset[];
@@ -203,7 +201,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   debts,
   accounts,
   transactions = [],
-  coaList = DEFAULT_COA_LIST,
   debtCategories = DEFAULT_MASTER_REFERENCE_CATALOG.debtCategories,
   loanProviderPresets = DEFAULT_MASTER_REFERENCE_CATALOG.loanProviderPresets,
   kprPresets = DEFAULT_KPR_PRESETS,
@@ -268,24 +265,18 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     return Array.from(new Set(base.map((c) => c.trim()).filter(Boolean)));
   }, [debtCategories]);
 
-  const directDisbursementCoaOptions = useMemo(() => {
-    const source = coaList && coaList.length > 0 ? coaList : DEFAULT_COA_LIST;
-    const priorityOrder = ['1600', '1610', '5900'];
-    const eligible = source.filter(
-      (c) =>
-        c.normalBalance === 'Debet' &&
-        ((c.category === 'Asset' && !['1100', '1190', '1200', '1300'].includes(c.code)) ||
-          c.category === 'Expense')
-    );
-    return [...eligible].sort((a, b) => {
-      const pa = priorityOrder.indexOf(a.code);
-      const pb = priorityOrder.indexOf(b.code);
-      if (pa !== -1 && pb !== -1) return pa - pb;
-      if (pa !== -1) return -1;
-      if (pb !== -1) return 1;
-      return a.code.localeCompare(b.code);
-    });
-  }, [coaList]);
+  const directDisbursementCoaOptions = useMemo(
+    () => [
+      { code: '1600', name: 'Aset Properti & KPR', category: 'Asset' as const },
+      { code: '1610', name: 'Aset Tetap (Kendaraan / Elektronik)', category: 'Asset' as const },
+      { code: '1500', name: 'Portofolio Investasi', category: 'Asset' as const },
+      { code: '5900', name: 'Pengeluaran Operasional Lainnya', category: 'Expense' as const },
+      { code: '5600', name: 'Kesehatan & Medis', category: 'Expense' as const },
+      { code: '5700', name: 'Pendidikan', category: 'Expense' as const },
+      { code: '5830', name: 'Renovasi & Properti', category: 'Expense' as const },
+    ],
+    []
+  );
 
   // Add Debt form state (with automatic loan provider preset rules)
   const initialLoanPreset = getLoanProviderPreset('spinjam', effectiveLoanPresets);
@@ -1070,7 +1061,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         : '';
       const feesJournalMsg =
         bankLink?.postKprInitialCostsToJournal && linkedAcc
-          ? ` Jurnal COA biaya akad (${formatterIDR.format(kprCalculation.closingCosts.totalClosingCosts)}) & DP ikut dicatat ke ${linkedAcc.name}.`
+          ? ` Biaya akad (${formatterIDR.format(kprCalculation.closingCosts.totalClosingCosts)}) & DP ikut dicatat ke ${linkedAcc.name}.`
           : '';
 
       showAlert(
@@ -2264,11 +2255,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           </span>
                         </button>
 
-                        {/* Sub-pilihan COA untuk skenario 2 (Dinamis dari Master COA DB) */}
+                        {/* Sub-pilihan tujuan alokasi aset/beban untuk skenario 2 */}
                         {debtDisbursementMode === 'direct_asset' && (
                           <div className="pl-3 space-y-1.5 border-l-2 border-blue-200">
                             <label className="text-xs font-bold text-blue-700 block">
-                              Debit ke Akun COA (Master COA):
+                              Tujuan Alokasi Aset / Beban:
                             </label>
                             <div className="grid grid-cols-1 gap-1">
                               {directDisbursementCoaOptions.slice(0, 3).map((opt) => (
@@ -2282,7 +2273,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                                   }`}
                                 >
-                                  {opt.code} – {opt.name}
+                                  {opt.name}
                                 </button>
                               ))}
                             </div>
@@ -2294,7 +2285,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               >
                                 {directDisbursementCoaOptions.map((opt) => (
                                   <option key={opt.code} value={opt.code}>
-                                    {opt.code} · {opt.name} ({opt.category === 'Asset' ? 'Aset' : 'Beban'})
+                                    {opt.name} ({opt.category === 'Asset' ? 'Aset' : 'Beban'})
                                   </option>
                                 ))}
                               </select>
@@ -2340,8 +2331,8 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                             </div>
                             <div className={`text-xs font-semibold mt-1 ${debtDisbursementMode === 'cash' ? 'text-emerald-700' : 'text-blue-700'}`}>
                               {debtDisbursementMode === 'cash'
-                                ? `Jurnal: Dr. ${selectedAcc.name} ${formatterIDR.format(parsedCashInflow)} / Cr. Utang ${formatterIDR.format(parsedLiabilityBal)}`
-                                : `Jurnal: Dr. COA ${debtDisbursementCoaCode} / Cr. Utang ${formatterIDR.format(parsedLiabilityBal)}`}
+                                ? `Pencatatan: Kas ${selectedAcc.name} +${formatterIDR.format(parsedCashInflow)} / Utang +${formatterIDR.format(parsedLiabilityBal)}`
+                                : `Pencatatan: Alokasi ${directDisbursementCoaOptions.find((o) => o.code === debtDisbursementCoaCode)?.name || 'Aset / Beban'} / Utang +${formatterIDR.format(parsedLiabilityBal)}`}
                             </div>
                           </div>
                         );

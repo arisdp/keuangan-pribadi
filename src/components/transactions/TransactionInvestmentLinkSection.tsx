@@ -148,8 +148,8 @@ export const TransactionInvestmentLinkSection: React.FC<TransactionInvestmentLin
             />
             <p className="text-xs text-amber-800 mt-1">
               Masukkan <strong>dana bersih yang masuk ke rekening</strong> pada kolom Nominal di
-              atas; biaya/pajak ini otomatis dicatat ke COA 5910 agar perhitungan untung/rugi dan
-              sisa unit tetap presisi.
+              atas; biaya broker atau pajak ini otomatis dicatat terpisah sebagai biaya transaksi agar perhitungan untung/rugi dan
+              sisa unit tetap akurat.
             </p>
           </div>
         </div>

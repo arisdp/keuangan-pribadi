@@ -84,8 +84,6 @@ export type IncomeStatementPeriodRange = '3m' | '6m' | '12m' | 'ytd';
 interface LaporanLabaRugiProps {
   transactions: Transaction[];
   accounts?: Account[];
-  /** @deprecated Legacy optional prop ignored in Category-only mode */
-  coaList?: unknown[];
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   periodIndex?: SankeyPeriodIndex;

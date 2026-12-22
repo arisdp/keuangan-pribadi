@@ -1,8 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Debt, InvestmentAsset, KprCoaMappingConfig, Transaction } from '../../types';
 import { formatterIDR } from '../../utils/formatters';
-import { parseLocalDate, toLocalYYYYMMDD } from '../../utils/accountingEngine';
-import { computeAdjustmentAccrualWindow } from '../../utils/accountingLedger';
+import {
+  computeAdjustmentAccrualWindow,
+  parseLocalDate,
+  toLocalYYYYMMDD,
+} from '../../utils/accountingEngine';
 import { showToast } from '../../utils/toast';
 import {
   AlertTriangle,
@@ -40,10 +43,7 @@ interface AdjustingEntriesPanelProps {
   transactions: Transaction[];
   investments: InvestmentAsset[];
   debts: Debt[];
-  /** @deprecated Legacy optional prop ignored in Category-only mode */
   kprCoaMapping?: KprCoaMappingConfig;
-  /** @deprecated Legacy optional prop ignored in Category-only mode */
-  coaList?: unknown[];
   onApplyAdjustments: (entries: AdjustingEntryDraft[]) => void;
   onReverseAdjustment: (txId: string) => void;
 }

@@ -2,7 +2,6 @@ import React, { lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal, AppUiMode } from '../../types';
 import { CategoryNode } from '../../categoryHierarchy';
-import { AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { DashboardPriorityQueue } from './DashboardPriorityQueue';
@@ -117,7 +116,6 @@ interface DashboardTabProps {
   budgets: CategoryBudget[];
   debts: Debt[];
   masterCategories?: CategoryNode[];
-  coaList?: AccountCOA[];
   emergencyConfig?: EmergencyFundConfig;
   emergencyTransactions: EmergencyFundTransaction[];
   investments: InvestmentAsset[];
@@ -161,7 +159,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   budgets,
   debts,
   masterCategories = [],
-  coaList = [],
   emergencyConfig = { jobStability: 'medium', dependents: 0, monthlyExpense: 0 },
   emergencyTransactions,
   investments = [],
@@ -2407,7 +2404,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                           categoryName={tx.category}
                           transactionType={tx.type}
                           categories={masterCategories}
-                          coaList={coaList}
                           size="sm"
                         />
                         <div>

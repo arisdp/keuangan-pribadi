@@ -142,7 +142,7 @@ export const AppHeaderAndMobileDrawer: React.FC<AppHeaderAndMobileDrawerProps> =
             <span className="hidden md:inline">
               {uiMode === 'personal'
                 ? 'Cari transaksi, dompet, laporan...'
-                : 'Cari transaksi, COA, laporan...'}
+                : 'Cari transaksi, kategori, laporan...'}
             </span>
             <span className="md:hidden">Cari</span>
             <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs font-semibold text-slate-500">

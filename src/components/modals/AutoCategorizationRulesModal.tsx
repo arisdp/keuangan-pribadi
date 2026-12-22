@@ -14,7 +14,6 @@ import {
   Transaction,
   TransactionType,
 } from '../../types';
-import { AccountCOA } from '../../coaUtils';
 import {
   DEFAULT_STARTER_CATEGORIZATION_RULES,
   matchCategorizationRule,
@@ -30,7 +29,6 @@ interface AutoCategorizationRulesModalProps {
   transactions: Transaction[];
   accounts: Account[];
   categories: string[];
-  coaList: AccountCOA[];
 }
 
 export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModalProps> = ({
@@ -42,7 +40,6 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
   transactions,
   accounts,
   categories,
-  coaList,
 }) => {
   const [name, setName] = useState('');
   const [pattern, setPattern] = useState('');
@@ -50,7 +47,6 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
   const [applyToType, setApplyToType] = useState<TransactionType | 'all'>('expense');
   const [targetCategory, setTargetCategory] = useState(categories[0] || 'Makanan & Minuman');
   const [targetAccountId, setTargetAccountId] = useState('');
-  const [targetCoaDebitCode, setTargetCoaDebitCode] = useState('');
   const [isReimbursableDefault, setIsReimbursableDefault] = useState(false);
   const [reimbursableCounterpartyDefault, setReimbursableCounterpartyDefault] = useState('');
   const [priority, setPriority] = useState(50);
@@ -101,7 +97,6 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
       applyToType,
       targetCategory: targetCategory.trim(),
       targetAccountId: targetAccountId || undefined,
-      targetCoaDebitCode: targetCoaDebitCode || undefined,
       isReimbursableDefault: applyToType === 'expense' ? isReimbursableDefault : false,
       reimbursableCounterpartyDefault:
         applyToType === 'expense' && isReimbursableDefault
@@ -166,7 +161,7 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
           <div>
             <h2 className="text-base font-bold text-slate-900">Aturan Auto-Kategorisasi Permanen</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Otomatis memetakan deskripsi mutasi bank & Catat Cepat ke kategori, dompet, COA, atau tag Talangan.
+              Otomatis memetakan deskripsi mutasi bank & Catat Cepat ke kategori, dompet, atau tag Talangan.
             </p>
           </div>
           <button
@@ -255,7 +250,7 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Dompet Default (Opsional)</label>
                 <select
@@ -267,21 +262,6 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                   {accounts.map((acc) => (
                     <option key={acc.id} value={acc.id}>
                       {acc.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">COA Debit Khusus (Opsional)</label>
-                <select
-                  value={targetCoaDebitCode}
-                  onChange={(e) => setTargetCoaDebitCode(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900"
-                >
-                  <option value="">Otomatis ikuti kategori</option>
-                  {coaList.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} - {c.name}
                     </option>
                   ))}
                 </select>
@@ -308,7 +288,7 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                     onChange={(e) => setIsReimbursableDefault(e.target.checked)}
                     className="rounded border-slate-300 text-blue-600"
                   />
-                  Otomatis tandai sebagai Talangan / Reimburse (masuk Piutang 1150)
+                  Otomatis tandai sebagai Talangan / Reimburse (Piutang)
                 </label>
                 {isReimbursableDefault && (
                   <input
@@ -385,7 +365,7 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                             <>
                               <span className="text-slate-400">·</span>
                               <span className="text-amber-700 font-medium">
-                                Talangan ({rule.reimbursableCounterpartyDefault || 'Piutang 1150'})
+                                Talangan ({rule.reimbursableCounterpartyDefault || 'Piutang'})
                               </span>
                             </>
                           )}

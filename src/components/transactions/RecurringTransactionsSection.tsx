@@ -12,9 +12,7 @@ import {
 } from 'lucide-react';
 import {
   Account,
-  AppUiMode,
   CategoryBudget,
-  KprCoaMappingConfig,
   RecurringTransaction,
   Transaction,
   TransactionType,
@@ -24,7 +22,6 @@ import {
   getUnifiedCategoryOptionsForType,
   groupUnifiedCategoryOptions,
 } from '../../categoryHierarchy';
-import type { AccountCOA } from '../../coaUtils';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { showToast } from '../../utils/toast';
@@ -35,9 +32,6 @@ export interface RecurringTransactionsSectionProps {
   transactions: Transaction[];
   budgets: CategoryBudget[];
   masterCategories?: CategoryNode[];
-  storedCoaList: AccountCOA[];
-  kprCoaMapping?: KprCoaMappingConfig;
-  uiMode: AppUiMode;
   formatterIDR: Intl.NumberFormat;
   getDaysUntilDue: (dayOfMonth: number) => number;
   getCategoriesByType: (t: TransactionType) => string[];
@@ -55,9 +49,6 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
   transactions,
   budgets,
   masterCategories,
-  storedCoaList,
-  kprCoaMapping,
-  uiMode,
   formatterIDR,
   getDaysUntilDue,
   getCategoriesByType,
@@ -232,7 +223,6 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
                         categoryName={rec.category}
                         transactionType={rec.type}
                         categories={masterCategories}
-                        coaList={storedCoaList}
                         size="sm"
                         className="mt-0.5"
                       />
@@ -414,16 +404,14 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
                     getUnifiedCategoryOptionsForType({
                       transactionType: recType,
                       masterCategories,
-                      coaList: storedCoaList,
                       transactions,
                       budgets,
-                      kprCoaMapping,
                     })
                   ).map((group) => (
                     <optgroup key={group.groupName} label={group.groupName}>
                       {group.items.map((opt) => (
                         <option key={opt.name} value={opt.name}>
-                          {uiMode === 'advanced' ? `${opt.name} · [${opt.coaCode}]` : opt.name}
+                          {opt.name}
                         </option>
                       ))}
                     </optgroup>

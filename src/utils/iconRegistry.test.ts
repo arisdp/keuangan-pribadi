@@ -1,13 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_COA_LIST } from '../coaUtils';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
 import {
-  COA_CODE_DEFAULT_ICON_MAP,
   ICON_PICKER_FILTER_TABS,
   autoMatchAccountsIcons,
   autoMatchCategoryTreeIcons,
-  autoMatchCoaListIcons,
   detectIndonesianBrandByName,
   getBrandPickerFilterType,
   inferInitialIconPickerFilter,
@@ -15,8 +12,6 @@ import {
   resolveAccountVisual,
   resolveCategoryIcon,
   resolveCategoryVisual,
-  resolveCoaIcon,
-  resolveCoaVisual,
   toBrandIconKey,
 } from './iconRegistry';
 
@@ -124,7 +119,7 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(manualSemanticOnAccount.kind, 'semantic');
   });
 
-  it('resolves category and COA visuals automatically to Indonesian brand badges when no manual icon is set', () => {
+  it('resolves category visuals automatically to Indonesian brand badges when no manual icon is set', () => {
     const plnCat = resolveCategoryVisual({ name: 'Tagihan PLN', transactionType: 'expense' });
     assert.equal(plnCat.kind, 'brand');
     if (plnCat.kind === 'brand') {
@@ -138,16 +133,9 @@ describe('iconRegistry smart resolution', () => {
       assert.equal(bcaCat.brand.key, 'bca');
       assert.equal(bcaCat.source, 'auto-brand');
     }
-
-    const gopayCoa = resolveCoaVisual({ code: '1310', name: 'Saldo GoPay Operasional', category: 'Asset' });
-    assert.equal(gopayCoa.kind, 'brand');
-    if (gopayCoa.kind === 'brand') {
-      assert.equal(gopayCoa.brand.key, 'gopay');
-      assert.equal(gopayCoa.source, 'auto-brand');
-    }
   });
 
-  it('bulk auto-matches unassigned categories, COAs, and accounts without overwriting manual icons', () => {
+  it('bulk auto-matches unassigned categories and accounts without overwriting manual icons', () => {
     const tree: CategoryNode[] = [
       {
         id: 'type-expense',
@@ -170,14 +158,6 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(children[1].iconKey, 'shopping'); // manual preserved
     assert.equal(children[2].iconKey, toBrandIconKey('bca'));
     assert.equal(children[3].iconKey, undefined); // non-brand untouched
-
-    const coaRes = autoMatchCoaListIcons([
-      { code: '1210', name: 'Bank Mandiri Utama', category: 'Asset', normalBalance: 'Debet', description: '' },
-      { code: '1220', name: 'Bank BCA Manual', category: 'Asset', normalBalance: 'Debet', description: '', iconKey: 'bank_account' },
-    ]);
-    assert.equal(coaRes.matchedItems.length, 1);
-    assert.equal(coaRes.nextCoaList[0].iconKey, toBrandIconKey('mandiri'));
-    assert.equal(coaRes.nextCoaList[1].iconKey, 'bank_account');
 
     const accRes = autoMatchAccountsIcons([
       { id: 'a1', name: 'GoPay Harian', type: 'e-wallet' },
@@ -215,7 +195,7 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Kapal Ferry' }), 'transport');
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Tiket Kereta Api' }), 'transport');
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Bus Damri' }), 'transport');
-    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', code: '5400', name: 'Beban Transportasi' }), 'transport');
+    assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Transportasi Harian' }), 'transport');
     assert.equal(inferInitialIconPickerFilter({ mode: 'semantic', name: 'Makanan & Minuman' }), 'general');
   });
 
@@ -253,15 +233,7 @@ describe('iconRegistry smart resolution', () => {
     assert.equal(resolveAccountBrand({ name: 'Cicilan Online', type: 'paylater' }).key, 'paylater_generic');
   });
 
-  it('maps every standard DEFAULT_COA_LIST code to a specific semantic icon', () => {
-    for (const coa of DEFAULT_COA_LIST) {
-      assert.ok(COA_CODE_DEFAULT_ICON_MAP[coa.code], `Missing icon mapping for COA ${coa.code}`);
-      const icon = resolveCoaIcon({ code: coa.code, name: coa.name, category: coa.category });
-      assert.equal(icon.key, COA_CODE_DEFAULT_ICON_MAP[coa.code]);
-    }
-  });
-
-  it('resolves category icons via manual override, semantic keywords, and linked COA fallback', () => {
+  it('resolves category icons via manual override, semantic keywords, and transaction type fallback', () => {
     assert.equal(
       resolveCategoryIcon({
         name: 'Makanan & Minuman',

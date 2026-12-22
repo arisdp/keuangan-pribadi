@@ -14,6 +14,7 @@ import {
   calculateBalanceSheet,
   calculateIncomeStatementSummary,
   classifyTransaction,
+  getTransactionAccountDelta,
   normalizeAbsAmount,
   normalizeLedgerDateYYYYMMDD,
   toLocalYYYYMMDD,
@@ -119,6 +120,7 @@ export interface NetWorthRollForwardResult {
   operatingSurplus: number;
   equityInjections: number;
   valuationDelta: number;
+  fxRevaluationDelta: number;
   expectedNetWorthChange: number;
   unexplainedVariance: number;
   walletDriftTotal: number;
@@ -181,6 +183,7 @@ export function auditNetWorthRollForward(
       operatingSurplus: 0,
       equityInjections: 0,
       valuationDelta: 0,
+      fxRevaluationDelta: 0,
       expectedNetWorthChange: 0,
       unexplainedVariance: 0,
       walletDriftTotal,
@@ -231,7 +234,50 @@ export function auditNetWorthRollForward(
     (periodIncome.fixedAssetPurchases + directAssetDebtProceeds);
 
   const valuationDelta = Math.round(investmentValuationDelta + fixedAssetValuationDelta);
-  const expectedNetWorthChange = Math.round(operatingSurplus + equityInjections + valuationDelta);
+
+  // Explicit FX revaluation delta for non-IDR wallets so legitimate exchange-rate changes do not cause false discrepancy alarms
+  const foreignAccounts = safeAccounts.filter((acc) => acc && (acc.currency || 'IDR') !== 'IDR');
+  let fxRevaluationDelta = 0;
+  if (foreignAccounts.length > 0) {
+    const foreignAccIds = new Set(foreignAccounts.map((acc) => acc.id));
+    if (
+      typeof baselineSnapshot.foreignCurrencyExposureIdr === 'number' &&
+      Number.isFinite(baselineSnapshot.foreignCurrencyExposureIdr)
+    ) {
+      const currentForeignExposureIdr = foreignAccounts.reduce(
+        (sum, acc) => sum + (Number(acc.currentBalance) || 0),
+        0
+      );
+      const periodFxWalletTxDelta = periodTxs.reduce((sum, tx) => {
+        if (!foreignAccIds.has(tx.accountId)) return sum;
+        return sum + getTransactionAccountDelta(tx);
+      }, 0);
+      fxRevaluationDelta = Math.round(
+        currentForeignExposureIdr - baselineSnapshot.foreignCurrencyExposureIdr - periodFxWalletTxDelta
+      );
+    } else if (baselineSnapshot.fxSnapshotRates && typeof baselineSnapshot.fxSnapshotRates === 'object') {
+      fxRevaluationDelta = Math.round(
+        foreignAccounts.reduce((sum, acc) => {
+          const cur = acc.currency || 'IDR';
+          const baseRate = Number(baselineSnapshot.fxSnapshotRates?.[cur]);
+          const currentRate =
+            typeof acc.fxRateToIdr === 'number' && Number.isFinite(acc.fxRateToIdr) && acc.fxRateToIdr > 0
+              ? acc.fxRateToIdr
+              : getFxRateToIdr(cur, input.fxRates);
+          const foreignBal =
+            typeof acc.foreignBalance === 'number' && Number.isFinite(acc.foreignBalance)
+              ? acc.foreignBalance
+              : 0;
+          if (!Number.isFinite(baseRate) || baseRate <= 0 || foreignBal === 0) return sum;
+          return sum + (currentRate - baseRate) * foreignBal;
+        }, 0)
+      );
+    }
+  }
+
+  const expectedNetWorthChange = Math.round(
+    operatingSurplus + equityInjections + valuationDelta + fxRevaluationDelta
+  );
   const baselineNetWorth = Math.round(Number(baselineSnapshot.netWorth) || 0);
   const observedNetWorthChange = currentNetWorth - baselineNetWorth;
   const unexplainedVariance = observedNetWorthChange - expectedNetWorthChange;
@@ -282,7 +328,9 @@ export function auditNetWorthRollForward(
   }
 
   const summary = isConsistent
-    ? `Perubahan kekayaan bersih sejak ${baselineDate} sesuai dengan arus surplus, modal, dan perubahan nilai aset.`
+    ? fxRevaluationDelta !== 0
+      ? `Perubahan kekayaan bersih sejak ${baselineDate} sesuai dengan arus surplus, modal, perubahan nilai aset, dan selisih kurs valas.`
+      : `Perubahan kekayaan bersih sejak ${baselineDate} sesuai dengan arus surplus, modal, dan perubahan nilai aset.`
     : `Terdapat selisih perubahan kekayaan bersih sebesar Rp ${Math.abs(unexplainedVariance).toLocaleString('id-ID')} sejak snapshot ${baselineDate} yang belum terjelaskan oleh transaksi periode ini.`;
 
   return {
@@ -295,6 +343,7 @@ export function auditNetWorthRollForward(
     operatingSurplus: Math.round(operatingSurplus),
     equityInjections: Math.round(equityInjections),
     valuationDelta,
+    fxRevaluationDelta,
     expectedNetWorthChange,
     unexplainedVariance,
     walletDriftTotal,

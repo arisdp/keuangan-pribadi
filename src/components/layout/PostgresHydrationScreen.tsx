@@ -383,7 +383,7 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
               ) : (
                 <>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Mengambil data rekening, transaksi, Master COA, kategori, dan portofolio aset terbaru untuk{' '}
+                    Mengambil data rekening, transaksi, Master Kategori, dan portofolio aset terbaru untuk{' '}
                     <strong className="text-white">{currentUser.fullName || currentUser.username}</strong>.
                   </p>
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs font-semibold text-blue-300">
@@ -410,9 +410,9 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-slate-400">Standar Pembukuan</span>
+                <span className="text-slate-400">Mode Pencatatan</span>
                 <span className="font-semibold text-blue-300">
-                  Lengkap (COA &amp; PSAK)
+                  Berbasis Master Kategori
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -861,7 +861,7 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
                                 `Status: ${pgCardStatus}`,
                                 `Akun: ${currentUser.fullName || currentUser.username} (@${currentUser.username})`,
                                 `ID: ${syncUserId}`,
-                                `Standar: Lengkap (COA & PSAK)`,
+                                `Mode: Berbasis Master Kategori`,
                                 `Percobaan: #${pgReloadCounter + 1}`,
                                 pgCardNote.trim() ? `Catatan: ${pgCardNote.trim()}` : '',
                               ]

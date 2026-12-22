@@ -1,6 +1,6 @@
 # Spesifikasi Backend API, Gemini AI, & Database PostgreSQL
 
-Dokumen ini merinci lapisan server modular (`server.ts`, `src/server/api.ts`, `authRoutes.ts`, `syncRoutes.ts`, `transactionRoutes.ts`, `receiptRoutes.ts`, `rbacMiddleware.ts`, `syncDomainPlanner.ts`, `schemaMigration.ts`, `versionedMigrations.ts`, `security.ts`, `fieldEncryption.ts`, `fxRoutes.ts`, dan `src/server/ai/*`), skema Drizzle ORM (21 tabel di `src/db/schema.ts`: 19 tabel operasional aktif + 2 tabel jurnal warisan pasif, ditambah `schema_migrations` berversi `001` sampai `005`), isolasi data per pengguna berbasis cookie `HttpOnly` dan RBAC (`owner`/`finance`/`auditor`), endpoint REST `/api/db/*`, dan 23 endpoint Gemini AI di `/api/*`.
+Dokumen ini merinci lapisan server modular (`server.ts`, `src/server/api.ts`, `authRoutes.ts`, `syncRoutes.ts`, `transactionRoutes.ts`, `receiptRoutes.ts`, `rbacMiddleware.ts`, `syncDomainPlanner.ts`, `httpCompression.ts`, `schemaMigration.ts`, `versionedMigrations.ts`, `security.ts`, `fieldEncryption.ts`, `fxRoutes.ts`, dan `src/server/ai/*`), skema Drizzle ORM (21 tabel di `src/db/schema.ts`: 19 tabel operasional aktif + 2 tabel jurnal warisan pasif, ditambah `schema_migrations` berversi `001` sampai `005`), isolasi data per pengguna berbasis cookie `HttpOnly` dan RBAC (`owner`/`finance`/`auditor`), endpoint REST `/api/db/*`, dan 23 endpoint Gemini AI di `/api/*`.
 
 > Untuk detail kontrol keamanan aktif serta evolusi audit & roadmap, lihat **[SECURITY.md](./SECURITY.md)** dan **[AUDIT_AND_ROADMAP.md](./AUDIT_AND_ROADMAP.md)**.
 
@@ -105,8 +105,8 @@ Router Express `apiRouter` (`src/server/api.ts`) dipasang pada prefix **`/api/db
 
 ## 3. Endpoint Utama Server & 23 Endpoint Gemini AI (`server.ts` & `src/server/ai/*`)
 
-### 3.1 Utilitas & Hardening HTTP (`server.ts` & `src/server/ai/shared.ts`)
-- Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
+### 3.1 Utilitas & Hardening HTTP (`server.ts`, `src/server/httpCompression.ts`, & `src/server/ai/shared.ts`)
+- Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), CSP produksi ketat (`script-src 'self'` tanpa `'unsafe-inline'`, `frame-ancestors 'none'`), kompresi respons Brotli/Gzip tanpa dependensi eksternal (`createHttpCompressionMiddleware` untuk respons JSON/JS/CSS/HTML/SVG `>= 1024 byte`), header `Cache-Control: public, max-age=31536000, immutable` untuk bundel Vite `/assets/*` (dengan `no-cache` untuk `index.html` dan `sw.js`), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
 - Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh endpoint AI (mengecualikan `/api/health`, `/api/fx/*`, dan `/api/db/*`).
 - Seluruh 23 endpoint AI dibagi ke 3 router domain (`src/server/ai/coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, `planningAndDebtRoutes.ts`) yang digabung oleh `src/server/aiRoutes.ts`, berbagi helper retry & error handler di `src/server/ai/shared.ts`.
 - Pada `/api/parse-natural-transaction`, fallback rules-based jujur (`isFallback: true`, `needsManualAmount: true` bila nominal tidak terdeteksi, tidak mengisi `50000` fiktif).

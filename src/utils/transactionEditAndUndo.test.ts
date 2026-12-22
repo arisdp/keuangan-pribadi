@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Account, Debt, EmergencyFundTransaction, Transaction } from '../types';
-import { DEFAULT_COA_LIST } from '../coaUtils';
 import {
   applyCompensatingUndoToState,
   applySingleTransactionDelete,
@@ -10,8 +9,12 @@ import {
   isTransactionDirectlyEditable,
   LedgerDomainState,
 } from './transactionEditAndUndo';
-import { areJournalLinesBalanced, buildJournalLedger } from './accountingLedger';
-import { applyAccountBalanceChange, getTransactionAccountDelta } from './accountingEngine';
+import {
+  applyAccountBalanceChange,
+  calculateAccountGLBalance,
+  getTransactionAccountDelta,
+} from './accountingEngine';
+import { calculateCategoryLedgerBalances } from './categoryLedgerBalances';
 
 function createBaseState(): LedgerDomainState {
   const accounts: Account[] = [
@@ -37,6 +40,7 @@ function createBaseState(): LedgerDomainState {
       type: 'credit-card',
       startingBalance: 10_000_000,
       creditLimit: 10_000_000,
+      initialDebt: 1_500_000,
       currentBalance: 8_500_000, // available limit (1.5M usedLimit)
       usedLimit: 1_500_000,
       coaCode: '2100',
@@ -304,27 +308,25 @@ test('Integration smoke flow: Edit -> Delete -> Concurrent Tx during Undo window
     14_400_000
   );
 
-  // Step 5: Verify double-entry General Ledger remains 100% balanced across all resulting entries
-  const ledger = buildJournalLedger(
-    stateAfterUndo.transactions,
-    stateAfterUndo.accounts,
-    DEFAULT_COA_LIST,
-    stateAfterUndo.debts
-  );
-  assert.ok(ledger.entries.length >= 3);
+  // Step 5: Verify wallet GL reconciliation & Category-native Neraca Saldo remain 100% balanced
+  const bcaAfterUndo = stateAfterUndo.accounts.find((a) => a.id === 'acc-bca')!;
+  const glCheck = calculateAccountGLBalance(bcaAfterUndo, stateAfterUndo.transactions);
+  assert.equal(glCheck.difference, 0, 'BCA wallet recorded balance must match startingBalance + mutations');
+
+  const ledgerSummary = calculateCategoryLedgerBalances({
+    transactions: stateAfterUndo.transactions,
+    accounts: stateAfterUndo.accounts,
+    debts: stateAfterUndo.debts,
+    investments: stateAfterUndo.investments,
+    fixedAssets: stateAfterUndo.fixedAssets,
+    emergencyBalance: 0,
+  });
   assert.equal(
-    areJournalLinesBalanced(ledger.lines),
+    ledgerSummary.isReconciled,
     true,
-    'Full General Ledger lines must be strictly Debit == Credit balanced'
+    'Category-native wallets must stay 100% reconciled'
   );
-  for (const entry of ledger.entries) {
-    const entryLines = ledger.lines.filter((l) => l.journalEntryId === entry.id);
-    assert.equal(
-      areJournalLinesBalanced(entryLines),
-      true,
-      `Journal entry ${entry.id} must be Debit == Credit balanced`
-    );
-  }
+  assert.equal(ledgerSummary.totalTrialDebit, ledgerSummary.totalTrialCredit);
 });
 
 test('Bulk delete with paired Mutasi Keluar/Masuk transfer + compensating Undo restores all legs and exact balances', () => {

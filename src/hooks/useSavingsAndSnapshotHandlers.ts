@@ -16,6 +16,7 @@ import {
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from '../utils/accountingEngine';
+import { getFxRateToIdr } from '../utils/currencyFxEngine';
 import { formatCurrencyIDR } from '../utils/formatters';
 import {
   applyBatchInvestmentPriceUpdates,
@@ -33,6 +34,7 @@ export interface UseSavingsAndSnapshotHandlersParams {
   fixedAssets: FixedAsset[];
   debts: Debt[];
   investments: InvestmentAsset[];
+  fxRates?: Record<string, number>;
   setInvestments: React.Dispatch<React.SetStateAction<InvestmentAsset[]>>;
   setNetWorthSnapshots: React.Dispatch<React.SetStateAction<NetWorthSnapshot[]>>;
   setSavingsGoals: React.Dispatch<React.SetStateAction<SavingsGoal[]>>;
@@ -45,6 +47,7 @@ export function useSavingsAndSnapshotHandlers({
   fixedAssets,
   debts,
   investments,
+  fxRates,
   setInvestments,
   setNetWorthSnapshots,
   setSavingsGoals,
@@ -67,6 +70,22 @@ export function useSavingsAndSnapshotHandlers({
     const totalAssets = liquidCash + emergencyFundValue + investmentValue + fixedAssetValue;
     const totalDebtsVal = calculateTotalDebts(accounts, debts);
     const netWorth = totalAssets - totalDebtsVal;
+    const foreignAccounts = accounts.filter((acc) => (acc.currency || 'IDR') !== 'IDR');
+    let foreignCurrencyExposureIdr: number | undefined;
+    let fxSnapshotRates: Record<string, number> | undefined;
+    if (foreignAccounts.length > 0) {
+      foreignCurrencyExposureIdr = Math.round(
+        foreignAccounts.reduce((sum, acc) => sum + (Number(acc.currentBalance) || 0), 0)
+      );
+      fxSnapshotRates = {};
+      for (const acc of foreignAccounts) {
+        const cur = acc.currency || 'IDR';
+        fxSnapshotRates[cur] =
+          typeof acc.fxRateToIdr === 'number' && Number.isFinite(acc.fxRateToIdr) && acc.fxRateToIdr > 0
+            ? acc.fxRateToIdr
+            : getFxRateToIdr(cur, fxRates);
+      }
+    }
     return {
       date: todayStr,
       liquidCash,
@@ -76,6 +95,8 @@ export function useSavingsAndSnapshotHandlers({
       totalAssets,
       totalDebts: totalDebtsVal,
       netWorth,
+      ...(foreignCurrencyExposureIdr !== undefined ? { foreignCurrencyExposureIdr } : {}),
+      ...(fxSnapshotRates ? { fxSnapshotRates } : {}),
     };
   };
 
@@ -103,6 +124,10 @@ export function useSavingsAndSnapshotHandlers({
         investmentValue: metrics.investmentValue,
         fixedAssetValue: metrics.fixedAssetValue,
         emergencyFundValue: metrics.emergencyFundValue,
+        ...(metrics.foreignCurrencyExposureIdr !== undefined
+          ? { foreignCurrencyExposureIdr: metrics.foreignCurrencyExposureIdr }
+          : {}),
+        ...(metrics.fxSnapshotRates ? { fxSnapshotRates: metrics.fxSnapshotRates } : {}),
         source: options?.source || 'manual',
         note: options?.note,
       })

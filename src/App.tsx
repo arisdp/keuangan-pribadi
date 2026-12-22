@@ -12,7 +12,6 @@ import type { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
   applyTransactionsToAccounts,
-  auditLedgerIntegrity,
   calculateAccountGLBalance,
   calculateTotalEmergencyFund,
   calculateTotalLiquidCash,
@@ -20,7 +19,9 @@ import {
   createAccountRecord,
   getTransactionAccountDelta,
   isCreditAccount,
+  LedgerAnomalyScanResult,
   normalizeAbsAmount,
+  scanLedgerAnomalies,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
   updateAccountMetadataAndStartingBalance,
@@ -214,14 +215,9 @@ import {
 } from './utils/portfolioValuationEngine';
 import { DEFAULT_INVESTMENT_GOALS } from './components/investments/InvestmentGoalSection';
 import {
-  getStoredCoaList,
-  factoryResetMasterData,
-  DEFAULT_COA_LIST,
-  mergeMissingDefaultCoas,
-  CoaScanResult,
   getMasterChangeLogs,
-  hydrateMasterCoaAndLogs,
-} from './coaUtils';
+  hydrateMasterChangeLogs,
+} from './utils/masterChangeLog';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   mergeMasterReferenceCatalog,
@@ -295,8 +291,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setPendingTransactionSearch,
     pendingFocusAccountId,
     setPendingFocusAccountId,
-    pendingCoaSearch,
-    setPendingCoaSearch,
     pendingPayDebtId,
     setPendingPayDebtId,
     mobileMenuOpen,
@@ -352,8 +346,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const {
     masterCategories,
     setMasterCategories,
-    coaList,
-    setCoaList,
     masterChangeLogs,
     setMasterChangeLogs,
     kprPresets,
@@ -445,6 +437,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     fixedAssets,
     debts,
     investments,
+    fxRates,
     setInvestments,
     setNetWorthSnapshots,
     setSavingsGoals,
@@ -659,83 +652,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       (acc) => Math.abs(calculateAccountGLBalance(acc, transactions).difference) >= 0.01
     ).length;
   }, [accounts, transactions]);
-  // Lightweight ledger anomaly scan (zero COA duplicate/unused overhead)
-  const buildLedgerScanResult = (): CoaScanResult => {
-    const ledgerAudit = auditLedgerIntegrity(transactions, accounts);
-    const ledgerAnomalies: CoaScanResult['ledgerAnomalies'] = [];
-    ledgerAudit.duplicateIdGroups.forEach((group) => {
-      group.duplicateIndices.forEach((idx) => {
-        const tx = transactions[idx];
-        if (!tx) return;
-        ledgerAnomalies.push({
-          rowKey: `dup-id-${group.groupKey}-${idx}`,
-          txIndex: idx,
-          transaction: tx,
-          normalizedDate: tx.date,
-          kind: 'duplicate_id',
-          groupKey: group.groupKey,
-          groupSize: group.items.length,
-          keepTxIndex: group.keepIndex,
-          issueSummary: `ID transaksi ganda (${tx.id})`,
-        });
-      });
-    });
-    ledgerAudit.sameDayDuplicateGroups.forEach((group) => {
-      group.duplicateIndices.forEach((idx) => {
-        const tx = transactions[idx];
-        if (!tx) return;
-        ledgerAnomalies.push({
-          rowKey: `dup-sameday-${group.groupKey}-${idx}`,
-          txIndex: idx,
-          transaction: tx,
-          normalizedDate: tx.date,
-          kind: 'same_day_identical',
-          groupKey: group.groupKey,
-          groupSize: group.items.length,
-          keepTxIndex: group.keepIndex,
-          issueSummary: 'Transaksi identik pada hari dan rekening yang sama',
-        });
-      });
-    });
-    ledgerAudit.orphanTransactions.forEach((orphan) => {
-      const tx = orphan.transaction;
-      ledgerAnomalies.push({
-        rowKey: `orphan-${orphan.index}-${tx.id || 'noid'}`,
-        txIndex: orphan.index,
-        transaction: tx,
-        normalizedDate: tx.date,
-        kind: 'orphan_transaction',
-        orphanReason: orphan.reason,
-        issueSummary:
-          orphan.reason === 'missing_account_id'
-            ? 'Rekening transaksi kosong'
-            : `Rekening (${tx.accountId}) tidak ditemukan`,
-      });
-    });
-    return {
-      duplicateCodes: [],
-      duplicateNames: [],
-      unusedCoas: [],
-      ledgerDuplicateIdGroups: ledgerAudit.duplicateIdGroups,
-      ledgerSameDayDuplicateGroups: ledgerAudit.sameDayDuplicateGroups,
-      ledgerOrphanTransactions: ledgerAudit.orphanTransactions,
-      ledgerAnomalies,
-      totalDuplicates: 0,
-      totalUnused: 0,
-      totalLedgerDuplicates: ledgerAudit.totalDuplicateIdRows + ledgerAudit.totalSameDayDuplicateRows,
-      totalLedgerOrphans: ledgerAudit.totalOrphans,
-      totalLedgerAnomalies: ledgerAnomalies.length,
-      scannedAt: new Date().toLocaleTimeString('id-ID'),
-    };
-  };
-
-  const coaScanResult = useMemo<CoaScanResult>(
-    () => buildLedgerScanResult(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Lightweight ledger anomaly scan (duplicate IDs, same-day duplicates, orphan wallets)
+  const ledgerScanResult = useMemo<LedgerAnomalyScanResult>(
+    () => scanLedgerAnomalies(transactions, accounts),
     [accounts, transactions]
   );
 
-  const handleRescanCoa = (): CoaScanResult => buildLedgerScanResult();
+  const handleRescanLedger = (): LedgerAnomalyScanResult =>
+    scanLedgerAnomalies(transactions, accounts);
 
   const handleRestoreData = (restoredData: BackupRestorePayload) => {
     if (!currentUser) return;
@@ -807,13 +731,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       setSavingsGoals(migratedRestore.savingsGoals);
     }
     setCategoryMigrationVersion(migratedRestore.migrationVersion);
-    if (Array.isArray(restoredData.coaList)) {
-      hydrateMasterCoaAndLogs(
-        mergeMissingDefaultCoas(restoredData.coaList),
-        restoredData.masterChangeLogs || masterChangeLogs,
-        true
-      );
-      setCoaList(getStoredCoaList());
+    if (Array.isArray(restoredData.masterChangeLogs)) {
+      hydrateMasterChangeLogs(restoredData.masterChangeLogs, true);
+      setMasterChangeLogs(getMasterChangeLogs());
     }
     if (Array.isArray(restoredData.kprPresets)) {
       setKprPresets(restoredData.kprPresets);
@@ -908,10 +828,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       pkg.kprCoaMapping && typeof pkg.kprCoaMapping === 'object'
         ? { ...DEFAULT_KPR_COA_MAPPING, ...pkg.kprCoaMapping }
         : DEFAULT_KPR_COA_MAPPING;
-    const nextCoaList =
-      Array.isArray(pkg.coaList) && pkg.coaList.length > 0
-        ? mergeMissingDefaultCoas(pkg.coaList)
-        : [...DEFAULT_COA_LIST];
     const nextReferenceCatalog = mergeMasterReferenceCatalog(pkg.referenceCatalog);
     const earliestTransactionDateByAccount = new Map<string, string>();
     nextTransactions.forEach((transaction) => {
@@ -1012,8 +928,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setKprCoaMapping(nextKprCoaMapping);
     saveStoredKprCoaMapping(nextKprCoaMapping);
 
-    hydrateMasterCoaAndLogs(nextCoaList, nextChangeLogs, false);
-    setCoaList(getStoredCoaList());
+    hydrateMasterChangeLogs(nextChangeLogs, false);
     setMasterChangeLogs(getMasterChangeLogs());
     setInvestmentGoals(nextInvestmentGoals);
     setReferenceCatalog(nextReferenceCatalog);
@@ -1052,7 +967,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       savingsGoals: nextSavingsGoals,
       emergencyConfig: nextEmergencyConfig,
       emergencyTransactions: nextEmergencyTxs,
-      coaList: getStoredCoaList(),
       masterCategories: nextMasterCategories,
       kprPresets: nextKprPresets,
       kprCoaMapping: nextKprCoaMapping,
@@ -1228,7 +1142,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 ],
                 emergencyConfig: INITIAL_EMERGENCY_CONFIG,
                 emergencyTransactions: INITIAL_EMERGENCY_TXS,
-                coaList: [...DEFAULT_COA_LIST],
                 masterCategories: DEFAULT_CATEGORY_HIERARCHY,
                 kprPresets: DEFAULT_KPR_PRESETS,
                 kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
@@ -1249,7 +1162,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                   savingsGoals: [],
                   emergencyConfig: cleanEmergencyConfig,
                   emergencyTransactions: [],
-                  coaList: [...DEFAULT_COA_LIST],
                   masterCategories: DEFAULT_CATEGORY_HIERARCHY,
                   kprPresets: DEFAULT_KPR_PRESETS,
                   kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
@@ -1375,7 +1287,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       savingsGoals,
       emergencyConfig,
       emergencyTransactions,
-      coaList,
       masterCategories,
       kprPresets,
       kprCoaMapping,
@@ -1405,7 +1316,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       savingsGoals,
       emergencyConfig,
       emergencyTransactions,
-      coaList,
       masterCategories,
       kprPresets,
       kprCoaMapping,
@@ -1606,7 +1516,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     debts,
     investments,
     masterCategories,
-    coaList,
     kprCoaMapping,
     monthlyClosings,
     canPerform,
@@ -2534,7 +2443,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     transactions,
     fixedAssets,
     masterCategories,
-    coaList,
     monthlyClosings,
     setInvestments,
     setFixedAssets,
@@ -2555,7 +2463,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     debts,
     transactions,
     masterCategories,
-    coaList,
     kprCoaMapping,
     monthlyClosings,
     setAccounts,
@@ -2574,7 +2481,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     accounts,
     transactions,
     masterCategories,
-    coaList,
     monthlyClosings,
     setAccounts,
     setTransactions,
@@ -3042,9 +2948,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   const getDefaultCleanStarterData = () => {
     const cleanAccounts: Account[] = [
-      { id: 'acc-1', name: 'Dompet Tunai', type: 'cash', startingBalance: 0, currentBalance: 0, coaCode: '1100' },
-      { id: 'acc-2', name: 'Rekening Bank', type: 'bank', startingBalance: 0, currentBalance: 0, coaCode: '1200' },
-      { id: 'acc-3', name: 'Gopay / E-Wallet', type: 'e-wallet', startingBalance: 0, currentBalance: 0, coaCode: '1300' },
+      { id: 'acc-1', name: 'Dompet Tunai', type: 'cash', startingBalance: 0, currentBalance: 0 },
+      { id: 'acc-2', name: 'Rekening Bank', type: 'bank', startingBalance: 0, currentBalance: 0 },
+      { id: 'acc-3', name: 'Gopay / E-Wallet', type: 'e-wallet', startingBalance: 0, currentBalance: 0 },
     ];
     const cleanBudgets: CategoryBudget[] = [
       { category: 'Makanan', type: 'expense', limit: 0 },
@@ -3101,12 +3007,11 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       setQuickAddPresets([]);
       setActiveTab('dashboard');
 
-      // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
-      hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], true);
+      // 2. Reset auxiliary master logs and configs back to clean default state
+      hydrateMasterChangeLogs([], true);
       saveStoredCategories(DEFAULT_CATEGORY_HIERARCHY);
       saveStoredKprPresets(DEFAULT_KPR_PRESETS);
       saveStoredKprCoaMapping(DEFAULT_KPR_COA_MAPPING);
-      setCoaList([...DEFAULT_COA_LIST]);
       setMasterChangeLogs([]);
       window.dispatchEvent(new CustomEvent('nusantara:data-reset'));
 
@@ -3125,7 +3030,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           savingsGoals: [],
           emergencyConfig: cleanEmergencyConfig,
           emergencyTransactions: [],
-          coaList: [...DEFAULT_COA_LIST],
           masterCategories: DEFAULT_CATEGORY_HIERARCHY,
           kprPresets: DEFAULT_KPR_PRESETS,
           kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
@@ -3244,8 +3148,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setUiMode('personal');
     setNetWorthSnapshots([]);
     setQuickAddPresets([]);
-    hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
-    setCoaList([...DEFAULT_COA_LIST]);
+    hydrateMasterChangeLogs([], false);
     setMasterChangeLogs([]);
     setShowLogoutModal(false);
     setMobileMenuOpen(false);
@@ -3289,12 +3192,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     if (payload.kind === 'open-account') {
       setPendingFocusAccountId(payload.accountId);
       setActiveTab('accounts');
-      scrollWorkspaceToTop();
-      return;
-    }
-    if (payload.kind === 'open-coa') {
-      setPendingCoaSearch(payload.coaCode);
-      setActiveTab('master-categories');
       scrollWorkspaceToTop();
       return;
     }
@@ -3344,7 +3241,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   }
 
   const totalSyncedIssues =
-    coaScanResult.totalLedgerAnomalies +
+    ledgerScanResult.totalLedgerAnomalies +
     glAccountMismatchCount;
 
   return (
@@ -3539,7 +3436,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                         : activeTab === 'investments'
                         ? 'Investasi & Aset Tetap'
                         : activeTab === 'master-categories'
-                        ? 'Master Data Kategori & COA'
+                        ? 'Master Kategori & Referensi'
                         : activeTab === 'reports'
                         ? 'Laporan Keuangan & Audit'
                         : 'Analisis AI Keuangan'
@@ -3554,7 +3451,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     recurringTransactions={recurringTransactions}
                     onRunRecurringNow={handleManualRunRecurringTransaction}
                     masterCategories={masterCategories}
-                    coaList={coaList}
                     emergencyConfig={emergencyConfig}
                     emergencyTransactions={emergencyTransactions}
                     investments={investments}
@@ -3605,7 +3501,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     investments={investments}
                     recurringTransactions={recurringTransactions}
                     masterCategories={masterCategories}
-                    coaList={coaList}
                     referenceCatalog={referenceCatalog}
                     kprCoaMapping={kprCoaMapping}
                     preselectedPayDebtId={pendingPayDebtId}
@@ -3643,7 +3538,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     accounts={accountsWithIcons}
                     transactions={transactions}
                     journalLines={[]}
-                    coaList={coaList}
                     onUpdateAccounts={setAccounts}
                     uiMode={uiMode}
                     onUpdateAccountBalance={handleUpdateAccountBalance}
@@ -3697,7 +3591,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     debts={debts}
                     accounts={accountsWithIcons}
                     transactions={transactions}
-                    coaList={coaList}
                     debtCategories={referenceCatalog.debtCategories}
                     loanProviderPresets={referenceCatalog.loanProviderPresets}
                     kprPresets={kprPresets}
@@ -3769,32 +3662,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     onOpenBackupModal={() => setShowBackupModal(true)}
                     onUpdateAccounts={(updated) => setAccounts(updated)}
                     uiMode={uiMode}
-                    initialCoaSearch={pendingCoaSearch}
-                    onClearInitialCoaSearch={() => setPendingCoaSearch(null)}
                     onFactoryReset={() => {
-                      const { resetAccounts } = factoryResetMasterData();
-                      setAccounts(resetAccounts);
+                      const { cleanAccounts } = getDefaultCleanStarterData();
+                      setAccounts(cleanAccounts);
                       setMasterCategories(DEFAULT_CATEGORY_HIERARCHY);
                       setKprPresets(resetStoredKprPresets());
                       setKprCoaMapping(resetStoredKprCoaMapping());
                       setReferenceCatalog(DEFAULT_MASTER_REFERENCE_CATALOG);
-                    }}
-                    onReassignTransactionCategory={(txId, newCategory) => {
-                      setTransactions((prev) =>
-                        prev.map((t) => {
-                          if (t.id !== txId) return t;
-                          const nextCatId = resolveCategoryIdByName(
-                            newCategory,
-                            masterCategories,
-                            t.type
-                          );
-                          return {
-                            ...t,
-                            category: newCategory,
-                            ...(nextCatId ? { categoryId: nextCatId } : {}),
-                          };
-                        })
-                      );
                     }}
                     onBulkMoveTransactions={(sourceCategories, targetCategory) => {
                       const sourceSet = new Set(sourceCategories.map((c) => c.trim().toLowerCase()));
@@ -3852,7 +3726,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     transactions={transactions}
                     accounts={accountsWithIcons}
                     journalLines={[]}
-                    coaList={coaList}
                     budgets={budgets}
                     debts={debts}
                     investments={investments}
@@ -3905,8 +3778,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     onApplyAdjustments={handleApplyAdjustingEntries}
                     onReverseAdjustment={handleReverseAdjustingEntry}
                     onOpenIntegrityModal={() => setShowIntegrityModal(true)}
-                    coaScanResult={coaScanResult}
-                    onRescanCoa={handleRescanCoa}
+                    ledgerScanResult={ledgerScanResult}
+                    onRescanLedger={handleRescanLedger}
                     initialReport={pendingReportId}
                     onConsumeInitialReport={() => setPendingReportId(null)}
                     onActiveReportChange={handleReportSubTabChange}
@@ -3947,11 +3820,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         </main>
 
         <footer className="hidden lg:block bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500 font-medium shrink-0">
-          <p>
-            {uiMode === 'personal'
-              ? 'Nusantara Wealth · Pembukuan Keuangan Pribadi'
-              : 'Nusantara Wealth · Manajemen Keuangan Pribadi & Pembukuan PSAK'}
-          </p>
+          <p>Nusantara Wealth · Pembukuan Keuangan Pribadi</p>
         </footer>
 
         {/* Onboarding Tutorial Modal (Lazy-Loaded On-Demand) */}
@@ -4024,7 +3893,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 masterCategories,
                 recurringTransactions,
                 savingsGoals,
-                coaList,
                 kprPresets,
                 kprCoaMapping,
                 investmentGoals,
@@ -4048,11 +3916,11 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               accounts={accounts}
               transactions={transactions}
               masterCategories={masterCategories}
-              coaScanResult={coaScanResult}
-              onRescanCoa={handleRescanCoa}
+              ledgerScanResult={ledgerScanResult}
+              onRescanLedger={handleRescanLedger}
               onUpdateAccounts={(updatedAccs) => setAccounts(updatedAccs)}
               onUpdateTransactions={(updatedTxs) => setTransactions(updatedTxs)}
-              onHarmonize={(updatedAccs, missingCategories) => {
+              onHarmonize={(_updatedAccs, missingCategories) => {
                 if (missingCategories.length > 0) {
                   const updatedTree = JSON.parse(JSON.stringify(masterCategories)) as CategoryNode[];
                   const expGroup = updatedTree.find((n) => n.id === 'cat-exp' || n.name.toLowerCase().includes('pengeluaran'));
@@ -4074,18 +3942,18 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     setMasterCategories(updatedTree);
                   }
                 }
-                handleRescanCoa();
+                handleRescanLedger();
                 recordAuditEvent({
                   domain: 'master_data',
                   action: 'master_data.harmonized',
-                  summary: `Harmonisasi COA & kategori selesai (${missingCategories.length} kategori baru ditambahkan).`,
+                  summary: `Penyelarasan kategori selesai (${missingCategories.length} kategori baru ditambahkan).`,
                   metadata: { addedCategories: missingCategories.length },
                 });
                 setShowIntegrityModal(false);
                 showToast({
                   type: 'success',
-                  title: 'Sistem Akuntansi Diharmoniskan',
-                  message: 'Chart of Accounts (COA) dan relasi akun berhasil diharmoniskan.',
+                  title: 'Kategori Diselaraskan',
+                  message: 'Master Kategori dan relasi transaksi berhasil diselaraskan.',
                 });
               }}
               onApplyAdjustmentEntries={(adjEntries) => {
@@ -4124,7 +3992,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               onClose={() => setIsGlobalSearchOpen(false)}
               transactions={transactions}
               accounts={accountsWithIcons}
-              coaList={coaList}
               onSelectResult={handleGlobalSearchSelect}
             />
           )}

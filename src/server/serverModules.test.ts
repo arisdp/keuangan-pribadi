@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import zlib from 'node:zlib';
 import express from 'express';
 import {
   ALL_SYNC_TABLE_GROUPS,
@@ -32,6 +33,11 @@ import {
   planRemovedIds,
   resolveSyncTransactionAccountId,
 } from './syncRoutes';
+import {
+  createHttpCompressionMiddleware,
+  getProductionCspHeader,
+  getStaticAssetCacheControl,
+} from './httpCompression';
 import type { WorkspaceRole } from '../types';
 
 function testAuthAndCsrfMiddleware(
@@ -551,6 +557,125 @@ test('planRemovedIds identifies only truly deleted records for diff-based UPSERT
 
   // When nothing was removed, returns empty array (zero deletes needed)
   assert.deepEqual(planRemovedIds(['u1:tx-1'], ['u1:tx-1', 'u1:tx-2']), []);
+});
+
+test('HTTP compression middleware compresses JSON responses with br and gzip and skips small/binary payloads', async () => {
+  const bigPayload = {
+    status: 'ok',
+    rows: Array.from({ length: 80 }, (_, idx) => ({
+      id: `tx-${idx}`,
+      description: `Transaksi contoh nomor ${idx} untuk pengujian kompresi respons`,
+      amount: 125_000 + idx * 1000,
+    })),
+  };
+
+  await withTestServer(
+    (app) => {
+      app.use(createHttpCompressionMiddleware({ thresholdBytes: 512 }));
+      app.get('/big-json', (_req, res) => res.json(bigPayload));
+      app.get('/tiny-json', (_req, res) => res.json({ ok: true }));
+      app.get('/png-binary', (_req, res) => {
+        res.setHeader('Content-Type', 'image/png');
+        res.send(Buffer.alloc(2048, 0x89));
+      });
+    },
+    async (baseUrl) => {
+      // 1. Brotli preferred when client sends br, gzip
+      const brRes = await new Promise<{
+        statusCode: number;
+        headers: http.IncomingHttpHeaders;
+        body: Buffer;
+      }>((resolve, reject) => {
+        http
+          .get(
+            `${baseUrl}/big-json`,
+            { headers: { 'Accept-Encoding': 'gzip, deflate, br' } },
+            (res) => {
+              const chunks: Buffer[] = [];
+              res.on('data', (c) => chunks.push(c));
+              res.on('end', () =>
+                resolve({
+                  statusCode: res.statusCode || 0,
+                  headers: res.headers,
+                  body: Buffer.concat(chunks),
+                })
+              );
+            }
+          )
+          .on('error', reject);
+      });
+      assert.equal(brRes.statusCode, 200);
+      assert.equal(brRes.headers['content-encoding'], 'br');
+      assert.match(String(brRes.headers.vary || ''), /accept-encoding/i);
+      const decompressedBr = JSON.parse(zlib.brotliDecompressSync(brRes.body).toString('utf8'));
+      assert.equal(decompressedBr.rows.length, 80);
+
+      // 2. Gzip fallback when client sends gzip only
+      const gzRes = await new Promise<{
+        statusCode: number;
+        headers: http.IncomingHttpHeaders;
+        body: Buffer;
+      }>((resolve, reject) => {
+        http
+          .get(
+            `${baseUrl}/big-json`,
+            { headers: { 'Accept-Encoding': 'gzip' } },
+            (res) => {
+              const chunks: Buffer[] = [];
+              res.on('data', (c) => chunks.push(c));
+              res.on('end', () =>
+                resolve({
+                  statusCode: res.statusCode || 0,
+                  headers: res.headers,
+                  body: Buffer.concat(chunks),
+                })
+              );
+            }
+          )
+          .on('error', reject);
+      });
+      assert.equal(gzRes.statusCode, 200);
+      assert.equal(gzRes.headers['content-encoding'], 'gzip');
+      const decompressedGz = JSON.parse(zlib.gunzipSync(gzRes.body).toString('utf8'));
+      assert.equal(decompressedGz.rows.length, 80);
+
+      // 3. Tiny response (< 512 bytes) stays uncompressed
+      const tinyRes = await new Promise<{ headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+        http
+          .get(`${baseUrl}/tiny-json`, { headers: { 'Accept-Encoding': 'br, gzip' } }, (res) => {
+            res.resume();
+            res.on('end', () => resolve({ headers: res.headers }));
+          })
+          .on('error', reject);
+      });
+      assert.equal(tinyRes.headers['content-encoding'], undefined);
+
+      // 4. Binary image/png stays uncompressed
+      const pngRes = await new Promise<{ headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+        http
+          .get(`${baseUrl}/png-binary`, { headers: { 'Accept-Encoding': 'br, gzip' } }, (res) => {
+            res.resume();
+            res.on('end', () => resolve({ headers: res.headers }));
+          })
+          .on('error', reject);
+      });
+      assert.equal(pngRes.headers['content-encoding'], undefined);
+    }
+  );
+});
+
+test('Production CSP and static Cache-Control policies harden script-src, frame-ancestors, and hashed asset caching', () => {
+  const csp = getProductionCspHeader();
+  assert.ok(csp.includes("script-src 'self';"), 'script-src must disallow unsafe-inline');
+  assert.equal(csp.includes("script-src 'self' 'unsafe-inline'"), false);
+  assert.ok(csp.includes("frame-ancestors 'none'"), 'CSP must disallow framing via frame-ancestors');
+
+  assert.equal(
+    getStaticAssetCacheControl('/app/dist/assets/index-Abc12345.js'),
+    'public, max-age=31536000, immutable'
+  );
+  assert.equal(getStaticAssetCacheControl('C:\\app\\dist\\index.html'), 'no-cache');
+  assert.equal(getStaticAssetCacheControl('/app/dist/sw.js'), 'no-cache');
 });
 
 

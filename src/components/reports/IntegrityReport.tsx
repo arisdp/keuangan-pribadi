@@ -9,7 +9,6 @@ import {
   EmergencyFundTransaction,
 } from '../../types';
 import { CategoryNode, resolveCategoryReference } from '../../categoryHierarchy';
-import type { AccountCOA, CoaScanResult } from '../../coaUtils';
 import type { NetWorthSnapshot } from '../../utils/portfolioValuationEngine';
 import { revalueForeignCurrencyAccounts } from '../../utils/currencyFxEngine';
 import {
@@ -31,6 +30,7 @@ import {
   auditMultiCurrencyExposure,
   auditNetWorthRollForward,
   calculateAccountGLBalance,
+  LedgerAnomalyScanResult,
   reassignOrphanTransactionWithBalanceSync,
   removeDuplicateTransactionsWithBalanceSync,
   toLocalYYYYMMDD,
@@ -66,7 +66,6 @@ export interface DiscrepancyItem {
 interface IntegrityReportProps {
   accounts: Account[];
   transactions: Transaction[];
-  coaList?: AccountCOA[];
   investments?: InvestmentAsset[];
   fixedAssets?: FixedAsset[];
   emergencyTransactions?: EmergencyFundTransaction[];
@@ -82,15 +81,14 @@ interface IntegrityReportProps {
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
   onUpdateTransactions?: (updatedTransactions: Transaction[]) => void;
   onUpdateInvestments?: (updatedInvestments: InvestmentAsset[]) => void;
-  coaScanResult?: CoaScanResult;
-  onRescanCoa?: () => CoaScanResult | void;
+  ledgerScanResult?: LedgerAnomalyScanResult;
+  onRescanLedger?: () => LedgerAnomalyScanResult | void;
   className?: string;
 }
 
 export const IntegrityReport: React.FC<IntegrityReportProps> = ({
   accounts = [],
   transactions = [],
-  coaList,
   investments = [],
   fixedAssets = [],
   emergencyTransactions = [],
@@ -106,8 +104,8 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
   onUpdateAccounts,
   onUpdateTransactions,
   onUpdateInvestments,
-  coaScanResult,
-  onRescanCoa,
+  ledgerScanResult,
+  onRescanLedger,
   className = '',
 }) => {
   const [activeTab, setActiveTab] = useState<DiscrepancyCategory | 'all'>('all');
@@ -518,8 +516,8 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
   // Handle Manual Trigger for Re-scan
   const handleTriggerReScan = () => {
     setIsScanning(true);
-    if (onRescanCoa) {
-      onRescanCoa();
+    if (onRescanLedger) {
+      onRescanLedger();
     }
     setTimeout(() => {
       setIsScanning(false);
@@ -793,11 +791,11 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
               </h2>
               <p className="text-xs text-slate-300 font-medium">
                 Memeriksa kesesuaian saldo rekening, transaksi, investasi, utang, dan kategori.
-                {coaScanResult ? (
+                {ledgerScanResult ? (
                   <span className="font-mono tabular-nums text-slate-200">
                     {' '}
-                    · {coaScanResult.totalLedgerAnomalies} transaksi perlu diperiksa
-                    {coaScanResult.scannedAt ? ` · Diperiksa ${coaScanResult.scannedAt}` : ''}
+                    · {ledgerScanResult.totalLedgerAnomalies} transaksi perlu diperiksa
+                    {ledgerScanResult.scannedAt ? ` · Diperiksa ${ledgerScanResult.scannedAt}` : ''}
                   </span>
                 ) : null}
               </p>
@@ -910,6 +908,9 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
                 <span>Aktual: {formatterIDR.format(rollForwardAudit.observedNetWorthChange)}</span>
                 <span>Surplus: {formatterIDR.format(rollForwardAudit.operatingSurplus)}</span>
                 <span>Valuasi Aset: {formatterIDR.format(rollForwardAudit.valuationDelta)}</span>
+                {rollForwardAudit.fxRevaluationDelta !== 0 && (
+                  <span>Selisih Kurs: {formatterIDR.format(rollForwardAudit.fxRevaluationDelta)}</span>
+                )}
                 <span>Selisih: {formatterIDR.format(rollForwardAudit.unexplainedVariance)}</span>
               </div>
             )}

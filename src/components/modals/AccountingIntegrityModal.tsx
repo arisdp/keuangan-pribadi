@@ -7,20 +7,22 @@ import {
   resolveCategoryIdByName,
   resolveCategoryReference,
 } from '../../categoryHierarchy';
-import { toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import {
-  getStoredCoaList,
-  getAccountCoaMapping,
-  getMasterChangeLogs,
+  auditLedgerIntegrity,
+  calculateAccountGLBalance,
+  isCreditAccount,
+  LedgerAnomalyScanResult,
+  previewSafeAnomalyCleanupImpact,
+  scanLedgerAnomalies,
+  ScannedLedgerAnomalyRow,
+  toLocalYYYYMMDD,
+} from '../../utils/accountingEngine';
+import {
   addMasterChangeLog,
   clearMasterChangeLogs,
-  scanCoaDuplicatesAndUnused,
-  autoMergeAndCleanupCoas,
+  getMasterChangeLogs,
   MasterChangeLog,
-  AccountCOA,
-  CoaScanResult,
-  ScannedLedgerAnomalyRow,
-} from '../../coaUtils';
+} from '../../utils/masterChangeLog';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -32,23 +34,13 @@ import {
   ListChecks,
   Calculator,
   FileCheck2,
-  Check,
   Layers,
   History,
-  Link,
   Search,
   Trash2,
-  CheckCheck,
   Download,
   Activity,
 } from 'lucide-react';
-
-import {
-  auditLedgerIntegrity,
-  calculateAccountGLBalance,
-  isCreditAccount,
-  previewSafeAnomalyCleanupImpact,
-} from '../../utils/accountingEngine';
 import { formatterIDR } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
 
@@ -62,9 +54,9 @@ interface AccountingIntegrityModalProps {
   onApplyAdjustmentEntries?: (entries: Omit<Transaction, 'id'>[]) => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
   onUpdateTransactions?: (updatedTransactions: Transaction[]) => void;
-  coaScanResult?: CoaScanResult;
-  onRescanCoa?: () => CoaScanResult | void;
-  defaultTab?: 'audit' | 'auto-reconcile' | 'manual-reconcile' | 'change-log';
+  ledgerScanResult?: LedgerAnomalyScanResult;
+  onRescanLedger?: () => LedgerAnomalyScanResult | void;
+  defaultTab?: 'audit' | 'auto-reconcile' | 'change-log';
 }
 
 export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> = ({
@@ -77,11 +69,11 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
   onApplyAdjustmentEntries,
   onUpdateAccounts,
   onUpdateTransactions,
-  coaScanResult,
-  onRescanCoa,
+  ledgerScanResult,
+  onRescanLedger,
   defaultTab = 'audit',
 }) => {
-  const [activeTab, setActiveTab] = useState<'audit' | 'auto-reconcile' | 'manual-reconcile' | 'change-log'>(defaultTab);
+  const [activeTab, setActiveTab] = useState<'audit' | 'auto-reconcile' | 'change-log'>(defaultTab);
   useEscapeClose(isOpen, onClose);
   const [customActualBalances, setCustomActualBalances] = useState<Record<string, number>>({});
   const [reconciliationConfirmed, setReconciliationConfirmed] = useState(false);
@@ -95,13 +87,6 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
   >('all');
   const [showCleanupConfirm, setShowCleanupConfirm] = useState<boolean>(false);
 
-  // COA List state for manual reconciliation
-  const [activeCoaList, setActiveCoaList] = useState<AccountCOA[]>([]);
-  // Manual Account COA code map state: accountId -> coaCode
-  const [manualAccountMappings, setManualAccountMappings] = useState<Record<string, string>>({});
-  const [manualSyncMessage, setManualSyncMessage] = useState<string | null>(null);
-  const [accountFilterQuery, setAccountFilterQuery] = useState('');
-
   // Master Change Log state
   const [changeLogs, setChangeLogs] = useState<MasterChangeLog[]>([]);
   const [logFilterAction, setLogFilterAction] = useState<string>('ALL');
@@ -114,21 +99,9 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
       if (defaultTab) {
         setActiveTab(defaultTab);
       }
-      const currentCoas = getStoredCoaList();
-      setActiveCoaList(currentCoas);
-
-      // Initialize manual mappings from existing acc.coaCode or dynamic fallback
-      const initialMap: Record<string, string> = {};
-      accounts.forEach((acc) => {
-        const mapping = getAccountCoaMapping(acc, currentCoas);
-        initialMap[acc.id] = acc.coaCode || mapping.code;
-      });
-      setManualAccountMappings(initialMap);
-
-      // Load change logs
       setChangeLogs(getMasterChangeLogs());
     }
-  }, [isOpen, accounts, defaultTab]);
+  }, [isOpen, defaultTab]);
 
   // Helper to extract all category names from hierarchical tree
   const allMasterCategoryNames = useMemo(() => {
@@ -299,10 +272,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
   const isIntegrityValid = categoryAudit.unmappedCategories.length === 0 && ledgerAudit.isLedgerClean;
 
-  // Integration Health Level Progress Bar Metrics (100% Category + Wallet + Ledger, zero COA penalty)
+  // Integration Health Level Progress Bar Metrics (100% Category + Wallet + Transaction Integrity)
   const healthMetrics = useMemo(() => {
-    const validCoaAccountsCount = accounts.length;
-    const accountCoaPct = 100;
     const mappedCatCount = categoryAudit.mappedCategories.length;
     const totalCatCount = categoryAudit.totalCategoriesInTx;
     const categoryMappingPct = totalCatCount > 0 ? Math.round((mappedCatCount / totalCatCount) * 100) : 100;
@@ -317,223 +288,44 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     );
 
     return {
-      validCoaAccountsCount,
-      totalAccounts: accounts.length,
-      accountCoaPct,
+      totalLiquidAccounts: accountAudit.length,
       mappedCatCount,
       totalCatCount,
       categoryMappingPct,
       reconciledCount,
       balanceReconciledPct,
+      validLedgerCount,
       ledgerValidPct,
       overallHealthScore,
     };
-  }, [accounts, categoryAudit, accountAudit, transactions.length, ledgerAudit.totalIssues]);
+  }, [categoryAudit, accountAudit, transactions.length, ledgerAudit.totalIssues]);
 
-  // Helper to compute string similarity (0.0 - 1.0) for Auto-Fix
-  const calculateSimilarity = (str1: string, str2: string): number => {
-    const s1 = str1.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
-    const s2 = str2.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
-    if (!s1 || !s2) return 0;
-    if (s1 === s2) return 1.0;
-    if (s1.includes(s2) || s2.includes(s1)) return 0.88;
-
-    const tokens1 = s1.split(/\s+/);
-    const tokens2 = s2.split(/\s+/);
-
-    let matchCount = 0;
-    tokens1.forEach((t1) => {
-      if (t1.length > 1 && tokens2.some((t2) => t2 === t1 || t2.includes(t1) || t1.includes(t2))) {
-        matchCount++;
-      }
-    });
-
-    const tokenRatio = matchCount / Math.max(tokens1.length, tokens2.length);
-
-    const keywords = [
-      'bank',
-      'bca',
-      'mandiri',
-      'bni',
-      'bri',
-      'cimb',
-      'jago',
-      'blu',
-      'kas',
-      'cash',
-      'dompet',
-      'wallet',
-      'gopay',
-      'shopeepay',
-      'ovo',
-      'dana',
-      'piutang',
-      'utang',
-      'investasi',
-      'saham',
-      'reksadana',
-      'modal',
-      'aset',
-    ];
-    let keywordBonus = 0;
-    keywords.forEach((kw) => {
-      if (s1.includes(kw) && s2.includes(kw)) {
-        keywordBonus += 0.25;
-      }
-    });
-
-    return Math.min(1.0, tokenRatio * 0.75 + keywordBonus);
-  };
-
-  // Auto-fix suggestions based on name similarity
-  const smartFixSuggestions = useMemo(() => {
-    const suggestions: Array<{
-      accountId: string;
-      accountName: string;
-      accountType: string;
-      currentCoaCode: string;
-      suggestedCoaCode: string;
-      suggestedCoaName: string;
-      suggestedCoaCategory: string;
-      confidence: number;
-      reason: string;
-    }> = [];
-
-    accounts.forEach((acc) => {
-      const currentMapping = getAccountCoaMapping(acc, activeCoaList);
-      // If account has an orphaned COA, or no explicit coaCode
-      if (currentMapping.isOrphaned || !acc.coaCode) {
-        let bestMatch: AccountCOA | null = null;
-        let highestScore = 0;
-
-        activeCoaList.forEach((coa) => {
-          const nameScore = calculateSimilarity(acc.name, coa.name);
-          const typeScore = calculateSimilarity(acc.type, coa.category);
-          const combinedScore = nameScore * 0.7 + typeScore * 0.3;
-
-          if (combinedScore > highestScore) {
-            highestScore = combinedScore;
-            bestMatch = coa;
-          }
-        });
-
-        if (bestMatch && highestScore >= 0.35 && (bestMatch as AccountCOA).code !== currentMapping.code) {
-          suggestions.push({
-            accountId: acc.id,
-            accountName: acc.name,
-            accountType: acc.type,
-            currentCoaCode: currentMapping.code,
-            suggestedCoaCode: (bestMatch as AccountCOA).code,
-            suggestedCoaName: (bestMatch as AccountCOA).name,
-            suggestedCoaCategory: (bestMatch as AccountCOA).category,
-            confidence: Math.min(99, Math.max(62, Math.round(highestScore * 100))),
-            reason: `Kemiripan nama "${acc.name}" (${acc.type}) dengan COA [${(bestMatch as AccountCOA).code}] ${
-              (bestMatch as AccountCOA).name
-            }`,
-          });
-        }
-      }
-    });
-
-    return suggestions;
-  }, [accounts, activeCoaList]);
-
-  // Handlers for Smart Auto-Fix
-  const handleApplySingleSmartFix = (sugg: (typeof smartFixSuggestions)[0]) => {
-    setManualAccountMappings((prev) => ({
-      ...prev,
-      [sugg.accountId]: sugg.suggestedCoaCode,
-    }));
-
-    const updated = accounts.map((acc) =>
-      acc.id === sugg.accountId ? { ...acc, coaCode: sugg.suggestedCoaCode } : acc
-    );
-
-    if (onUpdateAccounts) {
-      onUpdateAccounts(updated);
-    } else {
-      onHarmonize(updated, []);
-    }
-
-    addMasterChangeLog(
-      'Account',
-      sugg.accountName,
-      'RECONCILE',
-      `Auto-Fix AI: Menghubungkan akun "${sugg.accountName}" ke COA [${sugg.suggestedCoaCode}] ${sugg.suggestedCoaName} (Match ${sugg.confidence}%)`,
-      'System AI Auto-Fix'
-    );
-
-    setChangeLogs(getMasterChangeLogs());
-    setManualSyncMessage(`Saran Auto-Fix AI berhasil diterapkan pada akun "${sugg.accountName}"!`);
-    setTimeout(() => setManualSyncMessage(null), 5000);
-  };
-
-  const handleApplyAllSmartFixes = () => {
-    if (smartFixSuggestions.length === 0) return;
-
-    const newMappings = { ...manualAccountMappings };
-    smartFixSuggestions.forEach((sugg) => {
-      newMappings[sugg.accountId] = sugg.suggestedCoaCode;
-    });
-    setManualAccountMappings(newMappings);
-
-    const updated = accounts.map((acc) => {
-      const sugg = smartFixSuggestions.find((s) => s.accountId === acc.id);
-      return sugg ? { ...acc, coaCode: sugg.suggestedCoaCode } : acc;
-    });
-
-    if (onUpdateAccounts) {
-      onUpdateAccounts(updated);
-    } else {
-      onHarmonize(updated, []);
-    }
-
-    smartFixSuggestions.forEach((sugg) => {
-      addMasterChangeLog(
-        'Account',
-        sugg.accountName,
-        'RECONCILE',
-        `Auto-Fix AI (1-Klik): Menghubungkan "${sugg.accountName}" ke COA [${sugg.suggestedCoaCode}] ${sugg.suggestedCoaName} (${sugg.confidence}% Cocok)`,
-        'System AI Auto-Fix'
-      );
-    });
-
-    setChangeLogs(getMasterChangeLogs());
-    setManualSyncMessage(
-      `Berhasil mengaplikasikan Auto-Fix AI pada ${smartFixSuggestions.length} akun secara otomatis!`
-    );
-    setTimeout(() => setManualSyncMessage(null), 5000);
-  };
-
-  // State hasil pemindaian COA & anomali buku besar (tersinkron dengan state App.tsx + manual Pindai Ulang)
-  const [localScanResult, setLocalScanResult] = useState<CoaScanResult>(() =>
-    coaScanResult || scanCoaDuplicatesAndUnused(getStoredCoaList(), accounts, transactions)
+  // Ledger anomaly scan state synced with App.tsx + manual rescan
+  const [localScanResult, setLocalScanResult] = useState<LedgerAnomalyScanResult>(() =>
+    ledgerScanResult || scanLedgerAnomalies(transactions, accounts)
   );
-  const scanResult = coaScanResult || localScanResult;
+  const scanResult = ledgerScanResult || localScanResult;
   const [lastScannedAt, setLastScannedAt] = useState<string>(() => scanResult.scannedAt || '');
   const [isRescanning, setIsRescanning] = useState<boolean>(false);
 
   useEffect(() => {
-    if (coaScanResult) {
-      setLocalScanResult(coaScanResult);
-      if (coaScanResult.scannedAt) {
-        setLastScannedAt(coaScanResult.scannedAt);
+    if (ledgerScanResult) {
+      setLocalScanResult(ledgerScanResult);
+      if (ledgerScanResult.scannedAt) {
+        setLastScannedAt(ledgerScanResult.scannedAt);
       }
       return;
     }
     if (!isOpen) return;
-    const effectiveCoas = activeCoaList.length > 0 ? activeCoaList : getStoredCoaList();
-    const nextScan = scanCoaDuplicatesAndUnused(effectiveCoas, accounts, transactions);
+    const nextScan = scanLedgerAnomalies(transactions, accounts);
     setLocalScanResult(nextScan);
     setLastScannedAt(nextScan.scannedAt);
-  }, [isOpen, coaScanResult, activeCoaList, accounts, transactions]);
+  }, [isOpen, ledgerScanResult, accounts, transactions]);
 
   const handleManualRescan = () => {
     setIsRescanning(true);
-    const freshCoas = getStoredCoaList();
-    setActiveCoaList(freshCoas);
-    const externalScan = onRescanCoa ? onRescanCoa() : undefined;
-    const nextScan = externalScan || scanCoaDuplicatesAndUnused(freshCoas, accounts, transactions);
+    const externalScan = onRescanLedger ? onRescanLedger() : undefined;
+    const nextScan = externalScan || scanLedgerAnomalies(transactions, accounts);
     setLocalScanResult(nextScan);
     setLastScannedAt(nextScan.scannedAt);
     setShowCleanupConfirm(false);
@@ -722,10 +514,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     setSelectedAnomalyKeys(new Set());
     setShowCleanupConfirm(false);
     setReconciliationSuccessMessage(msg);
-    setManualSyncMessage(msg);
     setTimeout(() => {
       setReconciliationSuccessMessage(null);
-      setManualSyncMessage(null);
     }, 6000);
   };
 
@@ -1167,72 +957,12 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     setReconciliationEvidenceNote('');
 
     setReconciliationSuccessMessage(
-      `Berhasil mengeksekusi ${newTxEntries.length} Jurnal Penyesuaian (Adjustment Entries)! Saldo Buku Besar (GL) dan Kas Fisik kini 100% tersinkronisasi.`
+      `Berhasil mencatat ${newTxEntries.length} penyesuaian saldo berbukti. Saldo mutasi dan saldo fisik kini sesuai.`
     );
 
     setTimeout(() => {
       setReconciliationSuccessMessage(null);
     }, 6000);
-  };
-
-  // Handle Auto Merge & Cleanup of Duplicates/Unused COAs
-  const handleAutoMergeAndCleanup = () => {
-    const { updatedCoaList, updatedAccounts, summaryMessage } = autoMergeAndCleanupCoas(
-      activeCoaList,
-      accounts,
-      transactions
-    );
-
-    setActiveCoaList(updatedCoaList);
-    if (onUpdateAccounts) {
-      onUpdateAccounts(updatedAccounts);
-    } else {
-      onHarmonize(updatedAccounts, []);
-    }
-
-    setChangeLogs(getMasterChangeLogs());
-    setManualSyncMessage(summaryMessage);
-    setTimeout(() => setManualSyncMessage(null), 6000);
-  };
-
-  // Save Manual Account COA Mappings
-  const handleSaveManualAccountMappings = () => {
-    const updated = accounts.map((acc) => {
-      const selectedCode = manualAccountMappings[acc.id];
-      if (selectedCode) {
-        return { ...acc, coaCode: selectedCode };
-      }
-      return acc;
-    });
-
-    if (onUpdateAccounts) {
-      onUpdateAccounts(updated);
-    } else {
-      onHarmonize(updated, []);
-    }
-
-    // Add change log entries
-    accounts.forEach((acc) => {
-      const oldCode = acc.coaCode;
-      const newCode = manualAccountMappings[acc.id];
-      if (newCode && newCode !== oldCode) {
-        const coaItem = activeCoaList.find((c) => c.code === newCode);
-        addMasterChangeLog(
-          'Account',
-          acc.name,
-          'RECONCILE',
-          `Relasi ID COA diperbarui secara manual dari [${oldCode || 'Auto'}] ke [${newCode} - ${coaItem ? coaItem.name : ''}]`,
-          'User Admin'
-        );
-      }
-    });
-
-    setChangeLogs(getMasterChangeLogs());
-
-    setManualSyncMessage(
-      `Berhasil memperbarui ${accounts.length} relasi ID Akun ke Master COA secara sistematis!`
-    );
-    setTimeout(() => setManualSyncMessage(null), 5000);
   };
 
   const handleClearLogs = () => {
@@ -1265,7 +995,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             </div>
             <div>
               <h3 className="text-base font-extrabold flex items-center gap-2">
-                <span>Pemeriksaan Pembukuan &amp; Rekonsiliasi</span>
+                <span>Pemeriksaan Data &amp; Rekonsiliasi Saldo</span>
                 <span
                   className={`px-2.5 py-0.5 text-xs font-bold rounded-md border ${
                     isIntegrityValid
@@ -1274,12 +1004,12 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   }`}
                 >
                   {isIntegrityValid
-                    ? 'Buku Besar & COA Sesuai'
+                    ? 'Data & Kategori Sesuai'
                     : categoryAudit.unmappedCategories.length > 0 && !ledgerAudit.isLedgerClean
-                    ? 'Selisih COA & Buku Besar'
+                    ? 'Ada Kategori & Transaksi Perlu Dicek'
                     : categoryAudit.unmappedCategories.length > 0
-                    ? 'Ada COA Belum Terpetakan'
-                    : 'Ada Selisih Buku Besar'}
+                    ? 'Ada Kategori Belum Terdaftar'
+                    : 'Ada Anomali Transaksi'}
                 </span>
               </h3>
               <p className="text-xs text-slate-300 font-medium">
@@ -1361,7 +1091,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 </div>
                 <div>
                   <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
-                    <span>Tingkat Kesehatan Integrasi Data Akuntansi</span>
+                    <span>Ringkasan Konsistensi Data Keuangan</span>
                     <span
                       className={`px-2.5 py-0.5 text-xs font-black rounded-md border ${
                         healthMetrics.overallHealthScore >= 90
@@ -1373,14 +1103,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                     >
                       {healthMetrics.overallHealthScore}%{' '}
                       {healthMetrics.overallHealthScore >= 90
-                        ? 'Sangat Sehat'
+                        ? 'Sehat'
                         : healthMetrics.overallHealthScore >= 70
                         ? 'Perlu Perhatian'
-                        : 'Anomali Tingkat Tinggi'}
+                        : 'Perlu Diperbaiki'}
                     </span>
                   </h4>
                   <p className="text-xs text-slate-300 font-medium">
-                    Visualisasi persentase kelengkapan COA, pemetaan kategori, & keseimbangan saldo GL untuk transparansi audit data.
+                    Memantau kelengkapan Master Kategori, kebersihan transaksi, dan kesesuaian saldo dompet.
                   </p>
                 </div>
               </div>
@@ -1390,33 +1120,33 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   {healthMetrics.overallHealthScore}%
                 </div>
                 <div className="text-xs font-extrabold text-slate-300">
-                  Skor Integritas GL
+                  Skor Kesehatan Data
                 </div>
               </div>
             </div>
 
             {/* Progress Bars Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-              {/* Progress 1: Valid COA Accounts */}
+              {/* Progress 1: Clean Transactions */}
               <div className="space-y-1.5 p-3 bg-slate-800/60 rounded-xl border border-slate-700/60">
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-slate-300 flex items-center gap-1.5">
-                    <Link className="h-3.5 w-3.5 text-blue-400" />
-                    <span>Koneksi COA Rekening</span>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-blue-400" />
+                    <span>Kebersihan Transaksi</span>
                   </span>
-                  <span className="font-mono text-blue-400 font-extrabold">{healthMetrics.accountCoaPct}%</span>
+                  <span className="font-mono text-blue-400 font-extrabold">{healthMetrics.ledgerValidPct}%</span>
                 </div>
                 <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-blue-500 h-full rounded-full transition-all duration-500"
-                    style={{ width: `${healthMetrics.accountCoaPct}%` }}
+                    style={{ width: `${healthMetrics.ledgerValidPct}%` }}
                   />
                 </div>
                 <div className="text-xs text-slate-300 flex justify-between font-mono">
                   <span>
-                    {healthMetrics.validCoaAccountsCount} dari {healthMetrics.totalAccounts} Akun COA Valid
+                    {healthMetrics.validLedgerCount} dari {transactions.length} Transaksi Valid
                   </span>
-                  <span>{healthMetrics.accountCoaPct === 100 ? 'Valid' : 'Perlu Relasi'}</span>
+                  <span>{ledgerAudit.isLedgerClean ? 'Bersih' : `${ledgerAudit.totalIssues} Anomali`}</span>
                 </div>
               </div>
 
@@ -1425,7 +1155,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-slate-300 flex items-center gap-1.5">
                     <Layers className="h-3.5 w-3.5 text-blue-300" />
-                    <span>Pemetaan Kategori COA</span>
+                    <span>Kelengkapan Master Kategori</span>
                   </span>
                   <span className="font-mono text-blue-300 font-extrabold">
                     {healthMetrics.categoryMappingPct}%
@@ -1443,8 +1173,8 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   </span>
                   <span>
                     {healthMetrics.categoryMappingPct === 100
-                      ? 'Terdaftar 100%'
-                      : `${categoryAudit.unmappedCategories.length} Anomali`}
+                      ? 'Lengkap'
+                      : `${categoryAudit.unmappedCategories.length} Belum Terdaftar`}
                   </span>
                 </div>
               </div>
@@ -1454,7 +1184,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-slate-300 flex items-center gap-1.5">
                     <Scale className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>Keseimbangan Saldo GL vs Kas</span>
+                    <span>Kesesuaian Saldo Dompet</span>
                   </span>
                   <span className="font-mono text-emerald-400 font-extrabold">
                     {healthMetrics.balanceReconciledPct}%
@@ -1468,7 +1198,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 </div>
                 <div className="text-xs text-slate-300 flex justify-between font-mono">
                   <span>
-                    {healthMetrics.reconciledCount} dari {healthMetrics.totalAccounts} Akun Reconciled
+                    {healthMetrics.reconciledCount} dari {healthMetrics.totalLiquidAccounts} Dompet Sesuai
                   </span>
                   <span>{healthMetrics.balanceReconciledPct === 100 ? 'Seimbang' : 'Ada Selisih'}</span>
                 </div>
@@ -1805,317 +1535,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             </div>
           )}
 
-          {activeTab === 'manual-reconcile' && (
-            <div className="space-y-6">
-              <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
-                <div className="flex items-center gap-2 text-blue-900 font-extrabold text-sm">
-                  <Link className="h-5 w-5 text-blue-700" />
-                  <span>Rekonsiliasi Manual &amp; Cek Daftar Akun (COA)</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Cari akun COA yang ganda atau tidak terpakai, gabungkan ke akun induk, lalu sesuaikan pemetaan rekening Anda.
-                </p>
-              </div>
-
-              <div className="p-4 bg-slate-900 text-white rounded-xl border border-slate-700 shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700 pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-blue-600/20 text-blue-300 rounded-lg border border-blue-500/30">
-                      <ShieldCheck className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-extrabold text-white">Hasil Pemeriksaan COA</h4>
-                      <p className="text-xs text-slate-300">
-                        {scanResult.totalDuplicates === 0 && scanResult.totalUnused === 0
-                          ? 'Tidak ditemukan duplikat atau COA yatim. Master COA Anda sudah bersih.'
-                          : `Terdeteksi ${scanResult.totalDuplicates} COA duplikat dan ${scanResult.totalUnused} COA tidak terpakai.`}
-                        {lastScannedAt ? ` · Dipindai ${lastScannedAt}` : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleManualRescan}
-                      className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${isRescanning ? 'animate-spin' : ''}`} />
-                      <span>Pindai Ulang</span>
-                    </button>
-                    {(scanResult.totalDuplicates > 0 || scanResult.totalUnused > 0) && (
-                      <button
-                        type="button"
-                        onClick={handleAutoMergeAndCleanup}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-lg shadow-xs transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                        <span>Gabung Duplikat & Bersihkan COA Otomatis</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-300">COA Duplikat:</span>
-                      <span className={`px-2 py-0.5 rounded-md text-xs font-black ${
-                        scanResult.duplicateCodes.length > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300'
-                      }`}>
-                        {scanResult.duplicateCodes.length} Kelompok
-                      </span>
-                    </div>
-                    {scanResult.duplicateCodes.length > 0 ? (
-                      <div className="text-xs text-amber-200 space-y-1">
-                        {scanResult.duplicateCodes.map((d) => (
-                          <div key={d.code} className="truncate">
-                            • Kode [{d.code}]: {d.items.map((i) => i.name).join(' | ')}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-300">Tidak ada kode COA ganda.</p>
-                    )}
-                  </div>
-
-                  <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-300">COA Tidak Terpakai:</span>
-                      <span className={`px-2 py-0.5 rounded-md text-xs font-black ${
-                        scanResult.totalUnused > 0 ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-emerald-500/20 text-emerald-300'
-                      }`}>
-                        {scanResult.totalUnused} Node
-                      </span>
-                    </div>
-                    {scanResult.totalUnused > 0 ? (
-                      <div className="text-xs text-blue-200 truncate">
-                        • COA: {scanResult.unusedCoas.map((u) => `[${u.code}] ${u.name}`).slice(0, 3).join(', ')}
-                        {scanResult.totalUnused > 3 && ` (+${scanResult.totalUnused - 3} lainnya)`}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-300">Semua COA terhubung secara aktif.</p>
-                    )}
-                  </div>
-
-                  <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/60 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-300">Anomali Buku Besar:</span>
-                      <span className={`px-2 py-0.5 rounded-md text-xs font-black ${
-                        scanResult.totalLedgerAnomalies > 0 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300'
-                      }`}>
-                        {scanResult.totalLedgerAnomalies} Baris
-                      </span>
-                    </div>
-                    {scanResult.totalLedgerAnomalies > 0 ? (
-                      <div className="space-y-2">
-                        <p className="text-xs text-rose-200">
-                          {scanResult.totalLedgerDuplicates} duplikat · {scanResult.totalLedgerOrphans} transaksi yatim siap diseleksi di bawah.
-                        </p>
-                        {scanResult.totalLedgerDuplicates > 0 && onUpdateTransactions && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const dupKeys = scanResult.ledgerAnomalies
-                                .filter((r) => r.kind === 'duplicate_id' || r.kind === 'same_day_identical')
-                                .map((r) => r.rowKey);
-                              setSelectedAnomalyKeys(new Set(dupKeys));
-                              setShowCleanupConfirm(true);
-                            }}
-                            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap"
-                          >
-                            Pilih &amp; Pratinjau Duplikat
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-300">Tidak ada ID ganda, identik harian, maupun yatim.</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Detail Panel Seleksi Per Baris Hasil Pemindaian scanCoaDuplicatesAndUnused */}
-              {renderUnifiedAnomalyDetailPanel('Detail Anomali & Duplikat Hasil Pemindaian COA & Buku Besar')}
-
-              {manualSyncMessage && (
-                <div className="p-3.5 bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-between shadow-xs animate-fadeIn">
-                  <span className="flex items-center gap-2">
-                    <CheckCheck className="h-4 w-4" />
-                    {manualSyncMessage}
-                  </span>
-                  <button onClick={() => setManualSyncMessage(null)} className="text-white text-xs hover:underline cursor-pointer">
-                    Tutup
-                  </button>
-                </div>
-              )}
-
-              {/* Account-to-COA name similarity suggestions */}
-              {smartFixSuggestions.length > 0 && (
-                <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl space-y-3 animate-fadeIn">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 bg-amber-100 text-amber-700 rounded-lg border border-amber-200">
-                        <FileCheck2 className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-amber-950 flex items-center gap-2">
-                          <span>Rekomendasi Pemetaan COA ({smartFixSuggestions.length} Akun Belum Terhubung)</span>
-                          <span className="px-2 py-0.5 bg-amber-700 text-white text-xs font-bold rounded-md">
-                            Kemiripan Nama
-                          </span>
-                        </h4>
-                        <p className="text-xs text-slate-600">
-                          Sistem mendeteksi kemiripan nama akun dengan Master COA untuk perbaikan relasi cepat 1-klik.
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleApplyAllSmartFixes}
-                      className="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white text-xs font-extrabold rounded-lg shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                    >
-                      <CheckCircle2 className="h-4 w-4 text-amber-100" />
-                      <span>Terapkan Semua Saran ({smartFixSuggestions.length})</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 pt-1">
-                    {smartFixSuggestions.map((sugg) => (
-                      <div
-                        key={sugg.accountId}
-                        className="p-3 bg-white border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-slate-900">{sugg.accountName}</span>
-                            <span className="text-xs font-mono uppercase bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">
-                              {sugg.accountType}
-                            </span>
-                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-md border border-emerald-200">
-                              {sugg.confidence}% Cocok
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-600">
-                            Disarankan terhubung ke:{' '}
-                            <strong className="text-amber-800">
-                              [{sugg.suggestedCoaCode}] {sugg.suggestedCoaName}
-                            </strong>{' '}
-                            ({sugg.suggestedCoaCategory})
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleApplySingleSmartFix(sugg)}
-                          className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 shrink-0"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Terapkan Auto-Fix</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Account Mapping Table */}
-              <div className="space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="relative flex-1 max-w-sm">
-                    <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-500" />
-                    <input
-                      type="text"
-                      placeholder="Cari nama atau tipe rekening..."
-                      value={accountFilterQuery}
-                      onChange={(e) => setAccountFilterQuery(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveManualAccountMappings}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-lg shadow-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
-                  >
-                    <CheckCheck className="h-4 w-4" />
-                    <span>Simpan & Perbarui Relasi Sistem</span>
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="w-full text-left text-xs font-medium">
-                    <thead className="bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase">
-                      <tr>
-                        <th className="py-2.5 px-3">Nama Akun Rekening</th>
-                        <th className="py-2.5 px-3">Tipe Rekening</th>
-                        <th className="py-2.5 px-3">Status Relasi COA Saat Ini</th>
-                        <th className="py-2.5 px-3">Pilih Pemetaan Master COA</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-slate-800">
-                      {accounts
-                        .filter((acc) =>
-                          !accountFilterQuery ||
-                          acc.name.toLowerCase().includes(accountFilterQuery.toLowerCase()) ||
-                          acc.type.toLowerCase().includes(accountFilterQuery.toLowerCase())
-                        )
-                        .map((acc) => {
-                          const currentMapping = getAccountCoaMapping(acc, activeCoaList);
-                          const selectedCode = manualAccountMappings[acc.id] || currentMapping.code;
-                          const isOrphaned = currentMapping.isOrphaned;
-
-                          return (
-                            <tr key={acc.id} className="hover:bg-slate-50">
-                              <td className="py-2.5 px-3 font-bold text-slate-900">
-                                {acc.name}
-                              </td>
-                              <td className="py-2.5 px-3 uppercase text-xs font-mono text-slate-600">
-                                {acc.type}
-                              </td>
-                              <td className="py-2.5 px-3">
-                                {isOrphaned ? (
-                                  <span className="px-2 py-0.5 bg-rose-100 text-rose-800 text-xs font-bold rounded-md border border-rose-200 inline-flex items-center gap-1">
-                                    <AlertTriangle className="h-3 w-3 text-rose-700" /> COA Terhapus!
-                                  </span>
-                                ) : currentMapping.isExplicit ? (
-                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-800 text-xs font-bold rounded-md border border-slate-200 inline-flex items-center gap-1">
-                                    Explicit COA {currentMapping.code}
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs font-bold rounded-md border border-blue-200 inline-flex items-center gap-1">
-                                    Auto COA {currentMapping.code}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2 px-3">
-                                <select
-                                  value={selectedCode}
-                                  onChange={(e) => {
-                                    const code = e.target.value;
-                                    setManualAccountMappings((prev) => ({ ...prev, [acc.id]: code }));
-                                  }}
-                                  className="w-full py-1.5 px-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                >
-                                  {activeCoaList.map((c) => (
-                                    <option key={c.code} value={c.code}>
-                                      [{c.code}] {c.name} ({c.category})
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: LOG RIWAYAT PERUBAHAN MASTER DATA */}
+          {/* TAB 3: LOG RIWAYAT PERUBAHAN MASTER DATA */}
           {activeTab === 'change-log' && (
             <div className="space-y-6">
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
@@ -2148,7 +1568,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                   )}
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Lacak kapan dan di mana sebuah COA, Akun, atau Kategori terakhir dimodifikasi untuk transparansi audit dan kemudahan perbaikan ketidakkonsistenan data.
+                  Lacak kapan dan di mana sebuah rekening, kategori, atau pengaturan KPR terakhir diubah untuk memudahkan pemeriksaan data.
                 </p>
               </div>
 
@@ -2274,7 +1694,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-extrabold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <FileCheck2 className="h-4 w-4 text-emerald-100" />
-                <span>Eksekusi Auto-Reconciliation ({proposedAdjustmentEntries.length})</span>
+                <span>Simpan Penyesuaian Saldo ({proposedAdjustmentEntries.length})</span>
               </button>
             )}
           </div>

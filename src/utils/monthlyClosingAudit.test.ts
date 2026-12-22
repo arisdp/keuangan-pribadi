@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_COA_LIST } from '../coaUtils';
 import { Account, AuditPreparationItem, Debt, MonthlyClosingStatement, SourceDocumentRecord, Transaction } from '../types';
 import {
   buildAuditPreparationCSV,
@@ -122,7 +121,6 @@ test('evaluateMonthlyClosingGates enforces every reconciliation gate before Done
     transactions: [],
     accounts: [sampleBank],
     debts: [],
-    coaList: DEFAULT_COA_LIST,
   });
 
   const draft = createDraftMonthlyClosing({
@@ -304,7 +302,6 @@ test('AC1: computeMonthlyClosingSnapshot reconstructs historical AS-OF periodEnd
     transactions: txs,
     accounts: [accNow],
     debts: [debtNow],
-    coaList: DEFAULT_COA_LIST,
   });
 
   assert.equal(janSnap.liquidCash, 30_000_000);
@@ -319,7 +316,6 @@ test('AC2: evaluateMonthlyClosingGates blocks Done when trial balance is unbalan
     transactions: [],
     accounts: [sampleBank],
     debts: [],
-    coaList: DEFAULT_COA_LIST,
   });
   const ready: MonthlyClosingStatement = {
     ...createDraftMonthlyClosing({ periodKey: '2026-11', snapshot: snap, preparedBy: 'Aries' }),

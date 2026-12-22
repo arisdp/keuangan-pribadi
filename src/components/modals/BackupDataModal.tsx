@@ -46,7 +46,7 @@ import {
   User
 } from '../../types';
 import { CategoryNode } from '../../categoryHierarchy';
-import type { AccountCOA, MasterChangeLog } from '../../coaUtils';
+import type { MasterChangeLog } from '../../utils/masterChangeLog';
 import type { MasterReferenceCatalog } from '../../utils/masterReferenceCatalog';
 
 export interface BackupAppDataSnapshot {
@@ -63,7 +63,8 @@ export interface BackupAppDataSnapshot {
   masterCategories: CategoryNode[];
   recurringTransactions: RecurringTransaction[];
   savingsGoals: SavingsGoal[];
-  coaList?: AccountCOA[];
+  /** Passive optional legacy field kept solely for reading pre-migration backup files */
+  coaList?: unknown[];
   masterChangeLogs?: MasterChangeLog[];
   kprPresets?: KprPreset[];
   kprCoaMapping?: KprCoaMappingConfig;

@@ -1,12 +1,10 @@
 import { Account, Transaction } from '../types';
-import { AccountCOA } from '../coaUtils';
 import { formatCurrencyIDR } from './formatters';
 
 export type GlobalSearchResultGroup =
   | 'quick-action'
   | 'menu'
   | 'account'
-  | 'coa'
   | 'transaction';
 
 export type GlobalSearchActionPayload =
@@ -14,7 +12,6 @@ export type GlobalSearchActionPayload =
   | { kind: 'navigate-tab'; tab: string }
   | { kind: 'open-report'; reportId: string }
   | { kind: 'open-account'; accountId: string }
-  | { kind: 'open-coa'; coaCode: string }
   | { kind: 'open-transaction'; transactionId: string; searchTerm: string };
 
 export interface GlobalSearchResultItem {
@@ -92,7 +89,7 @@ const MENU_AND_REPORT_SHORTCUTS: MenuShortcutItem[] = [
     payload: { kind: 'navigate-tab', tab: 'ai-analysis' },
   },
   {
-    id: 'menu-master-coa',
+    id: 'menu-master-categories',
     title: 'Master Kategori',
     subtitle: 'Pengaturan · Hirarki kategori pemasukan, pengeluaran, aset & kewajiban',
     keywords: 'master kategori hierarki pengaturan grup pos',
@@ -145,7 +142,6 @@ const MENU_AND_REPORT_SHORTCUTS: MenuShortcutItem[] = [
 export interface GlobalSearchDataset {
   transactions: Transaction[];
   accounts: Account[];
-  coaList: AccountCOA[];
 }
 
 export function runGlobalSearch(
@@ -154,14 +150,12 @@ export function runGlobalSearch(
   limits?: {
     maxMenu?: number;
     maxAccounts?: number;
-    maxCoa?: number;
     maxTransactions?: number;
   }
 ): GlobalSearchResultItem[] {
   const query = rawQuery.trim().toLowerCase();
   const maxMenu = limits?.maxMenu ?? 6;
   const maxAccounts = limits?.maxAccounts ?? 5;
-  const maxCoa = limits?.maxCoa ?? 6;
   const maxTransactions = limits?.maxTransactions ?? 8;
 
   const results: GlobalSearchResultItem[] = [];
@@ -254,26 +248,7 @@ export function runGlobalSearch(
     });
   }
 
-  // 4. Standard COA Codes
-  const matchedCoa = dataset.coaList
-    .filter((coa) => {
-      const haystack = `${coa.code} ${coa.name} ${coa.category} ${coa.normalBalance}`.toLowerCase();
-      return haystack.includes(query);
-    })
-    .slice(0, maxCoa);
-
-  for (const coa of matchedCoa) {
-    results.push({
-      id: `coa-${coa.code}`,
-      group: 'coa',
-      title: `${coa.code} — ${coa.name}`,
-      subtitle: `COA ${coa.category} · Saldo Normal ${coa.normalBalance}`,
-      meta: coa.code,
-      payload: { kind: 'open-coa', coaCode: coa.code },
-    });
-  }
-
-  // 5. Transactions (newest first)
+  // 4. Transactions (newest first)
   const matchedTxs = [...dataset.transactions]
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     .filter((tx) => {

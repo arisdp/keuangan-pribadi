@@ -7,16 +7,11 @@ import {
   normalizeCanonicalCategoryName,
   resolveCategoryReference,
 } from '../categoryHierarchy';
-import {
-  AccountCOA,
-  mergeMissingDefaultCoas,
-} from '../coaUtils';
 import { Account, Transaction, TransactionType } from '../types';
 import { MasterReferenceCatalog } from './masterReferenceCatalog';
 
 export type MasterAuditDomain =
   | 'category'
-  | 'coa'
   | 'account'
   | 'transaction'
   | 'catalog';
@@ -24,11 +19,8 @@ export type MasterAuditDomain =
 export type MasterAuditSeverity = 'critical' | 'warning' | 'optimization';
 
 export type MasterAuditFixId =
-  | 'missing-default-coas'
   | 'missing-default-categories'
-  | 'invalid-category-coa-links'
   | 'duplicate-category-names'
-  | 'accounts-missing-explicit-coa'
   | 'orphan-transaction-categories'
   | 'duplicate-reference-catalog';
 
@@ -43,12 +35,7 @@ export interface MasterAuditFinding {
   affectedLabels: string[];
   fixActionLabel: string;
   canAutoFix: boolean;
-  targetSubTab:
-    | 'hierarchy'
-    | 'coa'
-    | 'tree-view'
-    | 'reference-catalog'
-    | 'setup-reference';
+  targetSubTab: 'hierarchy' | 'reference-catalog';
 }
 
 export interface MasterDataAuditSummary {
@@ -56,11 +43,9 @@ export interface MasterDataAuditSummary {
   criticalCount: number;
   warningCount: number;
   optimizationCount: number;
-  categoryCoaCoveragePct: number;
-  accountCoaCoveragePct: number;
+  categoryHealthPct: number;
   transactionCategoryCoveragePct: number;
   totalCategoryItems: number;
-  totalCoaEntries: number;
   totalAccounts: number;
   totalTransactions: number;
   orphanTransactionCount: number;
@@ -220,20 +205,17 @@ function countCatalogDuplicates(catalog: MasterReferenceCatalog): {
 }
 
 /**
- * Pure deterministic audit engine inspecting Master Categories, Transactions (orphan categories),
- * and Master Reference Catalog (100% Category Single Source of Truth — zero COA warnings/penalties).
+ * Deterministic audit engine inspecting Master Categories, Transactions (unregistered categories),
+ * and Master Reference Catalog.
  */
 export function runMasterDataAudit(params: {
   categories: CategoryNode[];
-  /** @deprecated Legacy optional parameter retained for backward compatibility; ignored in Category-only mode */
-  coaList?: AccountCOA[];
   accounts: Account[];
   transactions: Transaction[];
   referenceCatalog: MasterReferenceCatalog;
 }): MasterDataAuditSummary {
   const {
     categories = [],
-    coaList = [],
     accounts = [],
     transactions = [],
     referenceCatalog,
@@ -302,7 +284,7 @@ export function runMasterDataAudit(params: {
       description:
         'Beberapa kategori bawaan standar (seperti pos KPR, investasi, atau operasional umum) belum ada di hierarki Anda.',
       impactNote:
-        'Penambahan bersifat aditif—hanya menambah kategori yang belum ada tanpa mengubah struktur Anda.',
+        'Penambahan bersifat aditif: hanya menambah kategori yang belum ada tanpa mengubah struktur Anda.',
       affectedCount: missingDefaultCats.length,
       affectedLabels: missingDefaultCats.map((c) => c.name),
       fixActionLabel: `Tambahkan ${missingDefaultCats.length} Kategori Bawaan`,
@@ -391,12 +373,10 @@ export function runMasterDataAudit(params: {
     });
   }
 
-  // Coverage percentages (Category-only model: COA links no longer required)
-  const categoryCoaCoveragePct =
+  const categoryHealthPct =
     leafItems.length > 0
       ? Math.max(0, Math.round(((leafItems.length - duplicateLeafLabels.length) / leafItems.length) * 100))
       : 100;
-  const accountCoaCoveragePct = 100;
 
   const recognizedTxCount = categorizedTxTotal - orphanTransactionCount;
   const transactionCategoryCoveragePct =
@@ -418,11 +398,9 @@ export function runMasterDataAudit(params: {
     warningCount: findings.filter((f) => f.severity === 'warning').length,
     optimizationCount: findings.filter((f) => f.severity === 'optimization')
       .length,
-    categoryCoaCoveragePct,
-    accountCoaCoveragePct,
+    categoryHealthPct,
     transactionCategoryCoveragePct,
     totalCategoryItems: leafItems.length,
-    totalCoaEntries: coaList.length,
     totalAccounts: accounts.length,
     totalTransactions: transactions.length,
     orphanTransactionCount,
@@ -431,17 +409,7 @@ export function runMasterDataAudit(params: {
 }
 
 /**
- * @deprecated No-op retained for backward compatibility now that COA links are retired.
- */
-export function fixInvalidCategoryCoaLinks(
-  categories: CategoryNode[],
-  _coaList?: AccountCOA[]
-): { nextCategories: CategoryNode[]; fixedCount: number } {
-  return { nextCategories: categories, fixedCount: 0 };
-}
-
-/**
- * Safe Fix 2: Removes ONLY duplicate leaf category items (case-insensitive), keeping the first occurrence intact.
+ * Removes ONLY duplicate leaf category items (case-insensitive), keeping the first occurrence intact.
  */
 export function deduplicateCategoryTree(
   categories: CategoryNode[]
@@ -478,22 +446,11 @@ export function deduplicateCategoryTree(
 }
 
 /**
- * @deprecated No-op retained for backward compatibility now that account COA codes are retired.
- */
-export function syncAccountsExplicitCoaCodes(
-  accounts: Account[],
-  _coaList?: AccountCOA[]
-): { nextAccounts: Account[]; syncedCount: number } {
-  return { nextAccounts: accounts, syncedCount: 0 };
-}
-
-/**
- * Safe Fix 4: Registers unregistered (orphan) transaction categories as additive leaf nodes in Master Categories.
+ * Registers unregistered (orphan) transaction categories as additive leaf nodes in Master Categories.
  */
 export function registerOrphanTransactionCategories(
   categories: CategoryNode[],
-  transactions: Transaction[],
-  _coaList?: AccountCOA[]
+  transactions: Transaction[]
 ): { nextCategories: CategoryNode[]; addedNames: string[] } {
   const flat = flattenCategoryHierarchy(categories);
   const existingNames = new Set(flat.map((n) => normalizeText(n.name)));
@@ -656,4 +613,4 @@ export function optimizeReferenceCatalog(
 /**
  * Convenience re-exports for unified audit fix dispatch.
  */
-export { mergeMissingDefaultCategories, mergeMissingDefaultCoas };
+export { mergeMissingDefaultCategories };

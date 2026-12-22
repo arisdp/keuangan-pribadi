@@ -227,3 +227,76 @@ test('Multi-Currency FX Exposure Audit: flags stale FX balance drift and attache
   assert.equal(bs.fxExposure?.unrevaluedAccounts.length, 1);
   assert.equal(bs.fxExposure?.totalFxRevaluationDrift, 1_500_000);
 });
+
+test('Net Worth Roll-Forward: tracks explicit fxRevaluationDelta without triggering false unexplained variance', () => {
+  const baselineSnapshot: NetWorthSnapshot = {
+    id: 'nws-fx-2026-01-31',
+    date: '2026-01-31',
+    monthKey: '2026-01',
+    netWorth: 25_000_000,
+    totalAssets: 25_000_000,
+    totalDebts: 0,
+    liquidCash: 25_000_000,
+    investmentValue: 0,
+    fixedAssetValue: 0,
+    emergencyFundValue: 0,
+    foreignCurrencyExposureIdr: 15_000_000, // 1,000 USD @ 15,000
+    fxSnapshotRates: { USD: 15_000 },
+    source: 'manual',
+  };
+
+  // USD strengthens 15,000 -> 16,500 (+1.5M) AND user receives $200 income at 16,000 (+3.2M),
+  // then revalues total $1,200 to 16,500 = 19,800,000 (+100k more FX gain -> total FX gain +1.6M)
+  const accounts: Account[] = [
+    {
+      id: 'acc-idr',
+      name: 'BCA IDR',
+      type: 'bank',
+      startingBalance: 10_000_000,
+      currentBalance: 10_000_000,
+      currency: 'IDR',
+    },
+    {
+      id: 'acc-usd',
+      name: 'Tabungan USD',
+      type: 'bank',
+      startingBalance: 15_000_000,
+      currentBalance: 19_800_000,
+      currency: 'USD',
+      foreignBalance: 1200,
+      fxRateToIdr: 16_500,
+    },
+  ];
+  const transactions: Transaction[] = [
+    {
+      id: 'tx-usd-inc',
+      date: '2026-02-10',
+      accountId: 'acc-usd',
+      type: 'income',
+      category: 'Sampingan',
+      description: 'Honor Klien USD',
+      amount: 3_200_000,
+      originalCurrency: 'USD',
+      originalAmount: 200,
+      fxRateToIdr: 16_000,
+    },
+  ];
+
+  const result = auditNetWorthRollForward({
+    accounts,
+    transactions,
+    debts: [],
+    investments: [],
+    snapshots: [baselineSnapshot],
+    fxRates: { USD: 16_500 },
+    asOfDate: '2026-02-28',
+  });
+
+  assert.equal(result.status, 'consistent');
+  assert.equal(result.isConsistent, true);
+  assert.equal(result.operatingSurplus, 3_200_000);
+  assert.equal(result.fxRevaluationDelta, 1_600_000);
+  assert.equal(result.observedNetWorthChange, 4_800_000);
+  assert.equal(result.expectedNetWorthChange, 4_800_000);
+  assert.equal(result.unexplainedVariance, 0);
+});

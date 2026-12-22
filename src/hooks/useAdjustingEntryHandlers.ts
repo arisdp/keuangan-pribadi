@@ -12,7 +12,6 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   resolveCategoryIdByName,
 } from '../categoryHierarchy';
-import type { AccountCOA } from '../coaUtils';
 import type { AdjustingEntryDraft } from '../components/reports/AdjustingEntriesPanel';
 import {
   applyAccountBalanceChange,
@@ -26,7 +25,6 @@ export interface UseAdjustingEntryHandlersParams {
   accounts: Account[];
   transactions: Transaction[];
   masterCategories?: CategoryNode[];
-  coaList: AccountCOA[];
   monthlyClosings: MonthlyClosingStatement[];
   setAccounts: Dispatch<SetStateAction<Account[]>>;
   setTransactions: Dispatch<SetStateAction<Transaction[]>>;
@@ -40,7 +38,6 @@ export function useAdjustingEntryHandlers({
   accounts,
   transactions,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
-  coaList: _coaList,
   monthlyClosings,
   setAccounts,
   setTransactions,

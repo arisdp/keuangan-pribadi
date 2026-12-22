@@ -16,13 +16,15 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
 |  ├── src/App.tsx         -> Orchestrator State Global + Migrasi Kategori v1 + RBAC |
 |  ├── src/hooks/          -> 13 custom hooks (routing/modals, master config, sync) |
-|  ├── src/utils/          -> 68 modul (accountingEngine, rollForwardAudit, routing)|
+|  ├── src/utils/          -> 67 modul (accountingEngine, masterChangeLog, rollForward) |
 |  └── src/components/     -> 128 komponen UI, D3 Sankey, & Audit Pribadi           |
 +------------------------------------+------------------------------------+
                                      | HTTP JSON + Cookie HttpOnly (nw_session)
                                      v
 +-------------------------------------------------------------------------+
 | Express Server (`server.ts`, Port 3000)                                 |
+|  ├── Hardening: Brotli/Gzip (`httpCompression.ts`), CSP `script-src 'self'`, |
+|  │     `X-Frame-Options: DENY`, & `Cache-Control: immutable` `/assets/*`|
 |  ├── Development: vite.middlewares (SPA fallback)                       |
 |  ├── Production : express.static('dist/') + SPA index.html fallback     |
 |  ├── /api/health, /api/ready, & /api/fx/*                               |
@@ -57,7 +59,7 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
      - Mengikat seluruh transaksi historis, anggaran, transaksi rutin, dan target tabungan ke `categoryId` stabil serta mengisi `financialImpact` untuk entri `subledger_posting` dan `reversal`.
      - Jika ada data lama yang baru ditingkatkan (`report.changed`), state otomatis dijadwalkan untuk tersimpan satu kali kembali ke PostgreSQL dengan `categoryMigrationVersion = 1`.
    - Menjalankan `syncKprDebtsToFixedAssets()` (`src/utils/accountingEngine.ts`) untuk menyinkronkan nilai ekuitas properti KPR terhadap sisa pokok utang KPR.
-   - Menghitung lencana indikator **Audit Data & Saldo** pada header langsung dari `auditLedgerIntegrity()` dan selisih saldo dompet tanpa memanggil pemindaian COA lama (`validateMasterIntegrityOnLoad` dan `scanCoaDuplicatesAndUnused` sudah dipensiunkan dari `App.tsx`, beserta penghapusan dua tab/berkas komponen COA mati `D3CoaInteractiveTree.tsx` dan `MasterSetupSheetReferencePanel.tsx`).
+   - Menghitung lencana indikator **Audit Data & Saldo** pada header langsung dari `scanLedgerAnomalies()` dan selisih saldo dompet; seluruh modul COA warisan (`src/coaUtils.ts`, `src/utils/accountingLedger.ts`, `src/utils/setupSheetReference.ts`, `D3CoaInteractiveTree.tsx`, dan `MasterSetupSheetReferencePanel.tsx`) telah dihapus penuh dari kode sumber frontend.
    - Menyinkronkan tab aktif dan sub-laporan dengan URL hash browser (`#/dashboard`, `#/reports/balance-sheet`, dst.) melalui `src/utils/appRouting.ts` dan `src/hooks/useAppNavigationAndModals.ts` sehingga tombol Back/Forward dan muat ulang halaman mempertahankan posisi pengguna, sementara state konfigurasi master & snapshot/preset diekstrak ke `src/hooks/useMasterConfigState.ts`.
 
 ---

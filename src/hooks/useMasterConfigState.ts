@@ -5,13 +5,10 @@ import {
   saveStoredCategories,
 } from '../categoryHierarchy';
 import {
-  AccountCOA,
-  DEFAULT_COA_LIST,
   getMasterChangeLogs,
-  getStoredCoaList,
   MasterChangeLog,
-  subscribeMasterConfigUpdates,
-} from '../coaUtils';
+  subscribeMasterChangeLogs,
+} from '../utils/masterChangeLog';
 import type {
   AppUiMode,
   AuditPreparationItem,
@@ -50,7 +47,6 @@ export function useMasterConfigState(username?: string) {
   const [masterCategories, setMasterCategories] = useState<CategoryNode[]>(
     DEFAULT_CATEGORY_HIERARCHY
   );
-  const [coaList, setCoaList] = useState<AccountCOA[]>(() => [...DEFAULT_COA_LIST]);
   const [masterChangeLogs, setMasterChangeLogs] = useState<MasterChangeLog[]>([]);
   const [kprPresets, setKprPresets] = useState<KprPreset[]>(DEFAULT_KPR_PRESETS);
   const [kprCoaMapping, setKprCoaMapping] = useState<KprCoaMappingConfig>(
@@ -117,11 +113,7 @@ export function useMasterConfigState(username?: string) {
   }, [kprCoaMapping]);
 
   useEffect(() => {
-    const unsubscribe = subscribeMasterConfigUpdates(() => {
-      const latestCoas = getStoredCoaList();
-      setCoaList((prev) =>
-        JSON.stringify(prev) === JSON.stringify(latestCoas) ? prev : latestCoas
-      );
+    const unsubscribe = subscribeMasterChangeLogs(() => {
       const latestLogs = getMasterChangeLogs();
       setMasterChangeLogs((prev) =>
         JSON.stringify(prev) === JSON.stringify(latestLogs) ? prev : latestLogs
@@ -133,8 +125,6 @@ export function useMasterConfigState(username?: string) {
   return {
     masterCategories,
     setMasterCategories,
-    coaList,
-    setCoaList,
     masterChangeLogs,
     setMasterChangeLogs,
     kprPresets,

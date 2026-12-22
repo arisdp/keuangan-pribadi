@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { KprCoaMappingConfig, KprPreset } from '../../types';
-import { AccountCOA } from '../../coaUtils';
 import { CategoryNode, flattenCategoryHierarchy } from '../../categoryHierarchy';
 import {
   DEFAULT_KPR_COA_MAPPING,
@@ -14,7 +13,6 @@ import {
   BookOpenCheck,
   CheckCircle2,
   Home,
-  Layers,
   Pencil,
   Plus,
   RefreshCw,
@@ -26,7 +24,6 @@ import {
 
 interface MasterKprPresetsPanelProps {
   presets: KprPreset[];
-  coaList: AccountCOA[];
   categories: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   onUpdatePresets: (updated: KprPreset[], logDetail?: string) => void;
@@ -65,12 +62,10 @@ const EMPTY_FORM: Omit<KprPreset, 'id'> = {
   notaryAjbPct: 1.25,
   bphtbPct: 3.5,
   insurancePct: 1.2,
-  coaMappingOverrides: {},
 };
 
 export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
   presets,
-  coaList,
   categories,
   kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
   onUpdatePresets,
@@ -82,7 +77,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState<boolean>(false);
   const [formState, setFormState] = useState<Omit<KprPreset, 'id'>>(EMPTY_FORM);
-  const [draftCoaMapping, setDraftCoaMapping] = useState<KprCoaMappingConfig>(kprCoaMapping);
+  const [draftCategoryMapping, setDraftCategoryMapping] =
+    useState<KprCoaMappingConfig>(kprCoaMapping);
   const [previewPresetId, setPreviewPresetId] = useState<string>(presets[0]?.id || '');
   const [samplePropertyPrice, setSamplePropertyPrice] = useState<number>(600000000);
   const [confirmAction, setConfirmAction] = useState<{
@@ -93,7 +89,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    setDraftCoaMapping(kprCoaMapping);
+    setDraftCategoryMapping(kprCoaMapping);
   }, [kprCoaMapping]);
 
   useEffect(() => {
@@ -102,76 +98,41 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
     }
   }, [presets, previewPresetId]);
 
-  const flatCategoryList = useMemo(() => {
-    return flattenCategoryHierarchy(categories);
-  }, [categories]);
+  const flatCategoryList = useMemo(() => flattenCategoryHierarchy(categories), [categories]);
 
-  const flatCategoryNames = useMemo(() => {
-    return new Set(flatCategoryList.map((f) => f.name.toLowerCase().trim()));
-  }, [flatCategoryList]);
+  const flatCategoryNames = useMemo(
+    () => new Set(flatCategoryList.map((f) => f.name.toLowerCase().trim())),
+    [flatCategoryList]
+  );
 
-  const requiredCoaCodes = useMemo(() => {
-    return Array.from(
-      new Set([
-        '1600',
-        '2310',
-        '2390',
-        '5810',
-        '5820',
-        '5830',
-        draftCoaMapping.propertyAssetCode,
-        draftCoaMapping.principalLiabilityCode,
-        draftCoaMapping.interestExpenseCode,
-        draftCoaMapping.accruedInterestCode,
-        draftCoaMapping.provisiAdminLegalCode,
-        draftCoaMapping.taxInsuranceCode,
-      ])
-    );
-  }, [draftCoaMapping]);
+  const kprCategoryStatuses = useMemo(
+    () =>
+      REQUIRED_KPR_CATEGORIES.map((name) => ({
+        name,
+        exists: flatCategoryNames.has(name.toLowerCase().trim()),
+      })),
+    [flatCategoryNames]
+  );
 
-  const kprCoaStatuses = useMemo(() => {
-    const codeMap = new Map(coaList.map((c) => [c.code, c]));
-    return requiredCoaCodes.map((code) => ({
-      code,
-      coa: codeMap.get(code),
-      exists: codeMap.has(code),
-    }));
-  }, [coaList, requiredCoaCodes]);
-
-  const kprCategoryStatuses = useMemo(() => {
-    return REQUIRED_KPR_CATEGORIES.map((name) => ({
-      name,
-      exists: flatCategoryNames.has(name.toLowerCase().trim()),
-    }));
-  }, [flatCategoryNames]);
-
-  const missingCoaCount = kprCoaStatuses.filter((s) => !s.exists).length;
   const missingCategoryCount = kprCategoryStatuses.filter((s) => !s.exists).length;
 
-  const isCoaMappingDirty = useMemo(() => {
-    return JSON.stringify(draftCoaMapping) !== JSON.stringify(kprCoaMapping);
-  }, [draftCoaMapping, kprCoaMapping]);
+  const isMappingDirty = useMemo(
+    () => JSON.stringify(draftCategoryMapping) !== JSON.stringify(kprCoaMapping),
+    [draftCategoryMapping, kprCoaMapping]
+  );
 
-  const sortedCoas = useMemo(() => {
-    return [...coaList].sort((a, b) => a.code.localeCompare(b.code));
-  }, [coaList]);
+  const selectedPreviewPreset = useMemo(
+    () => presets.find((p) => p.id === previewPresetId) || presets[0],
+    [presets, previewPresetId]
+  );
 
-  const coaNameByCode = (code: string) => {
-    return coaList.find((c) => c.code === code)?.name || `COA ${code}`;
-  };
-
-  const selectedPreviewPreset = useMemo(() => {
-    return presets.find((p) => p.id === previewPresetId) || presets[0];
-  }, [presets, previewPresetId]);
-
-  // Live double-entry journal preview for chosen preset + draft COA mapping
-  const journalSimulation = useMemo(() => {
+  const simulationSummary = useMemo(() => {
     const preset = selectedPreviewPreset || EMPTY_FORM;
     const price = Math.max(0, samplePropertyPrice || 600000000);
     const dp = Math.round(price * ((preset.dpPercent || 0) / 100));
     const principal = Math.max(0, price - dp);
     const fees = calculateKprClosingCosts(price, principal, preset);
-    const effectiveCoa = resolveEffectiveKprCoaMapping(draftCoaMapping, preset);
+    const effectiveMapping = resolveEffectiveKprCoaMapping(draftCategoryMapping, preset);
 
     const activeRate = preset.scheme === 'tiered' ? preset.fixedRate : preset.annualRate;
     const monthlyRate = activeRate > 0 ? activeRate / 100 / 12 : 0;
@@ -196,83 +157,58 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
       }
     }
 
-    const totalProvisiLegal = fees.provisiFee + fees.adminFee + fees.appraisalFee + fees.notaryAjbFee;
+    const totalProvisiLegal =
+      fees.provisiFee + fees.adminFee + fees.appraisalFee + fees.notaryAjbFee;
     const totalTaxInsurance = fees.bphtbTax + fees.insuranceFee;
     const estimatedMonthlyAccrual = Math.round(principal * ((activeRate || 0) / 100) * (30 / 365));
 
     return {
-      price,
-      dp,
-      principal,
-      fees,
-      effectiveCoa,
       lines: [
         {
           event: '1. Pembayaran Uang Muka (DP Properti)',
           category: 'Uang Muka (DP) KPR',
-          debitCode: effectiveCoa.propertyAssetCode,
-          debitName: coaNameByCode(effectiveCoa.propertyAssetCode),
-          creditCode: '1200',
-          creditName: coaNameByCode('1200'),
+          impact: 'Menambah Aset Properti di Neraca, mengurangi Kas/Bank',
           amount: dp,
         },
         {
           event: '2. Pencairan Plafon Pokok Utang KPR',
-          category: effectiveCoa.disbursementIncomeCategory,
-          debitCode: effectiveCoa.propertyAssetCode,
-          debitName: coaNameByCode(effectiveCoa.propertyAssetCode),
-          creditCode: effectiveCoa.principalLiabilityCode,
-          creditName: coaNameByCode(effectiveCoa.principalLiabilityCode),
+          category: effectiveMapping.disbursementIncomeCategory,
+          impact: 'Menambah Aset Properti dan Kewajiban Pokok KPR di Neraca',
           amount: principal,
         },
         {
           event: '3. Biaya Provisi, Admin, Appraisal & Legal/AJB',
           category: 'Biaya Provisi & Admin KPR',
-          debitCode: effectiveCoa.provisiAdminLegalCode,
-          debitName: coaNameByCode(effectiveCoa.provisiAdminLegalCode),
-          creditCode: '1200',
-          creditName: coaNameByCode('1200'),
+          impact: 'Dicatat sebagai Beban Akad KPR di Laba-Rugi',
           amount: totalProvisiLegal,
         },
         {
           event: '4. Pajak BPHTB & Premi Asuransi Properti',
           category: 'Pajak Properti (BPHTB & PBB)',
-          debitCode: effectiveCoa.taxInsuranceCode,
-          debitName: coaNameByCode(effectiveCoa.taxInsuranceCode),
-          creditCode: '1200',
-          creditName: coaNameByCode('1200'),
+          impact: 'Dicatat sebagai Beban Pajak & Asuransi Properti di Laba-Rugi',
           amount: totalTaxInsurance,
         },
         {
-          event: '5a. Cicilan Pokok KPR Bulan ke-1 (Mengurangi Utang)',
-          category: effectiveCoa.principalPaymentCategory,
-          debitCode: effectiveCoa.principalLiabilityCode,
-          debitName: coaNameByCode(effectiveCoa.principalLiabilityCode),
-          creditCode: '1200',
-          creditName: coaNameByCode('1200'),
+          event: '5a. Cicilan Pokok KPR Bulan ke-1',
+          category: effectiveMapping.principalPaymentCategory,
+          impact: 'Mengurangi Saldo Utang KPR di Neraca (bukan beban bulanan)',
           amount: month1Principal,
         },
         {
-          event: '5b. Porsi Beban Bunga KPR Bulan ke-1 (Laba Rugi)',
-          category: effectiveCoa.interestExpenseCategory,
-          debitCode: effectiveCoa.interestExpenseCode,
-          debitName: coaNameByCode(effectiveCoa.interestExpenseCode),
-          creditCode: '1200',
-          creditName: coaNameByCode('1200'),
+          event: '5b. Porsi Beban Bunga KPR Bulan ke-1',
+          category: effectiveMapping.interestExpenseCategory,
+          impact: 'Dicatat sebagai Beban Bunga di Laba-Rugi',
           amount: month1Interest,
         },
         {
-          event: '6. Jurnal Penyesuaian Akrual Bunga (Non-Kas 30 Hari)',
+          event: '6. Estimasi Akrual Bunga Berjalan (30 Hari)',
           category: 'Akrual Bunga Utang',
-          debitCode: effectiveCoa.interestExpenseCode,
-          debitName: coaNameByCode(effectiveCoa.interestExpenseCode),
-          creditCode: effectiveCoa.accruedInterestCode,
-          creditName: coaNameByCode(effectiveCoa.accruedInterestCode),
+          impact: 'Penyesuaian Non-Kas: Beban Bunga / Utang Bunga Akrual',
           amount: estimatedMonthlyAccrual,
         },
       ],
     };
-  }, [selectedPreviewPreset, samplePropertyPrice, draftCoaMapping, coaList]);
+  }, [selectedPreviewPreset, samplePropertyPrice, draftCategoryMapping]);
 
   const openCreateForm = () => {
     setEditingId(null);
@@ -293,14 +229,14 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
       fixedYears: preset.fixedYears,
       floatingRate: preset.floatingRate,
       floatingCapRate: preset.floatingCapRate ?? Math.max(preset.floatingRate || 0, 13.5),
-      earlyRepaymentPenaltyPct: preset.earlyRepaymentPenaltyPct ?? (preset.scheme === 'tiered' ? 2.0 : 0),
+      earlyRepaymentPenaltyPct:
+        preset.earlyRepaymentPenaltyPct ?? (preset.scheme === 'tiered' ? 2.0 : 0),
       provisiPct: preset.provisiPct,
       adminFee: preset.adminFee,
       appraisalFee: preset.appraisalFee ?? 500000,
       notaryAjbPct: preset.notaryAjbPct,
       bphtbPct: preset.bphtbPct,
       insurancePct: preset.insurancePct,
-      coaMappingOverrides: preset.coaMappingOverrides ? { ...preset.coaMappingOverrides } : {},
       isDefault: preset.isDefault,
     });
     setIsFormOpen(true);
@@ -318,23 +254,6 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
       return;
     }
 
-    const cleanOverrides: KprPreset['coaMappingOverrides'] = {};
-    if (formState.coaMappingOverrides?.propertyAssetCode) {
-      cleanOverrides.propertyAssetCode = formState.coaMappingOverrides.propertyAssetCode;
-    }
-    if (formState.coaMappingOverrides?.principalLiabilityCode) {
-      cleanOverrides.principalLiabilityCode = formState.coaMappingOverrides.principalLiabilityCode;
-    }
-    if (formState.coaMappingOverrides?.interestExpenseCode) {
-      cleanOverrides.interestExpenseCode = formState.coaMappingOverrides.interestExpenseCode;
-    }
-    if (formState.coaMappingOverrides?.provisiAdminLegalCode) {
-      cleanOverrides.provisiAdminLegalCode = formState.coaMappingOverrides.provisiAdminLegalCode;
-    }
-    if (formState.coaMappingOverrides?.taxInsuranceCode) {
-      cleanOverrides.taxInsuranceCode = formState.coaMappingOverrides.taxInsuranceCode;
-    }
-
     const sanitized: Omit<KprPreset, 'id'> = {
       ...formState,
       name: cleanName,
@@ -346,14 +265,16 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
       fixedYears: Math.max(1, Math.min(35, Math.round(formState.fixedYears || 1))),
       floatingRate: Math.max(0, Math.min(40, Number(formState.floatingRate) || 0)),
       floatingCapRate: Math.max(0, Math.min(45, Number(formState.floatingCapRate) || 0)),
-      earlyRepaymentPenaltyPct: Math.max(0, Math.min(10, Number(formState.earlyRepaymentPenaltyPct) || 0)),
+      earlyRepaymentPenaltyPct: Math.max(
+        0,
+        Math.min(10, Number(formState.earlyRepaymentPenaltyPct) || 0)
+      ),
       provisiPct: Math.max(0, Math.min(10, Number(formState.provisiPct) || 0)),
       adminFee: Math.max(0, Math.round(Number(formState.adminFee) || 0)),
       appraisalFee: Math.max(0, Math.round(Number(formState.appraisalFee) || 0)),
       notaryAjbPct: Math.max(0, Math.min(10, Number(formState.notaryAjbPct) || 0)),
       bphtbPct: Math.max(0, Math.min(10, Number(formState.bphtbPct) || 0)),
       insurancePct: Math.max(0, Math.min(10, Number(formState.insurancePct) || 0)),
-      coaMappingOverrides: Object.keys(cleanOverrides).length > 0 ? cleanOverrides : undefined,
     };
 
     if (editingId) {
@@ -362,7 +283,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
       showToast({
         type: 'success',
         title: 'Preset KPR Diperbarui',
-        message: `Preset "${cleanName}" beserta suku bunga, biaya awal, dan pemetaan COA-nya berhasil diperbarui.`,
+        message: `Preset "${cleanName}" beserta suku bunga dan biaya akadnya berhasil diperbarui.`,
       });
     } else {
       const newPreset: KprPreset = {
@@ -382,18 +303,18 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
     setEditingId(null);
   };
 
-  const handleSaveCoaMapping = () => {
-    onUpdateKprCoaMapping?.(draftCoaMapping);
+  const handleSaveCategoryMapping = () => {
+    onUpdateKprCoaMapping?.(draftCategoryMapping);
     showToast({
       type: 'success',
-      title: 'Pemetaan COA KPR Disimpan',
-      message: 'Konfigurasi kode COA & kategori jurnal KPR telah disimpan dan aktif di seluruh modul transaksi & akrual.',
+      title: 'Kategori KPR Disimpan',
+      message: 'Konfigurasi kategori transaksi KPR telah disimpan dan aktif di seluruh laporan.',
     });
   };
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* SECTION 1: STATUS KELENGKAPAN MASTER COA & KATEGORI KPR */}
+      {/* SECTION 1: KELENGKAPAN KATEGORI KPR */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-3">
@@ -418,101 +339,62 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 showToast({
                   type: 'success',
                   title: 'Kategori KPR Diselaraskan',
-                  message: 'Kategori transaksi KPR telah dipastikan tersedia di Master Kategori.',
+                  message: 'Seluruh kategori transaksi KPR telah dipastikan aktif di Master Kategori.',
                 });
               }}
               className="px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>
-                {missingCoaCount + missingCategoryCount > 0
-                  ? `Lengkapi COA & Kategori KPR (${missingCoaCount + missingCategoryCount})`
-                  : 'Verifikasi COA & Kategori KPR'}
+                {missingCategoryCount > 0
+                  ? `Lengkapi Kategori KPR (${missingCategoryCount})`
+                  : 'Verifikasi Kategori KPR'}
               </span>
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* COA KPR Status */}
-          <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-blue-600" />
-                Kode COA KPR Aktif
-              </h4>
-              <span className="text-xs font-mono tabular-nums font-bold text-slate-600">
-                {kprCoaStatuses.filter((s) => s.exists).length}/{requiredCoaCodes.length} Aktif
-              </span>
-            </div>
-            <div className="divide-y divide-slate-200/70">
-              {kprCoaStatuses.map((item) => (
-                <div key={item.code} className="py-2 flex items-center justify-between gap-2 text-xs">
-                  <div className="min-w-0 flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-900 shrink-0">
-                      {item.code}
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="font-semibold text-slate-700 truncate">
-                      {item.coa?.name || 'Belum Terdaftar'}
-                    </span>
-                  </div>
-                  <span
-                    className={`text-xs font-bold shrink-0 ${
-                      item.exists ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {item.exists ? 'Terdaftar' : 'Hilang'}
-                  </span>
-                </div>
-              ))}
-            </div>
+        <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+              Kategori Transaksi KPR
+            </h4>
+            <span className="text-xs font-mono tabular-nums font-bold text-slate-600">
+              {kprCategoryStatuses.filter((s) => s.exists).length}/{REQUIRED_KPR_CATEGORIES.length} Aktif
+            </span>
           </div>
-
-          {/* Kategori KPR Status */}
-          <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-                Kategori Transaksi KPR
-              </h4>
-              <span className="text-xs font-mono tabular-nums font-bold text-slate-600">
-                {kprCategoryStatuses.filter((s) => s.exists).length}/{REQUIRED_KPR_CATEGORIES.length} Aktif
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {kprCategoryStatuses.map((cat) => (
-                <div
-                  key={cat.name}
-                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2 text-xs"
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {kprCategoryStatuses.map((cat) => (
+              <div
+                key={cat.name}
+                className="px-3 py-2 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2 text-xs"
+              >
+                <span className="font-semibold text-slate-700 truncate">{cat.name}</span>
+                <span
+                  className={`text-xs font-bold shrink-0 ${
+                    cat.exists ? 'text-emerald-700' : 'text-rose-700'
+                  }`}
                 >
-                  <span className="font-semibold text-slate-700 truncate">
-                    {cat.name}
-                  </span>
-                  <span
-                    className={`text-xs font-bold shrink-0 ${
-                      cat.exists ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {cat.exists ? 'Aktif' : 'Hilang'}
-                  </span>
-                </div>
-              ))}
-            </div>
+                  {cat.exists ? 'Aktif' : 'Hilang'}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
+      {/* SECTION 2: KATEGORI PENCATATAN & SIMULASI */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-start gap-2.5">
             <BookOpenCheck className="h-5 w-5 text-blue-700 mt-0.5 shrink-0" />
             <div>
               <h4 className="text-sm font-extrabold text-slate-900">
-                Pemetaan Kode COA & Kategori Jurnal KPR
+                Kategori Pencatatan KPR &amp; Simulasi Biaya
               </h4>
               <p className="text-xs text-slate-600 mt-0.5">
-                Menentukan kode perkiraan Debit/Kredit otomatis saat pencairan KPR, pembayaran biaya akad, cicilan pokok/bunga, dan jurnal penyesuaian akrual.
+                Menentukan kategori transaksi otomatis saat pencairan KPR, pembayaran cicilan pokok, dan pengakuan beban bunga.
               </p>
             </div>
           </div>
@@ -523,16 +405,16 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 type="button"
                 onClick={() =>
                   setConfirmAction({
-                    title: 'Reset Pemetaan COA KPR ke Standar?',
-                    message: 'Kode COA KPR akan dikembalikan ke konfigurasi standar (1600, 2310, 2390, 5810, 5820, 5830).',
-                    confirmLabel: 'Ya, Reset Pemetaan',
+                    title: 'Reset Kategori KPR ke Standar?',
+                    message: 'Kategori pencatatan KPR akan dikembalikan ke susunan bawaan.',
+                    confirmLabel: 'Ya, Reset',
                     onConfirm: () => {
                       onResetKprCoaMapping();
                       setConfirmAction(null);
                       showToast({
                         type: 'success',
-                        title: 'Pemetaan COA KPR Direset',
-                        message: 'Pemetaan kode COA KPR dikembalikan ke standar default.',
+                        title: 'Pengaturan KPR Direset',
+                        message: 'Kategori pencatatan KPR dikembalikan ke standar bawaan.',
                       });
                     },
                   })
@@ -540,142 +422,38 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Reset COA</span>
+                <span>Reset Default</span>
               </button>
             )}
             {onUpdateKprCoaMapping && (
               <button
                 type="button"
-                onClick={handleSaveCoaMapping}
-                disabled={!isCoaMappingDirty}
+                onClick={handleSaveCategoryMapping}
+                disabled={!isMappingDirty}
                 className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 whitespace-nowrap ${
-                  isCoaMappingDirty
+                  isMappingDirty
                     ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
                     : 'bg-slate-100 text-slate-500 cursor-not-allowed'
                 }`}
               >
                 <Save className="h-3.5 w-3.5" />
-                <span>Simpan Pemetaan COA</span>
+                <span>Simpan Kategori KPR</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* COA Mapping Dropdown Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              COA Aset Properti &amp; DP (Debet)
-            </label>
-            <select
-              value={draftCoaMapping.propertyAssetCode}
-              onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, propertyAssetCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
-            >
-              {sortedCoas.map((c) => (
-                <option key={c.code} value={c.code}>
-                  [{c.code}] {c.name} ({c.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              COA Utang Pokok KPR (Kredit / Pelunasan Debet)
-            </label>
-            <select
-              value={draftCoaMapping.principalLiabilityCode}
-              onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, principalLiabilityCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
-            >
-              {sortedCoas.map((c) => (
-                <option key={c.code} value={c.code}>
-                  [{c.code}] {c.name} ({c.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              COA Beban Bunga KPR &amp; Akrual (Debet)
-            </label>
-            <select
-              value={draftCoaMapping.interestExpenseCode}
-              onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, interestExpenseCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
-            >
-              {sortedCoas.map((c) => (
-                <option key={c.code} value={c.code}>
-                  [{c.code}] {c.name} ({c.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              COA Utang Bunga Akrual (Kredit Penyesuaian)
-            </label>
-            <select
-              value={draftCoaMapping.accruedInterestCode}
-              onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, accruedInterestCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
-            >
-              {sortedCoas.map((c) => (
-                <option key={c.code} value={c.code}>
-                  [{c.code}] {c.name} ({c.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              COA Biaya Provisi, Admin, Appraisal &amp; Notaris
-            </label>
-            <select
-              value={draftCoaMapping.provisiAdminLegalCode}
-              onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, provisiAdminLegalCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
-            >
-              {sortedCoas.map((c) => (
-                <option key={c.code} value={c.code}>
-                  [{c.code}] {c.name} ({c.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              COA Pajak Properti (BPHTB) &amp; Asuransi KPR
-            </label>
-            <select
-              value={draftCoaMapping.taxInsuranceCode}
-              onChange={(e) => setDraftCoaMapping({ ...draftCoaMapping, taxInsuranceCode: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
-            >
-              {sortedCoas.map((c) => (
-                <option key={c.code} value={c.code}>
-                  [{c.code}] {c.name} ({c.category})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
         {/* Category Bindings Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 block">
-              Kategori Pencairan KPR
-            </label>
+            <label className="font-bold text-slate-600 block">Kategori Pencairan KPR</label>
             <select
-              value={draftCoaMapping.disbursementIncomeCategory}
+              value={draftCategoryMapping.disbursementIncomeCategory}
               onChange={(e) =>
-                setDraftCoaMapping({ ...draftCoaMapping, disbursementIncomeCategory: e.target.value })
+                setDraftCategoryMapping({
+                  ...draftCategoryMapping,
+                  disbursementIncomeCategory: e.target.value,
+                })
               }
               className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
@@ -690,13 +468,14 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 block">
-              Kategori Angsuran Pokok KPR
-            </label>
+            <label className="font-bold text-slate-600 block">Kategori Angsuran Pokok KPR</label>
             <select
-              value={draftCoaMapping.principalPaymentCategory}
+              value={draftCategoryMapping.principalPaymentCategory}
               onChange={(e) =>
-                setDraftCoaMapping({ ...draftCoaMapping, principalPaymentCategory: e.target.value })
+                setDraftCategoryMapping({
+                  ...draftCategoryMapping,
+                  principalPaymentCategory: e.target.value,
+                })
               }
               className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
@@ -711,13 +490,14 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 block">
-              Kategori Beban Bunga KPR
-            </label>
+            <label className="font-bold text-slate-600 block">Kategori Beban Bunga KPR</label>
             <select
-              value={draftCoaMapping.interestExpenseCategory}
+              value={draftCategoryMapping.interestExpenseCategory}
               onChange={(e) =>
-                setDraftCoaMapping({ ...draftCoaMapping, interestExpenseCategory: e.target.value })
+                setDraftCategoryMapping({
+                  ...draftCategoryMapping,
+                  interestExpenseCategory: e.target.value,
+                })
               }
               className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800"
             >
@@ -733,7 +513,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           </div>
         </div>
 
-        {/* Live Double-Entry Journal Simulation Preview */}
+        {/* Live Simulation Preview */}
         <div className="pt-4 border-t border-slate-100 space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
@@ -781,17 +561,11 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {journalSimulation.lines.map((line) => (
+                {simulationSummary.lines.map((line) => (
                   <tr key={line.event} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3 font-bold text-slate-800">
-                      {line.event}
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-600 font-medium">
-                      {line.category}
-                    </td>
-                    <td className="py-2.5 px-3 text-xs text-slate-600">
-                      {line.debitName} / {line.creditName}
-                    </td>
+                    <td className="py-2.5 px-3 font-bold text-slate-800">{line.event}</td>
+                    <td className="py-2.5 px-3 text-slate-600 font-medium">{line.category}</td>
+                    <td className="py-2.5 px-3 text-xs text-slate-600">{line.impact}</td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 whitespace-nowrap">
                       {formatterIDR.format(line.amount)}
                     </td>
@@ -821,7 +595,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               onClick={() =>
                 setConfirmAction({
                   title: 'Reset Preset KPR ke Bawaan?',
-                  message: 'Seluruh preset KPR kustom akan diganti dengan 4 paket preset standar KPR Indonesia.',
+                  message:
+                    'Seluruh preset KPR kustom akan diganti dengan 4 paket preset standar KPR Indonesia.',
                   confirmLabel: 'Ya, Reset Preset',
                   onConfirm: () => {
                     onResetPresets();
@@ -860,109 +635,93 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 <th className="py-2.5 px-3 text-right">Tenor / DP</th>
                 <th className="py-2.5 px-3 text-right">Provisi / Admin / Appraisal</th>
                 <th className="py-2.5 px-3 text-right">Notaris / BPHTB / Asuransi</th>
-                <th className="py-2.5 px-3">Pemetaan COA</th>
                 <th className="py-2.5 px-3 text-center">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {presets.map((preset) => {
-                const effCoa = resolveEffectiveKprCoaMapping(draftCoaMapping, preset);
-                const hasOverrides = Boolean(
-                  preset.coaMappingOverrides && Object.keys(preset.coaMappingOverrides).length > 0
-                );
-                return (
-                  <tr key={preset.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-3 min-w-[220px]">
-                      <span className="font-extrabold text-slate-900 block">
-                        {preset.name}
-                      </span>
-                      <span className="text-xs text-slate-500 line-clamp-2">
-                        {preset.description}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className="font-bold text-blue-700 text-xs">
-                        {preset.scheme === 'tiered'
-                          ? 'Berjenjang'
-                          : preset.scheme === 'annuity'
-                          ? 'Anuitas'
-                          : 'Flat'}
-                      </span>
-                      <p className="font-mono tabular-nums text-xs font-bold text-slate-800 mt-0.5">
-                        {preset.scheme === 'tiered'
-                          ? `${preset.fixedRate}% (${preset.fixedYears}th) -> ${preset.floatingRate}%`
-                          : `${preset.annualRate}% / thn`}
-                      </p>
-                      <span className="text-xs font-mono tabular-nums text-slate-500">
-                        Cap {preset.floatingCapRate ?? preset.floatingRate}% · Penalti {preset.earlyRepaymentPenaltyPct ?? 0}%
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                      <span className="font-bold text-slate-800 block">
-                        {preset.tenorYears} Tahun
-                      </span>
-                      <span className="text-xs text-slate-500">DP {preset.dpPercent}%</span>
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                      <span className="font-bold text-slate-800 block">
-                        {preset.provisiPct}% · {formatterIDR.format(preset.adminFee)}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        Appraisal {formatterIDR.format(preset.appraisalFee ?? 0)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
-                      {preset.notaryAjbPct}% · {preset.bphtbPct}% · {preset.insurancePct}%
-                    </td>
-                    <td className="py-3 px-3 font-mono tabular-nums text-xs whitespace-nowrap">
-                      <span className="text-slate-700 font-bold block">
-                        Utang {effCoa.principalLiabilityCode} · Bunga {effCoa.interestExpenseCode}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {hasOverrides ? 'Override Kustom' : 'Mengikuti Master COA'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditForm(preset)}
-                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition cursor-pointer"
-                          title="Edit Preset"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmAction({
-                              title: `Hapus Preset "${preset.name}"?`,
-                              message: 'Preset yang dihapus tidak akan muncul lagi di Kalkulator KPR.',
-                              confirmLabel: 'Ya, Hapus',
-                              onConfirm: () => {
-                                onUpdatePresets(
-                                  presets.filter((p) => p.id !== preset.id),
-                                  `Penghapusan preset KPR: ${preset.name}`
-                                );
-                                setConfirmAction(null);
-                                showToast({
-                                  type: 'info',
-                                  title: 'Preset Dihapus',
-                                  message: `Preset "${preset.name}" telah dihapus.`,
-                                });
-                              },
-                            })
-                          }
-                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-slate-600 hover:text-rose-700 transition cursor-pointer"
-                          title="Hapus Preset"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {presets.map((preset) => (
+                <tr key={preset.id} className="hover:bg-slate-50">
+                  <td className="py-3 px-3 min-w-[220px]">
+                    <span className="font-extrabold text-slate-900 block">{preset.name}</span>
+                    <span className="text-xs text-slate-500 line-clamp-2">
+                      {preset.description}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 whitespace-nowrap">
+                    <span className="font-bold text-blue-700 text-xs">
+                      {preset.scheme === 'tiered'
+                        ? 'Berjenjang'
+                        : preset.scheme === 'annuity'
+                        ? 'Anuitas'
+                        : 'Flat'}
+                    </span>
+                    <p className="font-mono tabular-nums text-xs font-bold text-slate-800 mt-0.5">
+                      {preset.scheme === 'tiered'
+                        ? `${preset.fixedRate}% (${preset.fixedYears}th) -> ${preset.floatingRate}%`
+                        : `${preset.annualRate}% / thn`}
+                    </p>
+                    <span className="text-xs font-mono tabular-nums text-slate-500">
+                      Cap {preset.floatingCapRate ?? preset.floatingRate}% · Penalti{' '}
+                      {preset.earlyRepaymentPenaltyPct ?? 0}%
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                    <span className="font-bold text-slate-800 block">
+                      {preset.tenorYears} Tahun
+                    </span>
+                    <span className="text-xs text-slate-500">DP {preset.dpPercent}%</span>
+                  </td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                    <span className="font-bold text-slate-800 block">
+                      {preset.provisiPct}% · {formatterIDR.format(preset.adminFee)}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      Appraisal {formatterIDR.format(preset.appraisalFee ?? 0)}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
+                    {preset.notaryAjbPct}% · {preset.bphtbPct}% · {preset.insurancePct}%
+                  </td>
+                  <td className="py-3 px-3 text-center whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(preset)}
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-blue-50 text-slate-600 hover:text-blue-700 transition cursor-pointer"
+                        title="Edit Preset"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfirmAction({
+                            title: `Hapus Preset "${preset.name}"?`,
+                            message: 'Preset yang dihapus tidak akan muncul lagi di Kalkulator KPR.',
+                            confirmLabel: 'Ya, Hapus',
+                            onConfirm: () => {
+                              onUpdatePresets(
+                                presets.filter((p) => p.id !== preset.id),
+                                `Penghapusan preset KPR: ${preset.name}`
+                              );
+                              setConfirmAction(null);
+                              showToast({
+                                type: 'info',
+                                title: 'Preset Dihapus',
+                                message: `Preset "${preset.name}" telah dihapus.`,
+                              });
+                            },
+                          })
+                        }
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-slate-600 hover:text-rose-700 transition cursor-pointer"
+                        title="Hapus Preset"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -976,7 +735,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h4 className="font-extrabold text-sm text-slate-900">
-                {editingId ? 'Edit Preset Skema, Biaya & COA KPR' : 'Tambah Preset Skema, Biaya & COA KPR'}
+                {editingId ? 'Edit Preset Skema & Biaya KPR' : 'Tambah Preset Skema & Biaya KPR'}
               </h4>
               <button
                 type="button"
@@ -1032,7 +791,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     min={1}
                     max={35}
                     value={formState.tenorYears}
-                    onChange={(e) => setFormState({ ...formState, tenorYears: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, tenorYears: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
@@ -1044,7 +805,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     max={90}
                     step={0.5}
                     value={formState.dpPercent}
-                    onChange={(e) => setFormState({ ...formState, dpPercent: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, dpPercent: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
@@ -1058,7 +821,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                       type="number"
                       step={0.1}
                       value={formState.fixedRate}
-                      onChange={(e) => setFormState({ ...formState, fixedRate: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setFormState({ ...formState, fixedRate: Number(e.target.value) })
+                      }
                       className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                     />
                   </div>
@@ -1070,7 +835,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                         min={1}
                         max={35}
                         value={formState.fixedYears}
-                        onChange={(e) => setFormState({ ...formState, fixedYears: Number(e.target.value) })}
+                        onChange={(e) =>
+                          setFormState({ ...formState, fixedYears: Number(e.target.value) })
+                        }
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                       />
                     </div>
@@ -1080,7 +847,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                         type="number"
                         step={0.1}
                         value={formState.floatingRate}
-                        onChange={(e) => setFormState({ ...formState, floatingRate: Number(e.target.value) })}
+                        onChange={(e) =>
+                          setFormState({ ...formState, floatingRate: Number(e.target.value) })
+                        }
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                       />
                     </div>
@@ -1093,7 +862,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     type="number"
                     step={0.1}
                     value={formState.annualRate}
-                    onChange={(e) => setFormState({ ...formState, annualRate: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, annualRate: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
@@ -1105,17 +876,23 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   type="number"
                   step={0.1}
                   value={formState.floatingCapRate ?? 13.5}
-                  onChange={(e) => setFormState({ ...formState, floatingCapRate: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormState({ ...formState, floatingCapRate: Number(e.target.value) })
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">Penalti Pelunasan Dipercepat (%)</label>
+                <label className="font-bold text-slate-600 block">
+                  Penalti Pelunasan Dipercepat (%)
+                </label>
                 <input
                   type="number"
                   step={0.1}
                   value={formState.earlyRepaymentPenaltyPct ?? 0}
-                  onChange={(e) => setFormState({ ...formState, earlyRepaymentPenaltyPct: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormState({ ...formState, earlyRepaymentPenaltyPct: Number(e.target.value) })
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
@@ -1130,7 +907,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   type="number"
                   step={0.1}
                   value={formState.provisiPct}
-                  onChange={(e) => setFormState({ ...formState, provisiPct: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormState({ ...formState, provisiPct: Number(e.target.value) })
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
@@ -1141,7 +920,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     type="number"
                     step={50000}
                     value={formState.adminFee}
-                    onChange={(e) => setFormState({ ...formState, adminFee: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, adminFee: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
@@ -1151,7 +932,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     type="number"
                     step={50000}
                     value={formState.appraisalFee ?? 500000}
-                    onChange={(e) => setFormState({ ...formState, appraisalFee: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, appraisalFee: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
@@ -1162,7 +945,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   type="number"
                   step={0.1}
                   value={formState.notaryAjbPct}
-                  onChange={(e) => setFormState({ ...formState, notaryAjbPct: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setFormState({ ...formState, notaryAjbPct: Number(e.target.value) })
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                 />
               </div>
@@ -1173,7 +958,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     type="number"
                     step={0.1}
                     value={formState.bphtbPct}
-                    onChange={(e) => setFormState({ ...formState, bphtbPct: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, bphtbPct: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
@@ -1183,62 +970,12 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     type="number"
                     step={0.1}
                     value={formState.insurancePct}
-                    onChange={(e) => setFormState({ ...formState, insurancePct: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFormState({ ...formState, insurancePct: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono font-bold"
                   />
                 </div>
-              </div>
-
-              {/* Optional Per-Preset COA Override */}
-              <div className="sm:col-span-2 pt-2 border-t border-slate-100 font-extrabold text-xs text-slate-600">
-                Override Pemetaan COA Khusus Preset (Opsional)
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">COA Utang Pokok KPR</label>
-                <select
-                  value={formState.coaMappingOverrides?.principalLiabilityCode || ''}
-                  onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      coaMappingOverrides: {
-                        ...formState.coaMappingOverrides,
-                        principalLiabilityCode: e.target.value || undefined,
-                      },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold"
-                >
-                  <option value="">Ikuti Master COA ({draftCoaMapping.principalLiabilityCode})</option>
-                  {sortedCoas.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      [{c.code}] {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">COA Beban Bunga / Margin KPR</label>
-                <select
-                  value={formState.coaMappingOverrides?.interestExpenseCode || ''}
-                  onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      coaMappingOverrides: {
-                        ...formState.coaMappingOverrides,
-                        interestExpenseCode: e.target.value || undefined,
-                      },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold"
-                >
-                  <option value="">Ikuti Master COA ({draftCoaMapping.interestExpenseCode})</option>
-                  {sortedCoas.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      [{c.code}] {c.name}
-                    </option>
-                  ))}
-                </select>
               </div>
             </div>
 
@@ -1269,9 +1006,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="font-extrabold text-sm text-slate-900">
-                  {confirmAction.title}
-                </h4>
+                <h4 className="font-extrabold text-sm text-slate-900">{confirmAction.title}</h4>
                 <p className="text-xs text-slate-600">{confirmAction.message}</p>
               </div>
             </div>

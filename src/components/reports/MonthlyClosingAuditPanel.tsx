@@ -77,8 +77,6 @@ interface MonthlyClosingAuditPanelProps {
   debts: Debt[];
   investments: InvestmentAsset[];
   fixedAssets: FixedAsset[];
-  /** @deprecated Legacy optional prop ignored in Category-only mode */
-  coaList?: unknown[];
   masterCategories?: CategoryNode[];
   referenceCatalog?: MasterReferenceCatalog;
   currentUserName?: string;

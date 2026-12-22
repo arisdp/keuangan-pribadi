@@ -48,7 +48,7 @@ export const ReimbursementTrackerPanel: React.FC<ReimbursementPanelProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-sm font-bold text-slate-900">
-              Talangan / Reimburse Aktif (Piutang COA 1150)
+              Talangan / Reimburse Aktif (Piutang)
             </div>
             <div className="text-xs text-slate-600 font-mono tabular-nums">
               Belum diganti: <strong className="text-amber-800">{formatterIDR.format(summary.totalPendingAmount)}</strong> ({summary.pendingCount} item)

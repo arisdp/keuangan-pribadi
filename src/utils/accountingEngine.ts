@@ -2883,5 +2883,157 @@ export type {
   MonthlyIncomeStatementSeriesResult,
 } from './monthlyIncomeSeriesEngine';
 
+export interface AdjustmentAccrualWindow {
+  effectiveStartDate: string;
+  durationDays: number;
+  previousAdjustmentDate: string | null;
+}
+
+export function computeAdjustmentAccrualWindow(params: {
+  assetStartDate?: string;
+  cutoffDate: string;
+  periodKey: string;
+  previousPostedDates: string[];
+}): AdjustmentAccrualWindow {
+  const { assetStartDate, cutoffDate, periodKey, previousPostedDates } = params;
+  const cutoffObj = parseLocalDate(cutoffDate);
+  const monthStart = periodKey && periodKey.length >= 7 ? `${periodKey.slice(0, 7)}-01` : cutoffDate;
+
+  const priorDates = (previousPostedDates || [])
+    .filter((d) => Boolean(d) && d < cutoffDate && d.slice(0, 7) !== periodKey)
+    .sort();
+  const previousAdjustmentDate = priorDates.length > 0 ? priorDates[priorDates.length - 1] : null;
+
+  let effectiveStartDate = monthStart;
+  if (previousAdjustmentDate) {
+    const prevObj = parseLocalDate(previousAdjustmentDate);
+    if (prevObj) {
+      prevObj.setDate(prevObj.getDate() + 1);
+      const nextDayStr = toLocalYYYYMMDD(prevObj);
+      effectiveStartDate =
+        assetStartDate && assetStartDate > nextDayStr ? assetStartDate : nextDayStr;
+    }
+  } else if (assetStartDate && assetStartDate > monthStart) {
+    effectiveStartDate = assetStartDate;
+  }
+
+  const startObj = parseLocalDate(effectiveStartDate);
+  if (!startObj || !cutoffObj || startObj.getTime() > cutoffObj.getTime()) {
+    return {
+      effectiveStartDate,
+      durationDays: 0,
+      previousAdjustmentDate,
+    };
+  }
+
+  const durationDays = Math.max(
+    1,
+    Math.floor((cutoffObj.getTime() - startObj.getTime()) / (1000 * 60 * 60 * 24)) + 1
+  );
+
+  return {
+    effectiveStartDate,
+    durationDays,
+    previousAdjustmentDate,
+  };
+}
+
+export interface ScannedLedgerAnomalyRow {
+  rowKey: string;
+  txIndex: number;
+  transaction: Transaction;
+  normalizedDate: string;
+  kind: 'duplicate_id' | 'same_day_identical' | 'orphan_transaction';
+  groupKey?: string;
+  groupSize?: number;
+  keepTxIndex?: number;
+  orphanReason?: 'missing_account_id' | 'account_not_found';
+  issueSummary: string;
+}
+
+export interface LedgerAnomalyScanResult {
+  ledgerDuplicateIdGroups: DuplicateTransactionGroup[];
+  ledgerSameDayDuplicateGroups: DuplicateTransactionGroup[];
+  ledgerOrphanTransactions: OrphanTransactionIssue[];
+  ledgerAnomalies: ScannedLedgerAnomalyRow[];
+  totalLedgerDuplicates: number;
+  totalLedgerOrphans: number;
+  totalLedgerAnomalies: number;
+  scannedAt: string;
+}
+
+export function scanLedgerAnomalies(
+  transactions: Transaction[],
+  accounts: Account[]
+): LedgerAnomalyScanResult {
+  const safeTxs = Array.isArray(transactions) ? transactions : [];
+  const ledgerAudit = auditLedgerIntegrity(safeTxs, accounts);
+  const ledgerAnomalies: ScannedLedgerAnomalyRow[] = [];
+
+  ledgerAudit.duplicateIdGroups.forEach((group) => {
+    group.duplicateIndices.forEach((idx) => {
+      const tx = safeTxs[idx];
+      if (!tx) return;
+      ledgerAnomalies.push({
+        rowKey: `dup-id-${group.groupKey}-${idx}`,
+        txIndex: idx,
+        transaction: tx,
+        normalizedDate: normalizeLedgerDateYYYYMMDD(tx.date) || tx.date,
+        kind: 'duplicate_id',
+        groupKey: group.groupKey,
+        groupSize: group.items.length,
+        keepTxIndex: group.keepIndex,
+        issueSummary: `ID transaksi ganda (${tx.id})`,
+      });
+    });
+  });
+
+  ledgerAudit.sameDayDuplicateGroups.forEach((group) => {
+    group.duplicateIndices.forEach((idx) => {
+      const tx = safeTxs[idx];
+      if (!tx) return;
+      ledgerAnomalies.push({
+        rowKey: `dup-sameday-${group.groupKey}-${idx}`,
+        txIndex: idx,
+        transaction: tx,
+        normalizedDate: normalizeLedgerDateYYYYMMDD(tx.date) || tx.date,
+        kind: 'same_day_identical',
+        groupKey: group.groupKey,
+        groupSize: group.items.length,
+        keepTxIndex: group.keepIndex,
+        issueSummary: 'Transaksi identik pada hari dan rekening yang sama',
+      });
+    });
+  });
+
+  ledgerAudit.orphanTransactions.forEach((orphan) => {
+    const tx = orphan.transaction;
+    ledgerAnomalies.push({
+      rowKey: `orphan-${orphan.index}-${tx.id || 'noid'}`,
+      txIndex: orphan.index,
+      transaction: tx,
+      normalizedDate: normalizeLedgerDateYYYYMMDD(tx.date) || tx.date,
+      kind: 'orphan_transaction',
+      orphanReason: orphan.reason,
+      issueSummary:
+        orphan.reason === 'missing_account_id'
+          ? 'Rekening transaksi kosong'
+          : `Rekening (${tx.accountId}) tidak ditemukan`,
+    });
+  });
+
+  return {
+    ledgerDuplicateIdGroups: ledgerAudit.duplicateIdGroups,
+    ledgerSameDayDuplicateGroups: ledgerAudit.sameDayDuplicateGroups,
+    ledgerOrphanTransactions: ledgerAudit.orphanTransactions,
+    ledgerAnomalies,
+    totalLedgerDuplicates:
+      ledgerAudit.totalDuplicateIdRows + ledgerAudit.totalSameDayDuplicateRows,
+    totalLedgerOrphans: ledgerAudit.totalOrphans,
+    totalLedgerAnomalies: ledgerAnomalies.length,
+    scannedAt: new Date().toLocaleTimeString('id-ID'),
+  };
+}
+
 
 

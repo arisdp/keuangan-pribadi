@@ -4,12 +4,13 @@ import { PassThrough } from 'node:stream';
 import type React from 'react';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
-import { DEFAULT_COA_LIST } from '../coaUtils';
 import type { Account, Debt, Transaction } from '../types';
+import { scanLedgerAnomalies } from '../utils/accountingEngine';
 import type { NetWorthSnapshot } from '../utils/portfolioValuationEngine';
 import type { QuickAddTemplate } from '../utils/quickAddEngine';
 import { AccountsTab } from './master/AccountsTab';
 import { MasterCategoryManager } from './master/MasterCategoryManager';
+import { AccountingIntegrityModal } from './modals/AccountingIntegrityModal';
 import { QuickTransactionModal } from './modals/QuickTransactionModal';
 import { IntegrityReport } from './reports/IntegrityReport';
 import { ReportsTab } from './reports/ReportsTab';
@@ -108,7 +109,6 @@ test('UI Component: ReportsTab balance-sheet renders classical Neraca Saldo powe
       transactions={SAMPLE_TRANSACTIONS}
       accounts={SAMPLE_ACCOUNTS}
       journalLines={[]}
-      coaList={DEFAULT_COA_LIST}
       budgets={[]}
       debts={[]}
       investments={[]}
@@ -246,5 +246,26 @@ test('UI Component: QuickTransactionModal displays synced custom presets alongsi
   assert.ok(html.includes('Template 1-Ketuk'));
   assert.ok(html.includes('Token Listrik'));
   assert.ok(html.includes('Kopi'));
+  assert.equal(html.includes('\u2014'), false, 'No em dashes allowed in UI copy');
+});
+
+test('UI Component: AccountingIntegrityModal renders wallet, category, anomaly, and log tabs with zero COA UI', () => {
+  const html = renderToStaticMarkup(
+    <AccountingIntegrityModal
+      isOpen={true}
+      onClose={() => {}}
+      accounts={SAMPLE_ACCOUNTS}
+      transactions={SAMPLE_TRANSACTIONS}
+      masterCategories={DEFAULT_CATEGORY_HIERARCHY}
+      ledgerScanResult={scanLedgerAnomalies(SAMPLE_TRANSACTIONS, SAMPLE_ACCOUNTS)}
+      onHarmonize={() => {}}
+    />
+  );
+
+  assert.ok(html.includes('Pemeriksaan Data &amp; Rekonsiliasi Saldo'));
+  assert.ok(html.includes('1. Audit Kategori &amp; Dompet'));
+  assert.ok(html.includes('2. Penyesuaian Saldo'));
+  assert.equal(/\bCOA\b/.test(html), false, 'AccountingIntegrityModal must not mention COA');
+  assert.equal(html.includes('Chart of Accounts'), false);
   assert.equal(html.includes('\u2014'), false, 'No em dashes allowed in UI copy');
 });

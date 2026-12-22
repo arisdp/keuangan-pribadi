@@ -104,7 +104,7 @@ export const AppConfirmModals: React.FC<AppConfirmModalsProps> = ({
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 space-y-1">
               <p className="font-bold text-slate-800">Yang akan dipertahankan (kondisi awal Rp 0):</p>
               <p>• Akun default (Dompet Tunai, Rekening Bank, Gopay / E-Wallet) saldo Rp 0</p>
-              <p>• Kategori master, COA standar, &amp; anggaran default limit Rp 0</p>
+              <p>• Master kategori standar &amp; anggaran default limit Rp 0</p>
             </div>
 
             <div className="space-y-3">

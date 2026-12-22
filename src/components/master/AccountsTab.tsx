@@ -3,8 +3,7 @@ import { Account, AccountType, CurrencyCode, Transaction, JournalLine, AppUiMode
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { ValasRateBar } from '../investments/ValasRateBar';
 import { convertToIdr, formatCurrencyAmount, getFxRateToIdr, SUPPORTED_CURRENCIES } from '../../utils/currencyFxEngine';
-import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, Calendar, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
-import { getAccountCoaMapping, CoaSyncReport, AccountCOA } from '../../coaUtils';
+import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, Calendar, Eye, EyeOff, Lock } from 'lucide-react';
 import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from '../ui/FinanceIcons';
 import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
 import {
@@ -27,7 +26,6 @@ interface AccountsTabProps {
   accounts: Account[];
   transactions: Transaction[];
   journalLines?: JournalLine[];
-  coaList?: AccountCOA[];
   uiMode?: AppUiMode;
   onUpdateAccounts?: (accounts: Account[]) => void;
   onUpdateAccountBalance: (accountId: string, newStartingBalance: number, newName?: string) => void;
@@ -66,7 +64,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   accounts,
   transactions = [],
   journalLines = [],
-  coaList,
   uiMode = 'advanced',
   onUpdateAccounts,
   onUpdateAccountBalance,
@@ -113,15 +110,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     title: string;
     message: string;
   } | null>(null);
-
-  // Manual COA Sync Report Modal
-  const [syncReportModal, setSyncReportModal] = useState<{
-    isOpen: boolean;
-    report: CoaSyncReport | null;
-  }>({
-    isOpen: false,
-    report: null,
-  });
 
   const showConfirm = (title: string, message: string, onConfirm: () => void) => {
     setConfirmModal({ isOpen: true, title, message, onConfirm });
@@ -369,8 +357,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
     const executeCardPayment = () => {
       if (onAddTransaction) {
-        const cardCoa = getAccountCoaMapping(card);
-        const srcCoa = getAccountCoaMapping(sourceAcc);
         const ok = onAddTransaction({
           date: toLocalYYYYMMDD(),
           accountId: sourceAccountId,
@@ -380,8 +366,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           amount: amountVal,
           linkedDebtId: `acc-debt-${card.id}`,
           linkedDebtAction: 'pay',
-          coaDebitCode: cardCoa.code,
-          coaCreditCode: srcCoa.code,
         });
         if (ok === false) return;
       } else if (onTransferFunds) {
@@ -1564,64 +1548,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 className="px-4 py-2 max-sm:min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition cursor-pointer"
               >
                 Mengerti
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {syncReportModal && syncReportModal.isOpen && syncReportModal.report && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 animate-fadeIn">
-          <div className="fixed inset-0 bg-slate-950/60 transition-opacity" onClick={() => setSyncReportModal({ isOpen: false, report: null })} />
-          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-lg w-full overflow-hidden relative z-10 p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 text-emerald-700">
-                <CheckCircle2 className="h-6 w-6" />
-                <h3 className="font-extrabold text-slate-800 text-sm uppercase">
-                  Hasil Sinkronisasi Manual Akun &amp; COA
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSyncReportModal({ isOpen: false, report: null })}
-                className="text-slate-500 hover:text-slate-700 font-bold text-xs p-2 max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg hover:bg-slate-100 transition cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              {syncReportModal.report.summaryMessage}
-            </p>
-
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 max-h-60 overflow-y-auto">
-              <div className="text-xs font-bold text-slate-600 uppercase flex justify-between border-b border-slate-200 pb-1.5">
-                <span>Akun Rekening</span>
-                <span>Terkoneksi Master COA</span>
-              </div>
-              {syncReportModal.report.items.map((item) => (
-                <div key={item.accountId} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-none">
-                  <div>
-                    <p className="font-bold text-slate-800">{item.accountName}</p>
-                    <p className="text-xs text-slate-500 font-mono uppercase">{item.type}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded text-xs">
-                      COA {item.coaCode}
-                    </span>
-                    <p className="text-xs font-semibold text-slate-600 mt-0.5">{item.coaName}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setSyncReportModal({ isOpen: false, report: null })}
-                className="px-5 py-2 max-sm:min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
-              >
-                Tutup &amp; Simpan
               </button>
             </div>
           </div>

@@ -15,13 +15,11 @@ import {
   flattenCategoryHierarchy,
   addCategoryNode,
   archiveCategoryNode,
-  updateCategoryNodeCoa,
-  updateCategoryNodeIcon,
+  updateCategoryNodeDetails,
   deleteCategoryNode,
   renameCategoryNode,
   findCategoryNode,
   mergeMissingDefaultCategories,
-  resolveCategoryCoaInfo,
   resolveDisplayCategoryName,
 } from '../../categoryHierarchy';
 import { Account, AppUiMode, Transaction, KprPreset, KprCoaMappingConfig } from '../../types';
@@ -46,32 +44,21 @@ const MasterDataAuditOptimizerPanel = lazy(() =>
 );
 import {
   deduplicateCategoryTree,
-  fixInvalidCategoryCoaLinks,
   MasterAuditFixId,
-  mergeMissingDefaultCoas,
   optimizeReferenceCatalog,
   registerOrphanTransactionCategories,
   runMasterDataAudit,
-  syncAccountsExplicitCoaCodes,
 } from '../../utils/masterDataAudit';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
   MasterReferenceCatalog,
 } from '../../utils/masterReferenceCatalog';
 import {
-  AccountCOA,
-  DEFAULT_COA_LIST,
-  getStoredCoaList,
-  saveStoredCoaList,
-  CoaSyncReport,
   addMasterChangeLog,
   getMasterChangeLogs,
-  factoryResetMasterData,
-  subscribeMasterConfigUpdates,
+  subscribeMasterChangeLogs,
   MasterChangeLog,
-} from '../../coaUtils';
-export { DEFAULT_COA_LIST };
-export type { AccountCOA };
+} from '../../utils/masterChangeLog';
 import {
   FolderTree,
   Plus,
@@ -118,8 +105,6 @@ interface MasterCategoryManagerProps {
   onFactoryReset?: () => void;
   uiMode?: AppUiMode;
   onChangeUiMode?: (mode: AppUiMode) => void;
-  initialCoaSearch?: string | null;
-  onClearInitialCoaSearch?: () => void;
 }
 
 // Helper to collect all category names in a node subtree
@@ -176,7 +161,7 @@ const MasterChangeLogTable: React.FC<{
             <span>Log Riwayat Perubahan Master Data (Audit Trail)</span>
           </h3>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Melacak setiap modifikasi pada Master COA, Master Kategori, dan Akun Rekening secara transparan.
+            Melacak setiap modifikasi pada Master Kategori, KPR, dan Akun Rekening secara transparan.
           </p>
         </div>
 
@@ -283,16 +268,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   onUpdateCategories,
   onResetToDefault,
   onBulkMoveTransactions,
-  onReassignTransactionCategory,
   onOpenBackupModal,
   onUpdateAccounts,
   onFactoryReset,
-  uiMode = 'advanced',
-  onChangeUiMode,
-  initialCoaSearch = null,
-  onClearInitialCoaSearch,
 }) => {
-  const isPersonalMode = true;
   type MasterSubTabKey =
     | 'audit-optimizer'
     | 'hierarchy'
@@ -328,43 +307,25 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     'grp-kpr-properti': true,
   });
 
-  // Legacy COA list retained only for internal compatibility with masterDataAudit and modals
-  const [coaList, setCoaList] = useState<AccountCOA[]>(() => getStoredCoaList());
-
   useEffect(() => {
-    const unsubscribe = subscribeMasterConfigUpdates(() => {
-      const latestCoas = getStoredCoaList();
-      setCoaList((prev) => (JSON.stringify(prev) === JSON.stringify(latestCoas) ? prev : latestCoas));
+    const unsubscribe = subscribeMasterChangeLogs(() => {
       const latestLogs = getMasterChangeLogs();
-      setChangeLogs((prev) => (JSON.stringify(prev) === JSON.stringify(latestLogs) ? prev : latestLogs));
+      setChangeLogs((prev) =>
+        JSON.stringify(prev) === JSON.stringify(latestLogs) ? prev : latestLogs
+      );
     });
     return unsubscribe;
   }, []);
-
-  React.useEffect(() => {
-    const currentStored = getStoredCoaList();
-    if (JSON.stringify(currentStored) !== JSON.stringify(coaList)) {
-      saveStoredCoaList(coaList);
-    }
-  }, [coaList]);
-
-  useEffect(() => {
-    if (!initialCoaSearch) return;
-    setActiveSubTab('hierarchy');
-    setSearchQuery(initialCoaSearch);
-    onClearInitialCoaSearch?.();
-  }, [initialCoaSearch, onClearInitialCoaSearch]);
 
   const masterAudit = useMemo(
     () =>
       runMasterDataAudit({
         categories,
-        coaList,
         accounts,
         transactions,
         referenceCatalog,
       }),
-    [categories, coaList, accounts, transactions, referenceCatalog]
+    [categories, accounts, transactions, referenceCatalog]
   );
 
   const activeWorkflowGroup: MasterWorkflowGroupKey = useMemo(() => {
@@ -406,27 +367,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
   const executeSingleMasterFix = (fixId: MasterAuditFixId) => {
     switch (fixId) {
-      case 'missing-default-coas': {
-        const nextCoas = mergeMissingDefaultCoas(coaList);
-        const added = nextCoas.length - coaList.length;
-        if (added > 0) {
-          setCoaList(nextCoas);
-          addMasterChangeLog(
-            'COA',
-            'Audit & Optimasi Master',
-            'SYNC',
-            `Melengkapi ${added} kode COA standar bawaan secara aditif.`,
-            'User Admin'
-          );
-          setChangeLogs(getMasterChangeLogs());
-          showToast({
-            type: 'success',
-            title: 'COA Standar Dilengkapi',
-            message: `${added} kode COA bawaan ditambahkan tanpa mengubah akun eksisting.`,
-          });
-        }
-        break;
-      }
       case 'missing-default-categories': {
         const nextCats = mergeMissingDefaultCategories(categories);
         onUpdateCategories(nextCats);
@@ -443,26 +383,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
           title: 'Kategori Bawaan Dilengkapi',
           message: 'Kategori standar yang belum ada telah ditambahkan dengan aman.',
         });
-        break;
-      }
-      case 'invalid-category-coa-links': {
-        const res = fixInvalidCategoryCoaLinks(categories, coaList);
-        if (res.fixedCount > 0) {
-          onUpdateCategories(res.nextCategories);
-          addMasterChangeLog(
-            'Category',
-            'Audit & Optimasi Master',
-            'UPDATE',
-            `Memperbaiki ${res.fixedCount} tautan COA kategori yang kosong/tidak valid.`,
-            'User Admin'
-          );
-          setChangeLogs(getMasterChangeLogs());
-          showToast({
-            type: 'success',
-            title: 'Tautan COA Kategori Diperbaiki',
-            message: `${res.fixedCount} kategori kini tertaut ke kode COA aktif yang valid.`,
-          });
-        }
         break;
       }
       case 'duplicate-category-names': {
@@ -485,32 +405,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         }
         break;
       }
-      case 'accounts-missing-explicit-coa': {
-        const res = syncAccountsExplicitCoaCodes(accounts, coaList);
-        if (res.syncedCount > 0 && onUpdateAccounts) {
-          onUpdateAccounts(res.nextAccounts);
-          addMasterChangeLog(
-            'COA',
-            'Sinkronisasi Akun',
-            'SYNC',
-            `Menetapkan kode COA eksplisit untuk ${res.syncedCount} akun aktif.`,
-            'User Admin'
-          );
-          setChangeLogs(getMasterChangeLogs());
-          showToast({
-            type: 'success',
-            title: 'COA Akun Disinkronkan',
-            message: `${res.syncedCount} akun kini memiliki kode COA eksplisit yang valid.`,
-          });
-        }
-        break;
-      }
       case 'orphan-transaction-categories': {
-        const res = registerOrphanTransactionCategories(
-          categories,
-          transactions,
-          coaList
-        );
+        const res = registerOrphanTransactionCategories(categories, transactions);
         if (res.addedNames.length > 0) {
           onUpdateCategories(res.nextCategories);
           addMasterChangeLog(
@@ -553,38 +449,20 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   };
 
   const executeAllSafeMasterFixes = () => {
-    let workingCoas = mergeMissingDefaultCoas(coaList);
-    const addedCoas = workingCoas.length - coaList.length;
-
     let workingCats = mergeMissingDefaultCategories(categories);
-    const fixedLinks = fixInvalidCategoryCoaLinks(workingCats, workingCoas);
-    workingCats = fixedLinks.nextCategories;
     const dedupedCats = deduplicateCategoryTree(workingCats);
     workingCats = dedupedCats.nextCategories;
-    const registeredOrphans = registerOrphanTransactionCategories(
-      workingCats,
-      transactions,
-      workingCoas
-    );
+    const registeredOrphans = registerOrphanTransactionCategories(workingCats, transactions);
     workingCats = registeredOrphans.nextCategories;
 
-    const syncedAcc = syncAccountsExplicitCoaCodes(accounts, workingCoas);
     const cleanedCat = optimizeReferenceCatalog(referenceCatalog);
 
     const actions: string[] = [];
-    if (addedCoas > 0) {
-      setCoaList(workingCoas);
-      actions.push(`${addedCoas} COA standar`);
-    }
     if (workingCats !== categories) {
       onUpdateCategories(workingCats);
-      if (fixedLinks.fixedCount > 0) actions.push(`${fixedLinks.fixedCount} tautan COA`);
       if (dedupedCats.removedCount > 0) actions.push(`${dedupedCats.removedCount} duplikat kategori`);
-      if (registeredOrphans.addedNames.length > 0) actions.push(`${registeredOrphans.addedNames.length} kategori orphan`);
-    }
-    if (syncedAcc.syncedCount > 0 && onUpdateAccounts) {
-      onUpdateAccounts(syncedAcc.nextAccounts);
-      actions.push(`${syncedAcc.syncedCount} COA akun`);
+      if (registeredOrphans.addedNames.length > 0)
+        actions.push(`${registeredOrphans.addedNames.length} kategori orphan`);
     }
     if (cleanedCat.removedCount > 0 && onUpdateReferenceCatalog) {
       onUpdateReferenceCatalog(cleanedCat.nextCatalog);
@@ -613,58 +491,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         message: 'Tidak ada perbaikan tambahan yang diperlukan.',
       });
     }
-  };
-
-  // Add COA State
-  const [showAddCoaModal, setShowAddCoaModal] = useState(false);
-  const [newCoaCode, setNewCoaCode] = useState('');
-  const [newCoaName, setNewCoaName] = useState('');
-  const [newCoaCategory, setNewCoaCategory] = useState<'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'>('Expense');
-  const [newCoaBalance, setNewCoaBalance] = useState<'Debet' | 'Kredit'>('Debet');
-  const [newCoaDesc, setNewCoaDesc] = useState('');
-  const [newCoaIconKey, setNewCoaIconKey] = useState<string | undefined>(undefined);
-
-  // Edit COA State
-  const [editingCoa, setEditingCoa] = useState<AccountCOA | null>(null);
-  const [editCoaCode, setEditCoaCode] = useState('');
-  const [editCoaName, setEditCoaName] = useState('');
-  const [editCoaCategory, setEditCoaCategory] = useState<'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'>('Expense');
-  const [editCoaBalance, setEditCoaBalance] = useState<'Debet' | 'Kredit'>('Debet');
-  const [editCoaDesc, setEditCoaDesc] = useState('');
-  const [editCoaIconKey, setEditCoaIconKey] = useState<string | undefined>(undefined);
-
-  const handleEditCoaSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingCoa || !editCoaCode.trim() || !editCoaName.trim()) return;
-
-    if (
-      editCoaCode.trim() !== editingCoa.code &&
-      coaList.some((c) => c.code === editCoaCode.trim())
-    ) {
-      showToast({
-        type: 'warning',
-        title: 'Kode Sudah Digunakan',
-        message: `Kode "${editCoaCode}" sudah dipakai entri lain.`,
-      });
-      return;
-    }
-
-    const updatedItem: AccountCOA = {
-      code: editCoaCode.trim(),
-      name: editCoaName.trim(),
-      category: editCoaCategory,
-      normalBalance: editCoaBalance,
-      description: editCoaDesc.trim(),
-      iconKey: editCoaIconKey?.trim() || undefined,
-    };
-
-    const nextCoaList = coaList
-      .map((c) => (c.code === editingCoa.code ? updatedItem : c))
-      .sort((a, b) => a.code.localeCompare(b.code));
-
-    saveStoredCoaList(nextCoaList);
-    setCoaList(nextCoaList);
-    setEditingCoa(null);
   };
 
   // Status filter state: 'all' | 'active' | 'inactive'
@@ -715,13 +541,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [selectedParentId, setSelectedParentId] = useState<string>('type-expense');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryType, setNewCategoryType] = useState<'group' | 'subgroup' | 'item'>('item');
-  const [newCategoryCoaCode, setNewCategoryCoaCode] = useState<string>('5900');
   const [newCategoryExplanation, setNewCategoryExplanation] = useState<string>('');
   const [newCategoryIconKey, setNewCategoryIconKey] = useState<string | undefined>(undefined);
 
-  // Modal state for editing Category -> COA link & explanation
-  const [editingCategoryCoaNode, setEditingCategoryCoaNode] = useState<CategoryNode | null>(null);
-  const [editCatCoaCode, setEditCatCoaCode] = useState<string>('5900');
+  // Modal state for editing Category icon & explanation
+  const [editingCategoryNode, setEditingCategoryNode] = useState<CategoryNode | null>(null);
   const [editCatExplanation, setEditCatExplanation] = useState<string>('');
   const [editCatIconKey, setEditCatIconKey] = useState<string | undefined>(undefined);
 
@@ -796,23 +620,12 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     });
   };
 
-  const suggestCoaForParent = (parentId: string): string => {
-    const parentNode = findCategoryNode(categories, parentId);
-    if (parentNode?.coaCode) return parentNode.coaCode;
-    if (parentId.includes('income')) return '4400';
-    if (parentId.includes('asset')) return '1500';
-    if (parentId.includes('liability')) return '2300';
-    if (parentId.includes('equity')) return '3100';
-    return '5900';
-  };
-
   const openAddCategoryModal = (
     parentId: string,
     defaultLevel: 'group' | 'subgroup' | 'item'
   ) => {
     setSelectedParentId(parentId);
     setNewCategoryType(defaultLevel);
-    setNewCategoryCoaCode(suggestCoaForParent(parentId));
     setNewCategoryExplanation('');
     setNewCategoryName('');
     setNewCategoryIconKey(undefined);
@@ -830,7 +643,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       selectedParentId,
       newCategoryName,
       newCategoryType,
-      newCategoryCoaCode,
+      undefined,
       autoExplanation,
       newCategoryIconKey
     );
@@ -853,37 +666,29 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setShowAddModal(false);
   };
 
-  const openEditCategoryCoaModal = (node: CategoryNode) => {
-    const resolved = resolveCategoryCoaInfo(node.name, categories, coaList);
-    setEditingCategoryCoaNode(node);
-    setEditCatCoaCode(node.coaCode || resolved.coaCode);
-    setEditCatExplanation(node.reportExplanation || resolved.reportExplanation);
+  const openEditCategoryModal = (node: CategoryNode) => {
+    setEditingCategoryNode(node);
+    setEditCatExplanation(node.reportExplanation || '');
     setEditCatIconKey(node.iconKey);
   };
 
-  const handleSaveCategoryCoaLink = (e: React.FormEvent) => {
+  const handleSaveCategoryDetails = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingCategoryCoaNode || !editCatCoaCode.trim()) return;
+    if (!editingCategoryNode) return;
 
-    const selectedCoaObj = coaList.find((c) => c.code === editCatCoaCode);
-    const withCoa = updateCategoryNodeCoa(
+    const updated = updateCategoryNodeDetails(
       categories,
-      editingCategoryCoaNode.id,
-      editCatCoaCode,
-      editCatExplanation
-    );
-    const updated = updateCategoryNodeIcon(
-      withCoa,
-      editingCategoryCoaNode.id,
+      editingCategoryNode.id,
+      editCatExplanation,
       editCatIconKey
     );
     onUpdateCategories(updated);
 
     addMasterChangeLog(
       'Category',
-      editingCategoryCoaNode.name,
+      editingCategoryNode.name,
       'UPDATE',
-      `Tautan COA & ikon kategori "${editingCategoryCoaNode.name}" diperbarui ke [${editCatCoaCode}${selectedCoaObj ? ` - ${selectedCoaObj.name}` : ''}]`,
+      `Ikon dan keterangan kategori "${editingCategoryNode.name}" diperbarui.`,
       'User Admin'
     );
     setChangeLogs(getMasterChangeLogs());
@@ -891,9 +696,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     showToast({
       type: 'success',
       title: 'Kategori Diperbarui',
-      message: `Ikon dan tautan COA kategori "${editingCategoryCoaNode.name}" berhasil disimpan.`,
+      message: `Ikon dan keterangan kategori "${editingCategoryNode.name}" berhasil disimpan.`,
     });
-    setEditingCategoryCoaNode(null);
+    setEditingCategoryNode(null);
   };
 
   // Delete category validation check with Bulk Move capability
@@ -1030,62 +835,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     setRenamingNodeValue('');
   };
 
-  const handleAddCoaSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCoaCode.trim() || !newCoaName.trim()) return;
-
-    if (coaList.some((c) => c.code === newCoaCode.trim())) {
-      showToast({
-        type: 'warning',
-        title: 'Kode COA Sudah Digunakan',
-        message: `Kode perkiraan akun "${newCoaCode}" sudah terdaftar.`,
-      });
-      return;
-    }
-
-    const newItem: AccountCOA = {
-      code: newCoaCode.trim(),
-      name: newCoaName.trim(),
-      category: newCoaCategory,
-      normalBalance: newCoaBalance,
-      description: newCoaDesc.trim() || 'Custom COA Account',
-      iconKey: newCoaIconKey?.trim() || undefined,
-    };
-
-    const nextCoaList = [...coaList, newItem].sort((a, b) => a.code.localeCompare(b.code));
-    saveStoredCoaList(nextCoaList);
-    setCoaList(nextCoaList);
-
-    addMasterChangeLog(
-      'COA',
-      newItem.name,
-      'CREATE',
-      `Menambahkan kode COA baru [${newItem.code} - ${newItem.name}] (${newItem.category})`,
-      'User Admin'
-    );
-
-    setShowAddCoaModal(false);
-    setNewCoaCode('');
-    setNewCoaName('');
-    setNewCoaDesc('');
-    setNewCoaIconKey(undefined);
-    showToast({
-      type: 'success',
-      title: 'Kode COA Ditambahkan',
-      message: `COA "${newItem.code} - ${newItem.name}" berhasil disimpan.`,
-    });
-  };
-
   const flatCategories = flattenCategoryHierarchy(categories);
-
-  // Manual COA Sync Report Modal State
-  const [syncReportModal, setSyncReportModal] = useState<{
-    isOpen: boolean;
-    report: CoaSyncReport | null;
-  }>({
-    isOpen: false,
-    report: null,
-  });
 
   // Smart Indonesian Brand Auto-Match Previews (only items without manual iconKey)
   const categoryBrandAutoMatchPreview = useMemo(
@@ -1164,17 +914,14 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         if (onFactoryReset) {
           onFactoryReset();
         } else {
-          const { resetCoaList } = factoryResetMasterData();
-          setCoaList(resetCoaList);
           onResetToDefault();
         }
-        setCoaList(DEFAULT_COA_LIST);
         setChangeLogs(getMasterChangeLogs());
         setConfirmModal(null);
         showToast({
           type: 'success',
-          title: 'Master Data Direset',
-          message: 'Master Data berhasil di-reset ke standar default awal pabrik.',
+          title: 'Master Kategori Direset',
+          message: 'Master Kategori berhasil dikembalikan ke susunan standar awal.',
         });
       },
     });
@@ -1211,14 +958,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         return null;
       }
 
-      const coaInfo = resolveCategoryCoaInfo(node.name, categories, coaList);
-
-      // Recursive search check across entire subtree (matches category name or COA code)
+      // Recursive search check across entire subtree
       const queryLower = searchQuery.trim().toLowerCase();
-      const ownMatches =
-        !queryLower ||
-        node.name.toLowerCase().includes(queryLower) ||
-        (node.coaCode || coaInfo.coaCode || '').toLowerCase().includes(queryLower);
+      const ownMatches = !queryLower || node.name.toLowerCase().includes(queryLower);
 
       const renderedChildren = hasChildren ? renderTreeNodes(node.children!, depth + 1) : [];
       const hasVisibleChildren = renderedChildren.some((child) => child !== null);
@@ -1243,10 +985,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       const categoryVisual = resolveCategoryVisual({
         name: node.name,
         transactionType: node.transactionType,
-        coaCode: node.coaCode || coaInfo.coaCode,
         iconKey: node.iconKey,
         categories,
-        coaList,
       });
 
       return (
@@ -1277,10 +1017,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               <CategoryIconBadge
                 categoryName={node.name}
                 transactionType={node.transactionType}
-                coaCode={node.coaCode || coaInfo.coaCode}
                 iconKey={node.iconKey}
                 categories={categories}
-                coaList={coaList}
                 size="sm"
                 className="mt-0.5 shrink-0"
               />
@@ -1359,41 +1097,20 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     )}
                   </div>
 
-                  {/* Secondary Row: COA Mapping (Advanced Mode only) & Auto-Detected Brand */}
-                  {(!isPersonalMode ||
-                    (node.type !== 'type' &&
-                      !node.iconKey &&
-                      categoryVisual.kind === 'brand' &&
-                      categoryVisual.source === 'auto-brand')) && (
-                    <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
-                      {!isPersonalMode && (
-                        <span
-                          className="text-xs font-mono tabular-nums font-semibold text-blue-700 break-words min-w-0"
-                          title={`${coaInfo.coaName} · ${coaInfo.reportName}`}
-                        >
-                          [{coaInfo.coaCode}] {coaInfo.coaName}
-                        </span>
-                      )}
-
-                      {node.type !== 'type' && !node.iconKey && categoryVisual.kind === 'brand' && categoryVisual.source === 'auto-brand' && (
+                  {/* Auto-Detected Brand Indicator */}
+                  {node.type !== 'type' &&
+                    !node.iconKey &&
+                    categoryVisual.kind === 'brand' &&
+                    categoryVisual.source === 'auto-brand' && (
+                      <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap min-w-0">
                         <span
                           className="text-xs font-medium text-blue-700 whitespace-nowrap"
                           title={`Ikon brand ${categoryVisual.brand.label} terdeteksi otomatis dari nama kategori`}
                         >
                           Brand {categoryVisual.brand.shortLabel}
                         </span>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Accounting & Report Explanation line (Advanced Mode only) */}
-                  {!isPersonalMode && (
-                    <p className="text-xs text-slate-500 leading-snug line-clamp-2 sm:line-clamp-1 break-words">
-                      <span className="font-medium text-slate-600">{coaInfo.reportName}</span>
-                      {' · '}
-                      {coaInfo.reportExplanation}
-                    </p>
-                  )}
+                      </div>
+                    )}
                 </div>
               )}
             </div>
@@ -1417,11 +1134,11 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   </button>
                 )}
 
-                {/* Edit Icon & Explanation Button (Category-only, no COA) */}
+                {/* Edit Icon & Explanation Button */}
                 {node.type !== 'type' && (
                   <button
                     type="button"
-                    onClick={() => openEditCategoryCoaModal(node)}
+                    onClick={() => openEditCategoryModal(node)}
                     className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-600 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
                     title="Atur Ikon & Keterangan Kategori"
                   >
@@ -1504,7 +1221,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-              Atur hirarki kategori transaksi, Chart of Accounts (COA Standar), pembersihan massal, dan pohon relasi visual secara rapi & profesional.
+              Atur susunan kategori transaksi, preset KPR, katalog referensi, dan rapikan data master dalam satu tempat.
             </p>
           </div>
         </div>
@@ -1594,7 +1311,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                 setQuickJumpQuery(e.target.value);
                 setIsQuickJumpOpen(true);
               }}
-              placeholder="Cari cepat menu, kategori, atau kode COA..."
+              placeholder="Cari cepat menu atau nama kategori..."
               className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
             />
             {quickJumpQuery && (
@@ -1989,10 +1706,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 pb-4">
                     <div className="min-w-0">
                       <h3 className="text-base font-bold text-slate-900 tracking-tight">
-                        Pengelola Hirarki Kategori Keuangan (Categorization Tree)
+                        Susunan Master Kategori Keuangan
                       </h3>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Kelola struktur kategori pemasukan, pengeluaran, aset, kewajiban, dan tautan kode COA dalam satu daftar terpadu.
+                        Kelola struktur kategori pemasukan, pengeluaran, tabungan, investasi, aset, dan kewajiban dalam satu daftar terpadu.
                       </p>
                     </div>
 
@@ -2088,7 +1805,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
                       <input
                         type="text"
-                        placeholder="Cari nama kategori atau kode COA..."
+                        placeholder="Cari nama kategori..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-8 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
@@ -2164,10 +1881,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-rose-700 font-extrabold text-xs">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>Reset Master Data Kategori & COA Ke Standar Pabrik</span>
+                <span>Reset Master Kategori ke Standar Awal</span>
               </div>
               <p className="text-xs text-slate-600 font-medium">
-                Mengembalikan seluruh hirarki kategori dan COA ke pengaturan standar awal sistem. Dilakukan hanya jika terjadi duplikasi parah.
+                Mengembalikan seluruh susunan kategori ke pengaturan standar awal sistem. Gunakan hanya jika struktur kategori perlu dirapikan ulang.
               </p>
             </div>
 
@@ -2184,11 +1901,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       </div>
 
       <MasterCategoryCoaModals
-        isPersonalMode={isPersonalMode}
-        coaList={coaList}
         flatCategories={flatCategories}
         allCategoryNames={allCategoryNames}
-        suggestCoaForParent={suggestCoaForParent}
         showAddModal={showAddModal}
         setShowAddModal={setShowAddModal}
         selectedParentId={selectedParentId}
@@ -2197,64 +1911,27 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         setNewCategoryType={setNewCategoryType}
         newCategoryName={newCategoryName}
         setNewCategoryName={setNewCategoryName}
-        newCategoryCoaCode={newCategoryCoaCode}
-        setNewCategoryCoaCode={setNewCategoryCoaCode}
         newCategoryIconKey={newCategoryIconKey}
         setNewCategoryIconKey={setNewCategoryIconKey}
         newCategoryExplanation={newCategoryExplanation}
         setNewCategoryExplanation={setNewCategoryExplanation}
         handleAddSubmit={handleAddSubmit}
-        editingCategoryCoaNode={editingCategoryCoaNode}
-        setEditingCategoryCoaNode={setEditingCategoryCoaNode}
-        editCatCoaCode={editCatCoaCode}
-        setEditCatCoaCode={setEditCatCoaCode}
+        editingCategoryNode={editingCategoryNode}
+        setEditingCategoryNode={setEditingCategoryNode}
         editCatIconKey={editCatIconKey}
         setEditCatIconKey={setEditCatIconKey}
         editCatExplanation={editCatExplanation}
         setEditCatExplanation={setEditCatExplanation}
-        handleSaveCategoryCoaLink={handleSaveCategoryCoaLink}
-        showAddCoaModal={showAddCoaModal}
-        setShowAddCoaModal={setShowAddCoaModal}
-        newCoaCode={newCoaCode}
-        setNewCoaCode={setNewCoaCode}
-        newCoaName={newCoaName}
-        setNewCoaName={setNewCoaName}
-        newCoaCategory={newCoaCategory}
-        setNewCoaCategory={setNewCoaCategory}
-        newCoaBalance={newCoaBalance}
-        setNewCoaBalance={setNewCoaBalance}
-        newCoaIconKey={newCoaIconKey}
-        setNewCoaIconKey={setNewCoaIconKey}
-        newCoaDesc={newCoaDesc}
-        setNewCoaDesc={setNewCoaDesc}
-        handleAddCoaSubmit={handleAddCoaSubmit}
-        editingCoa={editingCoa}
-        setEditingCoa={setEditingCoa}
-        editCoaCode={editCoaCode}
-        setEditCoaCode={setEditCoaCode}
-        editCoaName={editCoaName}
-        setEditCoaName={setEditCoaName}
-        editCoaCategory={editCoaCategory}
-        setEditCoaCategory={setEditCoaCategory}
-        editCoaBalance={editCoaBalance}
-        setEditCoaBalance={setEditCoaBalance}
-        editCoaIconKey={editCoaIconKey}
-        setEditCoaIconKey={setEditCoaIconKey}
-        editCoaDesc={editCoaDesc}
-        setEditCoaDesc={setEditCoaDesc}
-        handleEditCoaSubmit={handleEditCoaSubmit}
+        handleSaveCategoryDetails={handleSaveCategoryDetails}
         bulkMoveModalState={bulkMoveModalState}
         setBulkMoveModalState={setBulkMoveModalState}
         executeBulkMoveAndAction={executeBulkMoveAndAction}
-        syncReportModal={syncReportModal}
-        setSyncReportModal={setSyncReportModal}
       />
 
       {/* SUB TAB 7: MASTER DATA KPR */}
       {activeSubTab === 'kpr-master' && (
         <MasterKprPresetsPanel
           presets={kprPresets}
-          coaList={coaList}
           categories={categories}
           kprCoaMapping={kprCoaMapping}
           onUpdatePresets={(updated, logDetail) => {
@@ -2279,9 +1956,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             onUpdateKprCoaMapping?.(updated);
             addMasterChangeLog(
               'KPR',
-              'Pemetaan COA KPR',
+              'Kategori Pencatatan KPR',
               'UPDATE',
-              `Pemetaan COA KPR diperbarui (Aset ${updated.propertyAssetCode}, Utang ${updated.principalLiabilityCode}, Bunga ${updated.interestExpenseCode}, Akrual ${updated.accruedInterestCode}, Provisi/Legal ${updated.provisiAdminLegalCode}, Pajak/Asuransi ${updated.taxInsuranceCode}).`,
+              `Kategori KPR diperbarui (Pencairan: ${updated.disbursementIncomeCategory}, Cicilan Pokok: ${updated.principalPaymentCategory}, Bunga: ${updated.interestExpenseCategory}).`,
               'User Admin'
             );
             setChangeLogs(getMasterChangeLogs());
@@ -2290,28 +1967,21 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             onResetKprCoaMapping?.();
             addMasterChangeLog(
               'KPR',
-              'Pemetaan COA KPR',
+              'Kategori Pencatatan KPR',
               'SYNC',
-              'Reset pemetaan kode COA KPR kembali ke standar (1600, 2310, 2390, 5810, 5820, 5830).',
+              'Reset kategori pencatatan KPR kembali ke standar bawaan.',
               'User Admin'
             );
             setChangeLogs(getMasterChangeLogs());
           }}
           onSyncKprMasterData={() => {
-            // Merge missing default COAs (including KPR COAs) into coaList
-            const existingCodes = new Set(coaList.map((c) => c.code));
-            const missingCoas = DEFAULT_COA_LIST.filter((d) => !existingCodes.has(d.code));
-            if (missingCoas.length > 0) {
-              setCoaList((prev) => [...prev, ...missingCoas].sort((a, b) => a.code.localeCompare(b.code)));
-            }
-            // Merge missing default categories (including KPR categories) into categories
             const mergedCats = mergeMissingDefaultCategories(categories);
             onUpdateCategories(mergedCats);
             addMasterChangeLog(
               'KPR',
               'Master Data KPR',
               'SYNC',
-              'Sinkronisasi kode COA KPR (1600, 2310, 2390, 5810-5830) dan kategori KPR berhasil.',
+              'Sinkronisasi kategori transaksi KPR ke Master Kategori berhasil.',
               'User Admin'
             );
             setChangeLogs(getMasterChangeLogs());

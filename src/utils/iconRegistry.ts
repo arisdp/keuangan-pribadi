@@ -1,4 +1,3 @@
-import { AccountCOA } from '../coaUtils';
 import { CategoryNode } from '../categoryHierarchy';
 
 export const BRAND_ICON_PREFIX = 'brand:';
@@ -1753,66 +1752,19 @@ export const getSemanticIconByKey = (key?: string): SemanticIconSpec | undefined
   return SEMANTIC_ICON_BY_KEY.get(normalized);
 };
 
-/**
- * Exact canonical mapping for all 47 standard COA codes (1100–5970).
- */
-export const COA_CODE_DEFAULT_ICON_MAP: Record<string, string> = {
-  // 1xxx: Assets
-  '1100': 'cash_hand',
-  '1110': 'petty_cash',
-  '1150': 'debt_loan',
-  '1190': 'transfer',
-  '1200': 'bank_account',
-  '1300': 'ewallet',
-  '1400': 'emergency_fund',
-  '1500': 'invest_growth',
-  '1580': 'market_chart',
-  '1590': 'invest_loss',
-  '1600': 'home_property',
-  '1610': 'rent_key',
-  '1690': 'invest_loss',
-
-  // 2xxx: Liabilities
-  '2100': 'credit_card',
-  '2150': 'tax_doc',
-  '2190': 'wallet_general',
-  '2200': 'paylater',
-  '2300': 'debt_loan',
-  '2310': 'home_property',
-  '2390': 'interest_pct',
-
-  // 3xxx: Equity
-  '3100': 'equity_scale',
-  '3200': 'piggy_saving',
-  '3300': 'market_chart',
-
-  // 4xxx: Income
-  '4100': 'salary',
-  '4200': 'business',
-  '4300': 'invest_growth',
-  '4310': 'home_property',
-  '4320': 'bonus',
-  '4400': 'gift',
-
-  // 5xxx: Expenses
-  '5100': 'food',
-  '5200': 'groceries',
-  '5300': 'electricity',
-  '5400': 'car',
-  '5500': 'entertainment',
-  '5600': 'health',
-  '5700': 'education',
-  '5750': 'charity',
-  '5800': 'paylater',
-  '5810': 'interest_pct',
-  '5820': 'tax_doc',
-  '5830': 'insurance',
-  '5900': 'other_expense',
-  '5910': 'bank_account',
-  '5950': 'invest_loss',
-  '5960': 'invest_loss',
-  '5970': 'invest_loss',
-};
+export type ResolvedEntityIcon =
+  | {
+      kind: 'brand';
+      brand: AccountBrandSpec;
+      iconKey: string;
+      source: 'manual' | 'auto-brand' | 'auto-fallback';
+    }
+  | {
+      kind: 'semantic';
+      semantic: SemanticIconSpec;
+      iconKey: string;
+      source: 'manual' | 'auto-semantic' | 'auto-fallback';
+    };
 
 const matchSemanticByKeywords = (text?: string): SemanticIconSpec | undefined => {
   const haystack = (text || '').toLowerCase().trim();
@@ -1831,37 +1783,6 @@ const matchSemanticByKeywords = (text?: string): SemanticIconSpec | undefined =>
   }
   return bestSpec;
 };
-
-export const resolveCoaClassFallback = (category?: string): SemanticIconSpec => {
-  switch (category) {
-    case 'Asset':
-      return SEMANTIC_ICON_BY_KEY.get('bank_account')!;
-    case 'Liability':
-      return SEMANTIC_ICON_BY_KEY.get('debt_loan')!;
-    case 'Equity':
-      return SEMANTIC_ICON_BY_KEY.get('equity_scale')!;
-    case 'Income':
-      return SEMANTIC_ICON_BY_KEY.get('salary')!;
-    case 'Expense':
-      return SEMANTIC_ICON_BY_KEY.get('other_expense')!;
-    default:
-      return SEMANTIC_ICON_BY_KEY.get('general_tag')!;
-  }
-};
-
-export type ResolvedEntityIcon =
-  | {
-      kind: 'brand';
-      brand: AccountBrandSpec;
-      iconKey: string;
-      source: 'manual' | 'auto-brand' | 'auto-fallback';
-    }
-  | {
-      kind: 'semantic';
-      semantic: SemanticIconSpec;
-      iconKey: string;
-      source: 'manual' | 'auto-semantic' | 'auto-coa' | 'auto-fallback';
-    };
 
 const resolveExplicitIconKey = (
   iconKey?: string,
@@ -1926,109 +1847,6 @@ export const resolveAccountVisual = (input: {
   };
 };
 
-export const resolveCoaVisual = (input: {
-  code?: string;
-  name?: string;
-  category?: AccountCOA['category'] | string;
-  iconKey?: string;
-  coaList?: AccountCOA[];
-}): ResolvedEntityIcon => {
-  const manual = resolveExplicitIconKey(input.iconKey, false);
-  if (manual) return manual;
-
-  const trimmedCode = (input.code || '').trim();
-  if (trimmedCode && input.coaList && input.coaList.length > 0) {
-    const matchedCoa = input.coaList.find((c) => c.code === trimmedCode);
-    if (matchedCoa?.iconKey) {
-      const fromStored = resolveExplicitIconKey(matchedCoa.iconKey, false);
-      if (fromStored) return fromStored;
-    }
-  }
-
-  // Smart Indonesian brand auto-match on COA name (e.g. "Rekening Bank BCA", "Saldo GoPay", "Tagihan PLN")
-  const detectedBrand = detectIndonesianBrandByName(input.name);
-  if (detectedBrand) {
-    return {
-      kind: 'brand',
-      brand: detectedBrand,
-      iconKey: toBrandIconKey(detectedBrand.key),
-      source: 'auto-brand',
-    };
-  }
-
-  if (trimmedCode && COA_CODE_DEFAULT_ICON_MAP[trimmedCode]) {
-    const fromCode = getSemanticIconByKey(COA_CODE_DEFAULT_ICON_MAP[trimmedCode]);
-    if (fromCode) {
-      return { kind: 'semantic', semantic: fromCode, iconKey: fromCode.key, source: 'auto-coa' };
-    }
-  }
-
-  const byKeyword = matchSemanticByKeywords(input.name);
-  if (byKeyword) {
-    return { kind: 'semantic', semantic: byKeyword, iconKey: byKeyword.key, source: 'auto-semantic' };
-  }
-
-  if (trimmedCode.startsWith('1')) {
-    const fb = resolveCoaClassFallback('Asset');
-    return { kind: 'semantic', semantic: fb, iconKey: fb.key, source: 'auto-fallback' };
-  }
-  if (trimmedCode.startsWith('2')) {
-    const fb = resolveCoaClassFallback('Liability');
-    return { kind: 'semantic', semantic: fb, iconKey: fb.key, source: 'auto-fallback' };
-  }
-  if (trimmedCode.startsWith('3')) {
-    const fb = resolveCoaClassFallback('Equity');
-    return { kind: 'semantic', semantic: fb, iconKey: fb.key, source: 'auto-fallback' };
-  }
-  if (trimmedCode.startsWith('4')) {
-    const fb = resolveCoaClassFallback('Income');
-    return { kind: 'semantic', semantic: fb, iconKey: fb.key, source: 'auto-fallback' };
-  }
-  if (trimmedCode.startsWith('5')) {
-    const fb = resolveCoaClassFallback('Expense');
-    return { kind: 'semantic', semantic: fb, iconKey: fb.key, source: 'auto-fallback' };
-  }
-
-  const fb = resolveCoaClassFallback(input.category);
-  return { kind: 'semantic', semantic: fb, iconKey: fb.key, source: 'auto-fallback' };
-};
-
-export const resolveCoaIcon = (input: {
-  code?: string;
-  name?: string;
-  category?: AccountCOA['category'] | string;
-  iconKey?: string;
-  coaList?: AccountCOA[];
-}): SemanticIconSpec => {
-  const manual = getSemanticIconByKey(input.iconKey);
-  if (manual) return manual;
-
-  const trimmedCode = (input.code || '').trim();
-  if (trimmedCode && input.coaList && input.coaList.length > 0) {
-    const matchedCoa = input.coaList.find((c) => c.code === trimmedCode);
-    if (matchedCoa?.iconKey) {
-      const fromStored = getSemanticIconByKey(matchedCoa.iconKey);
-      if (fromStored) return fromStored;
-    }
-  }
-
-  if (trimmedCode && COA_CODE_DEFAULT_ICON_MAP[trimmedCode]) {
-    const fromCode = getSemanticIconByKey(COA_CODE_DEFAULT_ICON_MAP[trimmedCode]);
-    if (fromCode) return fromCode;
-  }
-
-  const byKeyword = matchSemanticByKeywords(input.name);
-  if (byKeyword) return byKeyword;
-
-  if (trimmedCode.startsWith('1')) return resolveCoaClassFallback('Asset');
-  if (trimmedCode.startsWith('2')) return resolveCoaClassFallback('Liability');
-  if (trimmedCode.startsWith('3')) return resolveCoaClassFallback('Equity');
-  if (trimmedCode.startsWith('4')) return resolveCoaClassFallback('Income');
-  if (trimmedCode.startsWith('5')) return resolveCoaClassFallback('Expense');
-
-  return resolveCoaClassFallback(input.category);
-};
-
 const findCategoryNodeByName = (
   nodes: CategoryNode[] | undefined,
   targetName: string
@@ -2050,16 +1868,14 @@ const findCategoryNodeByName = (
 export const resolveCategoryVisual = (input: {
   name?: string;
   transactionType?: string;
-  coaCode?: string;
   iconKey?: string;
   categories?: CategoryNode[];
-  coaList?: AccountCOA[];
 }): ResolvedEntityIcon => {
   // 1. Explicit manual iconKey passed directly (supports brand:<key> or semantic key)
   const manual = resolveExplicitIconKey(input.iconKey, false);
   if (manual) return manual;
 
-  // 2. Lookup node in master category hierarchy for manual iconKey or linked coaCode
+  // 2. Lookup node in master category hierarchy for manual iconKey
   const matchedNode = input.name
     ? findCategoryNodeByName(input.categories, input.name)
     : undefined;
@@ -2085,13 +1901,7 @@ export const resolveCategoryVisual = (input: {
     return { kind: 'semantic', semantic: byKeyword, iconKey: byKeyword.key, source: 'auto-semantic' };
   }
 
-  // 5. Linked COA code (from prop or from matched node)
-  const effectiveCoaCode = input.coaCode || matchedNode?.coaCode;
-  if (effectiveCoaCode) {
-    return resolveCoaVisual({ code: effectiveCoaCode, coaList: input.coaList });
-  }
-
-  // 6. Fallback by transactionType
+  // 5. Fallback by transactionType
   const txType = (input.transactionType || matchedNode?.transactionType || '').toLowerCase();
   const fallbackKey =
     txType === 'income'
@@ -2114,10 +1924,8 @@ export const resolveCategoryVisual = (input: {
 export const resolveCategoryIcon = (input: {
   name?: string;
   transactionType?: string;
-  coaCode?: string;
   iconKey?: string;
   categories?: CategoryNode[];
-  coaList?: AccountCOA[];
 }): SemanticIconSpec => {
   const manual = getSemanticIconByKey(input.iconKey);
   if (manual) return manual;
@@ -2132,11 +1940,6 @@ export const resolveCategoryIcon = (input: {
 
   const byKeyword = matchSemanticByKeywords(input.name);
   if (byKeyword) return byKeyword;
-
-  const effectiveCoaCode = input.coaCode || matchedNode?.coaCode;
-  if (effectiveCoaCode) {
-    return resolveCoaIcon({ code: effectiveCoaCode, coaList: input.coaList });
-  }
 
   const txType = (input.transactionType || matchedNode?.transactionType || '').toLowerCase();
   if (txType === 'income') return SEMANTIC_ICON_BY_KEY.get('salary')!;
@@ -2195,13 +1998,6 @@ export const inferInitialIconPickerFilter = (context?: {
     return 'transport';
   }
 
-  // 5. COA code context
-  const trimmedCode = (context.code || '').trim();
-  if (trimmedCode === '1200') return 'bank';
-  if (trimmedCode === '1300') return 'ewallet';
-  if (trimmedCode === '2100' || trimmedCode === '2200') return 'credit_card';
-  if (trimmedCode === '5400') return 'transport';
-
   return context.mode === 'account' ? 'bank' : 'general';
 };
 
@@ -2254,38 +2050,6 @@ export const autoMatchCategoryTreeIcons = (
   const nextCategories = walk(nodes);
   return {
     nextCategories: matchedItems.length > 0 ? nextCategories : nodes,
-    matchedItems,
-  };
-};
-
-/**
- * Scans a COA list and fills `iconKey` with the detected Indonesian brand
- * ONLY for COA items without a manual `iconKey`.
- */
-export const autoMatchCoaListIcons = (
-  coaList: AccountCOA[]
-): { nextCoaList: AccountCOA[]; matchedItems: AutoMatchedIconItem[] } => {
-  const matchedItems: AutoMatchedIconItem[] = [];
-
-  const nextCoaList = coaList.map((coa) => {
-    if (coa.iconKey && coa.iconKey.trim()) return coa;
-    const detected = detectIndonesianBrandByName(coa.name);
-    if (!detected) return coa;
-
-    const iconKey = toBrandIconKey(detected.key);
-    matchedItems.push({
-      id: coa.code,
-      name: coa.name,
-      brandKey: detected.key,
-      brandLabel: detected.label,
-      iconKey,
-      filterType: getBrandPickerFilterType(detected.group),
-    });
-    return { ...coa, iconKey };
-  });
-
-  return {
-    nextCoaList: matchedItems.length > 0 ? nextCoaList : coaList,
     matchedItems,
   };
 };
