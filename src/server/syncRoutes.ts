@@ -593,6 +593,12 @@ syncRouter.get('/sync', async (req: AuthenticatedSyncRequest, res) => {
           ? masterCfg.uiMode
           : null,
       categoryMigrationVersion: Number(masterCfg?.categoryMigrationVersion ?? 0),
+      netWorthSnapshots: Array.isArray(masterCfg?.netWorthSnapshots)
+        ? masterCfg.netWorthSnapshots
+        : null,
+      quickAddPresets: Array.isArray(masterCfg?.quickAddPresets)
+        ? masterCfg.quickAddPresets
+        : null,
     });
   } catch (error: unknown) {
     console.error('GET /sync Error:', formatSafeServerError(error));
@@ -2113,6 +2119,12 @@ syncRouter.post(
                   body.fxRates && typeof body.fxRates === 'object' ? body.fxRates : null,
                 uiMode: normalizedUiMode,
                 categoryMigrationVersion: incomingMigrationVersion ?? 0,
+                netWorthSnapshots: Array.isArray(body.netWorthSnapshots)
+                  ? body.netWorthSnapshots.slice(-500)
+                  : null,
+                quickAddPresets: Array.isArray(body.quickAddPresets)
+                  ? body.quickAddPresets.slice(0, 100)
+                  : null,
                 syncRevision: nextRevision,
                 updatedAt: new Date(),
               })
@@ -2154,6 +2166,12 @@ syncRouter.post(
                     incomingMigrationVersion !== null
                       ? incomingMigrationVersion
                       : sql`${userMasterConfigs.categoryMigrationVersion}`,
+                  netWorthSnapshots: Array.isArray(body.netWorthSnapshots)
+                    ? body.netWorthSnapshots.slice(-500)
+                    : sql`${userMasterConfigs.netWorthSnapshots}`,
+                  quickAddPresets: Array.isArray(body.quickAddPresets)
+                    ? body.quickAddPresets.slice(0, 100)
+                    : sql`${userMasterConfigs.quickAddPresets}`,
                   syncRevision: nextRevision,
                   updatedAt: new Date(),
                 },

@@ -4,8 +4,6 @@ import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import {
   AreaChart,
   Area,
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -16,16 +14,7 @@ import {
 import {
   Calculator,
   TrendingUp,
-  Percent,
-  Calendar,
-  DollarSign,
-  ShieldAlert,
   Info,
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  AlertCircle,
-  CheckCircle2,
   Table,
   Coins
 } from 'lucide-react';

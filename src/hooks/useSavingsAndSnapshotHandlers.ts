@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   Account,
   Debt,
@@ -21,10 +21,8 @@ import {
   applyBatchInvestmentPriceUpdates,
   BatchPriceUpdateInput,
   deleteNetWorthSnapshot,
-  loadNetWorthSnapshots,
   NetWorthSnapshot,
   recordNetWorthSnapshot,
-  saveNetWorthSnapshots,
 } from '../utils/portfolioValuationEngine';
 import { showToast } from '../utils/toast';
 
@@ -42,7 +40,6 @@ export interface UseSavingsAndSnapshotHandlersParams {
 }
 
 export function useSavingsAndSnapshotHandlers({
-  username,
   accounts,
   emergencyTransactions,
   fixedAssets,
@@ -53,10 +50,6 @@ export function useSavingsAndSnapshotHandlers({
   setSavingsGoals,
   requireWritePermission,
 }: UseSavingsAndSnapshotHandlersParams) {
-  useEffect(() => {
-    setNetWorthSnapshots(loadNetWorthSnapshots(username));
-  }, [username, setNetWorthSnapshots]);
-
   const computeCurrentWealthSnapshotValues = (overrideInvestments?: InvestmentAsset[]) => {
     const todayStr = toLocalYYYYMMDD();
     const effInvestments = overrideInvestments ?? investments;
@@ -100,8 +93,8 @@ export function useSavingsAndSnapshotHandlers({
     if (!requireWritePermission('mencatat snapshot kekayaan bersih')) return;
     const metrics = computeCurrentWealthSnapshotValues(options?.overrideInvestments);
     const snapDate = options?.date || metrics.date;
-    setNetWorthSnapshots((prev) => {
-      const next = recordNetWorthSnapshot(prev, {
+    setNetWorthSnapshots((prev) =>
+      recordNetWorthSnapshot(prev, {
         date: snapDate,
         netWorth: metrics.netWorth,
         totalAssets: metrics.totalAssets,
@@ -112,10 +105,8 @@ export function useSavingsAndSnapshotHandlers({
         emergencyFundValue: metrics.emergencyFundValue,
         source: options?.source || 'manual',
         note: options?.note,
-      });
-      saveNetWorthSnapshots(username, next);
-      return next;
-    });
+      })
+    );
     if (!options?.silent) {
       showToast({
         type: 'success',
@@ -128,11 +119,7 @@ export function useSavingsAndSnapshotHandlers({
 
   const handleDeleteNetWorthSnapshot = (id: string) => {
     if (!requireWritePermission('menghapus snapshot kekayaan bersih')) return;
-    setNetWorthSnapshots((prev) => {
-      const next = deleteNetWorthSnapshot(prev, id);
-      saveNetWorthSnapshots(username, next);
-      return next;
-    });
+    setNetWorthSnapshots((prev) => deleteNetWorthSnapshot(prev, id));
     showToast({
       type: 'info',
       title: 'Snapshot Dihapus',

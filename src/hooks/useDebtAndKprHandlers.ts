@@ -432,7 +432,7 @@ export function useDebtAndKprHandlers({
       severity: 'info',
       summary: `Rekonsiliasi saldo "${targetDebt.name}" dari ${formatCurrencyIDR(targetDebt.balance)} menjadi ${formatCurrencyIDR(result.updatedDebt.balance)}${
         result.correctedTransaction?.linkedKprBreakdown
-          ? ` + koreksi rincian bayar ${result.correctedTransaction.date} (Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart)} / Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart)})`
+          ? ` + koreksi rincian bayar ${result.correctedTransaction.date} (Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart ?? 0)} / Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart ?? 0)})`
           : ''
       }${result.glAdjustmentTransaction ? ` + jurnal penyesuaian GL ${formatCurrencyIDR(result.glAdjustmentTransaction.amount)}` : ''}.`,
       entityId: targetDebt.id,
@@ -464,7 +464,7 @@ export function useDebtAndKprHandlers({
       });
     } else {
       const txDetail = result.correctedTransaction?.linkedKprBreakdown
-        ? ` Rincian cicilan ${result.correctedTransaction.date} dikoreksi menjadi Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart)} & Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart)}.`
+        ? ` Rincian cicilan ${result.correctedTransaction.date} dikoreksi menjadi Pokok ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.principalPart ?? 0)} & Bunga ${formatCurrencyIDR(result.correctedTransaction.linkedKprBreakdown.interestPart ?? 0)}.`
         : '';
       showToast({
         type: 'success',

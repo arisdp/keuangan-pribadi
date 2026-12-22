@@ -12,11 +12,9 @@ import { DEFAULT_MASTER_REFERENCE_CATALOG } from './masterReferenceCatalog';
 import { Account, Transaction } from '../types';
 import {
   deduplicateCategoryTree,
-  fixInvalidCategoryCoaLinks,
   optimizeReferenceCatalog,
   registerOrphanTransactionCategories,
   runMasterDataAudit,
-  syncAccountsExplicitCoaCodes,
 } from './masterDataAudit';
 
 describe('Master Data Audit & Safe Optimizer Engine', () => {

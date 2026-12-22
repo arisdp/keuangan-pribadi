@@ -23,34 +23,23 @@ import {
   mergeMissingDefaultCategories,
   resolveCategoryCoaInfo,
   resolveDisplayCategoryName,
-  getCategoriesLinkedToCoa,
 } from '../../categoryHierarchy';
 import { Account, AppUiMode, Transaction, KprPreset, KprCoaMappingConfig } from '../../types';
 import { DEFAULT_KPR_PRESETS, DEFAULT_KPR_COA_MAPPING } from '../../utils/kprPresets';
-import { AccountBrandBadge, CategoryIconBadge, CoaIconBadge, IconPickerButton } from '../ui/FinanceIcons';
+import { CategoryIconBadge } from '../ui/FinanceIcons';
 import {
   autoMatchAccountsIcons,
   autoMatchCategoryTreeIcons,
-  autoMatchCoaListIcons,
-  detectIndonesianBrandByName,
-  resolveAccountVisual,
   resolveCategoryVisual,
 } from '../../utils/iconRegistry';
-import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
 import { ErrorBoundary } from '../layout/ErrorBoundary';
 import { MasterCategoryCoaModals } from '../modals/MasterCategoryCoaModals';
 
-const D3CoaInteractiveTree = lazy(() =>
-  import('./D3CoaInteractiveTree').then((m) => ({ default: m.D3CoaInteractiveTree }))
-);
 const MasterKprPresetsPanel = lazy(() =>
   import('./MasterKprPresetsPanel').then((m) => ({ default: m.MasterKprPresetsPanel }))
 );
 const MasterReferenceCatalogPanel = lazy(() =>
   import('./MasterReferenceCatalogPanel').then((m) => ({ default: m.MasterReferenceCatalogPanel }))
-);
-const MasterSetupSheetReferencePanel = lazy(() =>
-  import('./MasterSetupSheetReferencePanel').then((m) => ({ default: m.MasterSetupSheetReferencePanel }))
 );
 const MasterDataAuditOptimizerPanel = lazy(() =>
   import('./MasterDataAuditOptimizerPanel').then((m) => ({ default: m.MasterDataAuditOptimizerPanel }))
@@ -74,9 +63,6 @@ import {
   DEFAULT_COA_LIST,
   getStoredCoaList,
   saveStoredCoaList,
-  getAccountCoaMapping,
-  getCoaReportScope,
-  synchronizeAccountsAndCOA,
   CoaSyncReport,
   addMasterChangeLog,
   getMasterChangeLogs,
@@ -90,45 +76,24 @@ import {
   FolderTree,
   Plus,
   Trash2,
-  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Search,
-  Tag,
-  Layers,
   Check,
   RotateCcw,
   Pencil,
   X,
-  CreditCard,
-  Building2,
-  Wallet,
-  Banknote,
   ShieldCheck,
-  ArrowRightLeft,
   CheckCircle2,
   Info,
   BookOpen,
-  Filter,
   AlertTriangle,
   BarChart3,
-  Activity,
-  Archive,
-  RefreshCw,
-  PieChart,
   ArrowRight,
-  MinusCircle,
-  XCircle,
   Shield,
-  Download,
-  Upload,
   History,
-  CheckSquare,
-  Square,
-  ListFilter,
   Home,
   Link2,
-  FileSpreadsheet,
 } from 'lucide-react';
 
 interface MasterCategoryManagerProps {
@@ -180,138 +145,6 @@ const getFlatCategoryList = (nodes: CategoryNode[]): string[] => {
     }
   });
   return Array.from(new Set(list));
-};
-
-// Visual Tree Component showing COA -> Accounts hierarchy
-const CoaAccountTreeVisual: React.FC<{
-  coaList?: AccountCOA[];
-  accounts?: Account[];
-  onUpdateAccounts?: (updatedAccounts: Account[]) => void;
-}> = ({ coaList = [], accounts = [], onUpdateAccounts }) => {
-  const safeCoaList = Array.isArray(coaList) ? coaList : [];
-  const safeAccounts = Array.isArray(accounts) ? accounts : [];
-
-  const categories = [
-    { key: 'Asset', name: '1000 - ASET (Aktiva Lancar, Kas & Bank)', badgeBg: 'bg-emerald-700 text-white', border: 'border-emerald-200 bg-emerald-50/30' },
-    { key: 'Liability', name: '2000 - KEWAJIBAN (Utang Kartu Kredit & Pinjaman)', badgeBg: 'bg-rose-700 text-white', border: 'border-rose-200 bg-rose-50/30' },
-    { key: 'Equity', name: '3000 - EKUITAS (Modal & Saldo Awal)', badgeBg: 'bg-slate-700 text-white', border: 'border-slate-200 bg-slate-50/60' },
-    { key: 'Income', name: '4000 - PENDAPATAN (Hasil Penjualan & Gaji)', badgeBg: 'bg-blue-600 text-white', border: 'border-blue-200 bg-blue-50/30' },
-    { key: 'Expense', name: '5000 - BEBAN & PENGELUARAN OPERASIONAL', badgeBg: 'bg-amber-700 text-white', border: 'border-amber-200 bg-amber-50/30' },
-  ];
-
-  return (
-    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-6 animate-fadeIn">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-        <div>
-          <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
-            <FolderTree className="h-5 w-5 text-blue-600" />
-            <span>Pohon Visualisasi Hierarki Relasi COA & Akun Rekening</span>
-          </h3>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Menampilkan hubungan bertingkat dari Kategori COA Utama -&gt; Kode Perkiraan COA -&gt; Akun Rekening Keuangan secara visual.
-          </p>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        {categories.map((cat) => {
-          const coasInCategory = safeCoaList.filter((c) => c && c.category === cat.key);
-          return (
-            <div key={cat.key} className={`border rounded-xl p-4 space-y-3.5 ${cat.border}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 text-xs font-black rounded-lg shadow-xs ${cat.badgeBg}`}>
-                    {cat.key}
-                  </span>
-                  <h4 className="font-black text-slate-800 text-sm">{cat.name}</h4>
-                </div>
-                <span className="text-xs font-extrabold text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
-                  {coasInCategory.length} Kode COA
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                {coasInCategory.map((coa) => {
-                  if (!coa || !coa.code) return null;
-                  const linkedAccounts = safeAccounts.filter((a) => {
-                    if (!a) return false;
-                    try {
-                      const mapping = getAccountCoaMapping(a, safeCoaList);
-                      return mapping && mapping.code === coa.code;
-                    } catch (err) {
-                      return false;
-                    }
-                  });
-
-                  return (
-                    <div
-                      key={coa.code}
-                      className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-2.5 shadow-xs min-w-0"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap min-w-0">
-                          <CoaIconBadge coa={coa} coaList={safeCoaList} size="sm" className="shrink-0" />
-                          <span className="font-mono font-black text-xs bg-slate-900 text-white px-2 py-0.5 rounded shrink-0">
-                            {coa.code}
-                          </span>
-                          <span className="font-extrabold text-slate-800 text-xs sm:text-[13px] leading-snug break-words sm:truncate min-w-0">
-                            {coa.name || 'Tanpa Nama COA'}
-                          </span>
-                        </div>
-                        <span className="text-xs font-mono font-bold text-slate-500 uppercase shrink-0 self-start sm:self-auto">
-                          {coa.normalBalance || 'Debet'}
-                        </span>
-                      </div>
-
-                      {/* Linked Accounts under this COA */}
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600">
-                          <span>Akun Rekening Terhubung ({linkedAccounts.length})</span>
-                          {linkedAccounts.length === 0 && (
-                            <span className="text-amber-700 font-bold text-xs shrink-0">Belum Ada Rekening</span>
-                          )}
-                        </div>
-
-                        {linkedAccounts.length > 0 ? (
-                          <div className="space-y-1.5">
-                            {linkedAccounts.map((acc) => (
-                              <div
-                                key={acc.id || Math.random()}
-                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 sm:p-2 text-xs"
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <AccountBrandBadge account={acc} size="sm" className="shrink-0" />
-                                  <div className="min-w-0">
-                                    <p className="font-extrabold text-slate-800 text-xs leading-snug break-words sm:truncate">
-                                      {acc.name || 'Rekening Unnamed'}
-                                    </p>
-                                    <p className="text-xs text-slate-500 font-mono truncate">
-                                      {acc.accountNumber ? `No: ${maskSensitiveAccountNumber(acc.accountNumber, acc.type)}` : acc.type || 'Akun'}
-                                    </p>
-                                  </div>
-                                </div>
-                                <span className="text-xs font-mono tabular-nums font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded shrink-0 self-start sm:self-auto">
-                                  Rp {(acc.currentBalance ?? (acc as any).balance ?? 0).toLocaleString('id-ID')}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="p-2.5 bg-slate-50 border border-dashed border-slate-200 rounded-lg text-center text-xs text-slate-500 font-medium italic">
-                            Tidak ada akun rekening yang merujuk ke COA {coa.code}.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
 };
 
 // Log Riwayat Change Tracker Component
@@ -459,18 +292,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   initialCoaSearch = null,
   onClearInitialCoaSearch,
 }) => {
-  // Category-First Single Source of Truth mode: COA management tabs are permanently retired
   const isPersonalMode = true;
   type MasterSubTabKey =
     | 'audit-optimizer'
     | 'hierarchy'
-    | 'coa'
-    | 'tree-view'
-    | 'd3-tree'
     | 'logs'
     | 'kpr-master'
-    | 'reference-catalog'
-    | 'setup-reference';
+    | 'reference-catalog';
 
   type MasterWorkflowGroupKey = 'core' | 'audit' | 'reference';
 
@@ -478,27 +306,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [quickJumpQuery, setQuickJumpQuery] = useState<string>('');
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (
-      isPersonalMode &&
-      (activeSubTab === 'coa' ||
-        activeSubTab === 'tree-view' ||
-        activeSubTab === 'd3-tree' ||
-        activeSubTab === 'setup-reference')
-    ) {
-      setActiveSubTab('hierarchy');
-    }
-  }, [isPersonalMode, activeSubTab]);
-
-  // Bulk Accounts Selection state
-  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
-  const [bulkTargetCoaCode, setBulkTargetCoaCode] = useState<string>('1200');
-  const [bulkSuccessMsg, setBulkSuccessMsg] = useState<string | null>(null);
-
   // Change Logs state
   const [changeLogs, setChangeLogs] = useState<MasterChangeLog[]>([]);
-  const [logSearchQuery, setLogSearchQuery] = useState<string>('');
-  const [logActionFilter, setLogActionFilter] = useState<string>('ALL');
 
   useEffect(() => {
     setChangeLogs(getMasterChangeLogs());
@@ -519,7 +328,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     'grp-kpr-properti': true,
   });
 
-  // COA List state synced with PostgreSQL via centralized coaUtils store
+  // Legacy COA list retained only for internal compatibility with masterDataAudit and modals
   const [coaList, setCoaList] = useState<AccountCOA[]>(() => getStoredCoaList());
 
   useEffect(() => {
@@ -539,44 +348,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     }
   }, [coaList]);
 
-  const [coaSearchQuery, setCoaSearchQuery] = useState('');
-  const [coaCategoryFilter, setCoaCategoryFilter] = useState<
-    'ALL' | 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
-  >('ALL');
-  const [coaPage, setCoaPage] = useState<number>(1);
-  const [coaPageSize, setCoaPageSize] = useState<number>(10);
-
-  const filteredCoaList = useMemo(() => {
-    const q = coaSearchQuery.trim().toLowerCase();
-    return coaList.filter((item) => {
-      if (coaCategoryFilter !== 'ALL' && item.category !== coaCategoryFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const linkedCats = getCategoriesLinkedToCoa(item.code, categories);
-      return (
-        item.code.toLowerCase().includes(q) ||
-        item.name.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        linkedCats.some((c) => c.name.toLowerCase().includes(q))
-      );
-    });
-  }, [coaList, coaSearchQuery, coaCategoryFilter, categories]);
-
-  const coaTotalPages = Math.max(1, Math.ceil(filteredCoaList.length / coaPageSize));
-  const safeCoaPage = Math.min(Math.max(1, coaPage), coaTotalPages);
-
-  useEffect(() => {
-    setCoaPage(1);
-  }, [coaSearchQuery, coaCategoryFilter, coaPageSize]);
-
-  useEffect(() => {
-    if (coaPage > coaTotalPages) {
-      setCoaPage(coaTotalPages);
-    }
-  }, [coaPage, coaTotalPages]);
-
   useEffect(() => {
     if (!initialCoaSearch) return;
     setActiveSubTab('hierarchy');
@@ -584,28 +355,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     onClearInitialCoaSearch?.();
   }, [initialCoaSearch, onClearInitialCoaSearch]);
 
-  const paginatedCoaList = useMemo(() => {
-    const startIdx = (safeCoaPage - 1) * coaPageSize;
-    return filteredCoaList.slice(startIdx, startIdx + coaPageSize);
-  }, [filteredCoaList, safeCoaPage, coaPageSize]);
-
-  const coaPageNumbers = useMemo(() => {
-    const pages: Array<number | 'ellipsis'> = [];
-    if (coaTotalPages <= 5) {
-      for (let p = 1; p <= coaTotalPages; p++) pages.push(p);
-      return pages;
-    }
-    pages.push(1);
-    if (safeCoaPage > 3) pages.push('ellipsis');
-    const start = Math.max(2, safeCoaPage - 1);
-    const end = Math.min(coaTotalPages - 1, safeCoaPage + 1);
-    for (let p = start; p <= end; p++) pages.push(p);
-    if (safeCoaPage < coaTotalPages - 2) pages.push('ellipsis');
-    pages.push(coaTotalPages);
-    return pages;
-  }, [coaTotalPages, safeCoaPage]);
-
-  // Full deterministic Master Data Audit (Categories, COA, Accounts, Orphan Transactions, Catalog)
   const masterAudit = useMemo(
     () =>
       runMasterDataAudit({
@@ -622,11 +371,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     if (activeSubTab === 'audit-optimizer' || activeSubTab === 'logs') {
       return 'audit';
     }
-    if (
-      activeSubTab === 'setup-reference' ||
-      activeSubTab === 'reference-catalog' ||
-      activeSubTab === 'kpr-master'
-    ) {
+    if (activeSubTab === 'reference-catalog' || activeSubTab === 'kpr-master') {
       return 'reference';
     }
     return 'core';
@@ -634,52 +379,30 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
   const quickJumpResults = useMemo(() => {
     const q = quickJumpQuery.trim().toLowerCase();
-    if (!q) return { tabs: [], categories: [], coas: [] };
+    if (!q) return { tabs: [], categories: [] };
 
     const tabCatalog: Array<{
       id: MasterSubTabKey;
       label: string;
       keywords: string;
-      advancedOnly?: boolean;
     }> = [
       { id: 'hierarchy', label: 'Master Kategori', keywords: 'kategori hierarki tree tambah terpadu' },
-      { id: 'coa', label: 'Akun Rekening & Kode COA (Lanjutan)', keywords: 'coa akun rekening chart of accounts massal', advancedOnly: true },
-      { id: 'tree-view', label: 'Pohon Relasi COA & Akun', keywords: 'relasi pohon akun', advancedOnly: true },
-      { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram', advancedOnly: true },
       { id: 'audit-optimizer', label: 'Audit & Optimasi Master', keywords: 'audit optimasi orphan perbaikan duplikat' },
       { id: 'logs', label: 'Log Master', keywords: 'riwayat log perubahan audit trail' },
-      { id: 'setup-reference', label: 'Referensi Sheet Setup', keywords: 'sheet setup csv google sheets impor', advancedOnly: true },
       { id: 'reference-catalog', label: 'Katalog Referensi', keywords: 'katalog dropdown utang investasi ptkp' },
       { id: 'kpr-master', label: 'Master Data KPR', keywords: 'kpr preset properti bunga' },
     ];
 
     const matchedTabs = tabCatalog.filter(
-      (t) =>
-        (!isPersonalMode || !t.advancedOnly) &&
-        (t.label.toLowerCase().includes(q) || t.keywords.includes(q))
+      (t) => t.label.toLowerCase().includes(q) || t.keywords.includes(q)
     );
     const flatCats = flattenCategoryHierarchy(categories);
     const matchedCats = flatCats
-      .filter(
-        (c) =>
-          c.type !== 'type' &&
-          (c.name.toLowerCase().includes(q) ||
-            (c.coaCode || '').toLowerCase().includes(q))
-      )
-      .slice(0, 6);
-    const matchedCoas = isPersonalMode
-      ? []
-      : coaList
-      .filter(
-        (c) =>
-          c.code.toLowerCase().includes(q) ||
-          c.name.toLowerCase().includes(q) ||
-          c.category.toLowerCase().includes(q)
-      )
+      .filter((c) => c.type !== 'type' && c.name.toLowerCase().includes(q))
       .slice(0, 6);
 
-    return { tabs: matchedTabs, categories: matchedCats, coas: matchedCoas };
-  }, [quickJumpQuery, categories, coaList]);
+    return { tabs: matchedTabs, categories: matchedCats };
+  }, [quickJumpQuery, categories]);
 
   const executeSingleMasterFix = (fixId: MasterAuditFixId) => {
     switch (fixId) {
@@ -910,16 +633,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   const [editCoaDesc, setEditCoaDesc] = useState('');
   const [editCoaIconKey, setEditCoaIconKey] = useState<string | undefined>(undefined);
 
-  const startEditCoa = (item: AccountCOA) => {
-    setEditingCoa(item);
-    setEditCoaCode(item.code);
-    setEditCoaName(item.name);
-    setEditCoaCategory(item.category);
-    setEditCoaBalance(item.normalBalance);
-    setEditCoaDesc(item.description);
-    setEditCoaIconKey(item.iconKey);
-  };
-
   const handleEditCoaSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCoa || !editCoaCode.trim() || !editCoaName.trim()) return;
@@ -930,8 +643,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     ) {
       showToast({
         type: 'warning',
-        title: 'Kode COA Sudah Digunakan',
-        message: `Kode perkiraan akun "${editCoaCode}" sudah digunakan oleh akun lain.`,
+        title: 'Kode Sudah Digunakan',
+        message: `Kode "${editCoaCode}" sudah dipakai entri lain.`,
       });
       return;
     }
@@ -951,76 +664,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
     saveStoredCoaList(nextCoaList);
     setCoaList(nextCoaList);
-
-    addMasterChangeLog(
-      'COA',
-      updatedItem.name,
-      'UPDATE',
-      `Master COA [${editingCoa.code} - ${editingCoa.name}] diperbarui menjadi [${updatedItem.code} - ${updatedItem.name}]`,
-      'User Admin'
-    );
-
     setEditingCoa(null);
-    showToast({
-      type: 'success',
-      title: 'Kode COA Diperbarui',
-      message: `COA "${updatedItem.code} - ${updatedItem.name}" berhasil disimpan.`,
-    });
-  };
-
-  const handleDeleteCoa = (code: string, name: string) => {
-    setConfirmModal({
-      isOpen: true,
-      title: 'Hapus Kode COA?',
-      message: `Apakah Anda yakin ingin menghapus Kode COA "${code} - ${name}"?`,
-      confirmLabel: 'Ya, Hapus COA',
-      isDanger: true,
-      onConfirm: () => {
-        const nextCoaList = coaList.filter((c) => c.code !== code);
-        saveStoredCoaList(nextCoaList);
-        setCoaList(nextCoaList);
-        addMasterChangeLog(
-          'COA',
-          name,
-          'DELETE',
-          `Master COA [${code} - ${name}] dihapus dari hirarki COA.`,
-          'User Admin'
-        );
-        setConfirmModal(null);
-        showToast({
-          type: 'success',
-          title: 'Kode COA Dihapus',
-          message: `COA "${code} - ${name}" berhasil dihapus.`,
-        });
-      },
-    });
-  };
-
-  const handleResetCoaToDefault = () => {
-    setConfirmModal({
-      isOpen: true,
-      title: 'Reset Daftar COA ke Standar?',
-      message: 'Apakah Anda yakin ingin mengembalikan seluruh daftar COA ke susunan standar awal bawaan?',
-      confirmLabel: 'Ya, Reset COA',
-      isDanger: true,
-      onConfirm: () => {
-        setCoaList(DEFAULT_COA_LIST);
-        saveStoredCoaList(DEFAULT_COA_LIST);
-        addMasterChangeLog(
-          'COA',
-          'System Default COA',
-          'SYNC',
-          'Seluruh susunan COA dikembalikan ke standar awal sistem.',
-          'User Admin'
-        );
-        setConfirmModal(null);
-        showToast({
-          type: 'success',
-          title: 'COA Direset',
-          message: 'Seluruh daftar COA berhasil dikembalikan ke susunan standar awal.',
-        });
-      },
-    });
   };
 
   // Status filter state: 'all' | 'active' | 'inactive'
@@ -1179,12 +823,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     e.preventDefault();
     if (!newCategoryName.trim() || !selectedParentId) return;
 
-    const selectedCoaObj = coaList.find((c) => c.code === newCategoryCoaCode);
-    const autoExplanation =
-      newCategoryExplanation.trim() ||
-      (selectedCoaObj
-        ? `Masuk ke akun [${selectedCoaObj.code}] ${selectedCoaObj.name} · ${getCoaReportScope(selectedCoaObj.category).impactSummary}`
-        : undefined);
+    const autoExplanation = newCategoryExplanation.trim() || undefined;
 
     const updated = addCategoryNode(
       categories,
@@ -1201,7 +840,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       'Category',
       newCategoryName.trim(),
       'CREATE',
-      `Menambahkan kategori "${newCategoryName.trim()}" dengan tautan COA [${newCategoryCoaCode}${selectedCoaObj ? ` - ${selectedCoaObj.name}` : ''}]`,
+      `Menambahkan kategori "${newCategoryName.trim()}" ke Master Kategori.`,
       'User Admin'
     );
 
@@ -1448,81 +1087,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     report: null,
   });
 
-  const handleTriggerManualSync = () => {
-    const { updatedCoaList, report } = synchronizeAccountsAndCOA(accounts, coaList);
-    setCoaList(updatedCoaList);
-
-    addMasterChangeLog(
-      'COA',
-      'Master Account & COA Sync',
-      'SYNC',
-      `Sinkronisasi manual berhasil dieksekusi: ${report.missingCoaAdded.length} COA dasar dipulihkan, ${report.totalAccountsProcessed} akun terhubung sempurna.`,
-      'User Admin'
-    );
-
-    setSyncReportModal({
-      isOpen: true,
-      report,
-    });
-  };
-
-  // Helper to get auto-mapped COA for an account dynamically from current coaList
-  const getAccountCoaMappingLocal = (acc: Account) => getAccountCoaMapping(acc, coaList);
-
-  // Bulk Account Selection Handlers
-  const handleToggleSelectAccount = (id: string) => {
-    setSelectedAccountIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectAllAccounts = () => {
-    if (selectedAccountIds.length === accounts.length) {
-      setSelectedAccountIds([]);
-    } else {
-      setSelectedAccountIds(accounts.map((acc) => acc.id));
-    }
-  };
-
-  const handleExecuteBulkAccountReassign = () => {
-    if (selectedAccountIds.length === 0) return;
-    const targetCoa = coaList.find((c) => c.code === bulkTargetCoaCode);
-    const updated = accounts.map((acc) => {
-      if (selectedAccountIds.includes(acc.id)) {
-        return { ...acc, coaCode: bulkTargetCoaCode };
-      }
-      return acc;
-    });
-
-    if (onUpdateAccounts) {
-      onUpdateAccounts(updated);
-    }
-
-    addMasterChangeLog(
-      'Account',
-      `Pembersihan Massal (${selectedAccountIds.length} Akun)`,
-      'UPDATE',
-      `Pembersihan massal: ${selectedAccountIds.length} akun dipindahkan ke COA [${bulkTargetCoaCode} - ${targetCoa ? targetCoa.name : ''}]`,
-      'User Admin'
-    );
-
-    setBulkSuccessMsg(
-      `Pembersihan massal berhasil! ${selectedAccountIds.length} akun rekening berhasil dipindahkan ke COA [${bulkTargetCoaCode}].`
-    );
-    setSelectedAccountIds([]);
-    setChangeLogs(getMasterChangeLogs());
-    setTimeout(() => setBulkSuccessMsg(null), 5000);
-  };
-
   // Smart Indonesian Brand Auto-Match Previews (only items without manual iconKey)
   const categoryBrandAutoMatchPreview = useMemo(
     () => autoMatchCategoryTreeIcons(categories),
     [categories]
-  );
-
-  const coaBrandAutoMatchPreview = useMemo(
-    () => autoMatchCoaListIcons(coaList),
-    [coaList]
   );
 
   const accountBrandAutoMatchPreview = useMemo(
@@ -1584,88 +1152,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     });
   };
 
-  const handleBulkAutoMatchAccountAndCoaIcons = () => {
-    const accResult = onUpdateAccounts ? autoMatchAccountsIcons(accounts) : { nextAccounts: accounts, matchedItems: [] };
-    const coaResult = autoMatchCoaListIcons(coaList);
-
-    const totalMatched = accResult.matchedItems.length + coaResult.matchedItems.length;
-    if (totalMatched === 0) {
-      showToast({
-        type: 'info',
-        title: 'Semua Ikon Akun & COA Sudah Optimal',
-        message: 'Seluruh akun dan COA tanpa ikon manual sudah tercakup atau belum mengandung nama brand Indonesia.',
-      });
-      return;
-    }
-
-    if (accResult.matchedItems.length > 0 && onUpdateAccounts) {
-      onUpdateAccounts(accResult.nextAccounts);
-      addMasterChangeLog(
-        'Account',
-        `Auto-Cocokkan Ikon (${accResult.matchedItems.length} Akun)`,
-        'UPDATE',
-        `Menerapkan logo brand otomatis ke ${accResult.matchedItems.length} akun: ${accResult.matchedItems
-          .slice(0, 5)
-          .map((m) => `${m.name} → ${m.brandLabel}`)
-          .join(', ')}`,
-        'User Admin'
-      );
-    }
-
-    if (coaResult.matchedItems.length > 0) {
-      setCoaList(coaResult.nextCoaList);
-      addMasterChangeLog(
-        'COA',
-        `Auto-Cocokkan Ikon (${coaResult.matchedItems.length} COA)`,
-        'UPDATE',
-        `Menerapkan logo brand otomatis ke ${coaResult.matchedItems.length} COA: ${coaResult.matchedItems
-          .slice(0, 5)
-          .map((m) => `${m.name} → ${m.brandLabel}`)
-          .join(', ')}`,
-        'User Admin'
-      );
-    }
-
-    setChangeLogs(getMasterChangeLogs());
-    const parts: string[] = [];
-    if (accResult.matchedItems.length > 0) parts.push(`${accResult.matchedItems.length} akun`);
-    if (coaResult.matchedItems.length > 0) parts.push(`${coaResult.matchedItems.length} COA`);
-    showToast({
-      type: 'success',
-      title: 'Ikon Brand Akun & COA Diterapkan',
-      message: `${parts.join(' dan ')} berhasil dicocokkan otomatis tanpa menimpa ikon manual.`,
-      duration: 4500,
-    });
-  };
-
-  const handleUpdateAccountIcon = (accountId: string, nextIconKey: string | undefined) => {
-    if (!onUpdateAccounts) return;
-    const targetAcc = accounts.find((a) => a.id === accountId);
-    const updated = accounts.map((acc) =>
-      acc.id === accountId ? { ...acc, iconKey: nextIconKey?.trim() || undefined } : acc
-    );
-    onUpdateAccounts(updated);
-    if (targetAcc) {
-      addMasterChangeLog(
-        'Account',
-        targetAcc.name,
-        'UPDATE',
-        nextIconKey
-          ? `Ikon akun "${targetAcc.name}" diubah secara manual (${nextIconKey}).`
-          : `Ikon akun "${targetAcc.name}" dikembalikan ke mode deteksi otomatis.`,
-        'User Admin'
-      );
-      setChangeLogs(getMasterChangeLogs());
-    }
-  };
-
   const handleFactoryResetAll = () => {
     setConfirmModal({
       isOpen: true,
-      title: 'Reset Master Data ke Default Pabrik?',
+      title: 'Reset Master Kategori ke Standar?',
       message:
-        'Tindakan ini akan mengembalikan Master COA dan Master Akun Rekening ke struktur awal teratur yang bebas dari kesalahan atau duplikasi.',
-      confirmLabel: 'Ya, Reset Factory',
+        'Tindakan ini akan mengembalikan Master Kategori dan pengaturan awal ke susunan standar.',
+      confirmLabel: 'Ya, Reset Standar',
       isDanger: true,
       onConfirm: () => {
         if (onFactoryReset) {
@@ -2075,7 +1568,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               type="button"
               onClick={() => {
                 if (activeWorkflowGroup !== 'reference') {
-                  setActiveSubTab(isPersonalMode ? 'reference-catalog' : 'setup-reference');
+                  setActiveSubTab('reference-catalog');
                 }
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
@@ -2118,8 +1611,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             {isQuickJumpOpen && quickJumpQuery.trim().length > 0 && (
               <div className="absolute right-0 left-0 top-full mt-1.5 z-40 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden max-h-80 overflow-y-auto divide-y divide-slate-100">
                 {quickJumpResults.tabs.length === 0 &&
-                quickJumpResults.categories.length === 0 &&
-                quickJumpResults.coas.length === 0 ? (
+                quickJumpResults.categories.length === 0 ? (
                   <div className="p-3.5 text-xs text-slate-500 text-center">
                     Tidak ada hasil untuk &ldquo;{quickJumpQuery}&rdquo;
                   </div>
@@ -2166,37 +1658,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                             className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-100 flex items-center justify-between gap-2 cursor-pointer"
                           >
                             <span className="font-medium truncate">{cat.name}</span>
-                            <span className="font-mono text-xs text-slate-500 shrink-0">
-                              {cat.coaCode || '-'}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {quickJumpResults.coas.length > 0 && (
-                      <div className="p-2 space-y-0.5">
-                        <div className="px-2 py-1 text-xs font-semibold text-slate-500">
-                          Master COA
-                        </div>
-                        {quickJumpResults.coas.map((coa) => (
-                          <button
-                            key={coa.code}
-                            type="button"
-                            onMouseDown={() => {
-                              setActiveSubTab('coa');
-                              setCoaSearchQuery(coa.code);
-                              setQuickJumpQuery('');
-                              setIsQuickJumpOpen(false);
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-100 flex items-center justify-between gap-2 cursor-pointer"
-                          >
-                            <span className="truncate">
-                              <span className="font-mono font-bold mr-2">{coa.code}</span>
-                              {coa.name}
-                            </span>
                             <span className="text-xs text-slate-500 shrink-0">
-                              {coa.category}
+                              {cat.type === 'group' ? 'Grup' : 'Kategori'}
                             </span>
                           </button>
                         ))}
@@ -2212,63 +1675,18 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         {/* Bottom Row: Sub-Tabs for the Active Workflow Group */}
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
           {activeWorkflowGroup === 'core' && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('hierarchy')}
-                className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  activeSubTab === 'hierarchy'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 bg-slate-50 hover:bg-slate-100'
-                }`}
-              >
-                <FolderTree className="h-3.5 w-3.5 shrink-0" />
-                <span>Master Kategori &amp; COA</span>
-              </button>
-
-              {!isPersonalMode && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSubTab('coa')}
-                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                      activeSubTab === 'coa'
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-600 bg-slate-50 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Layers className="h-3.5 w-3.5 shrink-0" />
-                    <span>Akun Rekening &amp; Kode COA (Lanjutan)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveSubTab('tree-view')}
-                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                      activeSubTab === 'tree-view'
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-600 bg-slate-50 hover:bg-slate-100'
-                    }`}
-                  >
-                    <FolderTree className="h-3.5 w-3.5 shrink-0" />
-                    <span>Pohon Relasi COA &amp; Akun</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveSubTab('d3-tree')}
-                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                      activeSubTab === 'd3-tree'
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-600 bg-slate-50 hover:bg-slate-100'
-                    }`}
-                  >
-                    <FolderTree className="h-3.5 w-3.5 shrink-0" />
-                    <span>Interactive D3 Tree</span>
-                  </button>
-                </>
-              )}
-            </>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('hierarchy')}
+              className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeSubTab === 'hierarchy'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 bg-slate-50 hover:bg-slate-100'
+              }`}
+            >
+              <FolderTree className="h-3.5 w-3.5 shrink-0" />
+              <span>Master Kategori</span>
+            </button>
           )}
 
           {activeWorkflowGroup === 'audit' && (
@@ -2306,21 +1724,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
           {activeWorkflowGroup === 'reference' && (
             <>
-              {!isPersonalMode && (
-                <button
-                  type="button"
-                  onClick={() => setActiveSubTab('setup-reference')}
-                  className={`inline-flex items-center gap-1.5 py-2 px-3.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    activeSubTab === 'setup-reference'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-600 bg-slate-50 hover:bg-slate-100'
-                  }`}
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-                  <span>Referensi Sheet Setup</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={() => setActiveSubTab('reference-catalog')}
@@ -2349,17 +1752,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
             </>
           )}
 
-          {isPersonalMode && onChangeUiMode && (
-            <button
-              type="button"
-              onClick={() => onChangeUiMode('advanced')}
-              className="sm:ml-auto inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition cursor-pointer text-left sm:whitespace-nowrap"
-            >
-              <Layers className="h-3.5 w-3.5 shrink-0" />
-              <span>Buka Master COA &amp; D3 Tree (Mode Usaha/Audit)</span>
-            </button>
-          )}
-
           {/* Contextual Audit Quick-Shortcut when viewing another group and issues exist */}
           {activeWorkflowGroup !== 'audit' && masterAudit.totalOpenIssues > 0 && (
             <button
@@ -2381,7 +1773,13 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
           audit={masterAudit}
           onExecuteSingleFix={executeSingleMasterFix}
           onExecuteAllSafeFixes={executeAllSafeMasterFixes}
-          onNavigateToSubTab={(target) => setActiveSubTab(target)}
+          onNavigateToSubTab={(target) => {
+            if (target === 'reference-catalog') {
+              setActiveSubTab('reference-catalog');
+            } else {
+              setActiveSubTab('hierarchy');
+            }
+          }}
         />
       )}
 
@@ -2741,499 +2139,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         </ErrorBoundary>
       )}
 
-      {/* SUB TAB 2: MASTER COA & SINKRONISASI AKUN REKENING */}
-      {activeSubTab === 'coa' && (
-        <div className="space-y-6 animate-fadeIn">
-          {/* Synchronized Master Accounts Banner with Bulk Re-mapping */}
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-blue-600" />
-                  <span>Pemetaan Massal & Sinkronisasi Master Akun Ke COA</span>
-                </h3>
-                <p className="text-xs text-slate-500 font-medium mt-1">
-                  Pilih beberapa akun sekaligus untuk dipindahkan ke COA target yang baru dalam satu tindakan sinkronisasi massal.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 self-start flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleBulkAutoMatchAccountAndCoaIcons}
-                  className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold text-xs rounded-lg transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-                  title="Cocokkan otomatis akun rekening dan COA tanpa ikon manual ke logo brand Indonesia (BCA, Mandiri, GoPay, OVO, dll.)"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>Auto-Cocokkan Ikon</span>
-                  {accountBrandAutoMatchPreview.matchedItems.length + coaBrandAutoMatchPreview.matchedItems.length > 0 && (
-                    <span className="px-1.5 py-0.5 text-xs font-mono bg-blue-600 text-white rounded-md">
-                      {accountBrandAutoMatchPreview.matchedItems.length + coaBrandAutoMatchPreview.matchedItems.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTriggerManualSync}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-lg transition cursor-pointer shadow-xs flex items-center gap-1.5"
-                  title="Jalankan sinkronisasi manual untuk memulihkan dan memetakan ulang seluruh akun ke COA aktif"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Sinkron Manual Akun & COA</span>
-                </button>
-                <span className="px-3 py-1.5 bg-emerald-100 text-emerald-800 text-xs font-black rounded-lg shrink-0 flex items-center gap-1">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  Tersinkron Real-Time
-                </span>
-              </div>
-            </div>
-
-            {/* Bulk Action Controls Bar */}
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-3 w-full md:w-auto">
-                <button
-                  type="button"
-                  onClick={handleSelectAllAccounts}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
-                >
-                  {selectedAccountIds.length === accounts.length && accounts.length > 0 ? (
-                    <CheckSquare className="h-4 w-4 text-blue-600" />
-                  ) : (
-                    <Square className="h-4 w-4 text-slate-500" />
-                  )}
-                  <span>Pilih Semua ({selectedAccountIds.length}/{accounts.length})</span>
-                </button>
-                <span className="text-xs font-bold text-slate-600">
-                  {selectedAccountIds.length} Akun Terpilih
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-                <span className="text-xs font-bold text-slate-600 shrink-0">Target COA:</span>
-                <select
-                  value={bulkTargetCoaCode}
-                  onChange={(e) => setBulkTargetCoaCode(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {coaList.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      [{c.code}] {c.name} ({c.category})
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={selectedAccountIds.length === 0}
-                  onClick={handleExecuteBulkAccountReassign}
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-black text-xs rounded-lg transition cursor-pointer shadow-xs disabled:cursor-not-allowed shrink-0"
-                >
-                  Pindahkan Massal ({selectedAccountIds.length})
-                </button>
-              </div>
-            </div>
-
-            {bulkSuccessMsg && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 flex items-center gap-2 animate-fadeIn">
-                <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
-                <span>{bulkSuccessMsg}</span>
-              </div>
-            )}
-
-            {/* Selectable Accounts Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-3.5">
-              {accounts.map((acc) => {
-                const mapInfo = getAccountCoaMappingLocal(acc);
-                const isSelected = selectedAccountIds.includes(acc.id);
-                const accVisual = resolveAccountVisual({
-                  name: acc.name,
-                  type: acc.type,
-                  iconKey: acc.iconKey,
-                });
-
-                return (
-                  <div
-                    key={acc.id}
-                    onClick={() => handleToggleSelectAccount(acc.id)}
-                    className={`p-3.5 sm:p-4 rounded-xl space-y-2.5 border transition cursor-pointer min-w-0 ${
-                      isSelected
-                        ? 'bg-blue-50/80 border-blue-500 shadow-xs'
-                        : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        {isSelected ? (
-                          <CheckSquare className="h-4 w-4 text-blue-600 shrink-0" />
-                        ) : (
-                          <Square className="h-4 w-4 text-slate-500 shrink-0" />
-                        )}
-                        {onUpdateAccounts ? (
-                          <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                            <IconPickerButton
-                              mode="account"
-                              compact
-                              value={acc.iconKey}
-                              onChange={(nextKey) => handleUpdateAccountIcon(acc.id, nextKey)}
-                              autoContext={{ name: acc.name, type: acc.type }}
-                            />
-                          </div>
-                        ) : (
-                          <AccountBrandBadge account={acc} size="xs" className="shrink-0" />
-                        )}
-                        <span className="font-extrabold text-xs text-slate-800 leading-snug break-words sm:truncate min-w-0">
-                          {acc.name}
-                        </span>
-                      </div>
-                      <span className="text-xs font-mono font-black bg-blue-600 text-white px-2 py-0.5 rounded shrink-0 self-start sm:self-auto">
-                        COA {mapInfo.code}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs text-slate-500 font-medium pl-6 min-w-0">
-                      <span className="break-words sm:truncate min-w-0">{mapInfo.name}</span>
-                      <div className="flex items-center gap-1 flex-wrap shrink-0">
-                        {!acc.iconKey && accVisual.kind === 'brand' && accVisual.source === 'auto-brand' && (
-                          <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded whitespace-nowrap">
-                            Auto · {accVisual.brand.shortLabel}
-                          </span>
-                        )}
-                        <span className="text-xs bg-slate-200 font-bold px-1.5 py-0.5 rounded text-slate-700 whitespace-nowrap">
-                          {mapInfo.category}
-                        </span>
-                      </div>
-                    </div>
-
-                    {acc.accountNumber && (
-                      <p className="text-xs font-mono text-slate-500 pl-6 truncate">
-                        No. Rek (Terenkripsi): {maskSensitiveAccountNumber(acc.accountNumber, acc.type)}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-xl flex items-start gap-3 text-xs text-blue-900 font-medium">
-              <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">
-                <strong>Prinsip Pembukuan Otomatis:</strong> Saat Anda mencatat transaksi di menu Jurnal Transaksi, sistem menggunakan kombinasi <strong>Akun Rekening</strong> (Kas/Bank/Utang) dan <strong>Kategori Transaksi</strong> untuk membentuk jurnal debet & kredit otomatis. Hal ini memastikan Laporan Arus Kas, Neraca, dan Profit & Loss terhitung akurat secara objektif.
-              </p>
-            </div>
-          </div>
-
-          {/* Master COA Table Section */}
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
-                  <Layers className="h-5 w-5 text-blue-600" />
-                  <span>Daftar Kode Perkiraan Akun Standar (Standard Chart of Accounts / COA)</span>
-                </h3>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Struktur kode perkiraan akuntansi standar 4-digit (1000 Aset, 2000 Kewajiban, 3000 Ekuitas, 4000 Pendapatan, 5000 Beban). Gunakan tombol Edit atau Hapus pada baris akun COA.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full md:w-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={handleResetCoaToDefault}
-                  className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                  title="Kembalikan COA ke susunan standar awal"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                  <span>Reset COA Default</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAddCoaModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-lg transition cursor-pointer shadow-xs whitespace-nowrap"
-                >
-                  <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                  <span>Tambah Kode COA Baru</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Search, Category Filter & Page Size Controls */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-500" />
-                <input
-                  type="text"
-                  placeholder="Cari kode COA (misal: 1100, 5100) atau nama akun perkiraan..."
-                  value={coaSearchQuery}
-                  onChange={(e) => setCoaSearchQuery(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-10 pr-4 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <select
-                  aria-label="Filter kategori COA"
-                  value={coaCategoryFilter}
-                  onChange={(e) =>
-                    setCoaCategoryFilter(
-                      e.target.value as 'ALL' | 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
-                    )
-                  }
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="ALL">Semua Kategori ({coaList.length})</option>
-                  <option value="Asset">1000 · Asset</option>
-                  <option value="Liability">2000 · Liability</option>
-                  <option value="Equity">3000 · Equity</option>
-                  <option value="Income">4000 · Income</option>
-                  <option value="Expense">5000 · Expense</option>
-                </select>
-
-                <select
-                  aria-label="Jumlah baris COA per halaman"
-                  value={coaPageSize}
-                  onChange={(e) => setCoaPageSize(Number(e.target.value))}
-                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value={10}>10 / hal</option>
-                  <option value={15}>15 / hal</option>
-                  <option value={25}>25 / hal</option>
-                  <option value={50}>50 / hal</option>
-                </select>
-              </div>
-            </div>
-
-            {/* COA Table */}
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4 font-mono">Kode COA</th>
-                    <th className="py-3 px-4">Nama Perkiraan Akun</th>
-                    <th className="py-3 px-4">Kategori & Saldo</th>
-                    <th className="py-3 px-4">Kategori Transaksi Terhubung</th>
-                    <th className="py-3 px-4">Penjelasan & Dampak Laporan</th>
-                    <th className="py-3 px-4 text-center">Aksi (Ubah / Hapus)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                  {paginatedCoaList.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
-                        <p className="font-bold text-slate-700">Tidak ada kode COA yang cocok dengan filter.</p>
-                        {(coaSearchQuery.trim() || coaCategoryFilter !== 'ALL') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCoaSearchQuery('');
-                              setCoaCategoryFilter('ALL');
-                            }}
-                            className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
-                          >
-                            Reset Pencarian & Filter
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ) : (
-                    paginatedCoaList.map((item) => {
-                      const linkedCats = getCategoriesLinkedToCoa(item.code, categories);
-                      const leafCats = linkedCats.filter((c) => c.type === 'item');
-                      const displayCats = leafCats.length > 0 ? leafCats : linkedCats;
-                      const scope = getCoaReportScope(item.category);
-                      return (
-                        <tr key={item.code} className="hover:bg-slate-50/80 transition group align-top">
-                          <td className="py-3 px-4 font-mono font-black text-blue-700 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <CoaIconBadge coa={item} coaList={coaList} size="sm" />
-                              <span>{item.code}</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 font-extrabold text-slate-800">{item.name}</td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <div className="space-y-1">
-                              <span
-                                className={`inline-block px-2 py-0.5 rounded text-xs font-extrabold ${
-                                  item.category === 'Asset'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : item.category === 'Liability'
-                                    ? 'bg-rose-100 text-rose-800'
-                                    : item.category === 'Equity'
-                                    ? 'bg-slate-200 text-slate-800'
-                                    : item.category === 'Income'
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {item.category}
-                              </span>
-                              <p className="text-xs font-mono text-slate-500 font-bold">
-                                Saldo: {item.normalBalance}
-                              </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-xs text-slate-700 max-w-[230px]">
-                            {displayCats.length > 0 ? (
-                              <p className="leading-relaxed">
-                                {displayCats.map((c, idx) => (
-                                  <span key={c.id}>
-                                    <span className="font-semibold text-slate-800">{c.name}</span>
-                                    {idx < displayCats.length - 1 ? ', ' : ''}
-                                  </span>
-                                ))}
-                              </p>
-                            ) : (
-                              <span className="text-slate-500 italic">
-                                {item.category === 'Asset' || item.category === 'Liability'
-                                  ? 'Terikat otomatis ke Master Rekening / Jurnal'
-                                  : 'Belum ada kategori terhubung'}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-slate-600 text-xs max-w-[300px]">
-                            <p className="font-bold text-slate-800">{scope.reportName}</p>
-                            <p className="mt-0.5 leading-snug">{item.description}. {scope.impactSummary}</p>
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => startEditCoa(item)}
-                                className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer flex items-center gap-1 text-xs font-bold"
-                                title="Edit Kode Akun COA Ini"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                                <span className="hidden sm:inline">Ubah</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCoa(item.code, item.name)}
-                                className="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer flex items-center gap-1 text-xs font-bold"
-                                title="Hapus Akun COA Ini"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                <span className="hidden sm:inline">Hapus</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination Footer */}
-            {filteredCoaList.length > 0 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1 text-xs">
-                <p className="text-slate-600 font-semibold">
-                  Menampilkan{' '}
-                  <span className="font-mono font-extrabold text-slate-800">
-                    {(safeCoaPage - 1) * coaPageSize + 1}–
-                    {Math.min(safeCoaPage * coaPageSize, filteredCoaList.length)}
-                  </span>{' '}
-                  dari{' '}
-                  <span className="font-mono font-extrabold text-slate-800">
-                    {filteredCoaList.length}
-                  </span>{' '}
-                  akun COA
-                </p>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safeCoaPage <= 1}
-                    onClick={() => setCoaPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Sebelumnya</span>
-                  </button>
-
-                  <div className="hidden sm:flex items-center gap-1">
-                    {coaPageNumbers.map((pageItem, idx) =>
-                      pageItem === 'ellipsis' ? (
-                        <span
-                          key={`coa-ellipsis-${idx}`}
-                          className="px-2 py-1 text-slate-400 font-bold select-none"
-                        >
-                          ...
-                        </span>
-                      ) : (
-                        <button
-                          key={`coa-page-${pageItem}`}
-                          type="button"
-                          onClick={() => setCoaPage(pageItem)}
-                          aria-current={pageItem === safeCoaPage ? 'page' : undefined}
-                          className={`min-w-[30px] px-2 py-1.5 rounded-lg font-mono font-extrabold transition cursor-pointer ${
-                            pageItem === safeCoaPage
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          {pageItem}
-                        </button>
-                      )
-                    )}
-                  </div>
-
-                  <span className="sm:hidden px-2.5 py-1.5 font-mono font-extrabold text-slate-700 bg-slate-100 rounded-lg">
-                    {safeCoaPage} / {coaTotalPages}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={safeCoaPage >= coaTotalPages}
-                    onClick={() => setCoaPage((p) => Math.min(coaTotalPages, p + 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <span className="hidden sm:inline">Berikutnya</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-
-      {/* SUB TAB 3: VISUAL TREE RELASI COA & AKUN */}
-      {activeSubTab === 'tree-view' && (
-        <ErrorBoundary fallbackTitle="Anomali pada Pohon Relasi COA & Akun">
-          <div className="space-y-6 animate-fadeIn">
-            <CoaAccountTreeVisual
-              coaList={coaList}
-              accounts={accounts}
-              onUpdateAccounts={onUpdateAccounts}
-            />
-          </div>
-        </ErrorBoundary>
-      )}
-
-      {/* SUB TAB 4: D3 VISUAL COA TREE & DRAG-DROP RE-CATEGORIZER */}
-      {activeSubTab === 'd3-tree' && (
-        <ErrorBoundary fallbackTitle="Anomali pada Interactive D3 Tree">
-          <div className="space-y-6 animate-fadeIn">
-            <D3CoaInteractiveTree
-              categories={categories}
-              coaList={coaList}
-              transactions={transactions}
-              onReassignCategory={(txId, newCategory) => {
-                if (onReassignTransactionCategory) {
-                  onReassignTransactionCategory(txId, newCategory);
-                } else if (onBulkMoveTransactions) {
-                  const targetTx = transactions.find((t) => t.id === txId);
-                  if (targetTx) {
-                    onBulkMoveTransactions([targetTx.category], newCategory);
-                  }
-                }
-              }}
-            />
-          </div>
-        </ErrorBoundary>
-      )}
-
-      {/* SUB TAB 5: LOG RIWAYAT PERUBAHAN MASTER DATA */}
+      {/* LOG RIWAYAT PERUBAHAN MASTER DATA */}
       {activeSubTab === 'logs' && (
         <ErrorBoundary fallbackTitle="Anomali pada Log Master Data">
           <div className="space-y-6 animate-fadeIn">
@@ -3437,60 +2343,6 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               'Katalog referensi master direset kembali ke konfigurasi standar default.',
               'User Admin'
             );
-            setChangeLogs(getMasterChangeLogs());
-          }}
-        />
-      )}
-
-      {/* SUB TAB 9: REFERENSI SHEET SETUP (STRICTLY ADDITIVE) */}
-      {activeSubTab === 'setup-reference' && (
-        <MasterSetupSheetReferencePanel
-          coaList={coaList}
-          categories={categories}
-          referenceCatalog={referenceCatalog}
-          onApplyAdditiveSetup={({
-            nextCoaList,
-            addedCoas,
-            nextCategories,
-            addedCategories,
-            nextCatalog,
-            addedCatalogCount,
-            sourceLabel,
-          }) => {
-            if (addedCoas.length > 0) {
-              setCoaList(nextCoaList);
-              addMasterChangeLog(
-                'COA',
-                'Referensi Sheet Setup',
-                'CREATE',
-                `Menambahkan ${addedCoas.length} akun COA baru secara aditif (${addedCoas
-                  .map((c) => `${c.code} ${c.name}`)
-                  .join(', ')}) dari ${sourceLabel}.`,
-                'User Admin'
-              );
-            }
-            if (addedCategories.length > 0) {
-              onUpdateCategories(nextCategories);
-              addMasterChangeLog(
-                'Category',
-                'Referensi Sheet Setup',
-                'CREATE',
-                `Menambahkan ${addedCategories.length} kategori baru secara aditif (${addedCategories
-                  .map((c) => c.name)
-                  .join(', ')}) dari ${sourceLabel}.`,
-                'User Admin'
-              );
-            }
-            if (addedCatalogCount > 0) {
-              onUpdateReferenceCatalog?.(nextCatalog);
-              addMasterChangeLog(
-                'Category',
-                'Katalog Referensi (Sheet Setup)',
-                'CREATE',
-                `Menambahkan ${addedCatalogCount} item katalog referensi baru secara aditif dari ${sourceLabel}.`,
-                'User Admin'
-              );
-            }
             setChangeLogs(getMasterChangeLogs());
           }}
         />

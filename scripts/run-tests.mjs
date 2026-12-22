@@ -8,7 +8,7 @@ function findTestFiles(dir, acc = []) {
     const stat = statSync(fullPath);
     if (stat.isDirectory()) {
       findTestFiles(fullPath, acc);
-    } else if (entry.endsWith('.test.ts')) {
+    } else if (entry.endsWith('.test.ts') || entry.endsWith('.test.tsx')) {
       acc.push(relative(process.cwd(), fullPath).replace(/\\/g, '/'));
     }
   }

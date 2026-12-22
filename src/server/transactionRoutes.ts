@@ -479,6 +479,19 @@ transactionRouter.patch(
           ? body.description.trim()
           : String(existingDecrypted.description || '');
 
+      const nextReceiptType =
+        typeof body.receiptType === 'string'
+          ? body.receiptType.trim() || null
+          : existing.receiptType;
+      const nextReceiptStorageKey =
+        typeof body.receiptStorageKey === 'string'
+          ? body.receiptStorageKey.trim() || null
+          : existing.receiptStorageKey;
+      const nextReceiptStorageProvider =
+        typeof body.receiptStorageProvider === 'string'
+          ? body.receiptStorageProvider.trim() || null
+          : existing.receiptStorageProvider;
+
       const patch: Partial<typeof transactions.$inferInsert> = {
         date: nextDate,
         type: nextType,
@@ -488,6 +501,9 @@ transactionRouter.patch(
         categoryId: nextCategoryId,
         financialImpact: nextFinancialImpact,
         description: nextDescription,
+        receiptType: nextReceiptType,
+        receiptStorageKey: nextReceiptStorageKey,
+        receiptStorageProvider: nextReceiptStorageProvider,
       };
 
       const oldDelta = computeAccountSignedDelta(existing.type, Number(existing.amount));

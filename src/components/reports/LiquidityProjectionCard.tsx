@@ -433,9 +433,10 @@ export const LiquidityProjectionCard: React.FC<LiquidityProjectionCardProps> = (
                 tick={{ fontSize: 10, fill: '#94a3b8' }}
               />
               <Tooltip
-                formatter={(value: any, name: string) => {
-                  if (name === 'Current Ratio (Likuiditas)') return [`${value}x`, name];
-                  return [formatterIDR.format(Number(value)), name];
+                formatter={(value, name) => {
+                  const label = String(name ?? '');
+                  if (label === 'Current Ratio (Likuiditas)') return [`${value ?? 0}x`, label];
+                  return [formatterIDR.format(Number(value) || 0), label];
                 }}
                 contentStyle={{
                   backgroundColor: '#0f172a',

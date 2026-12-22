@@ -9,7 +9,7 @@ import {
 import { Debt, Account, Transaction, KprPreset, KprCoaMappingConfig } from '../../types';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { AccountBrandBadge } from '../ui/FinanceIcons';
-import { KprAmortizationChart, computeKprSchedule } from './KprAmortizationChart';
+import { computeKprSchedule } from './KprAmortizationChart';
 import { DebtReconciliationModal } from '../modals/DebtReconciliationModal';
 import { SimulatorDtiProjection } from '../../utils/debtAlternativeAndDti';
 import { DebtPaidRadialGauge } from './DebtPaidRadialGauge';
@@ -20,9 +20,6 @@ const LoanBalanceTrendChart = lazy(() =>
 );
 const DebtCategoryPieCard = lazy(() =>
   import('./DebtCategoryPieCard').then((m) => ({ default: m.DebtCategoryPieCard }))
-);
-const KprInterestRateWhatIfCard = lazy(() =>
-  import('./KprInterestRateWhatIfCard').then((m) => ({ default: m.KprInterestRateWhatIfCard }))
 );
 const DebtAccelerationDashboard = lazy(() =>
   import('./DebtAccelerationDashboard').then((m) => ({ default: m.DebtAccelerationDashboard }))
@@ -81,8 +78,6 @@ import {
 import {
   applyAccountBalanceChange,
   DebtReconciliationPayload,
-  getAccountCreditBill,
-  getCreditOverlimitAmount,
   getTransactionAccountDelta,
   isCreditAccount,
   isOperatingIncome,
@@ -103,8 +98,6 @@ import {
   Calendar,
   Clock,
   Home,
-  ChevronDown,
-  ChevronUp,
   Wallet,
   CheckCircle2,
   Landmark,
@@ -413,7 +406,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   const [kprPurpose, setKprPurpose] = useState<'productive' | 'consumptive'>('productive');
   const [kprLinkBankEnabled, setKprLinkBankEnabled] = useState<boolean>(false);
   const [kprDisburseAccountId, setKprDisburseAccountId] = useState<string>('');
-  const [kprBankTxType, setKprBankTxType] = useState<'expense' | 'income'>('expense');
   const [kprPostInitialFees, setKprPostInitialFees] = useState<boolean>(false);
   const [showKprAmortization, setShowKprAmortization] = useState<boolean>(false);
   const [kprVisualSource, setKprVisualSource] = useState<'calculator' | 'saved'>('calculator');
@@ -2606,9 +2598,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 Terkoneksi Rekening
                               </span>
                             )}
-                            {d.isAccount && (d as typeof accountDebts[number]).overlimitAmount > 0 && (
+                            {d.isAccount && ((d as typeof accountDebts[number]).overlimitAmount ?? 0) > 0 && (
                               <span className="text-xs font-bold text-rose-700 font-mono tabular-nums">
-                                · Overlimit (Sisa Limit {formatterIDR.format((d as typeof accountDebts[number]).remainingLimit)})
+                                · Overlimit (Sisa Limit {formatterIDR.format((d as typeof accountDebts[number]).remainingLimit ?? 0)})
                               </span>
                             )}
                             {index === 0 && (
@@ -2898,10 +2890,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                       <span>
                                         Limit Tersedia{' '}
                                         <strong className="text-emerald-700">
-                                          {formatterIDR.format(creditAcc.availableLimit)}
+                                          {formatterIDR.format(creditAcc.availableLimit ?? 0)}
                                         </strong>
-                                        {creditAcc.creditLimit > 0
-                                          ? ` dari ${formatterIDR.format(creditAcc.creditLimit)}`
+                                        {(creditAcc.creditLimit ?? 0) > 0
+                                          ? ` dari ${formatterIDR.format(creditAcc.creditLimit ?? 0)}`
                                           : ''}
                                       </span>
                                     ) : paidProgress.originalAmount > 0 ? (

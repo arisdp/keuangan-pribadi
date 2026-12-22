@@ -379,7 +379,7 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
                       <option key={tx.id} value={tx.id}>
                         {tx.date} · {formatCurrencyIDR(tx.amount)}
                         {tx.linkedKprBreakdown
-                          ? ` (Bunga ${formatCurrencyIDR(tx.linkedKprBreakdown.interestPart)} / Pokok ${formatCurrencyIDR(tx.linkedKprBreakdown.principalPart)})`
+                          ? ` (Bunga ${formatCurrencyIDR(tx.linkedKprBreakdown.interestPart ?? 0)} / Pokok ${formatCurrencyIDR(tx.linkedKprBreakdown.principalPart ?? 0)})`
                           : ''}
                       </option>
                     ))}

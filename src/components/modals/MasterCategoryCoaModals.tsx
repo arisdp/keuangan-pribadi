@@ -61,8 +61,8 @@ interface MasterCategoryCoaModalsProps {
   setNewCategoryName: (name: string) => void;
   newCategoryCoaCode: string;
   setNewCategoryCoaCode: (code: string) => void;
-  newCategoryIconKey: string;
-  setNewCategoryIconKey: (key: string) => void;
+  newCategoryIconKey: string | undefined;
+  setNewCategoryIconKey: (key: string | undefined) => void;
   newCategoryExplanation: string;
   setNewCategoryExplanation: (val: string) => void;
   handleAddSubmit: (e: React.FormEvent) => void;
@@ -72,8 +72,8 @@ interface MasterCategoryCoaModalsProps {
   setEditingCategoryCoaNode: (node: CategoryNode | null) => void;
   editCatCoaCode: string;
   setEditCatCoaCode: (code: string) => void;
-  editCatIconKey: string;
-  setEditCatIconKey: (key: string) => void;
+  editCatIconKey: string | undefined;
+  setEditCatIconKey: (key: string | undefined) => void;
   editCatExplanation: string;
   setEditCatExplanation: (val: string) => void;
   handleSaveCategoryCoaLink: (e: React.FormEvent) => void;
@@ -89,8 +89,8 @@ interface MasterCategoryCoaModalsProps {
   setNewCoaCategory: (cat: CoaCategoryKind) => void;
   newCoaBalance: CoaNormalBalanceKind;
   setNewCoaBalance: (bal: CoaNormalBalanceKind) => void;
-  newCoaIconKey: string;
-  setNewCoaIconKey: (key: string) => void;
+  newCoaIconKey: string | undefined;
+  setNewCoaIconKey: (key: string | undefined) => void;
   newCoaDesc: string;
   setNewCoaDesc: (desc: string) => void;
   handleAddCoaSubmit: (e: React.FormEvent) => void;
@@ -106,8 +106,8 @@ interface MasterCategoryCoaModalsProps {
   setEditCoaCategory: (cat: CoaCategoryKind) => void;
   editCoaBalance: CoaNormalBalanceKind;
   setEditCoaBalance: (bal: CoaNormalBalanceKind) => void;
-  editCoaIconKey: string;
-  setEditCoaIconKey: (key: string) => void;
+  editCoaIconKey: string | undefined;
+  setEditCoaIconKey: (key: string | undefined) => void;
   editCoaDesc: string;
   setEditCoaDesc: (desc: string) => void;
   handleEditCoaSubmit: (e: React.FormEvent) => void;

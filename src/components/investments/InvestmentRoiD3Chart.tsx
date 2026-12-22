@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import { InvestmentAsset, Transaction } from '../../types';
 import { getInvestmentEffectiveMarketValue } from '../../utils/goldPricing';
 import { normalizeLedgerDateYYYYMMDD } from '../../utils/accountingEngine';
-import { TrendingUp, Award, Activity, BarChart2, CheckCircle2, RefreshCw, Filter, Layers } from 'lucide-react';
+import { TrendingUp, Award, Activity, BarChart2, RefreshCw, Filter } from 'lucide-react';
 
 interface InvestmentRoiD3ChartProps {
   investments: InvestmentAsset[];

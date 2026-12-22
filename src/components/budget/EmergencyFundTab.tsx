@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { EmergencyFundConfig, EmergencyFundTransaction } from '../../types';
-import { normalizeAbsAmount, toLocalYYYYMMDD } from '../../utils/accountingEngine';
+import { normalizeAbsAmount } from '../../utils/accountingEngine';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
-import { PiggyBank, Calculator, History, AlertTriangle, ShieldCheck, TrendingUp, Info, BarChart2, LineChart as LineChartIcon } from 'lucide-react';
+import { PiggyBank, Calculator, History, AlertTriangle, ShieldCheck, Info, BarChart2, LineChart as LineChartIcon } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -10,7 +10,6 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  Legend,
   ReferenceLine,
   AreaChart,
   Area,
@@ -38,13 +37,6 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
   const [dependents, setDependents] = useState<number>(config.dependents);
   const [monthlyExpense, setMonthlyExpense] = useState<string>(config.monthlyExpense.toString());
   const [chartViewMode, setChartViewMode] = useState<'milestones' | 'accumulation'>('milestones');
-
-  // Ledger Form State
-  const [txDate, setTxDate] = useState<string>(toLocalYYYYMMDD());
-  const [txType, setTxType] = useState<'addition' | 'reduction'>('addition');
-  const [txAmount, setTxAmount] = useState<string>('');
-  const [txLocation, setTxLocation] = useState<string>('Reksadana Pasar Uang');
-  const [txDesc, setTxDesc] = useState<string>('');
 
   // 1. Calculations
   const getMultiplier = (stability: 'high' | 'medium' | 'low') => {

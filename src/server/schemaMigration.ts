@@ -463,6 +463,8 @@ export async function ensureTablesExist(): Promise<boolean> {
         `ALTER TABLE recurring_transactions ADD COLUMN IF NOT EXISTS category_id text`,
         `ALTER TABLE savings_goals ADD COLUMN IF NOT EXISTS category_id text`,
         `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS category_migration_version integer NOT NULL DEFAULT 0`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS net_worth_snapshots jsonb`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS quick_add_presets jsonb`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reversal_of_tx_id text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_fee_or_tax numeric(15, 2)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_tax_treatment text`,

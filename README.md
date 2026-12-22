@@ -35,7 +35,7 @@ Nusantara Wealth adalah aplikasi pencatatan dan manajemen keuangan pribadi berba
 - **Ekspor Lengkap**: unduh laporan ke PDF, CSV, paket SPT Tahunan (Harta & Utang), dan **Excel 8-Sheet** (Ringkasan, Transaksi, Rekap Kategori, Rekonsiliasi Dompet, Neraca Keuangan, Portofolio & Aset, Utang & KPR, serta SPT).
 
 ### 3. Transaksi Harian & Anggaran
-- Catat cepat (`Alt+N`) dengan preset pengeluaran harian (kopi, makan siang, bensin, parkir, belanja harian) serta input kalimat bebas (contoh: *"Beli kopi 45rb pakai Gopay"*).
+- Catat cepat (`Alt+N`) dengan preset pengeluaran harian (kopi, makan siang, bensin, parkir, belanja harian), preset kustom buatan sendiri yang tersinkron di cloud, serta input kalimat bebas (contoh: *"Beli kopi 45rb pakai Gopay"*).
 - Mendukung transaksi Pemasukan, Pengeluaran, Tabungan, Investasi, transfer antar rekening, transaksi berulang otomatis, pengingat jatuh tempo, dan ubah kategori secara massal.
 - Impor mutasi rekening dari CSV, TSV, TXT, maupun **PDF e-statement bank** (termasuk PDF ber-password yang diproses lokal di browser) dengan deteksi transaksi ganda.
 - Lampiran foto struk yang tersimpan di server sehingga bisa dibuka kembali dari perangkat lain.
@@ -88,7 +88,7 @@ Penjelasan teknis lengkap untuk pengembang tersedia di [Indeks Dokumentasi Tekni
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Motion, Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons.
 - **Sistem Desain**: Light-first dengan sidebar gelap (`#0F172A`), tipografi Plus Jakarta Sans, Commissioner, dan IBM Plex Mono (`tabular-nums`), terdokumentasi di [DESIGN.md](./DESIGN.md).
 - **Backend**: Express.js modular (`server.ts`, `src/server/*`), autentikasi cookie `HttpOnly`, proteksi CSRF, pembatasan laju (*rate limiter*), dan strict CSP.
-- **Database**: Neon PostgreSQL (`pg` + SSL), Drizzle ORM (21 tabel skema + migrasi SQL berversi `001` sampai `004`).
+- **Database**: Neon PostgreSQL (`pg` + SSL), Drizzle ORM (21 tabel skema + migrasi SQL berversi `001` sampai `005`).
 - **AI & Dokumen**: `@google/genai` (23 endpoint AI dengan estimasi lokal jika API key belum diatur), `pdfjs-dist` (ekstraksi e-statement PDF lokal), `write-excel-file` (ekspor Excel 8-sheet), `jspdf` dan `html2canvas` (ekspor PDF), serta PWA Service Worker + antrean offline IndexedDB.
 
 ---

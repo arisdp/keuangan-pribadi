@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconcileDebtAndPaymentBreakdown } from './kprReconciliationEngine';
-import { Debt, Transaction } from '../types';
+import { Debt } from '../types';
 
 test('reconcileDebtAndPaymentBreakdown posts balanced non-cash GL adjustment (Dr 2310 / Cr 3100) for historical KPR balance reduction', () => {
   const debt: Debt = {

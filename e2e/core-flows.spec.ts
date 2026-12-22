@@ -150,6 +150,11 @@ test.describe('Nusantara Wealth Core Browser Flows', () => {
       await page.keyboard.press('Escape');
     }
 
+    // Verify URL hash deep-linking preserves active tab and report across navigation
+    await page.goto('/#/reports/balance-sheet');
+    await expect(page.getByText(/Neraca Saldo/i).first()).toBeVisible({ timeout: 10_000 });
+    expect(page.url()).toContain('#/reports/balance-sheet');
+
     expect(pageErrors).toEqual([]);
   });
 });

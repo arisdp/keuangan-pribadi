@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { InvestmentAsset } from '../../types';
 import { getGoldPricingMetrics } from '../../utils/goldPricing';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
-import { X, Calculator, TrendingUp, DollarSign, Calendar, ArrowUpRight, BarChart2, Layers } from 'lucide-react';
+import { X, Calculator, TrendingUp, BarChart2 } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
 interface InvestmentSimulationCalculatorProps {

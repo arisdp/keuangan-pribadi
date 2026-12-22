@@ -1,7 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal, AppUiMode } from '../../types';
-import { CategoryNode, resolveDisplayCategoryName } from '../../categoryHierarchy';
+import { CategoryNode } from '../../categoryHierarchy';
 import { AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
@@ -36,7 +36,7 @@ const CashBankTrend6MonthsCard = lazy(() =>
 const NetWorthHistoryPanel = lazy(() =>
   import('../reports/NetWorthHistoryPanel').then((m) => ({ default: m.NetWorthHistoryPanel }))
 );
-import { TrendingUp, TrendingDown, Wallet, ShieldAlert, PiggyBank, ArrowRight, Calendar, ChevronLeft, ChevronRight, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Target, Plus, Trash2, Edit2, Clock, X, Activity } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, ShieldAlert, PiggyBank, ArrowRight, Calendar, ChevronLeft, ChevronRight, Info, Eye, EyeOff, Target, Plus, Trash2, Edit2, Clock, X, Activity } from 'lucide-react';
 import {
   FixedAssetDepreciationResult,
   calculateAssetDepreciation,
@@ -58,7 +58,6 @@ import {
   getLiquidAccounts,
   getOperatingExpenseDetail,
   isOperatingIncome,
-  isOperatingExpense,
   isInternalTransfer,
   classifyTransaction,
   normalizeAbsAmount,
@@ -313,7 +312,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   // Calculate Financial Health Status based on Current Assets vs Total Debts
   let healthStatus: 'Sehat' | 'Waspada' | 'Kritis' | 'Belum Ada Data' = 'Sehat';
   let healthColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  let healthDesc = 'Aset lancar Anda jauh melebihi utang Anda. Kondisi keuangan Anda prima dan sangat sehat!';
   let healthRatioText = 'Rasio Utang 0%';
 
   if (totalDebts > 0) {
@@ -322,20 +320,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     if (debtToAssetRatio <= 35) {
       healthStatus = 'Sehat';
       healthColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      healthDesc = `Utang Anda berada di tingkat sangat aman (${debtToAssetRatio.toFixed(1)}% dari total aset lancar). Kondisi keuangan sehat.`;
     } else if (debtToAssetRatio <= 75) {
       healthStatus = 'Waspada';
       healthColor = 'bg-amber-50 text-amber-700 border-amber-200';
-      healthDesc = `Utang Anda mencapai ${debtToAssetRatio.toFixed(1)}% dari total aset lancar. Harap berhati-hati dan prioritaskan pelunasan utang.`;
     } else {
       healthStatus = 'Kritis';
       healthColor = 'bg-rose-50 text-rose-700 border-rose-200';
-      healthDesc = `Kondisi kritis! Utang Anda sangat tinggi (${debtToAssetRatio.toFixed(1)}% dari total aset lancar). Segera kurangi pengeluaran non-primer.`;
     }
   } else if (totalCurrentAssets === 0) {
     healthStatus = 'Belum Ada Data';
     healthColor = 'bg-slate-50 text-slate-600 border-slate-200';
-    healthDesc = 'Belum ada aset terdaftar. Mulai isi rekening tabungan atau catat transaksi pertama Anda.';
     healthRatioText = 'Siap dicatat';
   }
 
@@ -354,7 +348,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const monthlyIncome = monthlySummary.operatingIncome;
   const monthlyExpense = monthlySummary.operatingExpense;
   const monthlySaving = monthlySummary.emergencyAdditions;
-  const monthlyInvestment = monthlySummary.investmentPurchases;
 
   // Unified 6-month historical Net Worth trend + 3-month blended projection
   const netWorthTrendWithProjection = React.useMemo(() => {
@@ -366,126 +359,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       systemTodayStr
     );
   }, [transactions, accounts, totalCurrentAssets, totalDebts, systemTodayStr]);
-
-  // Generate 30-day daily cash flow (inflow & outflow, excluding internal transfers & debt proceeds) trend
-  const cashFlowTrend30Days = React.useMemo(() => {
-    const dataPoints = [];
-    const today = new Date(`${systemTodayStr}T00:00:00`);
-    
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const dateStr = `${y}-${m}-${day}`;
-      
-      const dayTxs = transactions.filter(tx => tx.date === dateStr);
-      
-      const inflow = dayTxs
-        .filter((tx) => isOperatingIncome(tx, masterCategories))
-        .reduce((sum, tx) => sum + tx.amount, 0);
-        
-      const outflow = dayTxs
-        .filter(
-          (tx) =>
-            !tx.isAdjustment &&
-            !isInternalTransfer(tx) &&
-            tx.type !== 'income' &&
-            classifyTransaction(tx) !== 'debt_proceeds' &&
-            !(tx.accountId && creditAccountIds.has(tx.accountId))
-        )
-        .reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
-        
-      let formattedDate = dateStr;
-      try {
-        formattedDate = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-      } catch (e) {
-        // fallback
-      }
-      
-      dataPoints.push({
-        dateStr,
-        date: formattedDate,
-        Pemasukan: inflow,
-        Pengeluaran: outflow,
-      });
-    }
-    return dataPoints;
-  }, [transactions, systemTodayStr, creditAccountIds]);
-
-  // 3-Month Projection Logic based on average monthly income & expense
-  const monthsProjection = 3;
-  const avgMonthlyIncome = monthlyIncome;
-  const avgMonthlyExpense = monthlyExpense;
-  const baselineNetSavings = avgMonthlyIncome - avgMonthlyExpense;
-  const projectedSurplus = baselineNetSavings * monthsProjection;
-  
-  const projectedAssets = Math.max(0, totalCurrentAssets + projectedSurplus);
-  const projectedDebts = totalDebts;
-  const projectedNetWorth = projectedAssets - projectedDebts;
-  
-  let projectedHealthStatus: 'Sehat' | 'Waspada' | 'Kritis' = 'Sehat';
-  let projectedHealthColor = 'text-emerald-700 bg-emerald-50 border-emerald-200';
-  let projectedHealthIconBg = 'bg-emerald-100 text-emerald-700';
-  let projectedHealthDesc = '';
-  let projectedRatioText = 'Rasio Utang: 0%';
-
-  if (projectedDebts > 0) {
-    const projectedRatio = projectedAssets > 0 ? (projectedDebts / projectedAssets) * 100 : 100;
-    projectedRatioText = `Rasio Utang: ${projectedRatio.toFixed(1)}%`;
-    if (projectedRatio <= 35) {
-      projectedHealthStatus = 'Sehat';
-      projectedHealthColor = 'text-emerald-700 bg-emerald-50 border-emerald-200';
-      projectedHealthIconBg = 'bg-emerald-100 text-emerald-700';
-      projectedHealthDesc = `Luar biasa! Dalam 3 bulan ke depan, keuangan Anda diproyeksikan tetap SEHAT dengan rasio utang ${projectedRatio.toFixed(1)}% dari total aset.`;
-    } else if (projectedRatio <= 75) {
-      projectedHealthStatus = 'Waspada';
-      projectedHealthColor = 'text-amber-700 bg-amber-50 border-amber-200';
-      projectedHealthIconBg = 'bg-amber-100 text-amber-700';
-      projectedHealthDesc = `Waspada! Proyeksi rasio utang Anda meningkat menjadi ${projectedRatio.toFixed(1)}% dari aset lancar. Kurangi pengeluaran sekunder Anda.`;
-    } else {
-      projectedHealthStatus = 'Kritis';
-      projectedHealthColor = 'text-rose-700 bg-rose-50 border-rose-200';
-      projectedHealthIconBg = 'bg-rose-100 text-rose-700';
-      projectedHealthDesc = `Sangat Kritis! Akumulasi spending berlebih berisiko memperburuk rasio utang hingga ${projectedRatio.toFixed(1)}%. Segera kurangi anggaran non-primer.`;
-    }
-  } else if (projectedAssets === 0) {
-    projectedHealthStatus = 'Waspada';
-    projectedHealthColor = 'text-amber-700 bg-amber-50 border-amber-200';
-    projectedHealthIconBg = 'bg-amber-100 text-amber-700';
-    projectedHealthDesc = 'Aset Anda diproyeksikan habis dalam 3 bulan jika tidak memulai kebiasaan menabung atau menambah pemasukan.';
-  } else {
-    projectedHealthDesc = 'Sempurna! Tanpa utang dan pertumbuhan dana lancar yang konsisten, posisi finansial Anda diproyeksikan sangat prima.';
-  }
-
-  // 3. Prepare Chart Data: Income vs Expense comparison
-  const comparisonData = [
-    {
-      name: 'Uang Masuk / Keluar',
-      Pemasukan: monthlyIncome,
-      Pengeluaran: monthlyExpense,
-      Tabungan: monthlySaving,
-      Investasi: monthlyInvestment,
-    },
-  ];
-
-  // 4. Expense Breakdown by Category for Pie Chart (Operating Expense Only, live display names)
-  const expenseByCategory = monthlyTxs
-    .filter((tx) => isOperatingExpense(tx, masterCategories))
-    .reduce((acc: { [key: string]: number }, tx) => {
-      const catName =
-        masterCategories.length > 0
-          ? resolveDisplayCategoryName(tx.categoryId, tx.category, masterCategories)
-          : tx.category;
-      acc[catName] = (acc[catName] || 0) + tx.amount;
-      return acc;
-    }, {});
-
-  const pieData = Object.keys(expenseByCategory).map(cat => ({
-    name: cat,
-    value: expenseByCategory[cat],
-  }));
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
 
@@ -747,9 +620,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
 
-  // Sistem pengingat jatuh tempo (visual notification) dalam 3 hari ke depan (atau overdue)
-  const todayDay = actualDay; // Hari ini dinamis mengikuti sistem tanggal actualDay
-  
   // Compute cross-month aware days until dueDay (clamped to month-end for short months like Feb 28/29)
   const computeDaysUntilMonthlyDueDay = (dueDay: number): number => {
     const clampedDay = Math.max(1, Math.min(31, Math.round(dueDay)));
@@ -832,9 +702,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   
   const calMonthlySummary = calculateIncomeStatementSummary(calMonthlyTxs);
   const calMonthlyIncome = calMonthlySummary.operatingIncome;
-  const calMonthlyExpense = calMonthlySummary.operatingExpense;
-  const calMonthlySaving = calMonthlySummary.emergencyAdditions;
-  const calMonthlyInvestment = calMonthlySummary.investmentPurchases;
 
   const calMonthlyCashOutflow = calMonthlyTxs
     .filter(
@@ -1113,81 +980,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     INDONESIAN_MONTHS,
     formatterIDR,
   ]);
-
-  // Calculate debts due in less than 3 days
-  const urgentDueDebts = React.useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const list: Array<{
-      id: string;
-      name: string;
-      balance: number;
-      minPayment: number;
-      dueText: string;
-      daysRemaining: number;
-    }> = [];
-
-    const combinedDebts = [
-      ...debts.map(d => ({ ...d, isAccount: false })),
-      ...creditCardAndPaylaterAccounts.map(a => {
-        const bill = getAccountCreditBill(a);
-        return {
-          id: a.id,
-          name: a.name,
-          balance: bill,
-          minPayment: a.minPayment || bill * 0.1,
-          dueDay: a.dueDay,
-          dueDate: undefined,
-          isAccount: true,
-        };
-      })
-    ];
-
-    combinedDebts.forEach(d => {
-      if (d.balance <= 0) return;
-      let daysRemaining: number | null = null;
-      let dueText = '';
-
-      if (d.dueDate) {
-        const due = parseLocalDate(d.dueDate);
-        if (due) {
-          due.setHours(0, 0, 0, 0);
-          daysRemaining = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-          if (daysRemaining < 0) dueText = `Terlewat ${Math.abs(daysRemaining)} hari`;
-          else if (daysRemaining === 0) dueText = `HARI INI JATUH TEMPO!`;
-          else dueText = `${daysRemaining} hari lagi`;
-        }
-      } else if (d.dueDay && d.dueDay >= 1 && d.dueDay <= 31) {
-        const currentYear = today.getFullYear();
-        const currentMonth = today.getMonth();
-        const currentDay = today.getDate();
-
-        let targetDate = new Date(currentYear, currentMonth, d.dueDay);
-        if (d.dueDay < currentDay) {
-          targetDate = new Date(currentYear, currentMonth + 1, d.dueDay);
-        }
-        targetDate.setHours(0, 0, 0, 0);
-
-        daysRemaining = Math.ceil((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        if (daysRemaining === 0) dueText = `HARI INI (Tgl ${d.dueDay})`;
-        else dueText = `${daysRemaining} hari lagi (Tgl ${d.dueDay})`;
-      }
-
-      if (daysRemaining !== null && daysRemaining <= 3) {
-        list.push({
-          id: d.id,
-          name: d.name,
-          balance: d.balance,
-          minPayment: d.minPayment,
-          dueText,
-          daysRemaining,
-        });
-      }
-    });
-
-    return list.sort((a, b) => a.daysRemaining - b.daysRemaining);
-  }, [debts, creditCardAndPaylaterAccounts]);
 
   const unifiedPriorityActions = React.useMemo(
     () =>
@@ -2598,21 +2390,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       : 'Penyesuaian Nilai Aset'
                     : (accounts.find(a => a.id === tx.accountId)?.name || 'Akun Tidak Dikenal');
                   
-                  let typeBadgeColor = 'bg-rose-50 text-rose-600 border-rose-100';
-                  let icon = <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" />;
                   let typeLabel = 'Pengeluaran';
-                  
                   if (tx.type === 'income') {
-                    typeBadgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                    icon = <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700" />;
                     typeLabel = 'Pemasukan';
                   } else if (tx.type === 'saving') {
-                    typeBadgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
-                    icon = <PiggyBank className="h-3.5 w-3.5 text-blue-600" />;
                     typeLabel = 'Tabungan';
                   } else if (tx.type === 'investment') {
-                    typeBadgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
-                    icon = <TrendingUp className="h-3.5 w-3.5 text-blue-600" />;
                     typeLabel = 'Investasi';
                   }
 

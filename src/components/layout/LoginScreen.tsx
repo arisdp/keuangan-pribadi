@@ -145,6 +145,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         // Ignore storage quota or privacy-mode errors
       }
 
+      if (!data?.user) {
+        throw new Error('Respons login tidak lengkap dari server.');
+      }
       setSuccess('Autentikasi berhasil. Mengarahkan ke Dashboard Keuangan...');
       onLoginSuccess(
         {
@@ -216,13 +219,17 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         fullName: cleanFullName,
       });
 
+      if (!data?.user) {
+        throw new Error('Respons pendaftaran tidak lengkap dari server.');
+      }
+      const createdUser = data.user;
       setSuccess('Akun berhasil dibuat. Menyiapkan ruang kerja keuangan Anda...');
       setTimeout(() => {
         onLoginSuccess(
           {
-            username: data.user.username,
-            fullName: data.user.fullName,
-            uid: data.user.id,
+            username: createdUser.username,
+            fullName: createdUser.fullName,
+            uid: createdUser.id,
             isPremium: true,
           },
           dataChoice,

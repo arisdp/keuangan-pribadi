@@ -3,7 +3,7 @@ import { useEscapeClose } from '../../hooks/useEscapeClose';
 import { InvestmentAsset, InvestmentPriceHistory } from '../../types';
 import { parseLocalDate, toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import { isGoldInvestmentAsset } from '../../utils/goldPricing';
-import { X, TrendingUp, Calendar, Plus, History, ArrowUpRight, ArrowDownRight, Tag, LineChart as LineChartIcon } from 'lucide-react';
+import { X, Calendar, Plus, History, ArrowUpRight, ArrowDownRight, LineChart as LineChartIcon } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
 interface PriceHistoryModalProps {

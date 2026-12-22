@@ -16,6 +16,10 @@ import {
 } from '../categoryHierarchy';
 import { getInvestmentEffectiveMarketValue } from './goldPricing';
 import {
+  auditMultiCurrencyExposure,
+  type MultiCurrencyExposureSummary,
+} from './netWorthRollForwardAudit';
+import {
   normalizeAbsAmount,
   normalizeDebtPaymentBreakdown,
   toLocalYYYYMMDD,
@@ -2505,6 +2509,7 @@ export interface BalanceSheetSummary {
   isBalanced: boolean | null;
   totalDebits?: number;
   totalCredits?: number;
+  fxExposure?: MultiCurrencyExposureSummary;
 }
 
 /**
@@ -2566,7 +2571,8 @@ export function calculateBalanceSheet(
   investments: InvestmentAsset[],
   debts: Debt[],
   fixedAssets: FixedAsset[] = [],
-  transactions?: Transaction[]
+  transactions?: Transaction[],
+  fxRates?: Record<string, number>
 ): BalanceSheetSummary {
   const liquidAssets = calculateTotalLiquidCash(accounts);
   const receivablesAssets = transactions ? calculatePendingReceivables(transactions) : 0;
@@ -2600,6 +2606,8 @@ export function calculateBalanceSheet(
         )
       : null;
 
+  const fxExposure = auditMultiCurrencyExposure(accounts, fxRates);
+
   return {
     liquidAssets,
     receivablesAssets,
@@ -2620,8 +2628,20 @@ export function calculateBalanceSheet(
     totalLiabilities,
     equity,
     isBalanced,
+    ...(fxExposure.hasForeignAccounts ? { fxExposure } : {}),
   };
 }
+
+export {
+  auditNetWorthRollForward,
+  auditMultiCurrencyExposure,
+} from './netWorthRollForwardAudit';
+export type {
+  NetWorthRollForwardInput,
+  NetWorthRollForwardResult,
+  MultiCurrencyAccountAuditItem,
+  MultiCurrencyExposureSummary,
+} from './netWorthRollForwardAudit';
 
 export {
   calculateNetWorthHistory30Days,

@@ -12,7 +12,6 @@ import {
 } from '../../categoryHierarchy';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { AiCategorizationAssistantPanel } from '../ai/AiCategorizationAssistantPanel';
-import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import type { ImportedTransactionInput } from '../modals/BankStatementImportModal';
 import { BulkTransactionToolbar, ReimbursementTrackerPanel } from './ReimbursementAndBulkToolbar';
 import { MobileTransactionCardList } from './MobileTransactionCardList';
@@ -20,7 +19,6 @@ import { UnifiedQuickBillsPanel, UnifiedQuickTransferPanel } from '../debt/Unifi
 import { BulkEditTransactionPatch, matchCategorizationRule } from '../../utils/smartWorkflowEngine';
 import {
   convertToIdr,
-  formatCurrencyAmount,
   getFxRateToIdr,
   SUPPORTED_CURRENCIES,
 } from '../../utils/currencyFxEngine';
@@ -37,7 +35,7 @@ import { AiCategoryCleanupModal } from './AiCategoryCleanupModal';
 import { TransactionFilterPanel } from './TransactionFilterPanel';
 import { TransactionDesktopTable } from './TransactionDesktopTable';
 import { TransactionInvestmentLinkSection } from './TransactionInvestmentLinkSection';
-import { PlusCircle, ArrowLeftRight, Trash2, Calendar, FileText, DollarSign, ArrowUpRight, ArrowDownLeft, Wallet, Percent, Search, AlertTriangle, ShieldCheck, Repeat, Play, Power, Clock, CheckCircle2, RefreshCw, Coins, Info, Filter, SlidersHorizontal, CheckSquare, Square, X, RotateCcw, ChevronDown, ChevronUp, Tag, TrendingUp, Bell, BellRing, Award, Layers, Home, Download, Upload, Camera, Pencil } from 'lucide-react';
+import { PlusCircle, Trash2, Calendar, FileText, ArrowUpRight, Wallet, Search, AlertTriangle, ShieldCheck, CheckCircle2, RefreshCw, SlidersHorizontal, X, ChevronDown, ChevronUp, Tag, TrendingUp, Award, Layers, Home, Download, Upload } from 'lucide-react';
 import { getStoredCoaList, getAccountCoaMapping, AccountCOA } from '../../coaUtils';
 
 const BankStatementImportModal = lazy(() =>
@@ -73,7 +71,6 @@ import {
   toLocalYYYYMMDD,
 } from '../../utils/accountingEngine';
 import { isGoldInvestmentAsset } from '../../utils/goldPricing';
-import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
 import { buildUnifiedDebts } from '../../utils/unifiedDebts';
 import type { TransactionEditPatch } from '../../utils/transactionEditAndUndo';
 import { TransactionEditModal } from '../modals/TransactionEditModal';
@@ -889,12 +886,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   };
 
-  // Transfer Form States
-  const [transferAmount, setTransferAmount] = useState<string>('');
-  const [fromAccount, setFromAccount] = useState<string>('');
-  const [toAccount, setToAccount] = useState<string>('');
-  const [transferDesc, setTransferDesc] = useState<string>('');
-
   // Filters (Multi-Criteria)
   const [filterType, setFilterType] = useState<string>('all');
   const serverPager = useServerTransactionPagination(50);
@@ -1309,43 +1300,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setInvBuybackUnitPrice('');
     setInvQuantity('');
     setInvSellFeeOrTax('');
-  };
-
-  const handleTransferSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsedAmount = normalizeAbsAmount(parseFloat(transferAmount));
-    if (!fromAccount || !toAccount || !parsedAmount || parsedAmount <= 0) {
-      showToast({
-        type: 'warning',
-        title: 'Data Mutasi Belum Lengkap',
-        message: 'Mohon lengkapi rekening asal, tujuan, dan nominal transfer yang valid.',
-      });
-      return;
-    }
-    if (fromAccount === toAccount) {
-      showToast({
-        type: 'warning',
-        title: 'Rekening Sama',
-        message: 'Rekening asal dan rekening tujuan transfer tidak boleh sama.',
-      });
-      return;
-    }
-
-    // Check balance
-    const sourceAcc = accounts.find(a => a.id === fromAccount);
-    if (sourceAcc && sourceAcc.currentBalance < parsedAmount) {
-      showToast({
-        type: 'error',
-        title: 'Saldo Tidak Mencukupi',
-        message: `Saldo ${sourceAcc.name} (${formatterIDR.format(sourceAcc.currentBalance)}) tidak mencukupi untuk transfer.`,
-      });
-      return;
-    }
-
-    onTransferFunds(parsedAmount, fromAccount, toAccount, transferDesc || 'Transfer Antar Rekening');
-    // Reset form
-    setTransferAmount('');
-    setTransferDesc('');
   };
 
   // Recurring transaction modal & form state are owned by RecurringTransactionsSection.
@@ -2246,7 +2200,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </div>
 
                       {(selectedDebtObj.category === 'KPR / Properti' || Boolean((selectedDebtObj as Debt).kprScheme)) && (() => {
-                        const effCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, (selectedDebtObj as Debt).kprCoaSnapshot);
                         const srcCoa = sourceAccObj ? getAccountCoaMapping(sourceAccObj, storedCoaList) : { code: '1200', name: 'Bank' };
                         const schemePreview = calculateKprInstallmentBreakdown({
                           debt: selectedDebtObj as Debt,
@@ -2607,7 +2560,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               isGoldBuyContext={isGoldBuyContext}
               isGoldSellContext={isGoldSellContext}
               selectedSellAsset={selectedSellAsset}
-              stockValidationError={stockValidationError}
+              stockValidationError={stockValidationError || ''}
               formatterIDR={formatterIDR}
             />
 

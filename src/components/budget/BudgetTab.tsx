@@ -67,7 +67,6 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
   // ALERT BATAS 90% STATES & ALERTS
   const [isFocusModeActive, setIsFocusModeActive] = useState<boolean>(true);
   const [isFocusModalOpen, setIsFocusModalOpen] = useState<boolean>(true);
-  const [dismissedFocusAlerts, setDismissedFocusAlerts] = useState<string[]>([]);
   const [isAddBudgetModalOpen, setIsAddBudgetModalOpen] = useState<boolean>(false);
 
   // Account Liquidity Summary (Single Source of Truth from AccountsTab)

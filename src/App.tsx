@@ -12,6 +12,7 @@ import type { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
   applyTransactionsToAccounts,
+  auditLedgerIntegrity,
   calculateAccountGLBalance,
   calculateTotalEmergencyFund,
   calculateTotalLiquidCash,
@@ -48,7 +49,6 @@ import {
 } from './utils/currencyFxEngine';
 import {
   flushOfflineTransactionQueue,
-  hydrateOfflineQueueFromIndexedDb,
   loadOfflineTransactionQueue,
 } from './utils/offlineQueueEngine';
 import { OfflineQueueIndicator } from './components/layout/OfflineQueueIndicator';
@@ -70,15 +70,9 @@ import {
   EmergencyFundTransaction,
   FixedAsset,
   InvestmentAsset,
-  InvestmentGoal,
   User,
   RecurringTransaction,
   SavingsGoal,
-  KprPreset,
-  KprCoaMappingConfig,
-  MonthlyClosingStatement,
-  SourceDocumentRecord,
-  AuditPreparationItem,
   WorkspaceRole,
 } from './types';
 import { getUiModeCopy } from './utils/navigationAndMode';
@@ -124,7 +118,6 @@ const PostgresHydrationScreen = lazy(() =>
 );
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
-import type { TransactionEntryIntent } from './components/transactions/TransactionsTab';
 
 const DashboardTab = lazy(() =>
   import('./components/dashboard/DashboardTab').then((m) => ({ default: m.DashboardTab }))
@@ -168,7 +161,9 @@ import {
   computeSyncDomainFingerprints,
   rehydrateOffloadedReceipts,
 } from './utils/syncDirtyTracker';
-import { usePostgresDebouncedSync, SyncConflictInfo } from './hooks/usePostgresDebouncedSync';
+import { usePostgresDebouncedSync } from './hooks/usePostgresDebouncedSync';
+import { useAppNavigationAndModals } from './hooks/useAppNavigationAndModals';
+import { useMasterConfigState } from './hooks/useMasterConfigState';
 import { useBudgetAndEmergencyHandlers } from './hooks/useBudgetAndEmergencyHandlers';
 import { useSavingsAndSnapshotHandlers } from './hooks/useSavingsAndSnapshotHandlers';
 import { useInvestmentAndAssetHandlers } from './hooks/useInvestmentAndAssetHandlers';
@@ -208,26 +203,27 @@ const ReportsTab = lazy(() =>
 const MasterCategoryManager = lazy(() =>
   import('./components/master/MasterCategoryManager').then((m) => ({ default: m.MasterCategoryManager }))
 );
-import { buildUpcomingObligations, QuickAddMode } from './utils/quickAddEngine';
-import type { NetWorthSnapshot } from './utils/portfolioValuationEngine';
+import {
+  buildUpcomingObligations,
+  loadQuickAddTemplates,
+  QuickAddTemplate,
+} from './utils/quickAddEngine';
+import {
+  loadNetWorthSnapshots,
+  type NetWorthSnapshot,
+} from './utils/portfolioValuationEngine';
 import { DEFAULT_INVESTMENT_GOALS } from './components/investments/InvestmentGoalSection';
 import {
-  validateMasterIntegrityOnLoad,
   getStoredCoaList,
   factoryResetMasterData,
   DEFAULT_COA_LIST,
   mergeMissingDefaultCoas,
-  scanCoaDuplicatesAndUnused,
   CoaScanResult,
-  AccountCOA,
-  MasterChangeLog,
   getMasterChangeLogs,
   hydrateMasterCoaAndLogs,
-  subscribeMasterConfigUpdates,
 } from './coaUtils';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
-  MasterReferenceCatalog,
   mergeMasterReferenceCatalog,
 } from './utils/masterReferenceCatalog';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -260,29 +256,9 @@ const generateUniqueId = (prefix: string): string => {
 };
 
 export default function App({ onLogout }: { onLogout?: () => void } = {}) {
-  const { theme, toggleTheme } = useTheme();
+  useTheme();
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [transactionEntryIntent, setTransactionEntryIntent] = useState<TransactionEntryIntent | null>(null);
-  const [pendingTransactionSearch, setPendingTransactionSearch] = useState<string | null>(null);
-  const [pendingFocusAccountId, setPendingFocusAccountId] = useState<string | null>(null);
-  const [pendingCoaSearch, setPendingCoaSearch] = useState<string | null>(null);
-  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
-  const [showQuickAddModal, setShowQuickAddModal] = useState(false);
-  const [isBatchPriceModalOpen, setIsBatchPriceModalOpen] = useState(false);
-  const [netWorthSnapshots, setNetWorthSnapshots] = useState<NetWorthSnapshot[]>([]);
-  const [syncConflict, setSyncConflict] = useState<SyncConflictInfo | null>(null);
-  const [isResolvingConflict, setIsResolvingConflict] = useState(false);
-
-  const openTransactionEntry = (mode: QuickAddMode = 'expense', detailExpanded = false) => {
-    setMobileMenuOpen(false);
-    setActiveTab('transactions');
-    setTransactionEntryIntent({
-      mode,
-      detailExpanded,
-      nonce: Date.now(),
-    });
-  };
 
   const scrollWorkspaceToTop = () => {
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -305,6 +281,59 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     return 'owner';
   });
 
+  // URL-synced workspace navigation, shortcuts, cross-tab intents, and modal states
+  const {
+    activeTab,
+    setActiveTab,
+    handleReportSubTabChange,
+    pendingReportId,
+    setPendingReportId,
+    transactionEntryIntent,
+    setTransactionEntryIntent,
+    openTransactionEntry,
+    pendingTransactionSearch,
+    setPendingTransactionSearch,
+    pendingFocusAccountId,
+    setPendingFocusAccountId,
+    pendingCoaSearch,
+    setPendingCoaSearch,
+    pendingPayDebtId,
+    setPendingPayDebtId,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    openNavGroups,
+    toggleNavGroup,
+    isGlobalSearchOpen,
+    setIsGlobalSearchOpen,
+    showQuickAddModal,
+    setShowQuickAddModal,
+    isBatchPriceModalOpen,
+    setIsBatchPriceModalOpen,
+    syncConflict,
+    setSyncConflict,
+    isResolvingConflict,
+    setIsResolvingConflict,
+    showLogoutModal,
+    setShowLogoutModal,
+    showResetDataModal,
+    setShowResetDataModal,
+    resetConfirmText,
+    setResetConfirmText,
+    isResettingData,
+    setIsResettingData,
+    showBackupModal,
+    setShowBackupModal,
+    showIntegrityModal,
+    setShowIntegrityModal,
+    showSecurityModal,
+    setShowSecurityModal,
+    showAuditLogModal,
+    setShowAuditLogModal,
+  } = useAppNavigationAndModals({
+    isAuthenticated: Boolean(currentUser),
+    mobileMenuTriggerRef,
+  });
+
   // Core domain states hydrated from PostgreSQL
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -319,16 +348,44 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   });
   const [emergencyTransactions, setEmergencyTransactions] = useState<EmergencyFundTransaction[]>([]);
 
-  // Master data and configuration states
-  const [masterCategories, setMasterCategories] = useState<CategoryNode[]>(DEFAULT_CATEGORY_HIERARCHY);
-  const [coaList, setCoaList] = useState<AccountCOA[]>(() => [...DEFAULT_COA_LIST]);
-  const [masterChangeLogs, setMasterChangeLogs] = useState<MasterChangeLog[]>([]);
-  const [kprPresets, setKprPresets] = useState<KprPreset[]>(DEFAULT_KPR_PRESETS);
-  const [kprCoaMapping, setKprCoaMapping] = useState<KprCoaMappingConfig>(DEFAULT_KPR_COA_MAPPING);
-  const [investmentGoals, setInvestmentGoals] = useState<InvestmentGoal[]>([]);
-  const [referenceCatalog, setReferenceCatalog] = useState<MasterReferenceCatalog>(
-    DEFAULT_MASTER_REFERENCE_CATALOG
-  );
+  // Master configuration, synced preferences, snapshots, presets, and audit registers
+  const {
+    masterCategories,
+    setMasterCategories,
+    coaList,
+    setCoaList,
+    masterChangeLogs,
+    setMasterChangeLogs,
+    kprPresets,
+    setKprPresets,
+    kprCoaMapping,
+    setKprCoaMapping,
+    investmentGoals,
+    setInvestmentGoals,
+    referenceCatalog,
+    setReferenceCatalog,
+    monthlyClosings,
+    setMonthlyClosings,
+    sourceDocuments,
+    setSourceDocuments,
+    auditPreparationItems,
+    setAuditPreparationItems,
+    categorizationRules,
+    setCategorizationRules,
+    fxRates,
+    setFxRates,
+    uiMode,
+    setUiMode,
+    categoryMigrationVersion,
+    setCategoryMigrationVersion,
+    netWorthSnapshots,
+    setNetWorthSnapshots,
+    quickAddPresets,
+    setQuickAddPresets,
+    offlinePendingCount,
+    setOfflinePendingCount,
+  } = useMasterConfigState(currentUser?.username);
+
   const accountsWithIcons = useMemo(() => {
     const iconMap = referenceCatalog.accountIcons;
     if (!iconMap || Object.keys(iconMap).length === 0) return accounts;
@@ -337,48 +394,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       return override ? { ...acc, iconKey: override } : acc;
     });
   }, [accounts, referenceCatalog.accountIcons]);
-  const [monthlyClosings, setMonthlyClosings] = useState<MonthlyClosingStatement[]>([]);
-  const [sourceDocuments, setSourceDocuments] = useState<SourceDocumentRecord[]>([]);
-  const [auditPreparationItems, setAuditPreparationItems] = useState<AuditPreparationItem[]>([]);
-  const [categorizationRules, setCategorizationRules] = useState<CategorizationRule[]>(
-    DEFAULT_STARTER_CATEGORIZATION_RULES
-  );
-  const [fxRates, setFxRates] = useState<Record<string, number>>(DEFAULT_FX_RATES_TO_IDR);
-  const [uiMode, setUiMode] = useState<AppUiMode>('personal');
-  const [categoryMigrationVersion, setCategoryMigrationVersion] = useState<number>(
-    CURRENT_CATEGORY_MIGRATION_VERSION
-  );
-  const [offlinePendingCount, setOfflinePendingCount] = useState<number>(0);
-
-  // Hydrate user-scoped preferences (local cache before Postgres authoritative hydration) and offline queue
-  useEffect(() => {
-    const uname = currentUser?.username;
-    if (!uname) return;
-    try {
-      const savedRules = window.localStorage.getItem(`fin_auto_rules_${uname}`);
-      if (savedRules) {
-        const parsed = JSON.parse(savedRules);
-        if (Array.isArray(parsed)) setCategorizationRules(parsed);
-      }
-      const savedFx = window.localStorage.getItem(`fin_fx_rates_${uname}`);
-      if (savedFx) {
-        const parsedFx = JSON.parse(savedFx);
-        if (parsedFx && typeof parsedFx === 'object') {
-          setFxRates(normalizeFxRates(parsedFx));
-        }
-      }
-      const savedUiMode = window.localStorage.getItem(`fin_ui_mode_${uname}`);
-      if (savedUiMode === 'personal' || savedUiMode === 'advanced') {
-        setUiMode(savedUiMode);
-      }
-      setOfflinePendingCount(loadOfflineTransactionQueue(uname).length);
-      void hydrateOfflineQueueFromIndexedDb(uname).then((items) => {
-        setOfflinePendingCount(items.length);
-      });
-    } catch {
-      // Ignore localStorage parse errors safely
-    }
-  }, [currentUser?.username]);
 
   const canPerform = (action: WorkspacePermissionAction) =>
     canRolePerformAction(workspaceRole, action);
@@ -394,28 +409,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     });
     return false;
   };
-
-  useEffect(() => {
-    saveStoredCategories(masterCategories);
-  }, [masterCategories]);
-
-  useEffect(() => {
-    saveStoredKprPresets(kprPresets);
-  }, [kprPresets]);
-
-  useEffect(() => {
-    saveStoredKprCoaMapping(kprCoaMapping);
-  }, [kprCoaMapping]);
-
-  useEffect(() => {
-    const unsubscribe = subscribeMasterConfigUpdates(() => {
-      const latestCoas = getStoredCoaList();
-      setCoaList((prev) => (JSON.stringify(prev) === JSON.stringify(latestCoas) ? prev : latestCoas));
-      const latestLogs = getMasterChangeLogs();
-      setMasterChangeLogs((prev) => (JSON.stringify(prev) === JSON.stringify(latestLogs) ? prev : latestLogs));
-    });
-    return unsubscribe;
-  }, []);
 
   // Recurring transactions
   const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([]);
@@ -457,36 +450,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setSavingsGoals,
     requireWritePermission,
   });
-
-  // Global keyboard shortcuts: Ctrl/Cmd+K opens Global Search; Alt+N jumps directly to Catat Transaksi
-  useEffect(() => {
-    if (!currentUser) return;
-    const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      const isCmdOrCtrlK = (event.metaKey || event.ctrlKey) && !event.altKey && key === 'k';
-      const isAltN = event.altKey && !event.ctrlKey && !event.metaKey && key === 'n';
-      if (!isCmdOrCtrlK && !isAltN) return;
-
-      const target = event.target as HTMLElement | null;
-      const isEditable =
-        Boolean(target) &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-
-      if (isAltN && isEditable) return;
-
-      event.preventDefault();
-      if (isCmdOrCtrlK) {
-        setIsGlobalSearchOpen((prev) => !prev);
-      } else {
-        setShowQuickAddModal(true);
-      }
-    };
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [currentUser]);
 
   // Sync recurring transactions to Service Worker (sw.js) for local push notifications (due <= 3 days)
   useEffect(() => {
@@ -650,7 +613,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     [uiMode]
   );
 
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
   const handleChangeUiMode = (nextMode: AppUiMode) => {
     setUiMode(nextMode);
     if (currentUser?.username) {
@@ -662,52 +624,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     }
     showToast({
       type: 'info',
-      title: nextMode === 'personal' ? 'Mode Ringkas (Personal) Aktif' : 'Mode Akuntansi Lanjutan Aktif',
+      title: nextMode === 'personal' ? 'Mode Ringkas (Personal) Aktif' : 'Mode Laporan Lengkap Aktif',
       message:
         nextMode === 'personal'
-          ? 'Tampilan fokus pada Kategori saja; pemetaan akuntansi (COA) berjalan otomatis di belakang layar.'
-          : 'Fitur lengkap Akuntansi PSAK, Master COA, Buku Besar, dan Audit Integritas kini ditampilkan.',
+          ? 'Tampilan fokus pada laporan inti dan pencatatan harian.'
+          : 'Seluruh laporan keuangan, penyesuaian non-kas, dan pemeriksaan konsistensi data ditampilkan.',
       duration: 4000,
     });
   };
-  const [pendingPayDebtId, setPendingPayDebtId] = useState<string | null>(null);
-  const [pendingReportId, setPendingReportId] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMobileMenuOpen(false);
-        mobileMenuTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [mobileMenuOpen]);
-  const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
-    'Utama & Harian': true,
-    'Anggaran & Kekayaan': true,
-    'Laporan & Analisis': true,
-    'Pengaturan & Audit': true,
-  });
-
-  const toggleNavGroup = (groupName: string) => {
-    setOpenNavGroups((prev) => ({
-      ...prev,
-      [groupName]: !prev[groupName],
-    }));
-  };
-
-  // Modals for Logout, Reset Data, and Encrypted Backup
-  const [showLogoutModal, setShowLogoutModal] = useState<boolean>(false);
-  const [showResetDataModal, setShowResetDataModal] = useState<boolean>(false);
-  const [resetConfirmText, setResetConfirmText] = useState<string>('');
-  const [isResettingData, setIsResettingData] = useState<boolean>(false);
-  const [showBackupModal, setShowBackupModal] = useState<boolean>(false);
-  const [showIntegrityModal, setShowIntegrityModal] = useState<boolean>(false);
-  const [showSecurityModal, setShowSecurityModal] = useState<boolean>(false);
-  const [showAuditLogModal, setShowAuditLogModal] = useState<boolean>(false);
 
   // Sync centralized audit logger active tenant scope
   useEffect(() => {
@@ -735,30 +659,83 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       (acc) => Math.abs(calculateAccountGLBalance(acc, transactions).difference) >= 0.01
     ).length;
   }, [accounts, transactions]);
-  const startupIntegrityCheckedUserRef = useRef<string | null>(null);
-
-  // Centralized COA and ledger anomaly scan state
-  const [coaScanResult, setCoaScanResult] = useState<CoaScanResult>(() =>
-    scanCoaDuplicatesAndUnused(DEFAULT_COA_LIST, [], [])
-  );
-
-  const handleRescanCoa = (): CoaScanResult => {
-    const freshScan = scanCoaDuplicatesAndUnused(coaList, accounts, transactions);
-    setCoaScanResult(freshScan);
-    return freshScan;
+  // Lightweight ledger anomaly scan (zero COA duplicate/unused overhead)
+  const buildLedgerScanResult = (): CoaScanResult => {
+    const ledgerAudit = auditLedgerIntegrity(transactions, accounts);
+    const ledgerAnomalies: CoaScanResult['ledgerAnomalies'] = [];
+    ledgerAudit.duplicateIdGroups.forEach((group) => {
+      group.duplicateIndices.forEach((idx) => {
+        const tx = transactions[idx];
+        if (!tx) return;
+        ledgerAnomalies.push({
+          rowKey: `dup-id-${group.groupKey}-${idx}`,
+          txIndex: idx,
+          transaction: tx,
+          normalizedDate: tx.date,
+          kind: 'duplicate_id',
+          groupKey: group.groupKey,
+          groupSize: group.items.length,
+          keepTxIndex: group.keepIndex,
+          issueSummary: `ID transaksi ganda (${tx.id})`,
+        });
+      });
+    });
+    ledgerAudit.sameDayDuplicateGroups.forEach((group) => {
+      group.duplicateIndices.forEach((idx) => {
+        const tx = transactions[idx];
+        if (!tx) return;
+        ledgerAnomalies.push({
+          rowKey: `dup-sameday-${group.groupKey}-${idx}`,
+          txIndex: idx,
+          transaction: tx,
+          normalizedDate: tx.date,
+          kind: 'same_day_identical',
+          groupKey: group.groupKey,
+          groupSize: group.items.length,
+          keepTxIndex: group.keepIndex,
+          issueSummary: 'Transaksi identik pada hari dan rekening yang sama',
+        });
+      });
+    });
+    ledgerAudit.orphanTransactions.forEach((orphan) => {
+      const tx = orphan.transaction;
+      ledgerAnomalies.push({
+        rowKey: `orphan-${orphan.index}-${tx.id || 'noid'}`,
+        txIndex: orphan.index,
+        transaction: tx,
+        normalizedDate: tx.date,
+        kind: 'orphan_transaction',
+        orphanReason: orphan.reason,
+        issueSummary:
+          orphan.reason === 'missing_account_id'
+            ? 'Rekening transaksi kosong'
+            : `Rekening (${tx.accountId}) tidak ditemukan`,
+      });
+    });
+    return {
+      duplicateCodes: [],
+      duplicateNames: [],
+      unusedCoas: [],
+      ledgerDuplicateIdGroups: ledgerAudit.duplicateIdGroups,
+      ledgerSameDayDuplicateGroups: ledgerAudit.sameDayDuplicateGroups,
+      ledgerOrphanTransactions: ledgerAudit.orphanTransactions,
+      ledgerAnomalies,
+      totalDuplicates: 0,
+      totalUnused: 0,
+      totalLedgerDuplicates: ledgerAudit.totalDuplicateIdRows + ledgerAudit.totalSameDayDuplicateRows,
+      totalLedgerOrphans: ledgerAudit.totalOrphans,
+      totalLedgerAnomalies: ledgerAnomalies.length,
+      scannedAt: new Date().toLocaleTimeString('id-ID'),
+    };
   };
 
-  useEffect(() => {
-    setCoaScanResult(scanCoaDuplicatesAndUnused(coaList, accounts, transactions));
-  }, [coaList, accounts, transactions, showIntegrityModal, activeTab]);
+  const coaScanResult = useMemo<CoaScanResult>(
+    () => buildLedgerScanResult(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accounts, transactions]
+  );
 
-  // Validate data integrity quietly after PostgreSQL hydration (results surfaced via Audit Akuntansi badge without arrival popup)
-  useEffect(() => {
-    if (!currentUser || !isPgHydrated || (accounts.length === 0 && transactions.length === 0)) return;
-    if (startupIntegrityCheckedUserRef.current === currentUser.username) return;
-    startupIntegrityCheckedUserRef.current = currentUser.username;
-    validateMasterIntegrityOnLoad(accounts, coaList, transactions);
-  }, [currentUser, isPgHydrated, accounts, transactions, coaList]);
+  const handleRescanCoa = (): CoaScanResult => buildLedgerScanResult();
 
   const handleRestoreData = (restoredData: BackupRestorePayload) => {
     if (!currentUser) return;
@@ -993,6 +970,28 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         : fxRates;
     const nextUiMode: AppUiMode =
       pkg.uiMode === 'personal' || pkg.uiMode === 'advanced' ? pkg.uiMode : uiMode;
+    const serverSnapshots: NetWorthSnapshot[] = Array.isArray(pkg.netWorthSnapshots)
+      ? pkg.netWorthSnapshots
+      : [];
+    const legacyLocalSnapshots =
+      serverSnapshots.length === 0 && currentUser?.username
+        ? loadNetWorthSnapshots(currentUser.username)
+        : [];
+    const nextNetWorthSnapshots =
+      serverSnapshots.length > 0 ? serverSnapshots : legacyLocalSnapshots;
+
+    const serverQuickPresets: QuickAddTemplate[] = Array.isArray(pkg.quickAddPresets)
+      ? pkg.quickAddPresets
+      : [];
+    const legacyLocalPresets =
+      serverQuickPresets.length === 0 && currentUser?.username
+        ? loadQuickAddTemplates(currentUser.username)
+        : [];
+    const nextQuickAddPresets =
+      serverQuickPresets.length > 0 ? serverQuickPresets : legacyLocalPresets;
+    const needsCloudExtrasMigration =
+      legacyLocalSnapshots.length > 0 || legacyLocalPresets.length > 0;
+
     setCategoryMigrationVersion(CURRENT_CATEGORY_MIGRATION_VERSION);
 
     setTransactions(nextTransactions);
@@ -1024,6 +1023,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setCategorizationRules(nextCategorizationRules);
     setFxRates(nextFxRates);
     setUiMode(nextUiMode);
+    setNetWorthSnapshots(nextNetWorthSnapshots);
+    setQuickAddPresets(nextQuickAddPresets);
     if (currentUser?.username) {
       try {
         window.localStorage.setItem(
@@ -1065,7 +1066,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       fxRates: nextFxRates,
       uiMode: nextUiMode,
       categoryMigrationVersion: CURRENT_CATEGORY_MIGRATION_VERSION,
-      _needsCategoryMigrationSync: needsCategoryMigrationSync,
+      netWorthSnapshots: nextNetWorthSnapshots,
+      quickAddPresets: nextQuickAddPresets,
+      _needsCategoryMigrationSync: needsCategoryMigrationSync || needsCloudExtrasMigration,
     };
   };
 
@@ -1386,6 +1389,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       fxRates,
       uiMode,
       categoryMigrationVersion,
+      netWorthSnapshots,
+      quickAddPresets,
       userFullName: currentUser?.fullName || '',
       username: currentUser?.username || '',
     }),
@@ -1414,6 +1419,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       fxRates,
       uiMode,
       categoryMigrationVersion,
+      netWorthSnapshots,
+      quickAddPresets,
       currentUser,
     ]
   );
@@ -3090,6 +3097,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       setAuditPreparationItems([]);
       setCategorizationRules(DEFAULT_STARTER_CATEGORIZATION_RULES);
       setFxRates(DEFAULT_FX_RATES_TO_IDR);
+      setNetWorthSnapshots([]);
+      setQuickAddPresets([]);
       setActiveTab('dashboard');
 
       // 2. Reset auxiliary master COA, logs, and investment goals back to clean default state
@@ -3185,7 +3194,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     pendingInitialSeedRef.current = isNewRegistration ? dataChoice : null;
     lastPgSyncSignatureRef.current = '';
     syncRevisionRef.current = null;
-    startupIntegrityCheckedUserRef.current = null;
     setIsPgHydrated(false);
     setPgHydrationError(null);
     setCurrentUser(user);
@@ -3206,7 +3214,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     }
     setAuditActiveUser(null);
     logoutUserPostgres().catch(() => { });
-    startupIntegrityCheckedUserRef.current = null;
     pendingInitialSeedRef.current = null;
     lastPgSyncSignatureRef.current = '';
     syncRevisionRef.current = null;
@@ -3235,6 +3242,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setCategorizationRules(DEFAULT_STARTER_CATEGORIZATION_RULES);
     setFxRates(DEFAULT_FX_RATES_TO_IDR);
     setUiMode('personal');
+    setNetWorthSnapshots([]);
+    setQuickAddPresets([]);
     hydrateMasterCoaAndLogs(DEFAULT_COA_LIST, [], false);
     setCoaList([...DEFAULT_COA_LIST]);
     setMasterChangeLogs([]);
@@ -3849,6 +3858,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     investments={investments}
                     emergencyTransactions={emergencyTransactions}
                     fixedAssets={fixedAssets}
+                    netWorthSnapshots={netWorthSnapshots}
+                    fxRates={fxRates}
+                    onCaptureNetWorthSnapshot={() => handleCaptureNetWorthSnapshot({ source: 'manual' })}
                     masterCategories={masterCategories}
                     kprCoaMapping={kprCoaMapping}
                     taxConfig={referenceCatalog.taxConfig}
@@ -3897,6 +3909,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     onRescanCoa={handleRescanCoa}
                     initialReport={pendingReportId}
                     onConsumeInitialReport={() => setPendingReportId(null)}
+                    onActiveReportChange={handleReportSubTabChange}
                     uiMode={uiMode}
                     onChangeUiMode={handleChangeUiMode}
                   />
@@ -4122,6 +4135,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
               accounts={accountsWithIcons}
               masterCategories={masterCategories}
               recentTransactions={transactions}
+              quickAddPresets={quickAddPresets}
+              onUpdateQuickAddPresets={setQuickAddPresets}
               onAddTransaction={handleAddTransaction}
               onTransferFunds={handleTransferFunds}
               onOpenFullForm={() => openTransactionEntry('expense', true)}

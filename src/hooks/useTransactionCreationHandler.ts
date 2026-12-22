@@ -5,7 +5,6 @@ import {
   resolveCategoryIdByName,
 } from '../categoryHierarchy';
 import type { AccountCOA } from '../coaUtils';
-import { getAccountCoaMapping } from '../coaUtils';
 import type {
   Account,
   Debt,
@@ -28,7 +27,6 @@ import {
 import { recordAuditEvent } from '../utils/auditLogger';
 import { formatCurrencyIDR } from '../utils/formatters';
 import { computeGoldAwareBuyUpdate } from '../utils/goldPricing';
-import { resolveEffectiveKprCoaMapping } from '../utils/kprPresets';
 import { findLockedClosingForDate } from '../utils/monthlyClosingAudit';
 import {
   enqueueOfflineTransaction,
@@ -243,7 +241,6 @@ export function useTransactionCreationHandler({
           });
           return false;
         }
-        const bankCoa = getAccountCoaMapping(paymentSource, coaList);
         resolvedDebtAccounting = resolveDebtInstallmentAccounting({
           tx: {
             amount: normalizedAmount,
@@ -254,7 +251,7 @@ export function useTransactionCreationHandler({
           },
           debt: matchedDebt,
           baseCoaMapping: kprCoaMapping,
-          sourceAccountCoaCode: bankCoa.code,
+          sourceAccountCoaCode: '',
         });
         const principalPayAmt = resolvedDebtAccounting.principalPayAmount;
         const uncappedPrincipalPay = Math.max(
@@ -304,25 +301,6 @@ export function useTransactionCreationHandler({
         ? `etx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
         : undefined;
 
-    let resolvedCoaDebitCode = resolvedDebtAccounting?.coaDebitCode || newTx.coaDebitCode;
-    let resolvedCoaCreditCode = resolvedDebtAccounting?.coaCreditCode || newTx.coaCreditCode;
-    if (
-      (!resolvedCoaDebitCode || !resolvedCoaCreditCode) &&
-      newTx.linkedDebtAction === 'pay' &&
-      resolvedDebtId &&
-      !resolvedDebtId.startsWith('acc-debt-')
-    ) {
-      const targetDebt = debts.find((d) => d.id === resolvedDebtId);
-      const isKprDebt = Boolean(targetDebt && (targetDebt.category === 'KPR / Properti' || Boolean(targetDebt.kprScheme)));
-      if (isKprDebt && targetDebt) {
-        const payAcc = accounts.find((a) => a.id === newTx.accountId);
-        const bankCoa = payAcc ? getAccountCoaMapping(payAcc, coaList) : { code: '1200', name: 'Bank' };
-        const effKpr = resolveEffectiveKprCoaMapping(kprCoaMapping, targetDebt.kprCoaSnapshot);
-        resolvedCoaDebitCode = effKpr.principalLiabilityCode;
-        resolvedCoaCreditCode = bankCoa.code;
-      }
-    }
-
     const rawKprBreakdown = resolvedDebtAccounting?.linkedKprBreakdown ?? newTx.linkedKprBreakdown;
     const resolvedKprBreakdown = rawKprBreakdown
       ? {
@@ -341,12 +319,6 @@ export function useTransactionCreationHandler({
             ),
         }
       : undefined;
-    if (
-      newTx.linkedDebtAction === 'create' &&
-      /kpr|properti/i.test(newTx.newDebtDetails?.category || newTx.category)
-    ) {
-      resolvedCoaCreditCode = resolvedCoaCreditCode || kprCoaMapping.principalLiabilityCode;
-    }
 
     const soldInvestment =
       newTx.linkedInvestmentAction === 'sell'
@@ -359,7 +331,9 @@ export function useTransactionCreationHandler({
       txUnitPrice ||
       soldInvestment?.unitPrice ||
       soldInvestment?.currentUnitPrice ||
-      (soldInvestmentQuantity > 0 ? soldInvestment.balance / soldInvestmentQuantity : 0);
+      (soldInvestment && soldInvestmentQuantity > 0
+        ? soldInvestment.balance / soldInvestmentQuantity
+        : 0);
     const soldQuantity =
       txUnits && txUnits > 0
         ? txUnits
@@ -414,8 +388,6 @@ export function useTransactionCreationHandler({
       ...(newTx.financialImpact ? { financialImpact: newTx.financialImpact } : {}),
       description: newTx.description,
       amount: normalizedAmount,
-      ...(resolvedCoaDebitCode ? { coaDebitCode: resolvedCoaDebitCode } : {}),
-      ...(resolvedCoaCreditCode ? { coaCreditCode: resolvedCoaCreditCode } : {}),
       ...(resolvedKprBreakdown ? { linkedKprBreakdown: resolvedKprBreakdown } : {}),
       linkedDebtId: resolvedDebtId,
       linkedDebtAction: newTx.linkedDebtAction,

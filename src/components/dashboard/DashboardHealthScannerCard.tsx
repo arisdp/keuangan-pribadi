@@ -94,9 +94,11 @@ export const DashboardHealthScannerCard: React.FC<DashboardHealthScannerCardProp
         let daysSinceLastTx: number | null = null;
         if (lastDateStr) {
           const lastDate = parseLocalDate(lastDateStr);
-          daysSinceLastTx = Math.floor(
-            (todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24)
-          );
+          if (todayDate && lastDate) {
+            daysSinceLastTx = Math.floor(
+              (todayDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24)
+            );
+          }
         }
 
         const isZeroBalance = isCreditAccount(acc)

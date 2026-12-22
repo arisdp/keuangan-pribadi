@@ -7,7 +7,7 @@ import {
   normalizeLedgerDateYYYYMMDD,
   parseLocalDate,
 } from '../../utils/accountingEngine';
-import { Calculator, TrendingUp, PiggyBank, ArrowUpRight, CheckCircle2, Sliders, Calendar, ShieldCheck, Flame, PieChart as PieIcon } from 'lucide-react';
+import { Calculator, TrendingUp, PiggyBank, Sliders } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface WhatIfSavingsSimulatorProps {
@@ -410,8 +410,8 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                     tick={{ fontSize: 10 }}
                   />
                   <Tooltip
-                    formatter={(value: number, name: string) => [
-                      formatterIDR.format(value),
+                    formatter={(value, name) => [
+                      formatterIDR.format(Number(value) || 0),
                       name === 'whatIf' ? `Dengan Simulasi (${reductionPct}% Hemat)` : 'Tanpa Simulasi (Status Quo)',
                     ]}
                   />

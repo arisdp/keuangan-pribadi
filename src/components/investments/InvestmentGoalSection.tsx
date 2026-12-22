@@ -15,15 +15,7 @@ import {
   AlertTriangle,
   Edit2,
   Trash2,
-  ArrowUpRight,
-  Info,
-  DollarSign,
-  Layers,
-  ChevronRight,
-  Coins,
-  X,
-  TrendingUp,
-  Percent
+  X
 } from 'lucide-react';
 
 interface InvestmentGoalSectionProps {

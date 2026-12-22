@@ -59,6 +59,14 @@ export const SQL_MIGRATIONS: readonly SqlMigration[] = [
       'CREATE INDEX IF NOT EXISTS idx_budgets_user_category_id ON budgets (user_id, category_id)',
     ],
   },
+  {
+    version: '005',
+    name: 'cloud_snapshots_and_quick_add_presets',
+    statements: [
+      'ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS net_worth_snapshots jsonb',
+      'ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS quick_add_presets jsonb',
+    ],
+  },
 ];
 
 export function computeMigrationChecksum(migration: SqlMigration): string {

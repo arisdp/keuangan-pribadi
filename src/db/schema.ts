@@ -257,6 +257,8 @@ export const userMasterConfigs = pgTable('user_master_configs', {
   fxRates: jsonb('fx_rates'),
   uiMode: text('ui_mode'),
   categoryMigrationVersion: integer('category_migration_version').notNull().default(0),
+  netWorthSnapshots: jsonb('net_worth_snapshots'),
+  quickAddPresets: jsonb('quick_add_presets'),
   syncRevision: integer('sync_revision').notNull().default(1),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

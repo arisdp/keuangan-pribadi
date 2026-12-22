@@ -2,12 +2,11 @@ import React, { useState, lazy, Suspense } from 'react';
 import { logger } from '../../utils/logger';
 import { apiFetch } from '../../apiClient';
 import { Transaction, CategoryBudget, Debt, EmergencyFundConfig, AIAnalysisResult, AIMonthlyComparisonResult, AICategoryConsolidationResult, CategoryConsolidationGroup, InvestmentAsset, Account, RecurringTransaction, SavingsGoal, InvestmentGoal, AppUiMode } from '../../types';
-import { Activity, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, ChevronRight, HelpCircle, TrendingUp, TrendingDown, Percent, PiggyBank, Wallet, Calendar, Scale, Layers, ArrowRight, GitMerge } from 'lucide-react';
+import { Activity, Loader2, ArrowRightLeft, ShieldCheck, AlertTriangle, ArrowUpRight, ArrowDownRight, CheckCircle2, TrendingUp, TrendingDown, PiggyBank, Wallet, Calendar, Scale, Layers, ArrowRight, GitMerge } from 'lucide-react';
 import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY, flattenCategoryHierarchy } from '../../categoryHierarchy';
-import { classifyTransaction, getAccountCreditBill, getCreditAccounts, isInternalTransfer, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../../utils/accountingEngine';
+import { classifyTransaction, isInternalTransfer, isOperatingExpense, isOperatingIncome, normalizeLedgerDateYYYYMMDD, parseLocalDate } from '../../utils/accountingEngine';
 import { computeEffectiveAprForDebt } from '../../utils/debtStrategyAnalytics';
 import { buildCategoryAnomalyTimeline } from '../../utils/anomalyDetection';
-import { formatterIDR } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
 import { buildUnifiedDebts } from '../../utils/unifiedDebts';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -1474,7 +1473,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                         }
                       />
                       <Tooltip
-                        formatter={(value: number, name: string) => [formatterIDR.format(Number(value) || 0), name]}
+                        formatter={(value, name) => [formatterIDR.format(Number(value) || 0), String(name ?? '')]}
                         contentStyle={{
                           borderRadius: '12px',
                           border: '1px solid #e2e8f0',

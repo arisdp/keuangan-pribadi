@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PassThrough } from 'node:stream';
+import type React from 'react';
+import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
+import { DEFAULT_CATEGORY_HIERARCHY } from '../categoryHierarchy';
+import { DEFAULT_COA_LIST } from '../coaUtils';
+import type { Account, Debt, Transaction } from '../types';
+import type { NetWorthSnapshot } from '../utils/portfolioValuationEngine';
+import type { QuickAddTemplate } from '../utils/quickAddEngine';
+import { AccountsTab } from './master/AccountsTab';
+import { MasterCategoryManager } from './master/MasterCategoryManager';
+import { QuickTransactionModal } from './modals/QuickTransactionModal';
+import { IntegrityReport } from './reports/IntegrityReport';
+import { ReportsTab } from './reports/ReportsTab';
+
+const SAMPLE_ACCOUNTS: Account[] = [
+  {
+    id: 'acc-bca',
+    name: 'BCA Tabungan Utama',
+    type: 'bank',
+    startingBalance: 20_000_000,
+    currentBalance: 25_000_000,
+    currency: 'IDR',
+  },
+  {
+    id: 'acc-cc',
+    name: 'BCA Visa Platinum',
+    type: 'credit-card',
+    startingBalance: 10_000_000,
+    creditLimit: 10_000_000,
+    currentBalance: 8_500_000,
+    usedLimit: 1_500_000,
+    dueDay: 15,
+    currency: 'IDR',
+  },
+];
+
+const SAMPLE_TRANSACTIONS: Transaction[] = [
+  {
+    id: 'tx-salary',
+    date: '2026-03-05',
+    accountId: 'acc-bca',
+    type: 'income',
+    category: 'Gaji & Tunjangan',
+    description: 'Gaji Maret',
+    amount: 10_000_000,
+  },
+  {
+    id: 'tx-food',
+    date: '2026-03-10',
+    accountId: 'acc-bca',
+    type: 'expense',
+    category: 'Makan & Minum',
+    description: 'Belanja bulanan',
+    amount: 5_000_000,
+  },
+  {
+    id: 'tx-cc-spend',
+    date: '2026-03-12',
+    accountId: 'acc-cc',
+    type: 'expense',
+    category: 'Belanja Pribadi',
+    description: 'Pembelian kartu kredit',
+    amount: 1_500_000,
+  },
+];
+
+test('UI Component: AccountsTab reconciles credit card balances without journalLines or COA warnings', () => {
+  const html = renderToStaticMarkup(
+    <AccountsTab
+      accounts={SAMPLE_ACCOUNTS}
+      transactions={SAMPLE_TRANSACTIONS}
+      journalLines={[]}
+      onUpdateAccountBalance={() => {}}
+      onAddAccountWithNumber={() => {}}
+      onDeleteAccount={() => {}}
+    />
+  );
+
+  assert.ok(html.includes('BCA Visa Platinum'), 'Expected credit card name rendered');
+  assert.ok(html.includes('Saldo Sesuai'), 'Expected reconciled credit card status badge');
+  assert.equal(html.includes('Cek COA'), false, 'Should not display retired COA warning');
+});
+
+function renderHtmlAsync(element: React.ReactElement): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const stream = new PassThrough();
+    stream.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+    stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    stream.on('error', reject);
+
+    const { pipe } = renderToPipeableStream(element, {
+      onAllReady() {
+        pipe(stream);
+      },
+      onError(err) {
+        reject(err);
+      },
+    });
+  });
+}
+
+test('UI Component: ReportsTab balance-sheet renders classical Neraca Saldo powered by Master Kategori without dev jargon', async () => {
+  const html = await renderHtmlAsync(
+    <ReportsTab
+      transactions={SAMPLE_TRANSACTIONS}
+      accounts={SAMPLE_ACCOUNTS}
+      journalLines={[]}
+      coaList={DEFAULT_COA_LIST}
+      budgets={[]}
+      debts={[]}
+      investments={[]}
+      emergencyTransactions={[]}
+      masterCategories={DEFAULT_CATEGORY_HIERARCHY}
+      initialReport="balance-sheet"
+      uiMode="advanced"
+    />
+  );
+
+  assert.ok(html.includes('Neraca Saldo'), 'Expected classical Neraca Saldo accounting table');
+  assert.ok(html.includes('Total Debit'), 'Expected Debit column footer');
+  assert.ok(html.includes('Total Kredit'), 'Expected Kredit column footer');
+  assert.ok(html.includes('SEIMBANG'), 'Expected balanced equation badge');
+  assert.equal(html.includes('Single Source of Truth'), false, 'Must not expose dev jargon');
+  assert.equal(html.includes('Verifikasi Mutasi Jujur'), false, 'Must not expose dev jargon');
+  assert.equal(html.includes('Master COA'), false, 'Must not reference retired Master COA');
+});
+
+test('UI Component: IntegrityReport displays Net Worth Roll-Forward audit and FX drift warnings cleanly', () => {
+  const priorSnapshot: NetWorthSnapshot = {
+    id: 'nws-2026-01-31',
+    date: '2026-01-31',
+    monthKey: '2026-01',
+    netWorth: 20_000_000,
+    totalAssets: 50_000_000,
+    totalDebts: 30_000_000,
+    liquidCash: 50_000_000,
+    investmentValue: 0,
+    fixedAssetValue: 0,
+    emergencyFundValue: 0,
+    source: 'manual',
+  };
+
+  // Manual debt drop (30M -> 10M) without any transaction + stale USD FX rate
+  const accountsWithFx: Account[] = [
+    {
+      id: 'acc-idr',
+      name: 'BCA Utama',
+      type: 'bank',
+      startingBalance: 35_000_000,
+      currentBalance: 35_000_000,
+      currency: 'IDR',
+    },
+    {
+      id: 'acc-usd',
+      name: 'Dompet USD',
+      type: 'bank',
+      startingBalance: 15_000_000,
+      currentBalance: 15_000_000,
+      currency: 'USD',
+      foreignBalance: 1000,
+      fxRateToIdr: 15_000,
+    },
+  ];
+  const editedDebts: Debt[] = [
+    {
+      id: 'debt-1',
+      name: 'Pinjaman KTA',
+      category: 'KTA',
+      balance: 10_000_000,
+      interestRate: 12,
+      minPayment: 2_000_000,
+      purpose: 'consumptive',
+    },
+  ];
+
+  const html = renderToStaticMarkup(
+    <IntegrityReport
+      accounts={accountsWithFx}
+      transactions={[]}
+      debts={editedDebts}
+      investments={[]}
+      masterCategories={DEFAULT_CATEGORY_HIERARCHY}
+      netWorthSnapshots={[priorSnapshot]}
+      fxRates={{ USD: 16_500 }}
+      onUpdateAccounts={() => {}}
+    />
+  );
+
+  assert.ok(html.includes('Pemeriksaan Konsistensi Data'));
+  assert.ok(html.includes('Pemeriksaan Perubahan Kekayaan Bersih'));
+  assert.ok(html.includes('Selisih Perubahan Kekayaan Bersih'));
+  assert.ok(html.includes('Kurs Rekening Valas'));
+  assert.equal(html.includes('Master COA'), false);
+});
+
+test('UI Component: MasterCategoryManager renders clean category hierarchy without retired COA sub-tabs', () => {
+  const html = renderToStaticMarkup(
+    <MasterCategoryManager
+      categories={DEFAULT_CATEGORY_HIERARCHY}
+      accounts={SAMPLE_ACCOUNTS}
+      transactions={SAMPLE_TRANSACTIONS}
+      onUpdateCategories={() => {}}
+      onResetToDefault={() => {}}
+    />
+  );
+
+  assert.ok(html.includes('Master Kategori'));
+  assert.equal(html.includes('Interactive D3 Tree'), false);
+  assert.equal(html.includes('Referensi Sheet Setup'), false);
+  assert.equal(html.includes('Pohon Relasi COA'), false);
+  assert.equal(html.includes('Buka Master COA'), false);
+});
+
+test('UI Component: QuickTransactionModal displays synced custom presets alongside 1-tap templates', () => {
+  const customPresets: QuickAddTemplate[] = [
+    {
+      id: 'tpl-1',
+      label: 'Token Listrik',
+      mode: 'expense',
+      amount: 200_000,
+      accountId: 'acc-bca',
+      category: 'Listrik & Air',
+      description: 'Beli token listrik',
+      createdAt: '2026-03-01T00:00:00.000Z',
+    },
+  ];
+
+  const html = renderToStaticMarkup(
+    <QuickTransactionModal
+      isOpen={true}
+      initialMode="expense"
+      accounts={SAMPLE_ACCOUNTS}
+      masterCategories={DEFAULT_CATEGORY_HIERARCHY}
+      quickAddPresets={customPresets}
+      onUpdateQuickAddPresets={() => {}}
+      onClose={() => {}}
+      onAddTransaction={() => true}
+      onTransferFunds={() => true}
+      onOpenFullForm={() => {}}
+    />
+  );
+
+  assert.ok(html.includes('Template 1-Ketuk'));
+  assert.ok(html.includes('Token Listrik'));
+  assert.ok(html.includes('Kopi'));
+  assert.equal(html.includes('\u2014'), false, 'No em dashes allowed in UI copy');
+});

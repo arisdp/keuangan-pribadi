@@ -117,6 +117,7 @@ import {
   toLocalYYYYMMDD,
 } from '../../utils/accountingEngine';
 import { getInvestmentEffectiveMarketValue } from '../../utils/goldPricing';
+import type { NetWorthSnapshot } from '../../utils/portfolioValuationEngine';
 import { formatterIDR } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
 import { TablePaginationBar, computePaginationSlice } from '../ui/TablePaginationBar';
@@ -156,6 +157,9 @@ interface ReportsTabProps {
   investments: InvestmentAsset[];
   emergencyTransactions: EmergencyFundTransaction[];
   fixedAssets?: FixedAsset[];
+  netWorthSnapshots?: NetWorthSnapshot[];
+  fxRates?: Record<string, number>;
+  onCaptureNetWorthSnapshot?: () => void;
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   taxConfig?: MasterTaxConfig;
@@ -180,6 +184,7 @@ interface ReportsTabProps {
   onRescanCoa?: () => CoaScanResult | void;
   initialReport?: string | null;
   onConsumeInitialReport?: () => void;
+  onActiveReportChange?: (reportId: string) => void;
   uiMode?: AppUiMode;
   onChangeUiMode?: (mode: AppUiMode) => void;
   pgSyncMeta?: {
@@ -201,6 +206,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   investments,
   emergencyTransactions,
   fixedAssets = [],
+  netWorthSnapshots = [],
+  fxRates,
+  onCaptureNetWorthSnapshot,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   kprCoaMapping,
   taxConfig = DEFAULT_TAX_CONFIG,
@@ -225,6 +233,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onRescanCoa,
   initialReport = null,
   onConsumeInitialReport,
+  onActiveReportChange,
   uiMode = 'advanced',
   onChangeUiMode,
   pgSyncMeta,
@@ -299,12 +308,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       });
   }, [isPersonalMode]);
 
-  // Sub-tab selection with non-blocking React transition
+  // Sub-tab selection with non-blocking React transition (honors deep-linked initialReport on first render)
   const [isReportPending, startReportTransition] = useTransition();
-  const [activeReport, setActiveReport] = useState<ReportId>(
-    isPersonalMode ? 'income-statement' : 'pivot-tree'
-  );
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<ReportCategoryId>('statements');
+  const [activeReport, setActiveReport] = useState<ReportId>(() => {
+    if (initialReport) {
+      const matched = reportItems.find((item) => item.id === initialReport);
+      if (matched) return matched.id;
+    }
+    return isPersonalMode ? 'income-statement' : 'pivot-tree';
+  });
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<ReportCategoryId>(() => {
+    if (initialReport) {
+      const matched = reportItems.find((item) => item.id === initialReport);
+      if (matched) return matched.category;
+    }
+    return 'statements';
+  });
 
   useEffect(() => {
     if (isPersonalMode && !PERSONAL_ESSENTIAL_REPORT_IDS.has(activeReport)) {
@@ -325,6 +344,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     }
     onConsumeInitialReport?.();
   }, [initialReport, onConsumeInitialReport]);
+
+  useEffect(() => {
+    onActiveReportChange?.(activeReport);
+  }, [activeReport, onActiveReportChange]);
   const [selectedIncomeMonthPoint, setSelectedIncomeMonthPoint] = useState<{
     monthKey: string;
     fullMonthLabel: string;
@@ -1485,6 +1508,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             coaList={coaList}
             masterCategories={masterCategories}
             investments={investments}
+            debts={debts}
+            budgets={budgets}
+            fixedAssets={fixedAssets}
+            emergencyTransactions={emergencyTransactions}
+            netWorthSnapshots={netWorthSnapshots}
+            fxRates={fxRates}
+            onCaptureNetWorthSnapshot={onCaptureNetWorthSnapshot}
             coaScanResult={coaScanResult}
             onRescanCoa={onRescanCoa}
             onOpenIntegrityModal={onOpenIntegrityModal}
@@ -2356,7 +2386,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         tickLine={false}
                       />
                       <Tooltip
-                        formatter={(val: number, name: string) => [formatterIDR.format(Number(val)), name]}
+                        formatter={(val, name) => [formatterIDR.format(Number(val) || 0), String(name ?? '')]}
                         contentStyle={{
                           backgroundColor: '#ffffff',
                           borderRadius: '12px',
@@ -2522,7 +2552,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                       <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b', fontWeight: 'bold' }} axisLine={false} tickLine={false} />
                       <YAxis tickFormatter={(val) => `Rp${(val / 1000000).toFixed(1)}Jt`} tick={{ fontSize: 10, fill: '#64748b', fontWeight: 'bold' }} axisLine={false} tickLine={false} width={70} />
-                      <Tooltip formatter={(val: number) => formatterIDR.format(val)} cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                      <Tooltip formatter={(val) => formatterIDR.format(Number(val) || 0)} cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
                       <Legend iconType="circle" wrapperStyle={{ fontSize: '10px', fontWeight: 'bold', paddingTop: '10px' }} />
                       <Bar dataKey="Tahun Ini" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="Tahun Lalu" fill="#94a3b8" radius={[4, 4, 0, 0]} />

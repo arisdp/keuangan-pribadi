@@ -12,7 +12,7 @@ import {
   Tag,
   Wallet,
 } from 'lucide-react';
-import { Account, Transaction, TransactionType } from '../../types';
+import { Account, Transaction } from '../../types';
 import { toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
 

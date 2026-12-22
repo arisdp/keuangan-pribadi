@@ -72,22 +72,6 @@ interface FixedAssetSectionProps {
   showCombinedBanner?: boolean;
 }
 
-const FIXED_ASSET_CATEGORIES: FixedAssetCategory[] = [
-  'Properti & Tanah',
-  'Kendaraan',
-  'Elektronik & Perangkat',
-  'Mesin & Usaha',
-  'Barang Berharga & Koleksi',
-  'Lainnya',
-];
-
-const RATE_PRESETS: Array<{ label: string; rate: number; category?: FixedAssetCategory }> = [
-  { label: '+5%/thn Properti', rate: 5, category: 'Properti & Tanah' },
-  { label: '-10%/thn Kendaraan', rate: -10, category: 'Kendaraan' },
-  { label: '-20%/thn Elektronik', rate: -20, category: 'Elektronik & Perangkat' },
-  { label: '0%/thn Tetap', rate: 0 },
-];
-
 const DEFAULT_RATE_BY_CATEGORY: Record<FixedAssetCategory, number> = {
   'Properti & Tanah': 5,
   Kendaraan: -10,

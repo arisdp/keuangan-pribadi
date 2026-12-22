@@ -29,7 +29,7 @@ Setiap daun kategori pada `masterCategories` memiliki:
 ### 2.2 Resolusi Kategori O(1) & Migrasi Idempoten (`v1`)
 - **`buildCategoryLookupIndex(hierarchy)`** (berbasis `WeakMap` cache) + **`resolveCategoryReference({ categoryId, category, type }, hierarchy)`** mencocokkan referensi transaksi/anggaran secara deterministik dengan urutan: (1) `categoryId` persis → (2) nama aktif *case-insensitive* → (3) `aliases` historis → (4) fallback aman tanpa kehilangan nominal.
 - **`migrateWorkspaceToCategorySingleReference()`** (`src/utils/categoryMigrationEngine.ts`, `CURRENT_CATEGORY_MIGRATION_VERSION = 1`) dijalankan otomatis & idempoten saat login PostgreSQL maupun pemulihan backup terenkripsi: menormalisasi pohon kategori, mengisi `categoryId` pada transaksi/anggaran/rutin/target lama, dan mengisi `financialImpact` (`'income' | 'expense' | 'neutral'`) pada entri penyesuaian/pembalik lama.
-- **Status Modul COA Lama**: `src/coaUtils.ts` dan `src/utils/accountingLedger.ts` sudah tidak dipakai oleh mesin laporan, neraca, tutup buku, maupun ekspor. Sebagian utilitas kompatibilitas (`MasterChangeLog` dan pemindaian lama di `App.tsx`/`MasterKprPresetsPanel.tsx`) masih dipertahankan untuk migrasi data lama dan dijadwalkan pensiun pada tahap pembersihan berikutnya.
+- **Status Modul COA Lama**: `src/coaUtils.ts` dan `src/utils/accountingLedger.ts` tidak lagi dipanggil oleh mesin laporan, neraca, tutup buku, pembuatan transaksi baru, maupun startup `App.tsx`; komponen COA mati (`D3CoaInteractiveTree.tsx` dan `MasterSetupSheetReferencePanel.tsx`) telah dihapus dari repositori.
 
 ---
 
@@ -182,10 +182,12 @@ Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun te
 
 ---
 
-## 11. Audit Integritas Buku Besar Dompet & Kategori (`auditLedgerIntegrity`, `calculateAccountGLBalance` & `calculateCategoryLedgerBalances`)
+## 11. Audit Integritas Buku Besar Dompet, Net Worth Roll-Forward, Valas, & Kategori (`auditLedgerIntegrity`, `auditNetWorthRollForward`, `auditMultiCurrencyExposure`)
 
 1. **`calculateAccountGLBalance(account, transactions)`**: Merekonstruksi saldo akhir buku besar setiap dompet/rekening dari `startingBalance` ditambah/dikurangi seluruh `getTransactionAccountDelta()` yang merujuk rekening tersebut.
-2. **`auditLedgerIntegrity(transactions, accounts)`** & **`auditMasterDataHealth(...)`**: Memeriksa:
+2. **`auditNetWorthRollForward(...)` (`src/utils/netWorthRollForwardAudit.ts`)**: Membandingkan perubahan kekayaan bersih aktual sejak snapshot sebelumnya (`currentNetWorth - baselineSnapshot.netWorth`) terhadap perubahan yang dapat dijelaskan transaksi periode tersebut (`operatingSurplus + equityInjections + valuationDelta`). Jika saldo utang, dana darurat, atau dompet diubah manual tanpa transaksi, selisih tak terjelaskan langsung dilaporkan di `IntegrityReport`.
+3. **`auditMultiCurrencyExposure(accounts, fxRates)` (`src/utils/netWorthRollForwardAudit.ts`)**: Memeriksa setiap rekening valas non-IDR (`foreignBalance * currentFxRate` vs `currentBalance`), menyertakan `fxExposure` pada hasil `calculateBalanceSheet()`, dan menyediakan perbaikan 1 klik di `IntegrityReport` saat kurs berubah.
+4. **`auditLedgerIntegrity(transactions, accounts)`** & **`auditMasterDataHealth(...)`**: Memeriksa:
    - Selisih antara saldo `currentBalance` dompet vs saldo rekonstruksi mutasi (`calculateAccountGLBalance`).
    - Transaksi yatim (*orphan*) yang merujuk `accountId` tidak valid atau kosong.
    - Duplikat ID dan duplikat identik harian (*same-day duplicate*).

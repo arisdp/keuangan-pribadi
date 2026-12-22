@@ -898,9 +898,9 @@ export const KprAmortizationChart: React.FC<KprAmortizationChartProps> = ({
                         ))}
                       </Pie>
                       <Tooltip
-                        formatter={(value: number | string, name: string) => [
-                          formatterIDR.format(Number(value)),
-                          name,
+                        formatter={(value, name) => [
+                          formatterIDR.format(Number(value) || 0),
+                          String(name ?? ''),
                         ]}
                         contentStyle={{
                           borderRadius: '10px',

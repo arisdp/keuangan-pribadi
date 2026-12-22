@@ -402,10 +402,10 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </div>
             <div>
               <h3 className="text-base font-extrabold text-slate-900">
-                Konfigurasi Master Data KPR, Suku Bunga & Pemetaan COA
+                Pengaturan Preset KPR &amp; Skema Bunga
               </h3>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Kelola pemetaan akun Chart of Accounts (COA) khusus KPR, paket suku bunga, komponen biaya akad awal, serta simulasi jurnal double-entry.
+                Kelola paket suku bunga KPR, komponen biaya akad awal, dan kategori transaksi KPR.
               </p>
             </div>
           </div>
@@ -417,8 +417,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 onSyncKprMasterData();
                 showToast({
                   type: 'success',
-                  title: 'Master Data KPR Disinkronkan',
-                  message: 'Kode COA KPR dan kategori transaksi KPR telah dipastikan lengkap.',
+                  title: 'Kategori KPR Diselaraskan',
+                  message: 'Kategori transaksi KPR telah dipastikan tersedia di Master Kategori.',
                 });
               }}
               className="px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -738,10 +738,10 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h5 className="text-xs font-extrabold text-slate-800">
-                Simulasi Dampak Jurnal Akuntansi KPR (Double-Entry Preview)
+                Simulasi Rincian Biaya &amp; Pencatatan KPR
               </h5>
               <p className="text-xs text-slate-500">
-                Memeriksa keakuratan akun Debit &amp; Kredit sebelum transaksi KPR atau akrual dicatat.
+                Lihat estimasi DP, biaya akad, dan pemisahan pokok serta bunga KPR sebelum transaksi dicatat.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -774,10 +774,9 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-200">
-                  <th className="py-2.5 px-3">Peristiwa Jurnal KPR</th>
+                  <th className="py-2.5 px-3">Komponen Transaksi KPR</th>
                   <th className="py-2.5 px-3">Kategori</th>
-                  <th className="py-2.5 px-3">Akun Debit (Dr)</th>
-                  <th className="py-2.5 px-3">Akun Kredit (Cr)</th>
+                  <th className="py-2.5 px-3">Dampak Laporan</th>
                   <th className="py-2.5 px-3 text-right">Estimasi Nominal</th>
                 </tr>
               </thead>
@@ -790,11 +789,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                     <td className="py-2.5 px-3 text-slate-600 font-medium">
                       {line.category}
                     </td>
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-emerald-700 font-bold">
-                      {line.debitCode} · {line.debitName}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-rose-700 font-bold">
-                      {line.creditCode} · {line.creditName}
+                    <td className="py-2.5 px-3 text-xs text-slate-600">
+                      {line.debitName} / {line.creditName}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums font-extrabold text-slate-900 whitespace-nowrap">
                       {formatterIDR.format(line.amount)}
@@ -815,7 +811,7 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               Katalog Preset Skema Bunga &amp; Biaya Akad Awal KPR ({presets.length})
             </h4>
             <p className="text-xs text-slate-500">
-              Setiap preset memuat tenor, DP, struktur bunga, biaya appraisal/provisi/notaris/BPHTB/asuransi, serta override COA opsional untuk Kalkulator KPR.
+              Setiap preset memuat tenor, DP, struktur bunga, serta rincian biaya appraisal, provisi, notaris, BPHTB, dan asuransi untuk Kalkulator KPR.
             </p>
           </div>
 

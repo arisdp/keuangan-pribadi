@@ -2,7 +2,7 @@ import React from 'react';
 import { Account, Debt, FixedAsset, FixedAssetAdjustment, InvestmentAsset, InvestmentGoal, Transaction } from '../../types';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend, BarChart, Bar } from 'recharts';
-import { TrendingUp, Wallet, ArrowUpRight, ArrowDownLeft, Info, Activity, Landmark, Edit2, Check, X, BarChart2, Layers, Plus, Calculator, RefreshCw, Coins, History, FileSpreadsheet, FileText, Download, DollarSign, Percent, Gift, Target, AlertTriangle } from 'lucide-react';
+import { TrendingUp, Activity, Landmark, Edit2, Check, X, BarChart2, Layers, Plus, Calculator, RefreshCw, Coins, History, FileSpreadsheet, FileText, Gift, Target, AlertTriangle } from 'lucide-react';
 import { AIDiversificationModal } from '../modals/AIDiversificationModal';
 import { PriceHistoryModal } from '../modals/PriceHistoryModal';
 import { InvestmentSimulationCalculator } from './InvestmentSimulationCalculator';
@@ -112,7 +112,6 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
   const [editPurchaseUnitPrice, setEditPurchaseUnitPrice] = React.useState<number>(0);
   const [editCurrentUnitPrice, setEditCurrentUnitPrice] = React.useState<number>(0);
   const [editMarketBuyPrice, setEditMarketBuyPrice] = React.useState<number>(0);
-  const [editDividendsOrInterest, setEditDividendsOrInterest] = React.useState<number>(0);
 
   // Quick Price Update State
   const [updatePriceAssetId, setUpdatePriceAssetId] = React.useState<string | null>(null);
@@ -1131,10 +1130,13 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(val: number, name: string) => [
-                        `${formatterIDR.format(val)} (${pieTotalValue > 0 ? ((val / pieTotalValue) * 100).toFixed(1) : 0}%)`,
-                        name
-                      ]}
+                      formatter={(val, name) => {
+                        const num = Number(val) || 0;
+                        return [
+                          `${formatterIDR.format(num)} (${pieTotalValue > 0 ? ((num / pieTotalValue) * 100).toFixed(1) : 0}%)`,
+                          String(name ?? '')
+                        ];
+                      }}
                       contentStyle={{ background: '#0f172a', color: '#fff', borderRadius: '10px', fontSize: '11px', border: '1px solid #334155' }}
                     />
                   </PieChart>
@@ -1329,7 +1331,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                     tick={{ fontSize: 10, fill: '#64748b' }}
                   />
                   <Tooltip 
-                    formatter={(value: number) => [formatterIDR.format(value), '']}
+                    formatter={(value) => [formatterIDR.format(Number(value) || 0), '']}
                     contentStyle={{ background: '#0f172a', color: '#fff', borderRadius: '8px', fontSize: '11px' }}
                   />
                   <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
@@ -1517,9 +1519,9 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                         domain={['auto', 'auto']}
                       />
                       <Tooltip 
-                        formatter={(value: number, name: string) => [
-                          `${formatterIDR.format(value)}${lineChartMode === 'unitPrice' ? ' / Unit' : ''}`,
-                          name
+                        formatter={(value, name) => [
+                          `${formatterIDR.format(Number(value) || 0)}${lineChartMode === 'unitPrice' ? ' / Unit' : ''}`,
+                          String(name ?? '')
                         ]}
                         labelFormatter={(label) => `Tanggal: ${label}`}
                         contentStyle={{ background: '#0f172a', color: '#fff', borderRadius: '10px', fontSize: '11px', border: '1px solid #334155' }}

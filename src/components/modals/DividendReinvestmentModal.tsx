@@ -1191,9 +1191,9 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
                         width={56}
                       />
                       <Tooltip
-                        formatter={(value: number, name: string) => [
-                          formatterIDR.format(value),
-                          name,
+                        formatter={(value, name) => [
+                          formatterIDR.format(Number(value) || 0),
+                          String(name ?? ''),
                         ]}
                         contentStyle={{
                           borderRadius: '10px',

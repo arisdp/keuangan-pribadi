@@ -1,7 +1,17 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { Account, Transaction, InvestmentAsset, Debt, CategoryBudget } from '../../types';
+import {
+  Account,
+  Transaction,
+  InvestmentAsset,
+  Debt,
+  CategoryBudget,
+  FixedAsset,
+  EmergencyFundTransaction,
+} from '../../types';
 import { CategoryNode, resolveCategoryReference } from '../../categoryHierarchy';
 import type { AccountCOA, CoaScanResult } from '../../coaUtils';
+import type { NetWorthSnapshot } from '../../utils/portfolioValuationEngine';
+import { revalueForeignCurrencyAccounts } from '../../utils/currencyFxEngine';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -18,6 +28,8 @@ import {
 
 import {
   auditLedgerIntegrity,
+  auditMultiCurrencyExposure,
+  auditNetWorthRollForward,
   calculateAccountGLBalance,
   reassignOrphanTransactionWithBalanceSync,
   removeDuplicateTransactionsWithBalanceSync,
@@ -46,7 +58,8 @@ export interface DiscrepancyItem {
     | 'remove-orphan-tx'
     | 'remove-duplicate-tx'
     | 'add-missing-cat'
-    | 'reconcile-investment';
+    | 'reconcile-investment'
+    | 'revalue-fx-accounts';
   payload?: any;
 }
 
@@ -55,11 +68,16 @@ interface IntegrityReportProps {
   transactions: Transaction[];
   coaList?: AccountCOA[];
   investments?: InvestmentAsset[];
+  fixedAssets?: FixedAsset[];
+  emergencyTransactions?: EmergencyFundTransaction[];
+  netWorthSnapshots?: NetWorthSnapshot[];
+  fxRates?: Record<string, number>;
   masterCategories?: CategoryNode[];
   debts?: Debt[];
   budgets?: CategoryBudget[];
   onOpenIntegrityModal?: () => void;
   onOpenModalFix?: () => void;
+  onCaptureNetWorthSnapshot?: () => void;
   onHarmonizeCategories?: (missingCategories: string[]) => void;
   onUpdateAccounts?: (updatedAccounts: Account[]) => void;
   onUpdateTransactions?: (updatedTransactions: Transaction[]) => void;
@@ -74,11 +92,16 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
   transactions = [],
   coaList,
   investments = [],
+  fixedAssets = [],
+  emergencyTransactions = [],
+  netWorthSnapshots = [],
+  fxRates,
   masterCategories = [],
   debts = [],
   budgets = [],
   onOpenIntegrityModal,
   onOpenModalFix,
+  onCaptureNetWorthSnapshot,
   onHarmonizeCategories,
   onUpdateAccounts,
   onUpdateTransactions,
@@ -116,7 +139,38 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     return names;
   }, [masterCategories]);
 
-  // Comprehensive Discrepancy Scanning Engine (100% Category + Wallet Integrity, zero COA penalties)
+  const rollForwardAudit = useMemo(
+    () =>
+      auditNetWorthRollForward({
+        accounts,
+        transactions,
+        debts,
+        investments,
+        fixedAssets,
+        emergencyTransactions,
+        snapshots: netWorthSnapshots,
+        masterCategories,
+        fxRates,
+      }),
+    [
+      accounts,
+      transactions,
+      debts,
+      investments,
+      fixedAssets,
+      emergencyTransactions,
+      netWorthSnapshots,
+      masterCategories,
+      fxRates,
+    ]
+  );
+
+  const fxExposureAudit = useMemo(
+    () => auditMultiCurrencyExposure(accounts, fxRates),
+    [accounts, fxRates]
+  );
+
+  // Comprehensive Discrepancy Scanning Engine (100% Category + Wallet + Equity Roll-Forward + FX)
   const discrepancies = useMemo<DiscrepancyItem[]>(() => {
     const list: DiscrepancyItem[] = [];
     const safeAccounts = Array.isArray(accounts) ? accounts : [];
@@ -407,8 +461,59 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       }
     });
 
+    // 5. NET WORTH ROLL-FORWARD AUDIT (detects unrecorded changes to debts/emergency/wallets between snapshots)
+    if (rollForwardAudit.status === 'discrepancy') {
+      const absVar = Math.abs(rollForwardAudit.unexplainedVariance);
+      list.push({
+        id: `disc-nw-rollforward-${rollForwardAudit.baselineDate || 'period'}`,
+        category: 'accounts',
+        severity: absVar >= 100000 ? 'critical' : 'warning',
+        title: `Selisih Perubahan Kekayaan Bersih sejak ${rollForwardAudit.baselineDate}`,
+        description: `${rollForwardAudit.summary}${
+          rollForwardAudit.possibleCauses.length > 0
+            ? ` Kemungkinan penyebab: ${rollForwardAudit.possibleCauses[0]}`
+            : ''
+        }`,
+        affectedRecordName: `Snapshot ${rollForwardAudit.baselineDate} ke ${rollForwardAudit.asOfDate}`,
+        expectedValue: formatterIDR.format(rollForwardAudit.expectedNetWorthChange),
+        actualValue: formatterIDR.format(rollForwardAudit.observedNetWorthChange),
+        variance: rollForwardAudit.unexplainedVariance,
+        autoFixable: false,
+      });
+    }
+
+    // 6. MULTI-CURRENCY (VALAS) FX CONSISTENCY CHECK
+    fxExposureAudit.unrevaluedAccounts.forEach((fxItem) => {
+      list.push({
+        id: `disc-fx-drift-${fxItem.accountId}`,
+        category: 'accounts',
+        severity: Math.abs(fxItem.driftIdr) >= 100000 ? 'warning' : 'info',
+        title: `Kurs Rekening Valas "${fxItem.accountName}" (${fxItem.currency}) Perlu Diperbarui`,
+        description: `Saldo ${fxItem.foreignBalance.toLocaleString('id-ID')} ${fxItem.currency} tercatat Rp ${fxItem.recordedIdrBalance.toLocaleString('id-ID')}, sedangkan nilai berdasarkan kurs aktif Rp ${fxItem.currentFxRate.toLocaleString('id-ID')} adalah Rp ${fxItem.expectedIdrBalance.toLocaleString('id-ID')}.`,
+        affectedRecordName: fxItem.accountName,
+        affectedRecordId: fxItem.accountId,
+        expectedValue: formatterIDR.format(fxItem.expectedIdrBalance),
+        actualValue: formatterIDR.format(fxItem.recordedIdrBalance),
+        variance: fxItem.driftIdr,
+        autoFixable: Boolean(onUpdateAccounts && fxRates),
+        fixType: 'revalue-fx-accounts',
+      });
+    });
+
     return list;
-  }, [accounts, transactions, investments, debts, budgets, masterCategories, allMasterCategoryNames]);
+  }, [
+    accounts,
+    transactions,
+    investments,
+    debts,
+    budgets,
+    masterCategories,
+    allMasterCategoryNames,
+    rollForwardAudit,
+    fxExposureAudit,
+    onUpdateAccounts,
+    fxRates,
+  ]);
 
   // Handle Manual Trigger for Re-scan
   const handleTriggerReScan = () => {
@@ -541,6 +646,12 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       );
       onUpdateInvestments(updated);
       showToast(`Nilai pasar investasi "${item.affectedRecordName}" disesuaikan ke ${formatterIDR.format(targetBalance)}.`);
+    } else if (item.fixType === 'revalue-fx-accounts' && onUpdateAccounts && fxRates) {
+      const { accounts: revalued, revaluedCount } = revalueForeignCurrencyAccounts(accounts, fxRates);
+      if (revaluedCount > 0) {
+        onUpdateAccounts(revalued);
+        showToast(`Kurs ${revaluedCount} rekening valas berhasil diperbarui ke kurs aktif.`);
+      }
     }
   };
 
@@ -575,6 +686,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       updatedAccounts = dedupRes.updatedAccounts;
     }
 
+    let shouldRevalueFx = false;
     fixableItems.forEach((item) => {
       if (item.fixType === 'reconcile-account') {
         // Selisih saldo dompet diselesaikan melalui penyesuaian berbukti agar jejak audit tetap rapi.
@@ -584,8 +696,15 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
         updatedInvestments = updatedInvestments.map((inv) =>
           inv.id === item.payload.investmentId ? { ...inv, balance: item.payload.targetBalance } : inv
         );
+      } else if (item.fixType === 'revalue-fx-accounts') {
+        shouldRevalueFx = true;
       }
     });
+
+    if (shouldRevalueFx && fxRates) {
+      const revalued = revalueForeignCurrencyAccounts(updatedAccounts, fxRates);
+      updatedAccounts = revalued.accounts;
+    }
 
     if (onUpdateAccounts && updatedAccounts !== accounts) {
       onUpdateAccounts(updatedAccounts);
@@ -748,6 +867,65 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
           </div>
         </div>
 
+        {/* Net Worth Roll-Forward & Valas Consistency Strip */}
+        <div className="p-4 bg-slate-800/70 rounded-xl border border-slate-700/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-slate-200">
+                Pemeriksaan Perubahan Kekayaan Bersih
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-md font-bold text-xs ${
+                  rollForwardAudit.status === 'consistent'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    : rollForwardAudit.status === 'discrepancy'
+                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                    : 'bg-slate-700 text-slate-300 border border-slate-600'
+                }`}
+              >
+                {rollForwardAudit.status === 'consistent'
+                  ? 'Konsisten'
+                  : rollForwardAudit.status === 'discrepancy'
+                  ? `Selisih ${formatterIDR.format(Math.abs(rollForwardAudit.unexplainedVariance))}`
+                  : 'Menunggu Snapshot Awal'}
+              </span>
+              {fxExposureAudit.hasForeignAccounts && (
+                <span
+                  className={`px-2 py-0.5 rounded-md font-bold text-xs ${
+                    fxExposureAudit.unrevaluedAccounts.length === 0
+                      ? 'bg-blue-500/20 text-blue-200 border border-blue-500/30'
+                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  }`}
+                >
+                  Valas: {fxExposureAudit.foreignAccountCount} rekening
+                  {fxExposureAudit.unrevaluedAccounts.length > 0
+                    ? ` (${fxExposureAudit.unrevaluedAccounts.length} kurs berubah)`
+                    : ' (kurs sesuai)'}
+                </span>
+              )}
+            </div>
+            <p className="text-slate-300 leading-relaxed">{rollForwardAudit.summary}</p>
+            {rollForwardAudit.hasSnapshotBaseline && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300 font-mono tabular-nums pt-0.5">
+                <span>Aktual: {formatterIDR.format(rollForwardAudit.observedNetWorthChange)}</span>
+                <span>Surplus: {formatterIDR.format(rollForwardAudit.operatingSurplus)}</span>
+                <span>Valuasi Aset: {formatterIDR.format(rollForwardAudit.valuationDelta)}</span>
+                <span>Selisih: {formatterIDR.format(rollForwardAudit.unexplainedVariance)}</span>
+              </div>
+            )}
+          </div>
+
+          {rollForwardAudit.status === 'baseline_needed' && onCaptureNetWorthSnapshot && (
+            <button
+              type="button"
+              onClick={onCaptureNetWorthSnapshot}
+              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg transition cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              Simpan Snapshot Sekarang
+            </button>
+          )}
+        </div>
+
         {/* Auto-Fix Banner Action */}
         {metrics.fixableCount > 0 && (
           <div className="p-4 bg-emerald-950/70 border border-emerald-500/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -756,7 +934,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
               <div>
                 <strong className="text-emerald-300 font-bold">Perbaikan Otomatis Tersedia</strong>
                 <p className="text-slate-300 text-xs">
-                  Sistem menemukan <strong>{metrics.fixableCount} anomali</strong> yang dapat disinkronkan secara otomatis (rekonsiliasi saldo GL, hapus transaksi yatim, & daftarkan kategori).
+                  Sistem menemukan <strong>{metrics.fixableCount} temuan</strong> yang dapat dirapikan otomatis (perbarui kurs valas, hapus transaksi ganda/tanpa rekening, dan daftarkan kategori).
                 </p>
               </div>
             </div>

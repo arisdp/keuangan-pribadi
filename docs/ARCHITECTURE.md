@@ -15,9 +15,9 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── src/AppShell.tsx    -> Entry Auth Shell ringan (lazy-load App.tsx) |
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
 |  ├── src/App.tsx         -> Orchestrator State Global + Migrasi Kategori v1 + RBAC |
-|  ├── src/hooks/          -> 11 custom hooks (sync, pagination, domain handlers)   |
-|  ├── src/utils/          -> 65 modul (accountingEngine, categoryMigration, Sankey)|
-|  └── src/components/     -> 130 komponen UI, D3 Sankey, & Audit Pribadi           |
+|  ├── src/hooks/          -> 13 custom hooks (routing/modals, master config, sync) |
+|  ├── src/utils/          -> 68 modul (accountingEngine, rollForwardAudit, routing)|
+|  └── src/components/     -> 128 komponen UI, D3 Sankey, & Audit Pribadi           |
 +------------------------------------+------------------------------------+
                                      | HTTP JSON + Cookie HttpOnly (nw_session)
                                      v
@@ -29,13 +29,13 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── /api/* AI (`src/server/aiRoutes.ts` -> `src/server/ai/*`)          |
 |  │     └── @google/genai (23 endpoints modular)                         |
 |  └── /api/db/* (`src/server/api.ts` -> auth, sync, transactions,        |
-|        receipts + rbacMiddleware + syncDomainPlanner + migrations 001-4)|
+|        receipts + rbacMiddleware + syncDomainPlanner + migrations 001-5)|
 |        └── Drizzle ORM + pg Pool (`src/db/index.ts`, `src/db/schema.ts`)|
 +------------------------------------+------------------------------------+
                                      | SSL (sslmode=require)
                                      v
 +-------------------------------------------------------------------------+
-| Neon PostgreSQL (21 Skema Tabel + schema_migrations `001`–`004`)        |
+| Neon PostgreSQL (21 Skema Tabel + schema_migrations `001` sampai `005`) |
 +-------------------------------------------------------------------------+
 ```
 
@@ -57,7 +57,8 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
      - Mengikat seluruh transaksi historis, anggaran, transaksi rutin, dan target tabungan ke `categoryId` stabil serta mengisi `financialImpact` untuk entri `subledger_posting` dan `reversal`.
      - Jika ada data lama yang baru ditingkatkan (`report.changed`), state otomatis dijadwalkan untuk tersimpan satu kali kembali ke PostgreSQL dengan `categoryMigrationVersion = 1`.
    - Menjalankan `syncKprDebtsToFixedAssets()` (`src/utils/accountingEngine.ts`) untuk menyinkronkan nilai ekuitas properti KPR terhadap sisa pokok utang KPR.
-   - Menghitung lencana indikator **Audit Data & Saldo** pada header dari anomali transaksi dan selisih saldo dompet (tanpa menghitung duplikat COA). Catatan: pemanggilan lama `validateMasterIntegrityOnLoad()` dan `scanCoaDuplicatesAndUnused()` masih dipertahankan sementara di `App.tsx` untuk kompatibilitas migrasi dan dijadwalkan pensiun pada tahap pembersihan berikutnya.
+   - Menghitung lencana indikator **Audit Data & Saldo** pada header langsung dari `auditLedgerIntegrity()` dan selisih saldo dompet tanpa memanggil pemindaian COA lama (`validateMasterIntegrityOnLoad` dan `scanCoaDuplicatesAndUnused` sudah dipensiunkan dari `App.tsx`, beserta penghapusan dua tab/berkas komponen COA mati `D3CoaInteractiveTree.tsx` dan `MasterSetupSheetReferencePanel.tsx`).
+   - Menyinkronkan tab aktif dan sub-laporan dengan URL hash browser (`#/dashboard`, `#/reports/balance-sheet`, dst.) melalui `src/utils/appRouting.ts` dan `src/hooks/useAppNavigationAndModals.ts` sehingga tombol Back/Forward dan muat ulang halaman mempertahankan posisi pengguna, sementara state konfigurasi master & snapshot/preset diekstrak ke `src/hooks/useMasterConfigState.ts`.
 
 ---
 
@@ -91,7 +92,8 @@ Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
 ## 4. Persistensi Cloud Single Source of Truth & Cadangan Portabel
 
 ### 4.1 Neon PostgreSQL Single Source of Truth & Preferensi Ringan (`src/utils/secureStorage.ts`)
-- **Seluruh data finansial pribadi dan konfigurasi master** (rekening, transaksi dengan `categoryId` & `financialImpact`, lampiran struk `receipt_attachments`, anggaran dengan `categoryId`, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target tabungan dengan `categoryId`, `masterCategories` + `categoryMigrationVersion`, preset KPR, katalog referensi, serta tabel Tutup Buku & Arsip Audit Pribadi) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `dirtyDomains`, `SELECT ... FOR UPDATE` pada `syncRevision` HTTP `409`, & validasi Period Lock HTTP `422`).
+- **Seluruh data finansial pribadi dan konfigurasi master** (rekening, transaksi dengan `categoryId` & `financialImpact`, lampiran struk `receipt_attachments`, anggaran dengan `categoryId`, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target tabungan dengan `categoryId`, `masterCategories` + `categoryMigrationVersion`, `netWorthSnapshots`, `quickAddPresets`, preset KPR, katalog referensi, serta tabel Tutup Buku & Arsip Audit Pribadi) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `dirtyDomains`, jalur CRUD transaksi tunggal inkremental `POST/PATCH/DELETE /api/db/transactions` via `incrementalSyncPlanner.ts`, `SELECT ... FOR UPDATE` pada `syncRevision` HTTP `409`, & validasi Period Lock HTTP `422`).
+- **Migrasi Otomatis Data Browser Lama**: Jika akun lama masih menyimpan `netWorthSnapshots` atau `quickAddPresets` di `localStorage` saat kolom PostgreSQL kosong, aplikasi memindahkannya satu kali secara otomatis ke PostgreSQL tanpa kehilangan riwayat.
 - **Jalur Sinkronisasi Bebas COA**: `App.tsx` tidak lagi membangkitkan atau mengirim `journalEntries`/`journalLines` COA pada payload `POST /api/db/sync`; di sisi server, `syncRoutes.ts` hanya menyentuh tabel jurnal warisan apabila payload eksplisit dikirim (`hasJournalPayload`), sehingga baris historis lama di database tetap aman tanpa ditimpa maupun dihapus.
 - **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Ringkas** vs **Mode Lengkap**, `appUiMode`).
 - Untuk detail penuh protokol sinkronisasi, lihat **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)**.

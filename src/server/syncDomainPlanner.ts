@@ -52,6 +52,8 @@ const MASTER_CONFIG_DOMAIN_KEYS = new Set([
   'fxRates',
   'uiMode',
   'categoryMigrationVersion',
+  'netWorthSnapshots',
+  'quickAddPresets',
 ]);
 
 const DIRECT_DOMAIN_TO_GROUP: Record<string, SyncTableGroup> = {

@@ -1,10 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRightLeft, ArrowDownLeft, ArrowUpRight, ExternalLink, X } from 'lucide-react';
+import { ArrowRightLeft, ArrowDownLeft, ArrowUpRight, BookmarkPlus, ExternalLink, X } from 'lucide-react';
 import type { Account, Transaction, TransactionType } from '../../types';
 import type { CategoryNode } from '../../categoryHierarchy';
 import { flattenCategoryHierarchy } from '../../categoryHierarchy';
 import { formatCurrencyIDR } from '../../utils/formatters';
 import { toLocalYYYYMMDD } from '../../utils/accountingEngine';
+import {
+  removeQuickAddTemplate,
+  QuickAddTemplate,
+  sortQuickAddTemplates,
+  upsertQuickAddTemplate,
+} from '../../utils/quickAddEngine';
 import { showToast } from '../../utils/toast';
 import type { AddTransactionInput } from '../../hooks/useTransactionCreationHandler';
 
@@ -16,6 +22,8 @@ export interface QuickTransactionModalProps {
   accounts: Account[];
   masterCategories: CategoryNode[];
   recentTransactions?: Transaction[];
+  quickAddPresets?: QuickAddTemplate[];
+  onUpdateQuickAddPresets?: (next: QuickAddTemplate[]) => void;
   onClose: () => void;
   onAddTransaction: (tx: AddTransactionInput) => boolean;
   onTransferFunds: (
@@ -96,6 +104,8 @@ export const QuickTransactionModal: React.FC<QuickTransactionModalProps> = ({
   accounts,
   masterCategories,
   recentTransactions = [],
+  quickAddPresets = [],
+  onUpdateQuickAddPresets,
   onClose,
   onAddTransaction,
   onTransferFunds,
@@ -306,14 +316,84 @@ export const QuickTransactionModal: React.FC<QuickTransactionModalProps> = ({
             })}
           </div>
 
-          {/* 1-Tap Routine Templates (Expense only) */}
-          {kind === 'expense' && (
-            <div className="space-y-1.5">
+          {/* 1-Tap Routine Templates & Synced Custom Presets */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">
                 Template 1-Ketuk
               </p>
-              <div className="flex flex-wrap gap-1.5">
-                {ONE_TAP_EXPENSE_TEMPLATES.map((tpl) => (
+              {onUpdateQuickAddPresets && numericAmount > 0 && accountId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const label = (description.trim() || category || (kind === 'transfer' ? 'Transfer Cepat' : 'Transaksi')).slice(0, 28);
+                    const next = upsertQuickAddTemplate(quickAddPresets, {
+                      label,
+                      mode: kind,
+                      amount: numericAmount,
+                      accountId,
+                      toAccountId: kind === 'transfer' ? toAccountId : undefined,
+                      category: kind === 'transfer' ? undefined : category,
+                      description: description.trim() || label,
+                    });
+                    onUpdateQuickAddPresets(next);
+                    showToast({
+                      type: 'success',
+                      title: 'Preset Tersimpan',
+                      message: `Template "${label}" disimpan dan sinkron di semua perangkat.`,
+                      duration: 2800,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer"
+                >
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  <span>Simpan Preset</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {sortQuickAddTemplates(quickAddPresets)
+                .filter((tpl) => tpl.mode === kind)
+                .map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50/70 overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAmountStr(formatThousandInput(tpl.amount));
+                        if (tpl.accountId) setAccountId(tpl.accountId);
+                        if (tpl.mode === 'transfer' && tpl.toAccountId) {
+                          setToAccountId(tpl.toAccountId);
+                        }
+                        if (tpl.category) setCategory(tpl.category);
+                        if (tpl.description) setDescription(tpl.description);
+                        setErrorMsg(null);
+                      }}
+                      className="min-h-[40px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 transition-colors cursor-pointer"
+                    >
+                      {tpl.label}{' '}
+                      <span className="font-mono tabular-nums text-blue-700/80">
+                        {tpl.amount >= 1000 ? `${Math.round(tpl.amount / 1000)}rb` : tpl.amount}
+                      </span>
+                    </button>
+                    {onUpdateQuickAddPresets && (
+                      <button
+                        type="button"
+                        aria-label={`Hapus preset ${tpl.label}`}
+                        onClick={() => onUpdateQuickAddPresets(removeQuickAddTemplate(quickAddPresets, tpl.id))}
+                        className="px-1.5 py-1 text-blue-600 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+
+              {kind === 'expense' &&
+                ONE_TAP_EXPENSE_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.label}
                     type="button"
@@ -332,9 +412,8 @@ export const QuickTransactionModal: React.FC<QuickTransactionModalProps> = ({
                     </span>
                   </button>
                 ))}
-              </div>
             </div>
-          )}
+          </div>
 
           {/* Amount Input + Quick Tap Presets */}
           <div className="space-y-2">

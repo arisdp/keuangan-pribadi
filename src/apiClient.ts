@@ -1576,6 +1576,8 @@ export const createTransactionPostgres = async (payload: {
   description: string;
   amount: number;
   receiptType?: string;
+  receiptStorageKey?: string;
+  receiptStorageProvider?: string;
   expectedRevision?: number | null;
 }): Promise<IncrementalTransactionCrudResult> => {
   const result = await apiFetchJson<{
@@ -1617,6 +1619,9 @@ export const updateTransactionPostgres = async (
     amount: number;
     type: 'income' | 'expense' | 'saving' | 'investment';
     accountId: string;
+    receiptType?: string;
+    receiptStorageKey?: string;
+    receiptStorageProvider?: string;
     expectedRevision: number | null;
   }>
 ): Promise<IncrementalTransactionCrudResult> => {

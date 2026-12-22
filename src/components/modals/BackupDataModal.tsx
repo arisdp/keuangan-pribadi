@@ -12,10 +12,8 @@ import {
   CheckCircle2,
   AlertCircle,
   FileJson,
-  HardDrive,
   RefreshCw,
   X,
-  Database,
   RotateCcw
 } from 'lucide-react';
 import {

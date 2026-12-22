@@ -47,7 +47,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
   const [taxProfile, setTaxProfile] = useState<TaxProfileType>('karyawan');
   const [ptkpCode, setPtkpCode] = useState<string>(effectivePtkpList[0]?.code || 'TK/0');
   const [manualGrossIncomeOverride, setManualGrossIncomeOverride] = useState<string>('');
-  const [additionalDeductions, setAdditionalDeductions] = useState<string>('0');
+  const [additionalDeductions] = useState<string>('0');
 
   // Available income years from transactions
   const availableYears = useMemo(() => {

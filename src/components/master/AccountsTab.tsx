@@ -3,8 +3,8 @@ import { Account, AccountType, CurrencyCode, Transaction, JournalLine, AppUiMode
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { ValasRateBar } from '../investments/ValasRateBar';
 import { convertToIdr, formatCurrencyAmount, getFxRateToIdr, SUPPORTED_CURRENCIES } from '../../utils/currencyFxEngine';
-import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, Calendar, RefreshCw, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
-import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport, AccountCOA } from '../../coaUtils';
+import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, Calendar, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
+import { getAccountCoaMapping, CoaSyncReport, AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from '../ui/FinanceIcons';
 import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
 import {
@@ -122,29 +122,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     isOpen: false,
     report: null,
   });
-
-  const handleManualCoaSync = () => {
-    const { report } = synchronizeAccountsAndCOA(accounts, coaList);
-    if (onUpdateAccounts && report.items.length > 0) {
-      const codeByAccId = new Map(report.items.map((it) => [it.accountId, it.coaCode]));
-      let changed = false;
-      const nextAccounts = accounts.map((acc) => {
-        const resolvedCode = codeByAccId.get(acc.id);
-        if (resolvedCode && acc.coaCode !== resolvedCode) {
-          changed = true;
-          return { ...acc, coaCode: resolvedCode };
-        }
-        return acc;
-      });
-      if (changed) {
-        onUpdateAccounts(nextAccounts);
-      }
-    }
-    setSyncReportModal({
-      isOpen: true,
-      report,
-    });
-  };
 
   const showConfirm = (title: string, message: string, onConfirm: () => void) => {
     setConfirmModal({ isOpen: true, title, message, onConfirm });
@@ -920,7 +897,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             coaControlLiability: Math.max(0, effectiveLimit - glRecon.glCalculatedBalance),
                           };
                           const isSyncedWithLedger = Math.abs(recon.usedLimit - recon.ledgerLiability) < 1;
-                          const hasSharedCoaControl = false;
                           return (
                             <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-xs">
                               <div className="flex items-center justify-between gap-2">
