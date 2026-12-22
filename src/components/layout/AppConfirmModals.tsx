@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, LogOut } from 'lucide-react';
 import type { User } from '../../types';
+import { useEscapeClose } from '../../hooks/useEscapeClose';
 
 export interface AppConfirmModalsProps {
   currentUser: User | null;
@@ -27,6 +28,9 @@ export const AppConfirmModals: React.FC<AppConfirmModalsProps> = ({
   onCancelResetData,
   onConfirmResetData,
 }) => {
+  useEscapeClose(showLogoutModal, onCancelLogout);
+  useEscapeClose(showResetDataModal && !isResettingData, onCancelResetData);
+
   return (
     <>
       {showLogoutModal && (

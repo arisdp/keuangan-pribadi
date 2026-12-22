@@ -127,11 +127,11 @@ const SHORT_MONTH_NAMES = [
 
 const COMPARISON_SERIES_COLORS = [
   '#2563eb', // blue-600
-  '#10b981', // emerald-500
-  '#f59e0b', // amber-500
-  '#7c3aed', // violet-600
-  '#0891b2', // cyan-600
-  '#e11d48', // rose-600
+  '#047857', // emerald-700
+  '#b45309', // amber-700
+  '#1d4ed8', // blue-700
+  '#475569', // slate-600
+  '#be123c', // rose-700
 ];
 
 const MAX_VISUAL_SERIES = 6;
@@ -173,7 +173,8 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
   onExportMonthPDF,
   onSelectedMonthChange,
 }) => {
-  const isPersonalMode = uiMode === 'personal';
+  // Category-First display across all report modes (COA runs automatically behind the scenes)
+  const isPersonalMode = Boolean(uiMode || true);
   const [isPending, startTransition] = useTransition();
   const [periodRange, setPeriodRange] = useState<IncomeStatementPeriodRange>('6m');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
@@ -1284,7 +1285,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     {/* Income Group */}
                     <div className="pt-1">
                       <p className="px-2 pb-1 text-xs font-extrabold text-emerald-700">
-                        Pendapatan Operasional (4xxx)
+                        Pendapatan Operasional
                       </p>
                       {visibleIncomeOptions.length === 0 ? (
                         <p className="px-2 py-1.5 text-xs text-slate-500">
@@ -1341,7 +1342,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     {/* Expense Group */}
                     <div className="pt-2">
                       <p className="px-2 pb-1 text-xs font-extrabold text-amber-700">
-                        Beban & Pengeluaran Operasional (5xxx)
+                        Beban & Pengeluaran Operasional
                       </p>
                       {visibleExpenseOptions.length === 0 ? (
                         <p className="px-2 py-1.5 text-xs text-slate-500">
@@ -2563,7 +2564,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
               <span className="flex items-center gap-1.5">
                 <ArrowUpRight className="h-4 w-4 text-emerald-700" />
-                Pendapatan Operasional (4xxx)
+                Pendapatan Operasional
               </span>
               <span className="font-mono tabular-nums text-emerald-700">
                 {formatterIDR.format(selectedMonthData.totalIncome)}
@@ -2586,7 +2587,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 px-1">
               <span className="flex items-center gap-1.5">
                 <ArrowDownRight className="h-4 w-4 text-amber-700" />
-                Beban & Pengeluaran Operasional (5xxx)
+                Beban & Pengeluaran Operasional
               </span>
               <span className="font-mono tabular-nums text-amber-700">
                 {formatterIDR.format(selectedMonthData.totalExpense)}

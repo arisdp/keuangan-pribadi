@@ -26,13 +26,13 @@ interface SubCategorySlice {
 }
 
 const PIE_PALETTE = [
-  '#2563eb', // Blue
-  '#0d9488', // Teal
-  '#d97706', // Amber
-  '#4f46e5', // Indigo
-  '#dc2626', // Crimson
-  '#0891b2', // Cyan
-  '#64748b', // Slate
+  '#1d4ed8', // Blue 700
+  '#047857', // Emerald 700
+  '#b45309', // Amber 700
+  '#3b82f6', // Blue 500
+  '#be123c', // Rose 700
+  '#475569', // Slate 600
+  '#0f172a', // Slate 900
 ];
 
 function findCategoryGroupContext(

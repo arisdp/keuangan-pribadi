@@ -1754,7 +1754,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </div>
                     {(balanceSheetData.receivablesAssets || 0) !== 0 && (
                       <div className="flex justify-between text-slate-600 pt-1">
-                        <span>{stripCoaParenthetical('Piutang Pribadi & Usaha (COA 1150)', uiMode)}</span>
+                        <span>Piutang Pribadi &amp; Usaha</span>
                         <span className="font-mono font-semibold">{formatterIDR.format(balanceSheetData.receivablesAssets || 0)}</span>
                       </div>
                     )}
@@ -1796,11 +1796,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       Math.abs(balanceSheetData.investmentFairValueAdjustment) >= 1 && (
                         <div className="pt-1.5 mt-1 border-t border-dashed border-slate-200 space-y-1 text-xs text-slate-500">
                           <div className="flex justify-between">
-                            <span>{stripCoaParenthetical('Harga Perolehan / Cost Basis (COA 1500)', uiMode)}</span>
+                            <span>Harga Perolehan / Cost Basis</span>
                             <span className="font-mono">{formatterIDR.format(balanceSheetData.investmentHistoricalCost || 0)}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span>{stripCoaParenthetical('Penyesuaian Nilai Pasar / MTM (COA 1580)', uiMode)}</span>
+                            <span>Penyesuaian Nilai Pasar (MTM)</span>
                             <span className={`font-mono font-semibold ${balanceSheetData.investmentFairValueAdjustment >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                               {balanceSheetData.investmentFairValueAdjustment >= 0 ? '+' : ''}
                               {formatterIDR.format(balanceSheetData.investmentFairValueAdjustment)}
@@ -1911,7 +1911,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     {balanceSheetData.investmentUnrealizedOci !== undefined &&
                       Math.abs(balanceSheetData.investmentUnrealizedOci) >= 1 && (
                         <div className="flex justify-between">
-                          <span>{stripCoaParenthetical('Laba/Rugi Belum Terealisasi Investasi (COA 3300 OCI)', uiMode)}</span>
+                          <span>Laba/Rugi Belum Terealisasi Investasi</span>
                           <span className={`font-mono font-semibold ${balanceSheetData.investmentUnrealizedOci >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                             {balanceSheetData.investmentUnrealizedOci >= 0 ? '+' : ''}
                             {formatterIDR.format(balanceSheetData.investmentUnrealizedOci)}
@@ -1943,16 +1943,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
 
-          {/* COA Trial Balance */}
+          {/* Buku Besar & Ringkasan Saldo per Kategori */}
           {journalLines.length > 0 && (
             isPersonalMode && !showTrialBalanceInPersonal ? (
               <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${balanceSheetData.isBalanced ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
-                    {balanceSheetData.isBalanced ? 'Trial Balance Seimbang' : 'Trial Balance Perlu Cek'}
+                    {balanceSheetData.isBalanced ? 'Buku Besar Seimbang' : 'Buku Besar Perlu Cek'}
                   </span>
                   <span className="text-xs text-slate-600 font-medium">
-                    Tabel Debit/Kredit Buku Besar COA diringkas pada Mode Personal.
+                    Ringkasan Buku Besar per kategori diringkas pada Mode Ringkas.
                   </span>
                 </div>
                 <button
@@ -1960,7 +1960,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   onClick={() => setShowTrialBalanceInPersonal(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
                 >
-                  <span>Lihat Neraca Saldo COA (Buku Besar)</span>
+                  <span>Lihat Buku Besar per Kategori</span>
                 </button>
               </div>
             ) : (
@@ -1968,10 +1968,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
                 <div>
                   <h3 className="font-extrabold text-xs text-amber-300">
-                    Neraca Saldo COA: Buku Besar per Akun (Trial Balance)
+                    Buku Besar &amp; Ringkasan Saldo per Kategori
                   </h3>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Total Debit harus sama dengan Total Kredit sesuai prinsip double-entry.
+                    Total Debit harus sama dengan Total Kredit agar seluruh saldo kategori dan dompet tetap seimbang.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 text-right">
@@ -1985,14 +1985,39 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </button>
                   )}
                   <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`}>
-                    {balanceSheetData.isBalanced ? 'BALANCED' : 'UNBALANCED'}
+                    {balanceSheetData.isBalanced ? 'SEIMBANG' : 'PERLU CEK'}
                   </span>
                 </div>
               </div>
 
               {(() => {
-                const ledgerBalances = calculateCoaLedgerBalances(journalLines, coaList as any);
+                const ledgerBalances = calculateCoaLedgerBalances(journalLines, coaList);
                 const categoryOrder: Record<string, number> = { Asset: 1, Liability: 2, Equity: 3, Income: 4, Expense: 5 };
+                const groupLabelID: Record<string, string> = {
+                  Asset: 'Aset',
+                  Liability: 'Utang',
+                  Equity: 'Modal',
+                  Income: 'Pemasukan',
+                  Expense: 'Pengeluaran',
+                };
+                // Map each internal COA bucket to user-facing Category names from Master Kategori
+                const categoriesByCoa = new Map<string, string[]>();
+                const walkCat = (nodes: CategoryNode[]) => {
+                  for (const n of nodes) {
+                    if (n.coaCode && n.name && n.type !== 'type') {
+                      const existing = categoriesByCoa.get(n.coaCode) || [];
+                      if (!existing.includes(n.name)) {
+                        existing.push(n.name);
+                        categoriesByCoa.set(n.coaCode, existing);
+                      }
+                    }
+                    if (Array.isArray(n.children) && n.children.length > 0) {
+                      walkCat(n.children);
+                    }
+                  }
+                };
+                walkCat(masterCategories || []);
+
                 const sorted = [...ledgerBalances].sort((a, b) => {
                   const coaA = coaList.find(c => c.code === a.coaCode);
                   const coaB = coaList.find(c => c.code === b.coaCode);
@@ -2021,9 +2046,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       <table className="w-full text-xs">
                         <thead className="bg-slate-50 border-b border-slate-200">
                           <tr>
-                            <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs w-16">Kode</th>
-                            <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Nama Akun</th>
-                            <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-20">Kategori</th>
+                            <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Kategori / Pos</th>
+                            <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-28">Kelompok</th>
                             <th className="px-4 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs w-32">Total Debit</th>
                             <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-32">Total Kredit</th>
                             <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs w-32">Saldo Akhir</th>
@@ -2032,27 +2056,29 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         <tbody className="divide-y divide-slate-100">
                           {tbSlice.pageItems.map((row) => {
                             const coa = coaList.find(c => c.code === row.coaCode);
-                            const coaName = coa?.name || DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || `COA ${row.coaCode}`;
+                            const coaName = coa?.name || DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || 'Pos Lainnya';
+                            const linkedCats = categoriesByCoa.get(row.coaCode) || [];
+                            const displayTitle = linkedCats.length > 0 ? linkedCats.slice(0, 3).join(', ') + (linkedCats.length > 3 ? ` +${linkedCats.length - 3}` : '') : coaName;
                             const catName = coa?.category || '-';
+                            const catLabel = groupLabelID[catName] || catName;
                             const isCredit = coa?.normalBalance === 'Kredit';
                             return (
                               <tr key={row.coaCode} className="hover:bg-slate-50 transition">
-                                <td className="px-4 py-2 font-mono text-slate-600 font-bold whitespace-nowrap">
-                                  <div className="inline-flex items-center gap-2">
+                                <td className="px-4 py-2 text-slate-800 font-semibold">
+                                  <div className="flex items-center gap-2 min-w-0">
                                     <CoaIconBadge
                                       coa={coa}
                                       code={row.coaCode}
-                                      name={coaName}
+                                      name={displayTitle}
                                       coaList={coaList}
                                       size="xs"
                                     />
-                                    <span>{row.coaCode}</span>
+                                    <span className="truncate">{displayTitle}</span>
                                   </div>
                                 </td>
-                                <td className="px-4 py-2 text-slate-700 font-semibold">{coaName}</td>
                                 <td className="px-4 py-2 text-center">
-                                  <span className={`px-1.5 py-0.5 rounded text-xs font-bold uppercase ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>
-                                    {catName}
+                                  <span className={`px-2 py-0.5 rounded text-xs font-bold ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>
+                                    {catLabel}
                                   </span>
                                 </td>
                                 <td className="px-4 py-2 text-right font-mono tabular-nums text-blue-700 font-semibold">
@@ -2070,7 +2096,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                             );
                           })}
                           <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
-                            <td colSpan={3} className="px-4 py-3 uppercase tracking-wider">GRAND TOTAL ({sorted.length} AKUN)</td>
+                            <td colSpan={2} className="px-4 py-3 uppercase tracking-wider">TOTAL ({sorted.length} POS KATEGORI)</td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums text-blue-300">
                               {formatterIDR.format(grandDebit)}
                             </td>
@@ -2078,7 +2104,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                               {formatterIDR.format(grandCredit)}
                             </td>
                             <td className={`px-4 py-3 text-right font-mono tabular-nums ${Math.abs(grandDebit - grandCredit) < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {Math.abs(grandDebit - grandCredit) < 1 ? 'BALANCE' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
+                              {Math.abs(grandDebit - grandCredit) < 1 ? 'SEIMBANG' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
                             </td>
                           </tr>
                         </tbody>
@@ -2095,7 +2121,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           setTrialBalancePage(1);
                         }}
                         pageSizeOptions={[10, 15, 25, 50]}
-                        itemLabel="akun neraca saldo"
+                        itemLabel="pos kategori buku besar"
                       />
                     </div>
                   </>

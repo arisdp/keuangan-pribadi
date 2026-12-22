@@ -265,7 +265,7 @@ export const BatchInvestmentPriceModal: React.FC<BatchInvestmentPriceModalProps>
                     type="button"
                     onClick={handleFetchMarketGoldPrice}
                     disabled={isFetchingGoldPrice}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 shrink-0 ${isFetchingGoldPrice ? 'animate-spin' : ''}`}

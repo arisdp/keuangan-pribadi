@@ -2383,7 +2383,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         if (res.flushedCount > 0) {
           showToast({
             type: 'success',
-            title: 'Koneksi Kembali — Antrean Disinkronkan',
+            title: 'Koneksi Kembali: Antrean Disinkronkan',
             message: `${res.flushedCount} transaksi offline otomatis dicatat ke buku besar.`,
           });
         }
@@ -3357,7 +3357,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     type="button"
                     disabled={isResolvingConflict}
                     onClick={handleSmartMergeConflict}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     Gabungkan Data (Smart Merge)
@@ -3366,7 +3366,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     type="button"
                     disabled={isResolvingConflict}
                     onClick={handleReloadLatestFromServer}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     Muat Ulang Data Terbaru
@@ -3375,7 +3375,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     type="button"
                     disabled={isResolvingConflict}
                     onClick={handleForceOverwriteServer}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-xs font-bold transition cursor-pointer disabled:opacity-60"
                   >
                     {isResolvingConflict ? 'Menyimpan...' : 'Timpa Server dengan Data Layar Ini'}
                   </button>
