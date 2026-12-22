@@ -193,13 +193,13 @@ export const FinancialHealthRatios: React.FC<FinancialHealthRatiosProps> = ({
       <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3 text-xs text-slate-700 font-medium">
         <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <strong className="text-slate-900 block">Rekomendasi Strategis Perencana Keuangan:</strong>
+          <strong className="text-slate-900 block">Catatan Kesehatan Keuangan:</strong>
           <p className="leading-relaxed">
             {metrics.healthScore >= 80 
-              ? 'Kondisi kesehatan keuangan Anda berada dalam kategori prima! Pertahankan alokasi pertumbuhan aset secara berkala dan diversifikasikan ke instrumen investasi berimbal hasil optimal.'
+              ? 'Kondisi keuangan Anda tergolong sehat. Pertahankan porsi tabungan rutin dan sebar investasi sesuai profil risiko Anda.'
               : metrics.healthScore >= 50
-              ? 'Kondisi keuangan berada dalam taraf stabil namun memerlukan penyesuaian pada porsi utang atau porsi tabungan rutin agar mencapai kemandirian finansial yang kokoh.'
-              : 'Disarankan untuk meninjau kembali pengeluaran konsumtif, menghentikan penambahan utang baru, serta memfokuskan alokasi arus kas pada pemulihan dana darurat.'
+              ? 'Kondisi keuangan cukup stabil, tetapi porsi cicilan utang atau tabungan rutin masih perlu disesuaikan.'
+              : 'Tinjau kembali pengeluaran rutin, tunda utang konsumtif baru, dan prioritaskan pengisian dana darurat.'
             }
           </p>
         </div>

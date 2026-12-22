@@ -30,9 +30,7 @@ import {
   RefreshCw,
   Scale,
   ListChecks,
-  ArrowRightLeft,
   Calculator,
-  PlusCircle,
   FileCheck2,
   Check,
   Layers,
@@ -43,8 +41,6 @@ import {
   CheckCheck,
   Download,
   Activity,
-  TrendingUp,
-  BarChart3,
 } from 'lucide-react';
 
 import {
@@ -1287,7 +1283,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 </span>
               </h3>
               <p className="text-xs text-slate-300 font-medium">
-                Cek kesesuaian buku besar, daftar akun (COA), dan selisih saldo rekening
+                Periksa kesesuaian kategori, transaksi, dan selisih saldo dompet
               </p>
             </div>
           </div>
@@ -1305,7 +1301,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 }`}
               >
                 <ListChecks className="h-3.5 w-3.5" />
-                1. Audit COA & GL
+                1. Audit Kategori &amp; Dompet
               </button>
               <button
                 type="button"
@@ -1317,24 +1313,12 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 }`}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                2. Auto-Reconcile
+                2. Penyesuaian Saldo
                 {proposedAdjustmentEntries.length > 0 && (
                   <span className="px-1.5 py-0.5 bg-rose-600 text-white text-xs font-bold rounded-md">
                     {proposedAdjustmentEntries.length}
                   </span>
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('manual-reconcile')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'manual-reconcile'
-                    ? 'bg-blue-700 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Link className="h-3.5 w-3.5" />
-                3. Rekonsiliasi Manual COA
               </button>
               <button
                 type="button"
@@ -1346,7 +1330,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
-                4. Log Riwayat Master
+                3. Riwayat Perubahan
               </button>
             </div>
 
@@ -1508,7 +1492,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
             </div>
           )}
 
-          {/* TAB 1: AUDIT COA & BUKU BESAR */}
+          {/* TAB 1: AUDIT KATEGORI & SALDO DOMPET */}
           {activeTab === 'audit' && (
             <div className="space-y-6">
               {/* Status Banner */}
@@ -1516,22 +1500,22 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3 text-emerald-900 text-xs font-medium">
                   <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   <div>
-                    <strong>Seluruh Struktur Jurnal &amp; Referensi Valid!</strong> Semua {categoryAudit.totalCategoriesInTx} kategori transaksi terdaftar dalam Master COA serta tidak ada entri duplikat maupun transaksi yatim.
+                    <strong>Semua data transaksi dan kategori sudah cocok.</strong> Seluruh {categoryAudit.totalCategoriesInTx} kategori transaksi terdaftar di Master Kategori, tanpa duplikat maupun transaksi tanpa rekening.
                   </div>
                 </div>
               ) : (
                 <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-center gap-3 text-amber-900 text-xs font-medium">
                   <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0" />
                   <div>
-                    <strong>Anomali Integritas Terdeteksi!</strong>{' '}
+                    <strong>Ditemukan ketidaksesuaian data.</strong>{' '}
                     {categoryAudit.unmappedCategories.length > 0 && (
                       <span>
-                        Terdapat <strong>{categoryAudit.unmappedCategories.length} kategori transaksi</strong> yang belum terdaftar di pohon Master COA.{' '}
+                        Ada <strong>{categoryAudit.unmappedCategories.length} kategori transaksi</strong> yang belum terdaftar di Master Kategori.{' '}
                       </span>
                     )}
                     {ledgerAudit.totalIssues > 0 && (
                       <span>
-                        Ditemukan <strong>{ledgerAudit.totalIssues} anomali buku besar</strong> ({ledgerAudit.totalDuplicateIdRows} ID duplikat, {ledgerAudit.totalSameDayDuplicateRows} identik hari sama, {ledgerAudit.totalOrphans} transaksi yatim).
+                        Ada <strong>{ledgerAudit.totalIssues} transaksi perlu diperiksa</strong> ({ledgerAudit.totalDuplicateIdRows} ID ganda, {ledgerAudit.totalSameDayDuplicateRows} transaksi identik di hari sama, {ledgerAudit.totalOrphans} tanpa rekening).
                       </span>
                     )}
                   </div>

@@ -1,6 +1,6 @@
 # Referensi Lengkap Modul Inti & Tipe Data
 
-Dokumen ini menjadi kamus rujukan super detail bagi pengembang untuk seluruh tipe domain (`src/types.ts`), seluruh fungsi di mesin perhitungan (`src/utils/accountingEngine.ts`), **Master Kategori Single Reference** (`src/categoryHierarchy.ts`, `src/utils/categoryMigrationEngine.ts`, `src/utils/categoryLedgerBalances.ts`), utilitas KPR, klien API, utilitas ekspor 8-sheet, enkripsi, formatter, logger, dan dataset awal.
+Dokumen ini berisi referensi lengkap bagi pengembang untuk seluruh tipe domain (`src/types.ts`), fungsi di mesin perhitungan (`src/utils/accountingEngine.ts`), Master Kategori tunggal (`src/categoryHierarchy.ts`, `src/utils/categoryMigrationEngine.ts`, `src/utils/categoryLedgerBalances.ts`), utilitas KPR, klien API, utilitas ekspor 8-sheet, enkripsi, formatter, logger, dan dataset awal.
 
 ---
 
@@ -9,7 +9,7 @@ Dokumen ini menjadi kamus rujukan super detail bagi pengembang untuk seluruh tip
 | Tipe / Interface | Field Penting & Keterangan |
 | :--- | :--- |
 | `TransactionType` | `'income' \| 'expense' \| 'transfer' \| 'saving' \| 'investment'` |
-| `TransactionFinancialImpact` | `'income' \| 'expense' \| 'neutral'` — penentu dampak Laba-Rugi bagi `subledger_posting`, `reversal`, `year_end_closing`, dan penyesuaian non-kas tanpa ketergantungan COA |
+| `TransactionFinancialImpact` | `'income' \| 'expense' \| 'neutral'`: penentu dampak Laba-Rugi bagi `subledger_posting`, `reversal`, `year_end_closing`, dan penyesuaian non-kas tanpa ketergantungan COA |
 | `AccountType` | `'cash' \| 'bank' \| 'e-wallet' \| 'credit-card' \| 'paylater'` |
 | `Account` | `id`, `name`, `type`, `startingBalance`, `currentBalance`, opsional `creditLimit`, `usedLimit`, `initialDebt`, `openingDate`, `openingBalanceEntryId`, `dueDay`, `coaCode?` *(pasif warisan)* |
 | `Transaction` | `id`, `date` (`YYYY-MM-DD`), `accountId`, `linkedAccountId?`, `type`, `receiptType?`, **`categoryId?`**, `category`, **`financialImpact?`**, `description`, `amount`, `linkedDebtId?`, `linkedInvestmentId?`, `investmentCostBasis?`, `investmentFeeOrTax?`, `investmentTaxTreatment?`, `linkedFixedAssetId?`, `linkedReimbursementSourceTxId?`, `linkedKprBreakdown?` (`principalPart`, `interestPart`, `principalCategoryId?`, `interestCategoryId?`), `isAdjustment?`, `adjustmentType?`, `reversalOfTxId?`, `coaDebitCode?` / `coaCreditCode?` *(pasif warisan)* |
@@ -71,7 +71,7 @@ Berisi 3.729 baris logika akuntansi inti. Berikut seluruh kelompok simbol & fung
 ### 2.4 Laporan Keuangan Terpadu, Rasio CFP, Prioritas Mingguan, & Audit Buku Besar
 - `calculateIncomeStatementSummary(transactions, masterCategories?)`: Menghasilkan ringkasan Laba-Rugi Operasional berbasis kategori & `financialImpact` (Pendapatan, Beban Operasional + Bunga + Biaya Jual Investasi + Penyesuaian Non-Kas, Surplus Bersih, & Laba/Rugi Pelepasan Investasi terpisah).
 - `calculateCashFlowSummary(...)`: Menghasilkan Arus Kas 3 pilar (Operasi, Investasi, Pendanaan) bebas non-tunai kartu kredit.
-- `calculateBalanceSheet(accounts, emergencyTransactions, investments, debts, fixedAssets?, transactions?)`: **Mesin Neraca domain-native tunggal** (Aset Lancar + Piutang Aktif + Investasi Buyback NRV + Aset Tetap Bersih; Liabilitas Kredit + Uang Muka Titipan + Utang/KPR; Ekuitas/Net Worth; serta `isBalanced` jujur berbasis rekonsiliasi dompet — **tanpa cabang COA/jurnal**).
+- `calculateBalanceSheet(accounts, emergencyTransactions, investments, debts, fixedAssets?, transactions?)`: mesin Neraca domain-native tunggal (Aset Lancar + Piutang Aktif + Investasi Buyback NRV + Aset Tetap Bersih; Liabilitas Kredit + Uang Muka Titipan + Utang/KPR; Ekuitas/Net Worth; serta `isBalanced` berbasis rekonsiliasi saldo dompet, tanpa cabang COA/jurnal).
 - `calculateNetWorthHistory6Months(...)`: *Rollback* historis kekayaan bersih 6 bulan ke belakang.
 - `computeLinearRegressionSlope(values)`: Menghitung kemiringan regresi linear sederhana.
 - `calculateNetWorthTrendWithProjection(...)`: Menggabungkan histori 6 bulan + proyeksi 3 bulan ke depan (`50% slope + 50% rata-rata surplus operasional`).
@@ -92,15 +92,15 @@ Berisi 3.729 baris logika akuntansi inti. Berikut seluruh kelompok simbol & fung
 - `CURRENT_CATEGORY_MIGRATION_VERSION = 1`.
 - **`migrateWorkspaceToCategorySingleReference(workspace)`**: Menormalisasi `masterCategories` (mengisi `systemRole`, membersihkan bracket COA `[xxxx]`, memelihara `aliases`), menautkan `categoryId` pada `transactions`, `budgets`, `recurringTransactions`, `savingsGoals`, dan `linkedKprBreakdown`, serta mengisi `financialImpact` pada entri `subledger_posting` dan `reversal` lama secara idempoten (aman dijalankan berulang saat hidrasi PG maupun restore backup lama).
 
-### 3.3 `src/utils/categoryLedgerBalances.ts` (Rekap 1-to-1 Kategori & Rekonsiliasi Dompet Jujur)
-- **`calculateCategoryLedgerBalances(...)`**: Pengganti murni tanpa COA untuk Trial Balance — menghasilkan `categoryRows` (aktivitas per `categoryId` yang selaras `Rp 0` dengan Laba-Rugi), `walletReconciliations` (perbandingan saldo tercatat vs `calculateAccountGLBalance` per dompet tanpa plug), `positionRows` (aset & liabilitas identik Neraca), `isReconciled`, `unreconciledWalletCount`, dan `totalWalletVariance`.
+### 3.3 `src/utils/categoryLedgerBalances.ts` (Neraca Saldo Berbasis Kategori & Cek Saldo Dompet)
+- `calculateCategoryLedgerBalances(...)`: menghasilkan `trialBalanceRows` (`Aset`, `Kewajiban`, `Ekuitas`, `Pemasukan`, `Pengeluaran` dengan `totalTrialDebit === totalTrialCredit`), `categoryRows` (aktivitas per `categoryId` selaras `Rp 0` dengan Laba-Rugi), `walletReconciliations` (perbandingan saldo tercatat vs `calculateAccountGLBalance` per dompet), `positionRows`, `isReconciled`, `unreconciledWalletCount`, dan `totalWalletVariance`.
 
 ### 3.4 `src/utils/kprPresets.ts`
 - Konstanta default: `DEFAULT_KPR_PRESETS` (serta `DEFAULT_KPR_COA_MAPPING` pasif warisan).
 - Perhitungan biaya KPR: `KprClosingCostBreakdown`, `calculateKprClosingCosts()`, `getStoredKprPresets()`, `saveStoredKprPresets()`, `resetStoredKprPresets()`.
 
-### 3.5 Modul Kompatibilitas Warisan Pasif (`src/coaUtils.ts` & `src/utils/accountingLedger.ts`)
-- Dipertahankan secara pasif hanya untuk kompatibilitas mundur (`MasterChangeLog` & pembacaan data lama saat migrasi) — **tidak lagi dipanggil** oleh `App.tsx`, `ReportsTab`, `monthlyClosingAudit`, `excelAndSptExporter`, maupun `exportFinancialReports`.
+### 3.5 Modul Kompatibilitas Warisan (`src/coaUtils.ts` & `src/utils/accountingLedger.ts`)
+- Sudah tidak dipakai oleh mesin laporan, neraca, tutup buku, maupun ekspor (`ReportsTab`, `monthlyClosingAudit`, `excelAndSptExporter`, `exportFinancialReports`). Sebagian utilitas kompatibilitas (`MasterChangeLog`, `computeAdjustmentAccrualWindow`, dan pemindaian lama di `App.tsx`) dipertahankan sementara untuk migrasi data lama dan dijadwalkan pensiun pada tahap berikutnya.
 
 ---
 

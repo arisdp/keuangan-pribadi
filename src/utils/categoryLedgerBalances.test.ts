@@ -90,6 +90,15 @@ test('calculateCategoryLedgerBalances separates distinct categories 1-to-1, reco
   assert.equal(ledger.totalAssets, bs.totalAssets);
   assert.equal(ledger.totalLiabilities, bs.totalLiabilities);
   assert.equal(ledger.netEquity, bs.equity);
+
+  // Classical accounting Trial Balance (Neraca Saldo) balances Debit === Credit purely from Categories
+  assert.ok(ledger.trialBalanceRows.length >= 6);
+  assert.equal(ledger.totalTrialDebit, ledger.totalTrialCredit);
+  assert.ok(ledger.trialBalanceRows.some((r) => r.group === 'Aset'));
+  assert.ok(ledger.trialBalanceRows.some((r) => r.group === 'Kewajiban'));
+  assert.ok(ledger.trialBalanceRows.some((r) => r.group === 'Ekuitas'));
+  assert.ok(ledger.trialBalanceRows.some((r) => r.group === 'Pemasukan' && r.label === 'Gaji Bulanan'));
+  assert.ok(ledger.trialBalanceRows.some((r) => r.group === 'Pengeluaran' && r.label === 'Kopi Pagi'));
 });
 
 test('calculateCategoryLedgerBalances surfaces wallet discrepancy honestly instead of hiding it with a plug', () => {

@@ -952,12 +952,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           {/* Security / Standard Footer */}
           <div className="pt-3 sm:pt-4 border-t border-slate-200 flex items-center justify-center gap-1.5 text-xs font-medium text-slate-600">
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-            <span className="sm:hidden">Enkripsi AES-256 • PSAK</span>
+            <span className="sm:hidden">Enkripsi AES-256 • Keuangan Pribadi</span>
             <span className="hidden sm:inline lg:hidden">
-              Enkripsi AES-256 • Buku Besar PSAK
+              Enkripsi AES-256 • Pencatatan Keuangan Pribadi
             </span>
             <span className="hidden lg:inline">
-              Enkripsi AES-256 • Standar Buku Besar PSAK
+              Enkripsi AES-256 • Pencatatan &amp; Laporan Keuangan Pribadi
             </span>
           </div>
         </section>

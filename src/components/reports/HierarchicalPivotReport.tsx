@@ -457,7 +457,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     );
   };
 
-  // Operating Net Profit per Month (Laba Rugi Operasional + Pelepasan Investasi + Non-Kas — 1:1 dengan Laporan Laba Rugi)
+  // Monthly net result matching Income Statement (operating, investment disposal, and non-cash adjustments)
   const operatingNetPerMonth = useMemo(() => {
     const monthTotals: Record<string, number> = {};
     monthColumns.forEach((m) => {

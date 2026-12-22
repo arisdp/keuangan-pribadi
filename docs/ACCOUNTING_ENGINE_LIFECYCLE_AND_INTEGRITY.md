@@ -4,9 +4,9 @@ Dokumen referensi teknis mendalam berbahasa Indonesia bagi tim pengembang **Nusa
 
 ---
 
-## Bagian I — Siklus Hidup `AccountingEngine`
+## Bagian I: Siklus Hidup `AccountingEngine`
 
-Seluruh kalkulasi keuangan di aplikasi—mulai dari pencatatan mutasi saldo dompet, pengelompokan kategori tunggal, hingga laporan keuangan standar dan audit buku besar dompet—berjalan secara terpusat di modul murni (*pure functions*) `src/utils/accountingEngine.ts`, `src/categoryHierarchy.ts`, `src/utils/categoryMigrationEngine.ts`, dan `src/utils/categoryLedgerBalances.ts` dengan dukungan akselerasi indeks periode di `src/utils/cashFlowSankey.ts`.
+Seluruh kalkulasi keuangan di aplikasi, mulai dari mutasi saldo dompet, pengelompokan kategori tunggal, hingga laporan keuangan dan audit buku besar dompet, berjalan di modul fungsi murni `src/utils/accountingEngine.ts`, `src/categoryHierarchy.ts`, `src/utils/categoryMigrationEngine.ts`, dan `src/utils/categoryLedgerBalances.ts` dengan dukungan indeks periode di `src/utils/cashFlowSankey.ts`.
 
 ### 1. Diagram Alur 6-Fase Siklus Hidup Data Keuangan
 
@@ -90,7 +90,7 @@ Seluruh kalkulasi keuangan di aplikasi—mulai dari pencatatan mutasi saldo domp
 
 #### A. Standar Tanggal Lokal Bebas Pergeseran UTC
 - **Masalah klasik**: `new Date().toISOString().slice(0, 10)` mengonversi waktu ke UTC, sehingga transaksi pukul `00:00–06:59 WIB` bergeser ke **H-1**.
-- **Solusi kanonis**:
+- **Aturan baku tanggal lokal**:
   - `toLocalYYYYMMDD(date)`: mengekstrak `getFullYear()`, `getMonth() + 1`, dan `getDate()` lokal.
   - `parseLocalDate(rawDate)`: memanggil `normalizeLedgerDateYYYYMMDD()` lalu membentuk `new Date(y, m - 1, d)` lokal.
   - `normalizeLedgerDateYYYYMMDD(rawDate)`: menerima format `YYYY-MM-DD`, `ISO 8601`, `YYYY/MM/DD`, `DD/MM/YYYY`, dan `DD-MM-YYYY`. Menggunakan *fast-path* langsung untuk string kanonis `YYYY-MM-DD` dan *cache* `Map` FIFO berkapasitas **`4.096`** entri agar pemindaian berulang tetap sub-milidetik tanpa kebocoran memori.
@@ -117,12 +117,12 @@ Seluruh kalkulasi keuangan di aplikasi—mulai dari pencatatan mutasi saldo domp
 
 ---
 
-## Bagian II — Protokol Penuh Validasi Integritas *Ledger*
+## Bagian II: Protokol Validasi Integritas Buku Besar
 
 Integritas antara daftar **Jurnal Transaksi (`transactions`)** dan **Master Rekening (`accounts`)** dijaga oleh tiga fungsi deterministik di `src/utils/accountingEngine.ts` yang dieksekusi dari UI **`IntegrityReport`** dan modal perbaikan terkait:
-1. `auditLedgerIntegrity(transactions, accounts)` — Deteksi anomali 3 jalur.
-2. `previewSafeAnomalyCleanupImpact(transactions, accounts, params)` — Simulasi dampak saldo sebelum eksekusi.
-3. `reassignOrphanTransactionWithBalanceSync(...)` & `removeDuplicateTransactionsWithBalanceSync(...)` — Eksekusi atomik dengan proteksi saldo GL.
+1. `auditLedgerIntegrity(transactions, accounts)`: deteksi anomali 3 jalur.
+2. `previewSafeAnomalyCleanupImpact(transactions, accounts, params)`: simulasi dampak saldo sebelum eksekusi.
+3. `reassignOrphanTransactionWithBalanceSync(...)` dan `removeDuplicateTransactionsWithBalanceSync(...)`: eksekusi atomik dengan proteksi saldo rekening.
 
 ### 1. Diagram Alur Kode Protokol Integritas *Ledger*
 

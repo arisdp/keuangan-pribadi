@@ -103,7 +103,7 @@ export const AppHeaderAndMobileDrawer: React.FC<AppHeaderAndMobileDrawerProps> =
             {activeTab === 'debts' && 'Utang & Cicilan KPR'}
             {activeTab === 'investments' && 'Investasi & Portofolio'}
             {activeTab === 'reports' &&
-              (uiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan (PSAK)')}
+              (uiMode === 'personal' ? 'Laporan Keuangan Pribadi' : 'Laporan Keuangan')}
             {activeTab === 'ai-analysis' && 'Analisis Pengeluaran'}
             {activeTab === 'master-categories' && 'Master Kategori'}
           </h1>

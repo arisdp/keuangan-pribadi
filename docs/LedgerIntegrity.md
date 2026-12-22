@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan siklus hidup validasi integritas buku besar dompet (*Wallet Ledger*) dan **Master Kategori sebagai Sumber Referensi Tunggal (tanpa COA)** pada **Nusantara Wealth**, matriks perbaikan untuk setiap jenis anomali kategori maupun transaksi, serta panduan langkah demi langkah penggunaan **`AccountingIntegrityModal`**.
 
-> **Kebijakan Sumber Tunggal (*Single Source of Truth*)**: Seluruh data transaksi (`categoryId` & `financialImpact`), saldo rekening/dompet, hierarki `masterCategories` (`systemRole`, `aliases`, `isArchived`), konfigurasi KPR, target investasi, dan log perubahan master (`masterChangeLogs`) **disimpan dan dimuat langsung dari PostgreSQL** (`/api/db/sync`)—bukan dari `localStorage` browser—sehingga hasil audit integritas di komputer mana pun selalu identik.
+> **Kebijakan Sumber Tunggal**: Seluruh data transaksi (`categoryId` & `financialImpact`), saldo rekening/dompet, hierarki `masterCategories` (`systemRole`, `aliases`, `isArchived`), konfigurasi KPR, target investasi, dan log perubahan master (`masterChangeLogs`) disimpan dan dimuat langsung dari PostgreSQL (`/api/db/sync`), bukan dari `localStorage` browser, sehingga hasil audit integritas di komputer mana pun selalu identik.
 
 ---
 
@@ -102,7 +102,7 @@ Gunakan matriks di bawah ini untuk memetakan temuan pada modal audit ke akar pen
 | Kode / Jenis Anomali | Lokasi Deteksi UI | Akar Penyebab | Dampak Jika Dibiarkan | Tindakan Perbaikan di Aplikasi | Fungsi Inti Terkait |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Kategori Transaksi Belum Terdaftar** | Tab **1. Audit Kategori & Dompet** (*Anomali Kategori Belum Terdaftar*) & `IntegrityReport` | Transaksi hasil impor/input lama memakai nama `tx.category` yang belum ada pada node maupun `aliases` di `masterCategories`. | Pivot memasukkan baris ke *Kategori Tambahan / Penyesuaian Lainnya* dan anggaran tidak mencocokkan `categoryId`. | Klik **Otomatis Daftarkan & Harmoniskan Kategori** pada footer Tab 1. Sistem mendaftarkan kategori ke pohon Master Kategori (`categoryId` + `systemRole`) dan menautkannya otomatis. | `onHarmonize`<br>`resolveCategoryReference`<br>`mergeMissingDefaultCategories` |
-| **Kategori Duplikat / Mirip di Master** | **Master Kategori** & `AiAnalysisTab` (*Konsolidasi Kategori*) | Pengguna memiliki dua kategori berbeda ID untuk keperluan yang sama (mis. `Makan` dan `Makanan Harian`). | Pengeluaran serupa terpecah menjadi 2 baris di Laba-Rugi & Grafik Belanja. | Gabungkan kategori melalui **Master Kategori** atau **Konsolidasi Kategori AI** — sistem memindahkan `categoryId` transaksi terkait dan menyimpan nama lama ke `aliases`. | `auditMasterDataHealth`<br>`renameCategoryNode`<br>`archiveCategoryNode` |
+| **Kategori Duplikat / Mirip di Master** | **Master Kategori** & `AiAnalysisTab` (*Konsolidasi Kategori*) | Pengguna memiliki dua kategori berbeda ID untuk keperluan yang sama (mis. `Makan` dan `Makanan Harian`). | Pengeluaran serupa terpecah menjadi 2 baris di Laba-Rugi & Grafik Belanja. | Gabungkan kategori melalui Master Kategori atau Konsolidasi Kategori AI agar sistem memindahkan `categoryId` transaksi terkait dan menyimpan nama lama ke `aliases`. | `auditMasterDataHealth`<br>`renameCategoryNode`<br>`archiveCategoryNode` |
 | **Riwayat Transaksi Terpotong (`> 2.500` tx)** | Banner Peringatan di `ReportsTab` | Muatan awal `GET /api/db/sync` membatasi 2.500 transaksi terbaru demi kecepatan login. | Rekonsiliasi saldo awal dompet atau laporan tahunan lintas banyak tahun dapat menunjukkan selisih semu sebelum riwayat penuh dimuat. | Klik tombol **Muat Semua Riwayat** pada banner di `ReportsTab` untuk memanggil `/api/db/sync?loadAll=true`. | `syncFromPostgres({ loadAll: true })`<br>`calculateCategoryLedgerBalances` |
 
 ### 3.2 Matriks Anomali Transaksi & Buku Besar Dompet (*Wallet Ledger*)
@@ -128,8 +128,8 @@ Gunakan matriks di bawah ini untuk memetakan temuan pada modal audit ke akar pen
 
 ### Langkah 1: Audit Kategori, Anomali Buku Besar, & Saldo Dompet (**Tab `1. Audit Kategori & Dompet`**)
 1. Baca **Banner Status** di bagian atas tab:
-   - Hijau (*Seluruh Struktur Transaksi & Referensi Valid!*): tidak ada kategori liar, duplikat, atau transaksi yatim.
-   - Kuning (*Anomali Integritas Terdeteksi!*): menampilkan ringkasan jumlah kategori belum terdaftar, ID duplikat, identik harian, dan transaksi yatim.
+   - Hijau (*Semua data transaksi dan kategori sudah cocok*): tidak ada kategori belum terdaftar, duplikat, atau transaksi tanpa rekening.
+   - Kuning (*Ditemukan ketidaksesuaian data*): menampilkan ringkasan jumlah kategori belum terdaftar, ID ganda, identik hari sama, dan transaksi tanpa rekening.
 2. **Jika muncul tabel `Anomali Kategori Belum Terdaftar`**:
    - Periksa daftar nama kategori beserta jumlah transaksi (`tx`) dan akumulasi nominalnya.
    - Klik tombol **Otomatis Daftarkan & Harmoniskan Kategori** di footer kanan bawah modal untuk mendaftarkan kategori tersebut ke Master Kategori secara otomatis.

@@ -237,7 +237,7 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
             <p className="text-xs text-emerald-900 leading-relaxed">
               <strong>Aman tanpa hapus data:</strong> Saldo rekening kas/bank Anda{' '}
               <strong>tidak akan berubah</strong> karena total nominal transfer cicilan tetap sama.
-              Perubahan langsung diperbarui ke database PostgreSQL beserta jurnal pembukuannya.
+              Perubahan langsung tersimpan dan memperbarui saldo utang Anda.
             </p>
           </div>
 

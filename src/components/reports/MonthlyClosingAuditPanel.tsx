@@ -54,7 +54,6 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
-  Coins,
   Download,
   Edit2,
   FileCheck2,
@@ -63,14 +62,12 @@ import {
   FolderOpen,
   Lock,
   Plus,
-  Receipt,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
   Unlock,
-  Users,
   X,
 } from 'lucide-react';
 
@@ -272,7 +269,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     showToast({
       type: 'success',
       title: 'Draft Tutup Buku Disimpan',
-      message: `Progres tutup buku ${record.closingNumber} (${gateEval.passedGates}/${gateEval.totalGates} gerbang lulus) tersimpan ke PostgreSQL.`,
+      message: `Progres tutup buku ${record.closingNumber} (${gateEval.passedGates}/${gateEval.totalGates} syarat terpenuhi) tersimpan otomatis.`,
     });
   };
 
@@ -518,7 +515,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     showToast({
       type: 'success',
       title: editingDocId ? 'Dokumen Diperbarui' : 'Dokumen Diarsipkan',
-      message: `${record.documentReference} (${record.indexKey}) tersimpan di register PostgreSQL.`,
+      message: `${record.documentReference} (${record.indexKey}) tersimpan di arsip dokumen.`,
     });
     resetDocForm();
   };
@@ -739,7 +736,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     showToast({
       type: 'success',
       title: editingAuditId ? 'Item Audit Diperbarui' : 'Item Audit Ditambahkan',
-      message: `"${record.auditItem}" (${record.section}) tersimpan di PostgreSQL.`,
+      message: `"${record.auditItem}" (${record.section}) tersimpan di daftar periksa.`,
     });
     resetAuditForm();
   };
@@ -893,19 +890,18 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Audit-Ready Bookkeeping Pipeline
+                Tutup Buku &amp; Arsip Pribadi
               </span>
               <span className="text-xs font-mono text-slate-300">
-                PostgreSQL Persisted · Period Lock Aktif
+                Tersimpan di Cloud · Kunci Periode Aktif
               </span>
             </div>
             <h2 className="text-xl font-black tracking-tight flex items-center gap-2.5">
               <ClipboardCheck className="h-6 w-6 text-emerald-400 shrink-0" />
-              <span>Tutup Buku Bulanan, Arsip Dokumen &amp; Paket Siap Audit</span>
+              <span>Tutup Buku Bulanan &amp; Arsip Dokumen</span>
             </h2>
             <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
-              Rekonsiliasi adalah inti pembukuan, karena laporan keuangan hanya mengikuti angka yang sudah terbukti.
-              Lengkapi gerbang tutup buku sebelum mengunci periode, indeks seluruh bukti sumber, dan siapkan 10 seksi kertas kerja audit.
+              Periksa saldo dompet dan lengkapi daftar periksa bulanan sebelum mengunci periode, simpan arsip bukti transaksi, lalu unduh ringkasannya kapan saja.
             </p>
           </div>
 

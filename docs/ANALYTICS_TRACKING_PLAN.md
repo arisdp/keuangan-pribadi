@@ -16,7 +16,7 @@ Dokumen ini disusun berdasarkan standar **Analytics Tracking & Measurement Strat
 | Conversion Definition Quality | 15 | 0 | Belum ada definisi formal aktivasi pengguna maupun konversi berbayar. |
 | Attribution & Context | 10 | 0 | Tidak ada penangkapan UTM, referrer, atau atribusi kanal akuisisi. |
 | Governance & Maintenance | 10 | 3 | Dokumentasi arsitektur sudah baik, tetapi belum mencakup tata kelola tracking. |
-| **Total Skor** | **100** | **10 / 100** | **Verdict: Broken** — jangan mengambil keputusan produk/pertumbuhan berbasis data analitik sebelum remediasi selesai. |
+| **Total Skor** | **100** | **10 / 100** | **Verdict: Broken.** Jangan mengambil keputusan produk/pertumbuhan berbasis data analitik sebelum remediasi selesai. |
 
 ### 2. Risiko & Celah Utama
 1. **Nol visibilitas funnel aktivasi**: Tim tidak mengetahui rasio pengguna yang gagal menyelesaikan registrasi, berhenti di onboarding, atau tidak pernah mencatat transaksi pertama.

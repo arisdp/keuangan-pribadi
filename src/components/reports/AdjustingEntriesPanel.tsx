@@ -16,7 +16,6 @@ import {
   Percent,
   RotateCcw,
   Scale,
-  TrendingDown,
 } from 'lucide-react';
 
 export interface AdjustingEntryDraft {
@@ -99,7 +98,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
     return toLocalYYYYMMDD(d);
   }, [cutoffDate, todayStr]);
 
-  // Mark-to-Market summary for Financial Investments (PSAK 71 / Personal Fair Value: 1580 <-> 3300 OCI)
+  // Fair value summary for financial investments (unrealized gain/loss stays on balance sheet until sold)
   // Financial investments (stocks, gold, mutual funds, bonds, crypto) are NEVER linearly depreciated by 5%/yr.
   const investmentMtmSummary = useMemo(() => {
     let totalCostBasis = 0;
@@ -141,7 +140,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           (sum, tx) => sum + Math.abs(Number(tx.amount) || 0),
           0
         );
-        // Strip prior accrued interest (COA 2390) so interest is not compounded on unpaid accrual
+        // Exclude prior accrued interest so interest does not compound on unpaid accrual
         const principalBaseBalance = Math.max(0, debt.balance - priorAccruedInterest);
 
         const accrualWindow = computeAdjustmentAccrualWindow({

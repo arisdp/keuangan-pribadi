@@ -1,6 +1,6 @@
 # Arsitektur Sistem Nusantara Wealth
 
-Dokumen ini menjelaskan arsitektur teknis menyeluruh dari **Nusantara Wealth** — bagaimana frontend React, state terpusat di `src/App.tsx`, persistensi Neon PostgreSQL (*Single Source of Truth*), cadangan terenkripsi AES-GCM-256, Gemini AI, dan PWA Service Worker saling terhubung.
+Dokumen ini menjelaskan arsitektur teknis **Nusantara Wealth**, yaitu bagaimana frontend React, state terpusat di `src/App.tsx`, persistensi Neon PostgreSQL, cadangan terenkripsi AES-GCM-256, Gemini AI, dan PWA Service Worker saling terhubung.
 
 ---
 
@@ -57,7 +57,7 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
      - Mengikat seluruh transaksi historis, anggaran, transaksi rutin, dan target tabungan ke `categoryId` stabil serta mengisi `financialImpact` untuk entri `subledger_posting` dan `reversal`.
      - Jika ada data lama yang baru ditingkatkan (`report.changed`), state otomatis dijadwalkan untuk tersimpan satu kali kembali ke PostgreSQL dengan `categoryMigrationVersion = 1`.
    - Menjalankan `syncKprDebtsToFixedAssets()` (`src/utils/accountingEngine.ts`) untuk menyinkronkan nilai ekuitas properti KPR terhadap sisa pokok utang KPR.
-   - Menghitung lencana indikator **Audit Data & Dompet** pada header langsung dari `auditLedgerIntegrity()`, `calculateCategoryLedgerBalances()`, dan pengecekan kategori belum terpetakan (tanpa membangkitkan `buildJournalLedger` atau pemindaian COA di `App.tsx`).
+   - Menghitung lencana indikator **Audit Data & Saldo** pada header dari anomali transaksi dan selisih saldo dompet (tanpa menghitung duplikat COA). Catatan: pemanggilan lama `validateMasterIntegrityOnLoad()` dan `scanCoaDuplicatesAndUnused()` masih dipertahankan sementara di `App.tsx` untuk kompatibilitas migrasi dan dijadwalkan pensiun pada tahap pembersihan berikutnya.
 
 ---
 
@@ -79,12 +79,12 @@ Seluruh menu sidebar dan drawer mobile diatur oleh konstanta `NAV_GROUPS` di `sr
 | | `master-categories` | Master Kategori | `MasterCategoryManager` |
 
 Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
-- `AccountingIntegrityModal` — dipicu dari tombol header **Audit Data & Dompet** (mode Lengkap) atau dari laporan integritas dataset.
-- `BackupDataModal` — ekspor/impor file `.json` terenkripsi PBKDF2 + AES-GCM-256.
-- `AccountSecurityModal` — ganti kata sandi, kebijakan privasi UU PDP, dan penghapusan akun permanen.
-- `OnboardingModal` — panduan pengguna baru setelah registrasi/login pertama.
+- `AccountingIntegrityModal`: dibuka dari tombol **Audit Data & Saldo** (Mode Lengkap) atau dari laporan pemeriksaan data.
+- `BackupDataModal`: ekspor/impor file `.json` terenkripsi PBKDF2 + AES-GCM-256.
+- `AccountSecurityModal`: ganti kata sandi, kebijakan privasi UU PDP, dan penghapusan akun permanen.
+- `OnboardingModal`: panduan pengguna baru setelah registrasi/login pertama.
 - Modal konfirmasi **Logout** dan **Reset Data** (`showLogoutModal`, `showResetDataModal`).
-- `GlobalToastContainer` — merender notifikasi pub-sub dari `src/utils/toast.ts`.
+- `GlobalToastContainer`: merender notifikasi pub-sub dari `src/utils/toast.ts`.
 
 ---
 

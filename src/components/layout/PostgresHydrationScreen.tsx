@@ -285,11 +285,11 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
             <div className="min-w-0">
               <h2 className="text-base md:text-lg font-extrabold text-white leading-snug">
                 {pgHydrationError
-                  ? 'Gagal Memuat Data dari PostgreSQL'
-                  : 'Menyinkronkan Ledger PostgreSQL...'}
+                  ? 'Gagal Memuat Data dari Server'
+                  : 'Memuat Data Keuangan Anda...'}
               </h2>
               <p className="text-xs font-medium text-slate-400 mt-0.5 truncate">
-                PostgreSQL Single Source of Truth · @{currentUser.username}
+                Sinkronisasi Cloud · @{currentUser.username}
               </p>
             </div>
           </div>

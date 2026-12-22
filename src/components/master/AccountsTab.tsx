@@ -3,14 +3,14 @@ import { Account, AccountType, CurrencyCode, Transaction, JournalLine, AppUiMode
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { ValasRateBar } from '../investments/ValasRateBar';
 import { convertToIdr, formatCurrencyAmount, getFxRateToIdr, SUPPORTED_CURRENCIES } from '../../utils/currencyFxEngine';
-import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, FileText, Calendar, ArrowUpRight, ArrowDownLeft, RefreshCw, Layers, Building2, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
+import { Plus, Trash2, CreditCard, Wallet, Banknote, Info, Check, X, AlertCircle, AlertTriangle, Percent, DollarSign, Calendar, RefreshCw, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { getAccountCoaMapping, synchronizeAccountsAndCOA, CoaSyncReport, AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge, IconPickerButton } from '../ui/FinanceIcons';
-import { reconcileCreditAccountBalances } from '../../utils/accountingLedger';
 import { maskSensitiveAccountNumber } from '../../utils/localAccountNumberVault';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
+  calculateAccountGLBalance,
   calculateCreditPaylaterBills,
   calculateTotalLiquidCash,
   getAccountCreditBill,
@@ -502,17 +502,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               <p className="text-xs text-slate-600 mt-0.5">Kelola rekening bank, dompet digital, tunai, kartu kredit, serta limit PayLater Anda.</p>
             </div>
             <div className="flex items-center gap-2">
-              {uiMode === 'advanced' && (
-                <button
-                  type="button"
-                  onClick={handleManualCoaSync}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-extrabold text-xs rounded-xl border border-blue-200 transition cursor-pointer shadow-xs"
-                  title="Singkronkan manual data Master Akun Rekening dengan Master COA jika terjadi ketidaksesuaian nama/kode"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Sinkron Manual COA</span>
-                </button>
-              )}
               <span className="text-xs text-slate-600 font-semibold">
                 {accounts.length} Akun
               </span>
@@ -527,7 +516,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               let sheenAccent = 'from-blue-400/10 via-white/5 to-transparent';
               let typeLabel = 'Rekening Bank';
               let badgeColor = 'bg-blue-500/25 text-blue-200';
-              let icon = <CreditCard className="h-5 w-5 text-blue-400" />;
 
               if (acc.type === 'cash') {
                 cardBg = 'from-emerald-950 to-slate-900 text-white border-emerald-900/50';
@@ -535,28 +523,24 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 sheenAccent = 'from-emerald-400/12 via-white/5 to-transparent';
                 typeLabel = 'Dompet Tunai';
                 badgeColor = 'bg-emerald-500/20 text-emerald-300';
-                icon = <Banknote className="h-5 w-5 text-emerald-400" />;
               } else if (acc.type === 'e-wallet') {
                 cardBg = 'from-slate-900 to-slate-800 text-white border-blue-900/50';
                 hoverBorderAccent = 'hover:border-blue-400/55 hover:shadow-slate-950/30';
                 sheenAccent = 'from-blue-400/12 via-white/5 to-transparent';
                 typeLabel = 'Dompet Digital';
                 badgeColor = 'bg-blue-500/20 text-blue-200';
-                icon = <Wallet className="h-5 w-5 text-blue-400" />;
               } else if (acc.type === 'credit-card') {
                 cardBg = 'from-rose-950 to-slate-950 text-white border-rose-900/40';
                 hoverBorderAccent = 'hover:border-rose-400/55 hover:shadow-rose-950/30';
                 sheenAccent = 'from-rose-400/12 via-white/5 to-transparent';
                 typeLabel = 'Kartu Kredit';
                 badgeColor = 'bg-rose-500/25 text-rose-300';
-                icon = <CreditCard className="h-5 w-5 text-rose-400" />;
               } else if (acc.type === 'paylater') {
                 cardBg = 'from-slate-900 to-slate-950 text-white border-amber-800/40';
                 hoverBorderAccent = 'hover:border-amber-400/55 hover:shadow-slate-950/30';
                 sheenAccent = 'from-amber-400/12 via-white/5 to-transparent';
                 typeLabel = 'PayLater / SPayLater';
                 badgeColor = 'bg-amber-500/25 text-amber-200';
-                icon = <CreditCard className="h-5 w-5 text-amber-400" />;
               }
 
               const isCreditOrPaylater = isCreditAccount(acc);
@@ -611,15 +595,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         <span className={`text-xs uppercase font-bold px-2 py-0.5 rounded ${badgeColor}`}>
                           {typeLabel}
                         </span>
-                        {uiMode === 'advanced' && (() => {
-                          const coaMap = getAccountCoaMapping(acc);
-                          return (
-                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={`Terikat pada Master COA: ${coaMap.code} - ${coaMap.name}`}>
-                              <CheckCircle2 className="h-3 w-3 text-emerald-400" />
-                              COA {coaMap.code}
-                            </span>
-                          );
-                        })()}
                         {isSelected && (
                           <span className="text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white">
                             Aktif
@@ -937,9 +912,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                         {/* Identitas Pembukuan & Rekonsiliasi Akun Kredit */}
                         {(() => {
-                          const recon = reconcileCreditAccountBalances(acc, journalLines, transactions);
+                          const glRecon = calculateAccountGLBalance(acc, transactions);
+                          const recon = {
+                            initialDebt: normalizeAbsAmount(acc.initialDebt ?? 0),
+                            usedLimit: accountCreditBill,
+                            ledgerLiability: Math.max(0, effectiveLimit - glRecon.glCalculatedBalance),
+                            coaControlLiability: Math.max(0, effectiveLimit - glRecon.glCalculatedBalance),
+                          };
                           const isSyncedWithLedger = Math.abs(recon.usedLimit - recon.ledgerLiability) < 1;
-                          const hasSharedCoaControl = Math.abs(recon.coaControlLiability - recon.ledgerLiability) >= 1;
+                          const hasSharedCoaControl = false;
                           return (
                             <div className="mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-xs">
                               <div className="flex items-center justify-between gap-2">
@@ -953,13 +934,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                                       : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
                                   }`}
-                                  title={
-                                    hasSharedCoaControl
-                                      ? `Sub-ledger kartu: ${formatterIDR.format(recon.ledgerLiability)} · Total COA gabungan: ${formatterIDR.format(recon.coaControlLiability)}`
-                                      : 'Perbandingan usedLimit akun terhadap saldo kewajiban sub-ledger kartu pada Buku Besar COA'
-                                  }
+                                  title="Perbandingan tagihan terpakai terhadap riwayat transaksi kartu"
                                 >
-                                  {isSyncedWithLedger ? 'COA Selaras ✓' : 'Cek COA'}
+                                  {isSyncedWithLedger ? 'Saldo Sesuai' : 'Perlu Dicek'}
                                 </span>
                               </div>
                               <details
@@ -967,7 +944,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 className="text-xs text-slate-300"
                               >
                                 <summary className="cursor-pointer hover:text-white font-semibold select-none">
-                                  Detail Buku Besar COA
+                                  Detail Rekonsiliasi Tagihan
                                 </summary>
                                 <div className="mt-1.5 space-y-1.5">
                                   <div className="grid grid-cols-3 gap-1.5 bg-slate-950/60 border border-slate-800/70 rounded-lg p-1.5 text-xs">
@@ -980,18 +957,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                       <span className="font-mono font-bold text-rose-300">{formatterIDR.format(recon.usedLimit)}</span>
                                     </div>
                                     <div className="text-right">
-                                      <span className="text-slate-400 block">Buku Besar</span>
+                                      <span className="text-slate-400 block">Terhitung</span>
                                       <span className="font-mono font-bold text-blue-300">{formatterIDR.format(recon.ledgerLiability)}</span>
                                     </div>
                                   </div>
-                                  {hasSharedCoaControl && (
-                                    <p className="text-xs font-mono text-slate-400">
-                                      Total Kontrol COA {acc.coaCode || getAccountCoaMapping(acc).code}: {formatterIDR.format(recon.coaControlLiability)}
-                                    </p>
-                                  )}
                                   {acc.openingBalanceEntryId && (
                                     <p className="text-xs font-mono text-slate-400 truncate">
-                                      ID Jurnal Awal: {acc.openingBalanceEntryId}
+                                      Ref Saldo Awal: {acc.openingBalanceEntryId}
                                     </p>
                                   )}
                                 </div>

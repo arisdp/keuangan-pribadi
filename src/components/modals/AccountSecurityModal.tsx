@@ -155,7 +155,7 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
       showToast({
         type: 'info',
         title: 'Akun Dihapus Permanen',
-        message: 'Seluruh data akun Anda pada 23 tabel PostgreSQL telah dihapus sesuai hak hapus UU PDP.',
+        message: 'Seluruh data akun Anda di server telah dihapus sesuai hak hapus UU PDP.',
         duration: 6000,
       });
       onClose();
@@ -376,27 +376,26 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
           {activeTab === 'privacy' && (
             <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-                <div className="font-black text-emerald-900">1. Penyimpanan &amp; Isolasi Data (PostgreSQL SSL)</div>
+                <div className="font-black text-emerald-900">1. Penyimpanan &amp; Keamanan Data</div>
                 <p>
-                  Seluruh data pembukuan Anda (23 tabel) disimpan pada Neon PostgreSQL terenkripsi TLS/SSL dan diisolasi
-                  ketat berdasarkan sesi cookie <code className="font-mono">HttpOnly</code> tertandatangani HMAC-SHA256.
-                  Browser tidak menyimpan salinan data keuangan mentah di <code className="font-mono">localStorage</code>.
+                  Seluruh data keuangan Anda disimpan di server cloud terenkripsi TLS/SSL dan diisolasi
+                  ketat per akun melalui sesi aman. Browser tidak menyimpan salinan data keuangan mentah di penyimpanan lokal.
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="font-black text-slate-900">2. Pemrosesan Asisten AI (Google Gemini)</div>
                 <p>
-                  Saat Anda secara sadar menekan fitur analisis AI, ringkasan data periode yang relevan dikirim ke endpoint
-                  server terautentikasi untuk diproses oleh Google Gemini AI. Bila kunci AI tidak aktif, sistem menampilkan
-                  penanda transparan <strong>Mode Estimasi Lokal (Non-AI)</strong> tanpa mengarang nominal fiktif.
+                  Saat Anda menjalankan fitur analisis AI, ringkasan data periode yang relevan diproses melalui server
+                  dengan Google Gemini. Bila layanan AI tidak aktif, aplikasi menampilkan penanda
+                  <strong> Mode Estimasi Lokal (Non-AI)</strong> tanpa mengarang angka.
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="font-black text-slate-900">3. Hak Subjek Data (UU PDP No. 27 Tahun 2022)</div>
                 <p>
-                  Anda memiliki hak penuh untuk mengekspor seluruh data Anda kapan saja (melalui menu <strong>Backup
-                  Terenkripsi AES-256-GCM</strong> atau <strong>Paket Audit JSON/CSV/PDF</strong>) serta hak untuk
-                  menghapus akun beserta seluruh 23 tabel data secara permanen melalui tab <strong>Hapus Akun</strong>.
+                  Anda dapat mengekspor seluruh data Anda kapan saja melalui menu <strong>Backup
+                  Terenkripsi</strong> atau <strong>Ekspor Excel/PDF</strong>, serta menghapus akun dan seluruh
+                  data Anda secara permanen melalui tab <strong>Hapus Akun</strong>.
                 </p>
               </div>
             </div>
@@ -409,8 +408,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 <div>
                   <div className="font-black">Tindakan Permanen: Tidak Dapat Dibatalkan</div>
                   <p className="mt-0.5">
-                    Menghapus akun akan menghapus permanen profil pengguna dan seluruh data transaksi, buku besar,
-                    tutup buku, dokumen sumber, aset, utang, dan konfigurasi Anda di 23 tabel PostgreSQL.
+                    Menghapus akun akan menghapus permanen profil serta seluruh data transaksi, saldo rekening,
+                    tutup buku, arsip dokumen, aset, utang, dan pengaturan Anda di server.
                     Disarankan mengunduh <strong>Backup Terenkripsi</strong> terlebih dahulu.
                   </p>
                 </div>

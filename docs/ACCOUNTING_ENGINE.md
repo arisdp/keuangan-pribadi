@@ -29,7 +29,7 @@ Setiap daun kategori pada `masterCategories` memiliki:
 ### 2.2 Resolusi Kategori O(1) & Migrasi Idempoten (`v1`)
 - **`buildCategoryLookupIndex(hierarchy)`** (berbasis `WeakMap` cache) + **`resolveCategoryReference({ categoryId, category, type }, hierarchy)`** mencocokkan referensi transaksi/anggaran secara deterministik dengan urutan: (1) `categoryId` persis → (2) nama aktif *case-insensitive* → (3) `aliases` historis → (4) fallback aman tanpa kehilangan nominal.
 - **`migrateWorkspaceToCategorySingleReference()`** (`src/utils/categoryMigrationEngine.ts`, `CURRENT_CATEGORY_MIGRATION_VERSION = 1`) dijalankan otomatis & idempoten saat login PostgreSQL maupun pemulihan backup terenkripsi: menormalisasi pohon kategori, mengisi `categoryId` pada transaksi/anggaran/rutin/target lama, dan mengisi `financialImpact` (`'income' | 'expense' | 'neutral'`) pada entri penyesuaian/pembalik lama.
-- **Status Modul COA Lama**: `src/coaUtils.ts` dan `src/utils/accountingLedger.ts` dipertahankan **hanya secara pasif** untuk kompatibilitas mundur / referensi migrasi data lama dan tidak lagi digunakan oleh mesin laporan, neraca, tutup buku, maupun UI aktif.
+- **Status Modul COA Lama**: `src/coaUtils.ts` dan `src/utils/accountingLedger.ts` sudah tidak dipakai oleh mesin laporan, neraca, tutup buku, maupun ekspor. Sebagian utilitas kompatibilitas (`MasterChangeLog` dan pemindaian lama di `App.tsx`/`MasterKprPresetsPanel.tsx`) masih dipertahankan untuk migrasi data lama dan dijadwalkan pensiun pada tahap pembersihan berikutnya.
 
 ---
 
@@ -39,18 +39,18 @@ Setiap objek `Transaction` diklasifikasikan oleh `classifyTransaction(tx, master
 
 1. `operating_income`: Pendapatan operasional riil (`type === 'income'` dengan `receiptType === 'operating_income'` / kosong).
 2. `operating_expense`: Beban operasional riil (`type === 'expense'`) di luar pelunasan pokok utang, pembelian aset tetap, talangan piutang, atau transfer internal.
-3. `reimbursable_advance`: Pengeluaran talangan/reimburse yang menjadi piutang (ditautkan saat pelunasan melalui `linkedReimbursementSourceTxId`) — dihitung ke Piutang Aktif di Neraca, **bukan** beban operasional.
-4. `receivable_collection`: Penerimaan pelunasan piutang (`receiptType === 'receivable_collection'`) — mengurangi saldo Piutang Aktif (masuk Arus Kas Operasi, **bukan** pendapatan operasional).
-5. `customer_advance`: Penerimaan uang muka / dana titipan (`receiptType === 'customer_advance'`) — dicatat sebagai kewajiban Uang Muka/Titipan di Neraca (masuk Arus Kas Operasi, **bukan** pendapatan operasional).
-6. `internal_transfer`: Pemindahan dana antar akun likuid milik sendiri (`Mutasi Keluar`/`Mutasi Masuk`) — **netral** terhadap Laba-Rugi dan Net Worth.
+3. `reimbursable_advance`: Pengeluaran talangan/reimburse yang menjadi piutang (ditautkan saat pelunasan melalui `linkedReimbursementSourceTxId`). Dihitung ke Piutang Aktif di Neraca, bukan beban operasional.
+4. `receivable_collection`: Penerimaan pelunasan piutang (`receiptType === 'receivable_collection'`), mengurangi saldo Piutang Aktif (masuk Arus Kas Operasi, bukan pendapatan operasional).
+5. `customer_advance`: Penerimaan uang muka atau dana titipan (`receiptType === 'customer_advance'`), dicatat sebagai kewajiban Uang Muka/Titipan di Neraca (masuk Arus Kas Operasi, bukan pendapatan operasional).
+6. `internal_transfer`: Pemindahan dana antar akun likuid milik sendiri (`Mutasi Keluar`/`Mutasi Masuk`), netral terhadap Laba-Rugi dan Net Worth.
 7. `debt_principal_pay`: Pembayaran pokok utang/cicilan kartu kredit/KTA/KPR (mengurangi kas dan mengurangi liabilitas).
-8. `debt_proceeds`: Pencairan pinjaman baru (`cash`, `direct_asset`, atau `direct_expense` — **bukan** pendapatan).
+8. `debt_proceeds`: Pencairan pinjaman baru (`cash`, `direct_asset`, atau `direct_expense`), bukan pendapatan.
 9. `emergency_fund_transfer`: Penyetoran atau penarikan antara rekening kas dan kantong Dana Darurat.
 10. `investment_buy`: Pembelian instrumen investasi (reklasifikasi dari Kas/Bank/E-Wallet ke Aset Investasi).
 11. `investment_sell`: Penjualan/pencairan instrumen investasi (mengurangi modal investasi sebesar `investmentCostBasis`, mengakui `investmentFeeOrTax` sebagai biaya jual, dan memisahkan laba/rugi terealisasi di luar surplus operasional).
 12. `fixed_asset_buy`: Perolehan aset tetap/properti/kendaraan.
-13. `equity_injection`: Penyesuaian saldo awal/ekuitas — masuk Arus Kas Pendanaan (`equityInflows`), **tidak** masuk Laba-Rugi.
-14. `non_cash_adjustment`: Penyesuaian non-kas seperti penyusutan akhir tahun (`fixed_asset_depreciation`), akrual bunga (`accrued_interest`), `subledger_posting`, `reconciliation` terkonfirmasi bukti, `year_end_closing` (`financialImpact: 'neutral'`), dan entri pembalik *immutable* (`reversal`) — dampak Laba-Rugi ditentukan oleh `tx.financialImpact` (`'income' | 'expense' | 'neutral'`).
+13. `equity_injection`: Penyesuaian saldo awal/ekuitas, masuk Arus Kas Pendanaan (`equityInflows`), tidak masuk Laba-Rugi.
+14. `non_cash_adjustment`: Penyesuaian non-kas seperti penyusutan akhir tahun (`fixed_asset_depreciation`), akrual bunga (`accrued_interest`), `subledger_posting`, `reconciliation` terkonfirmasi bukti, `year_end_closing` (`financialImpact: 'neutral'`), dan entri pembalik *immutable* (`reversal`). Dampak Laba-Rugi ditentukan oleh `tx.financialImpact` (`'income' | 'expense' | 'neutral'`).
 
 ---
 
@@ -105,8 +105,8 @@ $$\text{Kekayaan Bersih (Equity / Net Worth)} = \text{Total Aset} - \text{Total 
    - Selisih nilai pasar berjalan (*Mark-to-Market* belum terealisasi = `marketValue - initialCapital`) langsung tercermin pada **Neraca** tanpa mencemari **Laporan Laba-Rugi Operasional** sebelum aset benar-benar dijual.
    - Saat pelepasan (`investment_sell`), transaksi menyimpan snapshot `investmentCostBasis` dan `investmentFeeOrTax` sehingga laba/rugi terealisasi (`netProceeds - investmentCostBasis`) dilaporkan secara terpisah dari surplus operasional.
 2. **Emas / Logam Mulia Dual-Pricing (`src/utils/goldPricing.ts`)**:
-   - **Harga Beli (*Buy / Ask*)**: Disimpan di `purchaseUnitPrice` (Avg Price tertimbang) & `marketBuyPrice` (referensi harga beli pasar terkini) — membentuk `initialCapital`.
-   - **Harga Jual / *Buyback* (*Sell / Bid*)**: Disimpan di `currentUnitPrice` / `unitPrice` — menjadi sumber tunggal valuasi bersih (*Net Realizable Value*) via **`getInvestmentEffectiveMarketValue(inv)`** di seluruh aplikasi (Dashboard, Neraca, Grafik ROI D3, Zakat Mal, SPT, Excel 8-Sheet, dan Ekspor PDF/CSV).
+   - **Harga Beli (*Buy / Ask*)**: Disimpan di `purchaseUnitPrice` (harga beli rata-rata tertimbang) dan `marketBuyPrice` (referensi harga beli pasar terkini) untuk membentuk `initialCapital`.
+   - **Harga Jual / *Buyback* (*Sell / Bid*)**: Disimpan di `currentUnitPrice` / `unitPrice` sebagai sumber valuasi bersih (*Net Realizable Value*) melalui `getInvestmentEffectiveMarketValue(inv)` di Dashboard, Neraca, Grafik ROI D3, Zakat Mal, SPT, Excel 8-Sheet, dan PDF/CSV.
    - **Spread & Titik Impas (BEP)**: `spreadPerUnit = marketBuyPrice - buybackPrice`; `gapToBreakEvenPerUnit = max(0, avgBuyPrice - buybackPrice)`. Keuntungan hanya muncul positif setelah harga *buyback* melampaui Harga Beli Rata-Rata.
    - **Pembelian Ulang (DCA & Re-buy dari 0)**: DCA menjaga harga buyback tetap utuh kecuali diperbarui eksplisit; pembelian ulang setelah terjual habis (`qty === 0`) otomatis mereset harga buyback lama.
 
@@ -168,8 +168,8 @@ Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun te
 2. **Pekerja Bebas / Freelance (NPPN 50%)**: Penghasilan neto `50%` dari bruto dikurangi pengurang tambahan dan PTKP → **5 lapis penuh tarif progresif UU HPP**.
 
 ### 9.2 Kalkulator Zakat Mal & Zakat Profesi (`ZakatCalculatorCard.tsx` di `ReportsTab`)
-- **Zakat Mal (Harta — 2,5%)**: Menjumlahkan Kas/Bank + Portofolio Investasi (berbasis valuasi buyback NRV `getInvestmentEffectiveMarketValue`) + Dana Darurat, lalu **dikurangi utang jangka pendek jatuh tempo** (`calculateCreditPaylaterBills(accounts)`). Nisab mengacu pada **85 gram emas** (otomatis mendeteksi harga buyback emas portofolio bila tersedia).
-- **Zakat Profesi (Penghasilan — 2,5%)**: Mendukung dua standar resmi Indonesia:
+- **Zakat Mal (Harta, 2,5%)**: Menjumlahkan Kas/Bank + Portofolio Investasi (berbasis valuasi buyback NRV `getInvestmentEffectiveMarketValue`) + Dana Darurat, lalu dikurangi utang jangka pendek jatuh tempo (`calculateCreditPaylaterBills(accounts)`). Nisab mengacu pada 85 gram emas (otomatis mendeteksi harga buyback emas portofolio bila tersedia).
+- **Zakat Profesi (Penghasilan, 2,5%)**: Mendukung dua standar resmi Indonesia:
   1. **Standar BAZNAS RI (Default)**: `(85 gram emas × harga emas) / 12` per bulan.
   2. **Qiyas Pertanian (MUI)**: `522 kg beras × harga beras` per penerimaan/bulan (tidak dibagi 12).
 
@@ -196,7 +196,7 @@ Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun te
 
 - Porsi bunga cicilan dibatasi pada nilai pembayaran; sisa pembayaran dialokasikan ke pokok agar total mutasi, pengurangan utang, dan arus kas sama dengan transaksi. Seluruh tampilan laporan memakai normalisasi yang sama.
 - Penjualan investasi menyimpan snapshot `investmentCostBasis` dan `investmentFeeOrTax` pada transaksi. Selisih terealisasi (`netProceeds - investmentCostBasis`) dilaporkan terpisah dari pendapatan dan beban operasional. Transaksi historis tanpa snapshot cost basis ditandai di **Integritas Dataset** agar dapat dikonfirmasi manual tanpa ditebak otomatis.
-- **Jaminan Kesamaan Lintas Laporan (`crossReportConsistency.test.ts`)**: Neraca di `DashboardTab`, `ReportsTab`, `calculateCFPFinancialHealthRatios`, `calculateCategoryLedgerBalances`, `monthlyClosingAudit`, PDF `exportFinancialReports`, `excelAndSptExporter` (8-sheet + SPT `netHartaSpt`), dan `LaporanLabaRugi` seluruhnya membaca mesin domain-native berbasis `categoryId` yang sama sehingga terjamin cocok `Rp 0` selisih — bahkan setelah kategori di-rename secara langsung.
+- **Jaminan Kesamaan Lintas Laporan (`crossReportConsistency.test.ts`)**: Neraca di `DashboardTab`, `ReportsTab`, `calculateCFPFinancialHealthRatios`, `calculateCategoryLedgerBalances` (termasuk tabel Neraca Saldo Debit/Kredit), `monthlyClosingAudit`, PDF `exportFinancialReports`, `excelAndSptExporter` (8-sheet + SPT `netHartaSpt`), dan `LaporanLabaRugi` seluruhnya membaca mesin domain-native berbasis `categoryId` yang sama sehingga cocok tanpa selisih, bahkan setelah kategori diganti namanya.
 - Tab **Integritas Dataset** menampilkan penjualan lama tanpa cost basis serta perbedaan saldo utang terhadap transaksi pembukaan dan pelunasan. Hasil “konsisten dengan histori” hanya cocok dengan data internal, bukan konfirmasi broker atau surat saldo kreditur.
 
 ### Referensi pola implementasi (bukan sumber otoritatif SAK/PSAK)

@@ -7,7 +7,7 @@ description: "Sistem desain manajemen keuangan pribadi dan pembukuan personal be
 
 ## Overview
 
-Nusantara Wealth adalah aplikasi manajemen keuangan pribadi, portofolio investasi, perencanaan utang/KPR, dan pembukuan personal mandiri (**Mode Ringkas** dan **Mode Lengkap** — keduanya tanpa ketergantungan COA) untuk pengguna individu dan keluarga di Indonesia yang membutuhkan ringkasan kas yang cepat dibaca serta konsistensi laporan keuangan lintas tab (`Rp 0` selisih).
+Nusantara Wealth adalah aplikasi manajemen keuangan pribadi, portofolio investasi, perencanaan utang/KPR, dan pembukuan personal mandiri (**Mode Ringkas** dan **Mode Lengkap**, keduanya tanpa ketergantungan COA) untuk pengguna individu dan keluarga di Indonesia yang membutuhkan ringkasan kas yang cepat dibaca serta konsistensi laporan keuangan lintas tab (`Rp 0` selisih).
 
 Kepribadian visual aplikasi adalah **Minimalism & Corporate Ledger Modern**: tenang, presisi, tepercaya seperti buku kas modern dan laporan finansial editorial, bukan tampilan startup AI yang penuh kilau atau gradasi dekoratif. Motif identitasnya adalah **ketepatan buku besar**: keterbacaan angka `tabular-nums`, hirarki saldo yang tegas, pemisahan jelas antara jangkar navigasi gelap (`#0F172A`) dan kanvas laporan terang (`#F8FAFC`/`#FFFFFF`), serta satu warna aksen biru untuk tindakan utama.
 
@@ -255,10 +255,10 @@ Component implementations live as individual HTML sticker sheet files in
 `components/`. Each file contains the canonical, styled HTML components with
 `<!-- COMPONENT: name -->` comment markers. Read each file before use.
 
-- **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
-- **Card** → `@components/card.html` — `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
-- **Table** → `@components/table.html` — `table-standard`, `table-interactive`, `table-selectable`
-- **Tabs** → `@components/tabs.html` — `tabs-horizontal`, `tabs-with-icon`
+- Button (`@components/button.html`): `button-primary`, `button-icon`, `button-with-icon`
+- Card (`@components/card.html`): `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
+- Table (`@components/table.html`): `table-standard`, `table-interactive`, `table-selectable`
+- Tabs (`@components/tabs.html`): `tabs-horizontal`, `tabs-with-icon`
 
 ### Pola & Komponen Bersama Repositori (`src/components/`)
 

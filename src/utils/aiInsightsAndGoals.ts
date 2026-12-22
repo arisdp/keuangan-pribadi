@@ -11,7 +11,6 @@ import {
   calculateMonthlyDebtService,
   classifyTransaction,
   getOperatingExpenseDetail,
-  isInternalTransfer,
   isOperatingIncome,
   normalizeAbsAmount,
   normalizeLedgerDateYYYYMMDD,

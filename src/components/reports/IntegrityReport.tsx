@@ -10,30 +10,17 @@ import {
   CheckCircle2,
   RefreshCw,
   Search,
-  Filter,
   Download,
   ExternalLink,
-  Layers,
-  ListChecks,
-  Scale,
-  TrendingUp,
-  CreditCard,
-  Building2,
-  Trash2,
-  Check,
   Activity,
-  ChevronRight,
-  Shield,
   FileCheck2,
 } from 'lucide-react';
 
 import {
   auditLedgerIntegrity,
   calculateAccountGLBalance,
-  isCreditAccount,
   reassignOrphanTransactionWithBalanceSync,
   removeDuplicateTransactionsWithBalanceSync,
-  setAccountTargetBalance,
   toLocalYYYYMMDD,
 } from '../../utils/accountingEngine';
 import { formatterIDR } from '../../utils/formatters';
@@ -431,7 +418,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     }
     setTimeout(() => {
       setIsScanning(false);
-      showToast('Pemindaian ulang integritas dataset selesai disinkronkan!');
+      showToast('Pemeriksaan data selesai diperbarui.');
     }, 450);
   };
 
@@ -528,7 +515,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
         const updated = transactions.filter((t) => t.id !== transactionId);
         onUpdateTransactions(updated);
       }
-      showToast(`Berhasil menghapus transaksi yatim "${item.affectedRecordName}"!`);
+      showToast(`Transaksi tanpa rekening "${item.affectedRecordName}" dihapus.`);
     } else if (
       item.fixType === 'remove-duplicate-tx' &&
       Array.isArray(item.payload?.duplicateIndices) &&
@@ -546,14 +533,14 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       showToast(`Berhasil menghapus ${removedCount} salinan duplikat dan menyinkronkan saldo rekening.`);
     } else if (item.fixType === 'add-missing-cat' && item.payload?.categoryName && onHarmonizeCategories) {
       onHarmonizeCategories([item.payload.categoryName]);
-      showToast(`Berhasil menambahkan kategori "${item.payload.categoryName}" ke Master Category Hierarchy!`);
+      showToast(`Kategori "${item.payload.categoryName}" ditambahkan ke Master Kategori.`);
     } else if (item.fixType === 'reconcile-investment' && item.payload?.investmentId && onUpdateInvestments) {
       const { investmentId, targetBalance } = item.payload;
       const updated = investments.map((inv) =>
         inv.id === investmentId ? { ...inv, balance: targetBalance } : inv
       );
       onUpdateInvestments(updated);
-      showToast(`Berhasil menyelaraskan valuasi investasi "${item.affectedRecordName}" ke ${formatterIDR.format(targetBalance)}!`);
+      showToast(`Nilai pasar investasi "${item.affectedRecordName}" disesuaikan ke ${formatterIDR.format(targetBalance)}.`);
     }
   };
 
@@ -613,7 +600,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       onHarmonizeCategories(missingCatsToAdd);
     }
 
-    showToast(`Berhasil memperbaiki ${fixableItems.filter(i => i.fixType !== 'reconcile-account').length} anomali dataset secara otomatis! ${fixableItems.filter(i => i.fixType === 'reconcile-account').length > 0 ? `(${fixableItems.filter(i => i.fixType === 'reconcile-account').length} selisih saldo memerlukan Jurnal Penyesuaian berbuktikan; gunakan menu "Adjusting Entries".)` : ''}`);
+    showToast(`${fixableItems.filter(i => i.fixType !== 'reconcile-account').length} masalah data diperbaiki otomatis.${fixableItems.filter(i => i.fixType === 'reconcile-account').length > 0 ? ` (${fixableItems.filter(i => i.fixType === 'reconcile-account').length} selisih saldo perlu penyesuaian berbukti di menu Penyesuaian Non-Kas.)` : ''}`);
   };
 
   // Export Audit Summary CSV
@@ -672,7 +659,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-2.5">
-                <span>Laporan Integritas & Audit Dataset</span>
+                <span>Pemeriksaan Konsistensi Data</span>
                 <span
                   className={`px-3 py-0.5 text-xs font-bold rounded-md border ${
                     metrics.healthScore >= 90
@@ -682,16 +669,16 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
                       : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                   }`}
                 >
-                  {metrics.healthScore}% {metrics.healthScore >= 90 ? 'Sehat 100%' : 'Anomali Terdeteksi'}
+                  {metrics.healthScore}% {metrics.healthScore >= 90 ? 'Sehat' : 'Perlu Dicek'}
                 </span>
               </h2>
               <p className="text-xs text-slate-300 font-medium">
-                Pemeriksaan komprehensif lintas dataset (Rekening, Transaksi, Portofolio Investasi, &amp; Master COA)
+                Memeriksa kesesuaian saldo rekening, transaksi, investasi, utang, dan kategori.
                 {coaScanResult ? (
                   <span className="font-mono tabular-nums text-slate-200">
                     {' '}
-                    · {coaScanResult.totalLedgerAnomalies} anomali ledger · {coaScanResult.totalDuplicates} COA duplikat
-                    {coaScanResult.scannedAt ? ` · Dipindai ${coaScanResult.scannedAt}` : ''}
+                    · {coaScanResult.totalLedgerAnomalies} transaksi perlu diperiksa
+                    {coaScanResult.scannedAt ? ` · Diperiksa ${coaScanResult.scannedAt}` : ''}
                   </span>
                 ) : null}
               </p>
@@ -706,7 +693,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
               className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold rounded-lg border border-slate-700 transition cursor-pointer flex items-center gap-2"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-              <span>Scan Ulang</span>
+              <span>Periksa Ulang</span>
             </button>
 
             {(onOpenModalFix || onOpenIntegrityModal) && (
@@ -716,7 +703,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold rounded-lg transition cursor-pointer flex items-center gap-2"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                <span>Modal Rekonsiliasi Full</span>
+                <span>Buka Panel Perbaikan</span>
               </button>
             )}
           </div>
@@ -727,37 +714,37 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
           <div className="p-4 bg-slate-800/70 rounded-xl border border-slate-700/60 space-y-1">
             <div className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
               <Activity className="h-3.5 w-3.5 text-blue-400" />
-              <span>Skor Integritas</span>
+              <span>Skor Kesehatan Data</span>
             </div>
             <div className="text-2xl font-black font-mono tabular-nums text-emerald-400">{metrics.healthScore}%</div>
-            <div className="text-xs text-slate-300 font-medium">Dari {metrics.totalRecords} total rekor</div>
+            <div className="text-xs text-slate-300 font-medium">Dari {metrics.totalRecords} data diperiksa</div>
           </div>
 
           <div className="p-4 bg-slate-800/70 rounded-xl border border-slate-700/60 space-y-1">
             <div className="text-xs font-bold text-rose-300 flex items-center gap-1.5">
               <ShieldAlert className="h-3.5 w-3.5" />
-              <span>Anomali Kritis</span>
+              <span>Masalah Penting</span>
             </div>
             <div className="text-2xl font-black font-mono tabular-nums text-rose-400">{metrics.criticalCount}</div>
-            <div className="text-xs text-slate-300 font-medium">Membutuhkan tindakan cepat</div>
+            <div className="text-xs text-slate-300 font-medium">Perlu segera diperbaiki</div>
           </div>
 
           <div className="p-4 bg-slate-800/70 rounded-xl border border-slate-700/60 space-y-1">
             <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5" />
-              <span>Peringatan / Discrepancy</span>
+              <span>Peringatan</span>
             </div>
             <div className="text-2xl font-black font-mono tabular-nums text-amber-400">{metrics.warningCount}</div>
-            <div className="text-xs text-slate-300 font-medium">Selisih saldo & unmapped COA</div>
+            <div className="text-xs text-slate-300 font-medium">Selisih saldo &amp; kategori belum terdaftar</div>
           </div>
 
           <div className="p-4 bg-slate-800/70 rounded-xl border border-slate-700/60 space-y-1">
             <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Dapat Di-autofix</span>
+              <span>Bisa Diperbaiki Otomatis</span>
             </div>
             <div className="text-2xl font-black font-mono tabular-nums text-emerald-400">{metrics.fixableCount}</div>
-            <div className="text-xs text-slate-300 font-medium">Dapat disolusikan 1-Klik</div>
+            <div className="text-xs text-slate-300 font-medium">Perbaikan cepat 1 klik</div>
           </div>
         </div>
 
@@ -767,7 +754,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
             <div className="flex items-center gap-2.5">
               <FileCheck2 className="h-5 w-5 text-emerald-400 shrink-0" />
               <div>
-                <strong className="text-emerald-300 font-bold">Auto-Fix Engine Tersedia</strong>
+                <strong className="text-emerald-300 font-bold">Perbaikan Otomatis Tersedia</strong>
                 <p className="text-slate-300 text-xs">
                   Sistem menemukan <strong>{metrics.fixableCount} anomali</strong> yang dapat disinkronkan secara otomatis (rekonsiliasi saldo GL, hapus transaksi yatim, & daftarkan kategori).
                 </p>

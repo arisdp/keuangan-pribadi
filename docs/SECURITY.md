@@ -34,19 +34,19 @@ Dokumen ini mendokumentasikan kontrol keamanan yang sudah aktif, kebijakan penge
 
 ## 3. Status Remediasi & Sisa Backlog Sebelum Peluncuran Publik
 
-### Sudah Diselesaikan (3–4 Desember 2026)
-- ✅ **[S1]** Cookie sesi `nw_session` tertandatangani HMAC-SHA256 (`HttpOnly; SameSite=Lax; Secure` di produksi), `/auth/me`, `/auth/logout`, `/auth/change-password`, ID `user-${crypto.randomUUID()}`, penghapusan auto-provisioning user di `/sync`, serta penghapusan jalur autentikasi ganda Firebase/Google OAuth.
-- ✅ **[S2]** Penghapusan seluruh klausa `LIKE` / `NOT EXISTS` lintas-tenant di `POST /api/db/sync` dan penerapan `ensureStrictUserScopedId` (prefix persis `${userId}_`).
-- ✅ **[S3]** Pembatasan seeding akun demo `ariesD` hanya pada lingkungan non-produksi atau `SEED_DEMO_USER=true`.
-- ✅ **[S4]** Middleware autentikasi sesi + *sliding-window rate limiter* pada seluruh endpoint AI `/api/*`.
-- ✅ **[S5 — Selesai Penuh]** Penghapusan duplikasi `vite`, penghapusan penuh SDK `firebase` & `googleapis` yang tidak terpakai (sekaligus menghilangkan kerentanan transitif `@grpc/grpc-js`), serta `npm audit fix`.
-- ✅ **[S6]** Penguncian baris atomik `SELECT ... FOR UPDATE` pada `sync_revision` di `syncRoutes.ts` & `transactionRoutes.ts` (`expectedRevision` → HTTP `409 Conflict` + muat ulang otomatis di klien).
-- ✅ **[S7]** Migrasi hashing kata sandi ke `crypto.scrypt` asinkron non-blocking + *rate limiter* endpoint `/auth/*`.
-- ✅ **[S9 — Log & Enumerasi]** Isolasi `GET /api/db/logs` ketat per `session.userId` dan respons seragam pada `/auth/forgot-password`.
-- ✅ **[S10]** Modal UI **Keamanan Akun & Privasi** (`AccountSecurityModal.tsx` — Ganti Kata Sandi, Kebijakan Privasi UU PDP, dan `DELETE /api/db/me` hapus akun permanen) + header **CSP ketat** & **HSTS** di produksi.
-- ✅ **[A2 / AC3]** Validasi double-entry jurnal server-side (`HTTP 422`) + validasi immutabilitas **Period Lock** server-side (`HTTP 422 PERIOD_LOCK_VIOLATION`).
-- ✅ **[RBAC & Upload Struk]** Penegakan peran `owner`/`finance`/`auditor` pada server & klien, penonaktifan endpoint DDL secara default (`403 SCHEMA_MIGRATION_DISABLED`), serta validasi *magic bytes* pada penyimpanan struk `/api/db/receipts`.
-- ✅ **[D1]** Seluruh fallback AI di `src/server/ai/*` tidak mengarang angka fiktif dan menampilkan badge **`Mode Estimasi Lokal (Non-AI)`** secara transparan di UI.
+### Sudah Diselesaikan (3 sampai 4 Desember 2026)
+- **[S1] Selesai:** Cookie sesi `nw_session` tertandatangani HMAC-SHA256 (`HttpOnly; SameSite=Lax; Secure` di produksi), `/auth/me`, `/auth/logout`, `/auth/change-password`, ID `user-${crypto.randomUUID()}`, penghapusan auto-provisioning user di `/sync`, serta penghapusan jalur autentikasi ganda Firebase/Google OAuth.
+- **[S2] Selesai:** Penghapusan seluruh klausa `LIKE` / `NOT EXISTS` lintas-tenant di `POST /api/db/sync` dan penerapan `ensureStrictUserScopedId` (prefix persis `${userId}_`).
+- **[S3] Selesai:** Pembatasan seeding akun demo `ariesD` hanya pada lingkungan non-produksi atau `SEED_DEMO_USER=true`.
+- **[S4] Selesai:** Middleware autentikasi sesi + *sliding-window rate limiter* pada seluruh endpoint AI `/api/*`.
+- **[S5] Selesai:** Penghapusan duplikasi `vite`, penghapusan penuh SDK `firebase` & `googleapis` yang tidak terpakai (sekaligus menghilangkan kerentanan transitif `@grpc/grpc-js`), serta `npm audit fix`.
+- **[S6] Selesai:** Penguncian baris atomik `SELECT ... FOR UPDATE` pada `sync_revision` di `syncRoutes.ts` & `transactionRoutes.ts` (`expectedRevision` -> HTTP `409 Conflict` + muat ulang otomatis di klien).
+- **[S7] Selesai:** Migrasi hashing kata sandi ke `crypto.scrypt` asinkron non-blocking + *rate limiter* endpoint `/auth/*`.
+- **[S9] Selesai (Log & Enumerasi):** Isolasi `GET /api/db/logs` ketat per `session.userId` dan respons seragam pada `/auth/forgot-password`.
+- **[S10] Selesai:** Modal UI Keamanan Akun & Privasi (`AccountSecurityModal.tsx`: Ganti Kata Sandi, Kebijakan Privasi UU PDP, dan `DELETE /api/db/me` hapus akun permanen) + header CSP ketat dan HSTS di produksi.
+- **[A2 / AC3] Selesai:** Validasi double-entry opsional (`HTTP 422`) + validasi immutabilitas kunci periode (`HTTP 422 PERIOD_LOCK_VIOLATION`).
+- **[RBAC & Upload Struk] Selesai:** Penegakan peran `owner`/`finance`/`auditor` pada server & klien, penonaktifan endpoint DDL secara default (`403 SCHEMA_MIGRATION_DISABLED`), serta validasi *magic bytes* pada penyimpanan struk `/api/db/receipts`.
+- **[D1] Selesai:** Seluruh fallback AI di `src/server/ai/*` tidak mengarang angka fiktif dan menampilkan penanda Mode Estimasi Lokal (Non-AI) secara transparan di UI.
 
 ### Sisa Backlog Pra-Go-Live Publik
 1. **[Operasional]** Set `SESSION_SECRET` acak ≥ 32 karakter di environment produksi.

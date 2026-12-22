@@ -2077,13 +2077,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     <div className="truncate text-xs">
                       <span className="font-extrabold text-blue-800">Rekomendasi Kategori:</span>{' '}
                       <span className="font-bold">{masterCoaDescriptionSuggestion.category}</span>{' '}
-                      {uiMode === 'advanced' && (
-                        <>
-                          <span className="font-mono text-xs bg-blue-200/80 px-1.5 py-0.5 rounded text-blue-950 font-bold">
-                            COA {masterCoaDescriptionSuggestion.coaCode}
-                          </span>{' '}
-                        </>
-                      )}
                       {masterCoaDescriptionSuggestion.count > 0 && (
                         <span className="text-xs text-blue-700 font-bold">
                           ({masterCoaDescriptionSuggestion.count}x terpakai)
@@ -2109,11 +2102,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <div className="mt-2.5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                     <span className="flex items-center gap-1 text-slate-600">
-                      <TrendingUp className="h-3.5 w-3.5 text-amber-700" /> Kategori Terpopuler ({type.toUpperCase()})
+                      <TrendingUp className="h-3.5 w-3.5 text-amber-700" /> Kategori Sering Dipakai ({type.toUpperCase()})
                     </span>
-                    {uiMode === 'advanced' && (
-                      <span className="text-xs text-slate-500 font-normal">Sudah Terhubung ke COA</span>
-                    )}
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {masterCoaCategoryAutosuggestions.slice(0, 6).map((item) => {
@@ -2126,11 +2116,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             setCategory(item.categoryName);
                             setHasManuallySelectedCategory(true);
                           }}
-                          title={
-                          uiMode === 'personal'
-                            ? `Pilih kategori ${item.categoryName}`
-                            : `Otomatis masuk ke COA [${item.coaCode}] ${item.coaName}`
-                        }
+                          title={`Pilih kategori ${item.categoryName}`}
                           className={`text-xs px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1.5 cursor-pointer ${
                             isSelected
                               ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
@@ -2138,15 +2124,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           }`}
                         >
                           <span>{item.categoryName}</span>
-                          {uiMode === 'advanced' && (
-                            <span
-                              className={`text-xs font-mono font-bold px-1 py-0.2 rounded ${
-                                isSelected ? 'bg-blue-700 text-blue-100' : 'bg-slate-200 text-slate-700'
-                              }`}
-                            >
-                              {item.coaCode}
-                            </span>
-                          )}
                           {item.count > 0 && (
                             <span
                               className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
@@ -2283,11 +2260,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             <div>
                               Skema KPR: <strong>{schemePreview.phaseLabel} ({schemePreview.activeAnnualRate}%/thn)</strong> · Bulan ke-{schemePreview.elapsedMonths}
                             </div>
-                            {uiMode === 'advanced' && (
-                              <div>
-                                COA Pokok: Dr {effCoa.principalLiabilityCode} · COA Bunga L/R: Dr {effCoa.interestExpenseCode} ({effCoa.interestExpenseCategory}) · Cr {srcCoa.code}
-                              </div>
-                            )}
+                            <div className="font-sans text-slate-600">
+                              Cicilan otomatis dipisah: pokok mengurangi saldo KPR, bunga dicatat sebagai Beban Bunga KPR.
+                            </div>
                           </div>
                         );
                       })()}
@@ -2586,7 +2561,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   {newDebtDisbursementMode !== 'cash' && (
                     <div>
                       <label className="block text-xs font-bold text-slate-600 mb-1">
-                        Akun COA Tujuan
+                        Pos Tujuan Pencairan
                       </label>
                       <select
                         value={newDebtDisbursementCoaCode}
@@ -2600,7 +2575,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             (newDebtDisbursementMode !== 'direct_asset' || !['1100', '1190', '1200', '1300'].includes(coa.code))
                           )
                           .map((coa) => (
-                            <option key={coa.code} value={coa.code}>{coa.code} · {coa.name}</option>
+                            <option key={coa.code} value={coa.code}>{coa.name}</option>
                           ))}
                       </select>
                     </div>

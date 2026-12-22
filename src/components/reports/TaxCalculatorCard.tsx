@@ -92,7 +92,7 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
       const y = parseLocalDate(t.date)?.getFullYear();
       if (y !== selectedYear) return;
       const amt = normalizeAbsAmount(t.amount);
-      // Realized investment disposal gains (COA 4320, e.g. stock/gold/mutual fund sales)
+      // Realized investment disposal gains (stock, gold, or mutual fund sales)
       if (
         (t.linkedInvestmentAction === 'sell' || (t.category || '').toLowerCase().includes('penjualan investasi')) &&
         t.investmentCostBasis !== undefined

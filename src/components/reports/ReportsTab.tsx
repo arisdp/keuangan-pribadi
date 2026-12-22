@@ -21,7 +21,7 @@ import {
   resolveDisplayCategoryName,
 } from '../../categoryHierarchy';
 import { AccountCOA, CoaScanResult } from '../../coaUtils';
-import { getUiModeCopy, stripCoaParenthetical } from '../../utils/navigationAndMode';
+import { getUiModeCopy } from '../../utils/navigationAndMode';
 import {
   DEFAULT_TAX_CONFIG,
   MasterReferenceCatalog,
@@ -33,7 +33,6 @@ import {
   aggregatePeriodCashFlowIndexed,
   buildSankeyPeriodIndex,
   getPeriodRangeLabel,
-  lookupReportsPeriodEntries,
   lookupReportsPeriodTransactions,
   lookupSankeyPeriodEntries,
   QuarterNum,
@@ -47,7 +46,6 @@ import {
   exportBalanceSheetToCSV,
   exportCashFlowToCSV,
   exportBudgetRealizationToCSV,
-  exportReportSectionToPDF,
   buildMonthlyBalanceAndIncomeSummary,
   exportMonthlyBalanceAndIncomePDF,
 } from '../../utils/exportFinancialReports';
@@ -112,15 +110,9 @@ import {
   calculateCashFlowStatement,
   calculateBalanceSheet,
   calculateFixedAssetValuation,
-  calculateTotalLiquidCash,
-  classifyTransaction,
   getOperatingExpenseDetail,
   MonthlyIncomeStatementPoint,
-  isInternalTransfer,
-  isOperatingIncome,
-  isOperatingExpense,
   normalizeAbsAmount,
-  parseLocalDate,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from '../../utils/accountingEngine';
@@ -131,14 +123,10 @@ import { TablePaginationBar, computePaginationSlice } from '../ui/TablePaginatio
 import { 
   FileText, 
   FileSpreadsheet, 
-  PieChart as PieChartIcon, 
   BarChart3, 
   BookOpen, 
   TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
   Calendar, 
-  CheckCircle2, 
   AlertTriangle, 
   Search, 
   Download, 
@@ -146,21 +134,14 @@ import {
   ShieldCheck, 
   Scale, 
   Layers, 
-  HelpCircle,
-  ArrowUpRight,
-  ArrowDownRight,
   RefreshCw,
   Sliders,
-  Award,
-  FolderTree,
   Table,
-  GitFork,
   Calculator,
   GitCommit,
   Activity,
   FileCheck,
   ClipboardCheck,
-  LineChart as LineChartIcon,
   X,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -1761,7 +1742,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* VIEW 2: REPORT - NERACA (BALANCE SHEET) */}
       {activeReport === 'balance-sheet' && (
         <div className="space-y-6 animate-fadeIn">
-          {/* Balance status banner driven by honest Wallet Reconciliation (Category-only, zero COA) */}
+          {/* Status persamaan akuntansi Neraca */}
           <div
             className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
               balanceSheetData.isBalanced === null
@@ -1778,8 +1759,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   {balanceSheetData.isBalanced === null
                     ? 'Posisi Kekayaan Bersih (Aset − Kewajiban = Ekuitas)'
                     : balanceSheetData.isBalanced
-                    ? 'Neraca & Rekonsiliasi Dompet Cocok 100% (Aset = Kewajiban + Ekuitas)'
-                    : `Terdeteksi Selisih Rekonsiliasi pada ${categoryLedgerSummary.unreconciledWalletCount} Dompet`}
+                    ? 'Neraca Seimbang (Aset = Kewajiban + Ekuitas)'
+                    : `Ada Selisih Saldo pada ${categoryLedgerSummary.unreconciledWalletCount} Rekening`}
                 </p>
                 <p className="text-xs text-slate-600 mt-0.5 font-mono tabular-nums">
                   Total Aset {formatterIDR.format(balanceSheetData.totalAssets)} = Kewajiban{' '}
@@ -1787,14 +1768,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   {formatterIDR.format(balanceSheetData.equity)}
                   {categoryLedgerSummary.totalWalletVariance >= 1 && (
                     <span className="ml-2 text-rose-700 font-bold">
-                      · Selisih Dompet: {formatterIDR.format(categoryLedgerSummary.totalWalletVariance)}
+                      · Selisih Saldo: {formatterIDR.format(categoryLedgerSummary.totalWalletVariance)}
                     </span>
                   )}
                 </p>
               </div>
             </div>
             <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-600' : balanceSheetData.isBalanced ? 'bg-emerald-700' : 'bg-rose-700'}`}>
-              {balanceSheetData.isBalanced === null ? 'UNVERIFIED' : balanceSheetData.isBalanced ? 'TERVERIFIKASI' : 'PERLU REKONSILIASI'}
+              {balanceSheetData.isBalanced === null ? 'RINGKASAN' : balanceSheetData.isBalanced ? 'SEIMBANG' : 'PERLU DICEK'}
             </span>
           </div>
 
@@ -2022,15 +2003,15 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
 
-          {/* Rekap Transaksi per Kategori & Rekonsiliasi Dompet (100% Kategori, Tanpa Plug Tersembunyi) */}
+          {/* Neraca Saldo (Debit/Kredit berbasis Kategori) & Cek Kesesuaian Saldo Dompet */}
           {isPersonalMode && !showTrialBalanceInPersonal ? (
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${categoryLedgerSummary.isReconciled ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
-                  {categoryLedgerSummary.isReconciled ? 'Dompet Cocok' : `${categoryLedgerSummary.unreconciledWalletCount} Dompet Selisih`}
+                  {categoryLedgerSummary.isReconciled ? 'Saldo Seimbang' : `${categoryLedgerSummary.unreconciledWalletCount} Rekening Selisih`}
                 </span>
                 <span className="text-xs text-slate-600 font-medium">
-                  Rekap Kategori &amp; Rekonsiliasi Dompet diringkas pada Mode Ringkas.
+                  Rincian Neraca Saldo (Debit/Kredit) dan cek saldo rekening disembunyikan pada Mode Ringkas.
                 </span>
               </div>
               <button
@@ -2038,20 +2019,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 onClick={() => setShowTrialBalanceInPersonal(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
               >
-                <span>Lihat Rekap Kategori &amp; Dompet</span>
+                <span>Lihat Neraca Saldo</span>
               </button>
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Tabel 1: Rekonsiliasi Saldo Dompet (Jujur, Tanpa Plug) */}
+              {/* Tabel 1: Neraca Saldo (Format Akuntansi Debit / Kredit dari Master Kategori) */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                 <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
                   <div>
                     <h3 className="font-extrabold text-xs text-emerald-300">
-                      Rekonsiliasi Saldo Dompet (Verifikasi Mutasi Jujur)
+                      Neraca Saldo
                     </h3>
                     <p className="text-xs text-slate-300 mt-0.5">
-                      Membandingkan Saldo Awal + Mutasi Transaksi terhadap Saldo Tercatat per dompet tanpa penutup selisih tersembunyi.
+                      Ringkasan posisi aset, kewajiban, ekuitas, pemasukan, dan pengeluaran per kategori.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-right">
@@ -2064,21 +2045,171 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         Sembunyikan
                       </button>
                     )}
-                    <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${categoryLedgerSummary.isReconciled ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`}>
-                      {categoryLedgerSummary.isReconciled ? 'COCOK 100%' : `${categoryLedgerSummary.unreconciledWalletCount} SELISIH`}
+                    <span
+                      className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${
+                        Math.abs(categoryLedgerSummary.totalTrialDebit - categoryLedgerSummary.totalTrialCredit) < 1 &&
+                        categoryLedgerSummary.isReconciled
+                          ? 'bg-emerald-700 text-white'
+                          : 'bg-rose-700 text-white'
+                      }`}
+                    >
+                      {Math.abs(categoryLedgerSummary.totalTrialDebit - categoryLedgerSummary.totalTrialCredit) < 1 &&
+                      categoryLedgerSummary.isReconciled
+                        ? 'SEIMBANG'
+                        : 'PERLU DICEK'}
                     </span>
                   </div>
+                </div>
+
+                {(() => {
+                  const rows = categoryLedgerSummary.trialBalanceRows;
+                  const tbSlice = computePaginationSlice(rows, trialBalancePage, trialBalancePageSize);
+                  const grandDebit = categoryLedgerSummary.totalTrialDebit;
+                  const grandCredit = categoryLedgerSummary.totalTrialCredit;
+                  const isTrialBalanced = Math.abs(grandDebit - grandCredit) < 1 && categoryLedgerSummary.isReconciled;
+                  const groupColors: Record<string, string> = {
+                    Aset: 'bg-emerald-100 text-emerald-800',
+                    Kewajiban: 'bg-rose-100 text-rose-800',
+                    Ekuitas: 'bg-blue-100 text-blue-800',
+                    Pemasukan: 'bg-emerald-50 text-emerald-700',
+                    Pengeluaran: 'bg-amber-100 text-amber-800',
+                  };
+
+                  return (
+                    <>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200">
+                            <tr>
+                              <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Kategori / Pos</th>
+                              <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-28">Kelompok</th>
+                              <th className="px-4 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs w-36">Total Debit</th>
+                              <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-36">Total Kredit</th>
+                              <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs w-36">Saldo Akhir</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {tbSlice.pageItems.map((row) => {
+                              const isCreditNormal =
+                                row.group === 'Kewajiban' ||
+                                row.group === 'Ekuitas' ||
+                                row.group === 'Pemasukan';
+                              const txTypeHint =
+                                row.group === 'Pemasukan'
+                                  ? 'income'
+                                  : row.group === 'Pengeluaran'
+                                    ? 'expense'
+                                    : undefined;
+                              return (
+                                <tr key={row.key} className="hover:bg-slate-50 transition">
+                                  <td className="px-4 py-2 text-slate-800 font-semibold">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <CategoryIconBadge
+                                        categoryName={row.label}
+                                        transactionType={txTypeHint}
+                                        categories={masterCategories}
+                                        size="xs"
+                                      />
+                                      <span className="truncate">{row.label}</span>
+                                      {row.txCount !== undefined && row.txCount > 0 && (
+                                        <span className="text-xs font-normal text-slate-400 shrink-0">
+                                          ({row.txCount} trx)
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-2 text-center">
+                                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${groupColors[row.group] || 'bg-slate-100 text-slate-600'}`}>
+                                      {row.group}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-2 text-right font-mono tabular-nums text-blue-700 font-semibold">
+                                    {row.debit > 0 ? formatterIDR.format(row.debit) : '-'}
+                                  </td>
+                                  <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-700 font-semibold">
+                                    {row.credit > 0 ? formatterIDR.format(row.credit) : '-'}
+                                  </td>
+                                  <td
+                                    className={`px-4 py-2 text-right font-mono tabular-nums font-black ${
+                                      row.balance > 0
+                                        ? isCreditNormal
+                                          ? 'text-slate-800'
+                                          : 'text-emerald-700'
+                                        : row.balance < 0
+                                          ? 'text-rose-700'
+                                          : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {row.balance !== 0 ? formatterIDR.format(row.balance) : 'Rp 0'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                            <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
+                              <td colSpan={2} className="px-4 py-3 uppercase tracking-wider">
+                                TOTAL ({rows.length} POS)
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono tabular-nums text-blue-300">
+                                {formatterIDR.format(grandDebit)}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-200">
+                                {formatterIDR.format(grandCredit)}
+                              </td>
+                              <td className={`px-4 py-3 text-right font-mono tabular-nums ${isTrialBalanced ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {isTrialBalanced
+                                  ? 'SEIMBANG'
+                                  : categoryLedgerSummary.totalWalletVariance >= 1
+                                    ? `Selisih Dompet: ${formatterIDR.format(categoryLedgerSummary.totalWalletVariance)}`
+                                    : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="px-4 pb-3 border-t border-slate-100">
+                        <TablePaginationBar
+                          totalItems={rows.length}
+                          currentPage={tbSlice.safePage}
+                          pageSize={trialBalancePageSize}
+                          onPageChange={setTrialBalancePage}
+                          onPageSizeChange={(size) => {
+                            setTrialBalancePageSize(size);
+                            setTrialBalancePage(1);
+                          }}
+                          pageSizeOptions={[10, 15, 25, 50]}
+                          itemLabel="pos neraca saldo"
+                        />
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+
+              {/* Tabel 2: Cek Kesesuaian Saldo Rekening / Dompet */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-extrabold text-xs text-blue-300">
+                      Cek Kesesuaian Saldo Rekening
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Perbandingan saldo awal dan mutasi transaksi dengan saldo tercatat di setiap rekening.
+                    </p>
+                  </div>
+                  <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${categoryLedgerSummary.isReconciled ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`}>
+                    {categoryLedgerSummary.isReconciled ? 'SESUAI' : `${categoryLedgerSummary.unreconciledWalletCount} SELISIH`}
+                  </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200">
                       <tr>
-                        <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Dompet / Akun</th>
+                        <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Rekening</th>
                         <th className="px-3 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs">Saldo Awal</th>
-                        <th className="px-3 py-2.5 text-right font-extrabold text-emerald-700 uppercase tracking-wider text-xs">Masuk (+)</th>
-                        <th className="px-3 py-2.5 text-right font-extrabold text-rose-700 uppercase tracking-wider text-xs">Keluar (−)</th>
-                        <th className="px-3 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs">Terhitung</th>
-                        <th className="px-3 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs">Tercatat</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-emerald-700 uppercase tracking-wider text-xs">Masuk</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-rose-700 uppercase tracking-wider text-xs">Keluar</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs">Saldo Hitung</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs">Saldo Tercatat</th>
                         <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs">Selisih</th>
                       </tr>
                     </thead>
@@ -2106,7 +2237,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           </td>
                           <td className="px-4 py-2 text-right font-mono tabular-nums font-black">
                             {w.isReconciled ? (
-                              <span className="text-emerald-700">Rp 0 (Cocok)</span>
+                              <span className="text-emerald-700">Rp 0 (Sesuai)</span>
                             ) : (
                               <span className="text-rose-700">
                                 {w.variance > 0 ? '+' : ''}
@@ -2119,129 +2250,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     </tbody>
                   </table>
                 </div>
-              </div>
-
-              {/* Tabel 2: Rekap Transaksi 1-to-1 per Kategori */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-                <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-extrabold text-xs text-amber-300">
-                      Rekap Aktivitas 1-to-1 per Kategori (Single Source of Truth)
-                    </h3>
-                    <p className="text-xs text-slate-300 mt-0.5">
-                      Seluruh pemasukan, pengeluaran, penyesuaian non-kas, dan alokasi aset/utang dikelompokkan langsung dari Master Kategori.
-                    </p>
-                  </div>
-                  <span className="px-2 py-0.5 text-xs font-black rounded-md bg-blue-700 text-white">
-                    {categoryLedgerSummary.categoryRows.length} KATEGORI
-                  </span>
-                </div>
-
-                {(() => {
-                  const sorted = categoryLedgerSummary.categoryRows;
-                  const tbSlice = computePaginationSlice(sorted, trialBalancePage, trialBalancePageSize);
-                  const secColors: Record<string, string> = {
-                    Pemasukan: 'bg-emerald-100 text-emerald-800',
-                    Pengeluaran: 'bg-amber-100 text-amber-800',
-                    'Penyesuaian Non-Kas': 'bg-slate-200 text-slate-700',
-                    'Alokasi Aset & Utang': 'bg-blue-100 text-blue-800',
-                  };
-
-                  return (
-                    <>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
-                          <thead className="bg-slate-50 border-b border-slate-200">
-                            <tr>
-                              <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Kategori</th>
-                              <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-40">Kelompok</th>
-                              <th className="px-4 py-2.5 text-right font-extrabold text-emerald-700 uppercase tracking-wider text-xs w-36">Arus Masuk</th>
-                              <th className="px-4 py-2.5 text-right font-extrabold text-rose-700 uppercase tracking-wider text-xs w-36">Arus Keluar</th>
-                              <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-36">Total Kategori</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {tbSlice.pageItems.map((row) => {
-                              const txTypeHint =
-                                row.section === 'Pemasukan'
-                                  ? 'income'
-                                  : row.section === 'Pengeluaran'
-                                    ? 'expense'
-                                    : undefined;
-                              return (
-                                <tr key={row.key} className="hover:bg-slate-50 transition">
-                                  <td className="px-4 py-2 text-slate-800 font-semibold">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <CategoryIconBadge
-                                        categoryName={row.label}
-                                        transactionType={txTypeHint}
-                                        categories={masterCategories}
-                                        size="xs"
-                                      />
-                                      <span className="truncate">{row.label}</span>
-                                      <span className="text-xs font-normal text-slate-400 shrink-0">
-                                        ({row.txCount} trx)
-                                      </span>
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-2 text-center">
-                                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${secColors[row.section] || 'bg-slate-100 text-slate-600'}`}>
-                                      {row.section}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2 text-right font-mono tabular-nums text-emerald-700 font-semibold">
-                                    {row.inflow > 0 ? formatterIDR.format(row.inflow) : '-'}
-                                  </td>
-                                  <td className="px-4 py-2 text-right font-mono tabular-nums text-rose-700 font-semibold">
-                                    {row.outflow > 0 ? formatterIDR.format(row.outflow) : '-'}
-                                  </td>
-                                  <td className={`px-4 py-2 text-right font-mono tabular-nums font-black ${
-                                    row.section === 'Pemasukan'
-                                      ? 'text-emerald-700'
-                                      : row.section === 'Pengeluaran' || row.section === 'Penyesuaian Non-Kas'
-                                        ? 'text-rose-700'
-                                        : 'text-blue-700'
-                                  }`}>
-                                    {formatterIDR.format(row.amount)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                            <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
-                              <td colSpan={2} className="px-4 py-3 uppercase tracking-wider">
-                                RINGKASAN LABA-RUGI KESELURUHAN (SINKRON 1:1)
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-300">
-                                {formatterIDR.format(categoryLedgerSummary.totalIncome)}
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono tabular-nums text-rose-300">
-                                {formatterIDR.format(categoryLedgerSummary.totalExpense)}
-                              </td>
-                              <td className={`px-4 py-3 text-right font-mono tabular-nums ${categoryLedgerSummary.netOperatingResult >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                {categoryLedgerSummary.netOperatingResult >= 0 ? '+' : ''}
-                                {formatterIDR.format(categoryLedgerSummary.netOperatingResult)}
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="px-4 pb-3 border-t border-slate-100">
-                        <TablePaginationBar
-                          totalItems={sorted.length}
-                          currentPage={tbSlice.safePage}
-                          pageSize={trialBalancePageSize}
-                          onPageChange={setTrialBalancePage}
-                          onPageSizeChange={(size) => {
-                            setTrialBalancePageSize(size);
-                            setTrialBalancePage(1);
-                          }}
-                          pageSizeOptions={[10, 15, 25, 50]}
-                          itemLabel="pos kategori"
-                        />
-                      </div>
-                    </>
-                  );
-                })()}
               </div>
             </div>
           )}

@@ -1,7 +1,6 @@
 import { CategoryBudget, Transaction } from '../types';
 import {
   getOperatingExpenseDetail,
-  normalizeAbsAmount,
   normalizeLedgerDateYYYYMMDD,
   toLocalYYYYMMDD,
 } from './accountingEngine';

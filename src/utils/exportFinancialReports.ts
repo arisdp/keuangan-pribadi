@@ -24,8 +24,6 @@ import {
   MonthlyClosingLiveSnapshot,
 } from './monthlyClosingAudit';
 import {
-  isOperatingIncome,
-  isOperatingExpense,
   classifyTransaction,
   calculateIncomeStatementSummary,
   normalizeAbsAmount,

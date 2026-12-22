@@ -75,31 +75,53 @@ export interface PositionBalanceRow {
   balance: number;
 }
 
+export type TrialBalanceGroup =
+  | 'Aset'
+  | 'Kewajiban'
+  | 'Ekuitas'
+  | 'Pemasukan'
+  | 'Pengeluaran';
+
+export interface TrialBalanceCategoryRow {
+  key: string;
+  label: string;
+  group: TrialBalanceGroup;
+  categoryId?: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  txCount?: number;
+}
+
 export interface CategoryLedgerSummary {
-  /** 1-to-1 per Category (keyed by durable categoryId when available) */
+  /** Activity breakdown per Category (keyed by durable categoryId when available) */
   categoryRows: CategorySummaryRow[];
-  /** Honest wallet reconciliation (zero silent plugs) */
+  /** Wallet mutation reconciliation per account */
   walletReconciliations: WalletReconciliationRow[];
   /** Balance sheet positions (Assets & Liabilities using synced KPR fixed assets) */
   positionRows: PositionBalanceRow[];
+  /** Classical Trial Balance (Neraca Saldo) rows built purely from Categories and domain positions */
+  trialBalanceRows: TrialBalanceCategoryRow[];
+  totalTrialDebit: number;
+  totalTrialCredit: number;
 
-  // Exact P&L summary synchronized 1:1 with calculateIncomeStatementSummary
+  // Exact P&L summary synchronized with calculateIncomeStatementSummary
   totalIncome: number;
   totalOperatingExpense: number;
   totalNonCashExpense: number;
   totalExpense: number;
   netOperatingResult: number;
 
-  // Balance Sheet totals synchronized 1:1 with calculateBalanceSheet
+  // Balance Sheet totals synchronized with calculateBalanceSheet
   totalAssets: number;
   totalLiabilities: number;
   netEquity: number;
 
-  // Honest reconciliation diagnostics
+  // Wallet reconciliation diagnostics
   allWalletsReconciled: boolean;
   unreconciledWalletCount: number;
   totalWalletVariance: number;
-  /** True strictly when all wallets reconcile cleanly without hidden plugs */
+  /** True strictly when all wallets reconcile cleanly */
   isReconciled: boolean;
 }
 
@@ -744,10 +766,107 @@ export function calculateCategoryLedgerBalances(params: {
       return Math.abs(b.amount) - Math.abs(a.amount) || a.label.localeCompare(b.label, 'id-ID');
     });
 
+  // 4. Classical Accounting Trial Balance (Neraca Saldo) powered 100% by Master Kategori + Domain Positions
+  const trialBalanceRows: TrialBalanceCategoryRow[] = [];
+
+  for (const pos of positionRows) {
+    if (Math.abs(pos.balance) < 0.01) continue;
+    if (pos.group === 'Aset') {
+      trialBalanceRows.push({
+        key: `tb-${pos.key}`,
+        label: pos.label,
+        group: 'Aset',
+        debit: pos.balance >= 0 ? round2(pos.balance) : 0,
+        credit: pos.balance < 0 ? round2(Math.abs(pos.balance)) : 0,
+        balance: round2(pos.balance),
+      });
+    } else {
+      trialBalanceRows.push({
+        key: `tb-${pos.key}`,
+        label: pos.label,
+        group: 'Kewajiban',
+        debit: pos.balance < 0 ? round2(Math.abs(pos.balance)) : 0,
+        credit: pos.balance >= 0 ? round2(pos.balance) : 0,
+        balance: round2(pos.balance),
+      });
+    }
+  }
+
+  let investmentUnrealizedOci = 0;
+  for (const inv of investments) {
+    const mv = round2(getInvestmentEffectiveMarketValue(inv));
+    const cost = inv.initialCapital !== undefined ? round2(Math.max(0, Number(inv.initialCapital) || 0)) : mv;
+    investmentUnrealizedOci = round2(investmentUnrealizedOci + (mv - cost));
+  }
+
+  const pnlCategoryRows = categoryRows.filter((r) => r.affectsProfitLoss && Math.abs(r.amount) >= 0.01);
+  const pnlIncomeFromRows = round2(
+    pnlCategoryRows.filter((r) => r.section === 'Pemasukan').reduce((s, r) => s + r.amount, 0)
+  );
+  const pnlExpenseFromRows = round2(
+    pnlCategoryRows.filter((r) => r.section !== 'Pemasukan').reduce((s, r) => s + r.amount, 0)
+  );
+  const pnlNetFromRows = round2(pnlIncomeFromRows - pnlExpenseFromRows);
+  const openingEquity = round2(netEquity - pnlNetFromRows - investmentUnrealizedOci);
+
+  if (Math.abs(openingEquity) >= 0.01 || trialBalanceRows.length > 0) {
+    trialBalanceRows.push({
+      key: 'tb-equity-opening',
+      label: 'Modal & Saldo Laba Awal',
+      group: 'Ekuitas',
+      debit: openingEquity < 0 ? round2(Math.abs(openingEquity)) : 0,
+      credit: openingEquity >= 0 ? round2(openingEquity) : 0,
+      balance: openingEquity,
+    });
+  }
+
+  if (Math.abs(investmentUnrealizedOci) >= 1) {
+    trialBalanceRows.push({
+      key: 'tb-equity-oci',
+      label: 'Selisih Nilai Pasar Investasi',
+      group: 'Ekuitas',
+      debit: investmentUnrealizedOci < 0 ? round2(Math.abs(investmentUnrealizedOci)) : 0,
+      credit: investmentUnrealizedOci >= 0 ? round2(investmentUnrealizedOci) : 0,
+      balance: investmentUnrealizedOci,
+    });
+  }
+
+  for (const row of pnlCategoryRows) {
+    if (row.section === 'Pemasukan') {
+      trialBalanceRows.push({
+        key: `tb-${row.key}`,
+        label: row.label,
+        group: 'Pemasukan',
+        categoryId: row.categoryId,
+        debit: row.amount < 0 ? round2(Math.abs(row.amount)) : 0,
+        credit: row.amount >= 0 ? round2(row.amount) : 0,
+        balance: round2(row.amount),
+        txCount: row.txCount,
+      });
+    } else {
+      trialBalanceRows.push({
+        key: `tb-${row.key}`,
+        label: row.label,
+        group: 'Pengeluaran',
+        categoryId: row.categoryId,
+        debit: row.amount >= 0 ? round2(row.amount) : 0,
+        credit: row.amount < 0 ? round2(Math.abs(row.amount)) : 0,
+        balance: round2(row.amount),
+        txCount: row.txCount,
+      });
+    }
+  }
+
+  const totalTrialDebit = round2(trialBalanceRows.reduce((s, r) => s + r.debit, 0));
+  const totalTrialCredit = round2(trialBalanceRows.reduce((s, r) => s + r.credit, 0));
+
   return {
     categoryRows,
     walletReconciliations,
     positionRows,
+    trialBalanceRows,
+    totalTrialDebit,
+    totalTrialCredit,
     totalIncome,
     totalOperatingExpense,
     totalNonCashExpense,

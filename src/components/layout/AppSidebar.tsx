@@ -203,8 +203,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                           onClick={onOpenIntegrityModal}
                           title={
                             glAccountMismatchCount > 0
-                              ? `Terdapat ${glAccountMismatchCount} rekening dengan selisih saldo vs Buku Besar (GL). Klik untuk audit.`
-                              : 'Pemeriksaan Integritas Akuntansi & Dual-Entry Ledger'
+                              ? `Ada ${glAccountMismatchCount} rekening dengan selisih saldo. Klik untuk memeriksa.`
+                              : 'Periksa kesesuaian saldo dompet dan kategori transaksi'
                           }
                           className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
                         >
@@ -214,7 +214,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                             ) : (
                               <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
                             )}
-                            <span className="truncate">Audit Akuntansi</span>
+                            <span className="truncate">Audit Data &amp; Saldo</span>
                           </span>
                           {totalSyncedIssues > 0 ? (
                             <span className="text-xs font-mono tabular-nums font-bold text-rose-400 shrink-0">

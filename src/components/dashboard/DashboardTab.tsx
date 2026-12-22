@@ -6,7 +6,6 @@ import { AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { DashboardPriorityQueue } from './DashboardPriorityQueue';
-import { AnimatedKpiNumber } from '../ui/AnimatedKpiNumber';
 import { NetWorthSnapshot, getActivePortfolioAssets } from '../../utils/portfolioValuationEngine';
 import {
   buildEnvelopeRebalanceProposals,
@@ -17,7 +16,7 @@ import {
   DashboardPriorityAction,
 } from '../../utils/dashboardPriorityActions';
 import { CategoryAnomalyDetectionResult, SevenDayVelocityAlertResult } from '../../utils/anomalyDetection';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const DashboardFinancialHealthPanel = lazy(() =>
   import('./DashboardFinancialHealthPanel').then((m) => ({ default: m.DashboardFinancialHealthPanel }))
@@ -37,15 +36,9 @@ const CashBankTrend6MonthsCard = lazy(() =>
 const NetWorthHistoryPanel = lazy(() =>
   import('../reports/NetWorthHistoryPanel').then((m) => ({ default: m.NetWorthHistoryPanel }))
 );
-import { TrendingUp, TrendingDown, Wallet, ShieldAlert, CreditCard, PiggyBank, ArrowRight, CheckCircle2, AlertTriangle, Calendar, ChevronLeft, ChevronRight, ChevronDown, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Percent, ArrowDown, Lightbulb, Target, Plus, Trash2, Edit2, Clock, Bell, DollarSign, X, RefreshCw, Activity, BarChart3, Table, GitCommit, Scale, FileCheck, ShieldCheck, Building2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, ShieldAlert, PiggyBank, ArrowRight, Calendar, ChevronLeft, ChevronRight, ArrowUpRight, ArrowDownRight, Info, Eye, EyeOff, Target, Plus, Trash2, Edit2, Clock, X, Activity } from 'lucide-react';
 import {
-  BatchFixedAssetDepreciationResult,
   FixedAssetDepreciationResult,
-  FixedAssetLifecycleMetrics,
-  FixedAssetValuationResult,
-  NetWorthCombinedTrendPoint,
-  NetWorthTrendWithProjectionResult,
-  WeeklyFinancialPrioritiesResult,
   calculateAssetDepreciation,
   calculateBalanceSheet,
   calculateCombinedPortfolioWealth,
@@ -62,7 +55,6 @@ import {
   calculateWeeklyFinancialPriorities,
   getAccountCreditBill,
   getCreditAccounts,
-  getCreditOverlimitAmount,
   getLiquidAccounts,
   getOperatingExpenseDetail,
   isOperatingIncome,
@@ -73,9 +65,7 @@ import {
   normalizeLedgerDateYYYYMMDD,
   parseLocalDate,
   syncKprDebtsToFixedAssets,
-  toLocalYYYYMMDD,
 } from '../../utils/accountingEngine';
-import { getInvestmentEffectiveMarketValue } from '../../utils/goldPricing';
 import { computeDebtCyclePaymentStatus } from '../../utils/debtProgressAndMilestones';
 import { formatterIDR } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
@@ -84,7 +74,6 @@ import { UpcomingRecurringBillsCard } from './UpcomingRecurringBillsCard';
 import type { RecurringTransaction } from '../../types';
 import {
   DEFAULT_MASTER_REFERENCE_CATALOG,
-  DEFAULT_TAX_CONFIG,
   LabeledOption,
   MasterTaxConfig,
 } from '../../utils/masterReferenceCatalog';

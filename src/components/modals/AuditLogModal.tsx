@@ -255,7 +255,7 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({
                 Belum ada entri log audit yang cocok
               </p>
               <p className="text-xs text-slate-600">
-                Setiap perubahan transaksi, akun, utang, anggaran, master data, atau sinkronisasi PostgreSQL akan tercatat otomatis di sini.
+                Setiap perubahan transaksi, rekening, utang, anggaran, kategori, atau sinkronisasi cloud akan tercatat otomatis di sini.
               </p>
             </div>
           ) : (

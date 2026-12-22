@@ -2143,7 +2143,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
         </div>
       </div>
 
-      {/* Interactive Monthly Summary Table + Selected Month Category Breakdown with COA Explanations */}
+      {/* Monthly summary table and selected month category breakdown */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Interactive Monthly Summary Table */}
         <div className="xl:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">

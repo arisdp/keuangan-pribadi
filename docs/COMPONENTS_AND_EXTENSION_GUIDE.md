@@ -1,16 +1,15 @@
 # Katalog Komponen UI & Panduan Pengembangan Lanjutan
 
-Dokumen ini mendata kelompok **130 komponen React** pada `src/components/` beserta peran domain keuangan pribadinya (berbasis **Master Kategori Single Reference tanpa COA**, `ReceiptAttachmentModal` lintas perangkat, `BankStatementImportModal` PDF/CSV, panel Tutup Buku & Audit Pribadi, Excel 8-Sheet, dan Emas Dual-Pricing), serta panduan terstruktur untuk pengembangan lanjutan dan optimasi performa.
+Dokumen ini mendata kelompok **129 komponen React** pada `src/components/` beserta peran domain keuangan pribadinya (berbasis Master Kategori tunggal tanpa COA, `ReceiptAttachmentModal` lintas perangkat, `BankStatementImportModal` PDF/CSV, panel Tutup Buku & Audit Pribadi, Excel 8-Sheet, dan Emas Dual-Pricing), serta panduan pengembangan lanjutan dan optimasi performa.
 
 ---
 
-## 1. Shell, Autentikasi, Navigasi, & Utilitas UI (7 Komponen)
+## 1. Shell, Autentikasi, Navigasi, & Utilitas UI (6 Komponen)
 
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
 | `LoginScreen.tsx` | `LoginScreen` (`onLoginSuccess: (user: User, dataChoice: 'empty' \| 'sample', isNewRegistration?: boolean) => void`) | Layar login, registrasi, & pemulihan password berbasis PostgreSQL dengan uji koneksi langsung. |
 | `OnboardingModal.tsx` | `OnboardingModal` (`isOpen`, `onClose`, `username`) | Panduan langkah awal untuk pengguna baru. |
-| `GlobalUserMenu.tsx` (44L) | `GlobalUserMenu` (`currentUser`, `onLogout`) | Dropdown profil pengguna & pemicu modal keluar. |
 | `GlobalToastContainer.tsx` (65L) | `GlobalToastContainer` | Subscriber global yang merender tumpukan notifikasi toast dari `src/utils/toast.ts`. |
 | `FormattedNumberInput.tsx` (59L) | `FormattedNumberInputProps`, `FormattedNumberInput` | Input angka terformat pemisah ribuan Indonesia (`1.000.000`) dengan konversi numerik bersih. |
 | `ErrorBoundary.tsx` (86L) | `ErrorBoundary` (`children`, `fallbackTitle?`, `onReset?`) | Penangkap error render React per tab agar kegagalan satu modul tidak meruntuhkan seluruh aplikasi. |
@@ -35,9 +34,9 @@ Dokumen ini mendata kelompok **130 komponen React** pada `src/components/` beser
 
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
-| `BudgetTab.tsx` | `BudgetTab` (`accounts`, `budgets`, `transactions`, `masterCategories?`, `onUpdateBudgetLimit`, `onAddBudgetCategory`, handler edit/hapus) | Manajemen batas anggaran bulanan per kategori (`expense` sebagai limit vs `saving`/`investment` sebagai goal) & realisasi bulan terpilih (termasuk `AddBudgetModal.tsx`). *(Catatan: `BudgetGaugeChart.tsx` telah dihapus pada Paket B untuk menghilangkan duplikasi visual.)* |
+| `BudgetTab.tsx` | `BudgetTab` (`accounts`, `budgets`, `transactions`, `masterCategories?`, `onUpdateBudgetLimit`, `onAddBudgetCategory`, handler edit/hapus) | Manajemen batas anggaran bulanan per kategori (`expense` sebagai limit vs `saving`/`investment` sebagai goal) & realisasi bulan terpilih (termasuk `AddBudgetModal.tsx`). |
 | `BudgetRebalancingCard.tsx` | `BudgetRebalancingCard`, `RebalanceSuggestion` (`budgets`, `transactions`, `onUpdateBudgetLimit`, `selectedMonthStr?`) | Rekomendasi penyeimbangan ulang pos anggaran pengeluaran berbasis realisasi histori (mengecualikan penyesuaian non-kas & goal tabungan). |
-| `ZakatCalculatorCard.tsx` | `ZakatCalculatorCard` (`accounts`, `investments`, `emergencyTransactions`, `transactions`) | Kalkulator **Zakat Mal** (neto utang jatuh tempo CC/PayLater & valuasi buyback emas) dan **Zakat Profesi** (standar BAZNAS RI `85g emas / 12` & Qiyas `522 kg beras/bulan`) — dipusatkan di tab **Laporan & Akuntansi**. |
+| `ZakatCalculatorCard.tsx` | `ZakatCalculatorCard` (`accounts`, `investments`, `emergencyTransactions`, `transactions`) | Kalkulator Zakat Mal (neto utang jatuh tempo CC/PayLater & valuasi buyback emas) dan Zakat Profesi (standar BAZNAS RI `85g emas / 12` & Qiyas `522 kg beras/bulan`) pada tab Laporan Keuangan. |
 | `EmergencyFundTab.tsx` (458L) | `EmergencyFundTab` (`config`, `transactions`, `onUpdateConfig`, `onAddTransaction`, `onDeleteTransaction`) | Perhitungan target dana darurat dinamis (`jobStability` & `dependents` x `monthlyExpense`) & buku mutasi dana darurat. |
 | `LiquidityProjectionCard.tsx` (487L) | `LiquidityProjectionCard` (`transactions`, `accounts`, `debts`, `emergencyTransactions?`, `emergencyBalance?`) | Rasio lancar (*Current Ratio*) dengan pemisahan kewajiban jangka pendek (CC/PayLater + porsi 12 bulan utang) serta pengecualian belanja non-tunai kartu kredit. |
 | `FinancialHealthRatios.tsx` (218L) | `FinancialHealthRatios` (`transactions`, `accounts`, `debts`, `investments`, `emergencyTransactions?`, `fixedAssets?`) | Kartu rincian 4 indikator CFP (*DTI, Savings Ratio, Emergency Months, Liquidity Ratio*). |
@@ -57,12 +56,11 @@ Dokumen ini mendata kelompok **130 komponen React** pada `src/components/` beser
 | `SankeyCashFlowSummary.tsx` | `SankeyCashFlowSummary`, `SankeyCashFlowSummaryProps` (`summary`, `transactionCount`, `periodRangeLabel`, `periodMode`, picker periode & callback terkontrol) | Kartu ringkasan arus kas di atas Sankey: 3 KPI utama (*Total Pemasukan*, *Total Pengeluaran*, *Net Surplus/Defisit* bertanda minus saat defisit) + detail *Cicilan Pokok Utang* dan *Tabungan & Investasi*, sinkron dengan filter periode (`Semua`, `Bulanan`, `Kuartal`, `Tahunan`). |
 | `SankeyFlowChart.tsx` | `SankeyFlowChart` (`transactions`, `accounts?`, `debts?`, `periodIndex?`, `precomputedSummary?`, `filteredCount?`, kontrol periode opsional, `renderExternalDrilldown?`, `onDrilldownSelect?`, `clearSelectionToken?`) | Diagram aliran dana Sankey (`d3-sankey`) dari sumber pemasukan ke pengeluaran, tabungan, investasi, dan cicilan utang/KPR. Mendukung `SankeyPeriodIndex` `O(1)`, shallow clone layout D3, node penyeimbang `inc-deficit`, & audit kebocoran kas. |
 | `TransactionDrillDownTable.tsx` | `TransactionDrillDownTable`, `TransactionDrillDownTableProps` (`selection`, `accounts`, `onClearSelection`) | Tabel rincian transaksi interaktif di bawah diagram Sankey saat simpul/arus diklik. Menampilkan proporsi sub-kategori/rekening yang dapat diklik, pencarian teks tertunda (`useDeferredValue`), urut **Tanggal** & **Nominal**, **Subtotal Terfilter**, dan paginasi `100` baris per halaman. |
-| `AdjustingEntriesPanel.tsx` | `AdjustingEntriesPanel`, `AdjustingEntryDraft` (`transactions`, `investments`, `debts`, `masterCategories?`, `onApplyAdjustments`, `onReverseAdjustment`) | Panel pembuatan & pembalikan penyesuaian non-kas berbasis Master Kategori & `financialImpact` (penyusutan, akrual bunga, revaluasi) — dipertahankan penuh dengan UX bersih tanpa kolom/kode COA. |
-| `MonthlyClosingAuditPanel.tsx` | `MonthlyClosingAuditPanel` (`accounts`, `transactions`, `investments`, `debts`, `fixedAssets`, `emergencyTransactions`, `masterCategories`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, ...) | Pusat Tutup Buku Bulanan, Period Lock, Entri Penutup Akhir Tahun (`financialImpact: 'neutral'`), arsip dokumen sumber, dan checklist audit — 100% berbasis Kategori & Rekonsiliasi Dompet (tanpa COA `3200`/`4xxx`/`5xxx`). |
-| `SptAndExcelExportPanel.tsx` | `SptAndExcelExportPanel` | Ekspor workbook **Excel 8-Sheet** berbasis kategori (`Ringkasan Eksekutif`, `Transaksi` [ID Kategori, tanpa kolom COA], `Rekap Kategori`, `Rekonsiliasi Dompet`, `Neraca Keuangan`, `Portofolio & Aset`, `Utang & KPR`, `SPT {tahun} Harta Utang`) & preview SPT Harta/Utang yang menyertakan Piutang `021` & Uang Muka `109`. |
-| `MasterCategoryManager.tsx` | `MasterCategoryManager` (`categories`, `accounts?`, `transactions?`, `kprPresets?`, handler CRUD kategori, rename langsung, arsip non-destruktif, & KPR) | Pengelola tunggal Master Kategori (`categoryId`, `systemRole`, `aliases`, `isArchived`), **rename langsung** (memperbarui seluruh laporan tanpa kehilangan histori), arsip kategori, konsolidasi AI, log perubahan, dan panel preset KPR — tanpa pemilih COA. |
-| `CategoryTreeDiagram.tsx` (457L) | `CategoryTreeDiagram` (`categories`, `transactions?`) | Visualisasi pohon kategori statis/terstruktur. |
-| `D3CoaInteractiveTree.tsx` (510L) | `D3CoaInteractiveTree` (`categories`, `transactions`, `onReassignCategory`) | Visualisasi pohon kategori interaktif D3 yang mendukung peninjauan dan pemindahan kategori transaksi. |
+| `AdjustingEntriesPanel.tsx` | `AdjustingEntriesPanel`, `AdjustingEntryDraft` (`transactions`, `investments`, `debts`, `masterCategories?`, `onApplyAdjustments`, `onReverseAdjustment`) | Panel pembuatan & pembalikan penyesuaian non-kas berbasis Master Kategori & `financialImpact` (penyusutan, akrual bunga, revaluasi) tanpa kolom/kode COA. |
+| `MonthlyClosingAuditPanel.tsx` | `MonthlyClosingAuditPanel` (`accounts`, `transactions`, `investments`, `debts`, `fixedAssets`, `emergencyTransactions`, `masterCategories`, `monthlyClosings`, `sourceDocuments`, `auditPreparationItems`, ...) | Pusat Tutup Buku Bulanan, kunci periode, entri penutup akhir tahun (`financialImpact: 'neutral'`), arsip dokumen sumber, dan daftar periksa audit berbasis kategori dan rekonsiliasi saldo rekening. |
+| `SptAndExcelExportPanel.tsx` | `SptAndExcelExportPanel` | Ekspor workbook Excel 8-Sheet berbasis kategori (`Ringkasan Eksekutif`, `Transaksi`, `Rekap Kategori`, `Rekonsiliasi Dompet`, `Neraca Keuangan`, `Portofolio & Aset`, `Utang & KPR`, `SPT {tahun} Harta Utang`) dan preview SPT Harta/Utang (termasuk Piutang `021` dan Uang Muka `109`). |
+| `MasterCategoryManager.tsx` | `MasterCategoryManager` (`categories`, `accounts?`, `transactions?`, `kprPresets?`, handler CRUD kategori, rename langsung, arsip non-destruktif, & KPR) | Pengelola tunggal Master Kategori (`categoryId`, `systemRole`, `aliases`, `isArchived`), rename langsung yang otomatis memperbarui seluruh laporan, arsip kategori, konsolidasi AI, log perubahan, dan panel preset KPR. |
+| `D3CoaInteractiveTree.tsx` (510L) | `D3CoaInteractiveTree` (`categories`, `transactions`, `onReassignCategory`) | Visualisasi pohon kategori interaktif D3 (sub-tab non-aktif di mode personal saat ini; dijadwalkan untuk evaluasi pembersihan). |
 | `AccountsTab.tsx` (1256L) | `AccountsTab` (`accounts`, `transactions`, `onUpdateAccountBalance`, `onAddAccountWithNumber`, handler edit/hapus/pembayaran CC) | Master Dompet & Rekening (Kas, Bank, E-Wallet, Kartu Kredit, PayLater), limit kredit, & rekonsiliasi saldo awal. |
 | `CreditOverlimitTrendAnalyzer.tsx` (1860L) | `CreditOverlimitTrendAnalyzer`, `OverlimitTrendChart` (`accounts`, `transactions`, `budgets?`, `onApplyBudgetSuggestion?`) | Analisis tren pembengkakan pengeluaran dan utilisasi kredit terhadap batas anggaran. |
 | `IntegrityReport.tsx` | `IntegrityReport`, `DiscrepancySeverity`, `DiscrepancyCategory`, `DiscrepancyItem` (`accounts`, `transactions`, `investments?`, `masterCategories?`, `debts?`, `budgets?`, `onOpenIntegrityModal?`, `onOpenModalFix?`) | Laporan deteksi ketidaksesuaian saldo dompet, transaksi yatim, duplikat, penjualan investasi tanpa cost basis, dan kategori belum terpetakan (tanpa penalti COA). |
@@ -76,7 +74,6 @@ Dokumen ini mendata kelompok **130 komponen React** pada `src/components/` beser
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
 | `DebtTab.tsx` (2428L) | `DebtTab`, `getDaysUntilDue` (`debts`, `accounts`, `transactions?`, `kprPresets?`, `kprCoaMapping?`, `onAddDebt`, handler bayar & hapus) | Manajemen utang produktif/konsumtif, pengingat jatuh tempo, input KPR terhubung ke Aset Tetap, dan integrasi pembayaran. |
-| `DebtPriorityScheduler.tsx` (419L) | `DebtPriorityScheduler` (`debts`) | Penjadwal prioritas pelunasan Avalanche vs Snowball dengan *freed monthly payment rollover*. |
 | `KprAmortizationChart.tsx` (993L) | `KprAmortizationChart`, `computeKprSchedule`, `calcAnnuityPayment`, `KprYearlyRow`, `KprMonthlyRow`, `KprScheduleResult` (`calculatorSchedule`, `calculatorName`, `calculatorScheme`, `activeKprDebts`, `visualSource`, `onChangeVisualSource`) | Kalkulator & visualisasi jadwal amortisasi KPR tahunan/bulanan (`annuity`, `tiered`, `flat`). |
 | `MasterKprPresetsPanel.tsx` (1307L) | `MasterKprPresetsPanel` (`presets`, `coaList`, `categories`, `kprCoaMapping?`, `onUpdatePresets`, `onResetPresets`, `onUpdateKprCoaMapping`) | Pengaturan preset DP, BPHTB, NPOPTKP, biaya provisi/notaris, serta mapping COA transaksi KPR. |
 | `FixedAssetSection.tsx` (1393L) | `FixedAssetSection`, `FixedAssetCreatePayload` (`investments`, `fixedAssets`, `debts`, `accounts`, `onAddFixedAsset?`, `onUpdateFixedAsset?`, ...) | Pengelola properti, kendaraan, dan aset tetap produktif, revaluasi, integrasi ekuitas KPR, & penyusutan tahunan. |
@@ -92,15 +89,12 @@ Dokumen ini mendata kelompok **130 komponen React** pada `src/components/` beser
 
 ---
 
-## 6. Cadangan, Keamanan Akun, & Diagnostik Database (5 Komponen)
+## 6. Cadangan & Keamanan Akun (2 Komponen)
 
 | Berkas & Ukuran | Exports & `Props` | Peran Utama |
 | :--- | :--- | :--- |
 | `BackupDataModal.tsx` (526L) | `BackupDataModal` (`isOpen`, `onClose`, `currentUser`, `appData`, handler restore/reset) | Ekspor & impor file cadangan JSON terenkripsi PBKDF2 + AES-GCM-256 (`src/utils/cryptoBackup.ts`). |
 | `AccountSecurityModal.tsx` | `AccountSecurityModal` (`isOpen`, `onClose`, `currentUser`, `onAccountDeleted`) | Pengaturan keamanan akun: ganti kata sandi (`POST /api/db/auth/change-password`), kebijakan privasi UU PDP, dan hapus akun permanen (`DELETE /api/db/me`). |
-| `DatabaseDiagnostics.tsx` (145L) | `DatabaseDiagnostics` | Panel uji kesehatan koneksi Neon PostgreSQL & log server (`/api/db/health`, `/api/db/logs`). |
-| `DatabaseSchemaFixer.tsx` (196L) | `DatabaseSchemaFixer` | Utilitas perbaikan skema kolom `users` & pembangunan ulang tabel (`/api/db/fix-users-schema`, `/api/db/rebuild-schema`). |
-| `SchemaDebugModal.tsx` (295L) | `SchemaDebugModal` (`isOpen`, `onClose`, `initialTableName?`) | Inspektur kolom tabel PostgreSQL langsung dari `information_schema.columns` (`/api/db/schema`). |
 
 ---
 
@@ -125,7 +119,7 @@ Dokumen ini mendata kelompok **130 komponen React** pada `src/components/` beser
 4. Perbarui normalisasi tanggal/angka bila field berupa tanggal (wajib gunakan `toLocalYYYYMMDD` / `parseLocalDate`, dilarang memakai `.toISOString().split('T')[0]`).
 
 ### 7.4 Menambah Endpoint Gemini AI Baru
-1. Tambahkan route `POST /<endpoint-baru>` pada router domain yang sesuai di `src/server/ai/` (`coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, atau `planningAndDebtRoutes.ts`) — ketiganya otomatis digabung oleh `src/server/aiRoutes.ts`.
+1. Tambahkan route `POST /<endpoint-baru>` pada router domain yang sesuai di `src/server/ai/` (`coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, atau `planningAndDebtRoutes.ts`). Ketiganya otomatis digabung oleh `src/server/aiRoutes.ts`.
 2. Gunakan helper bersama di `src/server/ai/shared.ts` (`requireGeminiApiKey`, `generateContentWithRetry`, `handleGeminiRouteError`):
    - Untuk tugas ringan/cepat dengan fallback deterministik: gunakan `gemini-2.5-flash` + `responseMimeType: "application/json"` + fungsi fallback lokal bila `GEMINI_API_KEY` kosong.
    - Untuk penalaran finansial terstruktur ketat: gunakan `gemini-4-hydrogen` + `thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }` + `responseSchema` lengkap, serta kembalikan status `503`/`502` secara eksplisit jika layanan AI tidak tersedia.

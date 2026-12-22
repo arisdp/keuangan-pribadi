@@ -146,8 +146,8 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
       )
     },
     {
-      title: "Solusi Sinkronisasi Multi-Device (PostgreSQL Cloud)",
-      subtitle: "Single Source of Truth Aman & Backup Terenkripsi",
+      title: "Sinkronisasi Otomatis Antar Perangkat",
+      subtitle: "Data Tersimpan di Cloud & Cadangan Terenkripsi",
       icon: ShieldCheck,
       color: "bg-amber-700",
       content: (
@@ -155,17 +155,17 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
           <div className="bg-amber-50 border border-amber-200/50 text-amber-800 rounded-xl p-3.5 flex items-start gap-2.5 text-xs font-medium">
             <HelpCircle className="h-4.5 w-4.5 text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <strong className="block text-amber-900 font-bold mb-0.5">Penyimpanan Terpusat &amp; Aman:</strong>
-              Seluruh data finansial Anda tersimpan langsung di <strong className="font-extrabold text-amber-950">Database PostgreSQL Cloud (SSL)</strong> tanpa menyimpan salinan data mentah di penyimpanan browser, sehingga data selalu identik lintas perangkat.
+              <strong className="block text-amber-900 font-bold mb-0.5">Penyimpanan Cloud Terenkripsi:</strong>
+              Data keuangan Anda disimpan langsung di <strong className="font-extrabold text-amber-950">server cloud terenkripsi</strong> sehingga saldo dan riwayat transaksi tetap sama saat dibuka dari laptop maupun ponsel.
             </div>
           </div>
           <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3.5">
             <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
               <CheckCircle className="h-4.5 w-4.5 text-emerald-700" />
-              Keunggulan Database PostgreSQL &amp; Backup AES-256:
+              Sinkronisasi Cloud &amp; Cadangan Lokal:
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Pastikan koneksi internet aktif saat mencatat transaksi agar sinkronisasi atomik ke PostgreSQL berjalan lancar. Anda juga dapat mengunduh cadangan lokal terenkripsi AES-256-GCM kapan saja melalui tombol Backup.
+              Setiap transaksi yang dicatat otomatis tersimpan saat perangkat terhubung ke internet. Anda juga bisa mengunduh salinan cadangan terenkripsi kapan saja melalui tombol Backup.
             </p>
             <div className="flex justify-around items-center py-2 text-slate-600">
               <div className="flex flex-col items-center gap-1">
@@ -175,7 +175,7 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
               <div className="w-10 border-t-2 border-dashed border-slate-300" />
               <div className="flex flex-col items-center gap-1">
                 <Database className="h-8 w-8 text-emerald-700" />
-                <span className="text-xs font-bold text-slate-700">PostgreSQL Cloud</span>
+                <span className="text-xs font-bold text-slate-700">Server Cloud</span>
               </div>
               <div className="w-10 border-t-2 border-dashed border-slate-300" />
               <div className="flex flex-col items-center gap-1">
@@ -184,15 +184,15 @@ export function OnboardingModal({ isOpen, onClose, username }: OnboardingModalPr
               </div>
             </div>
             <p className="text-xs text-emerald-700 font-bold text-center">
-              Database PostgreSQL terhubung dan aktif. Seluruh transaksi Anda aman tersimpan.
+              Koneksi cloud aktif. Semua transaksi Anda tersimpan otomatis.
             </p>
           </div>
         </div>
       )
     },
     {
-      title: "Langkah Awal Mengatur Jurnal Finansial",
-      subtitle: "4 Langkah Menuju Kedisiplinan Keuangan Mutlak",
+      title: "Langkah Awal Mencatat Keuangan",
+      subtitle: "4 langkah praktis untuk mulai menggunakan aplikasi",
       icon: Coins,
       color: "bg-blue-700",
       content: (

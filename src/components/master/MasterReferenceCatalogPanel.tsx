@@ -84,7 +84,7 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
   const notifySaved = (msg: string) => {
     showToast({
       type: 'success',
-      title: 'Master Data Disimpan ke PostgreSQL',
+      title: 'Pengaturan Tersimpan',
       message: msg,
       duration: 3000,
     });
@@ -342,10 +342,10 @@ export const MasterReferenceCatalogPanel: React.FC<MasterReferenceCatalogPanelPr
           </div>
           <div>
             <h3 className="font-extrabold text-slate-800 text-base">
-              Master Referensi &amp; Preset (Tersimpan di PostgreSQL)
+              Daftar Referensi &amp; Preset
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Seluruh daftar kategori utang, instrumen &amp; satuan investasi, aset tetap, target tabungan, penyedia pinjaman, dan PTKP/Pajak dikelola dari database tanpa perlu mengubah kode aplikasi.
+              Sesuaikan daftar kategori utang, jenis dan satuan investasi, aset tetap, target tabungan, penyedia pinjaman, serta parameter pajak sesuai kebutuhan Anda.
             </p>
           </div>
         </div>

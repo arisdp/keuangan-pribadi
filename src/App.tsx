@@ -11,31 +11,19 @@ import type { ImportedTransactionInput } from './components/modals/BankStatement
 import type { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
-  applyCreditBillPayment,
   applyTransactionsToAccounts,
-  buildBatchSyncedFixedAssetDepreciationAdjustments,
-  buildSyncedFixedAssetDepreciationAdjustment,
   calculateAccountGLBalance,
-  calculateCombinedPortfolioWealth,
-  calculateTotalDebts,
   calculateTotalEmergencyFund,
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
   createAccountRecord,
-  DebtReconciliationPayload,
-  getAccountCreditBill,
-  getLiquidAccounts,
   getTransactionAccountDelta,
   isCreditAccount,
   normalizeAbsAmount,
-  normalizeDebtPaymentBreakdown,
-  reconcileDebtAndPaymentBreakdown,
-  resolveDebtInstallmentAccounting,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
   updateAccountMetadataAndStartingBalance,
 } from './utils/accountingEngine';
-import { computeGoldAwareBuyUpdate, isGoldInvestmentAsset } from './utils/goldPricing';
 import { secureStorage } from './utils/secureStorage';
 import {
   clearLegacyLocalAccountNumberVault,
@@ -59,7 +47,6 @@ import {
   revalueForeignCurrencyAccounts,
 } from './utils/currencyFxEngine';
 import {
-  enqueueOfflineTransaction,
   flushOfflineTransactionQueue,
   hydrateOfflineQueueFromIndexedDb,
   loadOfflineTransactionQueue,
@@ -82,8 +69,6 @@ import {
   EmergencyFundConfig,
   EmergencyFundTransaction,
   FixedAsset,
-  FixedAssetAdjustment,
-  FixedAssetCategory,
   InvestmentAsset,
   InvestmentGoal,
   User,
@@ -105,7 +90,6 @@ import {
   resetStoredKprPresets,
   saveStoredKprCoaMapping,
   resetStoredKprCoaMapping,
-  resolveEffectiveKprCoaMapping,
 } from './utils/kprPresets';
 import {
   INITIAL_ACCOUNTS,
@@ -138,7 +122,6 @@ const PostgresHydrationScreen = lazy(() =>
     default: m.PostgresHydrationScreen,
   }))
 );
-import type { AdjustingEntryDraft } from './components/reports/AdjustingEntriesPanel';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import type { TransactionEntryIntent } from './components/transactions/TransactionsTab';
@@ -225,26 +208,12 @@ const ReportsTab = lazy(() =>
 const MasterCategoryManager = lazy(() =>
   import('./components/master/MasterCategoryManager').then((m) => ({ default: m.MasterCategoryManager }))
 );
-import {
-  applyBatchEnvelopeTransfers,
-  applyEnvelopeTransfer,
-  EnvelopeTransferInput,
-} from './utils/budgetBurnRateEngine';
 import { buildUpcomingObligations, QuickAddMode } from './utils/quickAddEngine';
-import {
-  applyBatchInvestmentPriceUpdates,
-  BatchPriceUpdateInput,
-  deleteNetWorthSnapshot,
-  loadNetWorthSnapshots,
-  NetWorthSnapshot,
-  recordNetWorthSnapshot,
-  saveNetWorthSnapshots,
-} from './utils/portfolioValuationEngine';
+import type { NetWorthSnapshot } from './utils/portfolioValuationEngine';
 import { DEFAULT_INVESTMENT_GOALS } from './components/investments/InvestmentGoalSection';
 import {
   validateMasterIntegrityOnLoad,
   getStoredCoaList,
-  getAccountCoaMapping,
   factoryResetMasterData,
   DEFAULT_COA_LIST,
   mergeMissingDefaultCoas,
@@ -266,34 +235,18 @@ import { useTheme } from './ThemeContext';
 
 import {
   TrendingUp,
-  TrendingDown,
   LayoutDashboard,
   ArrowRightLeft,
   Settings,
   PiggyBank,
   Activity,
   Coins,
-  Menu,
-  X,
   CreditCard,
-  LogOut,
-  HelpCircle,
-  Shield,
-  ShieldCheck,
   BookOpen,
   AlertTriangle,
-  ChevronDown,
-  ChevronRight,
   FolderTree,
   Database,
   RefreshCw,
-  ScrollText,
-  Copy,
-  Check,
-  Home,
-  Car,
-  Plus,
-  Search,
   ShieldAlert
 } from 'lucide-react';
 
@@ -3383,7 +3336,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   const totalSyncedIssues =
     coaScanResult.totalLedgerAnomalies +
-    coaScanResult.totalDuplicates +
     glAccountMismatchCount;
 
   return (
