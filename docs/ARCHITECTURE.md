@@ -14,10 +14,10 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── src/main.tsx        -> initGlobalLogger + register('/sw.js')       |
 |  ├── src/AppShell.tsx    -> Entry Auth Shell ringan (lazy-load App.tsx) |
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
-|  ├── src/App.tsx         -> Orchestrator State Global + RBAC Personal   |
-|  ├── src/hooks/          -> 7 custom hooks (sync, pagination, handlers) |
-|  ├── src/utils/          -> 57 modul (accountingEngine, Sankey, RBAC)   |
-|  └── src/components/     -> 114 komponen UI, D3 Sankey, & Audit Pribadi |
+|  ├── src/App.tsx         -> Orchestrator State Global + Migrasi Kategori v1 + RBAC |
+|  ├── src/hooks/          -> 11 custom hooks (sync, pagination, domain handlers)   |
+|  ├── src/utils/          -> 65 modul (accountingEngine, categoryMigration, Sankey)|
+|  └── src/components/     -> 130 komponen UI, D3 Sankey, & Audit Pribadi           |
 +------------------------------------+------------------------------------+
                                      | HTTP JSON + Cookie HttpOnly (nw_session)
                                      v
@@ -25,17 +25,17 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 | Express Server (`server.ts`, Port 3000)                                 |
 |  ├── Development: vite.middlewares (SPA fallback)                       |
 |  ├── Production : express.static('dist/') + SPA index.html fallback     |
-|  ├── /api/health & /api/fx/*                                            |
+|  ├── /api/health, /api/ready, & /api/fx/*                               |
 |  ├── /api/* AI (`src/server/aiRoutes.ts` -> `src/server/ai/*`)          |
 |  │     └── @google/genai (23 endpoints modular)                         |
 |  └── /api/db/* (`src/server/api.ts` -> auth, sync, transactions,        |
-|        receipts + rbacMiddleware + syncDomainPlanner)                   |
+|        receipts + rbacMiddleware + syncDomainPlanner + migrations 001-4)|
 |        └── Drizzle ORM + pg Pool (`src/db/index.ts`, `src/db/schema.ts`)|
 +------------------------------------+------------------------------------+
                                      | SSL (sslmode=require)
                                      v
 +-------------------------------------------------------------------------+
-| Neon PostgreSQL (24 User-Scoped Personal Finance & Receipt Tables)      |
+| Neon PostgreSQL (21 Skema Tabel + schema_migrations `001`–`004`)        |
 +-------------------------------------------------------------------------+
 ```
 
@@ -50,11 +50,14 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 2. **State Autentikasi & Sesi (`src/App.tsx`)**:
    - Memeriksa pengguna aktif di `secureStorage` (`currentUser`). Jika belum login, merender `<LoginScreen />`.
    - Ketika pengguna login melalui Neon PostgreSQL (`/api/db/auth/*`), `App.tsx` menentukan identitas pengguna terverifikasi dari sesi `nw_session` `HttpOnly`.
-3. **Pemuatan Data & Validasi Integritas Master**:
-   - Memuat seluruh data finansial dan konfigurasi master langsung dari PostgreSQL (`syncFromPostgres` → `GET /api/db/sync`) sebagai *Single Source of Truth* (akun, transaksi, transaksi rutin, anggaran, utang, dana darurat, investasi, aset tetap, target tabungan, master kategori, master COA, serta preset & mapping KPR).
-   - Menjalankan `validateMasterIntegrityOnLoad()` (`src/coaUtils.ts`) dan `synchronizeAccountsAndCOA()` untuk memastikan akun & COA selaras.
+3. **Pemuatan Data & Migrasi Idempoten Master Kategori Single Reference**:
+   - Memuat seluruh data finansial dan konfigurasi master langsung dari PostgreSQL (`syncFromPostgres` → `GET /api/db/sync`) sebagai *Single Source of Truth* (akun, transaksi, transaksi rutin, anggaran, utang, dana darurat, investasi, aset tetap, target tabungan, master kategori, `categoryMigrationVersion`, serta preset KPR).
+   - Menjalankan **`migrateWorkspaceToCategorySingleReference()`** (`src/utils/categoryMigrationEngine.ts`, versi `CURRENT_CATEGORY_MIGRATION_VERSION = 1`) secara **idempoten** baik saat hidrasi PostgreSQL maupun saat pemulihan cadangan terenkripsi (`BackupDataModal`):
+     - Menormalisasi setiap node `masterCategories` dengan `systemRole` dan `aliases` (menghapus tag bracket `[xxxx]` lama tanpa menghapus riwayat).
+     - Mengikat seluruh transaksi historis, anggaran, transaksi rutin, dan target tabungan ke `categoryId` stabil serta mengisi `financialImpact` untuk entri `subledger_posting` dan `reversal`.
+     - Jika ada data lama yang baru ditingkatkan (`report.changed`), state otomatis dijadwalkan untuk tersimpan satu kali kembali ke PostgreSQL dengan `categoryMigrationVersion = 1`.
    - Menjalankan `syncKprDebtsToFixedAssets()` (`src/utils/accountingEngine.ts`) untuk menyinkronkan nilai ekuitas properti KPR terhadap sisa pokok utang KPR.
-   - Menjalankan `scanCoaDuplicatesAndUnused()` untuk menghitung indikator lencana **Audit Akuntansi** pada header aplikasi.
+   - Menghitung lencana indikator **Audit Data & Dompet** pada header langsung dari `auditLedgerIntegrity()`, `calculateCategoryLedgerBalances()`, dan pengecekan kategori belum terpetakan (tanpa membangkitkan `buildJournalLedger` atau pemindaian COA di `App.tsx`).
 
 ---
 
@@ -65,18 +68,18 @@ Seluruh menu sidebar dan drawer mobile diatur oleh konstanta `NAV_GROUPS` di `sr
 | Grup Navigasi (`groupName`) | ID Tab (`activeTab`) | Label Menu | Komponen Utama |
 | :--- | :--- | :--- | :--- |
 | **Ringkasan & Analisis** | `dashboard` | Dashboard Utama | `DashboardTab` |
-| | `ai-analysis` | Asisten Cerdas AI (`AI`) | `AiAnalysisTab` |
-| | `reports` | Laporan & Akuntansi | `ReportsTab` |
-| **Operasional Harian** | `transactions` | Jurnal Transaksi | `TransactionsTab` |
-| **Perencanaan & Anggaran** | `budget` | Rencana Anggaran | `BudgetTab` |
+| | `ai-analysis` | Analisis Pengeluaran | `AiAnalysisTab` |
+| | `reports` | Laporan Keuangan | `ReportsTab` |
+| **Operasional Harian** | `transactions` | Transaksi & Mutasi | `TransactionsTab` |
+| **Perencanaan & Anggaran** | `budget` | Anggaran Bulanan | `BudgetTab` |
 | | `emergency-fund` | Dana Darurat | `EmergencyFundTab` |
 | **Portofolio & Utang** | `investments` | Investasi & Portofolio | `InvestmentTab` |
-| | `debts` | Perhitungan Utang & KPR | `DebtTab` |
-| **Master Data & Konfigurasi Keuangan** | `accounts` | Master Akun & Rekening | `AccountsTab` |
-| | `master-categories` | Master Kategori & COA | `MasterCategoryManager` |
+| | `debts` | Utang & Cicilan KPR | `DebtTab` |
+| **Master Data & Pengaturan** | `accounts` | Dompet & Rekening | `AccountsTab` |
+| | `master-categories` | Master Kategori | `MasterCategoryManager` |
 
 Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
-- `AccountingIntegrityModal` — dipicu dari tombol header **Audit Akuntansi** atau dari laporan integritas.
+- `AccountingIntegrityModal` — dipicu dari tombol header **Audit Data & Dompet** (mode Lengkap) atau dari laporan integritas dataset.
 - `BackupDataModal` — ekspor/impor file `.json` terenkripsi PBKDF2 + AES-GCM-256.
 - `AccountSecurityModal` — ganti kata sandi, kebijakan privasi UU PDP, dan penghapusan akun permanen.
 - `OnboardingModal` — panduan pengguna baru setelah registrasi/login pertama.
@@ -88,8 +91,9 @@ Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
 ## 4. Persistensi Cloud Single Source of Truth & Cadangan Portabel
 
 ### 4.1 Neon PostgreSQL Single Source of Truth & Preferensi Ringan (`src/utils/secureStorage.ts`)
-- **Seluruh data finansial pribadi dan konfigurasi master** (rekening + `coaCode`, transaksi, lampiran struk `receipt_attachments`, buku besar double-entry, anggaran, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target, 46 COA, kategori, preset KPR, katalog referensi, serta 7 tabel Tutup Buku & Audit Pribadi) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `dirtyDomains`, `SELECT ... FOR UPDATE` pada `syncRevision` HTTP `409`, & validasi jurnal/period-lock HTTP `422`).
-- **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Personal Ringkas** vs **Mode Audit Lengkap**, `appUiMode`).
+- **Seluruh data finansial pribadi dan konfigurasi master** (rekening, transaksi dengan `categoryId` & `financialImpact`, lampiran struk `receipt_attachments`, anggaran dengan `categoryId`, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target tabungan dengan `categoryId`, `masterCategories` + `categoryMigrationVersion`, preset KPR, katalog referensi, serta tabel Tutup Buku & Arsip Audit Pribadi) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `dirtyDomains`, `SELECT ... FOR UPDATE` pada `syncRevision` HTTP `409`, & validasi Period Lock HTTP `422`).
+- **Jalur Sinkronisasi Bebas COA**: `App.tsx` tidak lagi membangkitkan atau mengirim `journalEntries`/`journalLines` COA pada payload `POST /api/db/sync`; di sisi server, `syncRoutes.ts` hanya menyentuh tabel jurnal warisan apabila payload eksplisit dikirim (`hasJournalPayload`), sehingga baris historis lama di database tetap aman tanpa ditimpa maupun dihapus.
+- **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Ringkas** vs **Mode Lengkap**, `appUiMode`).
 - Untuk detail penuh protokol sinkronisasi, lihat **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)**.
 
 ### 4.2 Cadangan Terenkripsi Portabel (`src/utils/cryptoBackup.ts`)
@@ -110,7 +114,7 @@ Untuk kebutuhan ekspor cadangan yang aman dibawa lintas perangkat:
    - **Neon PostgreSQL (`450ms` debounce)**: Mutasi state di `App.tsx` dan custom hooks (`useBudgetAndEmergencyHandlers`, `useSavingsAndSnapshotHandlers`) dilacak per domain (`dirtyDomains`) dan dijadwalkan untuk dikirim ke `syncToPostgres()`, dengan pemeriksaan tanda tangan payload (`lastPgSyncSignatureRef`) sehingga payload identik tidak memicu panggilan ulang `POST /api/db/sync`. Jika panggilan gagal, signature di-reset agar percobaan berikutnya tetap berjalan.
 2. **Transaksi Atomik, Penguncian Revisi `FOR UPDATE` & Retry Eksponensial (`src/apiClient.ts`, `src/server/syncRoutes.ts`, `src/server/transactionRoutes.ts`)**:
    - Di sisi server (`POST /api/db/sync` & `POST/PATCH/DELETE /api/db/transactions`), penyimpanan berjalan dalam transaksi tunggal `db.transaction` yang dibungkus `withDbRetry(..., 3)` dan mengunci baris `user_master_configs` dengan **`SELECT ... FOR UPDATE`** sebelum memeriksa `expectedRevision` (`HTTP 409 Conflict`).
-   - Seluruh ID entitas di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) dan dideduplikasi sebelum penulisan massal, dilengkapi validasi jurnal double-entry (`HTTP 422`), Period Lock (`HTTP 422`), dan penegakan RBAC (`HTTP 403`).
+   - Seluruh ID entitas di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) dan dideduplikasi sebelum penulisan massal, dilengkapi validasi Period Lock (`HTTP 422`), validasi jurnal opsional bila klien warisan mengirim payload jurnal (`HTTP 422`), dan penegakan RBAC (`HTTP 403`).
    - Lampiran gambar struk disimpan terpisah (*out-of-band*) melalui **`POST/GET/DELETE /api/db/receipts`** (`src/server/receiptRoutes.ts`) ke tabel `receipt_attachments` agar tidak membengkakkan payload sinkronisasi.
 3. **Pipeline Laporan & Visualisasi Berdataset Besar (`ReportsTab` + `SankeyFlowChart` + `TransactionDrillDownTable`)**:
    - `ReportsTab` membangun `SankeyPeriodIndex` (`Map` pre-indexed per bulan, kuartal, dan tahun) satu kali per perubahan `transactions`, lalu mengoper indeks + agregasi `PeriodCashFlowAggregation` secara langsung ke `SankeyCashFlowSummary` dan `SankeyFlowChart` (bebas *double-pass* & bebas `JSON.parse/stringify`).

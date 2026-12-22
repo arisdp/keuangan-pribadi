@@ -457,6 +457,12 @@ export async function ensureTablesExist(): Promise<boolean> {
         )`,
         `CREATE INDEX IF NOT EXISTS audit_prep_user_status_idx ON audit_preparation_items(user_id, status)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt_type text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS category_id text`,
+        `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS financial_impact text`,
+        `ALTER TABLE budgets ADD COLUMN IF NOT EXISTS category_id text`,
+        `ALTER TABLE recurring_transactions ADD COLUMN IF NOT EXISTS category_id text`,
+        `ALTER TABLE savings_goals ADD COLUMN IF NOT EXISTS category_id text`,
+        `ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS category_migration_version integer NOT NULL DEFAULT 0`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reversal_of_tx_id text`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_fee_or_tax numeric(15, 2)`,
         `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS investment_tax_treatment text`,
@@ -483,6 +489,8 @@ export async function ensureTablesExist(): Promise<boolean> {
         // Composite & FK performance indexes on core tables (prevents sequential scans during windowed sync & pagination)
         `CREATE INDEX IF NOT EXISTS transactions_user_date_id_idx ON transactions(user_id, date DESC, id DESC)`,
         `CREATE INDEX IF NOT EXISTS transactions_user_account_idx ON transactions(user_id, account_id)`,
+        `CREATE INDEX IF NOT EXISTS transactions_user_category_id_idx ON transactions(user_id, category_id)`,
+        `CREATE INDEX IF NOT EXISTS budgets_user_category_id_idx ON budgets(user_id, category_id)`,
         `CREATE INDEX IF NOT EXISTS accounts_user_idx ON accounts(user_id)`,
         `CREATE INDEX IF NOT EXISTS budgets_user_idx ON budgets(user_id)`,
         `CREATE INDEX IF NOT EXISTS debts_user_idx ON debts(user_id)`,
@@ -605,76 +613,35 @@ export async function fixFkConstraints(): Promise<void> {
   if (fkConstraintsFixed) return;
   fkConstraintsFixed = true;
 
+  // Non-destructive FK verification: never drops all constraints or deletes user transactions on startup.
+  // Only repairs transactions.account_id FK to ON DELETE SET NULL so deleting an account preserves ledger history.
   try {
-    const fkRes = await pool.query(`
-      SELECT 
-        c.conname AS constraint_name,
-        cl.relname AS table_name
+    const existingFk = await pool.query(`
+      SELECT c.conname AS constraint_name, c.confdeltype AS del_type
       FROM pg_constraint c
       JOIN pg_class cl ON c.conrelid = cl.oid
       JOIN pg_namespace n ON cl.relnamespace = n.oid
-      WHERE c.contype = 'f' 
+      WHERE c.contype = 'f'
         AND n.nspname = 'public'
+        AND cl.relname = 'transactions'
+        AND c.conname = 'transactions_account_id_fk'
+      LIMIT 1
     `);
 
-    for (const row of fkRes.rows) {
-      const cName = row.constraint_name;
-      const tName = row.table_name;
-      if (cName && tName) {
-        try {
-          await pool.query(`ALTER TABLE "${tName}" DROP CONSTRAINT IF EXISTS "${cName}" CASCADE`);
-        } catch (e: unknown) {
-          const msg = readErrorField(e, 'message') || String(e);
-          if (!msg.includes('must be owner')) {
-            dbLogger.warn('Skipped dropping FK constraint', {
-              action: 'fixFkConstraints',
-              table: tName,
-            });
-          }
-        }
-      }
-    }
-
-    await pool.query(
-      `DELETE FROM transactions WHERE account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.account_id)`
-    );
-    await pool.query(
-      `DELETE FROM recurring_transactions WHERE account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = recurring_transactions.account_id)`
-    );
-    await pool.query(
-      `DELETE FROM debt_payments WHERE debt_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM debts WHERE debts.id = debt_payments.debt_id)`
-    );
-    await pool.query(
-      `DELETE FROM investment_price_history WHERE asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM investments WHERE investments.id = investment_price_history.asset_id)`
-    );
-
-    const addFks = [
-      `ALTER TABLE accounts ADD CONSTRAINT accounts_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE transactions ADD CONSTRAINT transactions_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE transactions ADD CONSTRAINT transactions_account_id_fk FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`,
-      `ALTER TABLE recurring_transactions ADD CONSTRAINT recurring_transactions_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE recurring_transactions ADD CONSTRAINT recurring_transactions_account_id_fk FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE`,
-      `ALTER TABLE debts ADD CONSTRAINT debts_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE debt_payments ADD CONSTRAINT debt_payments_debt_id_fk FOREIGN KEY (debt_id) REFERENCES debts(id) ON DELETE CASCADE`,
-      `ALTER TABLE investments ADD CONSTRAINT investments_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE investment_price_history ADD CONSTRAINT investment_price_history_asset_id_fk FOREIGN KEY (asset_id) REFERENCES investments(id) ON DELETE CASCADE`,
-      `ALTER TABLE budgets ADD CONSTRAINT budgets_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE savings_goals ADD CONSTRAINT savings_goals_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE emergency_fund_configs ADD CONSTRAINT emergency_fund_configs_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-      `ALTER TABLE emergency_fund_transactions ADD CONSTRAINT emergency_fund_transactions_user_id_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`,
-    ];
-
-    for (const addQ of addFks) {
-      try {
-        await pool.query(addQ);
-      } catch (e: unknown) {
-        const msg = readErrorField(e, 'message') || String(e);
-        if (!msg.includes('must be owner') && !msg.includes('already exists')) {
-          dbLogger.warn('Skipped re-adding FK constraint', { action: 'fixFkConstraints' });
-        }
-      }
+    const row = existingFk.rows[0] as { constraint_name?: string; del_type?: string } | undefined;
+    // 'n' = ON DELETE SET NULL; if missing or set to CASCADE ('c'), safely migrate to SET NULL without deleting data
+    if (row && row.del_type !== 'n') {
+      await pool.query(
+        `UPDATE transactions SET account_id = NULL WHERE account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.id = transactions.account_id)`
+      );
+      await pool.query(
+        `ALTER TABLE transactions DROP CONSTRAINT IF EXISTS transactions_account_id_fk`
+      );
+      await pool.query(
+        `ALTER TABLE transactions ADD CONSTRAINT transactions_account_id_fk FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL`
+      );
     }
   } catch {
-    dbLogger.warn('Error in fixFkConstraints', { action: 'fixFkConstraints' });
+    dbLogger.warn('Skipped non-destructive FK verification', { action: 'fixFkConstraints' });
   }
 }

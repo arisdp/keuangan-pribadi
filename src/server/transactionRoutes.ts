@@ -5,7 +5,6 @@ import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
 import {
   accounts,
   journalEntries,
-  journalLines,
   monthlyClosingStatements,
   transactions,
   userMasterConfigs,
@@ -16,10 +15,9 @@ import { decryptTableRow, encryptTableRow } from './fieldEncryption';
 import { ensureTablesExist, withDbRetry } from './schemaMigration';
 import { createRequireWorkspacePermission } from './rbacMiddleware';
 import { canRolePerformAction } from '../utils/workspaceEntityEngine';
-import { buildTransactionJournal } from '../utils/accountingLedger';
 import type { AuthenticatedExpressRequest } from './sessionGuard';
 import { requireJsonObjectBody } from './payloadValidators';
-import type { Account, Transaction, WorkspaceRole } from '../types';
+import type { Account, WorkspaceRole } from '../types';
 
 export const transactionRouter = express.Router();
 
@@ -50,7 +48,7 @@ export function computeNextAccountBalances(params: {
   signedDelta: number;
 }): { nextBalance: number; nextUsedLimit?: number } {
   const nextBalance = (Number(params.currentBalance) || 0) + params.signedDelta;
-  if (params.type === 'credit') {
+  if (params.type === 'credit' || params.type === 'credit-card' || params.type === 'paylater') {
     const limit = Math.abs(Number(params.creditLimit ?? params.startingBalance ?? 0));
     return {
       nextBalance,
@@ -151,60 +149,6 @@ async function applyIncrementalAccountBalanceDelta(
   };
 }
 
-async function upsertIncrementalTransactionJournal(
-  tx: DbTransactionExecutor,
-  userId: string,
-  plainTx: Transaction,
-  accountObj: Account | null
-): Promise<void> {
-  await tx
-    .delete(journalEntries)
-    .where(and(eq(journalEntries.userId, userId), eq(journalEntries.transactionId, plainTx.id)));
-
-  const ledger = buildTransactionJournal(plainTx, accountObj ? [accountObj] : []);
-  if (!ledger || !Array.isArray(ledger.entries) || ledger.entries.length === 0) return;
-
-  for (let entryIdx = 0; entryIdx < ledger.entries.length; entryIdx++) {
-    const entry = ledger.entries[entryIdx];
-    const entryId = ensureStrictUserScopedId(entry.id || `je-${plainTx.id}-${entryIdx}`, userId, 'je', entryIdx);
-    const encryptedEntry = encryptTableRow(
-      'journal_entries',
-      {
-        id: entryId,
-        userId,
-        transactionId: plainTx.id,
-        date: entry.date,
-        description: entry.description,
-        sourceType: entry.sourceType || 'transaction',
-        evidenceReference: entry.evidenceReference || null,
-        evidenceConfirmedAt: entry.evidenceConfirmedAt || null,
-        reconciliationActualBalance:
-          entry.reconciliationActualBalance !== undefined
-            ? String(entry.reconciliationActualBalance)
-            : null,
-      },
-      userId
-    ) as typeof journalEntries.$inferInsert;
-
-    await tx.insert(journalEntries).values(encryptedEntry);
-
-    const matchingLines = ledger.lines.filter((line) => line.journalEntryId === entry.id);
-    const lineValues: Array<typeof journalLines.$inferInsert> = matchingLines.map((line, idx) => ({
-      id: ensureStrictUserScopedId(`${entryId}-l${idx + 1}`, userId, 'jl', idx),
-      userId,
-      journalEntryId: entryId,
-      lineNumber: line.lineNumber || idx + 1,
-      coaCode: String(line.coaCode || '1100'),
-      debit: String(Math.max(0, Number(line.debit) || 0)),
-      credit: String(Math.max(0, Number(line.credit) || 0)),
-    }));
-
-    if (lineValues.length > 0) {
-      await tx.insert(journalLines).values(lineValues);
-    }
-  }
-}
-
 // Server-side paginated & filtered transactions endpoint (scales cleanly past 10,000+ rows)
 transactionRouter.get('/transactions', async (req: AuthenticatedTransactionRequest, res) => {
   try {
@@ -217,6 +161,7 @@ transactionRouter.get('/transactions', async (req: AuthenticatedTransactionReque
     const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
     const typeFilter = typeof req.query.type === 'string' ? req.query.type.trim() : '';
     const categoryFilter = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    const categoryIdFilter = typeof req.query.categoryId === 'string' ? req.query.categoryId.trim() : '';
     const accountFilter = typeof req.query.accountId === 'string' ? req.query.accountId.trim() : '';
     const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom.trim() : '';
     const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo.trim() : '';
@@ -226,7 +171,9 @@ transactionRouter.get('/transactions', async (req: AuthenticatedTransactionReque
     if (typeFilter && ['income', 'expense', 'saving', 'investment'].includes(typeFilter)) {
       conditions.push(eq(transactions.type, typeFilter));
     }
-    if (categoryFilter) {
+    if (categoryIdFilter) {
+      conditions.push(eq(transactions.categoryId, categoryIdFilter));
+    } else if (categoryFilter) {
       conditions.push(eq(transactions.category, categoryFilter));
     }
     if (accountFilter) {
@@ -336,6 +283,14 @@ transactionRouter.post(
       const type = typeof body.type === 'string' ? body.type.trim() : '';
       const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
       const category = typeof body.category === 'string' ? body.category.trim() : '';
+      const categoryId =
+        typeof body.categoryId === 'string' && body.categoryId.trim()
+          ? body.categoryId.trim()
+          : null;
+      const financialImpact =
+        typeof body.financialImpact === 'string' && body.financialImpact.trim()
+          ? body.financialImpact.trim()
+          : null;
       const description = typeof body.description === 'string' ? body.description.trim() : '';
       const amount = Number(body.amount);
 
@@ -388,6 +343,8 @@ transactionRouter.post(
         type,
         receiptType: typeof body.receiptType === 'string' ? body.receiptType : null,
         category,
+        categoryId,
+        financialImpact,
         description,
         amount: String(amount),
         entityId: 'personal',
@@ -408,27 +365,11 @@ transactionRouter.post(
       await db.transaction(async (tx) => {
         nextRevision = await lockAndBumpSyncRevision(tx, userId, expectedRevision);
         await tx.insert(transactions).values(rowToInsert);
-        const updatedAcc = await applyIncrementalAccountBalanceDelta(
+        await applyIncrementalAccountBalanceDelta(
           tx,
           userId,
           scopedAccId,
           signedDelta
-        );
-
-        await upsertIncrementalTransactionJournal(
-          tx,
-          userId,
-          {
-            id: scopedId,
-            date,
-            accountId: scopedAccId,
-            type: type as Transaction['type'],
-            category,
-            description,
-            amount,
-            receiptType: (plainRow.receiptType || undefined) as Transaction['receiptType'],
-          },
-          updatedAcc
         );
       });
 
@@ -525,6 +466,14 @@ transactionRouter.patch(
         typeof body.category === 'string' && body.category.trim()
           ? body.category.trim()
           : existing.category;
+      const nextCategoryId =
+        typeof body.categoryId === 'string'
+          ? body.categoryId.trim() || null
+          : existing.categoryId;
+      const nextFinancialImpact =
+        typeof body.financialImpact === 'string'
+          ? body.financialImpact.trim() || null
+          : existing.financialImpact;
       const nextDescription =
         typeof body.description === 'string'
           ? body.description.trim()
@@ -536,6 +485,8 @@ transactionRouter.patch(
         amount: String(nextAmount),
         accountId: nextAccountId,
         category: nextCategory,
+        categoryId: nextCategoryId,
+        financialImpact: nextFinancialImpact,
         description: nextDescription,
       };
 
@@ -556,11 +507,10 @@ transactionRouter.patch(
           .set(encryptedPatch)
           .where(and(eq(transactions.userId, userId), eq(transactions.id, scopedId)));
 
-        let targetAccObj: Account | null = null;
         if (nextAccountId === existing.accountId) {
           if (existing.accountId) {
             const balanceDiff = newDelta - oldDelta;
-            targetAccObj = await applyIncrementalAccountBalanceDelta(
+            await applyIncrementalAccountBalanceDelta(
               tx,
               userId,
               existing.accountId,
@@ -572,25 +522,9 @@ transactionRouter.patch(
             await applyIncrementalAccountBalanceDelta(tx, userId, existing.accountId, -oldDelta);
           }
           if (nextAccountId) {
-            targetAccObj = await applyIncrementalAccountBalanceDelta(tx, userId, nextAccountId, newDelta);
+            await applyIncrementalAccountBalanceDelta(tx, userId, nextAccountId, newDelta);
           }
         }
-
-        await upsertIncrementalTransactionJournal(
-          tx,
-          userId,
-          {
-            id: scopedId,
-            date: nextDate,
-            accountId: nextAccountId || '',
-            type: nextType as Transaction['type'],
-            category: nextCategory,
-            description: nextDescription,
-            amount: nextAmount,
-            receiptType: (existing.receiptType || undefined) as Transaction['receiptType'],
-          },
-          targetAccObj
-        );
       });
 
       const updated = { ...existing, ...encryptedPatch };

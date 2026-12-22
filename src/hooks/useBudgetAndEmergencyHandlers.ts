@@ -7,6 +7,11 @@ import {
   MonthlyClosingStatement,
   Transaction,
 } from '../types';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
 import { getLiquidAccounts } from '../utils/accountingEngine';
 import { recordAuditEvent } from '../utils/auditLogger';
 import {
@@ -21,6 +26,7 @@ import { showToast } from '../utils/toast';
 export interface UseBudgetAndEmergencyHandlersParams {
   budgets: CategoryBudget[];
   setBudgets: React.Dispatch<React.SetStateAction<CategoryBudget[]>>;
+  masterCategories?: CategoryNode[];
   accounts: Account[];
   transactions: Transaction[];
   monthlyClosings: MonthlyClosingStatement[];
@@ -36,6 +42,7 @@ export interface UseBudgetAndEmergencyHandlersParams {
 export function useBudgetAndEmergencyHandlers({
   budgets,
   setBudgets,
+  masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   accounts,
   transactions,
   monthlyClosings,
@@ -162,7 +169,12 @@ export function useBudgetAndEmergencyHandlers({
     limit: number
   ) => {
     if (!requireWritePermission('menambahkan kategori anggaran')) return;
-    const isExist = budgets.some((b) => b.category.toLowerCase() === category.toLowerCase());
+    const resolvedCatId = resolveCategoryIdByName(category, masterCategories, type);
+    const isExist = budgets.some(
+      (b) =>
+        (resolvedCatId && b.categoryId && b.categoryId === resolvedCatId) ||
+        b.category.toLowerCase() === category.toLowerCase()
+    );
     if (isExist) {
       showToast({
         type: 'warning',
@@ -171,7 +183,10 @@ export function useBudgetAndEmergencyHandlers({
       });
       return;
     }
-    setBudgets((prev) => [...prev, { category, type, limit }]);
+    setBudgets((prev) => [
+      ...prev,
+      { category, ...(resolvedCatId ? { categoryId: resolvedCatId } : {}), type, limit },
+    ]);
     recordAuditEvent({
       domain: 'budget',
       action: 'budget.created',

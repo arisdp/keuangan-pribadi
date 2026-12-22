@@ -1,7 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Debt, InvestmentAsset, KprCoaMappingConfig, Transaction } from '../../types';
-import { AccountCOA, getStoredCoaList } from '../../coaUtils';
-import { DEFAULT_KPR_COA_MAPPING, resolveEffectiveKprCoaMapping } from '../../utils/kprPresets';
 import { formatterIDR } from '../../utils/formatters';
 import { parseLocalDate, toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import { computeAdjustmentAccrualWindow } from '../../utils/accountingLedger';
@@ -34,10 +32,8 @@ export interface AdjustingEntryDraft {
   baseBalance: number;
   adjustmentAmount: number;
   projectedBalance: number;
-  coaDebitCode: string;
-  coaDebitName: string;
-  coaCreditCode: string;
-  coaCreditName: string;
+  categoryName: string;
+  impactDescription: string;
   alreadyPostedThisPeriod: boolean;
 }
 
@@ -45,31 +41,21 @@ interface AdjustingEntriesPanelProps {
   transactions: Transaction[];
   investments: InvestmentAsset[];
   debts: Debt[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
   kprCoaMapping?: KprCoaMappingConfig;
-  coaList?: AccountCOA[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
+  coaList?: unknown[];
   onApplyAdjustments: (entries: AdjustingEntryDraft[]) => void;
   onReverseAdjustment: (txId: string) => void;
 }
-
-const calcDaysBetween = (startStr: string, endStr: string): number => {
-  const start = parseLocalDate(startStr);
-  const end = parseLocalDate(endStr);
-  if (!start || !end) return 30;
-  const diffMs = end.getTime() - start.getTime();
-  if (diffMs < 0) return 0;
-  return Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
-};
 
 export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
   transactions,
   investments,
   debts,
-  kprCoaMapping = DEFAULT_KPR_COA_MAPPING,
-  coaList,
   onApplyAdjustments,
   onReverseAdjustment,
 }) => {
-  const activeCoas = useMemo(() => (coaList && coaList.length > 0 ? coaList : getStoredCoaList()), [coaList]);
   const todayStr = useMemo(() => toLocalYYYYMMDD(), []);
   const [cutoffDate, setCutoffDate] = useState<string>(todayStr);
   const [filterType, setFilterType] = useState<'all' | 'debt_interest_accrual'>('all');
@@ -183,13 +169,6 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
         const isKprDebt =
           debt.category === 'KPR / Properti' || Boolean(debt.kprScheme) || /\bkpr\b/i.test(debt.name);
-        const effKprCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, debt.kprCoaSnapshot);
-        const debitCode = isKprDebt ? effKprCoa.interestExpenseCode : '5810';
-        const creditCode = isKprDebt ? effKprCoa.accruedInterestCode : '2390';
-        const debitName =
-          activeCoas.find((c) => c.code === debitCode)?.name || 'Beban Bunga KPR & Pinjaman Akrual';
-        const creditName =
-          activeCoas.find((c) => c.code === creditCode)?.name || 'Utang Bunga Akrual';
 
         list.push({
           id: draftId,
@@ -204,10 +183,8 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           baseBalance: principalBaseBalance,
           adjustmentAmount,
           projectedBalance,
-          coaDebitCode: debitCode,
-          coaDebitName: debitName,
-          coaCreditCode: creditCode,
-          coaCreditName: creditName,
+          categoryName: isKprDebt ? 'Akrual Bunga KPR' : 'Akrual Bunga Utang',
+          impactDescription: 'Menambah Beban Bunga (Laba-Rugi) & Saldo Kewajiban (Neraca) tanpa mengubah kas',
           alreadyPostedThisPeriod,
         });
       });
@@ -222,8 +199,6 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
     postedAdjustments,
     debtCreationDateMap,
     thirtyDaysAgoFromCutoff,
-    kprCoaMapping,
-    activeCoas,
   ]);
 
   const filteredDrafts = useMemo(() => {
@@ -315,7 +290,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-600 font-medium mt-1">
-                Menghitung akrual bunga utang berjalan berdasarkan durasi tanpa mengubah saldo kas/bank. Portofolio investasi finansial dinilai otomatis secara Mark-to-Market (COA 1580 ↔ 3300 OCI), bukan depresiasi garis lurus.
+                Menghitung akrual bunga utang berjalan berdasarkan durasi tanpa mengubah saldo dompet kas/bank. Portofolio investasi finansial dinilai otomatis sesuai harga pasar (Mark-to-Market), bukan depresiasi garis lurus.
               </p>
             </div>
           </div>
@@ -359,7 +334,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
               {formatterIDR.format(investmentMtmSummary.unrealizedDelta)}
             </p>
             <p className="text-xs text-slate-600 font-medium">
-              COA 1580 ↔ 3300 OCI · {investmentMtmSummary.activeCount} aset aktif (bukan depresiasi 5%/thn)
+              Selisih Nilai Pasar vs Modal · {investmentMtmSummary.activeCount} aset aktif (bukan depresiasi 5%/thn)
             </p>
           </div>
 
@@ -372,7 +347,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
               {formatterIDR.format(summaryTotals.interestTotal)}
             </p>
             <p className="text-xs text-slate-600 font-medium">
-              Dr 5810 Beban Bunga Akrual · Cr 2390 Utang Bunga Akrual
+              Kategori: Akrual Bunga Utang · Non-Kas (sinkron Neraca &amp; Laba-Rugi)
             </p>
           </div>
 
@@ -394,10 +369,10 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
           <Info className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-bold">
-              Standar Akuntansi Investasi Pribadi Aktif: Mark-to-Market (1580 ↔ 3300 OCI)
+              Penilaian Investasi Finansial Otomatis: Mark-to-Market (Nilai Pasar)
             </p>
             <p className="text-xs text-emerald-800 leading-relaxed">
-              Aset investasi finansial tidak disusutkan garis lurus. Cukup perbarui harga pasar di tab <strong>Investasi &amp; Portofolio</strong>, maka selisih nilai wajar otomatis tercatat ke COA <code>1580</code> &amp; <code>3300</code> sehingga Neraca selalu seimbang tanpa mencemari Laba-Rugi. Jika masih ada entri depresiasi investasi lama di riwayat bawah, Anda tetap dapat membaliknya (Reverse).
+              Aset investasi finansial tidak disusutkan garis lurus. Cukup perbarui harga pasar di tab <strong>Investasi &amp; Portofolio</strong>, maka selisih nilai pasar otomatis tercatat di Neraca (Laba/Rugi Belum Terealisasi) tanpa mencemari Laba-Rugi Operasional. Jika masih ada entri depresiasi investasi lama di riwayat bawah, Anda tetap dapat membaliknya (Reverse).
             </p>
           </div>
         </div>
@@ -456,7 +431,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                       aria-label="Pilih semua jurnal penyesuaian"
                     />
                   </th>
-                  <th className="py-2.5 px-3">Pos Aset / Utang & Jurnal Berpasangan</th>
+                  <th className="py-2.5 px-3">Pos Utang &amp; Kategori Penyesuaian</th>
                   <th className="py-2.5 px-3 text-right">Durasi (Hari)</th>
                   <th className="py-2.5 px-3 text-right">Tarif %/Thn</th>
                   <th className="py-2.5 px-3 text-right">Saldo Tercatat</th>
@@ -515,8 +490,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-slate-600 mt-0.5 font-medium">
-                          Dr <span className="font-mono font-bold text-slate-700">{item.coaDebitCode}</span> {item.coaDebitName} · Cr{' '}
-                          <span className="font-mono font-bold text-slate-700">{item.coaCreditCode}</span> {item.coaCreditName}
+                          Kategori: <span className="font-bold text-slate-700">{item.categoryName}</span> · {item.impactDescription}
                         </div>
                         <div className="text-xs text-slate-500 font-mono mt-0.5">
                           Acuan tgl: {item.startDate} &rarr; {item.cutoffDate}
@@ -616,7 +590,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                 <tr className="bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                   <th className="py-2.5 px-3">Tanggal</th>
                   <th className="py-2.5 px-3">Kategori & Keterangan</th>
-                  <th className="py-2.5 px-3">Pasangan COA</th>
+                  <th className="py-2.5 px-3">Jenis &amp; Dampak</th>
                   <th className="py-2.5 px-3 text-right">Durasi / Tarif</th>
                   <th className="py-2.5 px-3 text-right">Nominal</th>
                   <th className="py-2.5 px-3 text-center">Aksi</th>
@@ -632,8 +606,20 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
                       <span className="font-extrabold text-slate-800 block">{tx.category}</span>
                       <span className="text-xs text-slate-600">{tx.description}</span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
-                      Dr {tx.coaDebitCode || '-'} / Cr {tx.coaCreditCode || '-'}
+                    <td className="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">
+                      {tx.adjustmentType === 'debt_interest_accrual'
+                        ? 'Akrual Bunga (Non-Kas)'
+                        : tx.adjustmentType === 'fixed_asset_depreciation'
+                        ? 'Penyusutan Aset Tetap'
+                        : tx.adjustmentType === 'investment_depreciation'
+                        ? 'Depresiasi Investasi'
+                        : tx.adjustmentType === 'reversal'
+                        ? 'Entri Pembalik (Audit)'
+                        : tx.adjustmentType === 'year_end_closing'
+                        ? 'Tutup Buku Tahunan'
+                        : tx.adjustmentType === 'reconciliation'
+                        ? 'Rekonsiliasi Saldo'
+                        : 'Penyesuaian Non-Kas'}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                       {tx.adjustmentDurationDays ?? '-'} hr · {tx.adjustmentRatePct ?? '-'}%

@@ -14,6 +14,7 @@ import {
   CategoryNode,
   flattenCategoryHierarchy,
   addCategoryNode,
+  archiveCategoryNode,
   updateCategoryNodeCoa,
   updateCategoryNodeIcon,
   deleteCategoryNode,
@@ -21,6 +22,7 @@ import {
   findCategoryNode,
   mergeMissingDefaultCategories,
   resolveCategoryCoaInfo,
+  resolveDisplayCategoryName,
   getCategoriesLinkedToCoa,
 } from '../../categoryHierarchy';
 import { Account, AppUiMode, Transaction, KprPreset, KprCoaMappingConfig } from '../../types';
@@ -457,7 +459,8 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   initialCoaSearch = null,
   onClearInitialCoaSearch,
 }) => {
-  const isPersonalMode = uiMode === 'personal';
+  // Category-First Single Source of Truth mode: COA management tabs are permanently retired
+  const isPersonalMode = true;
   type MasterSubTabKey =
     | 'audit-optimizer'
     | 'hierarchy'
@@ -576,15 +579,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
   useEffect(() => {
     if (!initialCoaSearch) return;
-    if (isPersonalMode) {
-      onChangeUiMode?.('advanced');
-    }
-    setActiveSubTab('coa');
-    setCoaCategoryFilter('ALL');
-    setCoaSearchQuery(initialCoaSearch);
-    setCoaPage(1);
+    setActiveSubTab('hierarchy');
+    setSearchQuery(initialCoaSearch);
     onClearInitialCoaSearch?.();
-  }, [initialCoaSearch, isPersonalMode, onChangeUiMode, onClearInitialCoaSearch]);
+  }, [initialCoaSearch, onClearInitialCoaSearch]);
 
   const paginatedCoaList = useMemo(() => {
     const startIdx = (safeCoaPage - 1) * coaPageSize;
@@ -644,7 +642,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       keywords: string;
       advancedOnly?: boolean;
     }> = [
-      { id: 'hierarchy', label: 'Master Kategori & COA', keywords: 'kategori coa hierarki tree tambah terpadu' },
+      { id: 'hierarchy', label: 'Master Kategori', keywords: 'kategori hierarki tree tambah terpadu' },
       { id: 'coa', label: 'Akun Rekening & Kode COA (Lanjutan)', keywords: 'coa akun rekening chart of accounts massal', advancedOnly: true },
       { id: 'tree-view', label: 'Pohon Relasi COA & Akun', keywords: 'relasi pohon akun', advancedOnly: true },
       { id: 'd3-tree', label: 'Interactive D3 Tree', keywords: 'visualisasi d3 diagram', advancedOnly: true },
@@ -1090,12 +1088,12 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
   // Flat list of all selectable category names
   const allCategoryNames = useMemo(() => getFlatCategoryList(categories), [categories]);
 
-  // Transaction distribution summary for Bar Chart
+  // Transaction distribution summary for Bar Chart (resolved via durable categoryId first)
   const categoryStats = useMemo(() => {
     const map: Record<string, { name: string; count: number; totalAmount: number }> = {};
 
     transactions.forEach((tx) => {
-      const cat = tx.category || 'Lain-lain';
+      const cat = resolveDisplayCategoryName(tx.categoryId, tx.category || 'Lain-lain', categories);
       if (!map[cat]) {
         map[cat] = { name: cat, count: 0, totalAmount: 0 };
       }
@@ -1110,7 +1108,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
       list.sort((a, b) => b.totalAmount - a.totalAmount);
     }
     return list;
-  }, [transactions, chartMetric]);
+  }, [transactions, chartMetric, categories]);
 
   const totalTransactionsCount = useMemo(() => transactions.length, [transactions]);
 
@@ -1273,7 +1271,17 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     const node = findCategoryNode(categories, id);
     if (node) {
       const categoryNames = getAllCategoryNamesInNode(node);
-      const linkedTxs = transactions.filter((t) => categoryNames.includes(t.category));
+      const subtreeIds = new Set<string>();
+      const collectIds = (n: CategoryNode) => {
+        subtreeIds.add(n.id);
+        n.children?.forEach(collectIds);
+      };
+      collectIds(node);
+      const linkedTxs = transactions.filter(
+        (t) =>
+          (t.categoryId && subtreeIds.has(t.categoryId)) ||
+          categoryNames.includes(t.category)
+      );
       if (linkedTxs.length > 0) {
         const availableTargets = allCategoryNames.filter((c) => !categoryNames.includes(c));
         setBulkMoveModalState({
@@ -1309,36 +1317,33 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
     });
   };
 
-  // Rename category validation check with Bulk Move capability
+  // Safe in-place rename: durable categoryId keeps all historical transactions, budgets & reports synced automatically
   const startRename = (node: CategoryNode) => {
     if (node.type === 'type') {
       showToast({
         type: 'warning',
         title: 'Tidak Dapat Diubah',
-        message: 'Kelompok Utama (Ekuitas, Pendapatan, Pengeluaran) tidak dapat diubah namanya.',
-      });
-      return;
-    }
-
-    const categoryNames = getAllCategoryNamesInNode(node);
-    const linkedTxs = transactions.filter((t) => categoryNames.includes(t.category));
-    if (linkedTxs.length > 0) {
-      const availableTargets = allCategoryNames.filter((c) => !categoryNames.includes(c));
-      setBulkMoveModalState({
-        isOpen: true,
-        actionType: 'rename',
-        nodeId: node.id,
-        nodeName: node.name,
-        sourceCategoryNames: categoryNames,
-        linkedCount: linkedTxs.length,
-        sampleTxDesc: `${linkedTxs[0].description || linkedTxs[0].category} (Rp ${Math.abs(linkedTxs[0].amount).toLocaleString('id-ID')})`,
-        targetCategory: availableTargets[0] || 'Beban Operasional Lainnya',
+        message: 'Kelompok Utama (Aset, Utang, Ekuitas, Pendapatan, Pengeluaran) tidak dapat diubah namanya.',
       });
       return;
     }
 
     setRenamingNodeId(node.id);
     setRenamingNodeValue(node.name);
+  };
+
+  const handleToggleArchive = (node: CategoryNode) => {
+    if (node.type === 'type') return;
+    const nextArchived = !node.isArchived;
+    const updated = archiveCategoryNode(categories, node.id, nextArchived);
+    onUpdateCategories(updated);
+    showToast({
+      type: 'info',
+      title: nextArchived ? 'Kategori Diarsipkan' : 'Kategori Diaktifkan Kembali',
+      message: nextArchived
+        ? `"${node.name}" disembunyikan dari form input baru, namun seluruh data riwayat & laporan lama tetap utuh.`
+        : `"${node.name}" kembali tersedia di daftar pilihan input transaksi.`,
+    });
   };
 
   // Execute Bulk Move & Category Action
@@ -1691,8 +1696,16 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
 
       const categoryNames = getAllCategoryNamesInNode(node);
       const categoryNamesLower = new Set(categoryNames.map((n) => n.trim().toLowerCase()));
-      const linkedCount = transactions.filter((t) =>
-        categoryNamesLower.has((t.category || '').trim().toLowerCase())
+      const subtreeIds = new Set<string>();
+      const collectIds = (n: CategoryNode) => {
+        subtreeIds.add(n.id);
+        n.children?.forEach(collectIds);
+      };
+      collectIds(node);
+      const linkedCount = transactions.filter(
+        (t) =>
+          (t.categoryId && subtreeIds.has(t.categoryId)) ||
+          categoryNamesLower.has((t.category || '').trim().toLowerCase())
       ).length;
 
       // Status Filter check:
@@ -1828,6 +1841,12 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                       {typeLabel}
                     </span>
 
+                    {node.isArchived && (
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[11px] font-bold">
+                        Arsip
+                      </span>
+                    )}
+
                     {node.type !== 'type' && (
                       isActiveStatus ? (
                         <span
@@ -1905,16 +1924,28 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                   </button>
                 )}
 
-                {/* Link/Edit COA & Icon Button */}
+                {/* Edit Icon & Explanation Button (Category-only, no COA) */}
                 {node.type !== 'type' && (
                   <button
                     type="button"
                     onClick={() => openEditCategoryCoaModal(node)}
                     className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-600 hover:text-blue-700 hover:bg-slate-100 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0"
-                    title="Atur Ikon, Tautan COA & Penjelasan Laporan"
+                    title="Atur Ikon & Keterangan Kategori"
                   >
                     <Link2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Ikon &amp; COA</span>
+                    <span className="hidden sm:inline">Ikon &amp; Info</span>
+                  </button>
+                )}
+
+                {/* Archive / Restore Toggle */}
+                {node.type === 'item' && (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleArchive(node)}
+                    className="px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer shrink-0"
+                    title={node.isArchived ? 'Aktifkan kembali kategori ini' : 'Arsipkan kategori (sembunyikan dari input baru tanpa menghapus histori)'}
+                  >
+                    {node.isArchived ? 'Pulihkan' : 'Arsipkan'}
                   </button>
                 )}
 
@@ -1924,7 +1955,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                     type="button"
                     onClick={() => startRename(node)}
                     className="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition cursor-pointer shrink-0"
-                    title={linkedCount > 0 ? `Aktif (${linkedCount} Tx): Ubah nama atau alihkan transaksi` : 'Ubah Nama Kategori'}
+                    title={linkedCount > 0 ? `Ubah nama kategori (${linkedCount} transaksi otomatis mengikuti ID kategori)` : 'Ubah Nama Kategori'}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>

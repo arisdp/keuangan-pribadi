@@ -9,8 +9,12 @@ import type {
   MonthlyClosingStatement,
   Transaction,
 } from '../types';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
 import type { AccountCOA } from '../coaUtils';
-import { getAccountCoaMapping } from '../coaUtils';
 import {
   buildBatchSyncedFixedAssetDepreciationAdjustments,
   buildSyncedFixedAssetDepreciationAdjustment,
@@ -40,6 +44,7 @@ export interface UseInvestmentAndAssetHandlersParams {
   debts: Debt[];
   transactions: Transaction[];
   fixedAssets: FixedAsset[];
+  masterCategories?: CategoryNode[];
   coaList: AccountCOA[];
   monthlyClosings: MonthlyClosingStatement[];
   setInvestments: Dispatch<SetStateAction<InvestmentAsset[]>>;
@@ -61,7 +66,8 @@ export function useInvestmentAndAssetHandlers({
   debts,
   transactions,
   fixedAssets,
-  coaList,
+  masterCategories = DEFAULT_CATEGORY_HIERARCHY,
+  coaList: _coaList,
   monthlyClosings,
   setInvestments,
   setFixedAssets,
@@ -182,17 +188,18 @@ export function useInvestmentAndAssetHandlers({
       }
 
       const preTxId = generateUniqueId('tx-fa');
-      const bankCoa = getAccountCoaMapping(sourceAcc, coaList);
+      const faCategory = 'Pembelian Aset Tetap';
+      const faCategoryId = resolveCategoryIdByName(faCategory, masterCategories, 'expense');
       const ok = handleAddTransaction({
         id: preTxId,
         date: payload.acquisitionDate || toLocalYYYYMMDD(),
         accountId: sourceAcc.id,
         type: 'expense',
-        category: 'Pembelian Aset Tetap',
+        category: faCategory,
+        ...(faCategoryId ? { categoryId: faCategoryId } : {}),
+        financialImpact: 'asset',
         description: `Pembelian Aset Tetap: ${payload.name.trim()}`,
         amount: normalizedPrice,
-        coaDebitCode: '1610',
-        coaCreditCode: bankCoa.code,
         linkedFixedAssetId: fixedAssetId,
         linkedFixedAssetAction: 'buy',
       });

@@ -1,7 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 import { Account, Transaction } from '../../types';
-import { CategoryNode, normalizeCanonicalCategoryName } from '../../categoryHierarchy';
+import {
+  CategoryNode,
+  normalizeCanonicalCategoryName,
+  resolveCategoryIdByName,
+  resolveCategoryReference,
+} from '../../categoryHierarchy';
 import { toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import {
   getStoredCoaList,
@@ -239,17 +244,27 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     return entries;
   }, [accountAudit, accounts]);
 
-  // 3. CHART OF ACCOUNTS (COA) MAPPING AUDIT
+  // 3. MASTER CATEGORY MAPPING AUDIT (by durable categoryId, live name, or alias)
   const categoryAudit = useMemo(() => {
-    const txCategoryMap = new Map<string, { count: number; totalAmount: number; type: string }>();
+    const txCategoryMap = new Map<
+      string,
+      { count: number; totalAmount: number; type: string; categoryId?: string }
+    >();
 
     transactions.forEach((tx) => {
+      if (tx.isAdjustment && tx.adjustmentType === 'year_end_closing') return;
       const catName = (tx.category || 'Lain-lain').trim();
-      const existing = txCategoryMap.get(catName) || { count: 0, totalAmount: 0, type: tx.type };
+      const existing = txCategoryMap.get(catName) || {
+        count: 0,
+        totalAmount: 0,
+        type: tx.type,
+        categoryId: tx.categoryId,
+      };
       txCategoryMap.set(catName, {
         count: existing.count + 1,
         totalAmount: existing.totalAmount + tx.amount,
         type: tx.type,
+        categoryId: existing.categoryId || tx.categoryId,
       });
     });
 
@@ -259,12 +274,18 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     txCategoryMap.forEach((val, name) => {
       const lower = name.toLowerCase();
       const canonicalLower = normalizeCanonicalCategoryName(name).toLowerCase();
+      const resolved = resolveCategoryReference(
+        { categoryId: val.categoryId, category: name, type: val.type as Transaction['type'] },
+        masterCategories
+      );
       const isMapped =
-        allMasterCategoryNames.has(lower) || allMasterCategoryNames.has(canonicalLower);
+        resolved.isMatched ||
+        allMasterCategoryNames.has(lower) ||
+        allMasterCategoryNames.has(canonicalLower);
       if (isMapped) {
-        mappedCategories.push({ name, ...val });
+        mappedCategories.push({ name, count: val.count, totalAmount: val.totalAmount, type: val.type });
       } else {
-        unmappedCategories.push({ name, ...val });
+        unmappedCategories.push({ name, count: val.count, totalAmount: val.totalAmount, type: val.type });
       }
     });
 
@@ -273,7 +294,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
       mappedCategories,
       totalCategoriesInTx: txCategoryMap.size,
     };
-  }, [transactions, allMasterCategoryNames]);
+  }, [transactions, allMasterCategoryNames, masterCategories]);
 
   const ledgerAudit = useMemo(
     () => auditLedgerIntegrity(transactions, accounts),
@@ -282,17 +303,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
   const isIntegrityValid = categoryAudit.unmappedCategories.length === 0 && ledgerAudit.isLedgerClean;
 
-  // Integration Health Level Progress Bar Metrics
+  // Integration Health Level Progress Bar Metrics (100% Category + Wallet + Ledger, zero COA penalty)
   const healthMetrics = useMemo(() => {
-    let validCoaAccountsCount = 0;
-    accounts.forEach((acc) => {
-      const mapping = getAccountCoaMapping(acc, activeCoaList);
-      if (!mapping.isOrphaned && mapping.code) {
-        validCoaAccountsCount++;
-      }
-    });
-
-    const accountCoaPct = accounts.length > 0 ? Math.round((validCoaAccountsCount / accounts.length) * 100) : 100;
+    const validCoaAccountsCount = accounts.length;
+    const accountCoaPct = 100;
     const mappedCatCount = categoryAudit.mappedCategories.length;
     const totalCatCount = categoryAudit.totalCategoriesInTx;
     const categoryMappingPct = totalCatCount > 0 ? Math.round((mappedCatCount / totalCatCount) * 100) : 100;
@@ -303,7 +317,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     const ledgerValidPct =
       transactions.length > 0 ? Math.round((validLedgerCount / transactions.length) * 100) : 100;
     const overallHealthScore = Math.round(
-      (accountCoaPct + categoryMappingPct + balanceReconciledPct + ledgerValidPct) / 4
+      (categoryMappingPct + balanceReconciledPct + ledgerValidPct) / 3
     );
 
     return {
@@ -318,7 +332,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
       ledgerValidPct,
       overallHealthScore,
     };
-  }, [accounts, activeCoaList, categoryAudit, accountAudit, transactions.length, ledgerAudit.totalIssues]);
+  }, [accounts, categoryAudit, accountAudit, transactions.length, ledgerAudit.totalIssues]);
 
   // Helper to compute string similarity (0.0 - 1.0) for Auto-Fix
   const calculateSimilarity = (str1: string, str2: string): number => {
@@ -1133,13 +1147,14 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     const evidenceReference =
       reconciliationEvidenceNote.trim() || `Saldo fisik ditinjau dan dikonfirmasi pengguna pada ${todayStr}`;
     const newTxEntries: Omit<Transaction, 'id'>[] = proposedAdjustmentEntries.map((e) => {
-      const account = accounts.find((item) => item.id === e.accountId);
-      const accountCode = account ? getAccountCoaMapping(account, activeCoaList).code : '1200';
+      const resolvedCatId = resolveCategoryIdByName(e.category, masterCategories, e.type);
       return {
         date: todayStr,
         accountId: e.accountId,
         type: e.type,
         category: e.category,
+        ...(resolvedCatId ? { categoryId: resolvedCatId } : {}),
+        financialImpact: e.type === 'income' ? 'income' : 'expense',
         description: e.description,
         amount: e.amount,
         isAdjustment: true,
@@ -1148,8 +1163,6 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
         reconciliationEvidenceConfirmedAt: new Date().toISOString(),
         reconciliationActualBalance: e.actualBalance,
         reconciliationRecordedBalance: e.recordedBalance,
-        coaDebitCode: e.type === 'income' ? accountCode : '5900',
-        coaCreditCode: e.type === 'income' ? '4400' : accountCode,
       };
     });
 
@@ -2246,7 +2259,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
         {/* Modal Footer */}
         <div className="p-5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs text-slate-600 font-medium text-center sm:text-left">
-            <span>Standar Akuntansi Dual-Entry Keuangan Nusantara Wealth</span>
+            <span>Standar Integritas Kategori &amp; Rekonsiliasi Dompet Nusantara Wealth</span>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -2265,7 +2278,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
                 className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-extrabold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" />
-                <span>Otomatis Daftarkan & Harmoniskan COA</span>
+                <span>Otomatis Daftarkan ke Master Kategori</span>
               </button>
             )}
 

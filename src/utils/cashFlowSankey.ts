@@ -1,5 +1,9 @@
 import { Debt, Transaction } from '../types';
 import {
+  CategoryNode,
+  resolveDisplayCategoryName,
+} from '../categoryHierarchy';
+import {
   classifyTransaction,
   normalizeDebtPaymentBreakdown,
   normalizeLedgerDateYYYYMMDD,
@@ -124,7 +128,10 @@ export function getPeriodRangeLabel(
   return `Tahun ${selectedYear}`;
 }
 
-export function buildSankeyPeriodIndex(transactions: Transaction[]): SankeyPeriodIndex {
+export function buildSankeyPeriodIndex(
+  transactions: Transaction[],
+  masterCategories?: CategoryNode[]
+): SankeyPeriodIndex {
   const todayLocal = toLocalYYYYMMDD();
   const currentLocalMonth = todayLocal.slice(0, 7);
   const currentLocalYear = todayLocal.slice(0, 4);
@@ -139,7 +146,7 @@ export function buildSankeyPeriodIndex(transactions: Transaction[]): SankeyPerio
   for (let i = 0; i < transactions.length; i += 1) {
     const tx = transactions[i];
     const normalizedDate = normalizeLedgerDateYYYYMMDD(tx.date);
-    const nature = classifyTransaction(tx);
+    const nature = classifyTransaction(tx, masterCategories);
     const indexed: IndexedSankeyTransaction = { tx, normalizedDate, nature };
     all[i] = indexed;
 
@@ -314,12 +321,18 @@ export function filterTransactionsBySankeyPeriod(
 
 function accumulateCashFlowFromClassified(
   items: ReadonlyArray<{ tx: Transaction; nature: TransactionAccountingNature }>,
-  debts: Debt[]
+  debts: Debt[],
+  masterCategories?: CategoryNode[]
 ): PeriodCashFlowAggregation {
   const debtLookup = new Map<string, Debt>();
   for (let i = 0; i < debts.length; i += 1) {
     debtLookup.set(debts[i].id, debts[i]);
   }
+
+  const resolveLabel = (catId: string | undefined, catName: string | undefined, fallback: string) =>
+    masterCategories && masterCategories.length > 0
+      ? resolveDisplayCategoryName(catId, catName || fallback, masterCategories)
+      : catName || fallback;
 
   const incomeCategoryMap: Record<string, { total: number; entries: SankeyLedgerEntry[] }> = {};
   const expenseCategoryMap: Record<string, { total: number; entries: SankeyLedgerEntry[] }> = {};
@@ -342,7 +355,7 @@ function accumulateCashFlowFromClassified(
 
     switch (nature) {
       case 'operating_income': {
-        const cat = tx.category || 'Pendapatan Lain-lain';
+        const cat = resolveLabel(tx.categoryId, tx.category, 'Pendapatan Lain-lain');
         let bucket = incomeCategoryMap[cat];
         if (!bucket) {
           bucket = { total: 0, entries: [] };
@@ -356,7 +369,7 @@ function accumulateCashFlowFromClassified(
         break;
       }
       case 'operating_expense': {
-        const cat = tx.category || 'Beban Lainnya';
+        const cat = resolveLabel(tx.categoryId, tx.category, 'Beban Lainnya');
         let bucket = expenseCategoryMap[cat];
         if (!bucket) {
           bucket = { total: 0, entries: [] };
@@ -391,9 +404,11 @@ function accumulateCashFlowFromClassified(
             const split = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
             interestAmt = split.interestPart;
             principalAmt = split.principalPart;
-            if (tx.linkedKprBreakdown.interestCategory) {
-              interestCat = tx.linkedKprBreakdown.interestCategory;
-            }
+            interestCat = resolveLabel(
+              tx.linkedKprBreakdown.interestCategoryId,
+              tx.linkedKprBreakdown.interestCategory,
+              interestCat
+            );
           } else if (tx.linkedDebtId && debtLookup.has(tx.linkedDebtId)) {
             const debt = debtLookup.get(tx.linkedDebtId)!;
             const split = resolveDebtInstallmentAccounting({
@@ -468,14 +483,16 @@ function accumulateCashFlowFromClassified(
 
 export function aggregatePeriodCashFlowIndexed(
   indexedEntries: ReadonlyArray<IndexedSankeyTransaction>,
-  debts: Debt[] = []
+  debts: Debt[] = [],
+  masterCategories?: CategoryNode[]
 ): PeriodCashFlowAggregation {
-  return accumulateCashFlowFromClassified(indexedEntries, debts);
+  return accumulateCashFlowFromClassified(indexedEntries, debts, masterCategories);
 }
 
 export function aggregatePeriodCashFlow(
   filteredTransactions: Transaction[],
-  debts: Debt[] = []
+  debts: Debt[] = [],
+  masterCategories?: CategoryNode[]
 ): PeriodCashFlowAggregation {
   const classified: IndexedSankeyTransaction[] = new Array(filteredTransactions.length);
   for (let i = 0; i < filteredTransactions.length; i += 1) {
@@ -483,8 +500,8 @@ export function aggregatePeriodCashFlow(
     classified[i] = {
       tx,
       normalizedDate: normalizeLedgerDateYYYYMMDD(tx.date),
-      nature: classifyTransaction(tx),
+      nature: classifyTransaction(tx, masterCategories),
     };
   }
-  return accumulateCashFlowFromClassified(classified, debts);
+  return accumulateCashFlowFromClassified(classified, debts, masterCategories);
 }

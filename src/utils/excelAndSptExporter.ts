@@ -6,14 +6,18 @@ import {
   EmergencyFundTransaction,
   FixedAsset,
   InvestmentAsset,
-  JournalLine,
   Transaction,
 } from '../types';
-import { AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
+import {
+  CategoryNode,
+  resolveDisplayCategoryName,
+} from '../categoryHierarchy';
 import {
   calculateBalanceSheet,
   calculateCashFlowStatement,
+  calculateCustomerAdvancesLiability,
   calculateFixedAssetValuation,
+  calculatePendingReceivables,
   classifyTransaction,
   isOperatingExpense,
   isOperatingIncome,
@@ -21,6 +25,7 @@ import {
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
 } from './accountingEngine';
+import { calculateCategoryLedgerBalances } from './categoryLedgerBalances';
 import { getInvestmentEffectiveMarketValue } from './goldPricing';
 import { formatterIDR } from './formatters';
 
@@ -59,8 +64,11 @@ export interface CompleteExcelWorkbookInput {
   taxYear?: number;
   transactions: Transaction[];
   accounts: Account[];
-  journalLines: JournalLine[];
-  coaList?: AccountCOA[];
+  masterCategories?: CategoryNode[];
+  /** @deprecated Legacy optional parameter retained for backward compatibility; ignored in Category-only engine */
+  journalLines?: unknown[];
+  /** @deprecated Legacy optional parameter retained for backward compatibility; ignored in Category-only engine */
+  coaList?: unknown[];
   budgets: CategoryBudget[];
   debts: Debt[];
   investments: InvestmentAsset[];
@@ -198,6 +206,19 @@ export function buildSptTahunanSummary(params: {
     });
   }
 
+  // 2b. Pending Receivables / Talangan (synchronized 1:1 with Balance Sheet)
+  const pendingReceivables = Math.round(calculatePendingReceivables(params.transactions || []));
+  if (pendingReceivables > 0) {
+    assets.push({
+      kodeHarta: '021 - Piutang',
+      namaHarta: 'Piutang & Talangan Belum Diganti',
+      tahunPerolehan: String(taxYear),
+      hargaPerolehan: pendingReceivables,
+      nilaiSaatIni: pendingReceivables,
+      keterangan: 'Akumulasi transaksi talangan/reimburse berstatus menunggu penggantian',
+    });
+  }
+
   // 3. Investments
   (params.investments || []).forEach((inv) => {
     const marketVal = Math.max(0, Math.round(getInvestmentEffectiveMarketValue(inv)));
@@ -250,6 +271,19 @@ export function buildSptTahunanSummary(params: {
       });
     }
   });
+
+  // 5b. Customer Advances / Kewajiban Lancar Lainnya (synchronized 1:1 with Balance Sheet)
+  const customerAdvances = Math.round(calculateCustomerAdvancesLiability(params.transactions || []));
+  if (customerAdvances > 0) {
+    liabilities.push({
+      kodeUtang: '109 - Utang Lainnya',
+      namaPemberiPinjaman: 'Uang Muka Diterima',
+      alamatPemberiPinjaman: 'Indonesia',
+      tahunPeminjaman: String(taxYear),
+      jumlahUtangAkhirTahun: customerAdvances,
+      keterangan: 'Uang muka pelanggan / pihak lain yang belum diakui sebagai pendapatan',
+    });
+  }
 
   // 6. Annual operating income & expense for taxYear
   const yearPrefix = `${taxYear}-`;
@@ -341,12 +375,10 @@ function appendJsonSheet(
 }
 
 /**
- * Builds the 7-sheet Excel workbook definition (testable in Node & downloadable in browser via write-excel-file).
+ * Builds the 8-sheet Category-native Excel workbook definition (zero COA columns/sheets).
  */
 export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): ExcelWorkbookDefinition {
   const wb: ExcelWorkbookDefinition = { SheetNames: [], sheets: [] };
-  const coaList = input.coaList || DEFAULT_COA_LIST;
-  const coaNameMap = new Map(coaList.map((c) => [c.code, c.name]));
   const accNameMap = new Map((input.accounts || []).map((a) => [a.id, a.name]));
 
   const balanceSheet = calculateBalanceSheet(
@@ -355,10 +387,22 @@ export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): E
     input.investments,
     input.debts,
     input.fixedAssets,
-    input.journalLines.length > 0 ? input.journalLines : undefined,
-    coaList
+    input.transactions
   );
-  const cashFlow = calculateCashFlowStatement(input.transactions, input.accounts);
+  const cashFlow = calculateCashFlowStatement(
+    input.transactions,
+    input.accounts,
+    input.masterCategories
+  );
+  const categoryLedger = calculateCategoryLedgerBalances({
+    transactions: input.transactions,
+    accounts: input.accounts,
+    debts: input.debts,
+    investments: input.investments,
+    fixedAssets: input.fixedAssets,
+    emergencyBalance: balanceSheet.emergencyAssets,
+    masterCategories: input.masterCategories,
+  });
   const spt = buildSptTahunanSummary({
     taxYear: input.taxYear,
     accounts: input.accounts,
@@ -377,12 +421,17 @@ export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): E
     { Indikator: 'Total Kewajiban (Utang & CC)', Nilai: Math.round(balanceSheet.totalLiabilities), Keterangan: 'Tagihan Kartu Kredit/PayLater + Pinjaman/KPR + Kewajiban Lancar' },
     { Indikator: 'Kekayaan Bersih (Ekuitas)', Nilai: Math.round(balanceSheet.equity), Keterangan: 'Total Aset - Total Kewajiban' },
     { Indikator: 'Kas & Bank Likuid', Nilai: Math.round(balanceSheet.liquidAssets), Keterangan: 'Saldo dompet tunai, bank, e-wallet' },
-    { Indikator: 'Piutang / Talangan Aktif (1150)', Nilai: Math.round(balanceSheet.receivablesAssets || 0), Keterangan: 'Piutang usaha & talangan reimburse belum diganti' },
+    { Indikator: 'Piutang / Talangan Aktif', Nilai: Math.round(balanceSheet.receivablesAssets || 0), Keterangan: 'Piutang usaha & talangan reimburse belum diganti' },
     { Indikator: 'Arus Kas Operasional Bersih', Nilai: Math.round(cashFlow.netOperating), Keterangan: 'Penerimaan kas operasional - pengeluaran kas operasional' },
     { Indikator: 'Arus Kas Investasi Bersih', Nilai: Math.round(cashFlow.netInvesting), Keterangan: 'Penjualan aset - pembelian investasi & aset tetap' },
     { Indikator: 'Arus Kas Pendanaan Bersih', Nilai: Math.round(cashFlow.netFinancing), Keterangan: 'Pencairan pinjaman/modal - pembayaran pokok utang' },
-    { Indikator: 'Total Transaksi Tercatat', Nilai: input.transactions.length, Keterangan: 'Seluruh transaksi aktif & jurnal penyesuaian' },
-    { Indikator: 'Total Baris Buku Besar (GL)', Nilai: input.journalLines.length, Keterangan: 'Jurnal double-entry Debit/Kredit' },
+    { Indikator: 'Total Transaksi Tercatat', Nilai: input.transactions.length, Keterangan: 'Seluruh transaksi aktif & penyesuaian non-kas' },
+    { Indikator: 'Total Kategori Beraktivitas', Nilai: categoryLedger.categoryRows.length, Keterangan: 'Rekap 1-to-1 berbasis Master Kategori (Single Source of Truth)' },
+    {
+      Indikator: 'Status Rekonsiliasi Dompet',
+      Nilai: categoryLedger.isReconciled ? 'COCOK (Rp 0 Selisih)' : `SELISIH ${Math.round(categoryLedger.totalWalletVariance)}`,
+      Keterangan: `${categoryLedger.walletReconciliations.length - categoryLedger.unreconciledWalletCount}/${categoryLedger.walletReconciliations.length} dompet cocok terhadap mutasi`,
+    },
   ];
   appendJsonSheet(wb, 'Ringkasan Eksekutif', summaryRows);
 
@@ -392,9 +441,12 @@ export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): E
     .map((tx) => ({
       Tanggal: tx.date,
       Tipe: tx.type,
-      Sifat_Akuntansi: classifyTransaction(tx),
+      Sifat_Transaksi: classifyTransaction(tx, input.masterCategories),
       Dompet: accNameMap.get(tx.accountId) || tx.accountId,
-      Kategori: tx.category,
+      Kategori: input.masterCategories
+        ? resolveDisplayCategoryName(tx.categoryId, tx.category, input.masterCategories)
+        : tx.category,
+      ID_Kategori: tx.categoryId || '',
       Deskripsi: tx.description,
       Nominal_IDR: Math.round(normalizeAbsAmount(tx.amount)),
       Mata_Uang_Asal: tx.originalCurrency || 'IDR',
@@ -404,38 +456,52 @@ export function buildCompleteExcelWorkbook(input: CompleteExcelWorkbookInput): E
         ? `${tx.reimbursementStatus === 'reimbursed' ? 'Sudah Diganti' : 'Menunggu'} (${tx.reimbursementCounterparty || '-'})`
         : 'Tidak',
       Bukti_Struk: tx.receiptImageDataUrl ? tx.receiptFileName || 'Terlampir' : 'Belum Ada',
-      COA_Debit: tx.coaDebitCode || '',
-      COA_Kredit: tx.coaCreditCode || '',
     }));
   appendJsonSheet(wb, 'Transaksi', txRows);
 
-  // Sheet 3: Buku Besar (GL)
-  const glRows = (input.journalLines || []).map((line) => ({
-    ID_Jurnal: line.journalEntryId,
-    No_Baris: line.lineNumber,
-    Kode_COA: line.coaCode,
-    Nama_Akun_COA: coaNameMap.get(line.coaCode) || line.coaCode,
-    Debit_IDR: Math.round(line.debit || 0),
-    Kredit_IDR: Math.round(line.credit || 0),
-    ID_Transaksi: line.transactionId || '',
+  // Sheet 3: Rekap Kategori (Pengganti Buku Besar GL — 100% Kategori)
+  const categorySummaryRows = categoryLedger.categoryRows.map((row) => ({
+    Kelompok: row.section,
+    Kategori: row.label,
+    ID_Kategori: row.categoryId || '',
+    Jumlah_Transaksi: row.txCount,
+    Arus_Masuk_IDR: Math.round(row.inflow),
+    Arus_Keluar_IDR: Math.round(row.outflow),
+    Total_Bersih_IDR: Math.round(row.amount),
+    Masuk_Laba_Rugi: row.affectsProfitLoss ? 'Ya' : 'Tidak (Alokasi Aset/Utang)',
   }));
-  appendJsonSheet(wb, 'Buku Besar GL', glRows);
+  appendJsonSheet(wb, 'Rekap Kategori', categorySummaryRows);
 
-  // Sheet 4: Neraca PSAK
+  // Sheet 4: Rekonsiliasi Dompet (Verifikasi Saldo Kas/Bank/Kredit Jujur)
+  const walletReconRows = categoryLedger.walletReconciliations.map((w) => ({
+    Nama_Dompet: w.accountName,
+    Tipe: w.accountType,
+    Saldo_Awal_IDR: Math.round(w.startingBalance),
+    Total_Masuk_IDR: Math.round(w.totalIn),
+    Total_Keluar_IDR: Math.round(w.totalOut),
+    Saldo_Terhitung_IDR: Math.round(w.calculatedBalance),
+    Saldo_Tercatat_IDR: Math.round(w.recordedBalance),
+    Selisih_IDR: Math.round(w.variance),
+    Status: w.isReconciled ? 'COCOK' : 'PERLU CEK',
+    Jumlah_Transaksi: w.txCount,
+  }));
+  appendJsonSheet(wb, 'Rekonsiliasi Dompet', walletReconRows);
+
+  // Sheet 5: Neraca Keuangan
   const neracaRows = [
     { Kelompok: 'ASET', Pos_Neraca: 'Kas & Bank Likuid', Nilai_IDR: Math.round(balanceSheet.liquidAssets) },
     { Kelompok: 'ASET', Pos_Neraca: 'Dana Darurat Likuid', Nilai_IDR: Math.round(balanceSheet.emergencyAssets) },
-    { Kelompok: 'ASET', Pos_Neraca: 'Piutang & Talangan (1150)', Nilai_IDR: Math.round(balanceSheet.receivablesAssets || 0) },
+    { Kelompok: 'ASET', Pos_Neraca: 'Piutang & Talangan Aktif', Nilai_IDR: Math.round(balanceSheet.receivablesAssets || 0) },
     { Kelompok: 'ASET', Pos_Neraca: 'Portofolio Investasi', Nilai_IDR: Math.round(balanceSheet.investmentAssets) },
     { Kelompok: 'ASET', Pos_Neraca: 'Aset Tetap & Properti KPR', Nilai_IDR: Math.round(balanceSheet.fixedAssetsValue || 0) },
     { Kelompok: 'ASET', Pos_Neraca: 'TOTAL ASET', Nilai_IDR: Math.round(balanceSheet.totalAssets) },
     { Kelompok: 'KEWAJIBAN', Pos_Neraca: 'Tagihan Kartu Kredit & PayLater', Nilai_IDR: Math.round(balanceSheet.creditCardPaylaterBills) },
-    { Kelompok: 'KEWAJIBAN', Pos_Neraca: 'Kewajiban Lancar Lainnya (2150/2190)', Nilai_IDR: Math.round(balanceSheet.otherCurrentLiabilities || 0) },
+    { Kelompok: 'KEWAJIBAN', Pos_Neraca: 'Kewajiban Lancar Lainnya (Uang Muka Diterima)', Nilai_IDR: Math.round(balanceSheet.otherCurrentLiabilities || 0) },
     { Kelompok: 'KEWAJIBAN', Pos_Neraca: 'Sisa Pinjaman & KPR Aktif', Nilai_IDR: Math.round(balanceSheet.activeDebtsBalance) },
     { Kelompok: 'KEWAJIBAN', Pos_Neraca: 'TOTAL KEWAJIBAN', Nilai_IDR: Math.round(balanceSheet.totalLiabilities) },
     { Kelompok: 'EKUITAS', Pos_Neraca: 'EKUITAS BERSIH (NET WORTH)', Nilai_IDR: Math.round(balanceSheet.equity) },
   ];
-  appendJsonSheet(wb, 'Neraca PSAK', neracaRows);
+  appendJsonSheet(wb, 'Neraca Keuangan', neracaRows);
 
   // Sheet 5: Portofolio & Aset Tetap
   const portfolioRows = [

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Account, CategoryBudget, Debt, RecurringTransaction, Transaction } from '../../types';
-import { CategoryNode } from '../../categoryHierarchy';
+import { CategoryNode, resolveDisplayCategoryName } from '../../categoryHierarchy';
 import {
   calculateTotalLiquidCash,
   calculateCreditPaylaterBills,
@@ -124,30 +124,46 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     );
   };
 
-  // Compute actual vs budget comparison list
+  // Compute actual vs budget comparison list (matched by durable categoryId first, fallback display name)
   const budgetComparisonList = useMemo(() => {
-    const filteredBudgets = filterType === 'all' 
-      ? budgets 
-      : budgets.filter(b => b.type === filterType);
+    const filteredBudgets = filterType === 'all'
+      ? budgets
+      : budgets.filter((b) => b.type === filterType);
 
     return filteredBudgets.map((b) => {
+      const liveBudgetCat = resolveDisplayCategoryName(b.categoryId, b.category, masterCategories);
+      const liveBudgetCatLower = liveBudgetCat.trim().toLowerCase();
+      const rawBudgetCatLower = b.category.trim().toLowerCase();
+
       const actualSpent = transactions
         .filter((t) => {
-          if (t.isAdjustment || isInternalTransfer(t)) {
+          if (t.isAdjustment || isInternalTransfer(t, masterCategories) || t.isReimbursable) {
             return false;
           }
-          const nature = classifyTransaction(t);
-          if (nature === 'debt_proceeds') return false;
+          const nature = classifyTransaction(t, masterCategories);
+          if (nature === 'debt_proceeds' || nature === 'reimbursable_advance') return false;
           if (b.type === 'investment' && nature === 'investment_sell') return false;
+
+          const txDisplayCat = resolveDisplayCategoryName(
+            t.categoryId,
+            t.category || '',
+            masterCategories
+          )
+            .trim()
+            .toLowerCase();
+          const isCategoryMatch =
+            Boolean(b.categoryId && t.categoryId && b.categoryId === t.categoryId) ||
+            txDisplayCat === liveBudgetCatLower ||
+            (t.category || '').trim().toLowerCase() === rawBudgetCatLower;
+
           if (
             b.type === 'expense' &&
             nature === 'debt_principal_pay' &&
             !t.linkedKprBreakdown &&
-            b.category.trim().toLowerCase() !== (t.category || '').trim().toLowerCase()
+            !isCategoryMatch
           ) {
             return false;
           }
-          const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
           const isTypeMatch = t.type === b.type;
           const normDate = normalizeLedgerDateYYYYMMDD(t.date);
           const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;
@@ -177,7 +193,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
       }
 
       return {
-        category: b.category,
+        category: liveBudgetCat,
         type: b.type,
         limit: b.limit,
         actualSpent,
@@ -187,7 +203,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
         status,
       };
     });
-  }, [budgets, transactions, selectedMonth, filterType]);
+  }, [budgets, transactions, selectedMonth, filterType, masterCategories]);
 
   // Usage lookup across ALL budget categories for the selected month (powers per-item progress bars)
   const allBudgetsUsageMap = useMemo(() => {
@@ -205,23 +221,39 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     >();
 
     budgets.forEach((b) => {
+      const liveBudgetCat = resolveDisplayCategoryName(b.categoryId, b.category, masterCategories);
+      const liveBudgetCatLower = liveBudgetCat.trim().toLowerCase();
+      const rawBudgetCatLower = b.category.trim().toLowerCase();
+
       const actualSpent = transactions
         .filter((t) => {
-          if (t.isAdjustment || isInternalTransfer(t)) {
+          if (t.isAdjustment || isInternalTransfer(t, masterCategories) || t.isReimbursable) {
             return false;
           }
-          const nature = classifyTransaction(t);
-          if (nature === 'debt_proceeds') return false;
+          const nature = classifyTransaction(t, masterCategories);
+          if (nature === 'debt_proceeds' || nature === 'reimbursable_advance') return false;
           if (b.type === 'investment' && nature === 'investment_sell') return false;
+
+          const txDisplayCat = resolveDisplayCategoryName(
+            t.categoryId,
+            t.category || '',
+            masterCategories
+          )
+            .trim()
+            .toLowerCase();
+          const isCategoryMatch =
+            Boolean(b.categoryId && t.categoryId && b.categoryId === t.categoryId) ||
+            txDisplayCat === liveBudgetCatLower ||
+            (t.category || '').trim().toLowerCase() === rawBudgetCatLower;
+
           if (
             b.type === 'expense' &&
             nature === 'debt_principal_pay' &&
             !t.linkedKprBreakdown &&
-            b.category.trim().toLowerCase() !== (t.category || '').trim().toLowerCase()
+            !isCategoryMatch
           ) {
             return false;
           }
-          const isCategoryMatch = t.category.trim().toLowerCase() === b.category.trim().toLowerCase();
           const isTypeMatch = t.type === b.type;
           const normDate = normalizeLedgerDateYYYYMMDD(t.date);
           const isMonthMatch = selectedMonth ? Boolean(normDate && normDate.startsWith(selectedMonth)) : true;

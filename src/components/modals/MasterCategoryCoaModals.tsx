@@ -355,7 +355,7 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="font-extrabold text-slate-800 text-sm">
-                  Atur Tautan COA &amp; Penjelasan Laporan
+                  Atur Ikon &amp; Keterangan Kategori
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Kategori: <span className="font-bold text-slate-800">{editingCategoryCoaNode.name}</span>
@@ -373,7 +373,7 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
             <form onSubmit={handleSaveCategoryCoaLink} className="space-y-4 text-xs">
               {isPersonalMode ? (
                 <p className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
-                  Pengelompokan akuntansi kategori ini dikelola otomatis di belakang layar. Anda cukup menyesuaikan ikon atau catatan kategori.
+                  Klasifikasi laporan mengikuti hierarki Master Kategori secara langsung (tanpa kode COA). Anda cukup menyesuaikan ikon atau catatan kategori.
                 </p>
               ) : (
                 <div>
@@ -456,7 +456,7 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
                   className="flex items-center gap-1.5 px-5 py-2 text-xs font-black text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-xs"
                 >
                   <Check className="h-4 w-4" />
-                  Simpan Tautan
+                  Simpan Perubahan
                 </button>
               </div>
             </form>

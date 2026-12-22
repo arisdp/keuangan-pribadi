@@ -10,8 +10,7 @@ import {
   SourceDocumentRecord,
   Transaction,
 } from '../types';
-import { AccountCOA, DEFAULT_COA_LIST } from '../coaUtils';
-import { CategoryNode } from '../categoryHierarchy';
+import { CategoryNode, resolveCategoryIdByName } from '../categoryHierarchy';
 import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
@@ -21,6 +20,7 @@ import {
   calculateCashFlowStatement,
   calculateCreditPaylaterBills,
   calculateIncomeStatementSummary,
+  calculatePendingReceivables,
   calculateTotalDebts,
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
@@ -30,11 +30,7 @@ import {
   parseLocalDate,
   toLocalYYYYMMDD,
 } from './accountingEngine';
-import {
-  areJournalLinesBalanced,
-  buildJournalLedger,
-  calculateCoaLedgerBalances,
-} from './accountingLedger';
+import { calculateCategoryLedgerBalances } from './categoryLedgerBalances';
 import { escapeCsvCell } from './exportMonthlyTransactionsCsv';
 
 export interface PeriodBounds {
@@ -112,7 +108,8 @@ export function computeMonthlyClosingSnapshot(params: {
   debts: Debt[];
   investments?: InvestmentAsset[];
   fixedAssets?: FixedAsset[];
-  coaList?: AccountCOA[];
+  /** @deprecated Legacy optional parameter retained for backward compatibility; ignored in Category-only engine */
+  coaList?: unknown[];
   masterCategories?: CategoryNode[];
   sourceDocuments?: SourceDocumentRecord[];
 }): MonthlyClosingLiveSnapshot {
@@ -122,7 +119,6 @@ export function computeMonthlyClosingSnapshot(params: {
     debts = [],
     investments = [],
     fixedAssets = [],
-    coaList = DEFAULT_COA_LIST,
     masterCategories,
     sourceDocuments = [],
   } = params;
@@ -141,8 +137,8 @@ export function computeMonthlyClosingSnapshot(params: {
     return d >= prevBounds.periodStart && d <= prevBounds.periodEnd;
   });
 
-  const periodSummary = calculateIncomeStatementSummary(periodTxs);
-  const prevSummary = calculateIncomeStatementSummary(prevPeriodTxs);
+  const periodSummary = calculateIncomeStatementSummary(periodTxs, masterCategories);
+  const prevSummary = calculateIncomeStatementSummary(prevPeriodTxs, masterCategories);
 
   // Synchronized 1:1 with Laporan Laba-Rugi (includes realized investment disposal 4320/5970, KPR interest 5810 & cross-period reversals)
   const revenue = periodSummary.operatingIncome + periodSummary.investmentDisposalGain;
@@ -220,7 +216,13 @@ export function computeMonthlyClosingSnapshot(params: {
         );
         return;
       }
-      if (tx.isAdjustment && tx.adjustmentType === 'reversal' && tx.coaCreditCode === '5810') {
+      if (
+        tx.isAdjustment &&
+        tx.adjustmentType === 'reversal' &&
+        (tx.coaCreditCode === '5810' ||
+          (tx.category || '').toLowerCase().includes('akrual bunga') ||
+          (tx.description || '').toLowerCase().includes('akrual bunga'))
+      ) {
         debtDeltaAfter.set(
           tx.linkedDebtId,
           (debtDeltaAfter.get(tx.linkedDebtId) || 0) + normalizeAbsAmount(tx.amount)
@@ -294,25 +296,22 @@ export function computeMonthlyClosingSnapshot(params: {
     }
   }
 
-  // Build double-entry trial balance up to periodEnd using as-of snapshots
-  const effectiveCoa = coaList && coaList.length > 0 ? coaList : DEFAULT_COA_LIST;
-  const ledger = buildJournalLedger(
-    txsUpToPeriodEnd,
-    accountsAsOfPeriodEnd,
-    effectiveCoa,
-    debtsAsOfPeriodEnd,
+  // Compute Category Ledger & Honest Wallet Reconciliation AS-OF periodEnd (100% Category-only, zero COA)
+  const periodCategoryLedger = calculateCategoryLedgerBalances({
+    transactions: txsUpToPeriodEnd,
+    accounts: accountsAsOfPeriodEnd,
+    debts: debtsAsOfPeriodEnd,
+    investments: investmentsAsOfPeriodEnd,
+    fixedAssets,
     masterCategories,
-    investmentsAsOfPeriodEnd
-  );
-  const trialBalanceBalanced = areJournalLinesBalanced(ledger.lines);
-  const coaBalances = calculateCoaLedgerBalances(ledger.lines, effectiveCoa);
-  const trialBalanceDebitTotal = coaBalances.reduce((s, r) => s + r.debitTotal, 0);
-  const trialBalanceCreditTotal = coaBalances.reduce((s, r) => s + r.creditTotal, 0);
+  });
+  const periodLedgerAudit = auditLedgerIntegrity(txsUpToPeriodEnd, accountsAsOfPeriodEnd);
+  const trialBalanceBalanced = periodCategoryLedger.isReconciled && periodLedgerAudit.isLedgerClean;
+  const trialBalanceDebitTotal = periodCategoryLedger.totalAssets;
+  const trialBalanceCreditTotal =
+    periodCategoryLedger.totalLiabilities + periodCategoryLedger.netEquity;
 
-  const receivablesOutstanding = Math.max(
-    0,
-    coaBalances.find((row) => row.coaCode === '1150')?.balance ?? 0
-  );
+  const receivablesOutstanding = calculatePendingReceivables(txsUpToPeriodEnd);
 
   const liquidCash = calculateTotalLiquidCash(accountsAsOfPeriodEnd);
   const creditPaylaterBills = calculateCreditPaylaterBills(accountsAsOfPeriodEnd);
@@ -323,7 +322,7 @@ export function computeMonthlyClosingSnapshot(params: {
   const shortTermPayables = creditPaylaterBills + monthlyDebtMinPayments;
   const workingCapital = liquidCash + receivablesOutstanding - shortTermPayables;
   // AC4: Synchronized 1:1 with Cash Flow Statement (excludes CC double-counting & non-cash direct_asset disbursements)
-  const cashFlowPosition = calculateCashFlowStatement(periodTxs, accounts).netCashChange;
+  const cashFlowPosition = calculateCashFlowStatement(periodTxs, accounts, masterCategories).netCashChange;
 
   // Integrity & pending depreciation diagnostics
   const ledgerAudit = auditLedgerIntegrity(transactions, accounts);
@@ -491,7 +490,7 @@ export const CLOSING_GATE_FIELDS: Array<{
   { key: 'payablesReviewed', label: 'Review Utang & Cicilan', helper: 'Tinjau seluruh kewajiban jangka pendek & KPR aktif.' },
   { key: 'accrualsPrepaymentsReviewed', label: 'Review Akrual Bunga & Biaya Dibayar Dimuka', helper: 'Pastikan akrual bunga & penyusutan periode sudah diposting.' },
   { key: 'vatTaxAccountReviewed', label: 'Review Akun Pajak & Estimasi PPh', helper: 'Tinjau akun beban/utang pajak & kalkulasi PPh berjalan.' },
-  { key: 'trialBalancePrepared', label: 'Neraca Saldo (Trial Balance) Disusun & Seimbang', helper: 'Pastikan total Debit = Kredit pada Neraca Saldo.' },
+  { key: 'trialBalancePrepared', label: 'Rekap Kategori & Rekonsiliasi Dompet Terverifikasi', helper: 'Pastikan seluruh saldo dompet cocok dengan mutasi transaksi tanpa selisih.' },
   { key: 'financialStatementsPrepared', label: 'Laporan Laba-Rugi, Neraca & Arus Kas Disusun', helper: 'Tinjau seluruh laporan keuangan bulanan & perbandingan MoM.' },
 ];
 
@@ -543,7 +542,7 @@ export function evaluateMonthlyClosingGates(
   }
 
   if (options?.trialBalanceBalanced === false) {
-    blockers.push('Neraca Saldo periode belum seimbang (Total Debit ≠ Total Kredit).');
+    blockers.push('Rekonsiliasi Dompet / Neraca Saldo periode belum seimbang (terdapat selisih saldo atau anomali entri).');
   } else {
     passed += 1;
   }
@@ -576,15 +575,15 @@ export interface YearEndClosingSummary {
 
 /**
  * AC5 (Stage 13 — Year-End Closing Entries):
- * Computes annual nominal Revenue (4xxx) vs Expense (5xxx) for a fiscal year
- * and prepares a balanced Year-End Closing adjustment entry transferring
- * Net Surplus/Deficit into COA 3200 (Saldo Laba Ditahan / Retained Surplus).
+ * Computes annual nominal Revenue vs Expense from the unified Category Income Statement engine
+ * (zero COA) and prepares a neutral Year-End Closing record archiving Net Surplus/Deficit.
  */
 export function buildYearEndClosingDraft(params: {
   fiscalYear: string;
   transactions: Transaction[];
   accounts: Account[];
-  coaList?: AccountCOA[];
+  /** @deprecated Legacy optional parameter retained for backward compatibility; ignored in Category-only engine */
+  coaList?: unknown[];
   debts?: Debt[];
   masterCategories?: CategoryNode[];
 }): YearEndClosingSummary {
@@ -605,21 +604,17 @@ export function buildYearEndClosingDraft(params: {
     return d >= yearStart && d <= yearEnd;
   });
 
-  const effectiveCoa = params.coaList && params.coaList.length > 0 ? params.coaList : DEFAULT_COA_LIST;
-  const ledger = buildJournalLedger(yearTxs, params.accounts, effectiveCoa, params.debts || [], params.masterCategories);
-  const coaBalances = calculateCoaLedgerBalances(ledger.lines, effectiveCoa);
-
-  const coaCategoryByCode = new Map(effectiveCoa.map((c) => [c.code, c.category]));
-  let totalRevenue = 0;
-  let totalExpense = 0;
-  coaBalances.forEach((row) => {
-    const cat = coaCategoryByCode.get(row.coaCode);
-    if (cat === 'Income') totalRevenue += row.balance;
-    else if (cat === 'Expense') totalExpense += row.balance;
-  });
-
-  totalRevenue = Math.round(totalRevenue * 100) / 100;
-  totalExpense = Math.round(totalExpense * 100) / 100;
+  const summary = calculateIncomeStatementSummary(yearTxs, params.masterCategories);
+  const totalRevenue =
+    Math.round((summary.operatingIncome + summary.investmentDisposalGain) * 100) / 100;
+  const totalExpense =
+    Math.round(
+      (summary.operatingExpense +
+        summary.investmentDisposalLoss +
+        summary.nonCashDepreciation +
+        summary.nonCashAccruedInterest) *
+        100
+    ) / 100;
   const netSurplus = Math.round((totalRevenue - totalExpense) * 100) / 100;
 
   if (existing || Math.abs(netSurplus) < 0.01) {
@@ -637,6 +632,10 @@ export function buildYearEndClosingDraft(params: {
 
   const isSurplus = netSurplus >= 0;
   const absAmount = Math.abs(netSurplus);
+  const closingCategory = 'Penutupan Buku Akhir Tahun';
+  const closingCategoryId = params.masterCategories
+    ? resolveCategoryIdByName(closingCategory, params.masterCategories)
+    : undefined;
 
   return {
     fiscalYear: year,
@@ -649,16 +648,14 @@ export function buildYearEndClosingDraft(params: {
       date: yearEnd,
       accountId: '',
       type: isSurplus ? 'expense' : 'income',
-      category: 'Jurnal Penutup Akhir Tahun',
-      description: `[Year-End Closing FY ${year}] Penutupan ${isSurplus ? 'Surplus' : 'Defisit'} Bersih Tahunan (Pendapatan Rp ${Math.round(totalRevenue).toLocaleString('id-ID')} - Beban Rp ${Math.round(totalExpense).toLocaleString('id-ID')}) ke Laba Ditahan (3200)`,
+      category: closingCategory,
+      ...(closingCategoryId ? { categoryId: closingCategoryId } : {}),
+      financialImpact: 'neutral',
+      description: `[Tutup Buku Tahunan FY ${year}] Penutupan ${isSurplus ? 'Surplus' : 'Defisit'} Bersih Tahunan (Pemasukan Rp ${Math.round(totalRevenue).toLocaleString('id-ID')} - Pengeluaran Rp ${Math.round(totalExpense).toLocaleString('id-ID')}) ke Saldo Ekuitas Ditahan`,
       amount: absAmount,
       isAdjustment: true,
       adjustmentType: 'year_end_closing',
       adjustmentPeriodKey: periodKey,
-      // Surplus: Dr 4400 (Ikhtisar Pendapatan/Laba-Rugi) / Cr 3200 (Laba Ditahan)
-      // Deficit: Dr 3200 (Laba Ditahan) / Cr 5900 (Ikhtisar Beban/Laba-Rugi)
-      coaDebitCode: isSurplus ? '4400' : '3200',
-      coaCreditCode: isSurplus ? '3200' : '5900',
     },
   };
 }

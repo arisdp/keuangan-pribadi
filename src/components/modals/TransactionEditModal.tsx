@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Save, AlertCircle, Pencil } from 'lucide-react';
 import { Account, Transaction } from '../../types';
-import { CategoryNode } from '../../categoryHierarchy';
+import {
+  CategoryNode,
+  resolveCategoryIdByName,
+  resolveDisplayCategoryName,
+} from '../../categoryHierarchy';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
 import { formatCurrencyIDR } from '../../utils/formatters';
 import {
@@ -70,7 +74,13 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
         ? transaction.type
         : 'expense'
     );
-    setCategory(transaction.category || '');
+    setCategory(
+      resolveDisplayCategoryName(
+        transaction.categoryId,
+        transaction.category || '',
+        masterCategories
+      )
+    );
     setAmount(Math.abs(transaction.amount || 0));
     setAccountId(transaction.accountId || accounts[0]?.id || '');
     setError(null);
@@ -91,11 +101,13 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const resolvedCatId = resolveCategoryIdByName(category, masterCategories, type);
     const res = onSave(transaction.id, {
       date,
       description,
       type,
       category,
+      categoryId: resolvedCatId,
       amount,
       accountId: accountId || undefined,
     });

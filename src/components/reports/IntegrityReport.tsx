@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { Account, Transaction, InvestmentAsset, Debt, CategoryBudget } from '../../types';
-import { CategoryNode, flattenCategoryHierarchy } from '../../categoryHierarchy';
-import { getStoredCoaList, getAccountCoaMapping, AccountCOA, CoaScanResult } from '../../coaUtils';
+import { CategoryNode, resolveCategoryReference } from '../../categoryHierarchy';
+import type { AccountCOA, CoaScanResult } from '../../coaUtils';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -59,8 +59,7 @@ export interface DiscrepancyItem {
     | 'remove-orphan-tx'
     | 'remove-duplicate-tx'
     | 'add-missing-cat'
-    | 'reconcile-investment'
-    | 'link-coa';
+    | 'reconcile-investment';
   payload?: any;
 }
 
@@ -130,12 +129,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     return names;
   }, [masterCategories]);
 
-  const activeCoasList = useMemo(
-    () => (coaList && coaList.length > 0 ? coaList : getStoredCoaList()),
-    [coaList]
-  );
-
-  // Comprehensive Discrepancy Scanning Engine
+  // Comprehensive Discrepancy Scanning Engine (100% Category + Wallet Integrity, zero COA penalties)
   const discrepancies = useMemo<DiscrepancyItem[]>(() => {
     const list: DiscrepancyItem[] = [];
     const safeAccounts = Array.isArray(accounts) ? accounts : [];
@@ -143,14 +137,13 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     const safeInvestments = Array.isArray(investments) ? investments : [];
     const safeDebts = Array.isArray(debts) ? debts : [];
     const safeBudgets = Array.isArray(budgets) ? budgets : [];
-    const currentCoasList = activeCoasList;
 
     const accountMap = new Map<string, Account>();
     safeAccounts.forEach((acc) => {
       if (acc?.id) accountMap.set(acc.id, acc);
     });
 
-    // 1. ACCOUNT BALANCES & COA CHECKS (Menggunakan mesin GL terpusat termasuk initialDebt)
+    // 1. ACCOUNT BALANCES & WALLET RECONCILIATION CHECKS (zero COA mapping checks)
     safeAccounts.forEach((acc) => {
       if (!acc) return;
       const gl = calculateAccountGLBalance(acc, safeTransactions);
@@ -163,8 +156,8 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
           id: `disc-acc-bal-${acc.id}`,
           category: 'accounts',
           severity: Math.abs(variance) >= 100000 ? 'critical' : 'warning',
-          title: `Selisih Saldo Akun "${acc.name}"`,
-          description: `Saldo GL terhitung Rp ${glBalance.toLocaleString('id-ID')} berbeda dengan saldo kas tercatat Rp ${recordedBal.toLocaleString('id-ID')} (Selisih: ${variance > 0 ? '+' : ''}Rp ${variance.toLocaleString('id-ID')}).`,
+          title: `Selisih Saldo Dompet "${acc.name}"`,
+          description: `Saldo terhitung dari mutasi Rp ${glBalance.toLocaleString('id-ID')} berbeda dengan saldo tercatat Rp ${recordedBal.toLocaleString('id-ID')} (Selisih: ${variance > 0 ? '+' : ''}Rp ${variance.toLocaleString('id-ID')}).`,
           affectedRecordName: acc.name,
           affectedRecordId: acc.id,
           recordType: acc.type,
@@ -174,24 +167,6 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
           autoFixable: false,
           fixType: 'reconcile-account',
           payload: { accountId: acc.id, targetBalance: glBalance },
-        });
-      }
-
-      // Check COA Mapping
-      const mapping = getAccountCoaMapping(acc, currentCoasList);
-      if (mapping.isOrphaned || !acc.coaCode) {
-        list.push({
-          id: `disc-acc-coa-${acc.id}`,
-          category: 'accounts',
-          severity: 'warning',
-          title: `Akun "${acc.name}" Belum Terhubung ke Master COA`,
-          description: `Akun belum memiliki kode Chart of Accounts (COA) terdaftar atau terhubung ke node yatim.`,
-          affectedRecordName: acc.name,
-          affectedRecordId: acc.id,
-          recordType: acc.type,
-          autoFixable: true,
-          fixType: 'link-coa',
-          payload: { accountId: acc.id, accountName: acc.name, accountType: acc.type },
         });
       }
 
@@ -277,9 +252,21 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     safeTransactions.forEach((tx) => {
       if (!tx) return;
 
-      // Check Unmapped Category
+      // Check Unmapped Category (by durable categoryId + aliases + name)
       const catName = (tx.category || '').trim();
-      if (catName && allMasterCategoryNames.size > 0 && !allMasterCategoryNames.has(catName.toLowerCase())) {
+      const resolvedCat =
+        masterCategories.length > 0
+          ? resolveCategoryReference(
+              { categoryId: tx.categoryId, category: catName, type: tx.type },
+              masterCategories
+            )
+          : null;
+      if (
+        catName &&
+        allMasterCategoryNames.size > 0 &&
+        !resolvedCat?.isMatched &&
+        !allMasterCategoryNames.has(catName.toLowerCase())
+      ) {
         if (!missingCategoriesSeen.has(catName.toLowerCase())) {
           missingCategoriesSeen.add(catName.toLowerCase());
           list.push({
@@ -287,7 +274,7 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
             category: 'categories',
             severity: 'warning',
             title: `Kategori "${catName}" Belum Terdaftar`,
-            description: `Kategori "${catName}" digunakan dalam transaksi tetapi belum terdaftar dalam pohon Master COA & Kategori.`,
+            description: `Kategori "${catName}" digunakan dalam transaksi tetapi belum terdaftar dalam Master Kategori.`,
             affectedRecordName: catName,
             recordType: tx.type,
             autoFixable: true,
@@ -409,20 +396,32 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
 
     safeBudgets.forEach((b) => {
       if (!b) return;
-      if (b.category && allMasterCategoryNames.size > 0 && !allMasterCategoryNames.has(b.category.toLowerCase())) {
+      const resolvedBudgetCat =
+        masterCategories.length > 0
+          ? resolveCategoryReference(
+              { categoryId: b.categoryId, category: b.category, type: b.type },
+              masterCategories
+            )
+          : null;
+      if (
+        b.category &&
+        allMasterCategoryNames.size > 0 &&
+        !resolvedBudgetCat?.isMatched &&
+        !allMasterCategoryNames.has(b.category.toLowerCase())
+      ) {
         list.push({
           id: `disc-budget-cat-${b.category}`,
           category: 'categories',
           severity: 'info',
           title: `Anggaran Menggunakan Kategori Belum Terdaftar`,
-          description: `Anggaran diset untuk kategori "${b.category}" yang tidak ada pada Master COA.`,
+          description: `Anggaran diset untuk kategori "${b.category}" yang tidak ada pada Master Kategori.`,
           affectedRecordName: b.category,
         });
       }
     });
 
     return list;
-  }, [accounts, transactions, investments, debts, budgets, masterCategories, allMasterCategoryNames, activeCoasList]);
+  }, [accounts, transactions, investments, debts, budgets, masterCategories, allMasterCategoryNames]);
 
   // Handle Manual Trigger for Re-scan
   const handleTriggerReScan = () => {
@@ -555,23 +554,6 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
       );
       onUpdateInvestments(updated);
       showToast(`Berhasil menyelaraskan valuasi investasi "${item.affectedRecordName}" ke ${formatterIDR.format(targetBalance)}!`);
-    } else if (item.fixType === 'link-coa' && item.payload?.accountId && onUpdateAccounts) {
-      const { accountId, accountType, accountName } = item.payload;
-      const effectiveCoaList = activeCoasList;
-      // Find best match by type
-      const defaultCoa = effectiveCoaList.find((c) => {
-        if (accountType === 'cash') return c.code === '1100';
-        if (accountType === 'bank') return c.category === 'Asset';
-        if (accountType === 'credit-card' || accountType === 'paylater') return c.category === 'Liability';
-        return c.category === 'Asset';
-      }) || effectiveCoaList[0];
-
-      const codeToAssign = defaultCoa ? defaultCoa.code : '1100';
-      const updated = accounts.map((acc) =>
-        acc.id === accountId ? { ...acc, coaCode: codeToAssign } : acc
-      );
-      onUpdateAccounts(updated);
-      showToast(`Berhasil menghubungkan akun "${accountName}" ke COA [${codeToAssign}]!`);
     }
   };
 
@@ -586,8 +568,6 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     const missingCatsToAdd: string[] = [];
     const duplicateIndicesToRemove: number[] = [];
     const orphanIndicesToRemove: number[] = [];
-
-    const currentCoasList = activeCoasList;
 
     fixableItems.forEach((item) => {
       if (item.fixType === 'remove-duplicate-tx' && Array.isArray(item.payload?.duplicateIndices)) {
@@ -610,35 +590,13 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
 
     fixableItems.forEach((item) => {
       if (item.fixType === 'reconcile-account') {
-        // Jangan mutasi saldo akun secara langsung dalam bulk-fix.
-        // Selisih saldo harus diselesaikan melalui Jurnal Penyesuaian berbuktikan.
-        // Skip item ini; tampilkan toast di bawah untuk informasikan pengguna.
+        // Selisih saldo dompet diselesaikan melalui penyesuaian berbukti agar jejak audit tetap rapi.
       } else if (item.fixType === 'add-missing-cat' && item.payload?.categoryName) {
         missingCatsToAdd.push(item.payload.categoryName);
       } else if (item.fixType === 'reconcile-investment' && item.payload?.investmentId) {
         updatedInvestments = updatedInvestments.map((inv) =>
           inv.id === item.payload.investmentId ? { ...inv, balance: item.payload.targetBalance } : inv
         );
-      } else if (item.fixType === 'link-coa' && item.payload?.accountId) {
-        updatedAccounts = updatedAccounts.map((acc) => {
-          if (acc.id !== item.payload?.accountId) return acc;
-          const fallbackCode =
-            acc.type === 'credit-card'
-              ? '2100'
-              : acc.type === 'paylater'
-              ? '2200'
-              : acc.type === 'cash'
-              ? '1100'
-              : acc.type === 'e-wallet'
-              ? '1300'
-              : '1200';
-          const preferredCategory = isCreditAccount(acc) ? 'Liability' : 'Asset';
-          const matchedCoa =
-            currentCoasList.find((c) => c.code === fallbackCode) ||
-            currentCoasList.find((c) => c.category === preferredCategory) ||
-            currentCoasList[0];
-          return { ...acc, coaCode: matchedCoa ? matchedCoa.code : fallbackCode };
-        });
       }
     });
 

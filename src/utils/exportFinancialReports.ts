@@ -9,11 +9,15 @@ import {
   InvestmentAsset,
   EmergencyFundTransaction,
   KprCoaMappingConfig,
-  JournalLine,
   MonthlyClosingStatement,
   SourceDocumentRecord,
   AuditPreparationItem,
 } from '../types';
+import {
+  CategoryNode,
+  resolveDisplayCategoryName,
+  stripLegacyCoaBracket,
+} from '../categoryHierarchy';
 import {
   CLOSING_GATE_FIELDS,
   MonthlyClosingGateEvaluation,
@@ -85,116 +89,144 @@ interface BudgetRealizationExportData {
   status: string;
 }
 
-// 1. Export Laba Rugi (Income Statement) to CSV
-export const exportIncomeStatementToCSV = (
+function aggregateIncomeAndExpenseCategories(
   transactions: Transaction[],
-  periodTitle: string = 'Periode Berjalan',
-  kprCoaMapping?: KprCoaMappingConfig
-) => {
-  const incomeTxs = transactions.filter((t) => isOperatingIncome(t));
-  const expenseTxs = transactions.filter((t) => isOperatingExpense(t));
+  kprCoaMapping?: KprCoaMappingConfig,
+  masterCategories?: CategoryNode[]
+): {
+  incomeCategorySums: Record<string, number>;
+  expenseCategorySums: Record<string, number>;
+} {
+  const resolveLabel = (
+    catId: string | undefined,
+    catName: string | undefined,
+    fallback: string
+  ) => {
+    const cleaned = stripLegacyCoaBracket(catName || '') || fallback;
+    return masterCategories && masterCategories.length > 0
+      ? resolveDisplayCategoryName(catId, cleaned, masterCategories)
+      : cleaned;
+  };
 
-  // Category aggregates
   const incomeCategorySums: Record<string, number> = {};
-  incomeTxs.forEach((t) => {
-    incomeCategorySums[t.category] = (incomeCategorySums[t.category] || 0) + normalizeAbsAmount(t.amount);
-  });
-
   const expenseCategorySums: Record<string, number> = {};
-  expenseTxs.forEach((t) => {
-    expenseCategorySums[t.category] = (expenseCategorySums[t.category] || 0) + normalizeAbsAmount(t.amount);
-  });
-  transactions.forEach((t) => {
+
+  (transactions || []).forEach((t) => {
+    if (!t) return;
     const amt = normalizeAbsAmount(t.amount);
-    const nature = classifyTransaction(t);
-    if (nature === 'debt_principal_pay' && t.linkedKprBreakdown) {
+    if (amt <= 0) return;
+    const nature = classifyTransaction(t, masterCategories);
+
+    if (nature === 'operating_income') {
+      const cat = resolveLabel(t.categoryId, t.category, 'Pendapatan Lainnya');
+      incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) + amt;
+    } else if (nature === 'operating_expense') {
+      const cat = resolveLabel(t.categoryId, t.category, 'Pengeluaran Lainnya');
+      expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
+    } else if (nature === 'debt_principal_pay' && t.linkedKprBreakdown) {
       const { interestPart } = normalizeDebtPaymentBreakdown(t.amount, t.linkedKprBreakdown);
       if (interestPart > 0) {
-        const coaCode =
-          t.linkedKprBreakdown.interestCoaCode || kprCoaMapping?.interestExpenseCode || '5810';
         const baseCat =
           t.linkedKprBreakdown.interestCategory ||
           kprCoaMapping?.interestExpenseCategory ||
           'Beban Bunga KPR';
-        const interestCat = `${baseCat} [${coaCode}]`;
+        const interestCat = resolveLabel(
+          t.linkedKprBreakdown.interestCategoryId,
+          baseCat,
+          'Beban Bunga KPR'
+        );
         expenseCategorySums[interestCat] = (expenseCategorySums[interestCat] || 0) + interestPart;
       }
     } else if (nature === 'debt_proceeds' && t.debtDisbursementMode === 'direct_expense') {
-      const cat = t.category || 'Beban Dibiayai Pinjaman';
+      const cat = resolveLabel(t.categoryId, t.category, 'Beban Dibiayai Pinjaman');
       expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
-    } else if (
-      nature === 'non_cash_adjustment' &&
-      t.adjustmentType === 'reconciliation' &&
-      Boolean(t.reconciliationEvidenceReference?.trim()) &&
-      Boolean(t.reconciliationEvidenceConfirmedAt)
-    ) {
-      const cat = t.category || 'Penyesuaian Rekonsiliasi Terkonfirmasi';
-      if (t.type === 'income') {
-        incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) + amt;
-      } else {
-        expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
+    } else if (nature === 'non_cash_adjustment') {
+      if (
+        t.adjustmentType === 'reconciliation' &&
+        Boolean(t.reconciliationEvidenceReference?.trim()) &&
+        Boolean(t.reconciliationEvidenceConfirmedAt)
+      ) {
+        const cat = resolveLabel(t.categoryId, t.category, 'Penyesuaian Rekonsiliasi Terkonfirmasi');
+        if (t.type === 'income') {
+          incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) + amt;
+        } else {
+          expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
+        }
+      } else if (t.adjustmentType === 'subledger_posting') {
+        const cat = resolveLabel(t.categoryId, t.category, 'Penyesuaian Koreksi');
+        if (t.financialImpact === 'expense' || (!t.financialImpact && (t.coaDebitCode || '').startsWith('5'))) {
+          expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) + amt;
+        } else if (t.financialImpact === 'expense_reversal' || (!t.financialImpact && (t.coaCreditCode || '').startsWith('5'))) {
+          expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) - amt;
+        } else if (t.financialImpact === 'income' || (!t.financialImpact && (t.coaCreditCode || '').startsWith('4'))) {
+          incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) + amt;
+        } else if (t.financialImpact === 'income_reversal' || (!t.financialImpact && (t.coaDebitCode || '').startsWith('4'))) {
+          incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) - amt;
+        }
+      } else if (t.adjustmentType === 'reversal') {
+        const catLowerRev = (t.category || '').toLowerCase();
+        const descLowerRev = (t.description || '').toLowerCase();
+        const isDepOrAccrual =
+          t.coaCreditCode === '5950' ||
+          t.coaCreditCode === '5960' ||
+          t.coaCreditCode === '5810' ||
+          catLowerRev.includes('penyusutan') ||
+          catLowerRev.includes('depresiasi') ||
+          catLowerRev.includes('akrual bunga') ||
+          descLowerRev.includes('penyusutan') ||
+          descLowerRev.includes('depresiasi') ||
+          descLowerRev.includes('akrual bunga');
+        if (!isDepOrAccrual) {
+          const cat = resolveLabel(t.categoryId, t.category, 'Pembalik Penyesuaian');
+          if (t.financialImpact === 'expense_reversal' || (!t.financialImpact && (t.coaCreditCode || '').startsWith('5'))) {
+            expenseCategorySums[cat] = (expenseCategorySums[cat] || 0) - amt;
+          } else if (t.financialImpact === 'income_reversal' || (!t.financialImpact && (t.coaDebitCode || '').startsWith('4'))) {
+            incomeCategorySums[cat] = (incomeCategorySums[cat] || 0) - amt;
+          }
+        }
       }
     }
   });
-  const pnlSummary = calculateIncomeStatementSummary(transactions);
+
+  const pnlSummary = calculateIncomeStatementSummary(transactions, masterCategories);
   if (pnlSummary.investmentDisposalGain > 0) {
-    incomeCategorySums['Keuntungan Pelepasan Investasi [4320]'] =
-      (incomeCategorySums['Keuntungan Pelepasan Investasi [4320]'] || 0) + pnlSummary.investmentDisposalGain;
+    incomeCategorySums['Keuntungan Pelepasan Investasi'] =
+      (incomeCategorySums['Keuntungan Pelepasan Investasi'] || 0) + pnlSummary.investmentDisposalGain;
   }
   if (pnlSummary.investmentDisposalLoss > 0) {
-    expenseCategorySums['Kerugian Pelepasan Investasi [5970]'] =
-      (expenseCategorySums['Kerugian Pelepasan Investasi [5970]'] || 0) + pnlSummary.investmentDisposalLoss;
+    expenseCategorySums['Kerugian Pelepasan Investasi'] =
+      (expenseCategorySums['Kerugian Pelepasan Investasi'] || 0) + pnlSummary.investmentDisposalLoss;
   }
   if (pnlSummary.investmentSellFees > 0) {
-    expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
-      (expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + pnlSummary.investmentSellFees;
+    expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi'] =
+      (expenseCategorySums['Biaya Broker & Pajak Penjualan Investasi'] || 0) + pnlSummary.investmentSellFees;
   }
-  if (pnlSummary.nonCashDepreciation !== 0) {
-    expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
-      (expenseCategorySums['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) +
+  if (Math.abs(pnlSummary.nonCashDepreciation) > 0.005) {
+    expenseCategorySums['Penyusutan & Penyesuaian Non-Kas'] =
+      (expenseCategorySums['Penyusutan & Penyesuaian Non-Kas'] || 0) +
       pnlSummary.nonCashDepreciation;
   }
-  if (pnlSummary.nonCashAccruedInterest !== 0) {
-    expenseCategorySums['Akrual Bunga Pinjaman [5810]'] =
-      (expenseCategorySums['Akrual Bunga Pinjaman [5810]'] || 0) +
+  if (Math.abs(pnlSummary.nonCashAccruedInterest) > 0.005) {
+    expenseCategorySums['Akrual Bunga Pinjaman'] =
+      (expenseCategorySums['Akrual Bunga Pinjaman'] || 0) +
       pnlSummary.nonCashAccruedInterest;
   }
 
-  // Reconcile signed subledger postings & reversals targeting 4xxx/5xxx so CSV totals match LaporanLabaRugi
-  transactions.forEach((t) => {
-    if (!t.isAdjustment) return;
-    const amt = normalizeAbsAmount(t.amount);
-    if (amt <= 0) return;
-    if (t.adjustmentType === 'subledger_posting') {
-      if ((t.coaDebitCode || '').startsWith('5')) {
-        expenseCategorySums[t.category || 'Penyesuaian Sub-Ledger [5xxx]'] =
-          (expenseCategorySums[t.category || 'Penyesuaian Sub-Ledger [5xxx]'] || 0) + amt;
-      } else if ((t.coaCreditCode || '').startsWith('5')) {
-        expenseCategorySums[t.category || 'Koreksi Beban Sub-Ledger [5xxx]'] =
-          (expenseCategorySums[t.category || 'Koreksi Beban Sub-Ledger [5xxx]'] || 0) - amt;
-      }
-      if ((t.coaCreditCode || '').startsWith('4')) {
-        incomeCategorySums[t.category || 'Pendapatan Sub-Ledger [4xxx]'] =
-          (incomeCategorySums[t.category || 'Pendapatan Sub-Ledger [4xxx]'] || 0) + amt;
-      } else if ((t.coaDebitCode || '').startsWith('4')) {
-        incomeCategorySums[t.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] =
-          (incomeCategorySums[t.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] || 0) - amt;
-      }
-    } else if (
-      t.adjustmentType === 'reversal' &&
-      t.coaCreditCode !== '5950' &&
-      t.coaCreditCode !== '5960' &&
-      t.coaCreditCode !== '5810'
-    ) {
-      if ((t.coaCreditCode || '').startsWith('5')) {
-        expenseCategorySums[t.category || 'Pembalik Beban [5xxx]'] =
-          (expenseCategorySums[t.category || 'Pembalik Beban [5xxx]'] || 0) - amt;
-      } else if ((t.coaDebitCode || '').startsWith('4')) {
-        incomeCategorySums[t.category || 'Pembalik Pendapatan [4xxx]'] =
-          (incomeCategorySums[t.category || 'Pembalik Pendapatan [4xxx]'] || 0) - amt;
-      }
-    }
-  });
+  return { incomeCategorySums, expenseCategorySums };
+}
+
+// 1. Export Laba Rugi (Income Statement) to CSV
+export const exportIncomeStatementToCSV = (
+  transactions: Transaction[],
+  periodTitle: string = 'Periode Berjalan',
+  kprCoaMapping?: KprCoaMappingConfig,
+  masterCategories?: CategoryNode[]
+) => {
+  const { incomeCategorySums, expenseCategorySums } = aggregateIncomeAndExpenseCategories(
+    transactions,
+    kprCoaMapping,
+    masterCategories
+  );
 
   const totalIncome = Object.values(incomeCategorySums).reduce((a, b) => a + b, 0);
   const totalExpense = Object.values(expenseCategorySums).reduce((a, b) => a + b, 0);
@@ -247,7 +279,7 @@ export const exportBalanceSheetToCSV = (
   });
   csv += `Dana Darurat Likuid,${data.emergencyAssets}\n`;
   if ((data.receivablesAssets || 0) !== 0) {
-    csv += `Piutang Pribadi & Usaha (1150),${data.receivablesAssets}\n`;
+    csv += `Piutang & Talangan Aktif,${data.receivablesAssets}\n`;
   }
   if ((data.otherAssets || 0) !== 0) {
     csv += `Aset Lainnya,${data.otherAssets}\n`;
@@ -277,7 +309,7 @@ export const exportBalanceSheetToCSV = (
     csv += `  - "${acc.name.replace(/"/g, '""')} (${typeLabel})",${bill}\n`;
   });
   if ((data.otherCurrentLiabilities || 0) !== 0) {
-    csv += `Kewajiban Lancar Lainnya (Utang Pajak PPh/TDS & Uang Muka 2150/2190),${data.otherCurrentLiabilities}\n`;
+    csv += `Kewajiban Lancar Lainnya (Uang Muka Diterima),${data.otherCurrentLiabilities}\n`;
   }
   csv += `Sisa Pinjaman & Utang Aktif (Bank / Personal / KPR),${data.activeDebtsBalance}\n`;
   debts.forEach(d => {
@@ -457,8 +489,11 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
   emergencyTransactions: EmergencyFundTransaction[];
   fixedAssets?: FixedAsset[];
   kprCoaMapping?: KprCoaMappingConfig;
-  journalLines?: JournalLine[];
-  coaList?: Array<{ code: string; category: string; normalBalance: string }>;
+  masterCategories?: CategoryNode[];
+  /** @deprecated Retained for backward compatibility; ignored in unified Category engine */
+  journalLines?: unknown[];
+  /** @deprecated Retained for backward compatibility; ignored in unified Category engine */
+  coaList?: unknown[];
 }): MonthlyBalanceAndIncomeSummary {
   const {
     month,
@@ -470,8 +505,7 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     emergencyTransactions = [],
     fixedAssets = [],
     kprCoaMapping,
-    journalLines,
-    coaList,
+    masterCategories,
   } = params;
 
   const ymPrefix = `${year}-${String(month).padStart(2, '0')}`;
@@ -484,8 +518,7 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     investments,
     debts,
     syncedFixedAssets,
-    journalLines,
-    coaList
+    transactions
   );
 
   const liquidAccounts = getLiquidAccounts(accounts).map((acc) => ({
@@ -537,112 +570,16 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
     const normalized = normalizeLedgerDateYYYYMMDD(t?.date);
     return Boolean(normalized && normalized.startsWith(ymPrefix));
   });
-  const incomeMap: Record<string, number> = {};
-  const expenseMap: Record<string, number> = {};
-
-  for (const tx of monthTxs) {
-    const amt = normalizeAbsAmount(tx.amount);
-    const nature = classifyTransaction(tx);
-    if (nature === 'operating_income') {
-      const cat = tx.category || 'Pendapatan Lainnya';
-      incomeMap[cat] = (incomeMap[cat] || 0) + amt;
-    } else if (nature === 'operating_expense') {
-      const cat = tx.category || 'Pengeluaran Lainnya';
-      expenseMap[cat] = (expenseMap[cat] || 0) + amt;
-    } else if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
-      const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
-      if (interestPart > 0) {
-        const coaCode =
-          tx.linkedKprBreakdown.interestCoaCode || kprCoaMapping?.interestExpenseCode || '5810';
-        const baseCat =
-          tx.linkedKprBreakdown.interestCategory ||
-          kprCoaMapping?.interestExpenseCategory ||
-          'Beban Bunga KPR';
-        const interestCat = `${baseCat} [${coaCode}]`;
-        expenseMap[interestCat] = (expenseMap[interestCat] || 0) + interestPart;
-      }
-    } else if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
-      const cat = tx.category || 'Beban Dibiayai Pinjaman';
-      expenseMap[cat] = (expenseMap[cat] || 0) + amt;
-    } else if (
-      nature === 'non_cash_adjustment' &&
-      tx.adjustmentType === 'reconciliation' &&
-      Boolean(tx.reconciliationEvidenceReference?.trim()) &&
-      Boolean(tx.reconciliationEvidenceConfirmedAt)
-    ) {
-      const cat = tx.category || 'Penyesuaian Rekonsiliasi Terkonfirmasi';
-      if (tx.type === 'income') {
-        incomeMap[cat] = (incomeMap[cat] || 0) + amt;
-      } else {
-        expenseMap[cat] = (expenseMap[cat] || 0) + amt;
-      }
-    }
-  }
-
-  const incomeSummary = calculateIncomeStatementSummary(monthTxs);
-  if (incomeSummary.investmentDisposalGain > 0) {
-    incomeMap['Keuntungan Pelepasan Investasi [4320]'] =
-      (incomeMap['Keuntungan Pelepasan Investasi [4320]'] || 0) + incomeSummary.investmentDisposalGain;
-  }
-  if (incomeSummary.investmentDisposalLoss > 0) {
-    expenseMap['Kerugian Pelepasan Investasi [5970]'] =
-      (expenseMap['Kerugian Pelepasan Investasi [5970]'] || 0) + incomeSummary.investmentDisposalLoss;
-  }
-  if (incomeSummary.investmentSellFees > 0) {
-    expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
-      (expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + incomeSummary.investmentSellFees;
-  }
-  if (incomeSummary.nonCashDepreciation !== 0) {
-    expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
-      (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) +
-      incomeSummary.nonCashDepreciation;
-  }
-  if (incomeSummary.nonCashAccruedInterest !== 0) {
-    expenseMap['Akrual Bunga Pinjaman [5810]'] =
-      (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) +
-      incomeSummary.nonCashAccruedInterest;
-  }
-
-  for (const tx of monthTxs) {
-    if (!tx.isAdjustment) continue;
-    const amt = normalizeAbsAmount(tx.amount);
-    if (amt <= 0) continue;
-    if (tx.adjustmentType === 'subledger_posting') {
-      if ((tx.coaDebitCode || '').startsWith('5')) {
-        expenseMap[tx.category || 'Penyesuaian Sub-Ledger [5xxx]'] =
-          (expenseMap[tx.category || 'Penyesuaian Sub-Ledger [5xxx]'] || 0) + amt;
-      } else if ((tx.coaCreditCode || '').startsWith('5')) {
-        expenseMap[tx.category || 'Koreksi Beban Sub-Ledger [5xxx]'] =
-          (expenseMap[tx.category || 'Koreksi Beban Sub-Ledger [5xxx]'] || 0) - amt;
-      }
-      if ((tx.coaCreditCode || '').startsWith('4')) {
-        incomeMap[tx.category || 'Pendapatan Sub-Ledger [4xxx]'] =
-          (incomeMap[tx.category || 'Pendapatan Sub-Ledger [4xxx]'] || 0) + amt;
-      } else if ((tx.coaDebitCode || '').startsWith('4')) {
-        incomeMap[tx.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] =
-          (incomeMap[tx.category || 'Koreksi Pendapatan Sub-Ledger [4xxx]'] || 0) - amt;
-      }
-    } else if (
-      tx.adjustmentType === 'reversal' &&
-      tx.coaCreditCode !== '5950' &&
-      tx.coaCreditCode !== '5960' &&
-      tx.coaCreditCode !== '5810'
-    ) {
-      if ((tx.coaCreditCode || '').startsWith('5')) {
-        expenseMap[tx.category || 'Pembalik Beban [5xxx]'] =
-          (expenseMap[tx.category || 'Pembalik Beban [5xxx]'] || 0) - amt;
-      } else if ((tx.coaDebitCode || '').startsWith('4')) {
-        incomeMap[tx.category || 'Pembalik Pendapatan [4xxx]'] =
-          (incomeMap[tx.category || 'Pembalik Pendapatan [4xxx]'] || 0) - amt;
-      }
-    }
-  }
+  const { incomeCategorySums: incomeMap, expenseCategorySums: expenseMap } =
+    aggregateIncomeAndExpenseCategories(monthTxs, kprCoaMapping, masterCategories);
 
   const incomeCategories = Object.entries(incomeMap)
+    .filter(([, amount]) => Math.abs(amount) > 0.005)
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount);
 
   const expenseCategories = Object.entries(expenseMap)
+    .filter(([, amount]) => Math.abs(amount) > 0.005)
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount);
 
@@ -686,8 +623,9 @@ export function exportMonthlyBalanceAndIncomePDF(params: {
   emergencyTransactions: EmergencyFundTransaction[];
   fixedAssets?: FixedAsset[];
   kprCoaMapping?: KprCoaMappingConfig;
-  journalLines?: JournalLine[];
-  coaList?: Array<{ code: string; category: string; normalBalance: string }>;
+  masterCategories?: CategoryNode[];
+  journalLines?: unknown[];
+  coaList?: unknown[];
 }): string {
   const summary = buildMonthlyBalanceAndIncomeSummary(params);
   const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });

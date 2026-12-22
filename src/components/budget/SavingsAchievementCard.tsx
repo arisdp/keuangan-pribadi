@@ -231,10 +231,10 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
           classifyTransaction(tx) !== 'debt_proceeds'
       );
       const operatingIncome = mTxs
-        .filter(isOperatingIncome)
+        .filter((tx) => isOperatingIncome(tx))
         .reduce((sum, tx) => sum + Math.abs(tx.amount || 0), 0);
       const operatingExpense = mTxs
-        .filter(isOperatingExpense)
+        .filter((tx) => isOperatingExpense(tx))
         .reduce((sum, tx) => sum + Math.abs(tx.amount || 0), 0);
       const directSavingAmount = mTxs
         .filter((tx) => tx.type === 'saving')

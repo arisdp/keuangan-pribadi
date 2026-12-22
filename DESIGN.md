@@ -1,13 +1,13 @@
 ---
 name: "Nusantara Wealth"
-description: "Sistem desain buku besar dan manajemen keuangan pribadi serta usaha mikro dengan fokus keterbacaan angka, hirarki saldo, dan interaksi tenang."
+description: "Sistem desain manajemen keuangan pribadi dan pembukuan personal berbasis Master Kategori tunggal dengan fokus keterbacaan angka, hirarki saldo, dan interaksi tenang."
 ---
 
 # Nusantara Wealth Design System
 
 ## Overview
 
-Nusantara Wealth adalah aplikasi manajemen keuangan pribadi, portofolio investasi, perencanaan utang/KPR, dan pembukuan akuntansi mandiri (mode Personal dan Usaha/Audit) untuk pengguna individu serta pemilik usaha mikro/mandiri di Indonesia yang membutuhkan ringkasan kas yang cepat dibaca serta akurasi buku besar (PSAK).
+Nusantara Wealth adalah aplikasi manajemen keuangan pribadi, portofolio investasi, perencanaan utang/KPR, dan pembukuan personal mandiri (**Mode Ringkas** dan **Mode Lengkap** — keduanya tanpa ketergantungan COA) untuk pengguna individu dan keluarga di Indonesia yang membutuhkan ringkasan kas yang cepat dibaca serta konsistensi laporan keuangan lintas tab (`Rp 0` selisih).
 
 Kepribadian visual aplikasi adalah **Minimalism & Corporate Ledger Modern**: tenang, presisi, tepercaya seperti buku kas modern dan laporan finansial editorial, bukan tampilan startup AI yang penuh kilau atau gradasi dekoratif. Motif identitasnya adalah **ketepatan buku besar**: keterbacaan angka `tabular-nums`, hirarki saldo yang tegas, pemisahan jelas antara jangkar navigasi gelap (`#0F172A`) dan kanvas laporan terang (`#F8FAFC`/`#FFFFFF`), serta satu warna aksen biru untuk tindakan utama.
 
@@ -88,7 +88,7 @@ colors:
 
 ## Typography
 
-Sistem tipografi memadukan **Plus Jakarta Sans** untuk judul dan metrik utama agar antarmuka Bahasa Indonesia terasa modern dan tegas (fallback `system-ui, sans-serif`), **Commissioner** untuk teks fungsional dan label antarmuka dengan tingkat keterbacaan tinggi di layar kecil, serta **IBM Plex Mono** dengan fitur `tabular-nums` untuk angka mata uang (`Rp`), saldo GL, kode akun buku besar, dan tanggal transaksi agar kolom angka sejajar vertikal saat dipindai.
+Sistem tipografi memadukan **Plus Jakarta Sans** untuk judul dan metrik utama agar antarmuka Bahasa Indonesia terasa modern dan tegas (fallback `system-ui, sans-serif`), **Commissioner** untuk teks fungsional dan label antarmuka dengan tingkat keterbacaan tinggi di layar kecil, serta **IBM Plex Mono** dengan fitur `tabular-nums` untuk angka mata uang (`Rp`), saldo dompet, persentase rasio, dan tanggal transaksi agar kolom angka sejajar vertikal saat dipindai.
 
 - Tidak ada teks informasi di bawah `12px` (`text-xs`); hindari ukuran mikro seperti `9px` atau `10px`.
 - Batasi `uppercase tracking-wider` hanya pada label grup sidebar atau header tabel kecil, bukan tersebar di setiap label kartu.
@@ -246,7 +246,7 @@ motion:
 - **Nada Bahasa:** Bahasa Indonesia lugas, profesional, dan langsung pada fakta keuangan.
 - **Batasan Copywriting:** Bebas karakter em dash (`—`), buzzword AI (`Cerdas`, `AI Powered`, `Revolusioner`, `Seamless`), dan emoji dekoratif di dalam teks UI.
 - **Status Kosong, Memuat & Galat:** Selalu menjelaskan penyebab dan tindakan berikutnya dengan jelas.
-- **Kapitalisasi & Label Tindakan:** Sentence case untuk judul halaman, label kartu, dan tombol tindakan (`Catat Transaksi`, `Lihat Semua Mutasi`, `Mode Usaha & Audit`). Selalu gunakan kata kerja yang jelas tujuannya (`Catat Transaksi`, `Ekspor Laporan`, `Atur Anggaran`), bukan kata umum seperti `OK` atau `Lanjut`.
+- **Kapitalisasi & Label Tindakan:** Sentence case untuk judul halaman, label kartu, dan tombol tindakan (`Catat Transaksi`, `Lihat Semua Mutasi`, `Mode Lengkap`). Selalu gunakan kata kerja yang jelas tujuannya (`Catat Transaksi`, `Ekspor Laporan`, `Atur Anggaran`), bukan kata umum seperti `OK` atau `Lanjut`.
 - **Format Angka & Tanggal:** Format mata uang Rupiah Indonesia (`Rp 142.850.000`) dengan pemisah ribuan titik dan perataan `tabular-nums`, serta tanggal ringkas Bahasa Indonesia (`16 Des 2026`).
 
 ## Components
@@ -262,7 +262,7 @@ Component implementations live as individual HTML sticker sheet files in
 
 ### Pola & Komponen Bersama Repositori (`src/components/`)
 
-- **Ikonografi & Badge Keuangan:** Menggunakan `lucide-react` dengan ketebalan garis seragam dipadukan dengan komponen bersama `CategoryIconBadge`, `CoaIconBadge`, `AccountBrandBadge` (badge brand bank/e-wallet/transportasi di `FinanceIcons.tsx`), `IconPickerButton`, dan `FormattedNumberInput`.
+- **Ikonografi & Badge Keuangan:** Menggunakan `lucide-react` dengan ketebalan garis seragam dipadukan dengan komponen bersama `CategoryIconBadge`, `AccountBrandBadge` (badge brand bank/e-wallet/transportasi di `FinanceIcons.tsx`), `IconPickerButton`, dan `FormattedNumberInput` (tanpa lencana COA).
 - **Visualisasi Data:** `Recharts` dan `D3` dengan tooltip serta label angka wajib memakai `font-mono tabular-nums`.
 - **Kartu Sinkronisasi & Status Ledger (`src/App.tsx`):** Permukaan gelap `#0F172A`, header dengan dropdown status ARIA (`Aktif`, `Tertunda`, `Selesai`), grid dua kolom simetris (ringkasan sesi di kiri; sub-kategori Properti/Kendaraan + detail metadata expandable dengan auto-save `320ms` ke `localStorage` di kanan).
-- **Master Kategori, COA & Katalog Referensi:** Pohon hirarki `renderTreeNodes` (`flex-col md:flex-row`), grid kartu `grid-cols-1 sm:grid-cols-2 md:grid-cols-3`, serta kebersihan UI produksi tanpa fitur debug skema internal.
+- **Master Kategori Tunggal & Katalog Referensi:** Pohon hirarki `renderTreeNodes` (`flex-col md:flex-row`) dengan *rename* langsung, arsip non-destruktif, dan `systemRole`, grid kartu `grid-cols-1 sm:grid-cols-2 md:grid-cols-3`, serta kebersihan UI produksi tanpa fitur debug skema internal maupun pemilih COA.

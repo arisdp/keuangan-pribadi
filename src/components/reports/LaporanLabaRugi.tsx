@@ -6,10 +6,7 @@ import {
   CategoryNode,
   DEFAULT_CATEGORY_HIERARCHY,
   flattenCategoryHierarchy,
-  resolveCategoryCoaInfo,
-  ResolvedCategoryCoaInfo,
 } from '../../categoryHierarchy';
-import { AccountCOA, getStoredCoaList } from '../../coaUtils';
 import {
   calculateMonthlyIncomeStatementSeries,
   MonthlyIncomeStatementPoint,
@@ -64,7 +61,6 @@ interface FilterCategoryOption {
   categoryName: string;
   kind: 'income' | 'expense';
   periodTotal: number;
-  coaInfo: ResolvedCategoryCoaInfo;
 }
 
 interface ActiveComparisonSeriesMeta {
@@ -72,7 +68,6 @@ interface ActiveComparisonSeriesMeta {
   categoryName: string;
   kind: 'income' | 'expense';
   color: string;
-  coaInfo: ResolvedCategoryCoaInfo;
   totalPeriodAmount: number;
 }
 
@@ -89,7 +84,8 @@ export type IncomeStatementPeriodRange = '3m' | '6m' | '12m' | 'ytd';
 interface LaporanLabaRugiProps {
   transactions: Transaction[];
   accounts?: Account[];
-  coaList?: AccountCOA[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
+  coaList?: unknown[];
   masterCategories?: CategoryNode[];
   kprCoaMapping?: KprCoaMappingConfig;
   periodIndex?: SankeyPeriodIndex;
@@ -164,17 +160,13 @@ function formatCompactAxisIDR(val: number): string {
 export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
   transactions,
   accounts = [],
-  coaList: propCoaList,
   masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   kprCoaMapping,
   periodIndex,
-  uiMode = 'advanced',
   onExportMonthCSV,
   onExportMonthPDF,
   onSelectedMonthChange,
 }) => {
-  // Category-First display across all report modes (COA runs automatically behind the scenes)
-  const isPersonalMode = Boolean(uiMode || true);
   const [isPending, startTransition] = useTransition();
   const [periodRange, setPeriodRange] = useState<IncomeStatementPeriodRange>('6m');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
@@ -203,11 +195,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
   const onSelectedMonthChangeRef = useRef(onSelectedMonthChange);
   onSelectedMonthChangeRef.current = onSelectedMonthChange;
-
-  const coaList = useMemo(
-    () => (propCoaList && propCoaList.length > 0 ? propCoaList : getStoredCoaList()),
-    [propCoaList, masterCategories]
-  );
 
   // Close multi-select dropdown on outside click or Escape key
   useEffect(() => {
@@ -262,17 +249,18 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     [periodRange]
   );
 
-  // Base full series from accounting engine (O(1) month lookup via periodIndex Map when provided)
+  // Base full series from unified Category accounting engine (O(1) month lookup via periodIndex Map when provided)
   const series = useMemo(() => {
     return calculateMonthlyIncomeStatementSeries(
       transactions,
       kprCoaMapping,
       monthsCount,
-      periodIndex?.byMonth
+      periodIndex?.byMonth,
+      masterCategories
     );
-  }, [transactions, kprCoaMapping, monthsCount, periodIndex]);
+  }, [transactions, kprCoaMapping, monthsCount, periodIndex, masterCategories]);
 
-  // Available operating categories (from period transactions + Master Categories) paired with COA metadata
+  // Available operating categories (from period transactions + Master Categories, excluding archived items)
   const filterCategoryGroups = useMemo(() => {
     const incomeMap = new Map<string, FilterCategoryOption>();
     const expenseMap = new Map<string, FilterCategoryOption>();
@@ -290,13 +278,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           categoryName: trimmed,
           kind,
           periodTotal: addAmount,
-          coaInfo: resolveCategoryCoaInfo(
-            trimmed,
-            masterCategories,
-            coaList,
-            kprCoaMapping,
-            kind
-          ),
         });
       }
     };
@@ -307,32 +288,14 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
       m.expenseCategories.forEach((c) => registerCategory(c.category, 'expense', c.amount));
     });
 
-    // 2. Include all operating leaf categories from Master Categories (excluding pure Neraca 1xxx-3xxx nodes)
+    // 2. Include active operating leaf categories from Master Categories
     const flat = flattenCategoryHierarchy(masterCategories);
     flat.forEach((node) => {
-      if (node.type !== 'item') return;
+      if (node.type !== 'item' || node.isArchived) return;
       if (node.transactionType === 'income') {
-        const info = resolveCategoryCoaInfo(
-          node.name,
-          masterCategories,
-          coaList,
-          kprCoaMapping,
-          'income'
-        );
-        if (info.coaCategory === 'Income') {
-          registerCategory(node.name, 'income', 0);
-        }
+        registerCategory(node.name, 'income', 0);
       } else if (node.transactionType === 'expense') {
-        const info = resolveCategoryCoaInfo(
-          node.name,
-          masterCategories,
-          coaList,
-          kprCoaMapping,
-          'expense'
-        );
-        if (info.coaCategory === 'Expense') {
-          registerCategory(node.name, 'expense', 0);
-        }
+        registerCategory(node.name, 'expense', 0);
       }
     });
 
@@ -345,7 +308,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
       income: Array.from(incomeMap.values()).sort(sortOpts),
       expense: Array.from(expenseMap.values()).sort(sortOpts),
     };
-  }, [series.months, masterCategories, coaList, kprCoaMapping]);
+  }, [series.months, masterCategories]);
 
   const categoryKindLookup = useMemo(() => {
     const map = new Map<string, FilterCategoryOption>();
@@ -457,14 +420,10 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
       const optMeta = categoryKindLookup.get(lower);
       const kind = inferredKind || optMeta?.kind || 'expense';
-      const coaInfo =
-        optMeta?.coaInfo ||
-        resolveCategoryCoaInfo(catName, masterCategories, coaList, kprCoaMapping, kind);
 
       return {
         categoryName: optMeta?.categoryName || catName,
         kind,
-        coaInfo,
         totalPeriodAmount: periodAmount,
       };
     });
@@ -477,7 +436,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
       categoryName: item.categoryName,
       kind: item.kind,
       color: COMPARISON_SERIES_COLORS[idx % COMPARISON_SERIES_COLORS.length],
-      coaInfo: item.coaInfo,
       totalPeriodAmount: item.totalPeriodAmount,
     }));
   }, [
@@ -485,9 +443,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     selectedFilterCategories,
     series.months,
     categoryKindLookup,
-    masterCategories,
-    coaList,
-    kprCoaMapping,
   ]);
 
   const selectedMonthData = useMemo(() => {
@@ -537,20 +492,15 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     return activeSet;
   }, [hoveredMonthPoint]);
 
-  // Compact deterministic payload for AI Performance Summary
+  // Compact deterministic payload for AI Performance Summary (100% Category-based, zero COA)
   const aiSummaryPayload = useMemo(() => {
     const sortedCategories = [...selectedFilterCategories]
       .sort((a, b) => a.localeCompare(b, 'id-ID'))
       .map((catName) => {
         const opt = categoryKindLookup.get(catName.toLowerCase().trim());
-        const coaInfo =
-          opt?.coaInfo ||
-          resolveCategoryCoaInfo(catName, masterCategories, coaList, kprCoaMapping);
         return {
           name: opt?.categoryName || catName,
           kind: opt?.kind || 'expense',
-          coaCode: coaInfo.coaCode,
-          coaName: coaInfo.coaName,
         };
       });
 
@@ -589,9 +539,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
     activePeriodMeta.badgeText,
     selectedFilterCategories,
     categoryKindLookup,
-    masterCategories,
-    coaList,
-    kprCoaMapping,
     filteredSeries,
   ]);
 
@@ -776,18 +723,10 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
   const searchLower = categorySearchQuery.trim().toLowerCase();
   const visibleIncomeOptions = filterCategoryGroups.income.filter(
-    (opt) =>
-      !searchLower ||
-      opt.categoryName.toLowerCase().includes(searchLower) ||
-      opt.coaInfo.coaCode.toLowerCase().includes(searchLower) ||
-      opt.coaInfo.coaName.toLowerCase().includes(searchLower)
+    (opt) => !searchLower || opt.categoryName.toLowerCase().includes(searchLower)
   );
   const visibleExpenseOptions = filterCategoryGroups.expense.filter(
-    (opt) =>
-      !searchLower ||
-      opt.categoryName.toLowerCase().includes(searchLower) ||
-      opt.coaInfo.coaCode.toLowerCase().includes(searchLower) ||
-      opt.coaInfo.coaName.toLowerCase().includes(searchLower)
+    (opt) => !searchLower || opt.categoryName.toLowerCase().includes(searchLower)
   );
 
   const filterButtonLabel =
@@ -838,13 +777,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               const isHoveredActive =
                 !hoveredMonthPoint ||
                 hoveredActiveCategorySet.has(cat.category.toLowerCase().trim());
-              const coaInfo = resolveCategoryCoaInfo(
-                cat.category,
-                masterCategories,
-                coaList,
-                kprCoaMapping,
-                kind
-              );
 
               return (
                 <div
@@ -874,16 +806,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       <CategoryIconBadge
                         categoryName={cat.category}
                         transactionType={kind}
-                        coaCode={coaInfo.coaCode}
                         categories={masterCategories}
-                        coaList={coaList}
                         size="xs"
                       />
-                      {!isPersonalMode && (
-                        <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
-                          [{coaInfo.coaCode}]
-                        </span>
-                      )}
                       <span
                         className={`truncate ${
                           isCatExpanded ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'
@@ -902,17 +827,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
                   {isCatExpanded && (
                     <div className="bg-slate-50/50">
-                      {!isPersonalMode && (
-                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
-                          <span className="font-mono font-bold text-blue-700">
-                            [{coaInfo.coaCode}] {coaInfo.coaName}
-                          </span>
-                          {' · '}
-                          <span className="font-semibold text-slate-700">{coaInfo.reportName}:</span>{' '}
-                          {coaInfo.reportExplanation}
-                        </div>
-                      )}
-
                       {cat.transactions.length === 0 ? (
                         <div className="px-3 py-2.5 text-xs text-slate-500">
                           Tidak ada rincian transaksi untuk kategori ini.
@@ -992,13 +906,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
             !hoveredMonthPoint ||
             hoveredActiveCategorySet.has(cat.category.toLowerCase().trim());
           const txCount = cat.transactions.length;
-          const coaInfo = resolveCategoryCoaInfo(
-            cat.category,
-            masterCategories,
-            coaList,
-            kprCoaMapping,
-            kind
-          );
 
           return (
             <div
@@ -1029,16 +936,9 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     <CategoryIconBadge
                       categoryName={cat.category}
                       transactionType={kind}
-                      coaCode={coaInfo.coaCode}
                       categories={masterCategories}
-                      coaList={coaList}
                       size="xs"
                     />
-                    {!isPersonalMode && (
-                      <span className="font-mono tabular-nums text-xs font-bold text-blue-700 shrink-0">
-                        [{coaInfo.coaCode}]
-                      </span>
-                    )}
                     <span
                       className={`truncate ${
                         isExpanded ? 'font-bold text-slate-900' : 'font-medium text-slate-700'
@@ -1067,15 +967,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
 
               {isExpanded && (
                 <div className="border-t border-slate-200 bg-white rounded-b-xl overflow-hidden">
-                  {!isPersonalMode && (
-                    <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 leading-snug">
-                      <span className="font-mono font-bold text-blue-700">
-                        [{coaInfo.coaCode}] {coaInfo.coaName}
-                      </span>
-                      {' · '}
-                      {coaInfo.reportExplanation}
-                    </div>
-                  )}
                   {txCount === 0 ? (
                     <div className="px-3 py-2.5 text-xs text-slate-500">
                       Tidak ada rincian transaksi untuk kategori ini.
@@ -1148,9 +1039,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              {isPersonalMode
-                ? 'Menghitung total Pemasukan dikurangi Pengeluaran & Bunga KPR per kategori. Transfer antar dompet dan pelunasan pokok utang dikecualikan agar sisa kas bersih tetap akurat.'
-                : 'Menghitung Pendapatan Operasional (COA 4xxx) dikurangi Beban Operasional & Bunga KPR (COA 5xxx). Transfer internal (1xxx) dan pelunasan pokok utang (2xxx) dikecualikan agar Laba Bersih tetap objektif.'}
+              Menghitung total Pemasukan dikurangi Pengeluaran &amp; Bunga KPR berbasis Master Kategori. Transfer antar dompet dan pelunasan pokok utang dikecualikan agar surplus bersih tetap objektif.
             </p>
           </div>
 
@@ -1236,11 +1125,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         type="text"
                         value={categorySearchQuery}
                         onChange={(e) => setCategorySearchQuery(e.target.value)}
-                        placeholder={
-                        isPersonalMode
-                          ? 'Cari nama kategori (mis. Makan, Gaji)...'
-                          : 'Cari nama kategori atau kode COA (mis. 5100)...'
-                      }
+                        placeholder="Cari nama kategori (mis. Makan, Gaji)..."
                         className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                       {categorySearchQuery && (
@@ -1320,11 +1205,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate leading-tight">{opt.categoryName}</p>
-                                    {!isPersonalMode && (
-                                      <p className="text-xs text-slate-500 font-mono truncate">
-                                        [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
-                                      </p>
-                                    )}
                                   </div>
                                 </div>
                                 {opt.periodTotal > 0 && (
@@ -1377,11 +1257,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate leading-tight">{opt.categoryName}</p>
-                                    {!isPersonalMode && (
-                                      <p className="text-xs text-slate-500 font-mono truncate">
-                                        [{opt.coaInfo.coaCode}] {opt.coaInfo.coaName}
-                                      </p>
-                                    )}
                                   </div>
                                 </div>
                                 {opt.periodTotal > 0 && (
@@ -1433,11 +1308,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                   Kategori Aktif ({selectedFilterCategories.length}):
                 </span>
                 {selectedFilterCategories.map((catName) => {
-                  const opt = categoryKindLookup.get(catName.toLowerCase().trim());
-                  const coaCode =
-                    opt?.coaInfo.coaCode ||
-                    resolveCategoryCoaInfo(catName, masterCategories, coaList, kprCoaMapping)
-                      .coaCode;
                   const isChipHoveredActive =
                     !hoveredMonthPoint ||
                     hoveredActiveCategorySet.has(catName.toLowerCase().trim());
@@ -1455,11 +1325,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                       }`}
                       title="Klik untuk hapus dari filter"
                     >
-                      {!isPersonalMode && (
-                        <span className="font-mono text-xs font-bold text-blue-700">
-                          [{coaCode}]
-                        </span>
-                      )}
                       <span>{catName}</span>
                       <X className="h-3 w-3 text-slate-500" />
                     </button>
@@ -1474,15 +1339,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 Reset ke Semua Kategori
               </button>
             </div>
-            {singleSelectedSeries && !isPersonalMode && (
-              <p className="text-xs text-slate-600">
-                <span className="font-mono font-bold text-blue-700">
-                  [{singleSelectedSeries.coaInfo.coaCode}] {singleSelectedSeries.coaInfo.coaName}
-                </span>
-                {' · '}
-                {singleSelectedSeries.coaInfo.reportExplanation}
-              </p>
-            )}
             {selectedFilterCategories.length > MAX_VISUAL_SERIES && (
               <p className="text-xs text-slate-500">
                 Menampilkan {MAX_VISUAL_SERIES} kategori dengan nominal terbesar pada grafik; KPI dan tabel tetap menghitung seluruh {selectedFilterCategories.length} kategori terpilih.
@@ -1665,9 +1521,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
               {activeChartSeries.length > 1
                 ? `Perbandingan Tren Kategori Terpilih (${activePeriodMeta.badgeText})`
                 : singleSelectedSeries
-                ? isPersonalMode
-                  ? `Tren Kategori: ${singleSelectedSeries.categoryName} (${activePeriodMeta.badgeText})`
-                  : `Tren Kategori: [${singleSelectedSeries.coaInfo.coaCode}] ${singleSelectedSeries.categoryName} (${activePeriodMeta.badgeText})`
+                ? `Tren Kategori: ${singleSelectedSeries.categoryName} (${activePeriodMeta.badgeText})`
                 : `Tren Pertumbuhan Laba Bersih (${activePeriodMeta.badgeText})`}
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -1804,11 +1658,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                       className="w-2.5 h-2.5 rounded-full shrink-0"
                                       style={{ backgroundColor: s.color }}
                                     />
-                                    {!isPersonalMode && (
-                                      <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
-                                        [{s.coaInfo.coaCode}]
-                                      </span>
-                                    )}
                                     <span className="font-semibold text-slate-800 truncate max-w-[130px]">
                                       {s.categoryName}
                                     </span>
@@ -1909,7 +1758,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                         key={s.dataKey}
                         type="monotone"
                         dataKey={s.dataKey}
-                        name={isPersonalMode ? s.categoryName : `[${s.coaInfo.coaCode}] ${s.categoryName}`}
+                        name={s.categoryName}
                         stroke={s.color}
                         strokeOpacity={isSeriesActiveInHoveredMonth ? 1 : 0.14}
                         strokeWidth={
@@ -2049,11 +1898,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: s.color }}
                   />
-                  {!isPersonalMode && (
-                    <span className="font-mono text-xs font-bold text-slate-500">
-                      [{s.coaInfo.coaCode}]
-                    </span>
-                  )}
                   <span className="truncate max-w-[140px]">{s.categoryName}</span>
                   {hoveredSeriesVal !== null && (
                     <span className="font-mono tabular-nums text-xs font-bold text-slate-900 pl-0.5">
@@ -2171,11 +2015,6 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                   className="w-2.5 h-2.5 rounded-xs shrink-0"
                                   style={{ backgroundColor: s.color }}
                                 />
-                                {!isPersonalMode && (
-                                  <span className="font-mono text-xs font-bold text-slate-500 shrink-0">
-                                    [{s.coaInfo.coaCode}]
-                                  </span>
-                                )}
                                 <span className="text-slate-700 font-medium truncate max-w-[130px]">
                                   {s.categoryName}
                                 </span>
@@ -2241,7 +2080,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                   <Bar
                     key={`bar-${s.dataKey}`}
                     dataKey={s.dataKey}
-                    name={isPersonalMode ? s.categoryName : `[${s.coaInfo.coaCode}] ${s.categoryName}`}
+                    name={s.categoryName}
                     fill={s.color}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={monthsCount > 8 ? 16 : 26}
@@ -2315,9 +2154,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                 {isCategoryFilterActive && ' (Terfilter)'}
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                {isPersonalMode
-                  ? 'Klik baris bulan untuk menampilkan rincian kategori dan transaksi pemicunya.'
-                  : 'Klik baris bulan untuk menampilkan rincian kategori, kode COA, dan transaksi pemicunya.'}
+                Klik baris bulan untuk menampilkan rincian kategori dan transaksi pemicunya.
               </p>
             </div>
             <span className="text-xs font-semibold text-slate-500 shrink-0">
@@ -2432,9 +2269,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                                 <div>
                                   <p className="text-xs font-black text-slate-900">
-                                    {isPersonalMode
-                                      ? `Rincian Kategori & Transaksi: ${m.fullMonthLabel}`
-                                      : `Rincian Kategori, COA & Transaksi: ${m.fullMonthLabel}`}
+                                    Rincian Kategori &amp; Transaksi: {m.fullMonthLabel}
                                   </p>
                                   <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
                                     {formatterIDR.format(m.totalIncome)} −{' '}
@@ -2452,9 +2287,7 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
                                       {formatterIDR.format(Math.abs(m.netProfitLoss))}
                                     </span>
                                     <span className="font-sans text-slate-500 ml-2">
-                                      {isPersonalMode
-                                        ? '· Klik kategori untuk buka rincian transaksi'
-                                        : '· Klik kategori untuk buka penjelasan COA & transaksi'}
+                                      · Klik kategori untuk buka rincian transaksi
                                     </span>
                                   </p>
                                 </div>
@@ -2520,21 +2353,18 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           </div>
         </div>
 
-        {/* Right: Selected Month Category Breakdown + COA & Inline Transaction Drilldown */}
+        {/* Right: Selected Month Category Breakdown + Inline Transaction Drilldown */}
         <div className="xl:col-span-5 bg-white p-5 rounded-xl border border-slate-200 space-y-5">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
             <div>
               <p className="text-xs font-bold text-blue-700">
-                {isPersonalMode ? 'Rincian Kategori Bulan Terpilih' : 'Rincian Kategori & COA Bulan Terpilih'}
+                Rincian Kategori Bulan Terpilih
               </p>
               <h4 className="text-base font-black text-slate-900 mt-0.5">
                 {selectedMonthData.fullMonthLabel}
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                {selectedMonthData.txCount} transaksi tercatat ·{' '}
-                {isPersonalMode
-                  ? 'Klik kategori untuk lihat rincian transaksi'
-                  : 'Klik kategori untuk lihat pos COA & transaksi'}
+                {selectedMonthData.txCount} transaksi tercatat · Klik kategori untuk lihat rincian transaksi
               </p>
               {hoveredMonthPoint && (
                 <p className="text-xs font-semibold text-blue-700 mt-1">
@@ -2635,29 +2465,24 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
             </p>
           </div>
 
-          {/* Compact Accounting Guide: How Master Categories & COA connect to this report (Advanced Mode only) */}
-          {!isPersonalMode && (
+          {/* Compact Category Guide */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2 text-xs text-slate-600">
             <div className="flex items-center gap-1.5 font-extrabold text-slate-800">
               <Info className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-              <span>Cara Membaca Keterkaitan Kategori & COA di Laporan Ini</span>
+              <span>Cara Membaca Pengelompokan Kategori di Laporan Ini</span>
             </div>
             <ul className="space-y-1 leading-relaxed">
               <li>
-                <span className="font-mono font-bold text-emerald-700">[4100–4400]</span>{' '}
-                <strong className="text-slate-800">Pendapatan Operasional:</strong> Gaji, usaha sampingan, bunga bank, dan hasil investasi yang menambah Laba Bersih.
+                <strong className="text-emerald-700">Pendapatan Operasional:</strong> Gaji, usaha, dividen, bunga bank, dan keuntungan penjualan investasi yang menambah surplus.
               </li>
               <li>
-                <span className="font-mono font-bold text-amber-700">[5100–5960]</span>{' '}
-                <strong className="text-slate-800">Beban Operasional:</strong> Konsumsi, tagihan, transportasi, bunga KPR (<span className="font-mono">[5810]</span>), dan penyusutan non-kas (<span className="font-mono">[5950/5960]</span>).
+                <strong className="text-amber-700">Beban Operasional &amp; Non-Kas:</strong> Pengeluaran harian, tagihan, porsi bunga KPR/pinjaman, penyusutan aset tetap, dan akrual bunga berjalan.
               </li>
               <li>
-                <span className="font-mono font-bold text-slate-600">[1xxx–3xxx]</span>{' '}
-                <strong className="text-slate-800">Pos Neraca (Dikecualikan):</strong> Transfer antar akun, alokasi dana darurat/investasi, serta pelunasan pokok utang/KPR dicatat langsung di Neraca agar Laba-Rugi tetap murni.
+                <strong className="text-slate-800">Pos Neraca (Dikecualikan):</strong> Transfer antar dompet, alokasi dana darurat/investasi, serta pelunasan pokok utang dicatat di Neraca agar Laba-Rugi tetap murni.
               </li>
             </ul>
           </div>
-          )}
         </div>
       </div>
     </div>

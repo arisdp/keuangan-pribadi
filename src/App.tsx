@@ -97,7 +97,6 @@ import {
   WorkspaceRole,
 } from './types';
 import { getUiModeCopy } from './utils/navigationAndMode';
-import { buildJournalLedger } from './utils/accountingLedger';
 import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
 import {
   DEFAULT_KPR_COA_MAPPING,
@@ -123,8 +122,13 @@ import {
   DEFAULT_CATEGORY_HIERARCHY,
   mergeMissingDefaultCategories,
   normalizeCanonicalCategoryName,
+  resolveCategoryIdByName,
   saveStoredCategories
 } from './categoryHierarchy';
+import {
+  CURRENT_CATEGORY_MIGRATION_VERSION,
+  migrateWorkspaceToCategorySingleReference,
+} from './utils/categoryMigrationEngine';
 
 const LoginScreen = lazy(() =>
   import('./components/layout/LoginScreen').then((m) => ({ default: m.LoginScreen }))
@@ -388,6 +392,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   );
   const [fxRates, setFxRates] = useState<Record<string, number>>(DEFAULT_FX_RATES_TO_IDR);
   const [uiMode, setUiMode] = useState<AppUiMode>('personal');
+  const [categoryMigrationVersion, setCategoryMigrationVersion] = useState<number>(
+    CURRENT_CATEGORY_MIGRATION_VERSION
+  );
   const [offlinePendingCount, setOfflinePendingCount] = useState<number>(0);
 
   // Hydrate user-scoped preferences (local cache before Postgres authoritative hydration) and offline queue
@@ -595,12 +602,15 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         const txDate = `${currentYM}-${scheduledDayStr}`;
 
         const normalizedRecAmt = normalizeAbsAmount(rec.amount);
+        const recCatId =
+          rec.categoryId || resolveCategoryIdByName(rec.category, masterCategories, rec.type);
         const newTx: Transaction = {
           id: `tx-rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
           date: txDate,
           accountId: rec.accountId,
           type: rec.type,
           category: rec.category,
+          ...(recCatId ? { categoryId: recCatId } : {}),
           description: `[Jadwal Otomatis] ${rec.title}${rec.description ? ` - ${rec.description}` : ''}`,
           amount: normalizedRecAmt,
         };
@@ -678,7 +688,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         items: [
           {
             id: 'master-categories',
-            label: uiMode === 'personal' ? 'Master Kategori' : 'Master Kategori & COA',
+            label: 'Master Kategori',
             icon: FolderTree,
           },
         ],
@@ -746,25 +756,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const [showSecurityModal, setShowSecurityModal] = useState<boolean>(false);
   const [showAuditLogModal, setShowAuditLogModal] = useState<boolean>(false);
 
-  // Lazy General Ledger computation: only build full double-entry journal lines when viewing Reports,
-  // Advanced Accounts GL, Accounting Integrity Audit, or Backup export — zero cost on Dashboard/Transactions.
-  const computeFreshJournalLedger = () =>
-    buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments);
-
-  const needsUiJournalLedger =
-    activeTab === 'reports' ||
-    (activeTab === 'accounts' && uiMode === 'advanced') ||
-    showIntegrityModal ||
-    showBackupModal;
-
-  const journalLedger = useMemo(
-    () =>
-      needsUiJournalLedger
-        ? buildJournalLedger(transactions, accounts, coaList, debts, masterCategories, investments)
-        : { entries: [], lines: [] },
-    [needsUiJournalLedger, transactions, accounts, coaList, debts, masterCategories, investments]
-  );
-
   // Sync centralized audit logger active tenant scope
   useEffect(() => {
     const activeUserId = currentUser
@@ -831,14 +822,34 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       },
     });
 
+    const rawRestoredCategories = Array.isArray(restoredData.masterCategories)
+      ? mergeMissingDefaultCategories(restoredData.masterCategories)
+      : masterCategories;
+    const migratedRestore = migrateWorkspaceToCategorySingleReference({
+      masterCategories: rawRestoredCategories,
+      transactions: Array.isArray(restoredData.transactions)
+        ? restoredData.transactions
+        : transactions,
+      budgets: Array.isArray(restoredData.budgets) ? restoredData.budgets : budgets,
+      recurringTransactions: Array.isArray(restoredData.recurringTransactions)
+        ? restoredData.recurringTransactions
+        : recurringTransactions,
+      savingsGoals: Array.isArray(restoredData.savingsGoals)
+        ? restoredData.savingsGoals
+        : savingsGoals,
+      categorizationRules: Array.isArray(restoredData.categorizationRules)
+        ? restoredData.categorizationRules
+        : categorizationRules,
+    });
+
     if (Array.isArray(restoredData.transactions)) {
-      setTransactions(restoredData.transactions);
+      setTransactions(migratedRestore.transactions);
     }
     if (Array.isArray(restoredData.accounts)) {
       setAccounts(restoredData.accounts);
     }
     if (Array.isArray(restoredData.budgets)) {
-      setBudgets(restoredData.budgets);
+      setBudgets(migratedRestore.budgets);
     }
     if (Array.isArray(restoredData.debts)) {
       setDebts(restoredData.debts);
@@ -855,17 +866,17 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     if (Array.isArray(restoredData.emergencyTransactions)) {
       setEmergencyTransactions(restoredData.emergencyTransactions);
     }
-    if (Array.isArray(restoredData.masterCategories)) {
-      const mergedCats = mergeMissingDefaultCategories(restoredData.masterCategories);
-      setMasterCategories(mergedCats);
-      saveStoredCategories(mergedCats);
+    if (Array.isArray(restoredData.masterCategories) || migratedRestore.report.changed) {
+      setMasterCategories(migratedRestore.masterCategories);
+      saveStoredCategories(migratedRestore.masterCategories);
     }
     if (Array.isArray(restoredData.recurringTransactions)) {
-      setRecurringTransactions(restoredData.recurringTransactions);
+      setRecurringTransactions(migratedRestore.recurringTransactions);
     }
     if (Array.isArray(restoredData.savingsGoals)) {
-      setSavingsGoals(restoredData.savingsGoals);
+      setSavingsGoals(migratedRestore.savingsGoals);
     }
+    setCategoryMigrationVersion(migratedRestore.migrationVersion);
     if (Array.isArray(restoredData.coaList)) {
       hydrateMasterCoaAndLogs(
         mergeMissingDefaultCoas(restoredData.coaList),
@@ -896,7 +907,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       setAuditPreparationItems(restoredData.auditPreparationItems);
     }
     if (Array.isArray(restoredData.categorizationRules)) {
-      setCategorizationRules(restoredData.categorizationRules);
+      setCategorizationRules(migratedRestore.categorizationRules);
     }
     if (restoredData.fxRates && typeof restoredData.fxRates === 'object') {
       setFxRates(normalizeFxRates(restoredData.fxRates));
@@ -919,9 +930,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   }, [currentUser]);
 
   const applySyncPackage = (pkg: Record<string, any>) => {
-    const nextTransactions = Array.isArray(pkg.transactions) ? pkg.transactions : [];
+    const rawTransactions = Array.isArray(pkg.transactions) ? pkg.transactions : [];
     const rawAccounts = Array.isArray(pkg.accounts) ? pkg.accounts : [];
-    const nextBudgets = Array.isArray(pkg.budgets) ? pkg.budgets : [];
+    const rawBudgets = Array.isArray(pkg.budgets) ? pkg.budgets : [];
     const nextDebts = Array.isArray(pkg.debts) ? pkg.debts : [];
     const nextInvestments = Array.isArray(pkg.investments) ? pkg.investments : [];
     const nextFixedAssets = syncKprDebtsToFixedAssets(
@@ -930,13 +941,35 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     );
     const nextEmergencyConfig = pkg.emergencyConfig || { jobStability: 'medium', dependents: 0, monthlyExpense: 0 };
     const nextEmergencyTxs = Array.isArray(pkg.emergencyTransactions) ? pkg.emergencyTransactions : [];
-    const nextRecurring = Array.isArray(pkg.recurringTransactions) ? pkg.recurringTransactions : [];
-    const nextSavingsGoals = Array.isArray(pkg.savingsGoals) ? pkg.savingsGoals : [];
+    const rawRecurring = Array.isArray(pkg.recurringTransactions) ? pkg.recurringTransactions : [];
+    const rawSavingsGoals = Array.isArray(pkg.savingsGoals) ? pkg.savingsGoals : [];
 
-    const nextMasterCategories =
+    const rawMasterCategories =
       Array.isArray(pkg.masterCategories) && pkg.masterCategories.length > 0
         ? mergeMissingDefaultCategories(pkg.masterCategories)
         : DEFAULT_CATEGORY_HIERARCHY;
+    const rawCategorizationRules: CategorizationRule[] = Array.isArray(pkg.categorizationRules)
+      ? pkg.categorizationRules
+      : categorizationRules;
+
+    // Idempotent Category-First Single Reference migration (backfills categoryId & financialImpact for existing DB data)
+    const migration = migrateWorkspaceToCategorySingleReference({
+      masterCategories: rawMasterCategories,
+      transactions: rawTransactions,
+      budgets: rawBudgets,
+      recurringTransactions: rawRecurring,
+      savingsGoals: rawSavingsGoals,
+      categorizationRules: rawCategorizationRules,
+    });
+    const nextTransactions = migration.transactions;
+    const nextBudgets = migration.budgets;
+    const nextRecurring = migration.recurringTransactions;
+    const nextSavingsGoals = migration.savingsGoals;
+    const nextMasterCategories = migration.masterCategories;
+    const migratedCategorizationRules = migration.categorizationRules;
+    const incomingMigrationVer = Number(pkg.categoryMigrationVersion ?? 0);
+    const needsCategoryMigrationSync =
+      migration.report.changed || incomingMigrationVer < CURRENT_CATEGORY_MIGRATION_VERSION;
     const nextKprPresets =
       Array.isArray(pkg.kprPresets) && pkg.kprPresets.length > 0
         ? pkg.kprPresets
@@ -1000,15 +1033,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     const nextMonthlyClosings = Array.isArray(pkg.monthlyClosings) ? pkg.monthlyClosings : [];
     const nextSourceDocuments = Array.isArray(pkg.sourceDocuments) ? pkg.sourceDocuments : [];
     const nextAuditPreparationItems = Array.isArray(pkg.auditPreparationItems) ? pkg.auditPreparationItems : [];
-    const nextCategorizationRules: CategorizationRule[] = Array.isArray(pkg.categorizationRules)
-      ? pkg.categorizationRules
-      : categorizationRules;
+    const nextCategorizationRules: CategorizationRule[] = migratedCategorizationRules;
     const nextFxRates: Record<string, number> =
       pkg.fxRates && typeof pkg.fxRates === 'object'
         ? normalizeFxRates(pkg.fxRates)
         : fxRates;
     const nextUiMode: AppUiMode =
       pkg.uiMode === 'personal' || pkg.uiMode === 'advanced' ? pkg.uiMode : uiMode;
+    setCategoryMigrationVersion(CURRENT_CATEGORY_MIGRATION_VERSION);
 
     setTransactions(nextTransactions);
     setAccounts(nextAccounts);
@@ -1079,6 +1111,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       categorizationRules: nextCategorizationRules,
       fxRates: nextFxRates,
       uiMode: nextUiMode,
+      categoryMigrationVersion: CURRENT_CATEGORY_MIGRATION_VERSION,
+      _needsCategoryMigrationSync: needsCategoryMigrationSync,
     };
   };
 
@@ -1269,26 +1303,16 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 };
               })();
 
-          const applied = applySyncPackage(starterPkg);
+          const { _needsCategoryMigrationSync: _ignoreSeedMig, ...applied } = applySyncPackage(starterPkg);
           const payloadToSave = {
             ...applied,
             userFullName: currentUser.fullName,
             username: currentUser.username,
           };
-          const initialLedger = buildJournalLedger(
-            applied.transactions,
-            applied.accounts,
-            applied.coaList,
-            applied.debts,
-            applied.masterCategories,
-            applied.investments
-          );
           lastPgSyncSignatureRef.current = `${activeUserId}:${computeSyncDomainFingerprints(payloadToSave).compactSignature}`;
           const seedRes = await syncToPostgres(
             {
               ...payloadToSave,
-              journalEntries: initialLedger.entries,
-              journalLines: initialLedger.lines,
               ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
             },
             activeUserId
@@ -1316,8 +1340,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           transactions: rehydratedTxs,
           accounts: localMigration.accounts,
         });
+        const { _needsCategoryMigrationSync, ...appliedSyncData } = applied;
         const hydratedPayload = {
-          ...applied,
+          ...appliedSyncData,
           userFullName: currentUser.fullName,
           username: currentUser.username,
         };
@@ -1329,16 +1354,20 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           };
           // Leave signature empty so the debounced sync uploads merged numbers encrypted to PostgreSQL immediately
           lastPgSyncSignatureRef.current = '';
+        } else if (_needsCategoryMigrationSync) {
+          pendingLegacyLocalMigrationRef.current = null;
+          if (localMigration.hadLegacyLocalVault) {
+            clearLegacyLocalAccountNumberVault(activeUserId);
+          }
+          // Persist one-time idempotent categoryId & financialImpact backfill to PostgreSQL
+          lastPgSyncSignatureRef.current = '';
         } else {
           pendingLegacyLocalMigrationRef.current = null;
           if (localMigration.hadLegacyLocalVault) {
             // DB already holds authoritative encrypted numbers; clear stale local vault
             clearLegacyLocalAccountNumberVault(activeUserId);
           }
-          lastPgSyncSignatureRef.current =
-            Array.isArray(pgData.journalEntries) && Array.isArray(pgData.journalLines)
-              ? `${activeUserId}:${computeSyncDomainFingerprints(hydratedPayload).compactSignature}`
-              : '';
+          lastPgSyncSignatureRef.current = `${activeUserId}:${computeSyncDomainFingerprints(hydratedPayload).compactSignature}`;
         }
         setIsPgHydrated(true);
 
@@ -1403,6 +1432,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       categorizationRules,
       fxRates,
       uiMode,
+      categoryMigrationVersion,
       userFullName: currentUser?.fullName || '',
       username: currentUser?.username || '',
     }),
@@ -1430,6 +1460,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       categorizationRules,
       fxRates,
       uiMode,
+      categoryMigrationVersion,
       currentUser,
     ]
   );
@@ -1440,7 +1471,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     isPgHydrated,
     pgHydrationError,
     payload: syncPayloadMemo,
-    getJournalLedger: computeFreshJournalLedger,
     lastPgSyncSignatureRef,
     syncRevisionRef,
     pendingLegacyLocalMigrationRef,
@@ -1513,12 +1543,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     const activeUserId = currentUser.uid || `user-${currentUser.username}`;
     setIsResolvingConflict(true);
     try {
-      const freshLedger = computeFreshJournalLedger();
       const res = await syncToPostgres(
         {
           ...syncPayloadMemo,
-          journalEntries: freshLedger.entries,
-          journalLines: freshLedger.lines,
           ...(pgSyncMeta?.truncated && pgSyncMeta.windowSinceDate
             ? { syncWindowSinceDate: pgSyncMeta.windowSinceDate }
             : {}),
@@ -1618,6 +1645,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     accounts,
     debts,
     investments,
+    masterCategories,
     coaList,
     kprCoaMapping,
     monthlyClosings,
@@ -1660,20 +1688,20 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           ? `etx-imp-${nowTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`
           : undefined;
 
+      const importedCatId = resolveCategoryIdByName(row.category, masterCategories, row.type);
       const tx: Transaction = {
         id: txId,
         date: row.date,
         accountId: row.accountId,
         type: row.type,
         category: row.category,
+        ...(importedCatId ? { categoryId: importedCatId } : {}),
         description: row.description.trim() || row.category,
         amount: amt,
         ...(linkedEmergencyTxId ? { linkedEmergencyTxId } : {}),
         ...(row.isReimbursable ? { isReimbursable: true } : {}),
         ...(row.reimbursementStatus ? { reimbursementStatus: row.reimbursementStatus } : {}),
         ...(row.reimbursementCounterparty ? { reimbursementCounterparty: row.reimbursementCounterparty } : {}),
-        ...(row.coaDebitCode ? { coaDebitCode: row.coaDebitCode } : {}),
-        ...(row.coaCreditCode ? { coaCreditCode: row.coaCreditCode } : {}),
         ...(row.matchedRuleId ? { matchedRuleId: row.matchedRuleId } : {}),
       };
 
@@ -1773,7 +1801,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       return { ok: false, error: msg };
     }
 
-    const res = applySingleTransactionEdit(currentState, txId, patch);
+    const res = applySingleTransactionEdit(currentState, txId, patch, masterCategories);
     if (!res.ok || !res.nextState || !res.updatedTx) {
       return { ok: false, error: res.error || 'Gagal memperbarui transaksi.' };
     }
@@ -1927,6 +1955,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     const normalizedAdminFee = Number.isFinite(rawFee) && rawFee > 0 ? Math.abs(rawFee) : 0;
     if (!fromAcc || !toAcc || normalizedTransferAmt <= 0) return false;
 
+    const transferCatId = resolveCategoryIdByName('Transfer Antar Akun', masterCategories, 'asset');
     const outTx: Transaction = {
       id: outTxId,
       date: dateStr,
@@ -1934,6 +1963,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       linkedAccountId: toAccountId,
       type: 'expense',
       category: 'Mutasi Keluar',
+      ...(transferCatId ? { categoryId: transferCatId } : {}),
       description: `${description} (Ke ${toAcc.name})`,
       amount: normalizedTransferAmt,
     };
@@ -1945,18 +1975,21 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       linkedAccountId: fromAccountId,
       type: 'income',
       category: 'Mutasi Masuk',
+      ...(transferCatId ? { categoryId: transferCatId } : {}),
       description: `${description} (Dari ${fromAcc.name})`,
       amount: normalizedTransferAmt,
     };
 
     const createdTxs: Transaction[] = [outTx, inTx];
     if (normalizedAdminFee > 0) {
+      const feeCatId = resolveCategoryIdByName('Biaya Admin', masterCategories, 'expense');
       const feeTx: Transaction = {
         id: `${generateUniqueId('tx')}-fee`,
         date: dateStr,
         accountId: fromAccountId,
         type: 'expense',
         category: 'Biaya Admin',
+        ...(feeCatId ? { categoryId: feeCatId } : {}),
         description: `Biaya Admin ${description} (Ke ${toAcc.name})`,
         amount: normalizedAdminFee,
       };
@@ -1971,16 +2004,24 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   // Handlers for Recurring Transactions
   const handleAddRecurringTransaction = (recData: Omit<RecurringTransaction, 'id'>) => {
+    const recCatId =
+      recData.categoryId ||
+      resolveCategoryIdByName(recData.category, masterCategories, recData.type);
     const newRec: RecurringTransaction = {
       ...recData,
+      ...(recCatId ? { categoryId: recCatId } : {}),
       id: generateUniqueId('rec'),
     };
     setRecurringTransactions((prev) => [...prev, newRec]);
   };
 
   const handleUpdateRecurringTransaction = (updatedRec: RecurringTransaction) => {
+    const recCatId =
+      updatedRec.categoryId ||
+      resolveCategoryIdByName(updatedRec.category, masterCategories, updatedRec.type);
+    const enriched = recCatId ? { ...updatedRec, categoryId: recCatId } : updatedRec;
     setRecurringTransactions((prev) =>
-      prev.map((r) => (r.id === updatedRec.id ? updatedRec : r))
+      prev.map((r) => (r.id === updatedRec.id ? enriched : r))
     );
   };
 
@@ -2061,12 +2102,16 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     );
     if (effectiveAmount <= 0) return false;
 
+    const recPayCatId =
+      target.categoryId ||
+      resolveCategoryIdByName(target.category, masterCategories, target.type);
     const newTx: Transaction = {
       id: generateUniqueId('tx-rec'),
       date: dateStr,
       accountId: effectiveAccountId,
       type: target.type,
       category: target.category,
+      ...(recPayCatId ? { categoryId: recPayCatId } : {}),
       description: `[Jadwal Otomatis] ${target.title}${target.description ? ` - ${target.description}` : ''}`,
       amount: effectiveAmount,
     };
@@ -2099,7 +2144,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             skippedLocked += 1;
             return tx;
           }
-          return { ...tx, category: newCat };
+          const nextCatId = resolveCategoryIdByName(newCat, masterCategories, tx.type);
+          return { ...tx, category: newCat, ...(nextCatId ? { categoryId: nextCatId } : {}) };
         }
         return tx;
       })
@@ -2192,7 +2238,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   };
 
   const handleApplyRulesRetroactively = (): number => {
-    const res = applyCategorizationRulesToTransactions(transactions, categorizationRules);
+    const res = applyCategorizationRulesToTransactions(transactions, categorizationRules, {
+      masterCategories,
+    });
     if (res.updatedCount > 0) {
       setTransactions(res.transactions);
     }
@@ -2203,7 +2251,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     selectedIds: string[],
     patch: BulkEditTransactionPatch
   ): number => {
-    const res = applyBulkEditToTransactions(transactions, selectedIds, patch);
+    const res = applyBulkEditToTransactions(
+      transactions,
+      selectedIds,
+      patch,
+      new Date().toISOString(),
+      masterCategories
+    );
     if (res.updatedCount > 0) {
       setTransactions(res.transactions);
       // If accountId changed on any selected row, recompute account balances cleanly
@@ -2280,7 +2334,12 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   };
 
   const handleSettleReimbursement = (sourceTx: Transaction, receivingAccountId: string) => {
-    const built = buildReimbursementSettlement(sourceTx, receivingAccountId);
+    const built = buildReimbursementSettlement(
+      sourceTx,
+      receivingAccountId,
+      toLocalYYYYMMDD(),
+      masterCategories
+    );
     const settlementId = generateUniqueId('tx-reimb');
     const ok = handleAddTransaction({
       id: settlementId,
@@ -2301,7 +2360,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       showToast({
         type: 'success',
         title: 'Talangan Lunas & Dicatat',
-        message: `Penggantian ${formatCurrencyIDR(Math.abs(sourceTx.amount))} masuk ke dompet (Cr 1150 Piutang).`,
+        message: `Penggantian ${formatCurrencyIDR(Math.abs(sourceTx.amount))} masuk ke dompet (Piutang Talangan Lunas).`,
       });
     }
   };
@@ -2486,6 +2545,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   } = useBudgetAndEmergencyHandlers({
     budgets,
     setBudgets,
+    masterCategories,
     accounts,
     transactions,
     monthlyClosings,
@@ -2513,6 +2573,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     debts,
     transactions,
     fixedAssets,
+    masterCategories,
     coaList,
     monthlyClosings,
     setInvestments,
@@ -2533,6 +2594,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     accounts,
     debts,
     transactions,
+    masterCategories,
     coaList,
     kprCoaMapping,
     monthlyClosings,
@@ -2551,6 +2613,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   } = useAdjustingEntryHandlers({
     accounts,
     transactions,
+    masterCategories,
     coaList,
     monthlyClosings,
     setAccounts,
@@ -2563,15 +2626,25 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   // AI suggestion application handler
   const handleApplyBudgetSuggestion = (category: string, recommendedLimit: number) => {
+    const resolvedCatId = resolveCategoryIdByName(category, masterCategories, 'expense');
     setBudgets((prev) => {
-      const exists = prev.some((b) => b.category.toLowerCase() === category.toLowerCase());
+      const exists = prev.some(
+        (b) =>
+          (resolvedCatId && b.categoryId && b.categoryId === resolvedCatId) ||
+          b.category.toLowerCase() === category.toLowerCase()
+      );
       if (exists) {
         return prev.map((b) =>
-          b.category.toLowerCase() === category.toLowerCase() ? { ...b, limit: recommendedLimit } : b
+          (resolvedCatId && b.categoryId && b.categoryId === resolvedCatId) ||
+          b.category.toLowerCase() === category.toLowerCase()
+            ? { ...b, limit: recommendedLimit, ...(resolvedCatId ? { categoryId: resolvedCatId } : {}) }
+            : b
         );
       } else {
-        // Add if not exist
-        return [...prev, { category, type: 'expense', limit: recommendedLimit }];
+        return [
+          ...prev,
+          { category, ...(resolvedCatId ? { categoryId: resolvedCatId } : {}), type: 'expense', limit: recommendedLimit },
+        ];
       }
     });
   };
@@ -2597,8 +2670,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         if (existingIdx !== undefined) {
           next[existingIdx] = { ...next[existingIdx], limit: cleanLimit };
         } else {
+          const sugCatId = resolveCategoryIdByName(cleanCat, masterCategories, 'expense');
           indexByLower.set(lower, next.length);
-          next.push({ category: cleanCat, type: 'expense', limit: cleanLimit });
+          next.push({
+            category: cleanCat,
+            ...(sugCatId ? { categoryId: sugCatId } : {}),
+            type: 'expense',
+            limit: cleanLimit,
+          });
         }
       });
 
@@ -2628,7 +2707,16 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             : b
         );
       }
-      return [...prev, { category: cleanCat, type: params.budgetType, limit: cleanLimit }];
+      const goalCatId = resolveCategoryIdByName(cleanCat, masterCategories, params.budgetType);
+      return [
+        ...prev,
+        {
+          category: cleanCat,
+          ...(goalCatId ? { categoryId: goalCatId } : {}),
+          type: params.budgetType,
+          limit: cleanLimit,
+        },
+      ];
     });
 
     if (params.investmentGoalId) {
@@ -2676,7 +2764,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             source: 'Penggabungan Kategori AI',
           },
         ];
-        return { ...t, category: cleanTarget, categoryHistory: nextHistory };
+        const nextTargetId = resolveCategoryIdByName(cleanTarget, masterCategories, t.type);
+        return {
+          ...t,
+          category: cleanTarget,
+          ...(nextTargetId ? { categoryId: nextTargetId } : {}),
+          categoryHistory: nextHistory,
+        };
       })
     );
 
@@ -2695,22 +2789,47 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       });
 
       const targetLower = cleanTarget.toLowerCase();
+      const targetBudgetCatId = resolveCategoryIdByName(cleanTarget, masterCategories, inferredType);
       const hasTarget = remaining.some((b) => String(b.category || '').trim().toLowerCase() === targetLower);
 
       if (hasTarget) {
         return remaining.map((b) =>
           String(b.category || '').trim().toLowerCase() === targetLower
-            ? { ...b, limit: (Number(b.limit) || 0) + extraLimit }
+            ? {
+                ...b,
+                limit: (Number(b.limit) || 0) + extraLimit,
+                ...(targetBudgetCatId ? { categoryId: targetBudgetCatId } : {}),
+              }
             : b
         );
       }
 
       if (extraLimit > 0) {
-        return [...remaining, { category: cleanTarget, type: inferredType, limit: extraLimit }];
+        return [
+          ...remaining,
+          {
+            category: cleanTarget,
+            ...(targetBudgetCatId ? { categoryId: targetBudgetCatId } : {}),
+            type: inferredType,
+            limit: extraLimit,
+          },
+        ];
       }
 
       return remaining;
     });
+
+    setRecurringTransactions((prev) =>
+      prev.map((r) => {
+        if (!sourceLowerSet.has(String(r.category || '').trim().toLowerCase())) return r;
+        const nextCatId = resolveCategoryIdByName(cleanTarget, masterCategories, r.type);
+        return {
+          ...r,
+          category: cleanTarget,
+          ...(nextCatId ? { categoryId: nextCatId } : {}),
+        };
+      })
+    );
 
     showToast({
       type: 'success',
@@ -2874,7 +2993,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             source: 'Smart Cleanup',
           },
         ];
-        return { ...t, category: cleanTarget, categoryHistory: nextHistory };
+        const nextCatId = resolveCategoryIdByName(cleanTarget, masterCategories, t.type);
+        return {
+          ...t,
+          category: cleanTarget,
+          ...(nextCatId ? { categoryId: nextCatId } : {}),
+          categoryHistory: nextHistory,
+        };
       })
     );
 
@@ -2934,7 +3059,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             source: 'Smart Cleanup Massal',
           },
         ];
-        return { ...t, category: nextTarget, categoryHistory: nextHistory };
+        const nextCatId = resolveCategoryIdByName(nextTarget, masterCategories, t.type);
+        return {
+          ...t,
+          category: nextTarget,
+          ...(nextCatId ? { categoryId: nextCatId } : {}),
+          categoryHistory: nextHistory,
+        };
       })
     );
 
@@ -3550,7 +3681,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                   <AccountsTab
                     accounts={accountsWithIcons}
                     transactions={transactions}
-                    journalLines={journalLedger.lines}
+                    journalLines={[]}
                     coaList={coaList}
                     onUpdateAccounts={setAccounts}
                     uiMode={uiMode}
@@ -3689,16 +3820,67 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     }}
                     onReassignTransactionCategory={(txId, newCategory) => {
                       setTransactions((prev) =>
-                        prev.map((t) => (t.id === txId ? { ...t, category: newCategory } : t))
+                        prev.map((t) => {
+                          if (t.id !== txId) return t;
+                          const nextCatId = resolveCategoryIdByName(
+                            newCategory,
+                            masterCategories,
+                            t.type
+                          );
+                          return {
+                            ...t,
+                            category: newCategory,
+                            ...(nextCatId ? { categoryId: nextCatId } : {}),
+                          };
+                        })
                       );
                     }}
                     onBulkMoveTransactions={(sourceCategories, targetCategory) => {
+                      const sourceSet = new Set(sourceCategories.map((c) => c.trim().toLowerCase()));
                       setTransactions((prev) =>
-                        prev.map((t) =>
-                          sourceCategories.includes(t.category)
-                            ? { ...t, category: targetCategory }
-                            : t
-                        )
+                        prev.map((t) => {
+                          if (!sourceSet.has((t.category || '').trim().toLowerCase())) return t;
+                          const nextCatId = resolveCategoryIdByName(
+                            targetCategory,
+                            masterCategories,
+                            t.type
+                          );
+                          return {
+                            ...t,
+                            category: targetCategory,
+                            ...(nextCatId ? { categoryId: nextCatId } : {}),
+                          };
+                        })
+                      );
+                      setBudgets((prev) =>
+                        prev.map((b) => {
+                          if (!sourceSet.has((b.category || '').trim().toLowerCase())) return b;
+                          const nextCatId = resolveCategoryIdByName(
+                            targetCategory,
+                            masterCategories,
+                            b.type
+                          );
+                          return {
+                            ...b,
+                            category: targetCategory,
+                            ...(nextCatId ? { categoryId: nextCatId } : {}),
+                          };
+                        })
+                      );
+                      setRecurringTransactions((prev) =>
+                        prev.map((r) => {
+                          if (!sourceSet.has((r.category || '').trim().toLowerCase())) return r;
+                          const nextCatId = resolveCategoryIdByName(
+                            targetCategory,
+                            masterCategories,
+                            r.type
+                          );
+                          return {
+                            ...r,
+                            category: targetCategory,
+                            ...(nextCatId ? { categoryId: nextCatId } : {}),
+                          };
+                        })
                       );
                     }}
                   />
@@ -3708,7 +3890,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                   <ReportsTab
                     transactions={transactions}
                     accounts={accountsWithIcons}
-                    journalLines={journalLedger.lines}
+                    journalLines={[]}
                     coaList={coaList}
                     budgets={budgets}
                     debts={debts}
@@ -3723,6 +3905,16 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                     monthlyClosings={monthlyClosings}
                     sourceDocuments={sourceDocuments}
                     auditPreparationItems={auditPreparationItems}
+                    pgSyncMeta={
+                      pgSyncMeta
+                        ? {
+                            truncated: pgSyncMeta.truncated,
+                            totalTransactionsOnServer: pgSyncMeta.totalTransactionCount,
+                            loadedTransactions: pgSyncMeta.loadedTransactionCount,
+                          }
+                        : undefined
+                    }
+                    onLoadAllHistory={handleLoadAllHistory}
                     onUpdateMonthlyClosings={setMonthlyClosings}
                     onUpdateSourceDocuments={setSourceDocuments}
                     onUpdateAuditPreparationItems={setAuditPreparationItems}
@@ -3862,8 +4054,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 fixedAssets,
                 emergencyConfig,
                 emergencyTransactions,
-                journalEntries: journalLedger.entries,
-                journalLines: journalLedger.lines,
+                journalEntries: [],
+                journalLines: [],
                 masterCategories,
                 recurringTransactions,
                 savingsGoals,

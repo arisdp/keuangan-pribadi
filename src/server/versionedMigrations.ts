@@ -45,6 +45,20 @@ export const SQL_MIGRATIONS: readonly SqlMigration[] = [
       'CREATE INDEX IF NOT EXISTS idx_investments_user_id ON investments (user_id)',
     ],
   },
+  {
+    version: '004',
+    name: 'category_single_reference_columns',
+    statements: [
+      'ALTER TABLE transactions ADD COLUMN IF NOT EXISTS category_id text',
+      'ALTER TABLE transactions ADD COLUMN IF NOT EXISTS financial_impact text',
+      'ALTER TABLE budgets ADD COLUMN IF NOT EXISTS category_id text',
+      'ALTER TABLE recurring_transactions ADD COLUMN IF NOT EXISTS category_id text',
+      'ALTER TABLE savings_goals ADD COLUMN IF NOT EXISTS category_id text',
+      'ALTER TABLE user_master_configs ADD COLUMN IF NOT EXISTS category_migration_version integer NOT NULL DEFAULT 0',
+      'CREATE INDEX IF NOT EXISTS idx_tx_user_category_id ON transactions (user_id, category_id)',
+      'CREATE INDEX IF NOT EXISTS idx_budgets_user_category_id ON budgets (user_id, category_id)',
+    ],
+  },
 ];
 
 export function computeMigrationChecksum(migration: SqlMigration): string {

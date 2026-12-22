@@ -14,7 +14,6 @@ import {
   SourceDocumentRecord,
   Transaction,
 } from '../../types';
-import { AccountCOA } from '../../coaUtils';
 import { CategoryNode } from '../../categoryHierarchy';
 import {
   DEFAULT_AUDIT_SECTIONS,
@@ -81,7 +80,8 @@ interface MonthlyClosingAuditPanelProps {
   debts: Debt[];
   investments: InvestmentAsset[];
   fixedAssets: FixedAsset[];
-  coaList: AccountCOA[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
+  coaList?: unknown[];
   masterCategories?: CategoryNode[];
   referenceCatalog?: MasterReferenceCatalog;
   currentUserName?: string;
@@ -104,7 +104,6 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
   debts,
   investments,
   fixedAssets,
-  coaList,
   masterCategories,
   referenceCatalog,
   currentUserName = 'Pengguna',
@@ -140,11 +139,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         debts,
         investments,
         fixedAssets,
-        coaList,
         masterCategories,
         sourceDocuments,
       }),
-    [selectedPeriodKey, transactions, accounts, debts, investments, fixedAssets, coaList, masterCategories, sourceDocuments]
+    [selectedPeriodKey, transactions, accounts, debts, investments, fixedAssets, masterCategories, sourceDocuments]
   );
 
   const savedClosingForPeriod = useMemo(
@@ -189,11 +187,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         fiscalYear: selectedFiscalYear,
         transactions,
         accounts,
-        coaList,
         debts,
         masterCategories,
       }),
-    [selectedFiscalYear, transactions, accounts, coaList, debts, masterCategories]
+    [selectedFiscalYear, transactions, accounts, debts, masterCategories]
   );
 
   const handlePostYearEndClosing = () => {
@@ -202,8 +199,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     if (ok) {
       showToast({
         type: 'success',
-        title: `Jurnal Penutup Akhir Tahun FY ${yearEndClosing.fiscalYear} Diposting`,
-        message: `Surplus/Defisit bersih (${formatterIDR.format(yearEndClosing.netSurplus)}) telah ditutup ke COA 3200 (Laba Ditahan).`,
+        title: `Penutupan Buku Akhir Tahun FY ${yearEndClosing.fiscalYear} Diposting`,
+        message: `Surplus/Defisit bersih (${formatterIDR.format(yearEndClosing.netSurplus)}) telah diarsipkan ke Saldo Ekuitas Ditahan.`,
         duration: 5000,
       });
     }
@@ -239,8 +236,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     }));
     showToast({
       type: 'info',
-      title: 'Angka Buku Besar Disinkronkan',
-      message: `Angka periode ${liveSnapshot.periodKey} diperbarui dari jurnal & neraca terbaru.`,
+      title: 'Angka Kategori & Neraca Disinkronkan',
+      message: `Angka periode ${liveSnapshot.periodKey} diperbarui dari rekap kategori & neraca terbaru.`,
     });
   };
 
@@ -360,8 +357,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
     if (!liveSnapshot.trialBalanceBalanced) {
       showToast({
         type: 'warning',
-        title: 'Neraca Saldo Belum Seimbang',
-        message: 'Perbaiki ketidakseimbangan Neraca Saldo sebelum menandai gerbang selesai.',
+        title: 'Rekonsiliasi Dompet Belum Cocok',
+        message: 'Perbaiki selisih saldo dompet atau anomali transaksi sebelum menandai gerbang selesai.',
       });
       return;
     }
@@ -1144,7 +1141,7 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                       : 'bg-rose-100 text-rose-800'
                   }`}
                 >
-                  Neraca Saldo: {liveSnapshot.trialBalanceBalanced ? 'Seimbang' : 'Tidak Seimbang'}
+                  Rekonsiliasi Dompet: {liveSnapshot.trialBalanceBalanced ? 'Cocok' : 'Ada Selisih'}
                 </span>
                 <span
                   className={`px-2.5 py-1 rounded-full font-bold ${
@@ -1671,11 +1668,11 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               <div>
                 <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                   <Archive className="h-4 w-4 text-blue-700" />
-                  Jurnal Penutup Akhir Tahun Fiskal (Year-End Closing · FY {yearEndClosing.fiscalYear})
+                  Penutupan Buku Akhir Tahun Fiskal (Year-End Closing · FY {yearEndClosing.fiscalYear})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tahap 13 siklus akuntansi: menutup akumulasi nominal Pendapatan (4xxx) &amp; Beban (5xxx) tahun{' '}
-                  {yearEndClosing.fiscalYear} ke Ekuitas / Saldo Laba Ditahan (COA 3200).
+                  Mengarsipkan akumulasi Pemasukan &amp; Pengeluaran berbasis Master Kategori tahun{' '}
+                  {yearEndClosing.fiscalYear} ke Saldo Ekuitas Ditahan.
                 </p>
               </div>
               {yearEndClosing.alreadyClosed ? (
@@ -1691,25 +1688,25 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-black cursor-pointer disabled:cursor-not-allowed shrink-0"
                 >
                   <Lock className="h-3.5 w-3.5" />
-                  Posting Jurnal Penutup FY {yearEndClosing.fiscalYear}
+                  Posting Tutup Buku FY {yearEndClosing.fiscalYear}
                 </button>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-bold text-slate-600">Pendapatan Tahunan (4xxx)</div>
+                <div className="text-xs font-bold text-slate-600">Pemasukan Tahunan</div>
                 <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">
                   {formatterIDR.format(yearEndClosing.totalRevenue)}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-bold text-slate-600">Beban Tahunan (5xxx)</div>
+                <div className="text-xs font-bold text-slate-600">Pengeluaran &amp; Non-Kas Tahunan</div>
                 <div className="text-sm font-black font-mono text-rose-700 mt-0.5">
                   {formatterIDR.format(yearEndClosing.totalExpense)}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
-                <div className="text-xs font-bold text-blue-700">Transfer ke COA 3200 (Laba Ditahan)</div>
+                <div className="text-xs font-bold text-blue-700">Surplus / Defisit ke Ekuitas Ditahan</div>
                 <div
                   className={`text-sm font-black font-mono mt-0.5 ${
                     yearEndClosing.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'

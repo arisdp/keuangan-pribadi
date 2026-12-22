@@ -8,6 +8,7 @@ import {
 } from 'recharts';
 import { ChevronDown, ChevronUp, PieChart as PieChartIcon } from 'lucide-react';
 import { KprCoaMappingConfig, Transaction } from '../../types';
+import { CategoryNode } from '../../categoryHierarchy';
 import { formatterIDR } from '../../utils/formatters';
 import {
   buildCurrentMonthSpendingBreakdown,
@@ -17,18 +18,20 @@ import {
 interface SpendingBreakdownCardProps {
   transactions: Transaction[];
   kprCoaMapping?: KprCoaMappingConfig;
+  masterCategories?: CategoryNode[];
 }
 
 export const SpendingBreakdownCard: React.FC<SpendingBreakdownCardProps> = ({
   transactions,
   kprCoaMapping,
+  masterCategories,
 }) => {
   const [activeSliceIndex, setActiveSliceIndex] = useState<number | null>(null);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
 
   const breakdown = useMemo(
-    () => buildCurrentMonthSpendingBreakdown(transactions, kprCoaMapping),
-    [transactions, kprCoaMapping]
+    () => buildCurrentMonthSpendingBreakdown(transactions, kprCoaMapping, new Date(), masterCategories),
+    [transactions, kprCoaMapping, masterCategories]
   );
 
   const activeSlice: SpendingBreakdownChartSlice | null =

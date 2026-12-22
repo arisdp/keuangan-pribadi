@@ -444,8 +444,7 @@ test('syncs unlinked KPR and personal loan debts into journal ledger and balance
     [],
     [kprDebt, bankLoan, paidOffLoan],
     [],
-    ledger.lines,
-    DEFAULT_COA_LIST
+    [kprPayment]
   );
   assert.equal(summary.activeDebtsBalance, 475_000_000);
   assert.equal(summary.totalLiabilities, 475_000_000);
@@ -1385,7 +1384,7 @@ test('Paket A: Investment opening balance (1500/3100) and Mark-to-Market fair va
   const ledger = buildJournalLedger([], [bankAcc], DEFAULT_COA_LIST, [], undefined, [gold, crypto]);
   assert.equal(areJournalLinesBalanced(ledger.lines), true);
 
-  const bs = calculateBalanceSheet([bankAcc], [], [gold, crypto], [], [], ledger.lines, DEFAULT_COA_LIST);
+  const bs = calculateBalanceSheet([bankAcc], [], [gold, crypto], [], [], []);
   assert.equal(bs.isBalanced, true);
   // Balance Sheet investmentAssets MUST match sum(inv.balance) = 22M
   assert.equal(bs.investmentAssets, 22_000_000);
@@ -1472,48 +1471,53 @@ test('Paket A: Legacy investment depreciation (1590) is cleanly offset by MTM wh
   });
   const ledger = buildJournalLedger([legacyDep], [bank], DEFAULT_COA_LIST, [], undefined, [soldOut]);
   assert.equal(areJournalLinesBalanced(ledger.lines), true);
-  const bs = calculateBalanceSheet([bank], [], [soldOut], [], [], ledger.lines, DEFAULT_COA_LIST);
+  const bs = calculateBalanceSheet([bank], [], [soldOut], [], [], [legacyDep]);
   assert.equal(bs.isBalanced, true);
   assert.equal(bs.investmentAssets, 0);
 });
 
-test('Audit v2.2: calculateBalanceSheet auto-registers missing COA codes and separates 1150 AR & 2190 Advances', () => {
+test('Audit v2.2: unified calculateBalanceSheet computes pending reimbursable AR & customer advances directly from domain transactions without COA', () => {
+  const bankWithTxs: Account = {
+    ...bank,
+    startingBalance: 10_000_000,
+    currentBalance: 13_000_000, // 10M + 5M advance - 2M talangan = 13M
+  };
   const advanceTx = transaction({
     id: 'tx-adv-1',
     date: '2026-04-01',
-    accountId: bank.id,
+    accountId: bankWithTxs.id,
     type: 'income',
     receiptType: 'customer_advance',
     category: 'Uang Muka Klien',
     description: 'DP Proyek Web',
     amount: 5_000_000,
   });
-  const arTx = transaction({
+  const talanganTx = transaction({
     id: 'tx-ar-1',
     date: '2026-04-02',
-    accountId: bank.id,
-    type: 'income',
-    receiptType: 'receivable_collection',
-    category: 'Pelunasan Piutang',
-    description: 'Pelunasan Invoice #101',
+    accountId: bankWithTxs.id,
+    type: 'expense',
+    category: 'Makanan',
+    description: 'Talangan Klien #101',
     amount: 2_000_000,
+    isReimbursable: true,
+    reimbursementStatus: 'pending',
+    reimbursementCounterparty: 'PT Klien',
   });
 
-  // Pass a minimal subset COA list missing 1150 and 2190 -> must STILL stay balanced!
-  const minimalCoas = DEFAULT_COA_LIST.filter((c) => c.code !== '1150' && c.code !== '2190');
-  const ledger = buildJournalLedger([advanceTx, arTx], [bank], minimalCoas);
-  assert.equal(areJournalLinesBalanced(ledger.lines), true);
-
-  const bs = calculateBalanceSheet([bank], [], [], [], [], ledger.lines, minimalCoas);
+  const bs = calculateBalanceSheet([bankWithTxs], [], [], [], [], [advanceTx, talanganTx]);
   assert.equal(bs.isBalanced, true);
-  assert.equal(bs.receivablesAssets, -2_000_000);
+  assert.equal(bs.receivablesAssets, 2_000_000);
   assert.equal(bs.otherCurrentLiabilities, 5_000_000);
   assert.equal(bs.activeDebtsBalance, 0);
+  // Net Worth remains 10M: 13M cash + 2M AR - 5M customer advance = 10M!
+  assert.equal(bs.equity, 10_000_000);
 
-  // Cash flow statement must include receivable_collection & customer_advance in operatingInflows
-  const cf = calculateCashFlowStatement([advanceTx, arTx], [bank]);
-  assert.equal(cf.operatingInflows, 7_000_000);
-  assert.equal(cf.netCashChange, 7_000_000);
+  // Cash flow statement includes customer_advance in operatingInflows & talangan in operatingOutflows
+  const cf = calculateCashFlowStatement([advanceTx, talanganTx], [bankWithTxs]);
+  assert.equal(cf.operatingInflows, 5_000_000);
+  assert.equal(cf.operatingOutflows, 2_000_000);
+  assert.equal(cf.netCashChange, 3_000_000);
 });
 
 test('Audit v2.2: mergeMissingDefaultCoas upgrades legacy 1500/1590 system labels while preserving custom renames', () => {

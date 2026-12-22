@@ -1,4 +1,10 @@
-import { CategoryNode, flattenCategoryHierarchy } from '../categoryHierarchy';
+import {
+  CategoryNode,
+  flattenCategoryHierarchy,
+  resolveCategoryReference,
+  resolveDisplayCategoryName,
+  stripLegacyCoaBracket,
+} from '../categoryHierarchy';
 import { CategoryBudget, KprCoaMappingConfig, Transaction } from '../types';
 import {
   classifyTransaction,
@@ -84,7 +90,8 @@ const MAX_DISTINCT_DONUT_SLICES = 7;
 export function buildCurrentMonthSpendingBreakdown(
   transactions: Transaction[],
   kprCoaMapping?: KprCoaMappingConfig,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  masterCategories?: CategoryNode[]
 ): CurrentMonthSpendingBreakdown {
   const year = referenceDate.getFullYear();
   const monthIdx = referenceDate.getMonth();
@@ -98,10 +105,32 @@ export function buildCurrentMonthSpendingBreakdown(
 
   let totalTransactions = 0;
 
-  const addExpenseEntry = (rawCategory: string, amount: number) => {
+  const addExpenseEntry = (
+    rawCategory: string,
+    amount: number,
+    rawCategoryId?: string
+  ) => {
     if (amount <= 0) return;
-    const displayName = (rawCategory || 'Lainnya').trim() || 'Lainnya';
-    const key = displayName.toLowerCase();
+    const cleaned = stripLegacyCoaBracket(rawCategory || '') || 'Lainnya';
+    let displayName = cleaned;
+    let key = cleaned.toLowerCase();
+
+    if (masterCategories && masterCategories.length > 0) {
+      const resolved = resolveCategoryReference(
+        { categoryId: rawCategoryId, category: cleaned, type: 'expense' },
+        masterCategories
+      );
+      if (resolved.isMatched && resolved.categoryId) {
+        displayName = resolved.displayName;
+        key = `id:${resolved.categoryId}`;
+      } else {
+        displayName = resolveDisplayCategoryName(rawCategoryId, cleaned, masterCategories);
+        key = `name:${displayName.toLowerCase()}`;
+      }
+    } else if (rawCategoryId) {
+      key = `id:${rawCategoryId}`;
+    }
+
     const existing = bucketMap.get(key);
     if (existing) {
       existing.amount += amount;
@@ -124,10 +153,10 @@ export function buildCurrentMonthSpendingBreakdown(
     const amt = normalizeAbsAmount(tx.amount);
     if (amt <= 0) return;
 
-    const nature = classifyTransaction(tx);
+    const nature = classifyTransaction(tx, masterCategories);
 
     if (nature === 'operating_expense') {
-      addExpenseEntry(tx.category || 'Lainnya', amt);
+      addExpenseEntry(tx.category || 'Lainnya', amt, tx.categoryId);
     } else if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
       const { interestPart } = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
       if (interestPart > 0) {
@@ -135,10 +164,10 @@ export function buildCurrentMonthSpendingBreakdown(
           tx.linkedKprBreakdown.interestCategory ||
           kprCoaMapping?.interestExpenseCategory ||
           'Beban Bunga KPR';
-        addExpenseEntry(interestCat, interestPart);
+        addExpenseEntry(interestCat, interestPart, tx.linkedKprBreakdown.interestCategoryId);
       }
     } else if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
-      addExpenseEntry(tx.category || 'Beban Pinjaman', amt);
+      addExpenseEntry(tx.category || 'Beban Pinjaman', amt, tx.categoryId);
     } else if (nature === 'investment_sell') {
       const sellFee = normalizeAbsAmount(tx.investmentFeeOrTax);
       if (sellFee > 0) {
@@ -151,7 +180,7 @@ export function buildCurrentMonthSpendingBreakdown(
       Boolean(tx.reconciliationEvidenceReference?.trim()) &&
       Boolean(tx.reconciliationEvidenceConfirmedAt)
     ) {
-      addExpenseEntry(tx.category || 'Penyesuaian Rekonsiliasi', amt);
+      addExpenseEntry(tx.category || 'Penyesuaian Rekonsiliasi', amt, tx.categoryId);
     }
   });
 
@@ -246,7 +275,14 @@ export function getUnbudgetedCategorySuggestions(
   referenceDate: Date = new Date()
 ): UnbudgetedCategorySuggestion[] {
   const existingBudgetKeys = new Set(
-    (budgets || []).map((b) => (b.category || '').trim().toLowerCase())
+    (budgets || []).map((b) =>
+      resolveDisplayCategoryName(b.categoryId, b.category || '', masterCategories)
+        .trim()
+        .toLowerCase()
+    )
+  );
+  const existingBudgetCategoryIds = new Set(
+    (budgets || []).map((b) => b.categoryId).filter((id): id is string => Boolean(id))
   );
 
   // Build 3-month window for reference average + current month total
@@ -269,19 +305,25 @@ export function getUnbudgetedCategorySuggestions(
     }
   >();
 
-  // 1. Collect from master category hierarchy matching the selected budgetType
+  // 1. Collect from master category hierarchy matching the selected budgetType (excluding archived items)
   if (masterCategories && masterCategories.length > 0) {
     const flatNodes = flattenCategoryHierarchy(masterCategories);
     flatNodes.forEach((node) => {
-      if (!node || !node.name) return;
+      if (!node || !node.name || node.isArchived) return;
       if (node.type === 'type') return;
-      // Only include nodes explicitly matching budgetType (or leaf/subgroup nodes under it)
       if (node.transactionType && node.transactionType !== budgetType) return;
       if (!node.transactionType && budgetType !== 'expense') return;
 
       const trimmed = node.name.trim();
       const key = trimmed.toLowerCase();
-      if (!trimmed || existingBudgetKeys.has(key) || candidateMap.has(key)) return;
+      if (
+        !trimmed ||
+        existingBudgetKeys.has(key) ||
+        existingBudgetCategoryIds.has(node.id) ||
+        candidateMap.has(key)
+      ) {
+        return;
+      }
 
       candidateMap.set(key, {
         name: trimmed,
@@ -295,7 +337,7 @@ export function getUnbudgetedCategorySuggestions(
   // 2. Enrich with real transaction history & discover unbudgeted categories from history
   (transactions || []).forEach((tx) => {
     if (!tx || !tx.category || !tx.date) return;
-    const nature = classifyTransaction(tx);
+    const nature = classifyTransaction(tx, masterCategories);
     if (nature === 'internal_transfer' || nature === 'non_cash_adjustment') return;
 
     const matchesType =
@@ -305,14 +347,24 @@ export function getUnbudgetedCategorySuggestions(
 
     if (!matchesType) return;
 
-    const trimmed = tx.category.trim();
-    const key = trimmed.toLowerCase();
-    if (!trimmed || existingBudgetKeys.has(key)) return;
+    const displayName = resolveDisplayCategoryName(
+      tx.categoryId,
+      tx.category,
+      masterCategories
+    ).trim();
+    const key = displayName.toLowerCase();
+    if (
+      !displayName ||
+      existingBudgetKeys.has(key) ||
+      (tx.categoryId && existingBudgetCategoryIds.has(tx.categoryId))
+    ) {
+      return;
+    }
 
     let entry = candidateMap.get(key);
     if (!entry) {
       entry = {
-        name: trimmed,
+        name: displayName,
         source: 'history',
         monthTotals: new Map(),
         currentMonthSpent: 0,

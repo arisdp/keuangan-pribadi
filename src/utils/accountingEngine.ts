@@ -1,17 +1,19 @@
 import {
   Account,
   AccountType,
-  CategoryBudget,
   Debt,
-  EmergencyFundConfig,
   EmergencyFundTransaction,
   FixedAsset,
   FixedAssetAdjustment,
   InvestmentAsset,
-  KprCoaMappingConfig,
-  JournalLine,
   Transaction,
 } from '../types';
+import {
+  CategoryNode,
+  resolveCategoryIdByName,
+  resolveCategoryReference,
+  resolveDisplayCategoryName,
+} from '../categoryHierarchy';
 import { getInvestmentEffectiveMarketValue } from './goldPricing';
 import {
   normalizeAbsAmount,
@@ -723,6 +725,7 @@ export function buildSyncedFixedAssetDepreciationAdjustment(
   asOfDateStr?: string,
   options?: CalculateAssetDepreciationOptions & {
     existingTransactions?: Transaction[];
+    masterCategories?: CategoryNode[];
   }
 ): SyncedFixedAssetDepreciationResult {
   const dep = calculateAssetDepreciation(asset, debts, asOfDateStr, options);
@@ -773,12 +776,18 @@ export function buildSyncedFixedAssetDepreciationAdjustment(
     ? `tx-adj-fa-${asset.id}-${yearLabel}`
     : `tx-adj-fa-sync-${asset.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
+  const depCategoryId = options?.masterCategories
+    ? resolveCategoryIdByName('Penyusutan Aset Tetap', options.masterCategories, 'expense')
+    : undefined;
+
   const adjustingTransaction: Transaction = {
     id: txId,
     date: dep.asOfDate,
     accountId: '',
     type: 'expense',
     category: 'Penyusutan Aset Tetap',
+    ...(depCategoryId ? { categoryId: depCategoryId } : {}),
+    financialImpact: 'expense',
     description: options?.isAutoYearEnd
       ? `[Penyesuaian Akhir Tahun ${yearLabel}] Penyusutan ${asset.name} (${dep.elapsedDays} hr @ ${dep.annualRatePct}%/thn)`
       : `[Sinkronisasi Penyusutan] ${asset.name} (${dep.elapsedDays} hr @ ${dep.annualRatePct}%/thn)`,
@@ -791,8 +800,6 @@ export function buildSyncedFixedAssetDepreciationAdjustment(
     linkedFixedAssetId: asset.id,
     linkedFixedAssetAdjustmentId: adj.id,
     previousRateEffectiveDate: dep.effectiveStartDate,
-    coaDebitCode: '5960',
-    coaCreditCode: '1690',
   };
 
   const updatedAsset: FixedAsset = {
@@ -1576,10 +1583,22 @@ export function calculateAccountGLBalance(
         tx.adjustmentType === 'subledger_posting' &&
         tx.accountId === acc.id
       ) {
-        const accCoa = acc.coaCode || (acc.type === 'cash' ? '1100' : acc.type === 'e-wallet' ? '1300' : '1200');
-        if (tx.coaDebitCode === accCoa || tx.coaCreditCode === accCoa) {
+        if (tx.financialImpact) {
           txCount += 1;
-          calculatedDelta += tx.coaDebitCode === accCoa
+          calculatedDelta += tx.type === 'income'
+            ? normalizeAbsAmount(tx.amount)
+            : -normalizeAbsAmount(tx.amount);
+        } else if (tx.coaDebitCode || tx.coaCreditCode) {
+          const accCoa = acc.coaCode || (acc.type === 'cash' ? '1100' : acc.type === 'e-wallet' ? '1300' : '1200');
+          if (tx.coaDebitCode === accCoa || tx.coaCreditCode === accCoa) {
+            txCount += 1;
+            calculatedDelta += tx.coaDebitCode === accCoa
+              ? normalizeAbsAmount(tx.amount)
+              : -normalizeAbsAmount(tx.amount);
+          }
+        } else {
+          txCount += 1;
+          calculatedDelta += tx.type === 'income'
             ? normalizeAbsAmount(tx.amount)
             : -normalizeAbsAmount(tx.amount);
         }
@@ -1884,6 +1903,7 @@ export function classifyTransaction(
     | 'type'
     | 'receiptType'
     | 'category'
+    | 'categoryId'
     | 'linkedDebtAction'
     | 'linkedInvestmentAction'
     | 'linkedFixedAssetAction'
@@ -1891,7 +1911,8 @@ export function classifyTransaction(
     | 'isAdjustment'
     | 'adjustmentType'
     | 'isReimbursable'
-  >
+  >,
+  masterCategories?: CategoryNode[]
 ): TransactionAccountingNature {
   const catLower = (tx.category || '').trim().toLowerCase();
 
@@ -1904,7 +1925,7 @@ export function classifyTransaction(
     return 'non_cash_adjustment';
   }
 
-  // Reimbursable / Talangan expense posts Dr 1150 Piutang instead of inflating operating expense
+  // Reimbursable / Talangan expense posts as pending receivable instead of inflating operating expense
   if (tx.type === 'expense' && tx.isReimbursable) {
     return 'reimbursable_advance';
   }
@@ -1917,6 +1938,60 @@ export function classifyTransaction(
     if (tx.receiptType === 'capital_injection') return 'equity_injection';
   }
 
+  // Explicit domain linkage flags always take precedence over category labels
+  if (tx.linkedDebtAction === 'pay') return 'debt_principal_pay';
+  if (tx.linkedDebtAction === 'create') return 'debt_proceeds';
+  if (tx.linkedFixedAssetAction === 'buy' || Boolean(tx.linkedFixedAssetId)) return 'fixed_asset_buy';
+  if (tx.linkedInvestmentAction === 'sell') return 'investment_sell';
+  if (tx.linkedInvestmentAction === 'buy') return 'investment_buy';
+
+  // Category Single Reference: resolve durable systemRole from masterCategories (survives category renames)
+  if (masterCategories && masterCategories.length > 0) {
+    const resolved = resolveCategoryReference(
+      { categoryId: tx.categoryId, category: tx.category, type: tx.type },
+      masterCategories
+    );
+    const role = resolved.isMatched ? resolved.systemRole : undefined;
+    if (role) {
+      switch (role) {
+        case 'internal_transfer':
+        case 'internal_transfer_in':
+        case 'internal_transfer_out':
+          return 'internal_transfer';
+        case 'debt_principal_pay':
+          return 'debt_principal_pay';
+        case 'debt_proceeds':
+          return 'debt_proceeds';
+        case 'opening_equity':
+          return 'equity_injection';
+        case 'emergency_fund_add':
+        case 'emergency_fund_withdraw':
+          return 'emergency_fund_transfer';
+        case 'fixed_asset_buy':
+          return 'fixed_asset_buy';
+        case 'investment_sell':
+          return 'investment_sell';
+        case 'investment_buy':
+          return 'investment_buy';
+        case 'fixed_asset_depreciation':
+        case 'investment_depreciation':
+        case 'debt_interest_accrual':
+        case 'reconciliation_adjustment':
+          return 'non_cash_adjustment';
+        case 'reimbursable_advance':
+          return tx.type === 'expense' ? 'reimbursable_advance' : 'operating_income';
+        case 'receivable_collection':
+          return tx.type === 'income' ? 'receivable_collection' : 'operating_expense';
+        case 'debt_interest_expense':
+        case 'investment_fee':
+        case 'investment_loss':
+          return 'operating_expense';
+        case 'investment_gain':
+          return 'operating_income';
+      }
+    }
+  }
+
   if (
     catLower === 'mutasi masuk' ||
     catLower === 'mutasi keluar' ||
@@ -1926,11 +2001,11 @@ export function classifyTransaction(
     return 'internal_transfer';
   }
 
-  if (tx.linkedDebtAction === 'pay' || DEBT_PAY_CATEGORIES.has(catLower)) {
+  if (DEBT_PAY_CATEGORIES.has(catLower)) {
     return 'debt_principal_pay';
   }
 
-  if (tx.linkedDebtAction === 'create' || DEBT_PROCEEDS_CATEGORIES.has(catLower)) {
+  if (DEBT_PROCEEDS_CATEGORIES.has(catLower)) {
     return 'debt_proceeds';
   }
 
@@ -1942,36 +2017,33 @@ export function classifyTransaction(
     return 'emergency_fund_transfer';
   }
 
-  if (
-    tx.linkedFixedAssetAction === 'buy' ||
-    Boolean(tx.linkedFixedAssetId) ||
-    FIXED_ASSET_BUY_CATEGORIES.has(catLower)
-  ) {
+  if (FIXED_ASSET_BUY_CATEGORIES.has(catLower)) {
     return 'fixed_asset_buy';
   }
 
-  if (tx.linkedInvestmentAction === 'sell' || catLower === 'penjualan investasi') {
+  if (catLower === 'penjualan investasi') {
     return 'investment_sell';
   }
 
-  if (tx.linkedInvestmentAction === 'buy' || tx.type === 'investment') {
+  if (tx.type === 'investment') {
     return 'investment_buy';
   }
 
   return tx.type === 'income' ? 'operating_income' : 'operating_expense';
 }
 
-export function isOperatingIncome(tx: Transaction): boolean {
-  return classifyTransaction(tx) === 'operating_income';
+export function isOperatingIncome(tx: Transaction, masterCategories?: CategoryNode[]): boolean {
+  return classifyTransaction(tx, masterCategories) === 'operating_income';
 }
 
-export function isOperatingExpense(tx: Transaction): boolean {
-  return classifyTransaction(tx) === 'operating_expense';
+export function isOperatingExpense(tx: Transaction, masterCategories?: CategoryNode[]): boolean {
+  return classifyTransaction(tx, masterCategories) === 'operating_expense';
 }
 
 export interface TransactionOperatingExpenseDetail {
   amount: number;
   category: string;
+  categoryId?: string;
   isKprInterest: boolean;
 }
 
@@ -1982,36 +2054,49 @@ export interface TransactionOperatingExpenseDetail {
  */
 export function getOperatingExpenseDetail(
   tx: Transaction,
-  kprInterestCategoryFallback: string = 'Beban Bunga KPR'
+  kprInterestCategoryFallback: string = 'Beban Bunga KPR',
+  masterCategories?: CategoryNode[]
 ): TransactionOperatingExpenseDetail | null {
   if (!tx) return null;
   const amt = normalizeAbsAmount(tx.amount);
-  const nature = classifyTransaction(tx);
+  const nature = classifyTransaction(tx, masterCategories);
 
   if (nature === 'operating_expense') {
     if (amt <= 0) return null;
+    const displayCat = masterCategories
+      ? resolveDisplayCategoryName(tx.categoryId, tx.category || 'Lainnya', masterCategories)
+      : String(tx.category || '').trim() || 'Lainnya';
     return {
       amount: amt,
-      category: String(tx.category || '').trim() || 'Lainnya',
+      category: displayCat || 'Lainnya',
+      categoryId: tx.categoryId,
       isKprInterest: false,
     };
   }
   if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
     const { interestPart } = normalizeDebtPaymentBreakdown(amt, tx.linkedKprBreakdown);
     if (interestPart <= 0) return null;
+    const rawIntCat = String(tx.linkedKprBreakdown.interestCategory || kprInterestCategoryFallback).trim() || 'Beban Bunga KPR';
+    const displayCat = masterCategories
+      ? resolveDisplayCategoryName(tx.linkedKprBreakdown.interestCategoryId, rawIntCat, masterCategories)
+      : rawIntCat;
     return {
       amount: interestPart,
-      category:
-        String(tx.linkedKprBreakdown.interestCategory || kprInterestCategoryFallback).trim() ||
-        'Beban Bunga KPR',
+      category: displayCat || 'Beban Bunga KPR',
+      categoryId: tx.linkedKprBreakdown.interestCategoryId,
       isKprInterest: true,
     };
   }
   if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
     if (amt <= 0) return null;
+    const rawCat = String(tx.category || 'Beban Dibiayai Pinjaman').trim() || 'Beban Dibiayai Pinjaman';
+    const displayCat = masterCategories
+      ? resolveDisplayCategoryName(tx.categoryId, rawCat, masterCategories)
+      : rawCat;
     return {
       amount: amt,
-      category: String(tx.category || 'Beban Dibiayai Pinjaman').trim() || 'Beban Dibiayai Pinjaman',
+      category: displayCat,
+      categoryId: tx.categoryId,
       isKprInterest: false,
     };
   }
@@ -2032,17 +2117,25 @@ export function getOperatingExpenseDetail(
     Boolean(tx.reconciliationEvidenceConfirmedAt)
   ) {
     if (amt <= 0) return null;
+    const rawCat = String(tx.category || 'Penyesuaian Rekonsiliasi').trim() || 'Penyesuaian Rekonsiliasi';
+    const displayCat = masterCategories
+      ? resolveDisplayCategoryName(tx.categoryId, rawCat, masterCategories)
+      : rawCat;
     return {
       amount: amt,
-      category: String(tx.category || 'Penyesuaian Rekonsiliasi').trim() || 'Penyesuaian Rekonsiliasi',
+      category: displayCat,
+      categoryId: tx.categoryId,
       isKprInterest: false,
     };
   }
   return null;
 }
 
-export function isInternalTransfer(tx: Pick<Transaction, 'category' | 'type' | 'linkedDebtAction' | 'linkedInvestmentAction'>): boolean {
-  return classifyTransaction(tx) === 'internal_transfer';
+export function isInternalTransfer(
+  tx: Pick<Transaction, 'category' | 'categoryId' | 'type' | 'linkedDebtAction' | 'linkedInvestmentAction'>,
+  masterCategories?: CategoryNode[]
+): boolean {
+  return classifyTransaction(tx, masterCategories) === 'internal_transfer';
 }
 
 export interface IncomeStatementSummary {
@@ -2067,7 +2160,8 @@ export interface IncomeStatementSummary {
 }
 
 export function calculateIncomeStatementSummary(
-  transactions: Transaction[]
+  transactions: Transaction[],
+  masterCategories?: CategoryNode[]
 ): IncomeStatementSummary {
   let operatingIncome = 0;
   let operatingExpense = 0;
@@ -2089,7 +2183,7 @@ export function calculateIncomeStatementSummary(
 
   (transactions || []).forEach((tx) => {
     const amt = normalizeAbsAmount(tx.amount);
-    const nature = classifyTransaction(tx);
+    const nature = classifyTransaction(tx, masterCategories);
     switch (nature) {
       case 'operating_income':
         operatingIncome += amt;
@@ -2157,25 +2251,58 @@ export function calculateIncomeStatementSummary(
           nonCashAccruedInterest += amt;
           nonCashAdjustments += amt;
         } else if (tx.adjustmentType === 'subledger_posting') {
-          const debitStarts5 = (tx.coaDebitCode || '').startsWith('5');
-          const creditStarts4 = (tx.coaCreditCode || '').startsWith('4');
-          const debitStarts4 = (tx.coaDebitCode || '').startsWith('4');
-          const creditStarts5 = (tx.coaCreditCode || '').startsWith('5');
-          if (debitStarts5) operatingExpense += amt;
-          else if (creditStarts5) operatingExpense -= amt;
-          if (creditStarts4) operatingIncome += amt;
-          else if (debitStarts4) operatingIncome -= amt;
-          if (!debitStarts5 && !creditStarts4 && !debitStarts4 && !creditStarts5) {
+          if (tx.financialImpact === 'expense') {
+            operatingExpense += amt;
+          } else if (tx.financialImpact === 'expense_reversal') {
+            operatingExpense -= amt;
+          } else if (tx.financialImpact === 'income') {
+            operatingIncome += amt;
+          } else if (tx.financialImpact === 'income_reversal') {
+            operatingIncome -= amt;
+          } else if (tx.financialImpact) {
             nonCashAdjustments += amt;
+          } else {
+            // Backward-compatible fallback for legacy unmigrated subledger objects
+            const debitStarts5 = (tx.coaDebitCode || '').startsWith('5');
+            const creditStarts4 = (tx.coaCreditCode || '').startsWith('4');
+            const debitStarts4 = (tx.coaDebitCode || '').startsWith('4');
+            const creditStarts5 = (tx.coaCreditCode || '').startsWith('5');
+            if (debitStarts5) operatingExpense += amt;
+            else if (creditStarts5) operatingExpense -= amt;
+            if (creditStarts4) operatingIncome += amt;
+            else if (debitStarts4) operatingIncome -= amt;
+            if (!debitStarts5 && !creditStarts4 && !debitStarts4 && !creditStarts5) {
+              nonCashAdjustments += amt;
+            }
           }
         } else if (tx.adjustmentType === 'reversal') {
-          if (tx.coaCreditCode === '5950' || tx.coaCreditCode === '5960') {
+          const catLowerRev = (tx.category || '').toLowerCase();
+          const descLowerRev = (tx.description || '').toLowerCase();
+          const isDepReversal =
+            tx.coaCreditCode === '5950' ||
+            tx.coaCreditCode === '5960' ||
+            catLowerRev.includes('penyusutan') ||
+            catLowerRev.includes('depresiasi') ||
+            descLowerRev.includes('penyusutan') ||
+            descLowerRev.includes('depresiasi');
+          const isAccruedInterestReversal =
+            tx.coaCreditCode === '5810' ||
+            catLowerRev.includes('akrual bunga') ||
+            descLowerRev.includes('akrual bunga');
+
+          if (isDepReversal) {
             nonCashDepreciation -= amt;
-          } else if (tx.coaCreditCode === '5810') {
+          } else if (isAccruedInterestReversal) {
             nonCashAccruedInterest -= amt;
-          } else if ((tx.coaCreditCode || '').startsWith('5')) {
+          } else if (
+            tx.financialImpact === 'expense_reversal' ||
+            (!tx.financialImpact && (tx.coaCreditCode || '').startsWith('5'))
+          ) {
             operatingExpense -= amt;
-          } else if ((tx.coaDebitCode || '').startsWith('4')) {
+          } else if (
+            tx.financialImpact === 'income_reversal' ||
+            (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('4'))
+          ) {
             operatingIncome -= amt;
           }
           nonCashAdjustments -= amt;
@@ -2232,7 +2359,8 @@ export interface CashFlowSummary {
 
 export function calculateCashFlowStatement(
   transactions: Transaction[],
-  accounts: Account[] = []
+  accounts: Account[] = [],
+  masterCategories?: CategoryNode[]
 ): CashFlowSummary {
   const creditAccountIds = new Set(getCreditAccounts(accounts).map((a) => a.id));
 
@@ -2250,7 +2378,7 @@ export function calculateCashFlowStatement(
 
   (transactions || []).forEach((tx) => {
     const amt = normalizeAbsAmount(tx.amount);
-    const nature = classifyTransaction(tx);
+    const nature = classifyTransaction(tx, masterCategories);
     const isCreditCharge = Boolean(tx.accountId && creditAccountIds.has(tx.accountId));
     const catLower = (tx.category || '').trim().toLowerCase();
 
@@ -2379,173 +2507,115 @@ export interface BalanceSheetSummary {
   totalCredits?: number;
 }
 
+/**
+ * Menghitung saldo Piutang / Talangan aktif langsung dari transaksi domain
+ * tanpa bergantung pada COA 1150.
+ */
+export function calculatePendingReceivables(transactions: Transaction[] = []): number {
+  let pendingReimbursable = 0;
+  let unlinkedCollection = 0;
+  const reimbursedSourceIds = new Set<string>();
+
+  for (const tx of transactions || []) {
+    if (!tx || tx.isAdjustment) continue;
+    if (tx.type === 'expense' && tx.isReimbursable) {
+      if (tx.reimbursementStatus === 'reimbursed') {
+        reimbursedSourceIds.add(tx.id);
+      } else {
+        pendingReimbursable += normalizeAbsAmount(tx.amount);
+      }
+    }
+  }
+
+  for (const tx of transactions || []) {
+    if (!tx || tx.isAdjustment) continue;
+    if (tx.type === 'income' && tx.receiptType === 'receivable_collection') {
+      if (tx.linkedReimbursementSourceTxId && reimbursedSourceIds.has(tx.linkedReimbursementSourceTxId)) {
+        continue;
+      }
+      unlinkedCollection += normalizeAbsAmount(tx.amount);
+    }
+  }
+
+  return Math.max(0, Math.round((pendingReimbursable - unlinkedCollection) * 100) / 100);
+}
+
+/**
+ * Menghitung kewajiban Uang Muka Pelanggan / Pihak Lain langsung dari transaksi domain
+ * tanpa bergantung pada COA 2190.
+ */
+export function calculateCustomerAdvancesLiability(transactions: Transaction[] = []): number {
+  let total = 0;
+  for (const tx of transactions || []) {
+    if (!tx || tx.isAdjustment) continue;
+    if (tx.type === 'income' && tx.receiptType === 'customer_advance') {
+      total += normalizeAbsAmount(tx.amount);
+    }
+  }
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Unified domain-native Balance Sheet engine (100% Category/Domain — zero COA).
+ * Menjamin angka Neraca di Dashboard, Laporan Neraca, Rasio CFP, SPT, PDF, & Excel
+ * identik hingga Rp 0 tanpa percabangan COA.
+ */
 export function calculateBalanceSheet(
   accounts: Account[],
   emergencyTransactions: EmergencyFundTransaction[],
   investments: InvestmentAsset[],
   debts: Debt[],
   fixedAssets: FixedAsset[] = [],
-  journalLines?: JournalLine[],
-  coaList?: Array<{ code: string; category: string; normalBalance: string }>
+  transactions?: Transaction[]
 ): BalanceSheetSummary {
-  if (journalLines && coaList) {
-    const effectiveCoaList = [...coaList];
-    const existingCodes = new Set(effectiveCoaList.map((c) => c.code));
-    if (!existingCodes.has('1580')) {
-      effectiveCoaList.push({ code: '1580', category: 'Asset', normalBalance: 'Debet' });
-      existingCodes.add('1580');
-    }
-    if (!existingCodes.has('3300')) {
-      effectiveCoaList.push({ code: '3300', category: 'Equity', normalBalance: 'Kredit' });
-      existingCodes.add('3300');
-    }
-    // Auto-register any journalLine COA codes missing from custom coaList so Balance Sheet equation
-    // never drops unmapped codes and falsely reports isBalanced = false.
-    journalLines.forEach((line) => {
-      const code = (line.coaCode || '').trim();
-      if (!code || existingCodes.has(code)) return;
-      existingCodes.add(code);
-      const first = code[0];
-      if (first === '1') {
-        const isContra = code === '1590' || code === '1690';
-        effectiveCoaList.push({ code, category: 'Asset', normalBalance: isContra ? 'Kredit' : 'Debet' });
-      } else if (first === '2') {
-        effectiveCoaList.push({ code, category: 'Liability', normalBalance: 'Kredit' });
-      } else if (first === '3') {
-        effectiveCoaList.push({ code, category: 'Equity', normalBalance: 'Kredit' });
-      } else if (first === '4') {
-        effectiveCoaList.push({ code, category: 'Income', normalBalance: 'Kredit' });
-      } else {
-        effectiveCoaList.push({ code, category: 'Expense', normalBalance: 'Debet' });
-      }
-    });
-    const coaByCode = new Map(effectiveCoaList.map((coa) => [coa.code, coa]));
-    const balances = new Map<string, number>();
-    let totalDebits = 0;
-    let totalCredits = 0;
-    journalLines.forEach((line) => {
-      const debit = normalizeAbsAmount(line.debit);
-      const credit = normalizeAbsAmount(line.credit);
-      totalDebits += debit;
-      totalCredits += credit;
-      balances.set(
-        line.coaCode,
-        (balances.get(line.coaCode) || 0) +
-          (coaByCode.get(line.coaCode)?.normalBalance === 'Kredit'
-            ? credit - debit
-            : debit - credit)
-      );
-    });
-
-    // Kontribusi bertanda sesuai sisi natural kategori:
-    // Asset & Expense (sisi natural Debet): akun kontra bersaldo normal Kredit (mis. 1590, 1690) dikurangkan (-bal).
-    // Liability, Equity & Income (sisi natural Kredit): akun kontra bersaldo normal Debet dikurangkan (-bal).
-    const signedContribution = (coa: (typeof effectiveCoaList)[number]): number => {
-      const bal = balances.get(coa.code) || 0;
-      const isNaturalDebitCategory = coa.category === 'Asset' || coa.category === 'Expense';
-      const isContra = isNaturalDebitCategory
-        ? coa.normalBalance === 'Kredit'
-        : coa.normalBalance === 'Debet';
-      return isContra ? -bal : bal;
-    };
-
-    const signedByCode = (code: string): number => {
-      const coa = coaByCode.get(code);
-      return coa ? signedContribution(coa) : balances.get(code) || 0;
-    };
-
-    const amountFor = (predicate: (coa: (typeof effectiveCoaList)[number]) => boolean) =>
-      effectiveCoaList.reduce((sum, coa) => sum + (predicate(coa) ? signedContribution(coa) : 0), 0);
-    const assets = amountFor((coa) => coa.category === 'Asset');
-    const liabilities = amountFor((coa) => coa.category === 'Liability');
-    const equityAccounts = amountFor((coa) => coa.category === 'Equity');
-    const income = amountFor((coa) => coa.category === 'Income');
-    const expenses = amountFor((coa) => coa.category === 'Expense');
-    const emergencyAssets = signedByCode('1400');
-    const investmentHistoricalCost = signedByCode('1500') + signedByCode('1590');
-    const investmentFairValueAdjustment = signedByCode('1580');
-    const investmentUnrealizedOci = signedByCode('3300');
-    const investmentAssets = investmentHistoricalCost + investmentFairValueAdjustment;
-    const fixedAssetsBasis = signedByCode('1600') + signedByCode('1610');
-    const fixedAssetsNetAdjustment = signedByCode('1690');
-    const fixedAssetsValue = fixedAssetsBasis + fixedAssetsNetAdjustment;
-    const liquidAssets = amountFor(
-      (coa) => coa.category === 'Asset' && ['1100', '1110', '1190', '1200', '1300'].includes(coa.code)
-    );
-    const receivablesAssets = signedByCode('1150');
-    const otherAssets =
-      assets - liquidAssets - emergencyAssets - investmentAssets - fixedAssetsValue - receivablesAssets;
-    const creditCardPaylaterBills = amountFor((coa) => ['2100', '2200'].includes(coa.code));
-    const otherCurrentLiabilities = amountFor((coa) => ['2150', '2190'].includes(coa.code));
-    const activeDebtsBalance = liabilities - creditCardPaylaterBills - otherCurrentLiabilities;
-    const totalLiabilities = liabilities;
-    const journalTotals = new Map<string, { debit: number; credit: number }>();
-    journalLines.forEach((line) => {
-      const totals = journalTotals.get(line.journalEntryId) || { debit: 0, credit: 0 };
-      totals.debit += normalizeAbsAmount(line.debit);
-      totals.credit += normalizeAbsAmount(line.credit);
-      journalTotals.set(line.journalEntryId, totals);
-    });
-    const entriesBalanced = Array.from(journalTotals.values()).every(
-      ({ debit, credit }) => Math.abs(debit - credit) < 0.005
-    );
-    const equity = equityAccounts + income - expenses;
-    const isBalanced = entriesBalanced &&
-      Math.abs(totalDebits - totalCredits) < 0.005 &&
-      Math.abs(assets - liabilities - equity) < 0.005;
-
-    return {
-      liquidAssets,
-      receivablesAssets,
-      otherAssets,
-      emergencyAssets,
-      investmentAssets,
-      investmentHistoricalCost,
-      investmentFairValueAdjustment,
-      investmentUnrealizedOci,
-      fixedAssetsBasis,
-      fixedAssetsNetAdjustment,
-      fixedAssetsValue,
-      combinedInvestmentAndFixedAssets: investmentAssets + fixedAssetsValue,
-      totalAssets: assets,
-      creditCardPaylaterBills,
-      otherCurrentLiabilities,
-      activeDebtsBalance,
-      totalLiabilities,
-      equity,
-      isBalanced,
-      totalDebits,
-      totalCredits,
-    };
-  }
-
   const liquidAssets = calculateTotalLiquidCash(accounts);
+  const receivablesAssets = transactions ? calculatePendingReceivables(transactions) : 0;
   const emergencyAssets = calculateTotalEmergencyFund(emergencyTransactions);
   const combinedWealth = calculateCombinedPortfolioWealth(investments, fixedAssets, debts);
   const investmentAssets = combinedWealth.totalInvestmentValue;
+  const investmentHistoricalCost = combinedWealth.totalInvestmentCost;
+  const investmentFairValueAdjustment = combinedWealth.totalInvestmentGain;
+  const investmentUnrealizedOci = combinedWealth.totalInvestmentGain;
   const fixedAssetsBasis = combinedWealth.totalFixedAssetBasis;
   const fixedAssetsNetAdjustment = combinedWealth.totalFixedAssetNetChange;
   const fixedAssetsValue = combinedWealth.totalFixedAssetBookValue;
   const combinedInvestmentAndFixedAssets = combinedWealth.totalCombinedWealth;
-  const totalAssets = liquidAssets + emergencyAssets + investmentAssets + fixedAssetsValue;
+  const totalAssets =
+    liquidAssets + receivablesAssets + emergencyAssets + investmentAssets + fixedAssetsValue;
 
   const creditCardPaylaterBills = calculateCreditPaylaterBills(accounts);
+  const otherCurrentLiabilities = transactions
+    ? calculateCustomerAdvancesLiability(transactions)
+    : 0;
   const activeDebtsBalance = (debts || []).reduce((sum, d) => sum + Math.max(0, d.balance || 0), 0);
-  const totalLiabilities = creditCardPaylaterBills + activeDebtsBalance;
+  const totalLiabilities = creditCardPaylaterBills + otherCurrentLiabilities + activeDebtsBalance;
 
   const equity = totalAssets - totalLiabilities;
-  const isBalanced = null;
+
+  // Honest wallet reconciliation check: verified ONLY when transactions are supplied
+  const isBalanced: boolean | null =
+    transactions !== undefined
+      ? (accounts || []).every(
+          (acc) => Math.abs(calculateAccountGLBalance(acc, transactions).difference) < 1
+        )
+      : null;
 
   return {
     liquidAssets,
+    receivablesAssets,
+    otherAssets: 0,
     emergencyAssets,
     investmentAssets,
+    investmentHistoricalCost,
+    investmentFairValueAdjustment,
+    investmentUnrealizedOci,
     fixedAssetsBasis,
     fixedAssetsNetAdjustment,
     fixedAssetsValue,
     combinedInvestmentAndFixedAssets,
     totalAssets,
     creditCardPaylaterBills,
+    otherCurrentLiabilities,
     activeDebtsBalance,
     totalLiabilities,
     equity,
@@ -2597,7 +2667,8 @@ export function calculateCFPFinancialHealthRatios(
   debts: Debt[],
   investments: InvestmentAsset[],
   emergencyTransactions: EmergencyFundTransaction[] = [],
-  fixedAssets: FixedAsset[] = []
+  fixedAssets: FixedAsset[] = [],
+  masterCategories?: CategoryNode[]
 ): CFPHealthRatiosResult {
   const now = new Date();
   const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -2606,7 +2677,7 @@ export function calculateCFPFinancialHealthRatios(
     const normalized = normalizeLedgerDateYYYYMMDD(tx.date);
     return Boolean(normalized && normalized.startsWith(currentYM));
   });
-  const incSummary = calculateIncomeStatementSummary(monthTxs);
+  const incSummary = calculateIncomeStatementSummary(monthTxs, masterCategories);
 
   const monthlyIncome = incSummary.operatingIncome;
   const monthlyExpense = incSummary.operatingExpense;
@@ -2652,18 +2723,25 @@ export function calculateCFPFinancialHealthRatios(
 
   const monthlyDebtService = calculateMonthlyDebtService(accounts, debts);
 
-  const liquidCash = calculateTotalLiquidCash(accounts);
-  const emergencyBalance = calculateTotalEmergencyFund(emergencyTransactions);
-  const totalInvestmentValue = calculateTotalInvestments(investments);
-  const totalFixedAssetValue = calculateTotalFixedAssets(fixedAssets, debts);
-  const totalAssets = liquidCash + emergencyBalance + totalInvestmentValue + totalFixedAssetValue;
+  const bs = calculateBalanceSheet(
+    accounts,
+    emergencyTransactions,
+    investments,
+    debts,
+    fixedAssets,
+    transactions
+  );
+  const liquidCash = bs.liquidAssets;
+  const emergencyBalance = bs.emergencyAssets;
+  const totalInvestmentValue = bs.investmentAssets;
+  const totalFixedAssetValue = bs.fixedAssetsValue;
+  const totalAssets = bs.totalAssets;
 
-  const creditLiabilities = calculateCreditPaylaterBills(accounts);
-  const loanDebts = (debts || []).reduce((sum, d) => sum + Math.max(0, d.balance || 0), 0);
-  const totalLiabilities = loanDebts + creditLiabilities;
-  const currentLiabilities = creditLiabilities;
+  const creditLiabilities = bs.creditCardPaylaterBills;
+  const totalLiabilities = bs.totalLiabilities;
+  const currentLiabilities = creditLiabilities + (bs.otherCurrentLiabilities || 0);
 
-  const netWorth = totalAssets - totalLiabilities;
+  const netWorth = bs.equity;
 
   // Jika ada kewajiban cicilan bulanan namun pendapatan 0 (termasuk 3 bulan terakhir), DTI berada pada zona bahaya (100%)
   const dtiRatio =

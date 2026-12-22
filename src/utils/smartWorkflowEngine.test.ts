@@ -9,13 +9,8 @@ import {
   validateReceiptDataUrl,
 } from './smartWorkflowEngine';
 import { classifyTransaction, isOperatingExpense } from './accountingEngine';
-import { buildJournalLedger } from './accountingLedger';
 import { computeExpenseSpentForBudget } from './budgetBurnRateEngine';
-import { Account, CategorizationRule, Transaction } from '../types';
-
-const SAMPLE_ACCOUNTS: Account[] = [
-  { id: 'acc-bca', name: 'Bank BCA', type: 'bank', startingBalance: 10_000_000, currentBalance: 10_000_000 },
-];
+import { CategorizationRule, Transaction } from '../types';
 
 const SAMPLE_RULES: CategorizationRule[] = [
   {
@@ -109,7 +104,7 @@ test('applyBulkEditToTransactions updates selected rows and preserves audit hist
   assert.equal(res.transactions[2].isReimbursable, undefined);
 });
 
-test('reimbursable talangan posts Dr 1150 Piutang, is excluded from operating expense & budget burn, and settles cleanly', () => {
+test('reimbursable talangan is excluded from operating expense & budget burn, shows in pending receivables, and settles cleanly', () => {
   const talanganTx: Transaction = {
     id: 'tx-talangan-1',
     date: '2026-05-10',
@@ -127,19 +122,13 @@ test('reimbursable talangan posts Dr 1150 Piutang, is excluded from operating ex
   assert.equal(isOperatingExpense(talanganTx), false);
   assert.equal(computeExpenseSpentForBudget('Makanan & Minuman', [talanganTx], '2026-05'), 0);
 
-  const ledger = buildJournalLedger([talanganTx], SAMPLE_ACCOUNTS);
-  const txLines = ledger.lines.filter((l) => l.transactionId === 'tx-talangan-1');
-  const debitLine = txLines.find((l) => l.debit > 0);
-  assert.equal(debitLine?.coaCode, '1150');
-  assert.equal(debitLine?.debit, 450_000);
-
   const summary = buildReimbursementSummary([talanganTx]);
   assert.equal(summary.totalPendingAmount, 450_000);
   assert.equal(summary.byCounterparty.length, 1);
 
   const settlement = buildReimbursementSettlement(talanganTx, 'acc-bca', '2026-05-15');
   assert.equal(settlement.settlementTransaction.receiptType, 'receivable_collection');
-  assert.equal(settlement.settlementTransaction.coaCreditCode, '1150');
+  assert.equal(settlement.settlementTransaction.linkedReimbursementSourceTxId, 'tx-talangan-1');
   assert.equal(settlement.updatedSourcePatch.reimbursementStatus, 'reimbursed');
 });
 

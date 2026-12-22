@@ -34,7 +34,7 @@ Nusantara Wealth mengusung pendekatan **Refined Utilitarian Fintech**: antarmuka
 ### 2.2 Warna Semantik Status & Aksi
 | Status / Makna | Aksen Light UI | Aksen Dark Surface | Contoh Penggunaan |
 | :--- | :--- | :--- | :--- |
-| **Primer / Aktif** | `bg-blue-600`, `text-blue-700`, `bg-blue-50` | `bg-blue-500/15`, `border-blue-500/50`, `text-blue-300` | CTA utama, status `Aktif`, kategori `Properti`, tautan COA |
+| **Primer / Aktif** | `bg-blue-600`, `text-blue-700`, `bg-blue-50` | `bg-blue-500/15`, `border-blue-500/50`, `text-blue-300` | CTA utama, status `Aktif`, kategori `Properti`, tautan kategori aktif |
 | **Sukses / Selesai / Lunas** | `text-emerald-700`, `bg-emerald-50` | `bg-emerald-500/15`, `border-emerald-500/40`, `text-emerald-300` | Status `Selesai`, transaksi aktif, indikator `Tersimpan` |
 | **Peringatan / Tertunda** | `text-amber-700`, `bg-amber-50` | `bg-amber-500/15`, `border-amber-500/50`, `text-amber-300` | Status `Tertunda`, kategori `Kendaraan`, peringatan audit |
 | **Bahaya / Error / Utang** | `text-rose-600`, `bg-rose-50` | `bg-rose-950/60`, `border-rose-800/60`, `text-rose-300` | Error sinkronisasi PostgreSQL, tombol hapus, overlimit |
@@ -43,7 +43,7 @@ Nusantara Wealth mengusung pendekatan **Refined Utilitarian Fintech**: antarmuka
 - **Judul Kartu**: `text-base md:text-lg font-extrabold tracking-tight`
 - **Label Bagian (*Section Eyebrow*)**: `text-[10px] font-semibold uppercase tracking-wider text-slate-400`
 - **Teks Konten & Deskripsi**: `text-xs leading-relaxed` (`12px`) hingga `text-[13px]` untuk item daftar utama
-- **Aturan Wajib Angka & Kode**: Seluruh nominal IDR, persentase, jumlah transaksi, dan kode COA **wajib** memakai `font-mono tabular-nums` agar kolom angka tetap lurus vertikal dan tidak bergeser saat nilainya berubah.
+- **Aturan Wajib Angka & Tanggal**: Seluruh nominal IDR, persentase, jumlah transaksi, dan tanggal transaksi **wajib** memakai `font-mono tabular-nums` agar kolom angka tetap lurus vertikal dan tidak bergeser saat nilainya berubah. Kode COA tidak ditampilkan di antarmuka (`showCoaBadges: false` pada Mode Ringkas maupun Mode Lengkap).
 
 ### 2.4 Radius & Elevasi
 - **Kartu Utama**: `rounded-xl` (`12px`) atau `rounded-2xl` (`16px`)
@@ -117,13 +117,16 @@ Struktur internal kartu:
 3. **Micro-Interaction Hover & Sheen**:
    - Menggunakan `<motion.div>` dengan animasi elevasi, skala halus, bayangan berlapis, serta garis kilau atas tipis (`bg-gradient-to-r from-transparent via-blue-400/50 to-transparent`) yang muncul lembut saat *hover*.
 
-### 5.2 Master Kategori, COA & Katalog Referensi
+### 5.2 Master Kategori Tunggal & Katalog Referensi
 Lokasi: `src/components/master/MasterCategoryManager.tsx` & `src/components/master/MasterReferenceCatalogPanel.tsx`.
 
 - **Pohon Hirarki Kategori (`renderTreeNodes`)**:
   - Setiap node memakai `flex-col md:flex-row md:items-center` dengan padding `p-3 sm:p-3.5 md:py-2.5 md:px-3.5`.
-  - Metadata disusun bertingkat: (1) Nama kategori + tipe + status transaksi (`Aktif`/`Pasif`), (2) Kode & nama COA + label auto-brand, (3) Penjelasan dampak laporan keuangan (`line-clamp-2 sm:line-clamp-1`).
-  - Tombol aksi (`Tambah Sub`, `Ikon & COA`, `Edit`, `Hapus`) diletakkan terpisah di bagian bawah pada mobile/tablet kecil dan rata kanan pada desktop (`md:`).
+  - Metadata disusun bertingkat: (1) Nama kategori + tipe + status transaksi (`Aktif`/`Pasif`/`Diarsipkan`), (2) Peran sistem (`systemRole`) + alias historis bila pernah di-rename, (3) Penjelasan dampak laporan keuangan (`line-clamp-2 sm:line-clamp-1`) tanpa pemilih atau lencana COA.
+  - Tombol aksi (`Tambah Sub`, `Ikon`, `Rename`, `Arsipkan` / `Hapus`) diletakkan terpisah di bagian bawah pada mobile/tablet kecil dan rata kanan pada desktop (`md:`).
+- **Mode Ringkas vs Mode Lengkap (`src/utils/navigationAndMode.ts`)**:
+  - Kedua mode menyembunyikan lencana COA (`showCoaBadges: false`) dan secara otomatis membersihkan akhiran `(COA ...)` dari label antarmuka.
+  - **Mode Ringkas** berfokus pada pencatatan harian dan ringkasan kas; **Mode Lengkap** membuka panel lanjutan seperti Tutup Buku Bulanan, Penyesuaian Non-Kas (`AdjustingEntriesPanel`), dan Audit Data & Dompet.
 - **Grid Kartu Akun & Katalog Referensi**:
   - Menggunakan pola seragam `grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-3.5` (atau `gap-2.5 sm:gap-3` untuk item katalog ringkas).
   - Baris judul dan metadata di dalam kartu beralih `flex-col sm:flex-row sm:items-center` dengan `min-w-0` dan `shrink-0` pada ikon/badge agar tidak bertumpuk di layar sempit.
@@ -135,7 +138,7 @@ Lokasi: `src/components/master/MasterCategoryManager.tsx` & `src/components/mast
 ## 6. Panduan Pengembangan Desain Selanjutnya
 
 ### 6.1 Langkah Menambah atau Memodifikasi Komponen UI
-1. **Periksa Token & Komponen Eksisting**: Gunakan kembali komponen bersama seperti `CategoryIconBadge`, `CoaIconBadge`, `AccountBrandBadge`, `IconPickerButton`, dan `FormattedNumberInput` sebelum membuat elemen baru.
+1. **Periksa Token & Komponen Eksisting**: Gunakan kembali komponen bersama seperti `CategoryIconBadge`, `AccountBrandBadge`, `IconPickerButton`, dan `FormattedNumberInput` sebelum membuat elemen baru.
 2. **Rancang Mobile-First**: Mulai struktur dari layar `360px` (`flex-col`, `grid-cols-1`, `min-w-0`, `break-words`), lalu tambahkan peningkatan progresif untuk `sm:`, `md:`, dan `lg:`.
 3. **Pisahkan Tanggung Jawab Animasi**: Jika elemen memakai `motion.*` untuk `y`, `scale`, atau `boxShadow`, **jangan** sisakan kelas Tailwind `hover:scale-*`, `hover:-translate-y-*`, atau aturan CSS `:hover { transform }` pada elemen yang sama.
 4. **Pastikan Aksesibilitas Dasar**:

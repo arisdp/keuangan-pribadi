@@ -25,9 +25,8 @@ const sampleBank: Account = {
   id: 'acc-bank',
   name: 'Bank BCA',
   type: 'bank',
-  startingBalance: 20_000_000,
+  startingBalance: 28_000_000,
   currentBalance: 28_000_000,
-  coaCode: '1200',
 };
 
 const sampleCard: Account = {
@@ -36,9 +35,9 @@ const sampleCard: Account = {
   type: 'credit-card',
   startingBalance: 10_000_000,
   creditLimit: 10_000_000,
+  initialDebt: 2_000_000,
   usedLimit: 2_000_000,
   currentBalance: 8_000_000,
-  coaCode: '2100',
 };
 
 test('getPeriodBounds handles leap years and computeMonthlyClosingSnapshot computes period figures, MoM delta, working capital, and document coverage', () => {
@@ -92,12 +91,14 @@ test('getPeriodBounds handles leap years and computeMonthlyClosingSnapshot compu
     },
   ];
 
+  // Bank reconciled to txs: startingBalance 13M + 10M - 4M + 12M - 3M = 28M
+  const reconciledBank: Account = { ...sampleBank, startingBalance: 13_000_000, currentBalance: 28_000_000 };
+
   const snap = computeMonthlyClosingSnapshot({
     periodKey: '2026-11',
     transactions: txs,
-    accounts: [sampleBank, sampleCard],
+    accounts: [reconciledBank, sampleCard],
     debts,
-    coaList: DEFAULT_COA_LIST,
     sourceDocuments: docs,
   });
 
@@ -361,7 +362,7 @@ test('AC2: evaluateMonthlyClosingGates blocks Done when trial balance is unbalan
   assert.equal(cleanEval.canClose, true);
 });
 
-test('AC5: buildYearEndClosingDraft computes annual 4xxx vs 5xxx net surplus and builds balanced closing entry to COA 3200', () => {
+test('AC5: buildYearEndClosingDraft computes annual Category revenue vs expense net surplus cleanly without COA', () => {
   const txs: Transaction[] = [
     { id: 'y-1', date: '2026-03-01', accountId: 'acc-bank', type: 'income', category: 'Gaji Utama', description: 'Gaji', amount: 100_000_000 },
     { id: 'y-2', date: '2026-06-01', accountId: 'acc-bank', type: 'expense', category: 'Makanan', description: 'Makan', amount: 35_000_000 },
@@ -370,7 +371,6 @@ test('AC5: buildYearEndClosingDraft computes annual 4xxx vs 5xxx net surplus and
     fiscalYear: '2026',
     transactions: txs,
     accounts: [sampleBank],
-    coaList: DEFAULT_COA_LIST,
   });
 
   assert.equal(draft.alreadyClosed, false);
@@ -378,8 +378,10 @@ test('AC5: buildYearEndClosingDraft computes annual 4xxx vs 5xxx net surplus and
   assert.equal(draft.totalExpense, 35_000_000);
   assert.equal(draft.netSurplus, 65_000_000);
   assert.ok(draft.closingEntryTransaction);
-  assert.equal(draft.closingEntryTransaction.coaDebitCode, '4400');
-  assert.equal(draft.closingEntryTransaction.coaCreditCode, '3200');
+  assert.equal(draft.closingEntryTransaction.adjustmentType, 'year_end_closing');
+  assert.equal(draft.closingEntryTransaction.financialImpact, 'neutral');
+  assert.equal(draft.closingEntryTransaction.coaDebitCode, undefined);
+  assert.equal(draft.closingEntryTransaction.coaCreditCode, undefined);
   assert.equal(draft.closingEntryTransaction.amount, 65_000_000);
 });
 

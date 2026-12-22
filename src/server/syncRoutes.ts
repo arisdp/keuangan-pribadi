@@ -592,6 +592,7 @@ syncRouter.get('/sync', async (req: AuthenticatedSyncRequest, res) => {
         masterCfg?.uiMode === 'personal' || masterCfg?.uiMode === 'advanced'
           ? masterCfg.uiMode
           : null,
+      categoryMigrationVersion: Number(masterCfg?.categoryMigrationVersion ?? 0),
     });
   } catch (error: unknown) {
     console.error('GET /sync Error:', formatSafeServerError(error));
@@ -859,6 +860,14 @@ syncRouter.post(
                 type: String(t.type || 'expense'),
                 receiptType: t.receiptType ? String(t.receiptType) : null,
                 category: String(t.category || 'Lainnya'),
+                categoryId:
+                  typeof t.categoryId === 'string' && t.categoryId.trim()
+                    ? t.categoryId.trim()
+                    : null,
+                financialImpact:
+                  typeof t.financialImpact === 'string' && t.financialImpact.trim()
+                    ? t.financialImpact.trim()
+                    : null,
                 description: String(t.description || ''),
                 amount: safeNumberString(t.amount, '0'),
                 linkedDebtId: mappedLinkedDebtId,
@@ -962,6 +971,8 @@ syncRouter.post(
                     type: sql`excluded.type`,
                     receiptType: sql`excluded.receipt_type`,
                     category: sql`excluded.category`,
+                    categoryId: sql`excluded.category_id`,
+                    financialImpact: sql`excluded.financial_impact`,
                     description: sql`excluded.description`,
                     amount: sql`excluded.amount`,
                     linkedDebtId: sql`excluded.linked_debt_id`,
@@ -1220,6 +1231,10 @@ syncRouter.post(
               ),
               userId,
               category: String(b.category || 'Umum'),
+              categoryId:
+                typeof b.categoryId === 'string' && b.categoryId.trim()
+                  ? b.categoryId.trim()
+                  : null,
               type: String(b.type || 'expense'),
               limitAmount: safeNumberString(b.limitAmount ?? b.limit, '0'),
             }));
@@ -1234,6 +1249,7 @@ syncRouter.post(
                   target: budgets.id,
                   set: {
                     category: sql`excluded.category`,
+                    categoryId: sql`excluded.category_id`,
                     type: sql`excluded.type`,
                     limitAmount: sql`excluded.limit_amount`,
                   },
@@ -1593,6 +1609,10 @@ syncRouter.post(
                   title: String(r.title || 'Transaksi Rutin'),
                   type: String(r.type || 'expense'),
                   category: String(r.category || 'Lainnya'),
+                  categoryId:
+                    typeof r.categoryId === 'string' && r.categoryId.trim()
+                      ? r.categoryId.trim()
+                      : null,
                   amount: safeNumberString(r.amount, '0'),
                   accountId: finalAccId,
                   frequency: String(r.frequency || 'monthly'),
@@ -1618,6 +1638,7 @@ syncRouter.post(
                       title: sql`excluded.title`,
                       type: sql`excluded.type`,
                       category: sql`excluded.category`,
+                      categoryId: sql`excluded.category_id`,
                       amount: sql`excluded.amount`,
                       accountId: sql`excluded.account_id`,
                       frequency: sql`excluded.frequency`,
@@ -1658,6 +1679,10 @@ syncRouter.post(
               currentAmount: safeNumberString(sg.currentAmount, '0'),
               targetDate: String(sg.targetDate || new Date().toISOString().split('T')[0]),
               category: sg.category ? String(sg.category) : null,
+              categoryId:
+                typeof sg.categoryId === 'string' && sg.categoryId.trim()
+                  ? sg.categoryId.trim()
+                  : null,
               notes: sg.notes ? String(sg.notes) : null,
             }));
             const uniqueSavingsGoals = deduplicateById(mappedSavingsGoals).map((row) =>
@@ -1678,6 +1703,7 @@ syncRouter.post(
                     currentAmount: sql`excluded.current_amount`,
                     targetDate: sql`excluded.target_date`,
                     category: sql`excluded.category`,
+                    categoryId: sql`excluded.category_id`,
                     notes: sql`excluded.notes`,
                   },
                 });
@@ -2052,6 +2078,12 @@ syncRouter.post(
 
             const normalizedUiMode =
               body.uiMode === 'personal' || body.uiMode === 'advanced' ? body.uiMode : null;
+            const incomingMigrationVersion =
+              typeof body.categoryMigrationVersion === 'number' &&
+              Number.isInteger(body.categoryMigrationVersion) &&
+              body.categoryMigrationVersion >= 0
+                ? body.categoryMigrationVersion
+                : null;
 
             await tx
               .insert(userMasterConfigs)
@@ -2080,6 +2112,7 @@ syncRouter.post(
                 fxRates:
                   body.fxRates && typeof body.fxRates === 'object' ? body.fxRates : null,
                 uiMode: normalizedUiMode,
+                categoryMigrationVersion: incomingMigrationVersion ?? 0,
                 syncRevision: nextRevision,
                 updatedAt: new Date(),
               })
@@ -2117,6 +2150,10 @@ syncRouter.post(
                       ? body.fxRates
                       : sql`${userMasterConfigs.fxRates}`,
                   uiMode: normalizedUiMode ?? sql`${userMasterConfigs.uiMode}`,
+                  categoryMigrationVersion:
+                    incomingMigrationVersion !== null
+                      ? incomingMigrationVersion
+                      : sql`${userMasterConfigs.categoryMigrationVersion}`,
                   syncRevision: nextRevision,
                   updatedAt: new Date(),
                 },

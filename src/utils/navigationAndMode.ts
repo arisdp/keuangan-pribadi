@@ -24,27 +24,26 @@ export function getUiModeCopy(uiMode: AppUiMode): UiModeCopy {
   const isPersonal = uiMode === 'personal';
   return {
     isPersonal,
-    modeShortLabel: isPersonal ? 'Ringkas' : 'Akuntansi',
-    modeFullLabel: isPersonal ? 'Mode Ringkas (Personal)' : 'Mode Akuntansi Lanjutan',
+    modeShortLabel: isPersonal ? 'Ringkas' : 'Lengkap',
+    modeFullLabel: isPersonal ? 'Mode Ringkas (Personal)' : 'Mode Lengkap (Analisis & Audit)',
     modeSwitchTooltip: isPersonal
-      ? 'Sedang di Mode Ringkas (Personal, tanpa kode COA/PSAK). Klik untuk mengaktifkan Mode Akuntansi Lanjutan.'
-      : 'Sedang di Mode Akuntansi Lanjutan (lengkap dengan COA, Buku Besar, dan Tutup Buku). Klik untuk kembali ke Mode Ringkas.',
-    showCoaBadges: !isPersonal,
+      ? 'Sedang di Mode Ringkas (fokus laporan utama). Klik untuk membuka Mode Lengkap (Pivot, Rasio CFP, Penyesuaian & Tutup Buku).'
+      : 'Sedang di Mode Lengkap (Pivot, Rasio CFP, Penyesuaian, Rekonsiliasi & Tutup Buku). Klik untuk kembali ke Mode Ringkas.',
+    showCoaBadges: false,
     showAccountingDiagnostics: !isPersonal,
-    accountHistoryHeadingPrefix: isPersonal ? 'Riwayat Mutasi' : 'Histori Jurnal',
+    accountHistoryHeadingPrefix: 'Riwayat Mutasi',
     reportsSubtitle: isPersonal
       ? 'Lihat ringkasan arus kas, posisi kekayaan bersih, dan perbandingan anggaran bulanan Anda.'
-      : 'Lihat laporan arus kas, neraca, daftar akun (COA), dan perbandingan anggaran terhadap pengeluaran Anda.',
-    balanceSheetFormatLabel: isPersonal ? 'Ringkasan Pribadi' : 'Format Standar PSAK',
-    categorySuggestionHeading: isPersonal ? 'Saran Kategori' : 'Saran Kategori & COA',
+      : 'Lihat laporan arus kas, neraca, rekap per kategori, rekonsiliasi dompet, dan perbandingan anggaran Anda.',
+    balanceSheetFormatLabel: isPersonal ? 'Ringkasan Pribadi' : 'Neraca Lengkap Berbasis Kategori',
+    categorySuggestionHeading: 'Saran Kategori',
   };
 }
 
 /**
- * Strips parenthetical COA / OCI codes such as "(COA 1150)" or "(COA 3300 OCI)"
- * when viewing in Personal Mode so financial reports stay calm and jargon-free.
+ * Strips legacy parenthetical COA / OCI codes such as "(COA 1150)" or "(COA 3300 OCI)"
+ * across all UI modes so financial reports remain 100% Category-based and jargon-free.
  */
-export function stripCoaParenthetical(label: string, uiMode: AppUiMode): string {
-  if (uiMode !== 'personal') return label;
+export function stripCoaParenthetical(label: string, _uiMode?: AppUiMode): string {
   return label.replace(/\s*\(COA[^)]*\)/gi, '').trim();
 }

@@ -6,6 +6,29 @@ import {
 } from './coaUtils';
 import { KprCoaMappingConfig } from './types';
 
+export type CategorySystemRole =
+  | 'internal_transfer'
+  | 'internal_transfer_out'
+  | 'internal_transfer_in'
+  | 'debt_principal_pay'
+  | 'debt_interest_expense'
+  | 'debt_proceeds'
+  | 'emergency_fund_add'
+  | 'emergency_fund_withdraw'
+  | 'investment_buy'
+  | 'investment_sell'
+  | 'investment_gain'
+  | 'investment_loss'
+  | 'investment_fee'
+  | 'fixed_asset_buy'
+  | 'fixed_asset_depreciation'
+  | 'investment_depreciation'
+  | 'debt_interest_accrual'
+  | 'reconciliation_adjustment'
+  | 'opening_equity'
+  | 'reimbursable_advance'
+  | 'receivable_collection';
+
 export interface CategoryNode {
   id: string;
   name: string;
@@ -18,6 +41,10 @@ export interface CategoryNode {
     | 'investment'
     | 'asset'
     | 'liability';
+  systemRole?: CategorySystemRole;
+  aliases?: string[];
+  isArchived?: boolean;
+  /** @deprecated Legacy COA code retained strictly for historical read/migration compatibility */
   coaCode?: string;
   iconKey?: string;
   reportExplanation?: string;
@@ -999,6 +1026,13 @@ export function mergeMissingDefaultCategories(storedNodes: CategoryNode[]): Cate
         if (!existingTarget.transactionType && defNode.transactionType) {
           existingTarget.transactionType = defNode.transactionType;
         }
+        if (!existingTarget.systemRole && defNode.systemRole) {
+          existingTarget.systemRole = defNode.systemRole;
+        }
+        if (!existingTarget.systemRole) {
+          const inferredRole = inferSystemRoleForCategory(existingTarget.name, existingTarget.id);
+          if (inferredRole) existingTarget.systemRole = inferredRole;
+        }
         if (defNode.children && defNode.children.length > 0) {
           if (!existingTarget.children) existingTarget.children = [];
           mergeBranch(existingTarget.children, defNode.children, existingTarget.id);
@@ -1036,6 +1070,9 @@ export interface CategoryFlatOption {
   level: number;
   type: 'type' | 'group' | 'subgroup' | 'item';
   transactionType?: string;
+  systemRole?: CategorySystemRole;
+  aliases?: string[];
+  isArchived?: boolean;
   coaCode?: string;
   iconKey?: string;
   reportExplanation?: string;
@@ -1053,6 +1090,7 @@ export function flattenCategoryHierarchy(
   for (const node of nodes) {
     const currentPath = parentPath ? `${parentPath} > ${node.name}` : node.name;
     const effectiveTxType = node.transactionType || inheritedTransactionType;
+    const effectiveRole = node.systemRole || inferSystemRoleForCategory(node.name, node.id);
     result.push({
       id: node.id,
       name: node.name,
@@ -1060,6 +1098,9 @@ export function flattenCategoryHierarchy(
       level,
       type: node.type,
       transactionType: effectiveTxType,
+      systemRole: effectiveRole,
+      aliases: node.aliases,
+      isArchived: node.isArchived,
       coaCode: node.coaCode,
       iconKey: node.iconKey,
       reportExplanation: node.reportExplanation,
@@ -1199,20 +1240,54 @@ export function deleteCategoryNode(nodes: CategoryNode[], targetId: string): Cat
     });
 }
 
-// Rename a category node by ID
+// Rename a category node by ID while recording the previous name in aliases so historical data stays linked
 export function renameCategoryNode(
   nodes: CategoryNode[],
   targetId: string,
   newName: string
 ): CategoryNode[] {
+  const cleanedNew = newName.trim();
+  if (!cleanedNew) return nodes;
   return nodes.map((node) => {
     if (node.id === targetId) {
-      return { ...node, name: newName.trim() };
+      const prevName = (node.name || '').trim();
+      const existingAliases = Array.isArray(node.aliases) ? node.aliases : [];
+      const nextAliases =
+        prevName &&
+        prevName.toLowerCase() !== cleanedNew.toLowerCase() &&
+        !existingAliases.some((a) => a.trim().toLowerCase() === prevName.toLowerCase())
+          ? [...existingAliases, prevName]
+          : existingAliases;
+      return {
+        ...node,
+        name: cleanedNew,
+        ...(nextAliases.length > 0 ? { aliases: nextAliases } : {}),
+      };
     }
     if (node.children) {
       return {
         ...node,
-        children: renameCategoryNode(node.children, targetId, newName),
+        children: renameCategoryNode(node.children, targetId, cleanedNew),
+      };
+    }
+    return node;
+  });
+}
+
+// Soft-archive or restore a category node by ID without breaking historical transactions
+export function archiveCategoryNode(
+  nodes: CategoryNode[],
+  targetId: string,
+  isArchived = true
+): CategoryNode[] {
+  return nodes.map((node) => {
+    if (node.id === targetId) {
+      return { ...node, isArchived };
+    }
+    if (node.children) {
+      return {
+        ...node,
+        children: archiveCategoryNode(node.children, targetId, isArchived),
       };
     }
     return node;
@@ -1397,6 +1472,7 @@ export function getCategoriesLinkedToCoa(
 }
 
 export interface UnifiedCategoryOption {
+  id?: string;
   name: string;
   groupName: string;
   coaCode: string;
@@ -1501,7 +1577,7 @@ export function getUnifiedCategoryOptionsForType(params: {
         node.type === 'group' || node.type === 'subgroup' ? node.name : groupName;
       const nextPath = [...pathParts, node.name];
 
-      if (node.type === 'item' && (!node.children || node.children.length === 0)) {
+      if (node.type === 'item' && !node.isArchived && (!node.children || node.children.length === 0)) {
         if (matchesTxType(effectiveType, node.name, nextPath)) {
           const norm = node.name.trim().toLowerCase();
           if (norm && !seenNames.has(norm)) {
@@ -1514,6 +1590,7 @@ export function getUnifiedCategoryOptionsForType(params: {
               kindHint
             );
             options.push({
+              id: node.id,
               name: node.name.trim(),
               groupName: nextGroupName || 'Umum',
               coaCode: resolved.coaCode,
@@ -1592,4 +1669,316 @@ export function groupUnifiedCategoryOptions(
     groupName,
     items,
   }));
+}
+
+
+/**
+ * Removes legacy COA bracket tags like ` [5810]` or ` [5950/5960]` from category labels.
+ */
+export function stripLegacyCoaBracket(categoryName: string): string {
+  return String(categoryName || '')
+    .replace(/\s*\[\d{4}(?:\/\d{4})?\]\s*$/g, '')
+    .trim();
+}
+
+const SYSTEM_ROLE_BY_NODE_ID: Partial<Record<string, CategorySystemRole>> = {
+  'item-transfer-antar-akun': 'internal_transfer',
+  'item-mutasi-keluar': 'internal_transfer_out',
+  'item-mutasi-masuk': 'internal_transfer_in',
+  'item-tabungan-darurat': 'emergency_fund_add',
+  'item-pencairan-dana-darurat': 'emergency_fund_withdraw',
+  'item-beli-investasi-baru': 'investment_buy',
+  'item-investasi-saham': 'investment_buy',
+  'item-reksadana': 'investment_buy',
+  'item-logam-mulia': 'investment_buy',
+  'item-penjualan-investasi': 'investment_sell',
+  'item-pembelian-aset-tetap': 'fixed_asset_buy',
+  'item-dp-kpr': 'fixed_asset_buy',
+  'item-cicilan-kpr': 'debt_principal_pay',
+  'item-pembayaran-pokok-kpr': 'debt_principal_pay',
+  'item-pelunasan-pokok-pinjaman': 'debt_principal_pay',
+  'item-pembayaran-kartu-kredit': 'debt_principal_pay',
+  'item-pembayaran-paylater': 'debt_principal_pay',
+  'item-beban-bunga-kpr': 'debt_interest_expense',
+  'item-pencairan-kpr': 'debt_proceeds',
+  'item-penerimaan-utang-baru': 'debt_proceeds',
+  'item-modal-awal': 'opening_equity',
+  'item-penyusutan-aset-tetap': 'fixed_asset_depreciation',
+  'item-depresiasi-investasi': 'investment_depreciation',
+  'item-akrual-bunga-utang': 'debt_interest_accrual',
+  'item-pengembalian-talangan': 'receivable_collection',
+};
+
+const SYSTEM_ROLE_BY_NAME_LOWER: Record<string, CategorySystemRole> = {
+  'transfer antar akun': 'internal_transfer',
+  'mutasi keluar': 'internal_transfer_out',
+  'mutasi masuk': 'internal_transfer_in',
+  'tabungan darurat': 'emergency_fund_add',
+  'pencairan dana darurat': 'emergency_fund_withdraw',
+  'penarikan dana darurat': 'emergency_fund_withdraw',
+  'penjualan investasi': 'investment_sell',
+  'keuntungan pelepasan investasi': 'investment_gain',
+  'kerugian pelepasan investasi': 'investment_loss',
+  'biaya broker & pajak penjualan investasi': 'investment_fee',
+  'biaya broker & pajak investasi': 'investment_fee',
+  'pembelian aset tetap': 'fixed_asset_buy',
+  'uang muka (dp) kpr': 'fixed_asset_buy',
+  'perolehan properti & kpr': 'fixed_asset_buy',
+  'dp kpr': 'fixed_asset_buy',
+  'cicilan / pelunasan utang': 'debt_principal_pay',
+  'cicilan kpr': 'debt_principal_pay',
+  'pelunasan utang': 'debt_principal_pay',
+  'pembayaran utang': 'debt_principal_pay',
+  'bayar cicilan': 'debt_principal_pay',
+  'bayar hutang': 'debt_principal_pay',
+  'pembayaran kpr': 'debt_principal_pay',
+  'pembayaran pokok kpr': 'debt_principal_pay',
+  'pembayaran kartu kredit': 'debt_principal_pay',
+  'pelunasan kartu kredit': 'debt_principal_pay',
+  'pembayaran paylater': 'debt_principal_pay',
+  'pelunasan paylater': 'debt_principal_pay',
+  'pelunasan pokok pinjaman / kta': 'debt_principal_pay',
+  'beban bunga kpr': 'debt_interest_expense',
+  'bunga kpr / pinjaman': 'debt_interest_expense',
+  'penerimaan utang baru': 'debt_proceeds',
+  'pengeluaran pencairan pinjaman': 'debt_proceeds',
+  'pencairan utang': 'debt_proceeds',
+  'pencairan pinjaman': 'debt_proceeds',
+  'pencairan kpr': 'debt_proceeds',
+  'modal awal keuangan': 'opening_equity',
+  'modal awal': 'opening_equity',
+  'penyusutan aset tetap': 'fixed_asset_depreciation',
+  'depresiasi aset investasi': 'investment_depreciation',
+  'akrual bunga utang': 'debt_interest_accrual',
+  'akrual bunga pinjaman': 'debt_interest_accrual',
+  'pengembalian talangan / reimburse': 'receivable_collection',
+};
+
+/**
+ * Infers the built-in semantic accounting role for a category node so calculations
+ * never depend on COA codes or brittle display-name strings after renames.
+ */
+export function inferSystemRoleForCategory(
+  categoryName?: string,
+  nodeId?: string
+): CategorySystemRole | undefined {
+  if (nodeId && SYSTEM_ROLE_BY_NODE_ID[nodeId]) {
+    return SYSTEM_ROLE_BY_NODE_ID[nodeId];
+  }
+  const cleanLower = stripLegacyCoaBracket(categoryName || '').toLowerCase();
+  if (!cleanLower) return undefined;
+  if (SYSTEM_ROLE_BY_NAME_LOWER[cleanLower]) {
+    return SYSTEM_ROLE_BY_NAME_LOWER[cleanLower];
+  }
+  if (cleanLower.startsWith('mutasi ')) {
+    return 'internal_transfer';
+  }
+  return undefined;
+}
+
+export interface CategoryLookupIndex {
+  byId: Map<string, CategoryFlatOption>;
+  byTypeAndName: Map<string, CategoryFlatOption>;
+  byName: Map<string, CategoryFlatOption>;
+  bySystemRole: Map<CategorySystemRole, CategoryFlatOption>;
+  leafOptions: CategoryFlatOption[];
+}
+
+const categoryIndexCache = new WeakMap<CategoryNode[], CategoryLookupIndex>();
+
+function isCompatibleTransactionType(
+  nodeTxType: string | undefined,
+  requestedTxType: string | undefined
+): boolean {
+  if (!requestedTxType || !nodeTxType) return true;
+  if (nodeTxType === requestedTxType) return true;
+  if (requestedTxType === 'expense' && (nodeTxType === 'liability' || nodeTxType === 'asset')) {
+    return true;
+  }
+  if (requestedTxType === 'income' && (nodeTxType === 'equity' || nodeTxType === 'asset')) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Builds (and caches per hierarchy reference via WeakMap) an O(1) category lookup index
+ * supporting durable `categoryId`, `transactionType`-scoped matching, aliases, and `systemRole`.
+ */
+export function buildCategoryLookupIndex(
+  hierarchy: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
+): CategoryLookupIndex {
+  const safeTree = Array.isArray(hierarchy) && hierarchy.length > 0 ? hierarchy : DEFAULT_CATEGORY_HIERARCHY;
+  const cached = categoryIndexCache.get(safeTree);
+  if (cached) return cached;
+
+  const flat = flattenCategoryHierarchy(safeTree);
+  const byId = new Map<string, CategoryFlatOption>();
+  const byTypeAndName = new Map<string, CategoryFlatOption>();
+  const byName = new Map<string, CategoryFlatOption>();
+  const bySystemRole = new Map<CategorySystemRole, CategoryFlatOption>();
+  const leafOptions: CategoryFlatOption[] = [];
+
+  const registerNameKey = (
+    targetMap: Map<string, CategoryFlatOption>,
+    key: string,
+    option: CategoryFlatOption
+  ) => {
+    const existing = targetMap.get(key);
+    if (!existing) {
+      targetMap.set(key, option);
+      return;
+    }
+    // Prefer active leaf ('item') over container or archived node
+    const existingRank = (existing.type === 'item' ? 2 : 0) + (existing.isArchived ? 0 : 1);
+    const optionRank = (option.type === 'item' ? 2 : 0) + (option.isArchived ? 0 : 1);
+    if (optionRank > existingRank) {
+      targetMap.set(key, option);
+    }
+  };
+
+  for (const opt of flat) {
+    byId.set(opt.id, opt);
+    if (opt.type === 'item') {
+      leafOptions.push(opt);
+    }
+    if (opt.systemRole && (!bySystemRole.has(opt.systemRole) || opt.type === 'item')) {
+      bySystemRole.set(opt.systemRole, opt);
+    }
+
+    const candidateNames = new Set<string>();
+    const rawLower = stripLegacyCoaBracket(opt.name).toLowerCase();
+    if (rawLower) {
+      candidateNames.add(rawLower);
+      const canonical = normalizeCanonicalCategoryName(rawLower).toLowerCase().trim();
+      if (canonical) candidateNames.add(canonical);
+    }
+    if (Array.isArray(opt.aliases)) {
+      for (const alias of opt.aliases) {
+        const cleanAlias = stripLegacyCoaBracket(alias).toLowerCase();
+        if (cleanAlias) candidateNames.add(cleanAlias);
+      }
+    }
+
+    for (const keyName of candidateNames) {
+      registerNameKey(byName, keyName, opt);
+      if (opt.transactionType) {
+        registerNameKey(byTypeAndName, `${opt.transactionType}:${keyName}`, opt);
+      }
+    }
+  }
+
+  const index: CategoryLookupIndex = {
+    byId,
+    byTypeAndName,
+    byName,
+    bySystemRole,
+    leafOptions,
+  };
+  categoryIndexCache.set(safeTree, index);
+  return index;
+}
+
+/**
+ * Resolves a stable `CategoryNode.id` from a category name (case-insensitive, alias-aware,
+ * and optionally scoped by `transactionType`) so transactions, budgets, and recurring rules
+ * store a durable `categoryId` alongside `category`.
+ */
+export function resolveCategoryIdByName(
+  categoryName: string,
+  hierarchy: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY,
+  transactionType?: CategoryNode['transactionType']
+): string | undefined {
+  const cleaned = stripLegacyCoaBracket(categoryName || '');
+  const target = cleaned.toLowerCase();
+  if (!target) return undefined;
+
+  const index = buildCategoryLookupIndex(hierarchy);
+  const canonical = normalizeCanonicalCategoryName(cleaned).toLowerCase().trim();
+
+  if (transactionType) {
+    const exactTyped =
+      index.byTypeAndName.get(`${transactionType}:${target}`) ||
+      (canonical !== target ? index.byTypeAndName.get(`${transactionType}:${canonical}`) : undefined);
+    if (exactTyped) return exactTyped.id;
+
+    // Also allow compatible types (e.g. expense -> liability/asset)
+    const fallbackTyped =
+      index.byName.get(target) || (canonical !== target ? index.byName.get(canonical) : undefined);
+    if (fallbackTyped && isCompatibleTransactionType(fallbackTyped.transactionType, transactionType)) {
+      return fallbackTyped.id;
+    }
+  }
+
+  const exactAny =
+    index.byName.get(target) || (canonical !== target ? index.byName.get(canonical) : undefined);
+  return exactAny?.id;
+}
+
+/**
+ * Resolves the current display name of a category by durable `categoryId` first,
+ * falling back seamlessly to the cleaned stored string `fallbackCategoryName` for historical rows.
+ */
+export function resolveDisplayCategoryName(
+  categoryId: string | undefined,
+  fallbackCategoryName: string,
+  hierarchy: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
+): string {
+  if (categoryId) {
+    const index = buildCategoryLookupIndex(hierarchy);
+    const matched = index.byId.get(categoryId);
+    if (matched?.name) return matched.name;
+  }
+  const cleanedFallback = stripLegacyCoaBracket(fallbackCategoryName || '');
+  return cleanedFallback || fallbackCategoryName || 'Lainnya';
+}
+
+export interface ResolvedCategoryRef {
+  categoryId?: string;
+  displayName: string;
+  groupName: string;
+  transactionType?: string;
+  systemRole?: CategorySystemRole;
+  isMatched: boolean;
+}
+
+/**
+ * Single-reference category resolver for any transaction, budget, or recurring row.
+ * Always resolves by `categoryId` first, falling back to `category` + `type` matching.
+ */
+export function resolveCategoryReference(
+  ref: { categoryId?: string; category?: string; type?: CategoryNode['transactionType'] },
+  hierarchy: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
+): ResolvedCategoryRef {
+  const index = buildCategoryLookupIndex(hierarchy);
+  let matched = ref.categoryId ? index.byId.get(ref.categoryId) : undefined;
+  if (!matched && ref.category) {
+    const resolvedId = resolveCategoryIdByName(ref.category, hierarchy, ref.type);
+    if (resolvedId) {
+      matched = index.byId.get(resolvedId);
+    }
+  }
+
+  if (matched) {
+    const pathParts = matched.path.split(' > ');
+    const groupName = pathParts.length >= 2 ? pathParts[1] : pathParts[0] || 'Umum';
+    return {
+      categoryId: matched.id,
+      displayName: matched.name,
+      groupName,
+      transactionType: matched.transactionType,
+      systemRole: matched.systemRole,
+      isMatched: true,
+    };
+  }
+
+  const cleanedName = stripLegacyCoaBracket(ref.category || '') || 'Lainnya';
+  return {
+    categoryId: ref.categoryId,
+    displayName: cleanedName,
+    groupName: 'Lainnya',
+    transactionType: ref.type,
+    systemRole: inferSystemRoleForCategory(cleanedName, ref.categoryId),
+    isMatched: false,
+  };
 }

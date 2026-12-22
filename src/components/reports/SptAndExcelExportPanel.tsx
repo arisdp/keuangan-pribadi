@@ -7,10 +7,9 @@ import {
   EmergencyFundTransaction,
   FixedAsset,
   InvestmentAsset,
-  JournalLine,
   Transaction,
 } from '../../types';
-import { AccountCOA } from '../../coaUtils';
+import { CategoryNode } from '../../categoryHierarchy';
 import {
   buildSptTahunanSummary,
   exportCompleteExcelWorkbook,
@@ -24,8 +23,11 @@ interface SptAndExcelExportPanelProps {
   ownerName: string;
   transactions: Transaction[];
   accounts: Account[];
-  journalLines: JournalLine[];
-  coaList: AccountCOA[];
+  masterCategories?: CategoryNode[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
+  journalLines?: unknown[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
+  coaList?: unknown[];
   budgets: CategoryBudget[];
   debts: Debt[];
   investments: InvestmentAsset[];
@@ -37,8 +39,7 @@ export const SptAndExcelExportPanel: React.FC<SptAndExcelExportPanelProps> = ({
   ownerName,
   transactions,
   accounts,
-  journalLines,
-  coaList,
+  masterCategories,
   budgets,
   debts,
   investments,
@@ -70,15 +71,14 @@ export const SptAndExcelExportPanel: React.FC<SptAndExcelExportPanelProps> = ({
         taxYear,
         transactions,
         accounts,
-        journalLines,
-        coaList,
+        masterCategories,
         budgets,
         debts,
         investments,
         fixedAssets,
         emergencyTransactions,
       });
-      showToast({ type: 'success', title: 'Workbook Excel 7-Sheet (.xlsx) berhasil diunduh.' });
+      showToast({ type: 'success', title: 'Workbook Excel 8-Sheet (.xlsx) berhasil diunduh.' });
     } catch {
       showToast({ type: 'error', title: 'Gagal membuat file Excel. Coba lagi.' });
     }
@@ -115,10 +115,10 @@ export const SptAndExcelExportPanel: React.FC<SptAndExcelExportPanelProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <h3 className="text-base font-bold text-slate-900">
-            Ekspor Workbook Excel 7-Sheet & Paket SPT Tahunan (DJP)
+            Ekspor Workbook Excel 8-Sheet & Paket SPT Tahunan (DJP)
           </h3>
           <p className="text-xs text-slate-500">
-            Unduh 1 berkas <span className="font-mono">.xlsx</span> lengkap untuk akuntan (Ringkasan, Transaksi, Buku Besar GL, Neraca PSAK, Portofolio, Utang/KPR, SPT) atau paket Lampiran IV Harta & Utang DJP.
+            Unduh 1 berkas <span className="font-mono">.xlsx</span> lengkap berbasis Master Kategori (Ringkasan, Transaksi, Rekap Kategori, Rekonsiliasi Dompet, Neraca Keuangan, Portofolio, Utang/KPR, SPT) atau paket Lampiran IV Harta & Utang DJP.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export const SptAndExcelExportPanel: React.FC<SptAndExcelExportPanelProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors whitespace-nowrap cursor-pointer min-h-[40px]"
           >
             <FileSpreadsheet className="w-4 h-4" />
-            Unduh Excel Lengkap (7 Sheet)
+            Unduh Excel Lengkap (8 Sheet)
           </button>
 
           <button

@@ -122,6 +122,8 @@ function detectSinglePlainTransactionDelta(
       old.date !== tx.date ||
       old.amount !== tx.amount ||
       old.category !== tx.category ||
+      old.categoryId !== tx.categoryId ||
+      old.financialImpact !== tx.financialImpact ||
       old.description !== tx.description ||
       old.type !== tx.type ||
       old.accountId !== tx.accountId
@@ -501,6 +503,8 @@ export function usePostgresDebouncedSync({
               accountId: tx.accountId,
               type: tx.type,
               category: tx.category,
+              ...(tx.categoryId ? { categoryId: tx.categoryId } : {}),
+              ...(tx.financialImpact ? { financialImpact: tx.financialImpact } : {}),
               description: tx.description,
               amount: Number(tx.amount),
               receiptType: tx.receiptType,
@@ -514,6 +518,8 @@ export function usePostgresDebouncedSync({
               accountId: tx.accountId,
               type: tx.type,
               category: tx.category,
+              ...(tx.categoryId !== undefined ? { categoryId: tx.categoryId } : {}),
+              ...(tx.financialImpact !== undefined ? { financialImpact: tx.financialImpact } : {}),
               description: tx.description,
               amount: Number(tx.amount),
               expectedRevision: expectedRev,

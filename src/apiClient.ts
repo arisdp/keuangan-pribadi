@@ -1507,6 +1507,7 @@ export interface PaginatedTransactionsQuery {
   limit?: number;
   type?: 'income' | 'expense' | 'saving' | 'investment';
   category?: string;
+  categoryId?: string;
   accountId?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -1532,6 +1533,7 @@ export const fetchPaginatedTransactionsPostgres = async (
   if (params.page) qs.set('page', String(params.page));
   if (params.limit) qs.set('limit', String(params.limit));
   if (params.type) qs.set('type', params.type);
+  if (params.categoryId) qs.set('categoryId', params.categoryId);
   if (params.category) qs.set('category', params.category);
   if (params.accountId) qs.set('accountId', params.accountId);
   if (params.dateFrom) qs.set('dateFrom', params.dateFrom);
@@ -1569,6 +1571,8 @@ export const createTransactionPostgres = async (payload: {
   accountId: string;
   type: 'income' | 'expense' | 'saving' | 'investment';
   category: string;
+  categoryId?: string;
+  financialImpact?: string;
   description: string;
   amount: number;
   receiptType?: string;
@@ -1607,6 +1611,8 @@ export const updateTransactionPostgres = async (
   patch: Partial<{
     date: string;
     category: string;
+    categoryId?: string;
+    financialImpact?: string;
     description: string;
     amount: number;
     type: 'income' | 'expense' | 'saving' | 'investment';

@@ -51,31 +51,19 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
     assert.equal(audit.transactionCategoryCoveragePct, 100);
   });
 
-  it('detects invalid COA links, duplicate categories, unmapped accounts, orphan tx categories, and catalog duplicates', () => {
+  it('detects duplicate categories, orphan tx categories, and catalog duplicates without false COA penalties', () => {
     const mutatedTree = JSON.parse(JSON.stringify(DEFAULT_CATEGORY_HIERARCHY));
-    // Inject invalid COA link & duplicate leaf name
-    mutatedTree[3].children[0].children.push(
-      {
-        id: 'broken-node',
-        name: 'Pendapatan Kustom',
-        type: 'item',
-        transactionType: 'income',
-        coaCode: '9999', // nonexistent COA
-        parentId: mutatedTree[3].children[0].id,
-      },
-      {
-        id: 'dup-gaji',
-        name: 'gaji utama', // case-insensitive duplicate
-        type: 'item',
-        transactionType: 'income',
-        coaCode: '4100',
-        parentId: mutatedTree[3].children[0].id,
-      }
-    );
+    // Inject duplicate leaf name (case-insensitive)
+    mutatedTree[3].children[0].children.push({
+      id: 'dup-gaji',
+      name: 'gaji utama',
+      type: 'item',
+      transactionType: 'income',
+      parentId: mutatedTree[3].children[0].id,
+    });
 
-    const partialCoas = DEFAULT_COA_LIST.filter((c) => c.code !== '5750');
     const accounts: Account[] = [
-      { id: 'acc-1', name: 'Mandiri', type: 'bank', startingBalance: 2_000_000, currentBalance: 2_000_000 }, // missing explicit coaCode
+      { id: 'acc-1', name: 'Mandiri', type: 'bank', startingBalance: 2_000_000, currentBalance: 2_000_000 },
     ];
     const transactions: Transaction[] = [
       {
@@ -99,40 +87,33 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
 
     const audit = runMasterDataAudit({
       categories: mutatedTree,
-      coaList: partialCoas,
       accounts,
       transactions,
       referenceCatalog: messyCatalog,
     });
 
     const ids = new Set(audit.findings.map((f) => f.id));
-    assert.ok(ids.has('missing-default-coas'));
-    assert.ok(ids.has('invalid-category-coa-links'));
+    // COA warnings must NOT appear in Category-only mode
+    assert.equal(ids.has('missing-default-coas'), false);
+    assert.equal(ids.has('invalid-category-coa-links'), false);
+    assert.equal(ids.has('accounts-missing-explicit-coa'), false);
+    // Real category & catalog integrity issues MUST appear
     assert.ok(ids.has('duplicate-category-names'));
-    assert.ok(ids.has('accounts-missing-explicit-coa'));
     assert.ok(ids.has('orphan-transaction-categories'));
     assert.ok(ids.has('duplicate-reference-catalog'));
     assert.equal(audit.orphanTransactionCount, 1);
 
     // Apply each safe fix and confirm clean resolution
-    const fixedCoaLinks = fixInvalidCategoryCoaLinks(mutatedTree, DEFAULT_COA_LIST);
-    assert.ok(fixedCoaLinks.fixedCount >= 1);
-
-    const dedupedTree = deduplicateCategoryTree(fixedCoaLinks.nextCategories);
+    const dedupedTree = deduplicateCategoryTree(mutatedTree);
     assert.equal(dedupedTree.removedCount, 1);
 
     const registeredOrphans = registerOrphanTransactionCategories(
       dedupedTree.nextCategories,
-      transactions,
-      DEFAULT_COA_LIST
+      transactions
     );
     assert.deepEqual(registeredOrphans.addedNames, ['Servis Sepeda']);
     const flatAfter = flattenCategoryHierarchy(registeredOrphans.nextCategories);
     assert.ok(flatAfter.some((n) => n.name === 'Servis Sepeda'));
-
-    const syncedAccounts = syncAccountsExplicitCoaCodes(accounts, DEFAULT_COA_LIST);
-    assert.equal(syncedAccounts.syncedCount, 1);
-    assert.equal(syncedAccounts.nextAccounts[0].coaCode, '1200');
 
     const cleanedCatalog = optimizeReferenceCatalog(messyCatalog);
     assert.equal(cleanedCatalog.removedCount, 2);
@@ -140,8 +121,7 @@ describe('Master Data Audit & Safe Optimizer Engine', () => {
     // Final re-audit should be 100% clean
     const finalAudit = runMasterDataAudit({
       categories: registeredOrphans.nextCategories,
-      coaList: DEFAULT_COA_LIST,
-      accounts: syncedAccounts.nextAccounts,
+      accounts,
       transactions,
       referenceCatalog: cleanedCatalog.nextCatalog,
     });

@@ -1,12 +1,12 @@
-# Mesin Akuntansi & Aturan Perhitungan Pribadi
+# Mesin Perhitungan Keuangan Pribadi (Berbasis Master Kategori Tunggal)
 
-Dokumen ini membedah seluruh aturan akuntansi pribadi, rumus keuangan, standar tanggal, Chart of Accounts, skema KPR, penyusutan aset tetap, perpajakan, strategi pelunasan utang, serta audit integritas *General Ledger* yang diimplementasikan di **Nusantara Wealth** (berpusat di `src/utils/accountingEngine.ts`, `src/coaUtils.ts`, `src/categoryHierarchy.ts`, `src/utils/kprPresets.ts`, dan modul perhitungan komponen).
+Dokumen ini membedah seluruh aturan perhitungan keuangan pribadi, standar tanggal lokal, **Master Kategori sebagai Sumber Referensi Tunggal (*Single Source of Truth*, tanpa COA)**, klasifikasi 14 sifat transaksi, Neraca domain-native terpadu, Rekonsiliasi Saldo Dompet jujur, skema KPR, penyusutan aset tetap, perpajakan, zakat, strategi pelunasan utang, serta audit integritas buku besar dompet yang diimplementasikan di **Nusantara Wealth** (berpusat di `src/utils/accountingEngine.ts`, `src/categoryHierarchy.ts`, `src/utils/categoryMigrationEngine.ts`, `src/utils/categoryLedgerBalances.ts`, `src/utils/kprPresets.ts`, dan modul perhitungan laporan).
 
 ---
 
 ## 1. Standar Tanggal Lokal (Bebas Pergeseran UTC)
 
-Untuk mencegah pergeseran tanggal H-1 akibat konversi `.toISOString()` pada zona waktu `UTC+7`/`UTC+8`/`UTC+9` (khususnya antara pukul `00:00` hingga `07:00` WIB), seluruh mesin akuntansi mewajibkan penggunaan utilitas tanggal lokal berikut:
+Untuk mencegah pergeseran tanggal H-1 akibat konversi `.toISOString()` pada zona waktu `UTC+7`/`UTC+8`/`UTC+9` (khususnya antara pukul `00:00` hingga `07:00` WIB), seluruh mesin perhitungan mewajibkan penggunaan utilitas tanggal lokal berikut:
 
 - **`toLocalYYYYMMDD(dateInput?: Date | string)`**: Menghasilkan string `YYYY-MM-DD` berdasarkan komponen `getFullYear()`, `getMonth() + 1`, dan `getDate()` waktu lokal perangkat.
 - **`parseLocalDate(dateStr: string)`**: Mem-parsing string `YYYY-MM-DD` (atau ISO ber-prefix tanggal) menjadi objek `Date` pada `00:00:00` waktu lokal tanpa tafsir UTC midnight.
@@ -14,55 +14,55 @@ Untuk mencegah pergeseran tanggal H-1 akibat konversi `.toISOString()` pada zona
 
 ---
 
-## 2. Chart of Accounts 46 Akun Kanonis (`src/coaUtils.ts`) & Hirarki Kategori (`src/categoryHierarchy.ts`)
+## 2. Master Kategori sebagai Sumber Referensi Tunggal (`src/categoryHierarchy.ts` & `src/utils/categoryMigrationEngine.ts`)
 
-Seluruh rekening dan kategori transaksi diikat ke **46 kode akun standar 4 digit (`DEFAULT_COA_LIST`)** yang tersinkronisasi penuh antara kode (`src/coaUtils.ts`) dan tabel `user_master_configs.coa_list` di Neon PostgreSQL:
+Sejak **Refaktor Arsitektur v2.8**, seluruh perhitungan, penganggaran, laporan keuangan, audit integritas, dan ekspor membaca **satu referensi tunggal**: pohon **Master Kategori (`masterCategories`)** tanpa ketergantungan pada *Chart of Accounts* (COA).
 
-| Rentang Kode COA | Kelas Akun (`AccountCOA.category`) | Akun Kanonis Utama (`DEFAULT_COA_LIST`) |
-| :--- | :--- | :--- |
-| **`1100 – 1400`** | Aset Lancar (`Asset`, normal Debet) | `1100` Kas Tunai, `1110` Kas Kecil (Petty Cash Imprest), `1150` Piutang Pribadi & Usaha, `1190` Kliring Transfer Antar Rekening, `1200` Bank / Tabungan, `1300` E-Wallet, `1400` Alokasi Dana Darurat |
-| **`1500 – 1690`** | Investasi & Aset Tetap (`Asset`) | `1500` Portofolio Investasi (Harga Perolehan / Cost Basis), `1580` Penyesuaian Nilai Wajar Investasi (Mark-to-Market), `1590` Akumulasi Penyesuaian Nilai Investasi (Kontra, Kredit), `1600` Aset Properti & KPR, `1610` Aset Tetap Lainnya, `1690` Akumulasi Penyusutan Aset Tetap (Kontra, Kredit) |
-| **`2100 – 2390`** | Liabilitas / Utang (`Liability`, normal Kredit) | `2100` Utang Kartu Kredit, `2150` Utang Pajak & Potongan PPh (TDS Payable), `2190` Uang Muka & Dana Titipan, `2200` Utang PayLater, `2300` Pinjaman Personal / Bank / KTA, `2310` Utang Pokok KPR, `2390` Utang Bunga Akrual |
-| **`3100 – 3300`** | Ekuitas / Modal (`Equity`, normal Kredit) | `3100` Modal Awal Keuangan, `3200` Saldo Laba Ditahan (*Retained Surplus*), `3300` Laba/Rugi Belum Terealisasi Investasi (OCI) |
-| **`4100 – 4400`** | Pendapatan (`Income`, normal Kredit) | `4100` Pendapatan Gaji Utama, `4200` Pendapatan Freelance & Usaha, `4300` Hasil Investasi & Dividen, `4310` Apresiasi Aset Tetap, `4320` Keuntungan Pelepasan Investasi, `4400` Pendapatan Lain-lain |
-| **`5100 – 5970`** | Beban (`Expense`, normal Debet) | `5100` Makanan & Minuman, `5200` Belanja Harian, `5300` Utilitas, `5400` Transportasi, `5500` Hiburan, `5600` Kesehatan, `5700` Pendidikan, `5750` Sosial/Zakat/Donasi, `5800` Angsuran Utang & Bunga, `5810` Beban Bunga KPR & Akrual, `5820` Provisi/Admin/Legal KPR, `5830` Pajak & Asuransi Properti, `5900` Operasional Lainnya, `5910` Biaya Bank, Admin Transaksi & Broker Investasi, `5950` Depresiasi Investasi, `5960` Penyusutan Aset Tetap, `5970` Kerugian Pelepasan Investasi |
+### 2.1 Struktur Node Kategori Stabil (`CategoryNode`)
+Setiap daun kategori pada `masterCategories` memiliki:
+- **`id` (`categoryId`)**: Identitas permanen yang disimpan pada `transactions.category_id`, `budgets.category_id`, `recurring_transactions.category_id`, dan `savings_goals.category_id`.
+- **`name`**: Nama tampilan aktif (dibersihkan dari tag bracket COA lama via `stripLegacyCoaBracket()`). Mengganti nama kategori melalui `renameCategoryNode()` otomatis memperbarui tampilan di seluruh transaksi & laporan secara *live* tanpa kehilangan riwayat.
+- **`aliases`**: Daftar nama historis sebelum *rename*, sehingga pencocokan data lama atau impor CSV/PDF tetap terhubung ke `categoryId` yang sama.
+- **`systemRole` (`CategorySystemRole`)**: Peran semantik permanen yang bertahan meski pengguna mengubah nama kategori (contoh: `operating_income`, `operating_expense`, `investment_dividend`, `investment_realized_gain`, `investment_realized_loss`, `investment_buy`, `investment_sell`, `investment_fee`, `debt_interest`, `debt_principal`, `kpr_interest`, `kpr_principal`, `kpr_closing_cost`, `fixed_asset_buy`, `fixed_asset_depreciation`, `fixed_asset_appreciation`, `internal_transfer`, `emergency_fund`, `equity_opening`, `reimbursable_advance`, `receivable_collection`, `customer_advance`).
+- **`isArchived`**: Arsip non-destruktif; kategori yang diarsipkan disembunyikan dari form input baru & saran anggaran aktif, namun tetap terbaca utuh pada laporan historis.
 
-Pemetaan kategori ke COA diputuskan secara deterministik oleh `resolveCategoryCoaInfo()` (`src/categoryHierarchy.ts`) dan `resolveTransactionCoaCodes()` (`src/utils/kprPresets.ts`):
-1. Cek kata kunci/prefix khusus KPR (pokok KPR → `2310`, bunga KPR → `5810`, biaya penutupan → COA yang dikonfigurasi pada `KprCoaMappingConfig`).
-2. Cek node kategori di `Master Category Hierarchy` (`coaCode` eksplisit pada `CategoryNode`, termasuk `Penjualan Investasi` → `4320`).
-3. Fallback berbasis tipe transaksi & heuristik nama kategori melalui `inferFallbackCoaCode()`, serta auto-upgrade label sistem legacy `1500`/`1590` oleh `mergeMissingDefaultCoas()`.
+### 2.2 Resolusi Kategori O(1) & Migrasi Idempoten (`v1`)
+- **`buildCategoryLookupIndex(hierarchy)`** (berbasis `WeakMap` cache) + **`resolveCategoryReference({ categoryId, category, type }, hierarchy)`** mencocokkan referensi transaksi/anggaran secara deterministik dengan urutan: (1) `categoryId` persis → (2) nama aktif *case-insensitive* → (3) `aliases` historis → (4) fallback aman tanpa kehilangan nominal.
+- **`migrateWorkspaceToCategorySingleReference()`** (`src/utils/categoryMigrationEngine.ts`, `CURRENT_CATEGORY_MIGRATION_VERSION = 1`) dijalankan otomatis & idempoten saat login PostgreSQL maupun pemulihan backup terenkripsi: menormalisasi pohon kategori, mengisi `categoryId` pada transaksi/anggaran/rutin/target lama, dan mengisi `financialImpact` (`'income' | 'expense' | 'neutral'`) pada entri penyesuaian/pembalik lama.
+- **Status Modul COA Lama**: `src/coaUtils.ts` dan `src/utils/accountingLedger.ts` dipertahankan **hanya secara pasif** untuk kompatibilitas mundur / referensi migrasi data lama dan tidak lagi digunakan oleh mesin laporan, neraca, tutup buku, maupun UI aktif.
 
 ---
 
-## 3. Klasifikasi Akuntansi Transaksi (`classifyTransaction`)
+## 3. Klasifikasi Perhitungan Transaksi (`classifyTransaction`)
 
-Setiap objek `Transaction` diklasifikasikan oleh `classifyTransaction(tx)` menjadi salah satu dari **13 `TransactionAccountingNature`** (termasuk pelindung SOP Trap #1 untuk `receiptType`):
+Setiap objek `Transaction` diklasifikasikan oleh `classifyTransaction(tx, masterCategories?)` (memprioritaskan `category.systemRole` agar kebal terhadap *rename* kategori) menjadi salah satu dari **14 `TransactionAccountingNature`**:
 
 1. `operating_income`: Pendapatan operasional riil (`type === 'income'` dengan `receiptType === 'operating_income'` / kosong).
-2. `operating_expense`: Beban operasional riil (`type === 'expense'`) di luar pelunasan pokok utang, pembelian aset tetap, atau transfer internal.
-3. `receivable_collection`: Penerimaan pelunasan piutang (`receiptType === 'receivable_collection'`) → mengkredit `1150` (masuk Arus Kas Operasi, **bukan** pendapatan `4xxx`).
-4. `customer_advance`: Penerimaan uang muka / dana titipan (`receiptType === 'customer_advance'`) → mengkredit `2190` (masuk Arus Kas Operasi, **bukan** pendapatan `4xxx`).
-5. `internal_transfer`: Pemindahan dana antar akun likuid milik sendiri (`Mutasi Keluar`/`Mutasi Masuk`) — **netral** terhadap Laba-Rugi dan Net Worth.
-6. `debt_principal_pay`: Pembayaran pokok utang/cicilan kartu kredit/KTA/KPR (mengurangi kas dan mengurangi liabilitas).
-7. `debt_proceeds`: Pencairan pinjaman baru (`cash`, `direct_asset`, atau `direct_expense` — **bukan** pendapatan).
-8. `emergency_fund_transfer`: Penyetoran atau penarikan antara rekening kas dan kantong Dana Darurat (`1400`).
-9. `investment_buy`: Pembelian instrumen investasi (reklasifikasi dari Kas `1100/1200/1300` ke Aset Investasi `1500`).
-10. `investment_sell`: Penjualan/pencairan instrumen investasi (kredit `1500` sebesar `investmentCostBasis`, debit `5910` untuk biaya/pajak jual, selisih terealisasi ke `4320` untung / `5970` rugi).
-11. `fixed_asset_buy`: Perolehan aset tetap/properti/kendaraan (`1600`/`1610`).
-12. `equity_injection`: Penyesuaian saldo awal/ekuitas (`3100`) — masuk Arus Kas Pendanaan (`equityInflows`), **tidak** masuk Laba-Rugi.
-13. `non_cash_adjustment`: Penyesuaian akuntansi non-kas seperti penyusutan akhir tahun (`Dr 5960 / Cr 1690`), akrual bunga (`Dr 5810 / Cr 2390`), `subledger_posting`, `reconciliation` terkonfirmasi bukti, dan jurnal pembalik *immutable* (`reversal`).
+2. `operating_expense`: Beban operasional riil (`type === 'expense'`) di luar pelunasan pokok utang, pembelian aset tetap, talangan piutang, atau transfer internal.
+3. `reimbursable_advance`: Pengeluaran talangan/reimburse yang menjadi piutang (ditautkan saat pelunasan melalui `linkedReimbursementSourceTxId`) — dihitung ke Piutang Aktif di Neraca, **bukan** beban operasional.
+4. `receivable_collection`: Penerimaan pelunasan piutang (`receiptType === 'receivable_collection'`) — mengurangi saldo Piutang Aktif (masuk Arus Kas Operasi, **bukan** pendapatan operasional).
+5. `customer_advance`: Penerimaan uang muka / dana titipan (`receiptType === 'customer_advance'`) — dicatat sebagai kewajiban Uang Muka/Titipan di Neraca (masuk Arus Kas Operasi, **bukan** pendapatan operasional).
+6. `internal_transfer`: Pemindahan dana antar akun likuid milik sendiri (`Mutasi Keluar`/`Mutasi Masuk`) — **netral** terhadap Laba-Rugi dan Net Worth.
+7. `debt_principal_pay`: Pembayaran pokok utang/cicilan kartu kredit/KTA/KPR (mengurangi kas dan mengurangi liabilitas).
+8. `debt_proceeds`: Pencairan pinjaman baru (`cash`, `direct_asset`, atau `direct_expense` — **bukan** pendapatan).
+9. `emergency_fund_transfer`: Penyetoran atau penarikan antara rekening kas dan kantong Dana Darurat.
+10. `investment_buy`: Pembelian instrumen investasi (reklasifikasi dari Kas/Bank/E-Wallet ke Aset Investasi).
+11. `investment_sell`: Penjualan/pencairan instrumen investasi (mengurangi modal investasi sebesar `investmentCostBasis`, mengakui `investmentFeeOrTax` sebagai biaya jual, dan memisahkan laba/rugi terealisasi di luar surplus operasional).
+12. `fixed_asset_buy`: Perolehan aset tetap/properti/kendaraan.
+13. `equity_injection`: Penyesuaian saldo awal/ekuitas — masuk Arus Kas Pendanaan (`equityInflows`), **tidak** masuk Laba-Rugi.
+14. `non_cash_adjustment`: Penyesuaian non-kas seperti penyusutan akhir tahun (`fixed_asset_depreciation`), akrual bunga (`accrued_interest`), `subledger_posting`, `reconciliation` terkonfirmasi bukti, `year_end_closing` (`financialImpact: 'neutral'`), dan entri pembalik *immutable* (`reversal`) — dampak Laba-Rugi ditentukan oleh `tx.financialImpact` (`'income' | 'expense' | 'neutral'`).
 
 ---
 
-## 4. Laporan Keuangan Utama
+## 4. Laporan Keuangan Utama & Konsistensi Lintas Laporan (`Rp 0` Selisih)
 
-### 4.1 Laporan Laba-Rugi Operasional (`calculateIncomeStatementSummary`)
-- **Pendapatan Operasional**: Jumlah seluruh transaksi `operating_income` pada periode target.
-- **Beban Operasional**: Jumlah seluruh transaksi `operating_expense` ditambah **porsi bunga KPR/pinjaman (`interestPart`)** apabila transaksi angsuran memiliki komponen pokok & bunga (`resolveDebtInstallmentAccounting()`).
+### 4.1 Laporan Laba-Rugi Operasional (`calculateIncomeStatementSummary` & `calculateMonthlyIncomeStatementSeries`)
+- **Pendapatan Operasional**: Jumlah seluruh transaksi `operating_income` plus entri `subledger_posting` / `reversal` bertanda dengan `financialImpact === 'income'`.
+- **Beban Operasional**: Jumlah seluruh transaksi `operating_expense` ditambah **porsi bunga KPR/pinjaman (`interestPart`)** dari `resolveDebtInstallmentAccounting()`, biaya/pajak jual investasi (`investmentFeeOrTax`), penyusutan non-kas bertanda, akrual bunga bertanda, dan entri `subledger_posting`/`reversal` dengan `financialImpact === 'expense'`.
+- **Pengelompokan Berbasis `categoryId` Tanpa Tag `[xxxx]`**: `calculateMonthlyIncomeStatementSeries(transactions, monthsBack, anchorDate, preIndexedByMonth, masterCategories)` mengelompokkan baris berdasarkan `categoryId` (dengan nama tampilan aktif hasil *rename*) tanpa awalan kode COA `[5810]`/`[4320]`/`[5970]`/`[5910]`/`[5950/5960]`, serta menyertakan penyesuaian bertanda agar $\sum \text{baris kategori} \equiv \text{Total Pendapatan / Total Beban}$ tepat `Rp 0`.
 - **Pemisahan Angsuran KPR (`calculateKprInstallmentBreakdown`)**:
-  - Jika transaksi merupakan pembayaran utang bertipe KPR, nominal angsuran dipisahkan menjadi:
-    - `principalPart` -> mengurangi saldo liabilitas `2310` (masuk Arus Kas Pendanaan / Neraca, **bukan** beban Laba-Rugi).
-    - `interestPart` -> diakui sebagai beban bunga `5810` pada Laporan Laba-Rugi & Arus Kas Operasi.
+  - `principalPart` → mengurangi saldo liabilitas utang KPR (ditautkan ke `principalCategoryId`, masuk Arus Kas Pendanaan / Neraca, **bukan** beban Laba-Rugi).
+  - `interestPart` → diakui sebagai beban bunga KPR (ditautkan ke `interestCategoryId`, masuk Laporan Laba-Rugi & Arus Kas Operasi).
 - **Surplus / Tabungan Bersih (*Net Operating Savings*)**:
   $$\text{NetSavings} = \text{OperatingIncome} - \text{OperatingExpense}$$
   > **Catatan Audit**: Transfer ke tabungan/dana darurat maupun pembelian investasi **tidak** dikurangkan lagi dari `NetSavings` dan **tidak** dihitung dua kali sebagai beban operasional.
@@ -70,7 +70,7 @@ Setiap objek `Transaction` diklasifikasikan oleh `classifyTransaction(tx)` menja
 ### 4.2 Laporan Arus Kas 3 Pilar (`calculateCashFlowSummary`)
 Mengelompokkan aliran kas **tunai/bank/e-wallet riil** menjadi 3 aktivitas:
 1. **Arus Kas Operasi (*Operating Cash Flow*)**:
-   - Arus masuk dari `operating_income` pada akun non-kredit.
+   - Arus masuk dari `operating_income`, `receivable_collection`, dan `customer_advance` pada akun non-kredit.
    - Arus keluar dari `operating_expense` **hanya pada akun kas/bank/e-wallet** (pengeluaran via `credit_card` atau `paylater` dikecualikan agar tidak menghitung beban non-tunai sebelum kas benar-benar keluar), ditambah porsi bunga pinjaman/KPR.
 2. **Arus Kas Investasi (*Investing Cash Flow*)**:
    - Arus masuk: `investment_sell`, dividen/kupon tunai.
@@ -79,25 +79,34 @@ Mengelompokkan aliran kas **tunai/bank/e-wallet riil** menjadi 3 aktivitas:
    - Arus masuk: `debt_proceeds`, `equity_injection`.
    - Arus keluar: `debt_principal_pay` (pelunasan pokok utang, tagihan kartu kredit/paylater ketika dibayar dengan kas/bank, dan pokok angsuran KPR).
 
-### 4.3 Neraca & Anti-Double-Counting KPR (`calculateBalanceSheet` & `syncKprDebtsToFixedAssets`)
-$$\text{Total Aset} = \text{Kas \& Bank} + \text{Dana Darurat} + \text{Portofolio Investasi} + \text{Nilai Buku Bersih Aset Tetap}$$
-$$\text{Total Liabilitas} = \text{Tagihan Kartu Kredit/PayLater} + \text{Total Sisa Pokok Utang (KTA, Pinjaman, KPR)}$$
-$$\text{Kekayaan Bersih (Net Worth)} = \text{Total Aset} - \text{Total Liabilitas}$$
+### 4.3 Neraca Domain-Native Terpadu & Rekonsiliasi Saldo Dompet Jujur (`calculateBalanceSheet` & `calculateCategoryLedgerBalances`)
+Seluruh aplikasi (**Dashboard, ReportsTab, CFP Ratios, Tutup Buku Bulanan, Ekspor PDF, Ekspor Excel 8-Sheet, dan Lampiran SPT**) kini memanggil **satu jalur tunggal** `calculateBalanceSheet(accounts, emergencyTransactions, investments, debts, fixedAssets, transactions?)` tanpa percabangan COA/jurnal yang sebelumnya menyebabkan angka berbeda antar layar:
+
+$$\text{Total Aset} = \text{Kas \& Bank} + \text{Dana Darurat} + \text{Piutang Aktif} + \text{Portofolio Investasi (Buyback NRV)} + \text{Nilai Buku Bersih Aset Tetap}$$
+$$\text{Total Liabilitas} = \text{Tagihan Kartu Kredit/PayLater} + \text{Uang Muka / Dana Titipan} + \text{Total Sisa Pokok Utang (KTA, Pinjaman, KPR)}$$
+$$\text{Kekayaan Bersih (Equity / Net Worth)} = \text{Total Aset} - \text{Total Liabilitas}$$
+
+- **Piutang Aktif (`calculatePendingReceivables`)**: Menghitung saldo bersih piutang talangan (`reimbursable_advance`) dikurangi pelunasan tertaut (`receivable_collection` via `linkedReimbursementSourceTxId`) secara eksak; turut masuk ke kode harta SPT `021`.
+- **Uang Muka / Dana Titipan (`calculateCustomerAdvancesLiability`)**: Menghitung liabilitas lancar atas dana titipan/uang muka belum diselesaikan; turut masuk ke kode utang SPT `109` sehingga `spt.netHartaSpt === bs.equity` (`Rp 0` selisih).
+- **Kejujuran Keseimbangan (`isBalanced`) & `calculateCategoryLedgerBalances` (`src/utils/categoryLedgerBalances.ts`)**:
+  - Tidak lagi menggunakan angka pengisi diam-diam (*silent equity plug*).
+  - Memverifikasi setiap dompet/rekening terhadap saldo mutasi buku besar (`calculateAccountGLBalance(acc, transactions)`), menghasilkan `walletReconciliations`, `unreconciledWalletCount`, `totalWalletVariance`, `categoryRows` (rekap aktivitas 1-to-1 per `categoryId`), `positionRows` (posisi aset & liabilitas identik Neraca), dan flag `isReconciled`.
+  - Pada `calculateBalanceSheet`, `isBalanced` bernilai `true` hanya apabila seluruh dompet terrekonsiliasi (`variance === 0`) saat `transactions` diteruskan (atau `null` bila dipanggil tanpa `transactions`).
 
 **Mekanisme Anti-Double-Counting Properti KPR**:
 - Ketika utang bertipe KPR masih berjalan, nilai basis aset tetap yang disinkronkan oleh `syncKprDebtsToFixedAssets()` adalah:
   $$\text{BasisEkuitasKPR} = \begin{cases} \text{NilaiPerolehanPenuh}, & \text{jika KPR lunas (`kprIsPaidOff === true`)} \\ \max(0, \text{NilaiPerolehanPenuh} - \text{SisaPokokKPR}), & \text{jika KPR masih berjalan} \end{cases}$$
-- Dengan demikian, ketika nanti Neraca menghitung `Total Aset - Total Liabilitas`, ekuitas rumah yang terhitung tidak tumpang tindih dengan utang pokok KPR yang juga mengurangi ekuitas.
+- Dengan demikian, ketika Neraca menghitung `Total Aset - Total Liabilitas`, ekuitas rumah yang terhitung tidak tumpang tindih dengan utang pokok KPR.
 
-### 4.4 Akuntansi Investasi MTM (`1500`/`1580`/`3300 OCI`) & Emas Dual-Pricing (`src/utils/goldPricing.ts`)
+### 4.4 Valuasi Investasi Mark-to-Market & Emas Dual-Pricing (`src/utils/goldPricing.ts`)
 
-1. **Pemisahan Harga Perolehan vs Nilai Wajar (Paket A — `accountingLedger.ts`)**:
-   - **COA `1500`** mencatat murni *Cost Basis* (total modal pembelian yang belum dilepas).
-   - **COA `1580` ↔ `3300` (OCI)** mencatat selisih nilai pasar berjalan (*Mark-to-Market* belum terealisasi) sehingga Neraca 100% mencerminkan valuasi pasar tanpa mencemari Laba-Rugi (`4xxx`/`5xxx`) sebelum aset dijual.
-   - Saat pelepasan (`investment_sell`), jurnal mencatat `Dr Kas (netProceeds) + Dr 5910 (investmentFeeOrTax) = Cr 1500 (costBasis) + Cr 4320 (Gain)` (atau `Dr 5970` jika Rugi).
+1. **Pemisahan Harga Perolehan vs Nilai Pasar (Domain-Native)**:
+   - `initialCapital` mencatat murni *Cost Basis* (total modal pembelian yang belum dilepas).
+   - Selisih nilai pasar berjalan (*Mark-to-Market* belum terealisasi = `marketValue - initialCapital`) langsung tercermin pada **Neraca** tanpa mencemari **Laporan Laba-Rugi Operasional** sebelum aset benar-benar dijual.
+   - Saat pelepasan (`investment_sell`), transaksi menyimpan snapshot `investmentCostBasis` dan `investmentFeeOrTax` sehingga laba/rugi terealisasi (`netProceeds - investmentCostBasis`) dilaporkan secara terpisah dari surplus operasional.
 2. **Emas / Logam Mulia Dual-Pricing (`src/utils/goldPricing.ts`)**:
-   - **Harga Beli (*Buy / Ask*)**: Disimpan di `purchaseUnitPrice` (Avg Price tertimbang) & `marketBuyPrice` (referensi harga beli pasar terkini) — membentuk `initialCapital` & COA `1500`.
-   - **Harga Jual / *Buyback* (*Sell / Bid*)**: Disimpan di `currentUnitPrice` / `unitPrice` — menjadi sumber tunggal valuasi bersih (*Net Realizable Value*) via **`getInvestmentEffectiveMarketValue(inv)`** di seluruh aplikasi (Dashboard, Neraca, MTM `1580`/`3300`, Grafik ROI D3, Zakat Mal, dan Ekspor PDF/CSV).
+   - **Harga Beli (*Buy / Ask*)**: Disimpan di `purchaseUnitPrice` (Avg Price tertimbang) & `marketBuyPrice` (referensi harga beli pasar terkini) — membentuk `initialCapital`.
+   - **Harga Jual / *Buyback* (*Sell / Bid*)**: Disimpan di `currentUnitPrice` / `unitPrice` — menjadi sumber tunggal valuasi bersih (*Net Realizable Value*) via **`getInvestmentEffectiveMarketValue(inv)`** di seluruh aplikasi (Dashboard, Neraca, Grafik ROI D3, Zakat Mal, SPT, Excel 8-Sheet, dan Ekspor PDF/CSV).
    - **Spread & Titik Impas (BEP)**: `spreadPerUnit = marketBuyPrice - buybackPrice`; `gapToBreakEvenPerUnit = max(0, avgBuyPrice - buybackPrice)`. Keuntungan hanya muncul positif setelah harga *buyback* melampaui Harga Beli Rata-Rata.
    - **Pembelian Ulang (DCA & Re-buy dari 0)**: DCA menjaga harga buyback tetap utuh kecuali diperbarui eksplisit; pembelian ulang setelah terjual habis (`qty === 0`) otomatis mereset harga buyback lama.
 
@@ -136,10 +145,7 @@ Keempat rasio standar *Certified Financial Planner* dihitung sebagai berikut:
 
 - Fungsi `calculateAssetDepreciation()` (overloaded untuk per-aset dan agregat) menghitung akumulasi penyusutan metode garis lurus (*straight-line*) dengan memperhitungkan `usefulLifeYears`, `salvageValue`, dan `rateEffectiveDate` (untuk perubahan nilai/tarif di tengah masa manfaat).
 - `computePendingYearEndFixedAssetDepreciations()` mendeteksi apakah tahun buku yang telah berakhir memiliki beban penyusutan yang belum dijurnal.
-- `buildSyncedFixedAssetDepreciationAdjustment()` dan `buildBatchSyncedFixedAssetDepreciationAdjustments()` membuat entri penyesuaian non-kas:
-  - **Debit**: `5960` (Beban Penyusutan Aset Tetap)
-  - **Kredit**: `1690` (Akumulasi Penyusutan Aset Tetap)
-  - Sekaligus memajukan `rateEffectiveDate` aset ke awal periode berikutnya agar tahun yang sama tidak disusutkan dua kali.
+- `buildSyncedFixedAssetDepreciationAdjustment()` dan `buildBatchSyncedFixedAssetDepreciationAdjustments()` membuat entri penyesuaian non-kas berbasis kategori (`adjustmentType: 'fixed_asset_depreciation'`, `categoryId` kategori Penyusutan Aset Tetap, dan `financialImpact: 'expense'` tanpa kode COA) sekaligus memajukan `rateEffectiveDate` aset ke awal periode berikutnya agar tahun yang sama tidak disusutkan dua kali.
 
 ---
 
@@ -147,17 +153,17 @@ Keempat rasio standar *Certified Financial Planner* dihitung sebagai berikut:
 
 - **Biaya Penutupan (`calculateKprClosingCosts`)**: Menghitung rincian `dpAmount`, `bphtbTax` (Bea Perolehan Hak atas Tanah dan Bangunan setelah NPOPTKP sesuai preset), `provisiAmount`, `notaryFee`, `insuranceFee`, `adminFee`, serta total kebutuhan kas awal (*cash to close*).
 - **3 Skema Amortisasi (`computeKprSchedule`) & IRR Aktuaria (`solveFlatToEffectiveApr`)**:
-  1. **`annuity` (Anuitas/Efektif)**: Angsuran bulanan tetap dengan rumus $P \cdot \frac{r(1+r)^n}{(1+r)^n - 1}$, di mana porsi bunga menurun dan porsi pokok meningkat tiap bulan.
+  1. **`annuity` (Anuitas/Efektif)**: Angsuran bulanan tetap dengan rumus $P \cdot \frac{r(1+r)^n}{(1+r)^n - 1}$, di mana porsi bunga menurun dan porsi pokok meningkat tiap bulan (termasuk varian anuitas tahunan BTN FLPP `calcAnnualRestAnnuityPayment`).
   2. **`tiered` (Berjenjang / Fixed-then-Floating)**: Menghitung suku bunga *fixed* pada tahun-tahun awal (termasuk dukungan `fixedYears = 0`) dan beralih ke suku bunga *floating* pada sisa tenor dengan re-amortisasi sisa pokok.
   3. **`flat` (Bunga Tetap)**: Pokok bulanan tetap ($P/n$, dengan penyesuaian pembulatan bulan terakhir) dan bunga dihitung konstan terhadap pokok awal ($P \cdot r_{annual} / 12$). Konversi ke bunga efektif tahunan (APR) menggunakan biseksi **IRR bulanan aktuaria eksak** (`solveFlatToEffectiveApr` di `src/utils/debtStrategyAnalytics.ts`) agar konsisten di seluruh kartu KPR & analitik utang.
-- **Preset Pinjaman Digital / KTA (`DebtTab.tsx` & `App.tsx`)**: Mencatat `debt.balance = principal` (pokok asli, bukan pokok + bunga masa depan) dan memposting transaksi pendamping `direct_expense` (`Dr 5910 / Cr 2300`) untuk biaya admin potong plafon sehingga saldo GL `2300` selalu cocok 100% sejak Hari ke-0 tanpa bunga ganda.
+- **Preset Pinjaman Digital / KTA (`DebtTab.tsx` & `App.tsx`)**: Mencatat `debt.balance = principal` (pokok asli, bukan pokok + bunga masa depan) dan memposting transaksi pendamping `direct_expense` berbasis kategori `Biaya Admin / Bank` (`categoryId` terikat) untuk biaya admin potong plafon sehingga saldo utang & neraca selalu cocok 100% sejak Hari ke-0 tanpa bunga ganda.
 
 ---
 
 ## 9. Pajak Penghasilan (UU HPP 2026) & Zakat Mal / Profesi
 
 ### 9.1 Kalkulator Pajak Penghasilan Pribadi (`TaxCalculatorCard.tsx`)
-Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun terpilih untuk **2 profil wajib pajak orang pribadi** dengan **pemisahan penghasilan investasi PPh Final / Bebas Pajak (`final`/`exempt`, termasuk gain `4320`) vs penghasilan progresif (`progressive`)**:
+Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun terpilih untuk **2 profil wajib pajak orang pribadi** dengan **pemisahan penghasilan investasi PPh Final / Bebas Pajak (`final`/`exempt`, termasuk keuntungan pelepasan investasi) vs penghasilan progresif (`progressive`)**:
 1. **Karyawan (PPh 21)**: Pengurangan Biaya Jabatan (`5%` maks Rp 6.000.000/tahun) + pengurang tambahan → PTKP (`TK/0` Rp 54 jt s.d. `K/3` Rp 72 jt) → PKP dibulatkan ke bawah ribuan penuh (Pasal 17 ayat 4 UU PPh) → 5 lapis tarif progresif UU HPP (`5%`, `15%`, `25%`, `30%`, `35%`).
 2. **Pekerja Bebas / Freelance (NPPN 50%)**: Penghasilan neto `50%` dari bruto dikurangi pengurang tambahan dan PTKP → **5 lapis penuh tarif progresif UU HPP**.
 
@@ -176,99 +182,97 @@ Menghitung estimasi pajak tahunan pribadi berdasarkan histori pemasukan tahun te
 
 ---
 
-## 11. Audit Integritas General Ledger (`auditLedgerIntegrity` & `calculateAccountGLBalance`)
+## 11. Audit Integritas Buku Besar Dompet & Kategori (`auditLedgerIntegrity`, `calculateAccountGLBalance` & `calculateCategoryLedgerBalances`)
 
-1. **`calculateAccountGLBalance(account, transactions)`**: Merekonstruksi saldo akhir buku besar setiap akun dari `startingBalance` ditambah/dikurangi seluruh `getTransactionAccountDelta()` yang merujuk akun tersebut.
-2. **`auditLedgerIntegrity(accounts, transactions, categories)`**: Memeriksa:
-   - Selisih antara saldo `currentBalance` akun vs saldo rekonstruksi GL.
-   - Transaksi yatim (*orphan*) yang merujuk `accountId` / `toAccountId` tidak valid.
-   - Transaksi dengan kategori yang belum terdaftar pada `MasterCategoryManager` atau belum memiliki pemetaan COA.
-   - Duplikasi kode COA dan COA yatim (`scanCoaDuplicatesAndUnused()`).
+1. **`calculateAccountGLBalance(account, transactions)`**: Merekonstruksi saldo akhir buku besar setiap dompet/rekening dari `startingBalance` ditambah/dikurangi seluruh `getTransactionAccountDelta()` yang merujuk rekening tersebut.
+2. **`auditLedgerIntegrity(transactions, accounts)`** & **`auditMasterDataHealth(...)`**: Memeriksa:
+   - Selisih antara saldo `currentBalance` dompet vs saldo rekonstruksi mutasi (`calculateAccountGLBalance`).
+   - Transaksi yatim (*orphan*) yang merujuk `accountId` tidak valid atau kosong.
+   - Duplikat ID dan duplikat identik harian (*same-day duplicate*).
+   - Transaksi atau anggaran yang belum terpetakan ke `categoryId` / `aliases` pada `masterCategories` (tanpa penalti atau peringatan COA palsu).
 3. **`previewSafeAnomalyCleanupImpact()` & `buildTransactionDeletionPlan()`**: Mempratinjau dampak saldo akun, sisa utang, dan nilai investasi sebelum menghapus/membersihkan entri anomali, termasuk pemulihan proporsional unit dan `initialCapital` investasi ketika transaksi `investment_buy`/`investment_sell` dibatalkan.
 
-### Kontrol Jurnal dan Pelepasan Investasi
+### Kontrol Konsistensi Laporan & Pelepasan Investasi
 
-- Porsi bunga cicilan dibatasi pada nilai pembayaran; sisa pembayaran dialokasikan ke pokok agar total jurnal, pengurangan utang, dan arus kas sama dengan transaksi. Seluruh tampilan laporan memakai normalisasi yang sama.
-- Penjualan investasi menyimpan snapshot `investmentCostBasis` pada transaksi. Jurnal mendebit kas sebesar hasil penjualan, mengkredit investasi sebesar nilai perolehan yang dilepas, dan mencatat selisih terealisasi ke COA keuntungan (`4320`) atau kerugian (`5970`). Transaksi historis tanpa snapshot tidak dapat menentukan laba/rugi terealisasi secara andal dan perlu ditinjau sebelum pelaporan.
-- Ringkasan laba-rugi dan ekspor menampilkan keuntungan/kerugian pelepasan secara terpisah dari pendapatan dan beban operasional; nilai ini tidak dicampurkan ke surplus operasional.
-- Pemeriksaan keseimbangan menjumlahkan debit/kredit per entri jurnal, sehingga ketidakseimbangan dua entri tidak dapat saling menutup.
-- Neraca pada layar laporan dan PDF ekspor menerima baris jurnal serta daftar COA yang sama. Ini menyamakan sumber perhitungan, tetapi bukan pengganti rekonsiliasi dan tinjauan akuntan atas klasifikasi, cutoff, bukti transaksi, serta kebijakan SAK/PSAK.
-- Tab **Laporan Integritas Data** menampilkan penjualan lama tanpa cost basis serta perbedaan saldo utang terhadap transaksi pembukaan dan pelunasan. Hasil “konsisten dengan histori” hanya cocok dengan data internal, bukan konfirmasi dengan konfirmasi broker atau surat saldo kreditur. Basis penjualan lama dapat dikonfirmasi manual dengan memasukkan nilai perolehan bagian yang dijual dan referensi bukti; data tidak ditebak atau diperbarui otomatis. Rekonsiliasi saldo utang yang tidak cocok/tidak dapat dihitung tetap memerlukan dokumen kreditur dan koreksi jurnal yang ditinjau manusia.
+- Porsi bunga cicilan dibatasi pada nilai pembayaran; sisa pembayaran dialokasikan ke pokok agar total mutasi, pengurangan utang, dan arus kas sama dengan transaksi. Seluruh tampilan laporan memakai normalisasi yang sama.
+- Penjualan investasi menyimpan snapshot `investmentCostBasis` dan `investmentFeeOrTax` pada transaksi. Selisih terealisasi (`netProceeds - investmentCostBasis`) dilaporkan terpisah dari pendapatan dan beban operasional. Transaksi historis tanpa snapshot cost basis ditandai di **Integritas Dataset** agar dapat dikonfirmasi manual tanpa ditebak otomatis.
+- **Jaminan Kesamaan Lintas Laporan (`crossReportConsistency.test.ts`)**: Neraca di `DashboardTab`, `ReportsTab`, `calculateCFPFinancialHealthRatios`, `calculateCategoryLedgerBalances`, `monthlyClosingAudit`, PDF `exportFinancialReports`, `excelAndSptExporter` (8-sheet + SPT `netHartaSpt`), dan `LaporanLabaRugi` seluruhnya membaca mesin domain-native berbasis `categoryId` yang sama sehingga terjamin cocok `Rp 0` selisih — bahkan setelah kategori di-rename secara langsung.
+- Tab **Integritas Dataset** menampilkan penjualan lama tanpa cost basis serta perbedaan saldo utang terhadap transaksi pembukaan dan pelunasan. Hasil “konsisten dengan histori” hanya cocok dengan data internal, bukan konfirmasi broker atau surat saldo kreditur.
 
 ### Referensi pola implementasi (bukan sumber otoritatif SAK/PSAK)
 
 - [Money Manager EX `StockModel.cpp`](https://github.com/moneymanagerex/moneymanagerex/blob/1581fce40bd4467f7742f35e88021413af0ce9b3/src/model/StockModel.cpp) menghitung laba/rugi terealisasi memakai rata-rata harga perolehan saham dan biaya transaksi.
-- [Paisa `sheets.md`](https://github.com/ananthakumaran/paisa/blob/e461de91bcd7773fc3a057fa04a397564aa10062/docs/reference/sheets.md) mendokumentasikan FIFO yang mengalokasikan penjualan ke posting pembelian tertua; jurnalnya mendukung beberapa posting per transaksi.
+- [Paisa `sheets.md`](https://github.com/ananthakumaran/paisa/blob/e461de91bcd7773fc3a057fa04a397564aa10062/docs/reference/sheets.md) mendokumentasikan FIFO yang mengalokasikan penjualan ke posting pembelian tertua.
 - [Ghostfolio `portfolio-calculator.ts`](https://github.com/ghostfolio/ghostfolio/blob/040b121c2d7438355d84c4cbad2628a9960c6a61/apps/api/src/app/portfolio/calculator/portfolio-calculator.ts) menghitung valuasi dan performa dari aktivitas beli/jual secara kronologis.
-- [Firefly III `TransactionGroupRepository.php`](https://github.com/firefly-iii/firefly-iii/blob/cb8f968da72ac11d177986ca8d7028b66fcb209e/app/Repositories/TransactionGroup/TransactionGroupRepository.php) mengelompokkan jurnal yang terhubung sebagai satu transaksi/grup.
+- [Firefly III `TransactionGroupRepository.php`](https://github.com/firefly-iii/firefly-iii/blob/cb8f968da72ac11d177986ca8d7028b66fcb209e/app/Repositories/TransactionGroup/TransactionGroupRepository.php) mengelompokkan mutasi yang terhubung sebagai satu transaksi/grup.
 
-Pola-pola tersebut membantu desain audit trail dan alokasi biaya, tetapi berbeda ruang lingkup dan tidak membuktikan kepatuhan standar. Untuk SAK/PSAK, pilih kebijakan sesuai klasifikasi instrumen dan periode pelaporan bersama akuntan; dokumentasikan kebijakan sebelum mengubah catatan historis.
+Pola-pola tersebut membantu desain audit trail dan alokasi biaya, tetapi berbeda ruang lingkup dan tidak membuktikan kepatuhan standar akuntansi formal.
 
 ---
 
 ## 12. Alur Kerja `AccountingEngine` (Panduan Teknis Pengembang Bahasa Indonesia)
 
-Bagian ini menjadi peta pemeliharaan kode bagi tim pengembang untuk memahami urutan pemrosesan data dari jurnal transaksi mentah hingga menjadi laporan keuangan, visualisasi Sankey, dan audit integritas.
+Bagian ini menjadi peta pemeliharaan kode bagi tim pengembang untuk memahami urutan pemrosesan data dari transaksi mentah hingga menjadi 13 laporan keuangan, visualisasi Sankey, dan audit integritas dompet.
 
 ### 12.1 Diagram Alir End-to-End `AccountingEngine`
 
 ```text
-  [1] Raw Transaction[] / Account[] / Debt[] / FixedAsset[] / InvestmentAsset[]
+  [1] Raw Transaction[] / Account[] / Debt[] / FixedAsset[] / InvestmentAsset[] / MasterCategories
          │
          ▼
-  [2] Normalisasi Tanggal & Validasi Nominal
-         ├── normalizeLedgerDateYYYYMMDD(tx.date)  <-- Bounded Map Cache (4096) + fast-path YYYY-MM-DD
+  [2] Normalisasi Tanggal, Nominal & Resolusi Master Kategori Tunggal
+         ├── normalizeLedgerDateYYYYMMDD(tx.date)      <-- Bounded Map Cache (4096) + fast-path YYYY-MM-DD
+         ├── resolveCategoryReference(tx, categories)  <-- WeakMap O(1): categoryId -> name -> aliases -> systemRole
          └── normalizeAbsAmount(tx.amount)
          │
          ▼
-  [3] Klasifikasi Akuntansi (`classifyTransaction(tx, accounts)`) -> 11 Nature
+  [3] Klasifikasi Transaksi (`classifyTransaction(tx, masterCategories)`) -> 14 Nature
          ├── operating_income / operating_expense
-         ├── internal_transfer / equity_injection / non_cash_adjustment
+         ├── reimbursable_advance / receivable_collection / customer_advance
+         ├── internal_transfer / equity_injection / non_cash_adjustment (via financialImpact)
          ├── emergency_fund_transfer / investment_buy / investment_sell / fixed_asset_buy
          └── debt_proceeds / debt_principal_pay
                                     │
                                     ▼ (khusus angsuran utang/KPR)
                              resolveDebtInstallmentAccounting(tx, debt)
-                               ├── principalPayAmount -> mengurangi Liabilitas (22xx/2310)
-                               └── interestExpenseAmount -> masuk Beban Bunga (5810)
+                               ├── principalPayAmount -> mengurangi Liabilitas (principalCategoryId)
+                               └── interestExpenseAmount -> masuk Beban Bunga (interestCategoryId)
          │
          ├────────────────────────────────────────────────────────┐
          ▼                                                        ▼
-  [4A] Pipeline Laporan Resmi                               [4B] Pipeline Sankey O(1) (`cashFlowSankey.ts`)
+  [4A] Pipeline Laporan Resmi Terpadu                       [4B] Pipeline Sankey O(1) (`cashFlowSankey.ts`)
          ├── calculateIncomeStatementSummary()                     ├── buildSankeyPeriodIndex(transactions)
-         ├── calculateCashFlowStatement() (3 Pilar Tunai)          │     ├── all[] (pre-classified nature)
-         ├── syncKprDebtsToFixedAssets() (Anti-Double-Count)       │     ├── byMonth Map<YYYY-MM, Entry[]>
-         ├── calculateBalanceSheet()                               │     ├── byQuarter Map<YYYY-QQ, Entry[]>
-         ├── calculateCFPFinancialHealthRatios()                   │     └── byYear Map<YYYY, Entry[]>
-         └── calculateNetWorthTrendWithProjection()                ├── lookupSankeyPeriodEntries() -> O(1)
-                                                                   └── aggregatePeriodCashFlowIndexed()
-                                                                         ├── SankeyCashFlowSummary (KPI)
+         ├── calculateMonthlyIncomeStatementSeries()               │     ├── all[] (pre-classified nature)
+         ├── calculateCashFlowStatement() (3 Pilar Tunai)          │     ├── byMonth Map<YYYY-MM, Entry[]>
+         ├── syncKprDebtsToFixedAssets() (Anti-Double-Count)       │     ├── byQuarter Map<YYYY-QQ, Entry[]>
+         ├── calculateBalanceSheet() (Domain-Native Tunggal)       │     └── byYear Map<YYYY, Entry[]>
+         ├── calculateCategoryLedgerBalances() (Dompet & Kategori) ├── lookupSankeyPeriodEntries() -> O(1)
+         ├── calculateCFPFinancialHealthRatios()                   └── aggregatePeriodCashFlowIndexed()
+         └── calculateNetWorthTrendWithProjection()                      ├── SankeyCashFlowSummary (KPI)
                                                                          ├── SankeyFlowChart (d3-sankey)
                                                                          └── TransactionDrillDownTable
          │
          ▼
-  [5] Otomasi Akhir Tahun & Audit GL (`App.tsx` & `AccountingIntegrityModal`)
-         ├── computePendingYearEndFixedAssetDepreciations() (Dr 5960 / Cr 1690)
-         └── auditLedgerIntegrity() + calculateAccountGLBalance()
+  [5] Otomasi Akhir Tahun & Audit Dompet (`App.tsx` & `AccountingIntegrityModal`)
+         ├── computePendingYearEndFixedAssetDepreciations() (`categoryId` + `financialImpact: 'expense'`)
+         └── auditLedgerIntegrity() + calculateAccountGLBalance() + calculateCategoryLedgerBalances()
 ```
 
 ### 12.2 Tahapan Eksekusi & Tanggung Jawab Modul
 
-1. **Tahap Normalisasi (`normalizeLedgerDateYYYYMMDD`, `toLocalYYYYMMDD`, `parseLocalDate`)**:
-   - Seluruh tanggal wajib dinormalkan ke string lokal `YYYY-MM-DD`.
-   - Jangan pernah menggunakan `new Date().toISOString().split('T')[0]` karena memicu pergeseran tanggal ke kemarin pada pukul `00:00–06:59` WIB.
-   - Cache terikat (`MAX_LEDGER_DATE_CACHE_SIZE = 4096`) memastikan pengurutan maupun pemfilteran ribuan transaksi tidak mengulang regex atau alokasi objek `Date`.
+1. **Tahap Normalisasi & Resolusi Kategori (`normalizeLedgerDateYYYYMMDD`, `resolveCategoryReference`)**:
+   - Seluruh tanggal wajib dinormalkan ke string lokal `YYYY-MM-DD`. Jangan pernah menggunakan `new Date().toISOString().split('T')[0]`.
+   - Seluruh pengelompokan laporan, anggaran, dan pivot wajib menyelesaikan kategori lewat `resolveCategoryReference()` agar *rename* kategori langsung tampil konsisten tanpa memecah data historis.
 2. **Tahap Klasifikasi (`classifyTransaction`)**:
-   - Menentukan sifat akuntansi transaksi berdasarkan `tx.type`, `coaCode`, prefix/kata kunci kategori, serta tautan `linkedDebtId`, `linkedInvestmentId`, `linkedFixedAssetId`, dan flag `isAdjustment`.
-   - Aturan emas pemeliharaan: **transaksi mutasi aset/liabilitas (`transfer`, `debt_principal_pay`, `debt_proceeds`, `investment_buy`, `equity_injection`, `non_cash_adjustment`) tidak boleh masuk sebagai `operating_income` atau `operating_expense` di Laporan Laba-Rugi**.
+   - Memprioritaskan `systemRole` dari `masterCategories` yang diikat oleh `categoryId`, dilengkapi fallback untuk `receiptType`, tautan `linkedDebtId`/`linkedInvestmentId`/`linkedFixedAssetId`, dan `financialImpact` pada `isAdjustment`.
+   - Aturan emas pemeliharaan: **transaksi mutasi aset/liabilitas (`transfer`, `reimbursable_advance`, `receivable_collection`, `customer_advance`, `debt_principal_pay`, `debt_proceeds`, `investment_buy`, `equity_injection`, `non_cash_adjustment` netral) tidak boleh masuk sebagai `operating_income` atau `operating_expense` di Laporan Laba-Rugi**.
 3. **Tahap Pemisahan Utang & KPR (`resolveDebtInstallmentAccounting` & `syncKprDebtsToFixedAssets`)**:
-   - Untuk angsuran utang ber-bunga/KPR, engine membaca `tx.linkedKprBreakdown` atau menghitung porsi bunga efektif dan pokok cicilan secara otomatis agar Laba-Rugi hanya menanggung beban bunga (`5810`), sementara Neraca dan Arus Kas Pendanaan mencatat pengurangan pokok (`2310`).
-   - Pada sisi Aset Tetap, `syncKprDebtsToFixedAssets` mengunci nilai basis properti KPR pada porsi ekuitas bersih (`NilaiPerolehan - SisaPokokKPR`) selama KPR aktif, sehingga ketika Neraca menghitung `Total Aset - Total Liabilitas`, tidak terjadi pengurangan dua kali.
-4. **Tahap Mutasi Saldo & Rekonstruksi GL (`getTransactionAccountDelta` & `calculateAccountGLBalance`)**:
+   - Untuk angsuran utang ber-bunga/KPR, engine membaca `tx.linkedKprBreakdown` (`principalPart`, `interestPart`, `principalCategoryId`, `interestCategoryId`) agar Laba-Rugi hanya menanggung beban bunga, sementara Neraca dan Arus Kas Pendanaan mencatat pengurangan pokok.
+   - Pada sisi Aset Tetap, `syncKprDebtsToFixedAssets` mengunci nilai basis properti KPR pada porsi ekuitas bersih (`NilaiPerolehan - SisaPokokKPR`) selama KPR aktif agar tidak terjadi pengurangan dua kali di Neraca.
+4. **Tahap Mutasi Saldo & Rekonstruksi Dompet (`getTransactionAccountDelta` & `calculateAccountGLBalance`)**:
    - Setiap transaksi menghasilkan delta terarah untuk akun likuid (`cash`, `bank`, `e-wallet`) maupun akun kredit (`credit_card`, `paylater`, meningkatkan/mengurangi `usedLimit` dan `currentBalance`).
-   - Ketika menambah jenis transaksi baru, pengembang wajib memperbarui `getTransactionAccountDelta()` agar `auditLedgerIntegrity()` tetap konsisten 100% dengan saldo akun.
+   - Ketika menambah jenis transaksi baru, pengembang wajib memperbarui `getTransactionAccountDelta()` agar `calculateCategoryLedgerBalances()` dan `auditLedgerIntegrity()` tetap konsisten 100% dengan saldo akun.
 5. **Tahap Pre-Indexing Sankey (`src/utils/cashFlowSankey.ts`)**:
-   - `buildSankeyPeriodIndex(transactions)` berjalan satu kali per perubahan referensi `transactions`, mengelompokkan transaksi ke `Map` `byMonth`, `byQuarter`, dan `byYear` sekaligus menyimpan hasil `classifyTransaction` per entri.
-   - Saat pengguna berpindah tab periode (`Semua`, `Bulanan`, `Kuartal`, `Tahunan`) di `SankeyCashFlowSummary` / `SankeyFlowChart`, `lookupSankeyPeriodEntries()` mengambil bucket secara `O(1)`, kemudian `aggregatePeriodCashFlowIndexed()` menyusun ringkasan kas dan struktur simpul/arus D3 dalam satu lintasan tanpa mengulang klasifikasi.
+   - `buildSankeyPeriodIndex(transactions)` berjalan satu kali per perubahan referensi `transactions`, mengelompokkan transaksi ke `Map` `byMonth`, `byQuarter`, dan `byYear` sekaligus menyimpan hasil `classifyTransaction` per entri untuk lookup `O(1)`.
 6. **Tahap Otomasi Penyusutan & Audit (`computePendingYearEndFixedAssetDepreciations` & `App.tsx`)**:
-   - Di `App.tsx`, pengecekan penyusutan akhir tahun membaca `transactionsRef.current` dan hanya dipicu ketika `currentUser`, `loadingPg`, `fixedAssets`, atau `debts` berubah (bukan pada setiap transaksi harian) demi menjaga responsivitas jurnal.
+   - Di `App.tsx`, pengecekan penyusutan akhir tahun membaca `transactionsRef.current` dan hanya dipicu ketika `currentUser`, `loadingPg`, `fixedAssets`, atau `debts` berubah (bukan pada setiap transaksi harian) demi menjaga responsivitas antarmuka.

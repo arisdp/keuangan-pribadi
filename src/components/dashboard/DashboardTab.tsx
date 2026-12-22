@@ -1,7 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { Transaction, Account, CategoryBudget, Debt, EmergencyFundConfig, EmergencyFundTransaction, FixedAsset, InvestmentAsset, SavingsGoal, AppUiMode } from '../../types';
-import { CategoryNode } from '../../categoryHierarchy';
+import { CategoryNode, resolveDisplayCategoryName } from '../../categoryHierarchy';
 import { AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { FormattedNumberInput } from '../ui/FormattedNumberInput';
@@ -47,6 +47,7 @@ import {
   NetWorthTrendWithProjectionResult,
   WeeklyFinancialPrioritiesResult,
   calculateAssetDepreciation,
+  calculateBalanceSheet,
   calculateCombinedPortfolioWealth,
   calculateFixedAssetLifecycleMetrics,
   calculateFixedAssetValuation,
@@ -229,8 +230,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const currentMonthStr = `${actualYear}-${String(actualMonth).padStart(2, '0')}`;
 
   const currentMonthBudgetPacing = React.useMemo(
-    () => computeMonthlyBudgetPacing(budgets, transactions, currentMonthStr, actualDate),
-    [budgets, transactions, currentMonthStr, actualDate]
+    () =>
+      computeMonthlyBudgetPacing(
+        budgets,
+        transactions,
+        currentMonthStr,
+        actualDate,
+        masterCategories
+      ),
+    [budgets, transactions, currentMonthStr, actualDate, masterCategories]
   );
 
   const currentMonthRebalanceCount = React.useMemo(
@@ -297,9 +305,21 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     [debts]
   );
 
-  // Unified interconnected Net Worth
-  const totalCurrentAssets = totalLiquidWithEmergency + totalInvestments + totalFixedAssets;
-  const netWorth = totalCurrentAssets - totalDebts;
+  // Unified interconnected Balance Sheet & Net Worth (100% identical to ReportsTab, CFP & SPT)
+  const unifiedBalanceSheet = React.useMemo(
+    () =>
+      calculateBalanceSheet(
+        accounts,
+        emergencyTransactions,
+        investments,
+        debts,
+        syncedFixedAssetsList,
+        transactions
+      ),
+    [accounts, emergencyTransactions, investments, debts, syncedFixedAssetsList, transactions]
+  );
+  const totalCurrentAssets = unifiedBalanceSheet.totalAssets;
+  const netWorth = unifiedBalanceSheet.equity;
 
   // Calculate Financial Health Status based on Current Assets vs Total Debts
   let healthStatus: 'Sehat' | 'Waspada' | 'Kritis' | 'Belum Ada Data' = 'Sehat';
@@ -338,8 +358,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   );
 
   const monthlySummary = React.useMemo(
-    () => calculateIncomeStatementSummary(monthlyTxs),
-    [monthlyTxs]
+    () => calculateIncomeStatementSummary(monthlyTxs, masterCategories),
+    [monthlyTxs, masterCategories]
   );
 
   const monthlyIncome = monthlySummary.operatingIncome;
@@ -374,7 +394,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       const dayTxs = transactions.filter(tx => tx.date === dateStr);
       
       const inflow = dayTxs
-        .filter(isOperatingIncome)
+        .filter((tx) => isOperatingIncome(tx, masterCategories))
         .reduce((sum, tx) => sum + tx.amount, 0);
         
       const outflow = dayTxs
@@ -461,11 +481,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     },
   ];
 
-  // 4. Expense Breakdown by Category for Pie Chart (Operating Expense Only)
+  // 4. Expense Breakdown by Category for Pie Chart (Operating Expense Only, live display names)
   const expenseByCategory = monthlyTxs
-    .filter(isOperatingExpense)
+    .filter((tx) => isOperatingExpense(tx, masterCategories))
     .reduce((acc: { [key: string]: number }, tx) => {
-      acc[tx.category] = (acc[tx.category] || 0) + tx.amount;
+      const catName =
+        masterCategories.length > 0
+          ? resolveDisplayCategoryName(tx.categoryId, tx.category, masterCategories)
+          : tx.category;
+      acc[catName] = (acc[catName] || 0) + tx.amount;
       return acc;
     }, {});
 

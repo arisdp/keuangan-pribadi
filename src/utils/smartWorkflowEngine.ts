@@ -3,6 +3,11 @@ import {
   Transaction,
   TransactionType,
 } from '../types';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
 import { normalizeAbsAmount, toLocalYYYYMMDD } from './accountingEngine';
 
 export interface RuleMatchResult {
@@ -12,6 +17,7 @@ export interface RuleMatchResult {
 
 export interface BulkEditTransactionPatch {
   category?: string;
+  categoryId?: string;
   accountId?: string;
   coaDebitCode?: string;
   coaCreditCode?: string;
@@ -101,10 +107,15 @@ export function matchCategorizationRule(
 export function applyCategorizationRulesToTransactions(
   transactions: Transaction[],
   rules: CategorizationRule[],
-  options?: { onlyIfCategoryDiffers?: boolean; nowIso?: string }
+  options?: {
+    onlyIfCategoryDiffers?: boolean;
+    nowIso?: string;
+    masterCategories?: CategoryNode[];
+  }
 ): { transactions: Transaction[]; updatedCount: number; ruleHitCounts: Record<string, number> } {
   const nowIso = options?.nowIso || new Date().toISOString();
   const onlyIfDiffers = options?.onlyIfCategoryDiffers ?? true;
+  const hierarchy = options?.masterCategories || DEFAULT_CATEGORY_HIERARCHY;
   let updatedCount = 0;
   const ruleHitCounts: Record<string, number> = {};
 
@@ -117,6 +128,10 @@ export function applyCategorizationRulesToTransactions(
     ruleHitCounts[rule.id] = (ruleHitCounts[rule.id] || 0) + 1;
 
     const nextCategory = rule.targetCategory.trim() || tx.category;
+    const nextCategoryId =
+      rule.targetCategoryId ||
+      resolveCategoryIdByName(nextCategory, hierarchy, tx.type) ||
+      tx.categoryId;
     const nextAccountId = rule.targetAccountId || tx.accountId;
     const nextCoaDebit = rule.targetCoaDebitCode || tx.coaDebitCode;
     const nextCoaCredit = rule.targetCoaCreditCode || tx.coaCreditCode;
@@ -131,6 +146,7 @@ export function applyCategorizationRulesToTransactions(
 
     const changed =
       nextCategory !== tx.category ||
+      nextCategoryId !== tx.categoryId ||
       nextAccountId !== tx.accountId ||
       nextCoaDebit !== tx.coaDebitCode ||
       nextCoaCredit !== tx.coaCreditCode ||
@@ -156,6 +172,7 @@ export function applyCategorizationRulesToTransactions(
     return {
       ...tx,
       category: nextCategory,
+      ...(nextCategoryId ? { categoryId: nextCategoryId } : {}),
       accountId: nextAccountId,
       coaDebitCode: nextCoaDebit,
       coaCreditCode: nextCoaCredit,
@@ -179,7 +196,8 @@ export function applyBulkEditToTransactions(
   transactions: Transaction[],
   selectedIds: string[],
   patch: BulkEditTransactionPatch,
-  nowIso: string = new Date().toISOString()
+  nowIso: string = new Date().toISOString(),
+  masterCategories: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
 ): BulkEditResult {
   const idSet = new Set(selectedIds);
   if (idSet.size === 0) {
@@ -195,7 +213,10 @@ export function applyBulkEditToTransactions(
 
     if (patch.category && patch.category.trim() && patch.category.trim() !== tx.category) {
       const nextCat = patch.category.trim();
+      const nextCatId =
+        patch.categoryId || resolveCategoryIdByName(nextCat, masterCategories, tx.type);
       updated.category = nextCat;
+      updated.categoryId = nextCatId;
       updated.categoryHistory = [
         ...(tx.categoryHistory || []),
         {
@@ -325,20 +346,23 @@ export function buildReimbursementSummary(transactions: Transaction[]): Reimburs
 export function buildReimbursementSettlement(
   sourceTx: Transaction,
   receivingAccountId: string,
-  settlementDate: string = toLocalYYYYMMDD()
+  settlementDate: string = toLocalYYYYMMDD(),
+  masterCategories: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
 ): ReimbursementSettlementBuild {
   const amt = normalizeAbsAmount(sourceTx.amount);
   const party = (sourceTx.reimbursementCounterparty || 'Rekan / Kantor').trim();
+  const categoryName = 'Pengembalian Talangan / Reimburse';
+  const categoryId = resolveCategoryIdByName(categoryName, masterCategories, 'income');
   return {
     settlementTransaction: {
       date: settlementDate,
       accountId: receivingAccountId,
       type: 'income',
       receiptType: 'receivable_collection',
-      category: 'Pengembalian Talangan / Reimburse',
+      category: categoryName,
+      ...(categoryId ? { categoryId } : {}),
       description: `Penggantian talangan (${party}): ${sourceTx.description}`,
       amount: amt,
-      coaCreditCode: '1150',
       linkedReimbursementSourceTxId: sourceTx.id,
     },
     updatedSourcePatch: {

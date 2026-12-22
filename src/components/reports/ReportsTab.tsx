@@ -15,15 +15,20 @@ import {
   SourceDocumentRecord,
   AuditPreparationItem,
 } from '../../types';
-import { CategoryNode, DEFAULT_CATEGORY_HIERARCHY } from '../../categoryHierarchy';
-import { AccountCOA, CoaScanResult, DEFAULT_COA_LIST } from '../../coaUtils';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveDisplayCategoryName,
+} from '../../categoryHierarchy';
+import { AccountCOA, CoaScanResult } from '../../coaUtils';
 import { getUiModeCopy, stripCoaParenthetical } from '../../utils/navigationAndMode';
 import {
   DEFAULT_TAX_CONFIG,
   MasterReferenceCatalog,
   MasterTaxConfig,
 } from '../../utils/masterReferenceCatalog';
-import { AccountBrandBadge, CoaIconBadge } from '../ui/FinanceIcons';
+import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
+import { calculateCategoryLedgerBalances } from '../../utils/categoryLedgerBalances';
 import {
   aggregatePeriodCashFlowIndexed,
   buildSankeyPeriodIndex,
@@ -120,7 +125,6 @@ import {
   toLocalYYYYMMDD,
 } from '../../utils/accountingEngine';
 import { getInvestmentEffectiveMarketValue } from '../../utils/goldPricing';
-import { calculateCoaLedgerBalances } from '../../utils/accountingLedger';
 import { formatterIDR } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
 import { TablePaginationBar, computePaginationSlice } from '../ui/TablePaginationBar';
@@ -197,6 +201,12 @@ interface ReportsTabProps {
   onConsumeInitialReport?: () => void;
   uiMode?: AppUiMode;
   onChangeUiMode?: (mode: AppUiMode) => void;
+  pgSyncMeta?: {
+    truncated?: boolean;
+    totalTransactionsOnServer?: number;
+    loadedTransactions?: number;
+  };
+  onLoadAllHistory?: () => void;
 }
 
 
@@ -236,6 +246,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onConsumeInitialReport,
   uiMode = 'advanced',
   onChangeUiMode,
+  pgSyncMeta,
+  onLoadAllHistory,
 }) => {
   const isPersonalMode = uiMode === 'personal';
   const [showTrialBalanceInPersonal, setShowTrialBalanceInPersonal] = useState(false);
@@ -273,7 +285,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     // Audit & Tutup Buku (4)
     { id: 'adjusting-entries', label: 'Adjusting Entries', icon: BookOpen, category: 'audit' },
     { id: 'monthly-closing', label: 'Tutup Buku & Audit Pack', icon: ClipboardCheck, category: 'audit' },
-    { id: 'ai-reconciliation', label: 'Rekonsiliasi & AI COA', icon: FileCheck, category: 'audit' },
+    { id: 'ai-reconciliation', label: 'Rekonsiliasi Kategori & Mutasi', icon: FileCheck, category: 'audit' },
     { id: 'integrity-report', label: 'Integritas Dataset', icon: ShieldCheck, category: 'audit' },
     // Analisis Visual (2)
     { id: 'advanced-analytics', label: 'Analisis, Tren & Distribusi', icon: TrendingUp, category: 'analytics' },
@@ -352,8 +364,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   // Synced Period State & O(1) Pre-Index Map shared across all ReportsTab period modules
   const [isSankeyPending, startSankeyTransition] = useTransition();
   const sankeyPeriodIndex = useMemo(
-    () => buildSankeyPeriodIndex(transactions),
-    [transactions]
+    () => buildSankeyPeriodIndex(transactions, masterCategories),
+    [transactions, masterCategories]
   );
   const [sankeyPeriodMode, setSankeyPeriodMode] = useState<SankeyPeriodMode>('all');
   const [sankeySelectedMonth, setSankeySelectedMonth] = useState<string>(
@@ -427,8 +439,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   );
 
   const sankeyPeriodSummary = useMemo(
-    () => aggregatePeriodCashFlowIndexed(sankeyIndexedEntries, debts),
-    [sankeyIndexedEntries, debts]
+    () => aggregatePeriodCashFlowIndexed(sankeyIndexedEntries, debts, masterCategories),
+    [sankeyIndexedEntries, debts, masterCategories]
   );
 
   const sankeyPeriodRangeLabel = useMemo(
@@ -467,8 +479,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       emergencyTransactions,
       fixedAssets,
       kprCoaMapping,
-      journalLines,
-      coaList,
+      masterCategories,
     });
   }, [
     showExportModal,
@@ -481,8 +492,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     emergencyTransactions,
     fixedAssets,
     kprCoaMapping,
-    journalLines,
-    coaList,
+    masterCategories,
   ]);
 
   const handleExportStructuredPDF = () => {
@@ -500,8 +510,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           emergencyTransactions,
           fixedAssets,
           kprCoaMapping,
-          journalLines,
-          coaList,
+          masterCategories,
         });
       const filename = exportMonthlyBalanceAndIncomePDF({
         month: exportMonth,
@@ -513,8 +522,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         emergencyTransactions,
         fixedAssets,
         kprCoaMapping,
-        journalLines,
-        coaList,
+        masterCategories,
       });
       showToast({
         type: 'success',
@@ -584,13 +592,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         exportIncomeStatementToCSV(
           monthTxs,
           selectedIncomeMonthPoint.fullMonthLabel || periodFilter,
-          kprCoaMapping
+          kprCoaMapping,
+          masterCategories
         );
         break;
       }
       case 'pivot-tree':
       default:
-        exportIncomeStatementToCSV(filteredTxs, periodFilter, kprCoaMapping);
+        exportIncomeStatementToCSV(filteredTxs, periodFilter, kprCoaMapping, masterCategories);
         break;
     }
   };
@@ -607,56 +616,104 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     [sankeyPeriodIndex, periodFilter]
   );
 
-  // Cashflow statement calculations (standardized 3-activity engine)
+  // Cashflow statement calculations (standardized 3-activity Category engine)
   const cashflowData = useMemo(() => {
-    return calculateCashFlowStatement(filteredTxs, accounts);
-  }, [filteredTxs, accounts]);
+    return calculateCashFlowStatement(filteredTxs, accounts, masterCategories);
+  }, [filteredTxs, accounts, masterCategories]);
 
   const syncedFixedAssets = useMemo(() => {
     return syncKprDebtsToFixedAssets(fixedAssets, debts);
   }, [fixedAssets, debts]);
 
-  // Balance sheet calculations
+  // Unified domain-native Balance sheet calculations (zero COA)
   const balanceSheetData = useMemo(() => {
-    return calculateBalanceSheet(accounts, emergencyTransactions, investments, debts, syncedFixedAssets, journalLines, coaList);
-  }, [accounts, emergencyTransactions, investments, debts, syncedFixedAssets, journalLines, coaList]);
+    return calculateBalanceSheet(
+      accounts,
+      emergencyTransactions,
+      investments,
+      debts,
+      syncedFixedAssets,
+      transactions
+    );
+  }, [accounts, emergencyTransactions, investments, debts, syncedFixedAssets, transactions]);
 
-  // Budget vs realization calculations via month map bucket
+  const categoryLedgerSummary = useMemo(
+    () =>
+      calculateCategoryLedgerBalances({
+        transactions,
+        accounts,
+        debts,
+        investments,
+        fixedAssets: syncedFixedAssets,
+        emergencyBalance: balanceSheetData.emergencyAssets,
+        masterCategories,
+      }),
+    [transactions, accounts, debts, investments, syncedFixedAssets, balanceSheetData.emergencyAssets, masterCategories]
+  );
+
+  // Budget vs realization calculations via month map bucket (matched by durable categoryId first)
   const baseBudgetVsRealization = useMemo(() => {
     const currentMonthEntries =
       sankeyPeriodIndex.byMonth.get(sankeyPeriodIndex.currentLocalMonth) ?? [];
     const expenseByCatLower = new Map<string, number>();
+    const expenseByCatId = new Map<string, number>();
     const otherByTypeAndCat = new Map<string, number>();
-    const expenseByRawCategory: Record<string, number> = {};
+    const otherByTypeAndCatId = new Map<string, number>();
+    const expenseByRawCategory: Record<string, { displayName: string; categoryId?: string; amount: number }> = {};
 
     for (let i = 0; i < currentMonthEntries.length; i += 1) {
       const { tx, nature } = currentMonthEntries[i];
       if (tx.isAdjustment || nature === 'internal_transfer' || nature === 'debt_proceeds') continue;
 
       const amt = normalizeAbsAmount(tx.amount);
-      const opExp = getOperatingExpenseDetail(tx);
+      const opExp = getOperatingExpenseDetail(tx, 'Beban Bunga KPR', masterCategories);
       if (opExp && opExp.amount > 0) {
         const expCatKey = opExp.category.trim().toLowerCase();
         expenseByCatLower.set(expCatKey, (expenseByCatLower.get(expCatKey) || 0) + opExp.amount);
-        expenseByRawCategory[opExp.category] =
-          (expenseByRawCategory[opExp.category] || 0) + opExp.amount;
+        if (opExp.categoryId) {
+          expenseByCatId.set(opExp.categoryId, (expenseByCatId.get(opExp.categoryId) || 0) + opExp.amount);
+        }
+        const bucketKey = opExp.categoryId ? `id:${opExp.categoryId}` : `name:${expCatKey}`;
+        if (!expenseByRawCategory[bucketKey]) {
+          expenseByRawCategory[bucketKey] = {
+            displayName: opExp.category,
+            categoryId: opExp.categoryId,
+            amount: 0,
+          };
+        }
+        expenseByRawCategory[bucketKey].amount += opExp.amount;
       }
 
       if (tx.type === 'saving' || (tx.type === 'investment' && tx.linkedInvestmentAction !== 'sell')) {
-        const catKey = (tx.category || '').trim().toLowerCase();
+        const displayCat = resolveDisplayCategoryName(tx.categoryId, tx.category || '', masterCategories);
+        const catKey = displayCat.trim().toLowerCase();
         const typeCatKey = `${tx.type}:${catKey}`;
         otherByTypeAndCat.set(typeCatKey, (otherByTypeAndCat.get(typeCatKey) || 0) + amt);
+        if (tx.categoryId) {
+          const typeIdKey = `${tx.type}:${tx.categoryId}`;
+          otherByTypeAndCatId.set(typeIdKey, (otherByTypeAndCatId.get(typeIdKey) || 0) + amt);
+        }
       }
     }
 
     const budgetedCatKeys = new Set<string>();
+    const budgetedCatIds = new Set<string>();
     const result = budgets.map((b) => {
-      const catKey = (b.category || '').toLowerCase();
+      const liveCatName = resolveDisplayCategoryName(b.categoryId, b.category, masterCategories);
+      const catKey = liveCatName.trim().toLowerCase();
       budgetedCatKeys.add(catKey);
+      budgetedCatKeys.add((b.category || '').trim().toLowerCase());
+      if (b.categoryId) budgetedCatIds.add(b.categoryId);
+
       const actual =
         b.type === 'expense'
-          ? expenseByCatLower.get(catKey) || 0
-          : otherByTypeAndCat.get(`${b.type}:${catKey}`) || 0;
+          ? (b.categoryId ? expenseByCatId.get(b.categoryId) : undefined) ??
+            expenseByCatLower.get(catKey) ??
+            expenseByCatLower.get((b.category || '').trim().toLowerCase()) ??
+            0
+          : (b.categoryId ? otherByTypeAndCatId.get(`${b.type}:${b.categoryId}`) : undefined) ??
+            otherByTypeAndCat.get(`${b.type}:${catKey}`) ??
+            0;
 
       const limit = (b as any).monthlyLimit || b.limit || 0;
       const isGoalBudget = b.type === 'saving' || b.type === 'investment';
@@ -691,8 +748,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       }
 
       return {
-        id: (b as any).id || b.category,
-        category: b.category,
+        id: (b as any).id || b.categoryId || liveCatName,
+        category: liveCatName,
         isGoalBudget,
         budgetLimit: limit,
         actualSpending: actual,
@@ -703,17 +760,19 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       };
     });
 
-    // Add unbudgeted operating expense categories in O(1) per category
-    Object.keys(expenseByRawCategory).forEach((cat) => {
-      if (!budgetedCatKeys.has(cat.toLowerCase())) {
-        const actual = expenseByRawCategory[cat];
+    // Add unbudgeted operating expense categories
+    Object.values(expenseByRawCategory).forEach((entry) => {
+      const alreadyBudgeted =
+        (entry.categoryId && budgetedCatIds.has(entry.categoryId)) ||
+        budgetedCatKeys.has(entry.displayName.toLowerCase());
+      if (!alreadyBudgeted) {
         result.push({
-          id: `unbudgeted-${cat}`,
-          category: cat,
+          id: `unbudgeted-${entry.categoryId || entry.displayName}`,
+          category: entry.displayName,
           isGoalBudget: false,
           budgetLimit: 0,
-          actualSpending: actual,
-          variance: -actual,
+          actualSpending: entry.amount,
+          variance: -entry.amount,
           usagePercent: 100,
           status: 'Over Budget',
           statusBg: 'bg-rose-100 text-rose-800 border-rose-300',
@@ -722,7 +781,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     });
 
     return result;
-  }, [budgets, sankeyPeriodIndex]);
+  }, [budgets, sankeyPeriodIndex, masterCategories]);
 
   const budgetVsRealization = useMemo(() => {
     const q = searchQuery.toLowerCase();
@@ -879,13 +938,39 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         </div>
       </div>
 
-      {/* EKSPOR EXCEL 7-SHEET & PAKET SPT TAHUNAN (DJP) */}
+      {/* Warning banner when server history is truncated (>2,500 transactions) */}
+      {pgSyncMeta?.truncated && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-extrabold">
+                Menampilkan {pgSyncMeta.loadedTransactions ?? transactions.length} dari{' '}
+                {pgSyncMeta.totalTransactionsOnServer ?? '?'} transaksi di server
+              </p>
+              <p className="text-amber-800 mt-0.5">
+                Laporan multi-tahun dan rekonsiliasi saldo membutuhkan seluruh riwayat transaksi agar tidak terpotong.
+              </p>
+            </div>
+          </div>
+          {onLoadAllHistory && (
+            <button
+              type="button"
+              onClick={onLoadAllHistory}
+              className="px-3.5 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Muat Semua Riwayat
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* EKSPOR EXCEL 8-SHEET & PAKET SPT TAHUNAN (DJP) */}
       <SptAndExcelExportPanel
         ownerName={currentUserName}
         transactions={transactions}
         accounts={accounts}
-        journalLines={journalLines}
-        coaList={coaList}
+        masterCategories={masterCategories}
         budgets={budgets}
         debts={debts}
         investments={investments}
@@ -1248,7 +1333,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             }}
             onExportMonthCSV={(pt: MonthlyIncomeStatementPoint) => {
               const monthTxs = (sankeyPeriodIndex.byMonth.get(pt.monthKey) ?? []).map((entry) => entry.tx);
-              exportIncomeStatementToCSV(monthTxs, pt.fullMonthLabel, kprCoaMapping);
+              exportIncomeStatementToCSV(monthTxs, pt.fullMonthLabel, kprCoaMapping, masterCategories);
             }}
             onExportMonthPDF={(pt: MonthlyIncomeStatementPoint) => {
               setExportMonth(pt.month);
@@ -1676,7 +1761,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* VIEW 2: REPORT - NERACA (BALANCE SHEET) */}
       {activeReport === 'balance-sheet' && (
         <div className="space-y-6 animate-fadeIn">
-          {/* Balance status banner driven by Total Debit = Total Kredit from journal lines */}
+          {/* Balance status banner driven by honest Wallet Reconciliation (Category-only, zero COA) */}
           <div
             className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
               balanceSheetData.isBalanced === null
@@ -1691,31 +1776,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <div>
                 <p className="font-extrabold text-xs">
                   {balanceSheetData.isBalanced === null
-                    ? 'Keseimbangan belum diverifikasi tanpa jurnal'
+                    ? 'Posisi Kekayaan Bersih (Aset − Kewajiban = Ekuitas)'
                     : balanceSheetData.isBalanced
-                    ? 'Neraca Seimbang: Persamaan Dasar Akuntansi (Aset = Kewajiban + Ekuitas)'
-                    : 'Neraca Tidak Seimbang: Periksa Jurnal Entri Anda'}
+                    ? 'Neraca & Rekonsiliasi Dompet Cocok 100% (Aset = Kewajiban + Ekuitas)'
+                    : `Terdeteksi Selisih Rekonsiliasi pada ${categoryLedgerSummary.unreconciledWalletCount} Dompet`}
                 </p>
-                {balanceSheetData.totalDebits !== undefined && balanceSheetData.totalCredits !== undefined ? (
-                  <p className="text-xs mt-1 font-mono tabular-nums">
-                    <span className="text-blue-700 font-bold">Total Debit: {formatterIDR.format(balanceSheetData.totalDebits)}</span>
-                    <span className="mx-2 text-slate-500">|</span>
-                    <span className="text-slate-700 font-bold">Total Kredit: {formatterIDR.format(balanceSheetData.totalCredits)}</span>
-                    {balanceSheetData.isBalanced === false && (
-                      <span className="ml-2 text-rose-700 font-bold">
-                        Selisih: {formatterIDR.format(Math.abs(balanceSheetData.totalDebits - balanceSheetData.totalCredits))}
-                      </span>
-                    )}
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Neraca Keuangan Anda dalam kondisi seimbang dan terverifikasi secara matematis.
-                  </p>
-                )}
+                <p className="text-xs text-slate-600 mt-0.5 font-mono tabular-nums">
+                  Total Aset {formatterIDR.format(balanceSheetData.totalAssets)} = Kewajiban{' '}
+                  {formatterIDR.format(balanceSheetData.totalLiabilities)} + Ekuitas{' '}
+                  {formatterIDR.format(balanceSheetData.equity)}
+                  {categoryLedgerSummary.totalWalletVariance >= 1 && (
+                    <span className="ml-2 text-rose-700 font-bold">
+                      · Selisih Dompet: {formatterIDR.format(categoryLedgerSummary.totalWalletVariance)}
+                    </span>
+                  )}
+                </p>
               </div>
             </div>
             <span className={`px-3 py-1 text-white text-xs font-black rounded-lg uppercase shrink-0 ${balanceSheetData.isBalanced === null ? 'bg-slate-600' : balanceSheetData.isBalanced ? 'bg-emerald-700' : 'bg-rose-700'}`}>
-              {balanceSheetData.isBalanced === null ? 'NOT VERIFIED' : balanceSheetData.isBalanced ? 'BALANCED' : 'UNBALANCED'}
+              {balanceSheetData.isBalanced === null ? 'UNVERIFIED' : balanceSheetData.isBalanced ? 'TERVERIFIKASI' : 'PERLU REKONSILIASI'}
             </span>
           </div>
 
@@ -1943,192 +2022,228 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
 
-          {/* Buku Besar & Ringkasan Saldo per Kategori */}
-          {journalLines.length > 0 && (
-            isPersonalMode && !showTrialBalanceInPersonal ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${balanceSheetData.isBalanced ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
-                    {balanceSheetData.isBalanced ? 'Buku Besar Seimbang' : 'Buku Besar Perlu Cek'}
-                  </span>
-                  <span className="text-xs text-slate-600 font-medium">
-                    Ringkasan Buku Besar per kategori diringkas pada Mode Ringkas.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowTrialBalanceInPersonal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
-                >
-                  <span>Lihat Buku Besar per Kategori</span>
-                </button>
+          {/* Rekap Transaksi per Kategori & Rekonsiliasi Dompet (100% Kategori, Tanpa Plug Tersembunyi) */}
+          {isPersonalMode && !showTrialBalanceInPersonal ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className={`px-2 py-0.5 text-xs font-bold rounded-md ${categoryLedgerSummary.isReconciled ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                  {categoryLedgerSummary.isReconciled ? 'Dompet Cocok' : `${categoryLedgerSummary.unreconciledWalletCount} Dompet Selisih`}
+                </span>
+                <span className="text-xs text-slate-600 font-medium">
+                  Rekap Kategori &amp; Rekonsiliasi Dompet diringkas pada Mode Ringkas.
+                </span>
               </div>
-            ) : (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-              <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-extrabold text-xs text-amber-300">
-                    Buku Besar &amp; Ringkasan Saldo per Kategori
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Total Debit harus sama dengan Total Kredit agar seluruh saldo kategori dan dompet tetap seimbang.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-right">
-                  {isPersonalMode && (
-                    <button
-                      type="button"
-                      onClick={() => setShowTrialBalanceInPersonal(false)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
-                    >
-                      Sembunyikan
-                    </button>
-                  )}
-                  <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${balanceSheetData.isBalanced ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`}>
-                    {balanceSheetData.isBalanced ? 'SEIMBANG' : 'PERLU CEK'}
-                  </span>
-                </div>
-              </div>
-
-              {(() => {
-                const ledgerBalances = calculateCoaLedgerBalances(journalLines, coaList);
-                const categoryOrder: Record<string, number> = { Asset: 1, Liability: 2, Equity: 3, Income: 4, Expense: 5 };
-                const groupLabelID: Record<string, string> = {
-                  Asset: 'Aset',
-                  Liability: 'Utang',
-                  Equity: 'Modal',
-                  Income: 'Pemasukan',
-                  Expense: 'Pengeluaran',
-                };
-                // Map each internal COA bucket to user-facing Category names from Master Kategori
-                const categoriesByCoa = new Map<string, string[]>();
-                const walkCat = (nodes: CategoryNode[]) => {
-                  for (const n of nodes) {
-                    if (n.coaCode && n.name && n.type !== 'type') {
-                      const existing = categoriesByCoa.get(n.coaCode) || [];
-                      if (!existing.includes(n.name)) {
-                        existing.push(n.name);
-                        categoriesByCoa.set(n.coaCode, existing);
-                      }
-                    }
-                    if (Array.isArray(n.children) && n.children.length > 0) {
-                      walkCat(n.children);
-                    }
-                  }
-                };
-                walkCat(masterCategories || []);
-
-                const sorted = [...ledgerBalances].sort((a, b) => {
-                  const coaA = coaList.find(c => c.code === a.coaCode);
-                  const coaB = coaList.find(c => c.code === b.coaCode);
-                  const catA = categoryOrder[coaA?.category || ''] || 9;
-                  const catB = categoryOrder[coaB?.category || ''] || 9;
-                  if (catA !== catB) return catA - catB;
-                  return a.coaCode.localeCompare(b.coaCode);
-                });
-
-                let grandDebit = 0;
-                let grandCredit = 0;
-                sorted.forEach(r => { grandDebit += r.debitTotal; grandCredit += r.creditTotal; });
-                const tbSlice = computePaginationSlice(sorted, trialBalancePage, trialBalancePageSize);
-
-                const catColors: Record<string, string> = {
-                  Asset: 'bg-emerald-100 text-emerald-700',
-                  Liability: 'bg-rose-100 text-rose-700',
-                  Equity: 'bg-blue-100 text-blue-700',
-                  Income: 'bg-sky-100 text-sky-700',
-                  Expense: 'bg-amber-100 text-amber-700',
-                };
-
-                return (
-                  <>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead className="bg-slate-50 border-b border-slate-200">
-                          <tr>
-                            <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Kategori / Pos</th>
-                            <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-28">Kelompok</th>
-                            <th className="px-4 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs w-32">Total Debit</th>
-                            <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-32">Total Kredit</th>
-                            <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs w-32">Saldo Akhir</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {tbSlice.pageItems.map((row) => {
-                            const coa = coaList.find(c => c.code === row.coaCode);
-                            const coaName = coa?.name || DEFAULT_COA_LIST.find(c => c.code === row.coaCode)?.name || 'Pos Lainnya';
-                            const linkedCats = categoriesByCoa.get(row.coaCode) || [];
-                            const displayTitle = linkedCats.length > 0 ? linkedCats.slice(0, 3).join(', ') + (linkedCats.length > 3 ? ` +${linkedCats.length - 3}` : '') : coaName;
-                            const catName = coa?.category || '-';
-                            const catLabel = groupLabelID[catName] || catName;
-                            const isCredit = coa?.normalBalance === 'Kredit';
-                            return (
-                              <tr key={row.coaCode} className="hover:bg-slate-50 transition">
-                                <td className="px-4 py-2 text-slate-800 font-semibold">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <CoaIconBadge
-                                      coa={coa}
-                                      code={row.coaCode}
-                                      name={displayTitle}
-                                      coaList={coaList}
-                                      size="xs"
-                                    />
-                                    <span className="truncate">{displayTitle}</span>
-                                  </div>
-                                </td>
-                                <td className="px-4 py-2 text-center">
-                                  <span className={`px-2 py-0.5 rounded text-xs font-bold ${catColors[catName] || 'bg-slate-100 text-slate-600'}`}>
-                                    {catLabel}
-                                  </span>
-                                </td>
-                                <td className="px-4 py-2 text-right font-mono tabular-nums text-blue-700 font-semibold">
-                                  {row.debitTotal > 0 ? formatterIDR.format(row.debitTotal) : '-'}
-                                </td>
-                                <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-700 font-semibold">
-                                  {row.creditTotal > 0 ? formatterIDR.format(row.creditTotal) : '-'}
-                                </td>
-                                <td className={`px-4 py-2 text-right font-mono tabular-nums font-black ${
-                                  row.balance > 0 ? (isCredit ? 'text-rose-700' : 'text-emerald-700') : row.balance < 0 ? 'text-rose-700' : 'text-slate-500'
-                                }`}>
-                                  {row.balance !== 0 ? formatterIDR.format(row.balance) : '0'}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                          <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
-                            <td colSpan={2} className="px-4 py-3 uppercase tracking-wider">TOTAL ({sorted.length} POS KATEGORI)</td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums text-blue-300">
-                              {formatterIDR.format(grandDebit)}
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-200">
-                              {formatterIDR.format(grandCredit)}
-                            </td>
-                            <td className={`px-4 py-3 text-right font-mono tabular-nums ${Math.abs(grandDebit - grandCredit) < 1 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {Math.abs(grandDebit - grandCredit) < 1 ? 'SEIMBANG' : `Selisih: ${formatterIDR.format(grandDebit - grandCredit)}`}
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="px-4 pb-3 border-t border-slate-100">
-                      <TablePaginationBar
-                        totalItems={sorted.length}
-                        currentPage={tbSlice.safePage}
-                        pageSize={trialBalancePageSize}
-                        onPageChange={setTrialBalancePage}
-                        onPageSizeChange={(size) => {
-                          setTrialBalancePageSize(size);
-                          setTrialBalancePage(1);
-                        }}
-                        pageSizeOptions={[10, 15, 25, 50]}
-                        itemLabel="pos kategori buku besar"
-                      />
-                    </div>
-                  </>
-                );
-              })()}
+              <button
+                type="button"
+                onClick={() => setShowTrialBalanceInPersonal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0 self-start sm:self-auto"
+              >
+                <span>Lihat Rekap Kategori &amp; Dompet</span>
+              </button>
             </div>
-            )
+          ) : (
+            <div className="space-y-6">
+              {/* Tabel 1: Rekonsiliasi Saldo Dompet (Jujur, Tanpa Plug) */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-extrabold text-xs text-emerald-300">
+                      Rekonsiliasi Saldo Dompet (Verifikasi Mutasi Jujur)
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Membandingkan Saldo Awal + Mutasi Transaksi terhadap Saldo Tercatat per dompet tanpa penutup selisih tersembunyi.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-right">
+                    {isPersonalMode && (
+                      <button
+                        type="button"
+                        onClick={() => setShowTrialBalanceInPersonal(false)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
+                      >
+                        Sembunyikan
+                      </button>
+                    )}
+                    <span className={`px-2 py-0.5 text-xs font-black rounded-md uppercase ${categoryLedgerSummary.isReconciled ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`}>
+                      {categoryLedgerSummary.isReconciled ? 'COCOK 100%' : `${categoryLedgerSummary.unreconciledWalletCount} SELISIH`}
+                    </span>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Dompet / Akun</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs">Saldo Awal</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-emerald-700 uppercase tracking-wider text-xs">Masuk (+)</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-rose-700 uppercase tracking-wider text-xs">Keluar (−)</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-blue-700 uppercase tracking-wider text-xs">Terhitung</th>
+                        <th className="px-3 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs">Tercatat</th>
+                        <th className="px-4 py-2.5 text-right font-extrabold text-slate-600 uppercase tracking-wider text-xs">Selisih</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {categoryLedgerSummary.walletReconciliations.map((w) => (
+                        <tr key={w.accountId} className="hover:bg-slate-50 transition">
+                          <td className="px-4 py-2 font-semibold text-slate-800">
+                            <span>{w.accountName}</span>
+                            <span className="text-xs font-normal text-slate-400 ml-1.5">({w.txCount} trx)</span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600">
+                            {formatterIDR.format(w.startingBalance - w.initialDebt)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                            {w.totalIn > 0 ? `+${formatterIDR.format(w.totalIn)}` : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-rose-700 font-semibold">
+                            {w.totalOut > 0 ? `-${formatterIDR.format(w.totalOut)}` : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-blue-700 font-bold">
+                            {formatterIDR.format(w.calculatedBalance)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-900 font-bold">
+                            {formatterIDR.format(w.recordedBalance)}
+                          </td>
+                          <td className="px-4 py-2 text-right font-mono tabular-nums font-black">
+                            {w.isReconciled ? (
+                              <span className="text-emerald-700">Rp 0 (Cocok)</span>
+                            ) : (
+                              <span className="text-rose-700">
+                                {w.variance > 0 ? '+' : ''}
+                                {formatterIDR.format(w.variance)}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Tabel 2: Rekap Transaksi 1-to-1 per Kategori */}
+              <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-extrabold text-xs text-amber-300">
+                      Rekap Aktivitas 1-to-1 per Kategori (Single Source of Truth)
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Seluruh pemasukan, pengeluaran, penyesuaian non-kas, dan alokasi aset/utang dikelompokkan langsung dari Master Kategori.
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 text-xs font-black rounded-md bg-blue-700 text-white">
+                    {categoryLedgerSummary.categoryRows.length} KATEGORI
+                  </span>
+                </div>
+
+                {(() => {
+                  const sorted = categoryLedgerSummary.categoryRows;
+                  const tbSlice = computePaginationSlice(sorted, trialBalancePage, trialBalancePageSize);
+                  const secColors: Record<string, string> = {
+                    Pemasukan: 'bg-emerald-100 text-emerald-800',
+                    Pengeluaran: 'bg-amber-100 text-amber-800',
+                    'Penyesuaian Non-Kas': 'bg-slate-200 text-slate-700',
+                    'Alokasi Aset & Utang': 'bg-blue-100 text-blue-800',
+                  };
+
+                  return (
+                    <>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200">
+                            <tr>
+                              <th className="px-4 py-2.5 text-left font-extrabold text-slate-600 uppercase tracking-wider text-xs">Kategori</th>
+                              <th className="px-4 py-2.5 text-center font-extrabold text-slate-600 uppercase tracking-wider text-xs w-40">Kelompok</th>
+                              <th className="px-4 py-2.5 text-right font-extrabold text-emerald-700 uppercase tracking-wider text-xs w-36">Arus Masuk</th>
+                              <th className="px-4 py-2.5 text-right font-extrabold text-rose-700 uppercase tracking-wider text-xs w-36">Arus Keluar</th>
+                              <th className="px-4 py-2.5 text-right font-extrabold text-slate-700 uppercase tracking-wider text-xs w-36">Total Kategori</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {tbSlice.pageItems.map((row) => {
+                              const txTypeHint =
+                                row.section === 'Pemasukan'
+                                  ? 'income'
+                                  : row.section === 'Pengeluaran'
+                                    ? 'expense'
+                                    : undefined;
+                              return (
+                                <tr key={row.key} className="hover:bg-slate-50 transition">
+                                  <td className="px-4 py-2 text-slate-800 font-semibold">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <CategoryIconBadge
+                                        categoryName={row.label}
+                                        transactionType={txTypeHint}
+                                        categories={masterCategories}
+                                        size="xs"
+                                      />
+                                      <span className="truncate">{row.label}</span>
+                                      <span className="text-xs font-normal text-slate-400 shrink-0">
+                                        ({row.txCount} trx)
+                                      </span>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-2 text-center">
+                                    <span className={`px-2 py-0.5 rounded text-xs font-bold ${secColors[row.section] || 'bg-slate-100 text-slate-600'}`}>
+                                      {row.section}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-2 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                                    {row.inflow > 0 ? formatterIDR.format(row.inflow) : '-'}
+                                  </td>
+                                  <td className="px-4 py-2 text-right font-mono tabular-nums text-rose-700 font-semibold">
+                                    {row.outflow > 0 ? formatterIDR.format(row.outflow) : '-'}
+                                  </td>
+                                  <td className={`px-4 py-2 text-right font-mono tabular-nums font-black ${
+                                    row.section === 'Pemasukan'
+                                      ? 'text-emerald-700'
+                                      : row.section === 'Pengeluaran' || row.section === 'Penyesuaian Non-Kas'
+                                        ? 'text-rose-700'
+                                        : 'text-blue-700'
+                                  }`}>
+                                    {formatterIDR.format(row.amount)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                            <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
+                              <td colSpan={2} className="px-4 py-3 uppercase tracking-wider">
+                                RINGKASAN LABA-RUGI KESELURUHAN (SINKRON 1:1)
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-300">
+                                {formatterIDR.format(categoryLedgerSummary.totalIncome)}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono tabular-nums text-rose-300">
+                                {formatterIDR.format(categoryLedgerSummary.totalExpense)}
+                              </td>
+                              <td className={`px-4 py-3 text-right font-mono tabular-nums ${categoryLedgerSummary.netOperatingResult >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {categoryLedgerSummary.netOperatingResult >= 0 ? '+' : ''}
+                                {formatterIDR.format(categoryLedgerSummary.netOperatingResult)}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="px-4 pb-3 border-t border-slate-100">
+                        <TablePaginationBar
+                          totalItems={sorted.length}
+                          currentPage={tbSlice.safePage}
+                          pageSize={trialBalancePageSize}
+                          onPageChange={setTrialBalancePage}
+                          onPageSizeChange={(size) => {
+                            setTrialBalancePageSize(size);
+                            setTrialBalancePage(1);
+                          }}
+                          pageSizeOptions={[10, 15, 25, 50]}
+                          itemLabel="pos kategori"
+                        />
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -2376,6 +2491,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           <SpendingBreakdownCard
             transactions={transactions}
             kprCoaMapping={kprCoaMapping}
+            masterCategories={masterCategories}
           />
           <MonthlyExpenseD3TrendChart transactions={transactions} />
 

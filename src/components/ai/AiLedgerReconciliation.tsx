@@ -1,24 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { Transaction, Account, JournalLine } from '../../types';
-import { CategoryNode } from '../../categoryHierarchy';
-import { areJournalLinesBalanced } from '../../utils/accountingLedger';
-import { 
-  CheckCircle2, 
-  AlertTriangle, 
-  RefreshCw, 
-  Scale, 
-  FileCheck, 
-  ArrowRightLeft, 
+import { Transaction, Account } from '../../types';
+import { CategoryNode, resolveCategoryReference } from '../../categoryHierarchy';
+import { calculateCategoryLedgerBalances } from '../../utils/categoryLedgerBalances';
+import {
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  Scale,
+  FileCheck,
   Calendar,
-  Layers,
-  HelpCircle,
-  ShieldCheck
+  ShieldCheck,
 } from 'lucide-react';
 
 interface AiLedgerReconciliationProps {
   transactions: Transaction[];
   accounts: Account[];
-  journalLines: JournalLine[];
+  /** @deprecated Legacy optional prop ignored in Category-only mode */
+  journalLines?: unknown[];
   masterCategories: CategoryNode[];
   onReconcileFix?: (missingCategories: string[]) => void;
 }
@@ -32,7 +30,6 @@ const formatterIDR = new Intl.NumberFormat('id-ID', {
 export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
   transactions,
   accounts,
-  journalLines,
   masterCategories,
   onReconcileFix,
 }) => {
@@ -40,12 +37,13 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
   const [isReconciling, setIsReconciling] = useState<boolean>(false);
   const [reconcileSuccess, setReconcileSuccess] = useState<boolean>(false);
 
-  // Extract all valid master category names
+  // Extract all valid master category names + aliases
   const allMasterCategoryNames = useMemo(() => {
     const names = new Set<string>();
     const traverse = (nodes: CategoryNode[]) => {
       nodes.forEach((node) => {
         names.add(node.name.toLowerCase().trim());
+        (node.aliases || []).forEach((a) => names.add(a.toLowerCase().trim()));
         if (node.children) traverse(node.children);
       });
     };
@@ -64,19 +62,33 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
     return Array.from(setYM).sort().reverse();
   }, [transactions]);
 
-  // Perform Ledger Audit
+  // Perform 100% Category + Wallet Reconciliation Audit (zero COA)
   const auditResult = useMemo(() => {
-    const filteredTxs = selectedMonth === 'all' 
-      ? transactions 
-      : transactions.filter((tx) => tx.date.startsWith(selectedMonth));
+    const filteredTxs =
+      selectedMonth === 'all'
+        ? transactions
+        : transactions.filter((tx) => tx.date.startsWith(selectedMonth));
 
-    const anomalies: { id: string; type: 'critical' | 'warning' | 'info'; title: string; desc: string; txCount: number; amount: number; fixable: boolean }[] = [];
+    const anomalies: {
+      id: string;
+      type: 'critical' | 'warning' | 'info';
+      title: string;
+      desc: string;
+      txCount: number;
+      amount: number;
+      fixable: boolean;
+    }[] = [];
 
-    // 1. Audit Unmapped Categories vs COA
+    // 1. Audit Unmapped Categories against Master Kategori (by categoryId, name, or alias)
     const unmappedCatMap = new Map<string, { count: number; totalAmount: number }>();
     filteredTxs.forEach((tx) => {
+      if (tx.isAdjustment && tx.adjustmentType === 'year_end_closing') return;
       const cat = (tx.category || 'Lain-lain').trim();
-      if (!allMasterCategoryNames.has(cat.toLowerCase())) {
+      const resolved = resolveCategoryReference(
+        { categoryId: tx.categoryId, category: cat, type: tx.type },
+        masterCategories
+      );
+      if (!resolved.isMatched && !allMasterCategoryNames.has(cat.toLowerCase())) {
         const existing = unmappedCatMap.get(cat) || { count: 0, totalAmount: 0 };
         unmappedCatMap.set(cat, {
           count: existing.count + 1,
@@ -94,10 +106,10 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       });
 
       anomalies.push({
-        id: 'unmapped-coa',
+        id: 'unmapped-category',
         type: 'warning',
-        title: 'Kategori Belum Terdaftar di COA',
-        desc: `Ditemukan ${unmappedCatMap.size} varian kategori (${totalUnmappedCount} transaksi) yang belum dipetakan ke Master Chart of Accounts.`,
+        title: 'Kategori Belum Terdaftar di Master Kategori',
+        desc: `Ditemukan ${unmappedCatMap.size} varian kategori (${totalUnmappedCount} transaksi) yang belum terdaftar pada pohon Master Kategori.`,
         txCount: totalUnmappedCount,
         amount: totalUnmappedAmount,
         fixable: true,
@@ -118,9 +130,11 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       anomalies.push({
         id: 'unbalanced-transfer',
         type: 'critical',
-        title: 'Selisih Jurnal Mutasi Antar Rekening',
-        desc: `Terdapat ketidakseimbangan sebesar ${formatterIDR.format(transferDelta)} antara total Mutasi Keluar (${formatterIDR.format(mutasiKeluarTotal)}) dan Mutasi Masuk (${formatterIDR.format(mutasiMasukTotal)}).`,
-        txCount: filteredTxs.filter((tx) => tx.category === 'Mutasi Masuk' || tx.category === 'Mutasi Keluar').length,
+        title: 'Selisih Mutasi Transfer Antar Dompet',
+        desc: `Terdapat selisih sebesar ${formatterIDR.format(transferDelta)} antara total Mutasi Keluar (${formatterIDR.format(mutasiKeluarTotal)}) dan Mutasi Masuk (${formatterIDR.format(mutasiMasukTotal)}).`,
+        txCount: filteredTxs.filter(
+          (tx) => tx.category === 'Mutasi Masuk' || tx.category === 'Mutasi Keluar'
+        ).length,
         amount: transferDelta,
         fixable: false,
       });
@@ -133,7 +147,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
         id: 'zero-amount',
         type: 'critical',
         title: 'Transaksi Bernilai Nol atau Rusak',
-        desc: `Ditemukan ${zeroTxs.length} rekaman transaksi dengan nominal Rp 0 yang dapat merusak agregasi laporan. Hapus atau perbaiki nominal langsung di Jurnal Transaksi.`,
+        desc: `Ditemukan ${zeroTxs.length} rekaman transaksi dengan nominal Rp 0 yang dapat memengaruhi agregasi laporan. Hapus atau perbaiki nominal di daftar Transaksi.`,
         txCount: zeroTxs.length,
         amount: 0,
         fixable: false,
@@ -142,50 +156,63 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
 
     // 4. Audit Missing Account Links (skip non-cash adjusting entries)
     const validAccIds = new Set(accounts.map((a) => a.id));
-    const orphanAccTxs = filteredTxs.filter((tx) => !tx.isAdjustment && (!tx.accountId || !validAccIds.has(tx.accountId)));
+    const orphanAccTxs = filteredTxs.filter(
+      (tx) => !tx.isAdjustment && (!tx.accountId || !validAccIds.has(tx.accountId))
+    );
     if (orphanAccTxs.length > 0) {
       anomalies.push({
         id: 'orphan-account',
         type: 'warning',
-        title: 'Transaksi Tanpa Referensi Akun Rekening',
-        desc: `Ditemukan ${orphanAccTxs.length} transaksi yang terisolasi dari rekening aktif.`,
+        title: 'Transaksi Tanpa Referensi Dompet Aktif',
+        desc: `Ditemukan ${orphanAccTxs.length} transaksi yang merujuk dompet/rekening tidak terdaftar.`,
         txCount: orphanAccTxs.length,
         amount: orphanAccTxs.reduce((sum, t) => sum + t.amount, 0),
         fixable: false,
       });
     }
 
-    // Debit / Credit Equilibrium Calculation
-    const filteredTransactionIds = new Set(filteredTxs.map((tx) => tx.id));
-    const filteredJournalLines = journalLines.filter(
-      (line) => line.transactionId && filteredTransactionIds.has(line.transactionId)
-    );
-    const totalDebits = filteredJournalLines.reduce((sum, line) => sum + Number(line.debit || 0), 0);
-    const totalCredits = filteredJournalLines.reduce((sum, line) => sum + Number(line.credit || 0), 0);
-    const journalLineCounts = new Map<string, number>();
-    filteredJournalLines.forEach((line) => {
-      if (line.transactionId) {
-        journalLineCounts.set(line.transactionId, (journalLineCounts.get(line.transactionId) || 0) + 1);
-      }
+    // 5. Category Summary & Honest Wallet Reconciliation (full ledger for wallet balance check)
+    const periodLedger = calculateCategoryLedgerBalances({
+      transactions: filteredTxs,
+      accounts,
+      masterCategories,
     });
+    const fullWalletLedger =
+      selectedMonth === 'all'
+        ? periodLedger
+        : calculateCategoryLedgerBalances({
+            transactions,
+            accounts,
+            masterCategories,
+          });
+
+    if (!fullWalletLedger.isReconciled) {
+      anomalies.push({
+        id: 'wallet-balance-variance',
+        type: 'critical',
+        title: `Selisih Saldo pada ${fullWalletLedger.unreconciledWalletCount} Dompet`,
+        desc: `Total selisih saldo tercatat vs mutasi transaksi mencapai ${formatterIDR.format(fullWalletLedger.totalWalletVariance)}. Periksa detail di Laporan Neraca → Rekonsiliasi Dompet atau Modal Integritas.`,
+        txCount: fullWalletLedger.unreconciledWalletCount,
+        amount: fullWalletLedger.totalWalletVariance,
+        fixable: false,
+      });
+    }
 
     return {
       totalTxsScanned: filteredTxs.length,
-      totalDebits,
-      totalCredits,
+      totalIncome: periodLedger.totalIncome,
+      totalExpense: periodLedger.totalExpense,
       anomalies,
       unmappedCatMap,
-      isBalanced: filteredTxs.length === 0 || (
-        filteredTxs.every((tx) => (journalLineCounts.get(tx.id) || 0) >= 2) &&
-        areJournalLinesBalanced(filteredJournalLines)
-      ),
+      isClean:
+        anomalies.filter((a) => a.type === 'critical').length === 0 &&
+        fullWalletLedger.isReconciled,
     };
-  }, [transactions, accounts, journalLines, selectedMonth, allMasterCategoryNames]);
+  }, [transactions, accounts, masterCategories, selectedMonth, allMasterCategoryNames]);
 
   const handleRunReconciliation = () => {
     setIsReconciling(true);
     setTimeout(() => {
-      // Gather missing category names
       const missingCats: string[] = [];
       auditResult.unmappedCatMap.forEach((_, key) => {
         missingCats.push(key);
@@ -198,8 +225,10 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
       setIsReconciling(false);
       setReconcileSuccess(true);
       setTimeout(() => setReconcileSuccess(false), 5000);
-    }, 800);
+    }, 500);
   };
+
+  const hasFixableCategories = auditResult.unmappedCatMap.size > 0;
 
   return (
     <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-6">
@@ -211,13 +240,13 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
           </div>
           <div>
             <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-              <span>Rekonsiliasi Jurnal & Audit Akuntansi Bulanan</span>
+              <span>Rekonsiliasi Kategori &amp; Mutasi Dompet</span>
               <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-bold rounded-md border border-blue-200">
-                Audit Jurnal
+                Audit Kategori
               </span>
             </h3>
             <p className="text-xs text-slate-500 font-medium">
-              Audit jurnal berpasangan dan integritas COA; status seimbang dihitung dari total debit dan kredit.
+              Memverifikasi konsistensi pemetaan Master Kategori, keseimbangan transfer antar dompet, dan kecocokan saldo dompet.
             </p>
           </div>
         </div>
@@ -254,32 +283,32 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
 
         <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
           <span className="text-xs font-semibold text-slate-600 block">
-            Total Debit Jurnal
-          </span>
-          <span className="text-xl font-black text-rose-600 font-mono block">
-            {formatterIDR.format(auditResult.totalDebits)}
-          </span>
-          <span className="text-xs text-slate-500 font-medium">Dari journal lines</span>
-        </div>
-
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-          <span className="text-xs font-semibold text-slate-600 block">
-            Total Kredit Jurnal
+            Total Pemasukan Kategori
           </span>
           <span className="text-xl font-black text-emerald-700 font-mono block">
-            {formatterIDR.format(auditResult.totalCredits)}
+            {formatterIDR.format(auditResult.totalIncome)}
           </span>
-          <span className="text-xs text-slate-500 font-medium">Dari journal lines</span>
+          <span className="text-xs text-slate-500 font-medium">Sinkron Laba-Rugi</span>
         </div>
 
         <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
           <span className="text-xs font-semibold text-slate-600 block">
-            Status Keseimbangan Jurnal
+            Total Pengeluaran Kategori
+          </span>
+          <span className="text-xl font-black text-rose-600 font-mono block">
+            {formatterIDR.format(auditResult.totalExpense)}
+          </span>
+          <span className="text-xs text-slate-500 font-medium">Termasuk non-kas &amp; bunga</span>
+        </div>
+
+        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+          <span className="text-xs font-semibold text-slate-600 block">
+            Status Rekonsiliasi &amp; Integritas
           </span>
           <div className="pt-0.5">
-            {auditResult.isBalanced ? (
+            {auditResult.isClean ? (
               <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-black text-xs rounded-lg uppercase inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Seimbang & Valid
+                <CheckCircle2 className="h-3.5 w-3.5" /> Cocok &amp; Valid
               </span>
             ) : (
               <span className="px-2.5 py-1 bg-rose-100 text-rose-800 font-black text-xs rounded-lg uppercase inline-flex items-center gap-1">
@@ -298,7 +327,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
         <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center gap-3 text-emerald-900 text-xs font-medium animate-fadeIn">
           <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
           <div>
-            <strong>Rekonsiliasi Sukses!</strong> Kategori yang belum terdaftar telah secara otomatis disinkronkan ke dalam Master Chart of Accounts (COA).
+            <strong>Rekonsiliasi Sukses!</strong> Kategori yang belum terdaftar telah otomatis ditambahkan ke Master Kategori.
           </div>
         </div>
       )}
@@ -308,10 +337,10 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
             <Scale className="h-4 w-4 text-blue-600" />
-            <span>Daftar Temuan Audit Akuntansi ({auditResult.anomalies.length} Anomali)</span>
+            <span>Daftar Temuan Audit Kategori &amp; Mutasi ({auditResult.anomalies.length} Anomali)</span>
           </h4>
 
-          {auditResult.anomalies.length > 0 && (
+          {hasFixableCategories && (
             <button
               type="button"
               onClick={handleRunReconciliation}
@@ -319,7 +348,7 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${isReconciling ? 'animate-spin' : ''}`} />
-              <span>{isReconciling ? 'Memproses Rekonsiliasi...' : 'Jalankan Harmonisasi Jurnal Auto'}</span>
+              <span>{isReconciling ? 'Memproses...' : 'Daftarkan Kategori Otomatis'}</span>
             </button>
           )}
         </div>
@@ -328,10 +357,10 @@ export const AiLedgerReconciliation: React.FC<AiLedgerReconciliationProps> = ({
           <div className="p-8 bg-emerald-50/50 border border-emerald-200 rounded-xl text-center space-y-2">
             <ShieldCheck className="h-10 w-10 text-emerald-700 mx-auto" />
             <h5 className="font-extrabold text-sm text-emerald-900 uppercase tracking-wide">
-              Buku Besar 100% Sempurna & Rapi!
+              Kategori &amp; Mutasi 100% Sempurna &amp; Rapi!
             </h5>
             <p className="text-xs text-emerald-700 max-w-md mx-auto font-medium">
-              Tidak ditemukan adanya anomali jurnal, selisih mutasi, atau kategori tanpa pemetaan COA pada periode ini.
+              Tidak ditemukan selisih saldo dompet, selisih transfer internal, maupun kategori yang belum terdaftar pada periode ini.
             </p>
           </div>
         ) : (

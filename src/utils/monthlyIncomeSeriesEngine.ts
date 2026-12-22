@@ -1,13 +1,17 @@
 import { KprCoaMappingConfig, Transaction } from '../types';
 import {
+  CategoryNode,
+  resolveCategoryReference,
+  resolveDisplayCategoryName,
+  stripLegacyCoaBracket,
+} from '../categoryHierarchy';
+import {
   normalizeAbsAmount,
   normalizeDebtPaymentBreakdown,
 } from './dateAndAmountUtils';
 import {
   calculateIncomeStatementSummary,
   classifyTransaction,
-  isOperatingExpense,
-  isOperatingIncome,
   normalizeLedgerDateYYYYMMDD,
 } from './accountingEngine';
 
@@ -52,6 +56,7 @@ export interface MonthlyCategoryTransactionItem {
 }
 
 export interface MonthlyIncomeCategoryBreakdown {
+  categoryId?: string;
   category: string;
   amount: number;
   percentage: number;
@@ -86,14 +91,15 @@ export interface MonthlyIncomeStatementSeriesResult {
 
 /**
  * Menghitung Laporan Laba-Rugi bulanan selama N bulan terakhir (default 6 bulan)
- * menggunakan klasifikasi operasional standar (memisahkan transfer internal & pokok utang,
- * serta memasukkan porsi bunga KPR sebagai beban operasional).
+ * 100% berbasis Kategori (durable `categoryId` + `masterCategories`) tanpa label kode COA.
+ * Menjamin Σ incomeCategories === totalIncome dan Σ expenseCategories === totalExpense hingga Rp 0.
  */
 export function calculateMonthlyIncomeStatementSeries(
   transactions: Transaction[],
   kprCoaMapping?: KprCoaMappingConfig,
   monthsBack: number = 6,
-  preIndexedByMonth?: Map<string, ReadonlyArray<{ tx: Transaction }>>
+  preIndexedByMonth?: Map<string, ReadonlyArray<{ tx: Transaction }>>,
+  masterCategories?: CategoryNode[]
 ): MonthlyIncomeStatementSeriesResult {
   const safeTxs = Array.isArray(transactions) ? transactions : [];
   const count = Math.max(1, Math.min(24, Math.round(monthsBack)));
@@ -146,94 +152,255 @@ export function calculateMonthlyIncomeStatementSeries(
     }
   }
 
+  const resolveBucketKey = (
+    rawCategoryId: string | undefined,
+    rawCategoryName: string | undefined,
+    txTypeHint: 'income' | 'expense',
+    fallbackLabel: string
+  ): { key: string; categoryId?: string; label: string } => {
+    const cleaned = stripLegacyCoaBracket(rawCategoryName || '') || fallbackLabel;
+    if (masterCategories && masterCategories.length > 0) {
+      const resolved = resolveCategoryReference(
+        { categoryId: rawCategoryId, category: cleaned, type: txTypeHint },
+        masterCategories
+      );
+      if (resolved.isMatched && resolved.categoryId) {
+        return {
+          key: `id:${resolved.categoryId}`,
+          categoryId: resolved.categoryId,
+          label: resolved.displayName,
+        };
+      }
+      const displayName = resolveDisplayCategoryName(
+        rawCategoryId,
+        cleaned,
+        masterCategories
+      );
+      return {
+        key: `name:${displayName.toLowerCase()}`,
+        categoryId: rawCategoryId,
+        label: displayName,
+      };
+    }
+    return {
+      key: rawCategoryId ? `id:${rawCategoryId}` : `name:${cleaned.toLowerCase()}`,
+      categoryId: rawCategoryId,
+      label: cleaned,
+    };
+  };
+
   const months: MonthlyIncomeStatementPoint[] = orderedSlots.map((slot) => {
     const monthTxs = bucketMap.get(slot.monthKey) || [];
-    const summary = calculateIncomeStatementSummary(monthTxs);
+    const summary = calculateIncomeStatementSummary(monthTxs, masterCategories);
 
-    const incomeMap: Record<string, number> = {};
-    const expenseMap: Record<string, number> = {};
-    const incomeTxMap: Record<string, MonthlyCategoryTransactionItem[]> = {};
-    const expenseTxMap: Record<string, MonthlyCategoryTransactionItem[]> = {};
+    const incomeBuckets = new Map<
+      string,
+      { categoryId?: string; label: string; amount: number; transactions: MonthlyCategoryTransactionItem[] }
+    >();
+    const expenseBuckets = new Map<
+      string,
+      { categoryId?: string; label: string; amount: number; transactions: MonthlyCategoryTransactionItem[] }
+    >();
+
+    const addBucketItem = (
+      side: 'income' | 'expense',
+      rawCategoryId: string | undefined,
+      rawCategoryName: string | undefined,
+      fallbackLabel: string,
+      signedAmount: number,
+      item?: MonthlyCategoryTransactionItem
+    ) => {
+      if (Math.abs(signedAmount) < 0.005) return;
+      const { key, categoryId, label } = resolveBucketKey(
+        rawCategoryId,
+        rawCategoryName,
+        side,
+        fallbackLabel
+      );
+      const targetMap = side === 'income' ? incomeBuckets : expenseBuckets;
+      let bucket = targetMap.get(key);
+      if (!bucket) {
+        bucket = { categoryId, label, amount: 0, transactions: [] };
+        targetMap.set(key, bucket);
+      }
+      bucket.amount += signedAmount;
+      if (item) bucket.transactions.push(item);
+    };
 
     for (const tx of monthTxs) {
       const amt = normalizeAbsAmount(tx.amount);
+      if (amt <= 0) continue;
       const normDate = normalizeLedgerDateYYYYMMDD(tx.date) || tx.date;
-      if (isOperatingIncome(tx)) {
-        const cat = tx.category || 'Pendapatan Lainnya';
-        incomeMap[cat] = (incomeMap[cat] || 0) + amt;
-        if (!incomeTxMap[cat]) incomeTxMap[cat] = [];
-        incomeTxMap[cat].push({
-          id: tx.id,
-          date: normDate,
-          description: tx.description || cat,
-          accountId: tx.accountId,
-          amount: amt,
-          isAdjustment: tx.isAdjustment,
-        });
-      } else if (isOperatingExpense(tx)) {
-        const cat = tx.category || 'Pengeluaran Lainnya';
-        expenseMap[cat] = (expenseMap[cat] || 0) + amt;
-        if (!expenseTxMap[cat]) expenseTxMap[cat] = [];
-        expenseTxMap[cat].push({
-          id: tx.id,
-          date: normDate,
-          description: tx.description || cat,
-          accountId: tx.accountId,
-          amount: amt,
-          isAdjustment: tx.isAdjustment,
-        });
-      } else if (classifyTransaction(tx) === 'debt_principal_pay' && tx.linkedKprBreakdown) {
+      const nature = classifyTransaction(tx, masterCategories);
+
+      if (nature === 'operating_income') {
+        addBucketItem(
+          'income',
+          tx.categoryId,
+          tx.category,
+          'Pendapatan Lainnya',
+          amt,
+          {
+            id: tx.id,
+            date: normDate,
+            description: tx.description || tx.category || 'Pendapatan',
+            accountId: tx.accountId,
+            amount: amt,
+            isAdjustment: tx.isAdjustment,
+          }
+        );
+      } else if (nature === 'operating_expense') {
+        addBucketItem(
+          'expense',
+          tx.categoryId,
+          tx.category,
+          'Pengeluaran Lainnya',
+          amt,
+          {
+            id: tx.id,
+            date: normDate,
+            description: tx.description || tx.category || 'Pengeluaran',
+            accountId: tx.accountId,
+            amount: amt,
+            isAdjustment: tx.isAdjustment,
+          }
+        );
+      } else if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
         const { interestPart } = normalizeDebtPaymentBreakdown(tx.amount, tx.linkedKprBreakdown);
         if (interestPart > 0) {
-          const coaCode =
-            tx.linkedKprBreakdown.interestCoaCode || kprCoaMapping?.interestExpenseCode || '5810';
           const baseCat =
             tx.linkedKprBreakdown.interestCategory ||
             kprCoaMapping?.interestExpenseCategory ||
             'Beban Bunga KPR';
-          const interestCat = `${baseCat} [${coaCode}]`;
-          expenseMap[interestCat] = (expenseMap[interestCat] || 0) + interestPart;
-          if (!expenseTxMap[interestCat]) expenseTxMap[interestCat] = [];
-          expenseTxMap[interestCat].push({
-            id: `${tx.id}-kpr-int`,
-            date: normDate,
-            description: tx.description ? `${tx.description} (Porsi Bunga)` : `${baseCat} (Porsi Bunga)`,
-            accountId: tx.accountId,
-            amount: interestPart,
-            isKprInterestSplit: true,
-          });
+          addBucketItem(
+            'expense',
+            tx.linkedKprBreakdown.interestCategoryId,
+            baseCat,
+            'Beban Bunga KPR',
+            interestPart,
+            {
+              id: `${tx.id}-kpr-int`,
+              date: normDate,
+              description: tx.description
+                ? `${tx.description} (Porsi Bunga)`
+                : `${stripLegacyCoaBracket(baseCat)} (Porsi Bunga)`,
+              accountId: tx.accountId,
+              amount: interestPart,
+              isKprInterestSplit: true,
+            }
+          );
         }
-      } else if (classifyTransaction(tx) === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
-        const cat = tx.category || 'Beban Dibiayai Pinjaman';
-        expenseMap[cat] = (expenseMap[cat] || 0) + amt;
-        if (!expenseTxMap[cat]) expenseTxMap[cat] = [];
-        expenseTxMap[cat].push({
-          id: tx.id,
-          date: normDate,
-          description: tx.description || cat,
-          accountId: tx.accountId,
-          amount: amt,
-          isAdjustment: tx.isAdjustment,
-        });
-      } else if (
-        classifyTransaction(tx) === 'non_cash_adjustment' &&
-        tx.adjustmentType === 'reconciliation' &&
-        Boolean(tx.reconciliationEvidenceReference?.trim()) &&
-        Boolean(tx.reconciliationEvidenceConfirmedAt)
-      ) {
-        const cat = tx.category || 'Penyesuaian Rekonsiliasi Terkonfirmasi';
-        const targetMap = tx.type === 'income' ? incomeMap : expenseMap;
-        const targetTxMap = tx.type === 'income' ? incomeTxMap : expenseTxMap;
-        targetMap[cat] = (targetMap[cat] || 0) + amt;
-        if (!targetTxMap[cat]) targetTxMap[cat] = [];
-        targetTxMap[cat].push({
-          id: tx.id,
-          date: normDate,
-          description: tx.description || cat,
-          accountId: tx.accountId,
-          amount: amt,
-          isAdjustment: true,
-        });
+      } else if (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense') {
+        addBucketItem(
+          'expense',
+          tx.categoryId,
+          tx.category,
+          'Beban Dibiayai Pinjaman',
+          amt,
+          {
+            id: tx.id,
+            date: normDate,
+            description: tx.description || tx.category || 'Beban Dibiayai Pinjaman',
+            accountId: tx.accountId,
+            amount: amt,
+            isAdjustment: tx.isAdjustment,
+          }
+        );
+      } else if (nature === 'non_cash_adjustment') {
+        if (
+          tx.adjustmentType === 'reconciliation' &&
+          Boolean(tx.reconciliationEvidenceReference?.trim()) &&
+          Boolean(tx.reconciliationEvidenceConfirmedAt)
+        ) {
+          addBucketItem(
+            tx.type === 'income' ? 'income' : 'expense',
+            tx.categoryId,
+            tx.category,
+            'Penyesuaian Rekonsiliasi Terkonfirmasi',
+            amt,
+            {
+              id: tx.id,
+              date: normDate,
+              description: tx.description || tx.category || 'Penyesuaian Rekonsiliasi',
+              accountId: tx.accountId,
+              amount: amt,
+              isAdjustment: true,
+            }
+          );
+        } else if (tx.adjustmentType === 'subledger_posting') {
+          if (tx.financialImpact === 'expense' || (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('5'))) {
+            addBucketItem('expense', tx.categoryId, tx.category, 'Koreksi Beban', amt, {
+              id: tx.id,
+              date: normDate,
+              description: tx.description || tx.category,
+              accountId: tx.accountId,
+              amount: amt,
+              isAdjustment: true,
+            });
+          } else if (tx.financialImpact === 'expense_reversal' || (!tx.financialImpact && (tx.coaCreditCode || '').startsWith('5'))) {
+            addBucketItem('expense', tx.categoryId, tx.category, 'Koreksi Pengurang Beban', -amt, {
+              id: tx.id,
+              date: normDate,
+              description: tx.description || tx.category,
+              accountId: tx.accountId,
+              amount: -amt,
+              isAdjustment: true,
+            });
+          } else if (tx.financialImpact === 'income' || (!tx.financialImpact && (tx.coaCreditCode || '').startsWith('4'))) {
+            addBucketItem('income', tx.categoryId, tx.category, 'Koreksi Pemasukan', amt, {
+              id: tx.id,
+              date: normDate,
+              description: tx.description || tx.category,
+              accountId: tx.accountId,
+              amount: amt,
+              isAdjustment: true,
+            });
+          } else if (tx.financialImpact === 'income_reversal' || (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('4'))) {
+            addBucketItem('income', tx.categoryId, tx.category, 'Koreksi Pengurang Pemasukan', -amt, {
+              id: tx.id,
+              date: normDate,
+              description: tx.description || tx.category,
+              accountId: tx.accountId,
+              amount: -amt,
+              isAdjustment: true,
+            });
+          }
+        } else if (tx.adjustmentType === 'reversal') {
+          const catLowerRev = (tx.category || '').toLowerCase();
+          const descLowerRev = (tx.description || '').toLowerCase();
+          const isDepOrAccrual =
+            tx.coaCreditCode === '5950' ||
+            tx.coaCreditCode === '5960' ||
+            tx.coaCreditCode === '5810' ||
+            catLowerRev.includes('penyusutan') ||
+            catLowerRev.includes('depresiasi') ||
+            catLowerRev.includes('akrual bunga') ||
+            descLowerRev.includes('penyusutan') ||
+            descLowerRev.includes('depresiasi') ||
+            descLowerRev.includes('akrual bunga');
+          // Non-cash dep & accrual reversals are reflected cleanly via netNonCashDep / netNonCashAccruedInt below
+          if (!isDepOrAccrual) {
+            if (tx.financialImpact === 'expense_reversal' || (!tx.financialImpact && (tx.coaCreditCode || '').startsWith('5'))) {
+              addBucketItem('expense', tx.categoryId, tx.category, 'Pembalik Beban', -amt, {
+                id: tx.id,
+                date: normDate,
+                description: tx.description || tx.category,
+                accountId: tx.accountId,
+                amount: -amt,
+                isAdjustment: true,
+              });
+            } else if (tx.financialImpact === 'income_reversal' || (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('4'))) {
+              addBucketItem('income', tx.categoryId, tx.category, 'Pembalik Pemasukan', -amt, {
+                id: tx.id,
+                date: normDate,
+                description: tx.description || tx.category,
+                accountId: tx.accountId,
+                amount: -amt,
+                isAdjustment: true,
+              });
+            }
+          }
+        }
       }
     }
 
@@ -247,46 +414,46 @@ export function calculateMonthlyIncomeStatementSeries(
       netNonCashAccruedInt;
 
     if (summary.investmentDisposalGain > 0) {
-      incomeMap['Keuntungan Pelepasan Investasi [4320]'] =
-        (incomeMap['Keuntungan Pelepasan Investasi [4320]'] || 0) + summary.investmentDisposalGain;
+      addBucketItem('income', undefined, 'Keuntungan Pelepasan Investasi', 'Keuntungan Pelepasan Investasi', summary.investmentDisposalGain);
     }
     if (summary.investmentDisposalLoss > 0) {
-      expenseMap['Kerugian Pelepasan Investasi [5970]'] =
-        (expenseMap['Kerugian Pelepasan Investasi [5970]'] || 0) + summary.investmentDisposalLoss;
+      addBucketItem('expense', undefined, 'Kerugian Pelepasan Investasi', 'Kerugian Pelepasan Investasi', summary.investmentDisposalLoss);
     }
     if (summary.investmentSellFees > 0) {
-      expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] =
-        (expenseMap['Biaya Broker & Pajak Penjualan Investasi [5910]'] || 0) + summary.investmentSellFees;
+      addBucketItem('expense', undefined, 'Biaya Broker & Pajak Penjualan Investasi', 'Biaya Broker & Pajak Penjualan Investasi', summary.investmentSellFees);
     }
     if (Math.abs(netNonCashDep) > 0.005) {
-      expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] =
-        (expenseMap['Penyusutan & Penyesuaian Non-Kas [5950/5960]'] || 0) + netNonCashDep;
+      addBucketItem('expense', undefined, 'Penyusutan & Penyesuaian Non-Kas', 'Penyusutan & Penyesuaian Non-Kas', netNonCashDep);
     }
     if (Math.abs(netNonCashAccruedInt) > 0.005) {
-      expenseMap['Akrual Bunga Pinjaman [5810]'] =
-        (expenseMap['Akrual Bunga Pinjaman [5810]'] || 0) + netNonCashAccruedInt;
+      addBucketItem('expense', undefined, 'Akrual Bunga Pinjaman', 'Akrual Bunga Pinjaman', netNonCashAccruedInt);
     }
+
     const netProfitLoss = totalIncome - totalExpense;
     const marginPct = totalIncome > 0 ? (netProfitLoss / totalIncome) * 100 : 0;
 
     const sortByDateDesc = (a: MonthlyCategoryTransactionItem, b: MonthlyCategoryTransactionItem) =>
       b.date.localeCompare(a.date);
 
-    const incomeCategories: MonthlyIncomeCategoryBreakdown[] = Object.entries(incomeMap)
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        percentage: totalIncome > 0 ? (amount / totalIncome) * 100 : 0,
-        transactions: (incomeTxMap[category] || []).slice().sort(sortByDateDesc),
+    const incomeCategories: MonthlyIncomeCategoryBreakdown[] = Array.from(incomeBuckets.values())
+      .filter((b) => Math.abs(b.amount) > 0.005)
+      .map((b) => ({
+        categoryId: b.categoryId,
+        category: b.label,
+        amount: b.amount,
+        percentage: totalIncome > 0 ? (b.amount / totalIncome) * 100 : 0,
+        transactions: b.transactions.slice().sort(sortByDateDesc),
       }))
       .sort((a, b) => b.amount - a.amount);
 
-    const expenseCategories: MonthlyIncomeCategoryBreakdown[] = Object.entries(expenseMap)
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        percentage: totalExpense > 0 ? (amount / totalExpense) * 100 : 0,
-        transactions: (expenseTxMap[category] || []).slice().sort(sortByDateDesc),
+    const expenseCategories: MonthlyIncomeCategoryBreakdown[] = Array.from(expenseBuckets.values())
+      .filter((b) => Math.abs(b.amount) > 0.005)
+      .map((b) => ({
+        categoryId: b.categoryId,
+        category: b.label,
+        amount: b.amount,
+        percentage: totalExpense > 0 ? (b.amount / totalExpense) * 100 : 0,
+        transactions: b.transactions.slice().sort(sortByDateDesc),
       }))
       .sort((a, b) => b.amount - a.amount);
 

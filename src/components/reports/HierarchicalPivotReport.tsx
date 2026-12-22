@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useTransition } from 'react';
 import { KprCoaMappingConfig, Transaction } from '../../types';
-import { CategoryNode } from '../../categoryHierarchy';
+import {
+  CategoryNode,
+  resolveCategoryReference,
+  stripLegacyCoaBracket,
+} from '../../categoryHierarchy';
 import {
   calculateIncomeStatementSummary,
   classifyTransaction,
@@ -156,20 +160,53 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     });
   }, [periodIndex, transactions, selectedYear]);
 
-  // Build Transaction Amount Map per category name/id and per month (excluding internal transfers)
-  const categoryMonthAmountMap = useMemo(() => {
+  // Build Transaction Amount Map keyed by durable category node ID (+ unmapped bucket so zero transactions are silently dropped)
+  const { nodeMonthAmountMap, unmappedMonthBuckets } = useMemo(() => {
     const map: Record<string, number> = {};
-    const leafNames = new Set<string>();
-    const collectLeafNames = (nodes: CategoryNode[]) => {
+    const unmapped = new Map<
+      string,
+      { label: string; kind: 'income' | 'expense' | 'other'; monthValues: Record<string, number> }
+    >();
+
+    const leafIds = new Set<string>();
+    const collectLeaves = (nodes: CategoryNode[]) => {
       nodes.forEach((n) => {
         if (!n.children || n.children.length === 0) {
-          leafNames.add(n.name.toLowerCase().trim());
+          leafIds.add(n.id);
         } else {
-          collectLeafNames(n.children);
+          collectLeaves(n.children);
         }
       });
     };
-    collectLeafNames(masterCategories);
+    collectLeaves(masterCategories);
+
+    const recordValue = (
+      rawCategoryId: string | undefined,
+      rawCategoryName: string | undefined,
+      txTypeHint: 'income' | 'expense' | 'saving' | 'investment' | undefined,
+      kindForUnmapped: 'income' | 'expense' | 'other',
+      ym: string,
+      signedAmt: number
+    ) => {
+      if (Math.abs(signedAmt) < 0.005) return;
+      const cleaned = stripLegacyCoaBracket(rawCategoryName || '') || 'Lainnya';
+      const resolved = resolveCategoryReference(
+        { categoryId: rawCategoryId, category: cleaned, type: txTypeHint },
+        masterCategories
+      );
+      if (resolved.isMatched && resolved.categoryId && leafIds.has(resolved.categoryId)) {
+        const key = `${resolved.categoryId}_${ym}`;
+        map[key] = (map[key] || 0) + signedAmt;
+        return;
+      }
+      const unmappedKey = `${kindForUnmapped}:${cleaned.toLowerCase()}`;
+      let bucket = unmapped.get(unmappedKey);
+      if (!bucket) {
+        bucket = { label: cleaned, kind: kindForUnmapped, monthValues: {} };
+        unmapped.set(unmappedKey, bucket);
+      }
+      bucket.monthValues[ym] = (bucket.monthValues[ym] || 0) + signedAmt;
+    };
 
     const accumulateEntry = (
       tx: Transaction,
@@ -178,47 +215,110 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     ) => {
       const absAmt = normalizeAbsAmount(tx.amount);
       if (!absAmt || nature === 'internal_transfer' || tx.adjustmentType === 'year_end_closing') return;
+
       if (nature === 'debt_principal_pay' && tx.linkedKprBreakdown) {
         const { principalPart, interestPart } = normalizeDebtPaymentBreakdown(absAmt, tx.linkedKprBreakdown);
         if (principalPart > 0) {
-          const isKprTx =
-            (tx.category || '').toLowerCase().includes('kpr') ||
-            (tx.linkedKprBreakdown.principalCoaCode || '') === (kprCoaMapping.principalLiabilityCode || '2310');
-          const preferredPrincipalCat = isKprTx ? 'pembayaran pokok kpr' : 'pelunasan pokok pinjaman / kta';
-          const fallbackCat = (tx.category || '').toLowerCase().trim();
-          const targetPrincipalKey = leafNames.has(preferredPrincipalCat)
-            ? preferredPrincipalCat
-            : leafNames.has(fallbackCat)
-            ? fallbackCat
-            : preferredPrincipalCat;
-          const principalKey = `${targetPrincipalKey}_${ym}`;
-          map[principalKey] = (map[principalKey] || 0) + principalPart;
+          const isKprTx = (tx.category || '').toLowerCase().includes('kpr');
+          const preferredPrincipalCat =
+            isKprTx ? 'Pembayaran Pokok KPR' : 'Pelunasan Pokok Pinjaman / KTA';
+          recordValue(
+            tx.linkedKprBreakdown.principalCategoryId || tx.categoryId,
+            preferredPrincipalCat,
+            'expense',
+            'other',
+            ym,
+            principalPart
+          );
         }
         if (interestPart > 0) {
-          const rawInterestCat = (
+          const rawInterestCat =
             tx.linkedKprBreakdown.interestCategory ||
             kprCoaMapping.interestExpenseCategory ||
-            'Beban Bunga KPR'
-          )
-            .toLowerCase()
-            .trim();
-          const defaultKprInterestCat = (kprCoaMapping.interestExpenseCategory || 'Beban Bunga KPR')
-            .toLowerCase()
-            .trim();
-          const targetCatKey = leafNames.has(rawInterestCat)
-            ? rawInterestCat
-            : leafNames.has(defaultKprInterestCat)
-            ? defaultKprInterestCat
-            : 'beban bunga kpr';
-          const compositeKey = `${targetCatKey}_${ym}`;
-          map[compositeKey] = (map[compositeKey] || 0) + interestPart;
+            'Beban Bunga KPR';
+          recordValue(
+            tx.linkedKprBreakdown.interestCategoryId,
+            rawInterestCat,
+            'expense',
+            'expense',
+            ym,
+            interestPart
+          );
         }
         return;
       }
 
-      const catKey = (tx.category || '').toLowerCase().trim();
-      const compositeKey = `${catKey}_${ym}`;
-      map[compositeKey] = (map[compositeKey] || 0) + absAmt;
+      if (nature === 'investment_sell') {
+        const sellFee = normalizeAbsAmount(tx.investmentFeeOrTax);
+        if (sellFee > 0) {
+          recordValue(undefined, 'Biaya Broker & Pajak Penjualan Investasi', 'expense', 'expense', ym, sellFee);
+        }
+        if (tx.investmentCostBasis !== undefined) {
+          const grossProceeds = absAmt + sellFee;
+          const costBasis = normalizeAbsAmount(tx.investmentCostBasis);
+          const gain = Math.max(0, grossProceeds - costBasis);
+          const loss = Math.max(0, costBasis - grossProceeds);
+          if (gain > 0) {
+            recordValue(undefined, 'Keuntungan Pelepasan Investasi', 'income', 'income', ym, gain);
+          }
+          if (loss > 0) {
+            recordValue(undefined, 'Kerugian Pelepasan Investasi', 'expense', 'expense', ym, loss);
+          }
+        }
+        recordValue(tx.categoryId, tx.category || 'Penjualan Investasi', 'income', 'other', ym, absAmt);
+        return;
+      }
+
+      if (nature === 'non_cash_adjustment') {
+        if (tx.adjustmentType === 'subledger_posting') {
+          if (tx.financialImpact === 'expense' || (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('5'))) {
+            recordValue(tx.categoryId, tx.category, 'expense', 'expense', ym, absAmt);
+          } else if (tx.financialImpact === 'expense_reversal' || (!tx.financialImpact && (tx.coaCreditCode || '').startsWith('5'))) {
+            recordValue(tx.categoryId, tx.category, 'expense', 'expense', ym, -absAmt);
+          } else if (tx.financialImpact === 'income' || (!tx.financialImpact && (tx.coaCreditCode || '').startsWith('4'))) {
+            recordValue(tx.categoryId, tx.category, 'income', 'income', ym, absAmt);
+          } else if (tx.financialImpact === 'income_reversal' || (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('4'))) {
+            recordValue(tx.categoryId, tx.category, 'income', 'income', ym, -absAmt);
+          }
+          return;
+        }
+        if (tx.adjustmentType === 'reversal') {
+          if (tx.financialImpact === 'income_reversal' || (!tx.financialImpact && (tx.coaDebitCode || '').startsWith('4'))) {
+            recordValue(tx.categoryId, tx.category, 'income', 'income', ym, -absAmt);
+          } else {
+            recordValue(tx.categoryId, tx.category, 'expense', 'expense', ym, -absAmt);
+          }
+          return;
+        }
+        recordValue(
+          tx.categoryId,
+          tx.category,
+          tx.type === 'income' ? 'income' : 'expense',
+          tx.type === 'income' ? 'income' : 'expense',
+          ym,
+          absAmt
+        );
+        return;
+      }
+
+      const kindForUnmapped: 'income' | 'expense' | 'other' =
+        nature === 'operating_income'
+          ? 'income'
+          : nature === 'operating_expense' ||
+              (nature === 'debt_proceeds' && tx.debtDisbursementMode === 'direct_expense')
+            ? 'expense'
+            : 'other';
+
+      recordValue(
+        tx.categoryId,
+        tx.category,
+        tx.type === 'income' || tx.type === 'expense' || tx.type === 'saving' || tx.type === 'investment'
+          ? tx.type
+          : undefined,
+        kindForUnmapped,
+        ym,
+        absAmt
+      );
     };
 
     if (periodIndex) {
@@ -237,14 +337,17 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
         if (!normDate || normDate.length < 7) return;
         const ym = normDate.substring(0, 7);
         if (selectedYear !== 'all' && !ym.startsWith(selectedYear)) return;
-        accumulateEntry(tx, ym, classifyTransaction(tx));
+        accumulateEntry(tx, ym, classifyTransaction(tx, masterCategories));
       });
     }
 
-    return map;
+    return {
+      nodeMonthAmountMap: map,
+      unmappedMonthBuckets: Array.from(unmapped.values()),
+    };
   }, [periodIndex, transactions, selectedYear, masterCategories, kprCoaMapping]);
 
-  // Calculate values for a category node (recursive aggregation)
+  // Calculate values for a category node (recursive aggregation by durable node ID)
   const getNodeValues = (node: CategoryNode): { monthValues: Record<string, number>; totalOverall: number } => {
     const monthValues: Record<string, number> = {};
     monthColumns.forEach((m) => {
@@ -252,7 +355,6 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     });
 
     if (node.children && node.children.length > 0) {
-      // Sum child nodes
       node.children.forEach((child) => {
         const childVal = getNodeValues(child);
         monthColumns.forEach((m) => {
@@ -260,14 +362,8 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
         });
       });
     } else {
-      // Leaf item node: match direct category name or id
-      const nameKey = node.name.toLowerCase().trim();
-      const idKey = node.id.toLowerCase().trim();
-
       monthColumns.forEach((m) => {
-        const amtByName = categoryMonthAmountMap[`${nameKey}_${m.key}`] || 0;
-        const amtById = categoryMonthAmountMap[`${idKey}_${m.key}`] || 0;
-        monthValues[m.key] = amtByName || amtById || 0;
+        monthValues[m.key] = nodeMonthAmountMap[`${node.id}_${m.key}`] || 0;
       });
     }
 
@@ -361,20 +457,27 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     );
   };
 
-  // Operating Net Profit per Month (Laba Rugi Operasional murni) via Map O(1) lookup per column
+  // Operating Net Profit per Month (Laba Rugi Operasional + Pelepasan Investasi + Non-Kas — 1:1 dengan Laporan Laba Rugi)
   const operatingNetPerMonth = useMemo(() => {
     const monthTotals: Record<string, number> = {};
     monthColumns.forEach((m) => {
       const monthTxs = periodIndex
         ? (periodIndex.byMonth.get(m.key) ?? []).map((entry) => entry.tx)
         : transactions.filter((tx) => normalizeLedgerDateYYYYMMDD(tx.date).startsWith(m.key));
-      monthTotals[m.key] = calculateIncomeStatementSummary(monthTxs).netOperatingProfit;
+      const sum = calculateIncomeStatementSummary(monthTxs, masterCategories);
+      const totalInc = sum.operatingIncome + sum.investmentDisposalGain;
+      const totalExp =
+        sum.operatingExpense +
+        sum.investmentDisposalLoss +
+        sum.nonCashDepreciation +
+        sum.nonCashAccruedInterest;
+      monthTotals[m.key] = totalInc - totalExp;
     });
     const totalOverall = Object.values(monthTotals).reduce((sum, v) => sum + v, 0);
     return { monthTotals, totalOverall };
-  }, [periodIndex, transactions, monthColumns]);
+  }, [periodIndex, transactions, monthColumns, masterCategories]);
 
-  // Grand Total Summary per Month across all Categories
+  // Grand Total Summary per Month across all Categories (including unmapped rows so Σ rows === footer)
   const grandTotalPerMonth = useMemo(() => {
     const monthTotals: Record<string, number> = {};
     monthColumns.forEach((m) => {
@@ -384,7 +487,6 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     masterCategories.forEach((node) => {
       const { monthValues } = getNodeValues(node);
       monthColumns.forEach((m) => {
-        // Net cash effect: Income / Equity (+) vs Expense / Asset / Saving / Investment / Liability (-)
         if (node.transactionType === 'income' || node.transactionType === 'equity') {
           monthTotals[m.key] += monthValues[m.key] || 0;
         } else {
@@ -393,10 +495,21 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
       });
     });
 
+    unmappedMonthBuckets.forEach((bucket) => {
+      monthColumns.forEach((m) => {
+        const val = bucket.monthValues[m.key] || 0;
+        if (bucket.kind === 'income') {
+          monthTotals[m.key] += val;
+        } else {
+          monthTotals[m.key] -= val;
+        }
+      });
+    });
+
     const totalOverall = Object.values(monthTotals).reduce((sum, v) => sum + v, 0);
 
     return { monthTotals, totalOverall };
-  }, [masterCategories, monthColumns, categoryMonthAmountMap]);
+  }, [masterCategories, monthColumns, nodeMonthAmountMap, unmappedMonthBuckets]);
 
   return (
     <div className="space-y-4 animate-fadeIn">
@@ -519,6 +632,55 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
           {/* Table Body Tree */}
           <tbody className="divide-y divide-slate-100">
             {masterCategories.map((typeNode) => renderTreeRow(typeNode))}
+            {unmappedMonthBuckets.length > 0 && (
+              <>
+                <tr className="bg-amber-50/90 font-black text-amber-950 border-t-2 border-amber-300">
+                  <td className="py-2.5 pl-4 pr-4 text-xs uppercase tracking-wider">
+                    Kategori Tambahan / Penyesuaian Lainnya ({unmappedMonthBuckets.length})
+                  </td>
+                  {monthColumns.map((m) => {
+                    const colSum = unmappedMonthBuckets.reduce(
+                      (s, b) => s + (b.monthValues[m.key] || 0),
+                      0
+                    );
+                    return (
+                      <td key={m.key} className="py-2.5 px-3 text-right font-mono text-xs font-bold text-amber-900 whitespace-nowrap">
+                        {colSum === 0 ? '-' : formatterIDR.format(colSum)}
+                      </td>
+                    );
+                  })}
+                  <td className="py-2.5 px-4 text-right font-mono font-black text-xs bg-amber-100/70 text-amber-950 border-l border-amber-200 whitespace-nowrap">
+                    {formatterIDR.format(
+                      unmappedMonthBuckets.reduce(
+                        (s, b) => s + Object.values(b.monthValues).reduce((a, v) => a + v, 0),
+                        0
+                      )
+                    )}
+                  </td>
+                </tr>
+                {unmappedMonthBuckets.map((bucket) => {
+                  const rowTotal = Object.values(bucket.monthValues).reduce((a, v) => a + v, 0);
+                  return (
+                    <tr key={`${bucket.kind}:${bucket.label}`} className="hover:bg-amber-50/40 border-b border-slate-100">
+                      <td className="py-2 pl-9 pr-4 text-xs text-slate-700 font-medium">
+                        {bucket.label}
+                      </td>
+                      {monthColumns.map((m) => {
+                        const val = bucket.monthValues[m.key] || 0;
+                        return (
+                          <td key={m.key} className="py-2 px-3 text-right font-mono text-xs text-slate-700 whitespace-nowrap">
+                            {val === 0 ? '-' : formatterIDR.format(val)}
+                          </td>
+                        );
+                      })}
+                      <td className="py-2 px-4 text-right font-mono font-bold text-xs bg-slate-50 text-slate-900 border-l border-slate-200 whitespace-nowrap">
+                        {rowTotal === 0 ? '-' : formatterIDR.format(rowTotal)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </>
+            )}
           </tbody>
 
           {/* Table Footer / Operating Laba Rugi & Grand Total Rows */}

@@ -48,13 +48,12 @@ test('buildSptTahunanSummary maps assets and liabilities to official DJP Kode Ha
   assert.equal(spt.estimatedAnnualOperatingExpense, 3_000_000);
 });
 
-test('buildCompleteExcelWorkbook builds all 7 expected sheets cleanly', () => {
+test('buildCompleteExcelWorkbook builds all 8 Category-native sheets cleanly without COA', () => {
   const wb = buildCompleteExcelWorkbook({
     ownerName: 'Ardian',
     taxYear: 2026,
     transactions: TXS,
     accounts: ACCOUNTS,
-    journalLines: [],
     budgets: [],
     debts: DEBTS,
     investments: INVESTMENTS,
@@ -62,11 +61,12 @@ test('buildCompleteExcelWorkbook builds all 7 expected sheets cleanly', () => {
     emergencyTransactions: [],
   });
 
-  assert.equal(wb.SheetNames.length, 7);
+  assert.equal(wb.SheetNames.length, 8);
   assert.ok(wb.SheetNames.includes('Ringkasan Eksekutif'));
   assert.ok(wb.SheetNames.includes('Transaksi'));
-  assert.ok(wb.SheetNames.includes('Buku Besar GL'));
-  assert.ok(wb.SheetNames.includes('Neraca PSAK'));
+  assert.ok(wb.SheetNames.includes('Rekap Kategori'));
+  assert.ok(wb.SheetNames.includes('Rekonsiliasi Dompet'));
+  assert.ok(wb.SheetNames.includes('Neraca Keuangan'));
   assert.ok(wb.SheetNames.includes('Portofolio & Aset'));
   assert.ok(wb.SheetNames.includes('Utang & KPR'));
   assert.ok(wb.SheetNames.includes('SPT 2026 Harta Utang'));

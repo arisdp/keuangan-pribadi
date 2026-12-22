@@ -6,14 +6,17 @@ Dokumen referensi teknis mendalam berbahasa Indonesia bagi tim pengembang **Nusa
 
 ## Bagian I — Siklus Hidup `AccountingEngine`
 
-Seluruh kalkulasi akuntansi di aplikasi—mulai dari pencatatan mutasi saldo rekening hingga laporan keuangan standar dan audit GL—berjalan secara terpusat di modul murni (*pure functions*) `src/utils/accountingEngine.ts` dengan dukungan akselerasi indeks periode di `src/utils/cashFlowSankey.ts`.
+Seluruh kalkulasi keuangan di aplikasi—mulai dari pencatatan mutasi saldo dompet, pengelompokan kategori tunggal, hingga laporan keuangan standar dan audit buku besar dompet—berjalan secara terpusat di modul murni (*pure functions*) `src/utils/accountingEngine.ts`, `src/categoryHierarchy.ts`, `src/utils/categoryMigrationEngine.ts`, dan `src/utils/categoryLedgerBalances.ts` dengan dukungan akselerasi indeks periode di `src/utils/cashFlowSankey.ts`.
 
-### 1. Diagram Alur 6-Fase Siklus Hidup Data Akuntansi
+### 1. Diagram Alur 6-Fase Siklus Hidup Data Keuangan
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ FASE 1: INGESTI & NORMALISASI TANGGAL AMAN-ZONA-WAKTU                        │
-│   Input Transaksi Mentah (ISO / DD/MM/YYYY / YYYY-MM-DD)                     │
+│ FASE 1: INGESTI, MIGRASI KATEGORI IDEMPOTEN & NORMALISASI TANGGAL LOKAL      │
+│   Hidrasi PostgreSQL / Restore Backup                                        │
+│     └──► migrateWorkspaceToCategorySingleReference() [v1, idempoten]         │
+│            • Normalisasi masterCategories (systemRole, aliases, hapus [COA]) │
+│            • Ikat categoryId pada tx/budgets/recurring/goals & financialImpact│
 │     └──► normalizeLedgerDateYYYYMMDD()                                       │
 │            ├── Fast-Path YYYY-MM-DD (tanpa alokasi RegExp/Date berulang)     │
 │            └── Bounded FIFO Map Cache (maks 4.096 kunci)                     │
@@ -24,9 +27,9 @@ Seluruh kalkulasi akuntansi di aplikasi—mulai dari pencatatan mutasi saldo rek
 └──────────────────────────────────┬───────────────────────────────────────────┘
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ FASE 2: KLASIFIKASI SIFAT AKUNTANSI DOUBLE-ENTRY                             │
-│   classifyTransaction(tx) ──► 1 dari 11 TransactionAccountingNature          │
-│     1. non_cash_adjustment     (Penyusutan 5960/1690, Akrual Bunga, Adj)     │
+│ FASE 2: KLASIFIKASI SIFAT TRANSAKSI BERBASIS MASTER KATEGORI (`systemRole`)  │
+│   classifyTransaction(tx, masterCategories) ──► 1 dari 14 Nature             │
+│     1. non_cash_adjustment     (Penyusutan, Akrual, Subledger, Reversal)     │
 │     2. internal_transfer       (Mutasi Masuk / Mutasi Keluar / Antar Akun)   │
 │     3. debt_principal_pay      (Cicilan Utang / KPR -> Trigger Split)        │
 │     4. debt_proceeds           (Pencairan Pinjaman Baru -> Arus Pendanaan)   │
@@ -35,12 +38,15 @@ Seluruh kalkulasi akuntansi di aplikasi—mulai dari pencatatan mutasi saldo rek
 │     7. fixed_asset_buy         (Pembelian Aset Tetap / Properti)             │
 │     8. investment_buy          (Pembelian Instrumen Investasi)               │
 │     9. investment_sell         (Penjualan / Pencairan Investasi)             │
-│    10. operating_income        (Pendapatan Operasional — COA 4xxx)           │
-│    11. operating_expense       (Beban Operasional — COA 5xxx)                │
+│    10. reimbursable_advance    (Talangan / Piutang -> Neraca Aset Lancar)    │
+│    11. receivable_collection   (Pelunasan Piutang -> Kurangi Piutang Aktif)  │
+│    12. customer_advance        (Uang Muka / Titipan -> Liabilitas Lancar)    │
+│    13. operating_income        (Pendapatan Operasional)                      │
+│    14. operating_expense       (Beban Operasional)                           │
 └──────────────────────────────────┬───────────────────────────────────────────┘
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ FASE 3: MUTASI SALDO AKUN & PEMISAHAN POKOK vs BUNGA KPR                     │
+│ FASE 3: MUTASI SALDO DOMPET & PEMISAHAN POKOK vs BUNGA KPR                   │
 │   • getTransactionAccountDelta(tx):                                          │
 │       tx.isAdjustment === true -> 0 (TIDAK menyentuh saldo kas/bank)         │
 │       tx.type === 'income'     -> +|amount|                                  │
@@ -51,18 +57,19 @@ Seluruh kalkulasi akuntansi di aplikasi—mulai dari pencatatan mutasi saldo rek
 │                        usedLimit = max(0, creditLimit - currentBalance)      │
 │   • calculateKprInstallmentBreakdown() + resolveDebtInstallmentAccounting(): │
 │       Memecah cicilan KPR (annuity/tiered/flat) ->                           │
-│         [Pokok Dr 2310 / Cr Kas] + [Beban Bunga Dr 5810 / Cr Kas]            │
+│         [Pokok: principalCategoryId] + [Beban Bunga: interestCategoryId]     │
 └──────────────────────────────────┬───────────────────────────────────────────┘
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ FASE 4: KONSOLIDASI LAPORAN KEUANGAN & RASIO KESEHATAN (CFP)                 │
+│ FASE 4: KONSOLIDASI LAPORAN TERPADU & REKONSILIASI DOMPET (ZERO COA)         │
 │   • calculateIncomeStatementSummary & calculateMonthlyIncomeStatementSeries  │
-│     (memakai preIndexedByMonth O(1) bila tersedia)                           │
+│     (berbasis categoryId + financialImpact + preIndexedByMonth O(1))         │
 │   • calculateCashFlowStatement (Operasional / Investasi / Pendanaan)         │
 │     -> Mengecualikan pengeluaran non-tunai Credit Card & PayLater            │
-│   • syncKprDebtsToFixedAssets + calculateBalanceSheet                        │
-│     -> Kunci anti-double-counting ekuitas properti KPR vs sisa pokok utang    │
-│   • calculateCFPRatios (Likuiditas Jangka Pendek, Tabungan, Beban Utang, NW) │
+│   • syncKprDebtsToFixedAssets + calculateBalanceSheet (Domain-Native Tunggal)│
+│     -> Piutang Talangan + Uang Muka Titipan + Anti-Double-Counting KPR       │
+│   • calculateCategoryLedgerBalances (Rekap 1-to-1 Kategori + Dompet Jujur)   │
+│   • calculateCFPFinancialHealthRatios (DTI, Savings, Emergency, Liquidity)   │
 └──────────────────────────────────┬───────────────────────────────────────────┘
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
@@ -70,12 +77,12 @@ Seluruh kalkulasi akuntansi di aplikasi—mulai dari pencatatan mutasi saldo rek
 │   computePendingYearEndFixedAssetDepreciations()                             │
 │     • Berjalan untuk aset bertarif negatif (penyusutan) per 31 Des           │
 │     • Idempotent via adjustmentPeriodKey ("YYYY-12") + rateEffectiveDate     │
-│     • Jurnal: Dr 5960 (Penyusutan Aset Tetap) / Cr 1690 (Akum. Penyusutan)   │
+│     • Entri: categoryId Penyusutan Aset Tetap + financialImpact: 'expense'   │
 └──────────────────────────────────┬───────────────────────────────────────────┘
                                    ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ FASE 6: AUDIT & REKONSILIASI INTEGRITAS GENERAL LEDGER (GL)                  │
-│   auditLedgerIntegrity() -> previewSafeAnomalyCleanupImpact() -> Harmoni GL │
+│ FASE 6: AUDIT & REKONSILIASI INTEGRITAS BUKU BESAR DOMPET                    │
+│   auditLedgerIntegrity() -> previewSafeAnomalyCleanupImpact() -> Harmoni     │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -98,7 +105,7 @@ Seluruh kalkulasi akuntansi di aplikasi—mulai dari pencatatan mutasi saldo rek
 - Perubahan sub-tab dan filter periode dibungkus React **`useTransition()`** dengan indikator status ringkas (`"Memperbarui..."` + ikon `RefreshCw animate-spin` dan modulasi opasitas halus `opacity-75` -> `opacity-100`).
 
 #### C. Pemisahan Pokok vs Bunga KPR & Anti-Double-Counting
-- **Pemisahan Cicilan**: `calculateKprInstallmentBreakdown()` mendukung skema `annuity`, `tiered` (membedakan fase *Fixed* vs *Floating* berdasar `elapsedMonths <= fixedYears * 12`), dan `flat`. Porsi bunga masuk ke Laba-Rugi Operasional (`COA 5810`), sedangkan porsi pokok mengurangi liabilitas (`COA 2310`) dan hanya tampil di arus kas pendanaan serta Sankey node utang.
+- **Pemisahan Cicilan**: `calculateKprInstallmentBreakdown()` mendukung skema `annuity`, `tiered` (membedakan fase *Fixed* vs *Floating* berdasar `elapsedMonths <= fixedYears * 12`), dan `flat`. Porsi bunga masuk ke Laba-Rugi Operasional (`interestCategoryId`), sedangkan porsi pokok mengurangi liabilitas (`principalCategoryId`) dan hanya tampil di arus kas pendanaan serta Sankey node utang.
 - **Anti-Double-Counting Neraca**: `syncKprDebtsToFixedAssets()` menyinkronkan setiap liabilitas KPR ke modul aset tetap menggunakan `equityLockMode`:
   - `purchase_price`: properti dinilai penuh pada harga beli/pasar di sisi Aset, sementara sisa pokok utang KPR dikurangkan di sisi Liabilitas.
   - `equity_plus_remaining`: nilai awal disesuaikan otomatis mengikuti akumulasi pokok yang sudah terbayar + sisa pinjaman untuk mencegah lonjakan ekuitas artifisial.
@@ -203,7 +210,7 @@ Integritas antara daftar **Jurnal Transaksi (`transactions`)** dan **Master Reke
 | **Duplikat ID (`duplicate_id`)** | `byId.get(id).length > 1` | Kritis | Menggandakan nominal Laba-Rugi, Arus Kas, Sankey, serta mengacaukan primary key DB PostgreSQL | Hapus indeks `duplicateIndices` melalui `removeDuplicateTransactionsWithBalanceSync()` / `previewSafeAnomalyCleanupImpact()` | **Pengaman GL (`< 1`)**: Jika `|acc.currentBalance - glAfter.glCalculatedBalance| < 1`, saldo rekening dianggap *sudah* mengecualikan duplikat sehingga tidak dikurangi ganda (`glAlreadyExcludedCount` naik). |
 | **Duplikat Identik Harian (`same_day_identical`)** | Sidik jari 7-kolom sama (`sig`) dengan `nonIdDupItems.length > 1` | Sedang / Peringatan | Menggandakan pencatatan belanja/pemasukan pada hari yang sama (sering terjadi akibat klik ganda impor) | Hapus `duplicateIndices` dengan tetap menjaga `keepIndex` pertama | Disaring terhadap `duplicateIdRowIndices` agar tidak tumpang tindih; membalik saldo kartu kredit tertaut (`acc-debt-${accId}`) jika merupakan pembayaran tagihan duplikat. |
 | **Selisih Saldo Akun vs GL (`disc-acc-bal-*`)** | `|acc.currentBalance - gl.glCalculatedBalance| > 0` (`>= 100.000` berstatus `critical`) | Peringatan / Kritis | Neraca & total likuiditas tidak sesuai jumlah histori mutasi riil di Buku Besar | Rekonsiliasi target saldo ke nilai GL via `setAccountTargetBalance(acc, gl.glCalculatedBalance)` | Memperhitungkan `initialDebt` pada akun kredit/PayLater serta memperbarui `usedLimit = max(0, creditLimit - nextBalance)` secara otomatis. |
-| **Kategori Tak Terdaftar di Master COA** | Kategori transaksi tidak ada pada daun pohon `masterCategories` | Info / Peringatan | Baris tidak teragregasi pada Laporan Pivot Bertingkat & pemetaan COA Laba-Rugi | Harmonisasi otomatis menambahkan node kategori ke kelompok pengeluaran/pendapatan di `masterCategories` | Memicu pemindaian ulang kode COA (`onRescanCoa`) setelah penyisipan kategori baru. |
+| **Kategori Tak Terdaftar di Master Kategori** | `resolveCategoryReference()` mengembalikan `isMatched === false` pada `masterCategories` | Info / Peringatan | Baris jatuh ke baris cadangan *Kategori Tambahan / Penyesuaian Lainnya* pada Pivot Bertingkat | Harmonisasi otomatis menambahkan node kategori ke `masterCategories` dengan `categoryId` & `systemRole` baru | Mengikat ulang `categoryId` transaksi terkait tanpa mengubah nominal saldo dompet. |
 
 ---
 

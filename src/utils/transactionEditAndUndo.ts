@@ -7,6 +7,11 @@ import {
   Transaction,
 } from '../types';
 import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
+import {
   applyAccountBalanceChange,
   applyCreditBillPayment,
   getTransactionAccountDelta,
@@ -27,6 +32,7 @@ export interface TransactionEditPatch {
   date: string;
   description: string;
   category: string;
+  categoryId?: string;
   type: 'income' | 'expense' | 'saving';
   amount: number;
   accountId?: string;
@@ -73,7 +79,8 @@ export function isTransactionDirectlyEditable(tx: Transaction): {
 export function applySingleTransactionEdit(
   state: LedgerDomainState,
   txId: string,
-  patch: TransactionEditPatch
+  patch: TransactionEditPatch,
+  masterCategories: CategoryNode[] = DEFAULT_CATEGORY_HIERARCHY
 ): TransactionEditResult {
   const existing = state.transactions.find((t) => t.id === txId);
   if (!existing) {
@@ -101,12 +108,19 @@ export function applySingleTransactionEdit(
   }
 
   const nextAccountId = patch.accountId ?? existing.accountId;
+  const resolvedCategoryId =
+    patch.categoryId ||
+    resolveCategoryIdByName(trimmedCategory, masterCategories, patch.type) ||
+    (trimmedCategory.toLowerCase() === (existing.category || '').trim().toLowerCase()
+      ? existing.categoryId
+      : undefined);
 
   const updatedTx: Transaction = {
     ...existing,
     date: trimmedDate,
     description: trimmedDesc || trimmedCategory,
     category: trimmedCategory,
+    categoryId: resolvedCategoryId,
     type: patch.type,
     amount: nextAmount,
     accountId: nextAccountId,

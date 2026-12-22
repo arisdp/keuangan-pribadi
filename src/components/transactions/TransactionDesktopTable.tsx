@@ -2,11 +2,13 @@ import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Camera, Coins, Pencil, Trash2 } from 'lucide-react';
 import { Account, AppUiMode, KprCoaMappingConfig, Transaction } from '../../types';
-import type { CategoryNode } from '../../categoryHierarchy';
+import {
+  CategoryNode,
+  resolveDisplayCategoryName,
+} from '../../categoryHierarchy';
 import type { AccountCOA } from '../../coaUtils';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
 import { formatCurrencyAmount } from '../../utils/currencyFxEngine';
-import { resolveTransactionCoaCodes } from '../../utils/kprPresets';
 
 export interface TransactionDesktopTableProps {
   filteredTransactions: Transaction[];
@@ -156,18 +158,26 @@ export const TransactionDesktopTable: React.FC<TransactionDesktopTableProps> = (
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="inline-flex items-center gap-1.5">
-                        <CategoryIconBadge
-                          categoryName={tx.category}
-                          transactionType={tx.type}
-                          categories={masterCategories}
-                          coaList={storedCoaList}
-                          size="xs"
-                        />
-                        <span className="font-semibold text-slate-700 text-xs whitespace-nowrap">
-                          {tx.category}
-                        </span>
-                      </div>
+                      {(() => {
+                        const displayCat = resolveDisplayCategoryName(
+                          tx.categoryId,
+                          tx.category,
+                          masterCategories
+                        );
+                        return (
+                          <div className="inline-flex items-center gap-1.5">
+                            <CategoryIconBadge
+                              categoryName={displayCat}
+                              transactionType={tx.type}
+                              categories={masterCategories}
+                              size="xs"
+                            />
+                            <span className="font-semibold text-slate-700 text-xs whitespace-nowrap">
+                              {displayCat}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="py-3.5 px-4 text-slate-800 font-medium max-w-[240px]" title={tx.description}>
                       <div className="truncate font-semibold">{tx.description}</div>
@@ -187,23 +197,6 @@ export const TransactionDesktopTable: React.FC<TransactionDesktopTableProps> = (
                             {tx.fxRateToIdr ? ` · Kurs ${formatterIDR.format(tx.fxRateToIdr)}` : ''}
                           </div>
                         )}
-                      {uiMode === 'advanced' &&
-                        (() => {
-                          const coaInfo = resolveTransactionCoaCodes(
-                            tx,
-                            accounts,
-                            storedCoaList,
-                            kprCoaMapping
-                          );
-                          if ((tx.coaDebitCode && tx.coaCreditCode) || coaInfo.isKprRelated) {
-                            return (
-                              <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 truncate">
-                                Dr {coaInfo.debitCode} · Cr {coaInfo.creditCode}
-                              </div>
-                            );
-                          }
-                          return null;
-                        })()}
                       {(tx.unitPrice || tx.units) && (
                         <div className="flex items-center gap-1 mt-0.5 text-xs text-blue-700 font-bold">
                           <Coins className="h-3 w-3 shrink-0" />

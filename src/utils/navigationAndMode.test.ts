@@ -17,7 +17,7 @@ describe('navigationAndMode', () => {
     assert.equal(isSecondaryMobileTab('reports'), true);
   });
 
-  it('hides COA badges and accounting jargon in Personal mode and enables them in Advanced mode', () => {
+  it('hides COA badges in all modes while distinguishing Ringkas vs Lengkap diagnostics', () => {
     const personal = getUiModeCopy('personal');
     assert.equal(personal.isPersonal, true);
     assert.equal(personal.showCoaBadges, false);
@@ -28,12 +28,12 @@ describe('navigationAndMode', () => {
 
     const advanced = getUiModeCopy('advanced');
     assert.equal(advanced.isPersonal, false);
-    assert.equal(advanced.showCoaBadges, true);
+    assert.equal(advanced.showCoaBadges, false);
     assert.equal(advanced.showAccountingDiagnostics, true);
-    assert.equal(advanced.balanceSheetFormatLabel, 'Format Standar PSAK');
+    assert.equal(advanced.balanceSheetFormatLabel, 'Neraca Lengkap Berbasis Kategori');
   });
 
-  it('strips COA parentheticals in Personal mode while preserving them in Advanced mode', () => {
+  it('always strips legacy COA parentheticals in both Personal and Advanced modes', () => {
     assert.equal(
       stripCoaParenthetical('Piutang Pribadi & Usaha (COA 1150)', 'personal'),
       'Piutang Pribadi & Usaha'
@@ -44,7 +44,7 @@ describe('navigationAndMode', () => {
     );
     assert.equal(
       stripCoaParenthetical('Piutang Pribadi & Usaha (COA 1150)', 'advanced'),
-      'Piutang Pribadi & Usaha (COA 1150)'
+      'Piutang Pribadi & Usaha'
     );
   });
 });

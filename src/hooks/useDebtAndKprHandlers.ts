@@ -6,8 +6,12 @@ import type {
   MonthlyClosingStatement,
   Transaction,
 } from '../types';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
 import type { AccountCOA } from '../coaUtils';
-import { getAccountCoaMapping } from '../coaUtils';
 import {
   applyTransactionsToAccounts,
   DebtReconciliationPayload,
@@ -38,6 +42,7 @@ export interface UseDebtAndKprHandlersParams {
   accounts: Account[];
   debts: Debt[];
   transactions: Transaction[];
+  masterCategories?: CategoryNode[];
   coaList: AccountCOA[];
   kprCoaMapping: KprCoaMappingConfig;
   monthlyClosings: MonthlyClosingStatement[];
@@ -52,7 +57,8 @@ export function useDebtAndKprHandlers({
   accounts,
   debts,
   transactions,
-  coaList,
+  masterCategories = DEFAULT_CATEGORY_HIERARCHY,
+  coaList: _coaList,
   kprCoaMapping,
   monthlyClosings,
   setAccounts,
@@ -161,7 +167,6 @@ export function useDebtAndKprHandlers({
       if (targetAcc) {
         const todayStr = toLocalYYYYMMDD();
         const isKprDebt = newDebt.category === 'KPR / Properti' || Boolean(newDebt.kprScheme);
-        const bankCoa = getAccountCoaMapping(targetAcc, coaList);
         const effKprCoa = resolveEffectiveKprCoaMapping(kprCoaMapping, newDebt.kprCoaSnapshot);
 
         const disbursementMode: 'cash' | 'direct_asset' | 'direct_expense' =
@@ -175,21 +180,6 @@ export function useDebtAndKprHandlers({
 
         const isDirect =
           disbursementMode === 'direct_asset' || disbursementMode === 'direct_expense';
-        const disbursementCoaCode =
-          typeof bankLink === 'object' && bankLink?.disbursementCoaCode
-            ? bankLink.disbursementCoaCode
-            : isKprDebt
-              ? effKprCoa.propertyAssetCode
-              : disbursementMode === 'direct_asset'
-                ? '1610'
-                : disbursementMode === 'direct_expense'
-                  ? '5900'
-                  : undefined;
-
-        const liabilityCode = isKprDebt ? effKprCoa.principalLiabilityCode : '2300';
-        const primaryDebitCode = isDirect
-          ? disbursementCoaCode || (isKprDebt ? effKprCoa.propertyAssetCode : '1610')
-          : bankCoa.code;
 
         const resolvedCashDisbursementAmount =
           !isDirect &&
@@ -199,14 +189,24 @@ export function useDebtAndKprHandlers({
             ? normalizeAbsAmount(bankLink.disbursementCashAmount)
             : normalizedDebtBalance;
 
+        const primaryCat = isKprDebt
+          ? effKprCoa.disbursementIncomeCategory || 'Pencairan KPR'
+          : 'Penerimaan Utang Baru';
+        const primaryCatId = resolveCategoryIdByName(primaryCat, masterCategories, 'income');
+
         const primaryTx: Transaction = {
           id: generateUniqueId('tx-debt'),
           date: todayStr,
           accountId: targetAcc.id,
           type: 'income',
-          category: isKprDebt
-            ? effKprCoa.disbursementIncomeCategory || 'Pencairan KPR'
-            : 'Penerimaan Utang Baru',
+          category: primaryCat,
+          ...(primaryCatId ? { categoryId: primaryCatId } : {}),
+          financialImpact:
+            disbursementMode === 'direct_expense'
+              ? 'expense'
+              : disbursementMode === 'direct_asset'
+                ? 'asset'
+                : 'liability',
           description: isDirect
             ? isKprDebt
               ? `Pencairan KPR: ${newDebt.name} (Langsung Perolehan Properti)`
@@ -220,32 +220,30 @@ export function useDebtAndKprHandlers({
           linkedDebtId: debtId,
           linkedDebtAction: 'create',
           debtDisbursementMode: disbursementMode,
-          debtDisbursementCoaCode: isDirect ? primaryDebitCode : undefined,
-          coaDebitCode: primaryDebitCode,
-          coaCreditCode: liabilityCode,
         };
 
         const generatedTxs: Transaction[] = [primaryTx];
         // If upfront loan disbursement admin/provision fee was deducted from loan proceeds,
-        // post companion non-cash direct_expense tx (Dr 5910 / Cr 2300) so GL Liability === Principal on Day 0.
+        // post companion non-cash direct_expense tx so Liability === Principal on Day 0.
         const upfrontLoanFeeDiff = !isDirect
           ? Math.round(normalizedDebtBalance - resolvedCashDisbursementAmount)
           : 0;
         if (upfrontLoanFeeDiff > 0) {
+          const feeCat = 'Biaya Admin & Provisi Pinjaman';
+          const feeCatId = resolveCategoryIdByName(feeCat, masterCategories, 'expense');
           generatedTxs.push({
             id: generateUniqueId('tx-debt-fee'),
             date: todayStr,
             accountId: targetAcc.id,
             type: 'income',
-            category: 'Biaya Admin & Provisi Pinjaman',
+            category: feeCat,
+            ...(feeCatId ? { categoryId: feeCatId } : {}),
+            financialImpact: 'expense',
             description: `Biaya Admin Pencairan Pinjaman (Potong Plafon): ${newDebt.name}`,
             amount: upfrontLoanFeeDiff,
             linkedDebtId: debtId,
             linkedDebtAction: 'create',
             debtDisbursementMode: 'direct_expense',
-            debtDisbursementCoaCode: '5910',
-            coaDebitCode: '5910',
-            coaCreditCode: liabilityCode,
           });
         }
         let totalInitialCashOutflow = 0;
@@ -253,17 +251,19 @@ export function useDebtAndKprHandlers({
         if (isKprDebt && shouldPostKprInitialCosts) {
           const dpAmount = Math.round(normalizedDownPayment);
           if (dpAmount > 0) {
+            const dpCat = 'Uang Muka (DP) KPR';
+            const dpCatId = resolveCategoryIdByName(dpCat, masterCategories, 'expense');
             generatedTxs.push({
               id: generateUniqueId('tx-kpr-dp'),
               date: todayStr,
               accountId: targetAcc.id,
               type: 'expense',
-              category: 'Uang Muka (DP) KPR',
+              category: dpCat,
+              ...(dpCatId ? { categoryId: dpCatId } : {}),
+              financialImpact: 'asset',
               description: `Uang Muka (DP) Properti KPR: ${newDebt.name}`,
               amount: dpAmount,
               linkedDebtId: debtId,
-              coaDebitCode: effKprCoa.propertyAssetCode,
-              coaCreditCode: bankCoa.code,
             });
             totalInitialCashOutflow += dpAmount;
           }
@@ -276,17 +276,19 @@ export function useDebtAndKprHandlers({
                 normalizeAbsAmount(newDebt.kprFeesSummary.notaryAjbFee)
             );
             if (provisiLegalFee > 0) {
+              const provCat = 'Biaya Provisi & Admin KPR';
+              const provCatId = resolveCategoryIdByName(provCat, masterCategories, 'expense');
               generatedTxs.push({
                 id: generateUniqueId('tx-kpr-admin'),
                 date: todayStr,
                 accountId: targetAcc.id,
                 type: 'expense',
-                category: 'Biaya Provisi & Admin KPR',
+                category: provCat,
+                ...(provCatId ? { categoryId: provCatId } : {}),
+                financialImpact: 'expense',
                 description: `Biaya Provisi, Admin, Appraisal & Notaris KPR: ${newDebt.name}`,
                 amount: provisiLegalFee,
                 linkedDebtId: debtId,
-                coaDebitCode: effKprCoa.provisiAdminLegalCode,
-                coaCreditCode: bankCoa.code,
               });
               totalInitialCashOutflow += provisiLegalFee;
             }
@@ -296,17 +298,19 @@ export function useDebtAndKprHandlers({
                 normalizeAbsAmount(newDebt.kprFeesSummary.insuranceFee)
             );
             if (taxInsuranceFee > 0) {
+              const taxCat = 'Pajak Properti (BPHTB & PBB)';
+              const taxCatId = resolveCategoryIdByName(taxCat, masterCategories, 'expense');
               generatedTxs.push({
                 id: generateUniqueId('tx-kpr-tax'),
                 date: todayStr,
                 accountId: targetAcc.id,
                 type: 'expense',
-                category: 'Pajak Properti (BPHTB & PBB)',
+                category: taxCat,
+                ...(taxCatId ? { categoryId: taxCatId } : {}),
+                financialImpact: 'expense',
                 description: `BPHTB & Asuransi Akad KPR: ${newDebt.name}`,
                 amount: taxInsuranceFee,
                 linkedDebtId: debtId,
-                coaDebitCode: effKprCoa.taxInsuranceCode,
-                coaCreditCode: bankCoa.code,
               });
               totalInitialCashOutflow += taxInsuranceFee;
             }
@@ -320,7 +324,7 @@ export function useDebtAndKprHandlers({
 
         const initialFeeNote =
           totalInitialCashOutflow > 0
-            ? ` + ${generatedTxs.length - 1} jurnal COA DP & biaya akad (${formatCurrencyIDR(totalInitialCashOutflow)})`
+            ? ` + ${generatedTxs.length - 1} transaksi DP & biaya akad (${formatCurrencyIDR(totalInitialCashOutflow)})`
             : '';
 
         showToast({

@@ -1,4 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
 import type { AccountCOA } from '../coaUtils';
 import { getAccountCoaMapping } from '../coaUtils';
 import type {
@@ -67,6 +72,7 @@ export interface UseTransactionCreationHandlerParams {
   accounts: Account[];
   debts: Debt[];
   investments: InvestmentAsset[];
+  masterCategories?: CategoryNode[];
   coaList: AccountCOA[];
   kprCoaMapping: KprCoaMappingConfig;
   monthlyClosings: MonthlyClosingStatement[];
@@ -89,6 +95,7 @@ export function useTransactionCreationHandler({
   accounts,
   debts,
   investments,
+  masterCategories = DEFAULT_CATEGORY_HIERARCHY,
   coaList,
   kprCoaMapping,
   monthlyClosings,
@@ -316,7 +323,24 @@ export function useTransactionCreationHandler({
       }
     }
 
-    const resolvedKprBreakdown = resolvedDebtAccounting?.linkedKprBreakdown ?? newTx.linkedKprBreakdown;
+    const rawKprBreakdown = resolvedDebtAccounting?.linkedKprBreakdown ?? newTx.linkedKprBreakdown;
+    const resolvedKprBreakdown = rawKprBreakdown
+      ? {
+          ...rawKprBreakdown,
+          principalCategoryId:
+            rawKprBreakdown.principalCategoryId ||
+            resolveCategoryIdByName(newTx.category, masterCategories, 'expense'),
+          interestCategoryId:
+            rawKprBreakdown.interestCategoryId ||
+            resolveCategoryIdByName(
+              rawKprBreakdown.interestCategory ||
+                kprCoaMapping.interestExpenseCategory ||
+                'Beban Bunga KPR',
+              masterCategories,
+              'expense'
+            ),
+        }
+      : undefined;
     if (
       newTx.linkedDebtAction === 'create' &&
       /kpr|properti/i.test(newTx.newDebtDetails?.category || newTx.category)
@@ -376,6 +400,9 @@ export function useTransactionCreationHandler({
             )
         : undefined;
 
+    const resolvedCategoryId =
+      newTx.categoryId || resolveCategoryIdByName(newTx.category, masterCategories, newTx.type);
+
     const tx: Transaction = {
       id: txId,
       date: newTx.date,
@@ -383,6 +410,8 @@ export function useTransactionCreationHandler({
       type: newTx.type,
       ...(newTx.receiptType ? { receiptType: newTx.receiptType } : {}),
       category: newTx.category,
+      ...(resolvedCategoryId ? { categoryId: resolvedCategoryId } : {}),
+      ...(newTx.financialImpact ? { financialImpact: newTx.financialImpact } : {}),
       description: newTx.description,
       amount: normalizedAmount,
       ...(resolvedCoaDebitCode ? { coaDebitCode: resolvedCoaDebitCode } : {}),

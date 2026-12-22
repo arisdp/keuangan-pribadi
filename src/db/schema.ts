@@ -44,6 +44,8 @@ export const transactions = pgTable('transactions', {
   type: text('type').notNull(), // 'income' | 'expense' | 'saving' | 'investment'
   receiptType: text('receipt_type'), // 'operating_income' | 'receivable_collection' | 'customer_advance' | 'loan_proceeds' | 'capital_injection'
   category: text('category').notNull(),
+  categoryId: text('category_id'),
+  financialImpact: text('financial_impact'), // 'income' | 'expense' | 'asset' | 'liability' | 'equity' | 'neutral'
   description: text('description').notNull(),
   amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
   linkedDebtId: text('linked_debt_id'),
@@ -112,6 +114,7 @@ export const recurringTransactions = pgTable('recurring_transactions', {
   title: text('title').notNull(),
   type: text('type').notNull(),
   category: text('category').notNull(),
+  categoryId: text('category_id'),
   amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
   accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   frequency: text('frequency').notNull(),
@@ -155,6 +158,7 @@ export const budgets = pgTable('budgets', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   category: text('category').notNull(),
+  categoryId: text('category_id'),
   type: text('type').notNull(), // 'expense' | 'saving' | 'investment'
   limitAmount: decimal('limit_amount', { precision: 15, scale: 2 }).notNull(),
 });
@@ -236,6 +240,7 @@ export const savingsGoals = pgTable('savings_goals', {
   currentAmount: decimal('current_amount', { precision: 15, scale: 2 }).notNull(),
   targetDate: text('target_date').notNull(),
   category: text('category'),
+  categoryId: text('category_id'),
   notes: text('notes'),
 });
 
@@ -251,6 +256,7 @@ export const userMasterConfigs = pgTable('user_master_configs', {
   categorizationRules: jsonb('categorization_rules'),
   fxRates: jsonb('fx_rates'),
   uiMode: text('ui_mode'),
+  categoryMigrationVersion: integer('category_migration_version').notNull().default(0),
   syncRevision: integer('sync_revision').notNull().default(1),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

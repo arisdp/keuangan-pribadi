@@ -1,5 +1,9 @@
 import { CategoryBudget, Transaction } from '../types';
 import {
+  CategoryNode,
+  resolveDisplayCategoryName,
+} from '../categoryHierarchy';
+import {
   classifyTransaction,
   isInternalTransfer,
   normalizeAbsAmount,
@@ -119,23 +123,39 @@ function parseMonthYear(monthStr: string, fallbackDate: Date): { year: number; m
 export function computeExpenseSpentForBudget(
   category: string,
   transactions: Transaction[],
-  monthStr: string
+  monthStr: string,
+  categoryId?: string,
+  masterCategories?: CategoryNode[]
 ): number {
-  const targetCat = category.trim().toLowerCase();
+  const resolvedTargetName =
+    masterCategories && masterCategories.length > 0
+      ? resolveDisplayCategoryName(categoryId, category, masterCategories)
+      : category;
+  const targetCat = resolvedTargetName.trim().toLowerCase();
+  const rawTargetCat = category.trim().toLowerCase();
+
   return transactions
     .filter((t) => {
-      if (t.isAdjustment || isInternalTransfer(t) || t.isReimbursable) return false;
-      const nature = classifyTransaction(t);
+      if (t.isAdjustment || isInternalTransfer(t, masterCategories) || t.isReimbursable) return false;
+      const nature = classifyTransaction(t, masterCategories);
       if (nature === 'debt_proceeds' || nature === 'reimbursable_advance') return false;
-      if (
-        nature === 'debt_principal_pay' &&
-        !t.linkedKprBreakdown &&
-        targetCat !== (t.category || '').trim().toLowerCase()
-      ) {
+      const txDisplayCat = (
+        masterCategories && masterCategories.length > 0
+          ? resolveDisplayCategoryName(t.categoryId, t.category || '', masterCategories)
+          : t.category || ''
+      )
+        .trim()
+        .toLowerCase();
+      const matchesCategory =
+        Boolean(categoryId && t.categoryId && t.categoryId === categoryId) ||
+        txDisplayCat === targetCat ||
+        (t.category || '').trim().toLowerCase() === rawTargetCat;
+
+      if (nature === 'debt_principal_pay' && !t.linkedKprBreakdown && !matchesCategory) {
         return false;
       }
       if (t.type !== 'expense') return false;
-      if ((t.category || '').trim().toLowerCase() !== targetCat) return false;
+      if (!matchesCategory) return false;
       const normDate = normalizeLedgerDateYYYYMMDD(t.date);
       return monthStr ? Boolean(normDate && normDate.startsWith(monthStr)) : true;
     })
@@ -152,7 +172,8 @@ export function computeMonthlyBudgetPacing(
   budgets: CategoryBudget[],
   transactions: Transaction[],
   selectedMonthStr: string,
-  todayDate: Date = new Date()
+  todayDate: Date = new Date(),
+  masterCategories?: CategoryNode[]
 ): MonthlyBudgetPacingSummary {
   const { year, month } = parseMonthYear(selectedMonthStr, todayDate);
   const normalizedMonthStr = `${year}-${String(month).padStart(2, '0')}`;
@@ -183,7 +204,17 @@ export function computeMonthlyBudgetPacing(
 
   const envelopes: EnvelopePacingItem[] = expenseBudgets.map((b) => {
     const limit = Math.max(0, Number(b.limit) || 0);
-    const spent = computeExpenseSpentForBudget(b.category, transactions, normalizedMonthStr);
+    const displayCategory =
+      masterCategories && masterCategories.length > 0
+        ? resolveDisplayCategoryName(b.categoryId, b.category, masterCategories)
+        : b.category;
+    const spent = computeExpenseSpentForBudget(
+      b.category,
+      transactions,
+      normalizedMonthStr,
+      b.categoryId,
+      masterCategories
+    );
     const remaining = limit - spent;
     const spentPct = limit > 0 ? (spent / limit) * 100 : 0;
     const idealCategorySpend =
@@ -234,7 +265,7 @@ export function computeMonthlyBudgetPacing(
     }
 
     return {
-      category: b.category,
+      category: displayCategory,
       limit,
       spent,
       remaining,

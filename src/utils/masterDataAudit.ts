@@ -2,14 +2,13 @@ import {
   CategoryNode,
   DEFAULT_CATEGORY_HIERARCHY,
   flattenCategoryHierarchy,
+  inferSystemRoleForCategory,
   mergeMissingDefaultCategories,
   normalizeCanonicalCategoryName,
-  resolveCategoryCoaInfo,
+  resolveCategoryReference,
 } from '../categoryHierarchy';
 import {
   AccountCOA,
-  DEFAULT_COA_LIST,
-  getAccountCoaMapping,
   mergeMissingDefaultCoas,
 } from '../coaUtils';
 import { Account, Transaction, TransactionType } from '../types';
@@ -82,75 +81,36 @@ function cleanCategoryName(raw: string): string {
 
 function inferParentForOrphanCategory(
   categoryName: string,
-  txType: TransactionType,
-  coaCode: string
+  txType: TransactionType
 ): {
   parentId: string;
   transactionType: NonNullable<CategoryNode['transactionType']>;
 } {
-  const firstDigit = coaCode[0];
-  if (firstDigit === '1') {
-    if (coaCode === '1400') {
-      return { parentId: 'grp-dana-darurat', transactionType: 'saving' };
-    }
-    if (coaCode.startsWith('15')) {
-      return { parentId: 'grp-investasi-aset', transactionType: 'investment' };
-    }
-    if (coaCode.startsWith('16')) {
-      return { parentId: 'grp-aset-tetap', transactionType: 'asset' };
-    }
-    return { parentId: 'grp-kas-bank', transactionType: 'asset' };
+  if (txType === 'saving') {
+    return { parentId: 'grp-dana-darurat', transactionType: 'saving' };
   }
-  if (firstDigit === '2') {
-    if (coaCode === '2100' || coaCode === '2200') {
-      return { parentId: 'grp-kewajiban-lancar', transactionType: 'liability' };
-    }
-    return {
-      parentId: 'grp-kewajiban-jangka-panjang',
-      transactionType: 'liability',
-    };
+  if (txType === 'investment') {
+    return { parentId: 'grp-investasi-aset', transactionType: 'investment' };
   }
-  if (firstDigit === '3') {
-    return { parentId: 'type-equity', transactionType: 'equity' };
-  }
-  if (firstDigit === '4' || txType === 'income') {
-    if (coaCode === '4100') {
-      return { parentId: 'grp-pendapatan-tetap', transactionType: 'income' };
-    }
-    if (coaCode.startsWith('43')) {
-      return { parentId: 'subgrp-pendapatan-bank', transactionType: 'income' };
-    }
+  if (txType === 'income') {
     return { parentId: 'subgrp-pendapatan-lainnya', transactionType: 'income' };
   }
 
-  // Expense grouping
   const lower = categoryName.toLowerCase();
-  if (coaCode === '5100' || coaCode === '5250' || coaCode === '5500') {
-    return { parentId: 'grp-kebutuhan-pribadi', transactionType: 'expense' };
-  }
-  if (coaCode === '5200') {
-    return { parentId: 'grp-belanja-online', transactionType: 'expense' };
-  }
-  if (coaCode === '5300' || coaCode === '5350') {
-    return {
-      parentId: 'grp-kebutuhan-rumah-tangga',
-      transactionType: 'expense',
-    };
-  }
-  if (coaCode === '5400') {
-    return { parentId: 'grp-transportasi', transactionType: 'expense' };
-  }
-  if (coaCode === '5600' || coaCode === '5650') {
-    return { parentId: 'grp-kesehatan', transactionType: 'expense' };
-  }
-  if (coaCode === '5700' || coaCode === '5750') {
-    return { parentId: 'grp-sosial', transactionType: 'expense' };
-  }
-  if (coaCode === '5910') {
-    return { parentId: 'grp-bank-finansial', transactionType: 'expense' };
-  }
   if (lower.includes('kpr')) {
     return { parentId: 'grp-kpr-properti', transactionType: 'expense' };
+  }
+  if (lower.includes('makan') || lower.includes('kopi') || lower.includes('minum')) {
+    return { parentId: 'grp-kebutuhan-pribadi', transactionType: 'expense' };
+  }
+  if (lower.includes('transport') || lower.includes('bensin') || lower.includes('ojol') || lower.includes('tol')) {
+    return { parentId: 'grp-transportasi', transactionType: 'expense' };
+  }
+  if (lower.includes('listrik') || lower.includes('air') || lower.includes('internet') || lower.includes('rumah')) {
+    return { parentId: 'grp-kebutuhan-rumah-tangga', transactionType: 'expense' };
+  }
+  if (lower.includes('dokter') || lower.includes('obat') || lower.includes('kesehatan') || lower.includes('apotek')) {
+    return { parentId: 'grp-kesehatan', transactionType: 'expense' };
   }
   return { parentId: 'grp-pengeluaran-lainnya', transactionType: 'expense' };
 }
@@ -260,12 +220,13 @@ function countCatalogDuplicates(catalog: MasterReferenceCatalog): {
 }
 
 /**
- * Pure deterministic audit engine inspecting Categories, COA, Accounts,
- * Transactions (orphan categories), and Master Reference Catalog.
+ * Pure deterministic audit engine inspecting Master Categories, Transactions (orphan categories),
+ * and Master Reference Catalog (100% Category Single Source of Truth — zero COA warnings/penalties).
  */
 export function runMasterDataAudit(params: {
   categories: CategoryNode[];
-  coaList: AccountCOA[];
+  /** @deprecated Legacy optional parameter retained for backward compatibility; ignored in Category-only mode */
+  coaList?: AccountCOA[];
   accounts: Account[];
   transactions: Transaction[];
   referenceCatalog: MasterReferenceCatalog;
@@ -279,62 +240,14 @@ export function runMasterDataAudit(params: {
   } = params;
 
   const findings: MasterAuditFinding[] = [];
-  const coaCodeSet = new Set(coaList.map((c) => c.code.trim()));
   const flatCategories = flattenCategoryHierarchy(categories);
-  const nonTypeCategories = flatCategories.filter((n) => n.type !== 'type');
   const leafItems = flatCategories.filter((n) => n.type === 'item');
 
-  // 1. Missing core default COA codes
-  const missingDefaultCoas = DEFAULT_COA_LIST.filter(
-    (def) => !coaCodeSet.has(def.code)
-  );
-  if (missingDefaultCoas.length > 0) {
-    findings.push({
-      id: 'missing-default-coas',
-      domain: 'coa',
-      severity: 'warning',
-      title: `${missingDefaultCoas.length} Kode COA Standar Belum Terdaftar`,
-      description:
-        'Beberapa kode COA standar inti aplikasi tidak ditemukan pada daftar COA aktif.',
-      impactNote:
-        'Melengkapi kode standar memastikan laporan Neraca dan Laba-Rugi tetap konsisten untuk seluruh modul.',
-      affectedCount: missingDefaultCoas.length,
-      affectedLabels: missingDefaultCoas.map((c) => `${c.code} · ${c.name}`),
-      fixActionLabel: `Lengkapi ${missingDefaultCoas.length} COA Standar`,
-      canAutoFix: true,
-      targetSubTab: 'coa',
-    });
-  }
-
-  // 2. Invalid or missing COA links on category nodes
-  const invalidCoaNodes = nonTypeCategories.filter((node) => {
-    const code = String(node.coaCode || '').trim();
-    return !code || !coaCodeSet.has(code);
-  });
-  if (invalidCoaNodes.length > 0) {
-    findings.push({
-      id: 'invalid-category-coa-links',
-      domain: 'category',
-      severity: 'critical',
-      title: `${invalidCoaNodes.length} Kategori Belum Memiliki Tautan COA Valid`,
-      description:
-        'Terdapat node kategori yang belum tertaut ke kode COA atau merujuk kode COA yang tidak tersedia.',
-      impactNote:
-        'Tautan COA yang valid menjaga posting otomatis ke Neraca dan Laporan Laba-Rugi tetap akurat.',
-      affectedCount: invalidCoaNodes.length,
-      affectedLabels: invalidCoaNodes.map(
-        (n) => `${n.name}${n.coaCode ? ` (${n.coaCode})` : ' (kosong)'}`
-      ),
-      fixActionLabel: `Tautkan Otomatis ${invalidCoaNodes.length} Kategori`,
-      canAutoFix: true,
-      targetSubTab: 'hierarchy',
-    });
-  }
-
-  // 3. Duplicate leaf category names (case-insensitive)
+  // 1. Duplicate leaf category names (case-insensitive, excluding archived duplicates)
   const seenLeafNames = new Set<string>();
   const duplicateLeafLabels: string[] = [];
   for (const item of leafItems) {
+    if (item.isArchived) continue;
     const norm = normalizeText(item.name);
     if (!norm) continue;
     if (seenLeafNames.has(norm)) {
@@ -361,7 +274,7 @@ export function runMasterDataAudit(params: {
     });
   }
 
-  // 4. Missing core default categories
+  // 2. Missing core default categories
   const existingCatNameSet = new Set<string>();
   flatCategories.forEach((n) => {
     const norm = normalizeText(n.name);
@@ -369,6 +282,10 @@ export function runMasterDataAudit(params: {
       existingCatNameSet.add(norm);
       existingCatNameSet.add(normalizeText(normalizeCanonicalCategoryName(n.name)));
     }
+    (n.aliases || []).forEach((alias) => {
+      const aNorm = normalizeText(alias);
+      if (aNorm) existingCatNameSet.add(aNorm);
+    });
   });
   const defaultLeaves = flattenCategoryHierarchy(
     DEFAULT_CATEGORY_HIERARCHY
@@ -394,30 +311,7 @@ export function runMasterDataAudit(params: {
     });
   }
 
-  // 5. Accounts missing explicit valid COA code
-  const unmappedAccounts = accounts.filter((acc) => {
-    const explicit = String(acc.coaCode || '').trim();
-    return !explicit || !coaCodeSet.has(explicit);
-  });
-  if (unmappedAccounts.length > 0) {
-    findings.push({
-      id: 'accounts-missing-explicit-coa',
-      domain: 'account',
-      severity: 'warning',
-      title: `${unmappedAccounts.length} Akun Belum Memiliki Kode COA Eksplisit`,
-      description:
-        'Akun masih bergantung pada tebakan tipe default atau merujuk kode COA yang tidak aktif.',
-      impactNote:
-        'Menyinkronkan kode COA eksplisit mempercepat rekonsiliasi saldo akun di Pohon Relasi & Neraca.',
-      affectedCount: unmappedAccounts.length,
-      affectedLabels: unmappedAccounts.map((a) => `${a.name} (${a.type})`),
-      fixActionLabel: `Sinkronkan COA ${unmappedAccounts.length} Akun`,
-      canAutoFix: true,
-      targetSubTab: 'coa',
-    });
-  }
-
-  // 6. Orphan transaction categories (transactions referencing categories not registered in Master Categories)
+  // 3. Orphan transaction categories (transactions whose categoryId & name cannot resolve in Master Categories)
   const orphanCategoryMap = new Map<
     string,
     { displayName: string; count: number; sampleType: TransactionType }
@@ -427,11 +321,19 @@ export function runMasterDataAudit(params: {
 
   for (const tx of transactions) {
     const rawCat = cleanCategoryName(tx.category);
-    if (!rawCat) continue;
+    if (!rawCat && !tx.categoryId) continue;
     categorizedTxTotal += 1;
+    const resolved = resolveCategoryReference(
+      { categoryId: tx.categoryId, category: rawCat, type: tx.type },
+      categories
+    );
     const norm = normalizeText(rawCat);
     const canonicalNorm = normalizeText(normalizeCanonicalCategoryName(rawCat));
-    if (!existingCatNameSet.has(norm) && !existingCatNameSet.has(canonicalNorm)) {
+    if (
+      !resolved.isMatched &&
+      !existingCatNameSet.has(norm) &&
+      !existingCatNameSet.has(canonicalNorm)
+    ) {
       orphanTransactionCount += 1;
       const existing = orphanCategoryMap.get(norm);
       if (existing) {
@@ -469,7 +371,7 @@ export function runMasterDataAudit(params: {
     });
   }
 
-  // 7. Duplicate or blank entries in Master Reference Catalog
+  // 4. Duplicate or blank entries in Master Reference Catalog
   const catalogDup = countCatalogDuplicates(referenceCatalog);
   if (catalogDup.duplicateCount > 0) {
     findings.push({
@@ -489,18 +391,12 @@ export function runMasterDataAudit(params: {
     });
   }
 
-  // Compute deterministic coverage percentages (no fabricated scores)
-  const validCatCount = nonTypeCategories.length - invalidCoaNodes.length;
+  // Coverage percentages (Category-only model: COA links no longer required)
   const categoryCoaCoveragePct =
-    nonTypeCategories.length > 0
-      ? Math.round((validCatCount / nonTypeCategories.length) * 100)
+    leafItems.length > 0
+      ? Math.max(0, Math.round(((leafItems.length - duplicateLeafLabels.length) / leafItems.length) * 100))
       : 100;
-
-  const validAccountCount = accounts.length - unmappedAccounts.length;
-  const accountCoaCoveragePct =
-    accounts.length > 0
-      ? Math.round((validAccountCount / accounts.length) * 100)
-      : 100;
+  const accountCoaCoveragePct = 100;
 
   const recognizedTxCount = categorizedTxTotal - orphanTransactionCount;
   const transactionCategoryCoveragePct =
@@ -535,52 +431,13 @@ export function runMasterDataAudit(params: {
 }
 
 /**
- * Safe Fix 1: Repairs ONLY categories with missing or nonexistent COA links without altering valid ones.
+ * @deprecated No-op retained for backward compatibility now that COA links are retired.
  */
 export function fixInvalidCategoryCoaLinks(
   categories: CategoryNode[],
-  coaList: AccountCOA[]
+  _coaList?: AccountCOA[]
 ): { nextCategories: CategoryNode[]; fixedCount: number } {
-  const validCoaCodes = new Set(coaList.map((c) => c.code.trim()));
-  let fixedCount = 0;
-
-  const walk = (nodes: CategoryNode[]): CategoryNode[] =>
-    nodes.map((node) => {
-      const nextChildren = node.children ? walk(node.children) : undefined;
-      if (node.type === 'type') {
-        return nextChildren ? { ...node, children: nextChildren } : node;
-      }
-      const currentCode = String(node.coaCode || '').trim();
-      if (!currentCode || !validCoaCodes.has(currentCode)) {
-        const kindHint: 'income' | 'expense' =
-          node.transactionType === 'income' ? 'income' : 'expense';
-        const resolved = resolveCategoryCoaInfo(
-          node.name,
-          DEFAULT_CATEGORY_HIERARCHY,
-          coaList,
-          undefined,
-          kindHint
-        );
-        const safeCode = validCoaCodes.has(resolved.coaCode)
-          ? resolved.coaCode
-          : coaList[0]?.code || '5900';
-        fixedCount += 1;
-        return {
-          ...node,
-          coaCode: safeCode,
-          reportExplanation:
-            node.reportExplanation || resolved.reportExplanation,
-          ...(nextChildren ? { children: nextChildren } : {}),
-        };
-      }
-      return nextChildren ? { ...node, children: nextChildren } : node;
-    });
-
-  const nextCategories = walk(categories);
-  return {
-    nextCategories: fixedCount > 0 ? nextCategories : categories,
-    fixedCount,
-  };
+  return { nextCategories: categories, fixedCount: 0 };
 }
 
 /**
@@ -621,32 +478,13 @@ export function deduplicateCategoryTree(
 }
 
 /**
- * Safe Fix 3: Assigns explicit valid COA codes to accounts lacking one using getAccountCoaMapping.
+ * @deprecated No-op retained for backward compatibility now that account COA codes are retired.
  */
 export function syncAccountsExplicitCoaCodes(
   accounts: Account[],
-  coaList: AccountCOA[]
+  _coaList?: AccountCOA[]
 ): { nextAccounts: Account[]; syncedCount: number } {
-  const validCodes = new Set(coaList.map((c) => c.code.trim()));
-  let syncedCount = 0;
-
-  const nextAccounts = accounts.map((acc) => {
-    const explicit = String(acc.coaCode || '').trim();
-    if (explicit && validCodes.has(explicit)) {
-      return acc;
-    }
-    const resolved = getAccountCoaMapping({ ...acc, coaCode: undefined }, coaList);
-    syncedCount += 1;
-    return {
-      ...acc,
-      coaCode: resolved.code,
-    };
-  });
-
-  return {
-    nextAccounts: syncedCount > 0 ? nextAccounts : accounts,
-    syncedCount,
-  };
+  return { nextAccounts: accounts, syncedCount: 0 };
 }
 
 /**
@@ -655,7 +493,7 @@ export function syncAccountsExplicitCoaCodes(
 export function registerOrphanTransactionCategories(
   categories: CategoryNode[],
   transactions: Transaction[],
-  coaList: AccountCOA[]
+  _coaList?: AccountCOA[]
 ): { nextCategories: CategoryNode[]; addedNames: string[] } {
   const flat = flattenCategoryHierarchy(categories);
   const existingNames = new Set(flat.map((n) => normalizeText(n.name)));
@@ -670,6 +508,14 @@ export function registerOrphanTransactionCategories(
     if (!clean || existingNames.has(norm) || orphanCandidates.has(norm)) {
       continue;
     }
+    if (
+      resolveCategoryReference(
+        { categoryId: tx.categoryId, category: clean, type: tx.type },
+        categories
+      ).isMatched
+    ) {
+      continue;
+    }
     orphanCandidates.set(norm, { name: clean, txType: tx.type });
   }
 
@@ -681,20 +527,8 @@ export function registerOrphanTransactionCategories(
   const addedNames: string[] = [];
 
   for (const cand of orphanCandidates.values()) {
-    const kindHint: 'income' | 'expense' =
-      cand.txType === 'income' ? 'income' : 'expense';
-    const coaInfo = resolveCategoryCoaInfo(
-      cand.name,
-      DEFAULT_CATEGORY_HIERARCHY,
-      coaList,
-      undefined,
-      kindHint
-    );
-    const placement = inferParentForOrphanCategory(
-      cand.name,
-      cand.txType,
-      coaInfo.coaCode
-    );
+    const placement = inferParentForOrphanCategory(cand.name, cand.txType);
+    const systemRole = inferSystemRoleForCategory(cand.name, placement.transactionType);
     const slug = cand.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -706,8 +540,7 @@ export function registerOrphanTransactionCategories(
       name: cand.name,
       type: 'item',
       transactionType: placement.transactionType,
-      coaCode: coaInfo.coaCode,
-      reportExplanation: coaInfo.reportExplanation,
+      ...(systemRole ? { systemRole } : {}),
       parentId: placement.parentId,
     };
 

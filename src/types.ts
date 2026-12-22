@@ -8,6 +8,16 @@ export type CurrencyCode = 'IDR' | 'USD' | 'SGD' | 'EUR' | 'AUD' | 'JPY' | 'MYR'
 
 export type TransactionType = 'income' | 'expense' | 'saving' | 'investment';
 
+export type TransactionFinancialImpact =
+  | 'income'
+  | 'expense'
+  | 'income_reversal'
+  | 'expense_reversal'
+  | 'asset'
+  | 'liability'
+  | 'equity'
+  | 'neutral';
+
 export type ReceiptType =
   | 'operating_income'
   | 'receivable_collection'
@@ -25,6 +35,7 @@ export interface CategorizationRule {
   matchMode: CategorizationRuleMatchMode;
   applyToType: TransactionType | 'all';
   targetCategory: string;
+  targetCategoryId?: string;
   targetAccountId?: string;
   targetCoaDebitCode?: string;
   targetCoaCreditCode?: string;
@@ -43,6 +54,8 @@ export interface Transaction {
   type: TransactionType;
   receiptType?: ReceiptType;
   category: string;
+  categoryId?: string;
+  financialImpact?: TransactionFinancialImpact;
   description: string;
   amount: number;
   // Optional linked properties for unified inputs
@@ -91,6 +104,8 @@ export interface Transaction {
   linkedKprBreakdown?: {
     principalPart?: number;
     interestPart?: number;
+    principalCategoryId?: string;
+    interestCategoryId?: string;
     principalCoaCode?: string;
     interestCoaCode?: string;
     interestCategory?: string;
@@ -131,6 +146,7 @@ export interface RecurringTransaction {
   title: string;
   type: TransactionType;
   category: string;
+  categoryId?: string;
   amount: number;
   accountId: string;
   frequency: 'monthly';
@@ -281,6 +297,7 @@ export interface JournalLine {
 
 export interface CategoryBudget {
   category: string;
+  categoryId?: string;
   type: 'expense' | 'saving' | 'investment';
   limit: number;
 }
@@ -456,6 +473,7 @@ export interface SavingsGoal {
   currentAmount: number;
   targetDate: string; // YYYY-MM-DD
   category?: string;
+  categoryId?: string;
   notes?: string;
 }
 

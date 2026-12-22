@@ -2,8 +2,7 @@ import React from 'react';
 import { Camera, Coins, Pencil, Trash2 } from 'lucide-react';
 import { Account, KprCoaMappingConfig, Transaction } from '../../types';
 import { AccountCOA } from '../../coaUtils';
-import { CategoryNode } from '../../categoryHierarchy';
-import { resolveTransactionCoaCodes } from '../../utils/kprPresets';
+import { CategoryNode, resolveDisplayCategoryName } from '../../categoryHierarchy';
 import { formatCurrencyAmount } from '../../utils/currencyFxEngine';
 import { formatCurrencyIDR } from '../../utils/formatters';
 import { AccountBrandBadge, CategoryIconBadge } from '../ui/FinanceIcons';
@@ -85,14 +84,11 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
           const acc = accounts.find((a) => a.id === tx.accountId);
           const isSelected = selectedTxIds.has(tx.id);
           const isNewlyAdded = newlyAddedTxIds.has(tx.id);
-          const coaInfo = resolveTransactionCoaCodes(
-            tx,
-            accounts,
-            storedCoaList,
-            kprCoaMapping
+          const displayCategory = resolveDisplayCategoryName(
+            tx.categoryId,
+            tx.category,
+            masterCategories
           );
-          const showCoaCue =
-            Boolean(tx.coaDebitCode && tx.coaCreditCode) || coaInfo.isKprRelated;
 
           return (
             <article
@@ -110,16 +106,15 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
                 <div className="flex items-start gap-2.5 min-w-0 flex-1">
                   <div className="pt-0.5 shrink-0">
                     <CategoryIconBadge
-                      categoryName={tx.category}
+                      categoryName={displayCategory}
                       transactionType={tx.type}
                       categories={masterCategories}
-                      coaList={storedCoaList}
                       size="xs"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-slate-900 leading-snug break-words">
-                      {tx.description || tx.category}
+                      {tx.description || displayCategory}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                       <span className="font-mono tabular-nums">{tx.date}</span>
@@ -128,7 +123,7 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
                         {tx.isAdjustment ? 'Non-Kas / Penyesuaian' : acc?.name || 'Dompet'}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="truncate max-w-[150px]">{tx.category}</span>
+                      <span className="truncate max-w-[150px]">{displayCategory}</span>
                     </div>
                   </div>
                 </div>
@@ -155,20 +150,15 @@ export const MobileTransactionCardList: React.FC<MobileTransactionCardListProps>
                 </div>
               </div>
 
-              {/* Contextual Accounting / Valas / Talangan / Investment Metadata (Unboxed Text) */}
-              {(tx.isReimbursable || showCoaCue || tx.units || tx.unitPrice || acc) && (
+              {/* Contextual Valas / Talangan / Investment Metadata */}
+              {(tx.isReimbursable || tx.units || tx.unitPrice) && (
                 <div className="mt-2 pt-2 border-t border-slate-100 space-y-1 text-xs">
                   {tx.isReimbursable && (
                     <div className="text-amber-800 font-medium">
-                      Talangan ({tx.reimbursementCounterparty || 'Piutang 1150'}) ·{' '}
+                      Talangan ({tx.reimbursementCounterparty || 'Piutang'}) ·{' '}
                       {tx.reimbursementStatus === 'reimbursed'
                         ? 'Sudah Diganti'
                         : 'Menunggu Penggantian'}
-                    </div>
-                  )}
-                  {showCoaCue && (
-                    <div className="font-mono tabular-nums text-slate-500">
-                      Dr {coaInfo.debitCode} · Cr {coaInfo.creditCode}
                     </div>
                   )}
                   {(tx.unitPrice || tx.units) && (

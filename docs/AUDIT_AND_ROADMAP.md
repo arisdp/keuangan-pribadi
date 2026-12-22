@@ -1,11 +1,45 @@
-# Audit Nusantara Wealth v2.3 — Unifikasi Kategori & Master COA, Re-Audit Akuntansi vs Personal Finance & Evaluasi Pemilihan Sistem
+# Audit Nusantara Wealth v2.8 — Master Kategori Single Source of Truth (Zero COA), Konsistensi Lintas Laporan `Rp 0`, & Riwayat Evolusi v2.0–v2.8
 
-> **Tanggal pembaruan audit:** 10 Desember 2026 (Audit v2.3 — Unifikasi Kategori + Master COA, Audit Ulang Perhitungan Akuntansi vs Personal Finance, & Evaluasi `/accounting-software-selection`)
-> **Metode:** Audit langsung UI input & master data (`TransactionsTab`, `MasterCategoryManager`, `BudgetTab`, `AddBudgetModal`, `HierarchicalPivotReport`), audit ulang rumus akuntansi vs personal finance, uji regresi otomatis (**18 berkas test · `125/125` lulus · `13 suites`**), `npm run lint` (**0 error**), dan `npm run build` (**exit 0**). Data Neon PostgreSQL tetap sinkron (`user-ariesd`, **46/46 COA**, 3 rekening awal `Rp 0`).
-> **Kerangka:** `/accounting-audit-system-builder` (Siklus Akuntansi 15 Tahap, 16 Modul & 7 SOP Traps) · `/accounting-software-selection` (57-Field Evidence Framework, Tanpa Fabrikasi Skor/Kepatuhan) · Personal Finance Indonesia (CFP, Emas Dual-Pricing, PPh UU HPP, BAZNAS).
+> **Tanggal pembaruan audit terbaru:** 22 Desember 2026 (**Refaktor Arsitektur v2.8 — Master Kategori Single Source of Truth tanpa COA**)
+> **Verifikasi Akhir v2.8:** `npm run lint` (`tsc --noEmit` — **0 error**) · `npm test` (**46 berkas test · `239/239` lulus · `0` gagal · `23 suites`**, termasuk `categoryMigrationEngine.test.ts` & `crossReportConsistency.test.ts`) · `npm run build` (**exit 0**: `vite build` + `dist/server.cjs`).
+> **Jaminan Data Eksisting:** Migrasi SQL berversi **`004`** (`category_single_reference_columns`) + migrasi aplikasi idempoten **`categoryMigrationEngine` (v1)** menjaga 100% data PostgreSQL dan berkas backup lama tetap utuh tanpa `DROP TABLE`/`DROP COLUMN` destruktif.
 
 > [!NOTE]
 > **Batasan Profesional:** Laporan ini menilai arsitektur pembukuan, kebenaran rumus perhitungan, pengendalian internal aplikasi, dan kebersihan basis data pribadi/internal. Aplikasi maupun laporan ini **bukan** opini audit independen (KAP), bukan nasihat pajak/hukum resmi, dan tidak menggantikan verifikasi akuntan/konsultan pajak bersertifikat sebelum pelaporan SPT atau otoritas.
+
+---
+
+## 0. Ringkasan Eksekutif Refaktor v2.8 (22 Desember 2026) — Penghapusan Ketergantungan COA & Penyatuan Seluruh Laporan
+
+### Akar Masalah Arsitektur Sebelumnya (*Split-Brain* Kategori vs COA)
+Sebelum v2.8, aplikasi memiliki dua sumber kebenaran sekaligus (**Kategori** vs **COA**):
+- `calculateBalanceSheet()` memiliki dua cabang berbeda (cabang COA/jurnal vs cabang domain-native) sehingga angka Neraca, CFP, Dashboard, PDF, dan SPT berisiko berbeda.
+- Kategori diikat oleh teks nama mentah (`tx.category`) alih-alih ID permanen (`categoryId`), sehingga *rename* kategori memecah histori laporan & anggaran.
+- Laporan bulanan masih mencampur tag `[5810]`/`[4320]`/`[5970]`/`[5910]`/`[5950/5960]`, dan `fixFkConstraints()` di migrasi DB memiliki jalur destruktif lama.
+
+### 6 Tahap Refaktor yang Diselesaikan & Diverifikasi
+1. **Tahap 1 — Persistensi Skema & API (`categoryId` + `financialImpact`)**:
+   - Menambahkan migrasi SQL berversi **`004` (`category_single_reference_columns`)** di `src/server/versionedMigrations.ts` dan `src/server/schemaMigration.ts` (`transactions.category_id`, `transactions.financial_impact`, `budgets.category_id`, `recurring_transactions.category_id`, `savings_goals.category_id`, `user_master_configs.category_migration_version`, plus indeks `idx_tx_user_category_id` & `idx_budgets_user_category_id`).
+   - Mengganti `fixFkConstraints()` agar **100% non-destruktif** (tidak pernah lagi menjalankan `DELETE FROM transactions`).
+   - Menambahkan filter `?categoryId=` dan persistensi `categoryId`/`financialImpact` pada `transactionRoutes.ts` & `syncRoutes.ts`, memperbaiki delta akun kredit pada CRUD transaksi, dan menghapus penulisan jurnal COA inkremental (sambil menjaga baris historis DB lama tetap utuh lewat guard `hasJournalPayload`).
+2. **Tahap 2 — Mesin Migrasi Data Lama Idempoten (`src/utils/categoryMigrationEngine.ts`)**:
+   - Membangun `CategorySystemRole`, `aliases`, `isArchived`, `stripLegacyCoaBracket()`, `WeakMap`-cached `buildCategoryLookupIndex()`, `resolveCategoryReference()`, `renameCategoryNode()` (menyimpan alias lama), dan `archiveCategoryNode()` di `src/categoryHierarchy.ts`.
+   - Menjalankan `migrateWorkspaceToCategorySingleReference()` (`v1`, idempoten) secara otomatis di `src/App.tsx` pada setiap hidrasi PostgreSQL maupun pemulihan backup terenkripsi.
+3. **Tahap 3 — Pengikatan `categoryId` di Seluruh Alur Input & Master Manager**:
+   - Seluruh hook input (`useTransactionCreationHandler`, `useBudgetAndEmergencyHandlers`, `useDebtAndKprHandlers`, `useInvestmentAndAssetHandlers`, `useAdjustingEntryHandlers`), `TransactionEditModal`, `transactionEditAndUndo`, `smartWorkflowEngine`, dan `MasterCategoryManager` (rename langsung + arsip non-destruktif tanpa pemilih COA) kini bekerja dengan `categoryId` sebagai kunci utama.
+4. **Tahap 4 — Penyatuan Mesin Perhitungan Tanpa COA**:
+   - **`calculateBalanceSheet()`** (`accountingEngine.ts`): Menghapus cabang COA *split-brain*, menambahkan `calculatePendingReceivables()` & `calculateCustomerAdvancesLiability()`, dan mengevaluasi `isBalanced` secara jujur lewat rekonsiliasi saldo dompet (`calculateAccountGLBalance`).
+   - **`calculateCategoryLedgerBalances()`** (`categoryLedgerBalances.ts`): Rekap aktivitas 1-to-1 per `categoryId` + Rekonsiliasi Saldo Dompet jujur tanpa angka pengisi (*silent plug*), cocok `Rp 0` terhadap Laba-Rugi & Neraca.
+   - **`monthlyIncomeSeriesEngine.ts`, `spendingBreakdown.ts`, `cashFlowSankey.ts`, `budgetBurnRateEngine.ts`**: Dikelompokkan berdasarkan `categoryId` dengan tampilan nama *live* hasil rename, bebas tag `[xxxx]` COA, dan menyertakan penyesuaian bertanda (`financialImpact`).
+5. **Tahap 5 — Pembaruan 13 Laporan, Tutup Buku, Audit, Ekspor 8-Sheet, UI & AI**:
+   - **`AdjustingEntriesPanel`** dan **`MonthlyClosingAuditPanel`** dipertahankan penuh dan diadaptasi 100% ke Kategori + Rekonsiliasi Dompet (tanpa COA `3200`/`4xxx`/`5xxx`).
+   - **`ReportsTab`**: Menambahkan tabel **Rekonsiliasi Saldo Dompet** & **Rekap Aktivitas 1-to-1 per Kategori**, mengganti nama tab menjadi **Rekonsiliasi Kategori & Mutasi**, serta menambahkan banner peringatan saat `pgSyncMeta?.truncated` (`> 2.500` tx) dengan tombol **Muat Semua Riwayat**.
+   - **`HierarchicalPivotReport`**: Menambahkan baris cadangan *Kategori Tambahan / Penyesuaian Lainnya* agar total footer selalu sama persis `Rp 0` dengan rincian baris.
+   - **`excelAndSptExporter.ts`**: Ditingkatkan menjadi **Excel 8-Sheet** berbasis kategori (`Ringkasan Eksekutif`, `Transaksi` dengan `ID_Kategori` tanpa kolom COA, `Rekap Kategori`, `Rekonsiliasi Dompet`, `Neraca Keuangan`, `Portofolio & Aset`, `Utang & KPR`, `SPT {tahun} Harta Utang`), dan menyertakan Piutang `021` + Uang Muka `109` sehingga `spt.netHartaSpt === bs.equity`.
+   - **`navigationAndMode.ts`, `DashboardTab`, `BudgetTab`, `TransactionsTab`, `AccountingIntegrityModal`, `IntegrityReport`, `masterDataAudit.ts`, & `reportingAndAnomalyRoutes.ts` (Gemini)**: Seluruh lencana/penalti/prompt COA dihapus (`showCoaBadges: false` di Mode Ringkas & Lengkap).
+6. **Tahap 6 — Uji Konsistensi Lintas Laporan & Dokumentasi**:
+   - Menambahkan **`src/utils/crossReportConsistency.test.ts`** yang membuktikan secara otomatis: migrasi idempoten, kesamaan `Rp 0` antara Neraca / CFP / SPT / Category Ledger / PDF / Excel 8-Sheet / Tutup Buku / Laba-Rugi, propagasi *live rename* kategori dengan selisih total `Rp 0`, dan nol tag `[xxxx]` warisan.
+   - Seluruh **14 berkas dokumentasi** (`README.md`, `DESIGN.md`, & `docs/*.md`) diselaraskan 100% dengan arsitektur v2.8.
 
 ---
 

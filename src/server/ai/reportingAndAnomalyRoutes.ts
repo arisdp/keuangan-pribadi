@@ -44,12 +44,10 @@ reportingAndAnomalyRouter.post("/income-statement-summary", async (req, res) => 
       Array.isArray(selectedCategories) && selectedCategories.length > 0;
     const scopeDescription = hasCategoryFilter
       ? `Kategori terfilter (${selectedCategories.length}): ${asRecordArray(selectedCategories)
-        .map((c) =>
-          c.coaCode ? `[${String(c.coaCode)}] ${String(c.name || "")}` : String(c.name || "")
-        )
+        .map((c) => String(c.name || ""))
         .filter(Boolean)
         .join(", ")}`
-      : "Seluruh kategori Pendapatan Operasional (4xxx) dan Beban Operasional (5xxx)";
+      : "Seluruh kategori Pendapatan Operasional dan Beban Operasional";
 
     const compactMonths = asRecordArray(months).slice(-12).map((m) => ({
       bulan: m.fullMonthLabel || m.monthLabel,
@@ -65,8 +63,8 @@ reportingAndAnomalyRouter.post("/income-statement-summary", async (req, res) => 
         : [],
     }));
 
-    const prompt = `Anda adalah analis keuangan pribadi dan akuntansi yang objektif, ringkas, dan akurat.
-Analisis data Laporan Laba-Rugi berikut dalam Bahasa Indonesia yang jelas dan mudah dipahami.
+    const prompt = `Anda adalah analis keuangan pribadi yang objektif, ringkas, dan akurat.
+Analisis data Laporan Laba-Rugi berbasis Master Kategori berikut dalam Bahasa Indonesia yang jelas dan mudah dipahami (tanpa menyebut kode COA).
 
 Periode Aktif: ${String(periodLabel)}
 Cakupan Kategori: ${scopeDescription}
@@ -76,7 +74,7 @@ ${JSON.stringify(compactMonths, null, 2)}
 
 Tugas Anda:
 1. Jelaskan tren Laba Bersih (atau selisih kontribusi bersih jika filter kategori aktif) dari bulan ke bulan termasuk perubahan signifikan MoM.
-2. Identifikasi kategori/pos COA mana yang paling mendorong kenaikan atau penurunan tren tersebut berdasarkan angka di atas.
+2. Identifikasi kategori mana yang paling mendorong kenaikan atau penurunan tren tersebut berdasarkan angka di atas.
 3. Berikan 1 catatan praktis singkat yang relevan dengan pola kategori yang sedang dipilih.
 Gunakan angka Rupiah singkat (mis. Rp 4,5 jt) atau persentase nyata dari data di atas saja, jangan mengarang angka.`;
 

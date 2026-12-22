@@ -7,8 +7,12 @@ import type {
   MonthlyClosingStatement,
   Transaction,
 } from '../types';
+import {
+  CategoryNode,
+  DEFAULT_CATEGORY_HIERARCHY,
+  resolveCategoryIdByName,
+} from '../categoryHierarchy';
 import type { AccountCOA } from '../coaUtils';
-import { getAccountCoaMapping } from '../coaUtils';
 import type { AdjustingEntryDraft } from '../components/reports/AdjustingEntriesPanel';
 import {
   applyAccountBalanceChange,
@@ -21,6 +25,7 @@ import { showToast } from '../utils/toast';
 export interface UseAdjustingEntryHandlersParams {
   accounts: Account[];
   transactions: Transaction[];
+  masterCategories?: CategoryNode[];
   coaList: AccountCOA[];
   monthlyClosings: MonthlyClosingStatement[];
   setAccounts: Dispatch<SetStateAction<Account[]>>;
@@ -34,7 +39,8 @@ export interface UseAdjustingEntryHandlersParams {
 export function useAdjustingEntryHandlers({
   accounts,
   transactions,
-  coaList,
+  masterCategories = DEFAULT_CATEGORY_HIERARCHY,
+  coaList: _coaList,
   monthlyClosings,
   setAccounts,
   setTransactions,
@@ -60,13 +66,17 @@ export function useAdjustingEntryHandlers({
         return;
       }
       const isDep = entry.type === 'investment_depreciation';
+      const adjCategory = isDep ? 'Depresiasi Aset Investasi' : 'Akrual Bunga Utang';
+      const adjCategoryId = resolveCategoryIdByName(adjCategory, masterCategories, 'expense');
 
       newTxs.push({
         id: generateUniqueId('tx-adj'),
         date: entry.cutoffDate,
         accountId: '',
         type: 'expense',
-        category: isDep ? 'Depresiasi Aset Investasi' : 'Akrual Bunga Utang',
+        category: adjCategory,
+        ...(adjCategoryId ? { categoryId: adjCategoryId } : {}),
+        financialImpact: 'expense',
         description: isDep
           ? `[Penyesuaian Non-Kas] Depresiasi ${entry.targetName} (${entry.durationDays} hr @ ${entry.annualRatePct}%/thn)`
           : `[Penyesuaian Non-Kas] Akrual Bunga ${entry.targetName} (${entry.durationDays} hr @ ${entry.annualRatePct}% APR)`,
@@ -76,8 +86,6 @@ export function useAdjustingEntryHandlers({
         adjustmentPeriodKey: entry.periodKey,
         adjustmentRatePct: entry.annualRatePct,
         adjustmentDurationDays: entry.durationDays,
-        coaDebitCode: entry.coaDebitCode,
-        coaCreditCode: entry.coaCreditCode,
         ...(isDep
           ? { linkedInvestmentId: entry.targetId }
           : { linkedDebtId: entry.targetId }),
@@ -185,10 +193,10 @@ export function useAdjustingEntryHandlers({
     }
 
     const safeAmt = normalizeAbsAmount(target.amount);
-    const swappedDebit =
-      target.coaCreditCode || (target.adjustmentType === 'investment_depreciation' ? '1590' : '2390');
-    const swappedCredit =
-      target.coaDebitCode || (target.adjustmentType === 'investment_depreciation' ? '5950' : '5810');
+    const reversalImpact: Transaction['financialImpact'] =
+      target.financialImpact === 'income' || target.type === 'income'
+        ? 'income_reversal'
+        : 'expense_reversal';
 
     const reversingTx: Transaction = {
       id: generateUniqueId('tx-rev'),
@@ -196,14 +204,14 @@ export function useAdjustingEntryHandlers({
       accountId: target.accountId || '',
       type: target.type === 'expense' ? 'income' : 'expense',
       category: `Pembalik: ${target.category}`,
+      ...(target.categoryId ? { categoryId: target.categoryId } : {}),
+      financialImpact: reversalImpact,
       description: `[Jurnal Pembalik atas ${target.id}] ${target.description}`,
       amount: safeAmt,
       isAdjustment: true,
       adjustmentType: 'reversal',
       reversalOfTxId: target.id,
       adjustmentPeriodKey: reversalDate.slice(0, 7),
-      coaDebitCode: swappedDebit,
-      coaCreditCode: swappedCredit,
       ...(target.linkedInvestmentId ? { linkedInvestmentId: target.linkedInvestmentId } : {}),
       ...(target.linkedDebtId ? { linkedDebtId: target.linkedDebtId } : {}),
     };
@@ -274,8 +282,8 @@ export function useAdjustingEntryHandlers({
 
     showToast({
       type: 'info',
-      title: 'Jurnal Pembalik Diposting (Immutable)',
-      message: `Jurnal pembalik bertanggal ${reversalDate} (${swappedDebit} / ${swappedCredit}) diposting untuk membalikkan "${target.description}" tanpa menghapus jejak audit asli.`,
+      title: 'Penyesuaian Pembalik Diposting (Immutable)',
+      message: `Entri pembalik bertanggal ${reversalDate} diposting untuk membalikkan "${target.description}" tanpa menghapus jejak audit asli.`,
       duration: 5000,
     });
   };
@@ -286,30 +294,38 @@ export function useAdjustingEntryHandlers({
       showToast({
         type: 'warning',
         title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Jurnal bertanggal ${txData.date} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
+        message: `Penyesuaian bertanggal ${txData.date} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
         duration: 5000,
       });
       return false;
     }
+    const resolvedCatId =
+      txData.categoryId || resolveCategoryIdByName(txData.category, masterCategories, txData.type);
+    const resolvedImpact: Transaction['financialImpact'] =
+      txData.financialImpact ||
+      (txData.adjustmentType === 'year_end_closing'
+        ? 'neutral'
+        : txData.type === 'income'
+          ? 'income'
+          : 'expense');
     const newTx: Transaction = {
       ...txData,
       id: generateUniqueId('tx-audit'),
       amount: normalizeAbsAmount(txData.amount),
+      ...(resolvedCatId ? { categoryId: resolvedCatId } : {}),
+      financialImpact: resolvedImpact,
     };
     setTransactions((prev) => [newTx, ...prev]);
-    // If subledger posting hits a mapped cash/bank account directly, keep account balance in sync with GL
+    // If subledger/reconciliation posting targets a wallet directly, keep wallet balance in sync
     if (newTx.adjustmentType === 'subledger_posting' && newTx.accountId) {
       const matchedAcc = accounts.find((a) => a.id === newTx.accountId);
       if (matchedAcc) {
-        const accCoaCode = getAccountCoaMapping(matchedAcc, coaList).code;
-        if (newTx.coaDebitCode === accCoaCode || newTx.coaCreditCode === accCoaCode) {
-          const delta = newTx.coaDebitCode === accCoaCode ? newTx.amount : -newTx.amount;
-          setAccounts((prevAccounts) =>
-            prevAccounts.map((acc) =>
-              acc.id === matchedAcc.id ? applyAccountBalanceChange(acc, delta) : acc
-            )
-          );
-        }
+        const delta = newTx.type === 'income' ? newTx.amount : -newTx.amount;
+        setAccounts((prevAccounts) =>
+          prevAccounts.map((acc) =>
+            acc.id === matchedAcc.id ? applyAccountBalanceChange(acc, delta) : acc
+          )
+        );
       }
     }
     return true;
