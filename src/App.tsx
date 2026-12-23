@@ -14,7 +14,12 @@ import {
   recordAuditEvent,
   setAuditActiveUser,
 } from './utils/auditLogger';
-import { formatCurrencyIDR } from './utils/formatters';
+import { formatCurrencyIDR, formatterIDR } from './utils/formatters';
+import {
+  WorkspaceProvider,
+  type WorkspaceActionsContextValue,
+  type WorkspaceDataContextValue,
+} from './context/WorkspaceContext';
 import {
   applyAccountBalanceChange,
   calculateAccountGLBalance,
@@ -50,7 +55,7 @@ import { AppHeaderAndMobileDrawer } from './components/layout/AppHeaderAndMobile
 import { AppConfirmModals } from './components/layout/AppConfirmModals';
 import { AppGlobalModals } from './components/layout/AppGlobalModals';
 import type { BackupRestorePayload } from './components/modals/BackupDataModal';
-import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   AppUiMode,
   Transaction,
@@ -346,8 +351,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     });
   }, [accounts, referenceCatalog.accountIcons]);
 
-  const canPerform = (action: WorkspacePermissionAction) =>
-    canRolePerformAction(workspaceRole, action);
+  const canPerform = useCallback(
+    (action: WorkspacePermissionAction) => canRolePerformAction(workspaceRole, action),
+    [workspaceRole]
+  );
   const activeWorkspaceRole = workspaceRole;
 
   const requireWritePermission = (actionDesc: string): boolean => {
@@ -1579,6 +1586,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     canPerform,
     requireWritePermission,
     generateUniqueId,
+    syncRevisionRef,
+    onOfflineRevisionAhead: () => {
+      setPgReloadCounter((prev) => prev + 1);
+    },
   });
 
   const {
@@ -2003,6 +2014,97 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     [debts, accounts]
   );
 
+  const workspaceContextData = useMemo<WorkspaceDataContextValue>(
+    () => ({
+      currentUser,
+      userRole: activeWorkspaceRole,
+      canPerform,
+      activeTab,
+      uiMode,
+      accounts: accountsWithIcons,
+      transactions,
+      budgets,
+      debts,
+      investments,
+      fixedAssets,
+      emergencyConfig,
+      emergencyTransactions,
+      recurringTransactions,
+      savingsGoals,
+      investmentGoals,
+      masterCategories,
+      referenceCatalog,
+      fxRates,
+      formatterIDR,
+    }),
+    [
+      currentUser,
+      activeWorkspaceRole,
+      canPerform,
+      activeTab,
+      uiMode,
+      accountsWithIcons,
+      transactions,
+      budgets,
+      debts,
+      investments,
+      fixedAssets,
+      emergencyConfig,
+      emergencyTransactions,
+      recurringTransactions,
+      savingsGoals,
+      investmentGoals,
+      masterCategories,
+      referenceCatalog,
+      fxRates,
+    ]
+  );
+
+  const workspaceActionsRef = useRef<WorkspaceActionsContextValue>({
+    setActiveTab: () => {},
+    openReport: () => {},
+    openQuickAdd: () => {},
+    openIntegrityModal: () => {},
+    openBackupModal: () => {},
+    openSecurityModal: () => {},
+    changeUiMode: () => {},
+  });
+  workspaceActionsRef.current = {
+    setActiveTab: (tab) => {
+      setActiveTab(tab);
+      scrollWorkspaceToTop();
+    },
+    openReport: (reportId) => {
+      setPendingReportId(reportId);
+      setActiveTab('reports');
+      scrollWorkspaceToTop();
+    },
+    openQuickAdd: () => {
+      if (canPerform('write_transaction')) {
+        setShowQuickAddModal(true);
+      } else {
+        openTransactionEntry('expense', false);
+      }
+    },
+    openIntegrityModal: () => setShowIntegrityModal(true),
+    openBackupModal: () => setShowBackupModal(true),
+    openSecurityModal: () => setShowSecurityModal(true),
+    changeUiMode: handleChangeUiMode,
+  };
+
+  const workspaceContextActions = useMemo<WorkspaceActionsContextValue>(
+    () => ({
+      setActiveTab: (tab) => workspaceActionsRef.current.setActiveTab(tab),
+      openReport: (reportId) => workspaceActionsRef.current.openReport(reportId),
+      openQuickAdd: () => workspaceActionsRef.current.openQuickAdd(),
+      openIntegrityModal: () => workspaceActionsRef.current.openIntegrityModal(),
+      openBackupModal: () => workspaceActionsRef.current.openBackupModal(),
+      openSecurityModal: () => workspaceActionsRef.current.openSecurityModal(),
+      changeUiMode: (mode) => workspaceActionsRef.current.changeUiMode(mode),
+    }),
+    []
+  );
+
   const handleGlobalSearchSelect = (payload: GlobalSearchActionPayload) => {
     setMobileMenuOpen(false);
     if (payload.kind === 'quick-entry') {
@@ -2076,6 +2178,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     glAccountMismatchCount;
 
   return (
+    <WorkspaceProvider data={workspaceContextData} actions={workspaceContextActions}>
     <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-slate-50 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900">
       <AppSidebar
         navGroups={NAV_GROUPS}
@@ -2765,6 +2868,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
       </div>
     </div>
+    </WorkspaceProvider>
   );
 };
 

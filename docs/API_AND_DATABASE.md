@@ -56,7 +56,7 @@ Dokumen ini merinci lapisan server modular (`server.ts`, `src/server/api.ts`, `a
 
 Router Express `apiRouter` (`src/server/api.ts`) dipasang pada prefix **`/api/db`** di `server.ts` dan mengagregasi 4 sub-router domain:
 - **`src/server/authRoutes.ts`**: Kesehatan DB, autentikasi (`/auth/*`), diagnostik terisolasi, & penghapusan akun UU PDP (`DELETE /api/db/me`).
-- **`src/server/syncRoutes.ts`**: Hidrasi penuh `GET /api/db/sync` & penyimpanan selektif/atomik `POST /api/db/sync` menggunakan `planSelectiveSyncDomains` dan penguncian baris `SELECT ... FOR UPDATE`.
+- **`src/server/syncRoutes.ts`** (`369` baris): Router HTTP tipis untuk `GET /api/db/sync-revision`, `GET /api/db/sync`, dan `POST /api/db/sync` dengan validasi Zod, RBAC, penguncian baris `SELECT ... FOR UPDATE`, serta delegasi ke modul khusus: `syncPayloadUtils.ts` (normalisasi & *windowing*), `syncReadHydration.ts` (pembacaan 17 tabel & dekripsi), `syncCoreLedgerWriters.ts` (rekening, transaksi, anggaran, utang, investasi, aset tetap), `syncMasterAndAuditWriters.ts` (transaksi rutin, target tabungan, dana darurat, tutup buku, arsip dokumen, audit, & `user_master_configs`), serta `syncLegacyJournalWriter.ts` (isolasi pasif kompatibilitas jurnal lama).
 - **`src/server/transactionRoutes.ts`**: Paginasi server-side `GET /api/db/transactions` & CRUD per-resource `POST` / `PATCH` / `DELETE /api/db/transactions` dengan pembaruan saldo akun, validasi Period Lock `422`, dan penguncian revisi `FOR UPDATE`.
 - **`src/server/receiptRoutes.ts`**: Penyimpanan lampiran struk lintas perangkat (`POST /receipts`, `GET /receipts/:key`, `DELETE /receipts/:key`) dengan validasi *magic bytes* biner (`JPEG`/`PNG`/`WebP`, maks 2 MB) dan kepemilikan ketat `user_id`.
 
@@ -83,6 +83,7 @@ Router Express `apiRouter` (`src/server/api.ts`) dipasang pada prefix **`/api/db
 | `POST /api/db/auth/login` | Autentikasi `username`/`email` + `password` via `verifyPasswordAsync` (`timingSafeEqual`, rate-limited) + upgrade hash otomatis + penerbitan cookie `nw_session`. |
 | `GET /api/db/auth/me` | Mengembalikan identitas sesi aktif dari cookie `nw_session` terverifikasi (`401` bila sesi tidak valid/kedaluwarsa). |
 | `POST /api/db/auth/logout` | Menghapus cookie sesi `nw_session` (`Max-Age=0`). |
+| `POST /api/db/auth/revoke-all-sessions` | Menaikkan `users.token_version` untuk mencabut seluruh sesi perangkat lain secara instan (`keepCurrentSession: true` menerbitkan cookie/token baru untuk perangkat aktif, `false` mengeluarkan semua perangkat). |
 | `POST /api/db/auth/change-password` | Mengganti kata sandi pengguna terautentikasi (memverifikasi `currentPassword` dan menyimpan hash `scrypt$` baru). |
 | `POST /api/db/auth/forgot-password` | Memproses permintaan pemulihan kata sandi secara seragam tanpa membocorkan token/resetLink pada respons JSON maupun log (rate-limited). |
 
@@ -107,8 +108,8 @@ Router Express `apiRouter` (`src/server/api.ts`) dipasang pada prefix **`/api/db
 
 ## 3. Endpoint Utama Server & 23 Endpoint Gemini AI (`server.ts` & `src/server/ai/*`)
 
-### 3.1 Utilitas & Hardening HTTP (`server.ts`, `src/server/httpCompression.ts`, & `src/server/ai/shared.ts`)
-- Middleware global memasang `app.disable("x-powered-by")`, header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), CSP produksi ketat (`script-src 'self'` tanpa `'unsafe-inline'`, `frame-ancestors 'none'`), kompresi respons Brotli/Gzip tanpa dependensi eksternal (`createHttpCompressionMiddleware` untuk respons JSON/JS/CSS/HTML/SVG `>= 1024 byte`), header `Cache-Control: public, max-age=31536000, immutable` untuk bundel Vite `/assets/*` (dengan `no-cache` untuk `index.html` dan `sw.js`), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
+### 3.1 Utilitas & Hardening HTTP (`server.ts`, `src/server/requestContext.ts`, `src/server/httpCompression.ts`, & `src/server/ai/shared.ts`)
+- Middleware global memasang `app.disable("x-powered-by")`, middleware korelasi `X-Request-Id` (`createRequestIdMiddleware()` di `src/server/requestContext.ts`, tercatat di `dbLogger` dan `httpCore.ts`), header `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (di produksi), CSP produksi ketat (`script-src 'self'` tanpa `'unsafe-inline'`, `frame-ancestors 'none'`), kompresi respons Brotli/Gzip tanpa dependensi eksternal (`createHttpCompressionMiddleware` untuk respons JSON/JS/CSS/HTML/SVG `>= 1024 byte`), header `Cache-Control: public, max-age=31536000, immutable` untuk bundel Vite `/assets/*` (dengan `no-cache` untuk `index.html` dan `sw.js`), port dinamis `process.env.PORT || 3000`, dan batas payload `express.json({ limit: "5mb" })`.
 - Middleware `/api` mewajibkan cookie sesi `nw_session` terverifikasi dan menerapkan *sliding-window rate limiter* (60 permintaan / 15 menit per sesi/IP) untuk seluruh endpoint AI (mengecualikan `/api/health`, `/api/fx/*`, dan `/api/db/*`).
 - Seluruh 23 endpoint AI dibagi ke 3 router domain (`src/server/ai/coreAnalyticsRoutes.ts`, `reportingAndAnomalyRoutes.ts`, `planningAndDebtRoutes.ts`) yang digabung oleh `src/server/aiRoutes.ts`, berbagi helper retry & error handler di `src/server/ai/shared.ts`.
 - Pada `/api/parse-natural-transaction`, fallback rules-based jujur (`isFallback: true`, `needsManualAmount: true` bila nominal tidak terdeteksi, tidak mengisi `50000` fiktif).

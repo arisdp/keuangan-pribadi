@@ -6,13 +6,15 @@ import {
   deleteAccountPostgres,
   getRecoveryCodesStatusPostgres,
   regenerateRecoveryCodesPostgres,
-} from '../../apiClient';
+  revokeAllSessionsPostgres,
+} from '../../api/authApi';
 import { showToast } from '../../utils/toast';
 import {
   AlertTriangle,
   CheckCircle2,
   KeyRound,
   Lock,
+  LogOut,
   Shield,
   ShieldCheck,
   Trash2,
@@ -47,6 +49,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
   const [generatedRecoveryCodes, setGeneratedRecoveryCodes] = useState<string[] | null>(null);
   const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
   const [isGeneratingCodes, setIsGeneratingCodes] = useState(false);
+  const [isRevokingSessions, setIsRevokingSessions] = useState(false);
+  const [sessionsRevokedNotice, setSessionsRevokedNotice] = useState<string | null>(null);
 
   // Delete account states (UU PDP)
   const [deletePassword, setDeletePassword] = useState('');
@@ -92,6 +96,32 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
       });
     } finally {
       setIsGeneratingCodes(false);
+    }
+  };
+
+  const handleRevokeOtherSessions = async () => {
+    setIsRevokingSessions(true);
+    setSessionsRevokedNotice(null);
+    try {
+      const res = await revokeAllSessionsPostgres(true);
+      const msg =
+        res.message ||
+        'Seluruh sesi login di perangkat lain telah dikeluarkan. Perangkat ini tetap aktif.';
+      setSessionsRevokedNotice(msg);
+      showToast({
+        type: 'success',
+        title: 'Sesi Perangkat Lain Dicabut',
+        message: msg,
+        duration: 5500,
+      });
+    } catch (err: unknown) {
+      showToast({
+        type: 'error',
+        title: 'Gagal Mencabut Sesi',
+        message: err instanceof Error ? err.message : 'Silakan coba lagi beberapa saat.',
+      });
+    } finally {
+      setIsRevokingSessions(false);
     }
   };
 
@@ -370,6 +400,36 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                   </div>
                 </div>
               )}
+              <div className="mt-4 pt-4 border-t border-slate-200 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      Keluar dari Semua Perangkat Lain
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      Cabut sesi login di browser atau ponsel lain tanpa perlu mengganti kata sandi.
+                      Perangkat yang sedang Anda pakai saat ini tetap masuk.
+                    </p>
+                  </div>
+                </div>
+                {sessionsRevokedNotice && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>{sessionsRevokedNotice}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={isRevokingSessions}
+                  onClick={handleRevokeOtherSessions}
+                  className="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {isRevokingSessions
+                    ? 'Mencabut Sesi Perangkat Lain...'
+                    : 'Keluar dari Semua Perangkat Lain'}
+                </button>
+              </div>
             </form>
           )}
 
@@ -453,6 +513,36 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 <Trash2 className="h-3.5 w-3.5" />
                 {isDeleting ? 'Menghapus Akun...' : 'Hapus Akun & Seluruh Data Permanen'}
               </button>
+              <div className="mt-4 pt-4 border-t border-slate-200 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      Keluar dari Semua Perangkat Lain
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      Cabut sesi login di browser atau ponsel lain tanpa perlu mengganti kata sandi.
+                      Perangkat yang sedang Anda pakai saat ini tetap masuk.
+                    </p>
+                  </div>
+                </div>
+                {sessionsRevokedNotice && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>{sessionsRevokedNotice}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={isRevokingSessions}
+                  onClick={handleRevokeOtherSessions}
+                  className="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {isRevokingSessions
+                    ? 'Mencabut Sesi Perangkat Lain...'
+                    : 'Keluar dari Semua Perangkat Lain'}
+                </button>
+              </div>
             </form>
           )}
         </div>

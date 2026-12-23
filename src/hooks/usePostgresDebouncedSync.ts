@@ -24,6 +24,11 @@ import {
   evaluateRemoteRevisionCheck,
   shouldPollSyncRevision,
 } from '../utils/syncRevisionGuard';
+import {
+  clearPendingSyncRecovery,
+  evaluatePendingSyncRecovery,
+  loadPendingSyncRecovery,
+} from '../utils/pendingSyncRecovery';
 import { Transaction, User } from '../types';
 
 export interface SyncConflictInfo {
@@ -101,6 +106,7 @@ export function usePostgresDebouncedSync({
   const pendingEmergencyFlushRef = useRef<(() => boolean) | null>(null);
   const lastRevisionCheckAtRef = useRef<number>(0);
   const revisionCheckInFlightRef = useRef<boolean>(false);
+  const recoveryCheckedUserRef = useRef<string | null>(null);
   const lifecycleStateRef = useRef({
     isAuthenticated: Boolean(currentUser),
     isHydrated: isPgHydrated,
@@ -135,8 +141,89 @@ export function usePostgresDebouncedSync({
       prevFingerprintsRef.current = null;
       prevTransactionsRef.current = null;
       pendingEmergencyFlushRef.current = null;
+      recoveryCheckedUserRef.current = null;
     }
   }, [isPgHydrated]);
+
+  // Replay or reconcile any oversized (> 60 KB) tab-close sync staged before browser teardown
+  useEffect(() => {
+    if (!currentUser || !isPgHydrated || loadingPg || isReadOnlyRole || syncPaused) return;
+    const activeUserId =
+      currentUser.uid ||
+      (currentUser as User & { id?: string }).id ||
+      `user-${currentUser.username}`;
+    if (recoveryCheckedUserRef.current === activeUserId) return;
+    recoveryCheckedUserRef.current = activeUserId;
+
+    void loadPendingSyncRecovery(activeUserId).then(async (recovery) => {
+      if (!recovery) return;
+      const decision = evaluatePendingSyncRecovery({
+        recovery,
+        serverRevision: syncRevisionRef.current,
+      });
+      if (decision === 'discard_expired') {
+        clearPendingSyncRecovery(activeUserId);
+        return;
+      }
+      if (decision === 'conflict') {
+        clearPendingSyncRecovery(activeUserId);
+        lifecycleStateRef.current.onSyncConflict({
+          expectedRevision: recovery.expectedRevision,
+          currentRevision: syncRevisionRef.current ?? undefined,
+          detectedAt: new Date().toISOString(),
+        });
+        showToast({
+          type: 'warning',
+          title: 'Perubahan Tertunda Terdeteksi',
+          message:
+            'Ada perubahan sebelum tab ditutup yang berbeda versi dengan server. Periksa panel konflik untuk memilih tindakan.',
+          duration: 6000,
+        });
+        return;
+      }
+
+      const replayBody: Record<string, unknown> = {
+        ...recovery.syncBody,
+        ...(syncRevisionRef.current !== null ? { expectedRevision: syncRevisionRef.current } : {}),
+      };
+      const replayRes = await syncToPostgres(replayBody, activeUserId);
+      clearPendingSyncRecovery(activeUserId);
+      if (replayRes.success) {
+        const prevRev = syncRevisionRef.current;
+        if (typeof replayRes.syncRevision === 'number') {
+          syncRevisionRef.current = replayRes.syncRevision;
+        }
+        recordAuditEvent({
+          domain: 'sync',
+          action: 'sync.tab_close_recovery_replayed',
+          summary: `Memulihkan perubahan tertunda dari penutupan tab sebelumnya (rev #${replayRes.syncRevision ?? '-'}).`,
+          metadata: {
+            byteLength: recovery.byteLength,
+            dirtyDomains: recovery.dirtyDomains,
+          },
+        });
+        showToast({
+          type: 'success',
+          title: 'Perubahan Tertunda Dipulihkan',
+          message:
+            'Perubahan yang tertunda saat tab ditutup sebelumnya telah disimpan ke server dan disegarkan.',
+          duration: 5000,
+        });
+        if (typeof replayRes.syncRevision === 'number') {
+          lifecycleStateRef.current.onRemoteRevisionAhead?.({
+            localRevision: prevRev,
+            remoteRevision: replayRes.syncRevision,
+          });
+        }
+      } else if (replayRes.isConflict) {
+        lifecycleStateRef.current.onSyncConflict({
+          expectedRevision: recovery.expectedRevision,
+          currentRevision: replayRes.currentRevision,
+          detectedAt: new Date().toISOString(),
+        });
+      }
+    });
+  }, [currentUser, isPgHydrated, loadingPg, isReadOnlyRole, syncPaused, syncRevisionRef]);
 
   // Tab-close / app-background protection: flush pending dirty state via keepalive & warn on beforeunload
   useEffect(() => {
@@ -558,6 +645,7 @@ export function usePostgresDebouncedSync({
           })
           .then((res) => {
             if (res.ok) {
+              clearPendingSyncRecovery(activeUserId);
               if (typeof res.syncRevision === 'number') {
                 syncRevisionRef.current = res.syncRevision;
               }

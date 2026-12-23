@@ -17,15 +17,25 @@ export default defineConfig(() => {
           manualChunks(id) {
             const normalizedId = id.replace(/\\/g, '/');
             if (!normalizedId.includes('node_modules')) {
+              if (normalizedId.endsWith('/src/utils/iconRegistry.ts')) {
+                return 'icon-catalog';
+              }
               if (
                 normalizedId.endsWith('/src/utils/accountingEngine.ts') ||
+                normalizedId.includes('/src/utils/accounting/') ||
                 normalizedId.endsWith('/src/categoryHierarchy.ts') ||
-                normalizedId.endsWith('/src/utils/anomalyDetection.ts') ||
-                normalizedId.endsWith('/src/utils/iconRegistry.ts')
+                normalizedId.endsWith('/src/utils/anomalyDetection.ts')
               ) {
                 return 'core-finance-engine';
               }
               return undefined;
+            }
+            if (
+              normalizedId.includes('/react/') ||
+              normalizedId.includes('/react-dom/') ||
+              normalizedId.includes('/scheduler/')
+            ) {
+              return 'vendor-react';
             }
             if (normalizedId.includes('recharts') || normalizedId.includes('victory-vendor')) return 'vendor-recharts';
             if (normalizedId.includes('/d3') || normalizedId.includes('d3-')) return 'vendor-d3';

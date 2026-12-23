@@ -18,7 +18,6 @@ const MOCK_SYNC_RESPONSE = {
       startingBalance: 10_000_000,
       currentBalance: 10_000_000,
       currency: 'IDR',
-      coaCode: '1120',
     },
   ],
   transactions: [],

@@ -39,6 +39,7 @@ const SAFE_CONTEXT_KEYS = new Set([
   'attempt',
   'maxRetries',
   'category',
+  'requestId',
 ]);
 
 /**

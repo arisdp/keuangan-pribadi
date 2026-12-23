@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import {
   Wallet,
   ShieldCheck,
@@ -20,15 +19,14 @@ import {
   requestForgotPasswordPostgres,
   resetPasswordWithEmailTokenPostgres,
   resetPasswordWithRecoveryCodePostgres,
-  checkPostgresHealth,
-} from '../../apiClient';
+} from '../../api/authApi';
+import { checkPostgresHealth } from '../../api/diagnosticsApi';
 
 interface LoginScreenProps {
   onLoginSuccess: (user: User, dataChoice: 'empty' | 'sample', isNewRegistration?: boolean) => void;
 }
 
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
-  const prefersReducedMotion = useReducedMotion();
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
 
   // Form states
@@ -453,15 +451,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </div>
           )}
 
-          <motion.div
+          <div
             key={authMode}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={
-              prefersReducedMotion
-                ? { duration: 0 }
-                : { duration: 0.18, ease: [0.2, 0, 0, 1] }
-            }
+            className="animate-fadeIn motion-reduce:animate-none"
           >
             {authMode === 'forgot' ? (
               <div className="flex flex-col gap-4">
@@ -929,7 +921,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 </button>
               </form>
             )}
-          </motion.div>
+          </div>
 
           {/* Subtle Mode Switcher */}
           {authMode !== 'forgot' && (

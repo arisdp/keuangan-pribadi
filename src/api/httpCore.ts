@@ -55,6 +55,7 @@ export interface InterceptedFetchResult<T = unknown> {
   status: number;
   data: T | null;
   error?: InterceptedApiError;
+  requestId?: string;
 }
 
 export interface ClientLogEntry {
@@ -63,6 +64,7 @@ export interface ClientLogEntry {
   action: string;
   status: 'SUCCESS' | 'FAILURE' | 'WARNING';
   statusCode?: number;
+  requestId?: string;
   message: string;
   details?: string;
   errorCode?: string;
@@ -197,6 +199,11 @@ export function sanitizeApiErrorResponse(input: {
 // Strictly in-memory session token (NEVER persisted to localStorage or sessionStorage).
 let inMemorySessionToken: string | null = null;
 let apiOriginOverride: string | null = null;
+let lastApiRequestId: string | null = null;
+
+export function getLastApiRequestId(): string | null {
+  return lastApiRequestId;
+}
 
 export function setInMemorySessionToken(token?: string | null): void {
   const clean = typeof token === 'string' ? token.trim() : '';
@@ -281,6 +288,11 @@ export async function apiFetchJson<T = unknown>(
     };
   }
 
+  const headerRequestId = res.headers?.get?.('x-request-id')?.trim() || undefined;
+  if (headerRequestId) {
+    lastApiRequestId = headerRequestId;
+  }
+
   let rawText = '';
   let parsedBody: unknown = null;
   try {
@@ -295,6 +307,7 @@ export async function apiFetchJson<T = unknown>(
       ok: false,
       status: res.status,
       data: parsedBody as T | null,
+      ...(headerRequestId ? { requestId: headerRequestId } : {}),
       error: sanitizeApiErrorResponse({
         status: res.status,
         body: parsedBody,
@@ -308,6 +321,7 @@ export async function apiFetchJson<T = unknown>(
     ok: true,
     status: res.status,
     data: parsedBody as T,
+    ...(headerRequestId ? { requestId: headerRequestId } : {}),
   };
 }
 
@@ -400,12 +414,15 @@ export const logClientInteraction = (entry: Omit<ClientLogEntry, 'id' | 'timesta
     const safeAction = filterSensitiveLogText(entry.action);
     const safeErrorCode = entry.errorCode ? filterSensitiveLogText(entry.errorCode) : undefined;
 
+    const safeRequestId = entry.requestId || lastApiRequestId || undefined;
+
     const newEntry: ClientLogEntry = {
       id: `clog-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       timestamp: new Date().toISOString(),
       action: safeAction,
       status: entry.status,
       ...(entry.statusCode !== undefined ? { statusCode: entry.statusCode } : {}),
+      ...(safeRequestId ? { requestId: safeRequestId } : {}),
       message: safeMessage,
       ...(safeDetails ? { details: safeDetails } : {}),
       ...(safeErrorCode ? { errorCode: safeErrorCode } : {}),

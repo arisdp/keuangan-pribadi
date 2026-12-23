@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import { fetchSyncRevisionPostgres } from '../api/syncApi';
 import {
   Account,
   AccountType,
@@ -52,6 +53,8 @@ interface UseWorkspaceAccountAndRuleHandlersParams {
   canPerform: (action: WorkspacePermissionAction) => boolean;
   requireWritePermission: (actionDesc: string) => boolean;
   generateUniqueId: (prefix: string) => string;
+  syncRevisionRef?: MutableRefObject<number | null>;
+  onOfflineRevisionAhead?: (info: { localRevision: number | null; remoteRevision: number }) => void;
 }
 
 export function useWorkspaceAccountAndRuleHandlers({
@@ -74,6 +77,8 @@ export function useWorkspaceAccountAndRuleHandlers({
   canPerform,
   requireWritePermission,
   generateUniqueId,
+  syncRevisionRef,
+  onOfflineRevisionAhead,
 }: UseWorkspaceAccountAndRuleHandlersParams) {
   const handleUpdateAccountBalance = (
     accountId: string,
@@ -184,53 +189,84 @@ export function useWorkspaceAccountAndRuleHandlers({
     }
   };
 
-  const handleFlushOfflineQueue = () => {
-    const uname = currentUser?.username;
-    if (!uname) return;
+  const runRevisionAwareOfflineFlush = async (isAutoBackOnline: boolean) => {
+    const scope = resolveUserStorageScope(currentUser);
+    if (!scope) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      showToast({
-        type: 'warning',
-        title: 'Masih Offline',
-        message: 'Tunggu koneksi internet kembali untuk menyinkronkan antrean transaksi.',
-      });
+      if (!isAutoBackOnline) {
+        showToast({
+          type: 'warning',
+          title: 'Masih Offline',
+          message: 'Tunggu koneksi internet kembali untuk menyinkronkan antrean transaksi.',
+        });
+      }
       return;
     }
-    const res = flushOfflineTransactionQueue(uname, (payload) => handleAddTransaction(payload));
+
+    const queued = loadOfflineTransactionQueue(scope, undefined, currentUser?.username);
+    if (queued.length === 0) return;
+
+    // Pre-check server syncRevision before replaying queued offline writes to prevent stale overwrites
+    if (syncRevisionRef && typeof syncRevisionRef.current === 'number') {
+      try {
+        const probe = await fetchSyncRevisionPostgres();
+        if (
+          probe.ok &&
+          typeof probe.syncRevision === 'number' &&
+          probe.syncRevision > syncRevisionRef.current
+        ) {
+          onOfflineRevisionAhead?.({
+            localRevision: syncRevisionRef.current,
+            remoteRevision: probe.syncRevision,
+          });
+          showToast({
+            type: 'warning',
+            title: 'Versi Server Lebih Baru',
+            message:
+              'Data server diperbarui dari perangkat lain saat Anda offline. Memuat versi terbaru terlebih dahulu sebelum mengirim antrean offline.',
+            duration: 6000,
+          });
+          return;
+        }
+      } catch {
+        // Proceed with local flush if revision probe fails transiently
+      }
+    }
+
+    const res = flushOfflineTransactionQueue(
+      scope,
+      (payload) => latestAddTxRef.current(payload),
+      undefined,
+      currentUser?.username
+    );
     setOfflinePendingCount(res.remainingCount);
     if (res.flushedCount > 0) {
       showToast({
         type: 'success',
-        title: 'Antrean Offline Tersinkron',
+        title: isAutoBackOnline
+          ? 'Koneksi Kembali: Antrean Disinkronkan'
+          : 'Antrean Offline Tersinkron',
         message: `${res.flushedCount} transaksi offline berhasil diposting ke buku besar.`,
       });
     }
   };
 
+  const handleFlushOfflineQueue = () => {
+    void runRevisionAwareOfflineFlush(false);
+  };
+
   const latestAddTxRef = useRef(handleAddTransaction);
   latestAddTxRef.current = handleAddTransaction;
+  const latestFlushRef = useRef(runRevisionAwareOfflineFlush);
+  latestFlushRef.current = runRevisionAwareOfflineFlush;
 
   useEffect(() => {
     const onBackOnline = () => {
-      const uname = currentUser?.username;
-      if (!uname) return;
-      const queued = loadOfflineTransactionQueue(uname);
-      if (queued.length > 0) {
-        const res = flushOfflineTransactionQueue(uname, (payload) =>
-          latestAddTxRef.current(payload)
-        );
-        setOfflinePendingCount(res.remainingCount);
-        if (res.flushedCount > 0) {
-          showToast({
-            type: 'success',
-            title: 'Koneksi Kembali: Antrean Disinkronkan',
-            message: `${res.flushedCount} transaksi offline otomatis dicatat ke buku besar.`,
-          });
-        }
-      }
+      void latestFlushRef.current(true);
     };
     window.addEventListener('online', onBackOnline);
     return () => window.removeEventListener('online', onBackOnline);
-  }, [currentUser?.username, monthlyClosings, setOfflinePendingCount]);
+  }, [currentUser?.uid, currentUser?.id, currentUser?.username, monthlyClosings, setOfflinePendingCount]);
 
   const handleAddAccount = (
     name: string,

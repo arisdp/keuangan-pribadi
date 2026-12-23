@@ -54,7 +54,7 @@ interface UseWorkspaceTransactionWorkflowHandlersParams {
   generateUniqueId: (prefix: string) => string;
 }
 
-export function useWorkspaceTransactionWorkflowHandlers({
+export function createWorkspaceTransactionWorkflowHandlers({
   accounts,
   transactions,
   recurringTransactions,
@@ -730,3 +730,5 @@ export function useWorkspaceTransactionWorkflowHandlers({
     handleSaveTransactionReceipt,
   };
 }
+
+export const useWorkspaceTransactionWorkflowHandlers = createWorkspaceTransactionWorkflowHandlers;

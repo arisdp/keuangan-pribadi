@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const browserChannel = process.env.PLAYWRIGHT_CHANNEL || undefined;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -11,6 +13,7 @@ export default defineConfig({
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173',
     trace: 'on-first-retry',
     serviceWorkers: 'block',
+    ...(browserChannel ? { channel: browserChannel } : {}),
   },
   projects: [
     {
@@ -23,8 +26,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173',
-    url: 'http://127.0.0.1:4173',
+    command: 'npx tsx scripts/e2e-express-server.ts',
+    url: 'http://127.0.0.1:4173/api/db/health',
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

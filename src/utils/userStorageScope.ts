@@ -1,4 +1,6 @@
 import { clearAiClientCacheForUser } from './aiClientCache';
+import { clearOfflineQueueForUser } from './offlineQueueEngine';
+import { clearPendingSyncRecovery } from './pendingSyncRecovery';
 
 export interface UserIdentityLike {
   uid?: string | null;
@@ -125,6 +127,8 @@ export function clearUserBrowserCaches(
         window.localStorage.removeItem(`${prefix}${scope}`);
       }
       clearAiClientCacheForUser(scope);
+      clearOfflineQueueForUser(scope);
+      clearPendingSyncRecovery(scope);
 
       const receiptPrefix = `${RECEIPT_OFFLOAD_STORAGE_PREFIX}${scope}:`;
       const receiptKeys: string[] = [];

@@ -24,6 +24,12 @@ import {
 import { toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import { stripSensitiveAccountNumbersForServer } from '../../utils/localAccountNumberVault';
 import {
+  bundleServerReceiptsForBackup,
+  collectServerReceiptKeys,
+  restoreBundledReceiptsFromBackup,
+  type BundledReceiptAttachment,
+} from '../../utils/backupReceiptBundler';
+import {
   Transaction,
   Account,
   CategoryBudget,
@@ -76,6 +82,7 @@ export interface BackupAppDataSnapshot {
   categorizationRules?: CategorizationRule[];
   fxRates?: Record<string, number>;
   uiMode?: string;
+  receiptAttachments?: Record<string, BundledReceiptAttachment>;
 }
 
 export type BackupRestorePayload = Partial<BackupAppDataSnapshot> & Record<string, unknown>;
@@ -103,6 +110,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
   const [passphrase, setPassphrase] = useState<string>('');
   const [showPassphrase, setShowPassphrase] = useState<boolean>(false);
   const [includeSensitiveAccountNumbers, setIncludeSensitiveAccountNumbers] = useState<boolean>(false);
+  const [includeReceiptAttachments, setIncludeReceiptAttachments] = useState<boolean>(true);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [backupSuccessNotice, setBackupSuccessNotice] = useState<string | null>(null);
   const [backupErrorNotice, setBackupErrorNotice] = useState<string | null>(null);
@@ -110,6 +118,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
   const accountsWithLocalNumbersCount = appData.accounts.filter(
     (acc) => typeof acc.accountNumber === 'string' && acc.accountNumber.trim().length > 0
   ).length;
+  const serverReceiptKeysCount = collectServerReceiptKeys(appData.transactions).length;
 
   // Restore states
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
@@ -135,12 +144,28 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
     setIsExporting(true);
     try {
-      const exportData = includeSensitiveAccountNumbers
+      let bundledReceipts: Record<string, BundledReceiptAttachment> | undefined;
+      let receiptNote = '';
+      if (includeReceiptAttachments && serverReceiptKeysCount > 0) {
+        const bundled = await bundleServerReceiptsForBackup(appData.transactions);
+        if (bundled.fetchedCount > 0) {
+          bundledReceipts = bundled.bundledReceipts;
+          receiptNote =
+            bundled.failedKeys.length > 0
+              ? ` Termasuk ${bundled.fetchedCount} foto struk (${bundled.failedKeys.length} gagal dimuat dari server).`
+              : ` Termasuk ${bundled.fetchedCount} foto struk tersimpan di server.`;
+        }
+      }
+
+      const baseExportData = includeSensitiveAccountNumbers
         ? appData
         : {
             ...appData,
             accounts: stripSensitiveAccountNumbersForServer(appData.accounts),
           };
+      const exportData = bundledReceipts
+        ? { ...baseExportData, receiptAttachments: bundledReceipts }
+        : baseExportData;
       const payload = await encryptBackupData(exportData, passphrase, currentUser?.username);
       
       const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -156,7 +181,7 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
       downloadAnchor.click();
       downloadAnchor.remove();
 
-      setBackupSuccessNotice(`Berhasil mengunduh file backup terenkripsi '${filename}'! Simpan kata sandi Anda untuk proses restore.`);
+      setBackupSuccessNotice(`Berhasil mengunduh file backup terenkripsi '${filename}'!${receiptNote} Simpan kata sandi Anda untuk proses restore.`);
     } catch (err: unknown) {
       logger.error('Backup encryption failed');
       setBackupErrorNotice(err instanceof Error ? err.message : 'Gagal mengenkripsi data backup.');
@@ -205,8 +230,33 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
         throw new Error('Struktur data backup tidak valid.');
       }
 
-      onRestoreData(decrypted as BackupRestorePayload);
-      setRestoreSuccessNotice('Data berhasil didekripsi dan dipulihkan sepenuhnya ke dalam aplikasi!');
+      const restoredPayload = { ...(decrypted as BackupRestorePayload) };
+      let receiptRestoreNote = '';
+      if (
+        Array.isArray(restoredPayload.transactions) &&
+        restoredPayload.receiptAttachments &&
+        typeof restoredPayload.receiptAttachments === 'object'
+      ) {
+        const receiptRes = await restoreBundledReceiptsFromBackup(
+          restoredPayload.transactions,
+          restoredPayload.receiptAttachments as Record<string, BundledReceiptAttachment>
+        );
+        restoredPayload.transactions = receiptRes.transactions;
+        delete restoredPayload.receiptAttachments;
+        const totalRestoredReceipts =
+          receiptRes.reuploadedCount + receiptRes.inlineFallbackCount;
+        if (totalRestoredReceipts > 0) {
+          receiptRestoreNote =
+            receiptRes.inlineFallbackCount > 0
+              ? ` (${receiptRes.reuploadedCount} struk diunggah ulang ke server, ${receiptRes.inlineFallbackCount} disimpan lokal).`
+              : ` (${receiptRes.reuploadedCount} foto struk berhasil diunggah ulang ke server).`;
+        }
+      }
+
+      onRestoreData(restoredPayload);
+      setRestoreSuccessNotice(
+        `Data berhasil didekripsi dan dipulihkan sepenuhnya ke dalam aplikasi!${receiptRestoreNote}`
+      );
       
       setTimeout(() => {
         onClose();
@@ -372,6 +422,32 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
                   </p>
                 </div>
               </label>
+
+              {/* Opt-in Toggle for Server-Stored Receipt Images */}
+              {serverReceiptKeysCount > 0 && (
+                <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeReceiptAttachments}
+                    onChange={(e) => setIncludeReceiptAttachments(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                  />
+                  <div className="space-y-0.5 text-xs">
+                    <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                      <FileJson className="h-3.5 w-3.5 text-blue-700 shrink-0" />
+                      <span>Sertakan foto bukti struk tersimpan di server</span>
+                      <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                        {serverReceiptKeysCount} struk
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {includeReceiptAttachments
+                        ? 'Foto struk di server akan diunduh, ikut dienkripsi AES-256-GCM dalam file backup, dan otomatis diunggah ulang saat Restore agar lampiran tidak hilang.'
+                        : 'Hanya referensi struk yang disimpan; foto struk yang tersimpan di server tidak ikut dimasukkan ke file backup.'}
+                    </p>
+                  </div>
+                </label>
+              )}
 
               {/* Passphrase Input */}
               <div className="space-y-1.5">

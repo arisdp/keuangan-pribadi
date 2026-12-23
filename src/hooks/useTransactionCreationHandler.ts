@@ -31,6 +31,7 @@ import {
   enqueueOfflineTransaction,
   loadOfflineTransactionQueue,
 } from '../utils/offlineQueueEngine';
+import { resolveUserStorageScope } from '../utils/userStorageScope';
 import { showToast } from '../utils/toast';
 import type { WorkspacePermissionAction } from '../utils/workspaceEntityEngine';
 
@@ -114,9 +115,12 @@ export function useTransactionCreationHandler({
     }
 
     // Offline capture queue: when browser has no connectivity, save transaction locally and replay once back online
-    if (typeof navigator !== 'undefined' && !navigator.onLine && currentUser?.username) {
-      enqueueOfflineTransaction(currentUser.username, newTx);
-      setOfflinePendingCount(loadOfflineTransactionQueue(currentUser.username).length);
+    const offlineUserScope = resolveUserStorageScope(currentUser);
+    if (typeof navigator !== 'undefined' && !navigator.onLine && offlineUserScope) {
+      enqueueOfflineTransaction(offlineUserScope, newTx, undefined, currentUser?.username);
+      setOfflinePendingCount(
+        loadOfflineTransactionQueue(offlineUserScope, undefined, currentUser?.username).length
+      );
       showToast({
         type: 'info',
         title: 'Disimpan di Antrean Offline',

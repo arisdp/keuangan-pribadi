@@ -1,14 +1,15 @@
-const ENCRYPTION_PREFIX = 'NW_ENC_V1:';
-const SECRET_SALT = 'NusantaraWealth#2026!VaultKey';
+const OBFUSCATION_PREFIX = 'NW_ENC_V1:';
+const OBFUSCATION_SALT = 'NusantaraWealth#2026!VaultKey';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-const getDerivedKeyBytes = (): Uint8Array => {
-  const originPart = typeof window !== 'undefined' && window.location?.origin
-    ? window.location.origin
-    : 'nusantara-wealth-app';
-  return textEncoder.encode(`${SECRET_SALT}::${originPart}`);
+const getDerivedMaskBytes = (): Uint8Array => {
+  const originPart =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'nusantara-wealth-app';
+  return textEncoder.encode(`${OBFUSCATION_SALT}::${originPart}`);
 };
 
 const bytesToBase64 = (bytes: Uint8Array): string => {
@@ -30,13 +31,19 @@ const base64ToBytes = (base64: string): Uint8Array => {
 };
 
 /**
- * Mengenkripsi string plaintext menggunakan rolling XOR cipher + UTF-8 Base64.
+ * Applies lightweight client-side obfuscation (XOR + Base64) for non-sensitive UI metadata
+ * stored in localStorage.
+ *
+ * SECURITY NOTICE: This is NOT cryptographic encryption and MUST NEVER be used to store
+ * credentials, session tokens, or authoritative financial records. Real cryptographic
+ * confidentiality lives in PostgreSQL TLS/field encryption and Web Crypto AES-256-GCM
+ * (`src/utils/cryptoBackup.ts`).
  */
 export const encryptStorageValue = (plainText: string): string => {
   if (!plainText) return plainText;
   try {
     const inputBytes = textEncoder.encode(plainText);
-    const keyBytes = getDerivedKeyBytes();
+    const keyBytes = getDerivedMaskBytes();
     const outBytes = new Uint8Array(inputBytes.length);
 
     for (let i = 0; i < inputBytes.length; i++) {
@@ -45,25 +52,25 @@ export const encryptStorageValue = (plainText: string): string => {
       outBytes[i] = inputBytes[i] ^ keyByte ^ mix;
     }
 
-    return `${ENCRYPTION_PREFIX}${bytesToBase64(outBytes)}`;
+    return `${OBFUSCATION_PREFIX}${bytesToBase64(outBytes)}`;
   } catch {
     return plainText;
   }
 };
 
 /**
- * Mendekripsi string terenkripsi dari LocalStorage.
- * Mendukung fallback aman jika data lama belum terenkripsi.
+ * Decodes values written by `encryptStorageValue`, preserving transparent fallback
+ * for plain unprefixed localStorage entries.
  */
 export const decryptStorageValue = (storedValue: string): string => {
-  if (!storedValue || !storedValue.startsWith(ENCRYPTION_PREFIX)) {
+  if (!storedValue || !storedValue.startsWith(OBFUSCATION_PREFIX)) {
     return storedValue;
   }
 
   try {
-    const payload = storedValue.slice(ENCRYPTION_PREFIX.length);
+    const payload = storedValue.slice(OBFUSCATION_PREFIX.length);
     const cipherBytes = base64ToBytes(payload);
-    const keyBytes = getDerivedKeyBytes();
+    const keyBytes = getDerivedMaskBytes();
     const outBytes = new Uint8Array(cipherBytes.length);
 
     for (let i = 0; i < cipherBytes.length; i++) {
@@ -79,7 +86,9 @@ export const decryptStorageValue = (storedValue: string): string => {
 };
 
 /**
- * Pembungkus LocalStorage terenkripsi untuk melindungi data keuangan di perangkat publik.
+ * Lightweight browser localStorage wrapper reserved strictly for non-sensitive UI state
+ * (active profile display metadata, onboarding flags, and client diagnostics).
+ * Never store passwords, bearer tokens, or sensitive financial secrets here.
  */
 export const secureStorage = {
   getItem(key: string): string | null {
@@ -96,10 +105,10 @@ export const secureStorage = {
   setItem(key: string, value: string): void {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
-      const encrypted = encryptStorageValue(value);
-      window.localStorage.setItem(key, encrypted);
+      const encoded = encryptStorageValue(value);
+      window.localStorage.setItem(key, encoded);
     } catch {
-      // Abaikan error kuota penyimpanan secara aman
+      // Ignore storage quota errors safely
     }
   },
 
@@ -108,25 +117,21 @@ export const secureStorage = {
       if (typeof window === 'undefined' || !window.localStorage) return;
       window.localStorage.removeItem(key);
     } catch {
-      // Abaikan
+      // Ignore storage errors safely
     }
   },
 
   getJSON<T>(key: string, fallback: T): T {
     try {
-      const decrypted = this.getItem(key);
-      if (!decrypted) return fallback;
-      return JSON.parse(decrypted) as T;
+      const decoded = this.getItem(key);
+      if (!decoded) return fallback;
+      return JSON.parse(decoded) as T;
     } catch {
       return fallback;
     }
   },
 
-  setJSON<T>(key: string, data: T): void {
-    try {
-      this.setItem(key, JSON.stringify(data));
-    } catch {
-      // Abaikan
-    }
+  setJSON(key: string, value: unknown): void {
+    this.setItem(key, JSON.stringify(value));
   },
 };

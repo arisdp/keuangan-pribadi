@@ -1,8 +1,38 @@
 # Audit Nusantara Wealth v2.8: Master Kategori Tunggal (Zero COA), Konsistensi Lintas Laporan, & Riwayat Evolusi v2.0 sampai v2.8
 
-> **Tanggal pembaruan audit terbaru:** 23 Desember 2026 (v2.8 + Sprint 1 sampai 3 + Penuntasan Tahap 1 Zero-COA, Tahap 2 Keandalan Data + Kualitas Kode, & Tahap 3 Dekomposisi Monolit + Perapian Proyek + Uji Kontrak HTTP)
-> **Verifikasi Akhir:** `npm run lint` (`tsc --noEmit` `"strict": true` & `"noUnusedLocals": true` + **ESLint 9** `@typescript-eslint/no-explicit-any`, `react-hooks`, `jsx-a11y`: 0 error, 0 warning) · `npm test` (52 berkas test, 229/229 lulus) · `npm audit --omit=dev --audit-level=high` (0 kerentanan tinggi/kritis) · `npm run build` (exit 0, `App-*.js < 250 kB`, 0 berkas yatim).
+> **Tanggal pembaruan audit terbaru:** 23 Desember 2026 (v2.8 + Sprint 1 sampai 3 + Penuntasan Tahap 1 sampai Tahap 5 Penuh)
+> **Verifikasi Akhir:** `npm run lint` (`tsc --noEmit` `"strict": true` & `"noUnusedLocals": true` + **ESLint 9** `@typescript-eslint/no-explicit-any`, `react-hooks`, `jsx-a11y`: 0 error, 0 warning, **0 `eslint-disable`**) · `npm test` (56 berkas test, 240/240 lulus) · `playwright test` (8/8 lulus di Desktop Chrome & Mobile Pixel 5 terhadap server Express nyata) · `npm audit --omit=dev --audit-level=high` (0 kerentanan tinggi/kritis) · `npm run build` (exit 0, entry `index-*.js 11,9 kB`, `LoginScreen` lazy `21,6 kB` tanpa `vendor-motion`, `vendor-react` & `icon-catalog` terpisah, 0 berkas yatim, 0 aset bocor ke `dist/`).
 > **Jaminan Data Eksisting:** Migrasi SQL berversi `004` (`category_single_reference_columns`) & `005` (`cloud_snapshots_and_quick_add_presets`) + migrasi aplikasi idempoten `categoryMigrationEngine` (v1) menjaga 100% data PostgreSQL dan berkas backup lama tetap utuh tanpa `DROP TABLE`/`DROP COLUMN` destruktif.
+
+### Pembaruan Penuntasan Tahap 5: Optimasi Bundel Login, Dekomposisi Mesin & Server, `WorkspaceContext`, Uji Ekspor/Handler, & E2E Server Express Nyata (23 Desember 2026)
+1. **Pemangkasan Bundel Entry Login & Nol `eslint-disable` Repo-Wide**:
+   - Memuat `LoginScreen` secara malas (`lazyWithRetry`) di `AppShell.tsx`, menghapus `motion/react` (`138 kB` `vendor-motion` terlepas dari layar login) dan impor barrel `apiClient` dari `LoginScreen.tsx`, serta memisahkan `vendor-react` dan `icon-catalog` (`src/utils/iconRegistry.ts`) di `vite.config.ts` sehingga entry `index-*.js` turun menjadi `11,91 kB` (`4,68 kB` gzip).
+   - Menghapus satu-satunya komentar `eslint-disable` tersisa di `AiCategoryCleanupModal.tsx` sehingga seluruh repositori (`src/` dan `server.ts`) bersih dengan **`0` `eslint-disable`**.
+2. **Dekomposisi `src/utils/accountingEngine.ts` (`3.039` -> `1.171` baris)**:
+   - Memecah mesin inti menjadi 4 submodule asiklik di `src/utils/accounting/` (`ledgerDateUtils.ts`, `accountBalanceEngine.ts`, `fixedAssetEngine.ts`, `ledgerIntegrityEngine.ts`) dengan re-ekspor penuh dari `accountingEngine.ts` agar 100% kompatibel mundur.
+3. **Dekomposisi `src/server/syncRoutes.ts` (`2.294` -> `369` baris)**:
+   - Memecah rute sinkronisasi menjadi 5 modul backend terfokus (`syncPayloadUtils.ts`, `syncReadHydration.ts`, `syncCoreLedgerWriters.ts`, `syncMasterAndAuditWriters.ts`, dan `syncLegacyJournalWriter.ts` yang mengisolasi penuh jalur pasif kompatibilitas jurnal lama).
+4. **Penambahan `WorkspaceContext` & Pemecahan 4 Tab UI Berat**:
+   - Membuat `src/context/WorkspaceContext.tsx` (`WorkspaceDataContext`, `WorkspaceActionsContext`, `WorkspaceProvider`, `useWorkspaceData`, `useWorkspaceActions`) dan memasangnya pada akar workspace terautentikasi di `src/App.tsx`.
+   - Memecah sub-komponen mandiri dari 4 tab besar: `InvestmentInstrumentActionModals.tsx` (`InvestmentTab.tsx`: `2.700 -> 2.112` baris), `DashboardCashFlowCalendarSection.tsx` (`DashboardTab.tsx`: `2.636 -> 2.200` baris), `ReportsBalanceSheetSection.tsx` (`ReportsTab.tsx`: `2.625 -> 2.120` baris), dan `AiComparisonAndTrendResults.tsx` (`AiAnalysisTab.tsx`: `2.892 -> 2.358` baris).
+5. **Penguatan Cakupan Unit Test Ekspor & Handler (`56` berkas, `240/240` lulus)**:
+   - Menambahkan `src/utils/exportFinancialReports.test.ts` (verifikasi keselarasan 1-to-1 ringkasan bulanan & CSV Laba-Rugi/Neraca/Arus Kas/Anggaran + memperbaiki `stripLegacyCoaBracket` di `categoryHierarchy.ts` untuk awalan bracket `[5100] `) dan `src/hooks/workspaceHandlers.test.ts` (verifikasi impor mutasi, kunci periode, edit/hapus/transfer saldo, RBAC hanya-baca, talangan, `WorkspaceProvider`, serta render tombol pencabutan sesi di `AccountSecurityModal`).
+6. **Upgrade Playwright E2E terhadap Server Express Nyata (Bebas Mock API)**:
+   - Menambahkan server E2E Express lokal `scripts/e2e-express-server.ts` (melayani `dist/` dengan middleware asli `requestContext`, `httpCompression`, header keamanan & CSP ketat, `sessionGuard`, `rbacMiddleware`, dan skema Zod `requestSchemas`), menghubungkannya ke `playwright.config.ts`, serta menambahkan `e2e/real-express-flows.spec.ts` yang menguji login nyata, simpan Catat Cepat persisten lintas *reload*, Neraca Saldo, dan `POST /api/db/auth/revoke-all-sessions` tanpa mock `page.route`.
+
+### Pembaruan Penuntasan Tahap 4: Ketahanan Data, Pemulihan Tutup Tab > 60 KB, Backup Struk, Keamanan Sesi, & Observabilitas (23 Desember 2026)
+1. **Pembersihan Aset Bocor & Penyatuan Sumber Skema SQL**:
+   - Menghapus folder `public/assets/aistudio/` (333 KB tangkapan layar yang sebelumnya ikut tersalin ke `dist/assets/aistudio/`), menghapus dua skema SQL usang yang tidak sinkron (`schema.sql` root dan `db/schema.sql`, menyatukan sumber kebenaran ke `src/db/schema.ts` + `schemaMigration.ts` + `versionedMigrations.ts`), menghapus folder `anti-slop/` sementara di root, serta menghapus sisa `coaCode` dari fixture `e2e/core-flows.spec.ts`.
+2. **Pemulihan Sinkronisasi Tutup Tab > 60 KB (`src/utils/pendingSyncRecovery.ts`)**:
+   - Menutup celah kehilangan data saat `syncToPostgresKeepalive` melebihi batas browser 60 KB (`fetch` non-keepalive dibatalkan saat `pagehide`/`beforeunload`): payload dirty otomatis distaging per `userId` ke penyimpanan lokal + IndexedDB, lalu dievaluasi dan dipulihkan (atau memicu deteksi konflik revisi secara aman) saat sesi berikutnya terhidrasi di `usePostgresDebouncedSync.ts`, serta dibersihkan otomatis saat sinkronisasi berhasil atau logout.
+3. **Backup & Restore Foto Struk Server Portabel (`src/utils/backupReceiptBundler.ts`, `BackupDataModal.tsx`)**:
+   - Ekspor backup terenkripsi AES-256-GCM kini otomatis mengunduh foto struk yang tersimpan di `/api/db/receipts`, membundelnya terenkripsi di dalam file backup, lalu mengunggah ulang struk dan memperbarui `receiptStorageKey` (dengan fallback inline aman bila offline) saat Restore agar lampiran struk tidak pernah putus lintas akun/server.
+4. **Isolasi Antrean Offline per `userId` & Pre-Check `syncRevision`**:
+   - Meningkatkan `offlineQueueEngine.ts` ke kunci terisolasi per `userId` (`fin_offline_tx_queue_v2:${userScope}` + IndexedDB per pengguna), migrasi transparan dari `v1`, pembersihan penuh saat logout lewat `clearUserBrowserCaches`, serta pengecekan `fetchSyncRevisionPostgres()` sebelum me-flush antrean offline di `useWorkspaceAccountAndRuleHandlers.ts`.
+5. **Kontrol Sesi Multi-Perangkat, Kejujuran `secureStorage`, & Korelasi `X-Request-Id`**:
+   - Menambahkan middleware korelasi `X-Request-Id` (`src/server/requestContext.ts`) di `server.ts`, mendaftarkan `requestId` di `dbLogger.ts`, dan menangkapnya di `src/api/httpCore.ts` (`getLastApiRequestId` + `logClientInteraction`).
+   - Menambahkan endpoint `POST /api/db/auth/revoke-all-sessions` di `src/server/authRoutes.ts`, klien `revokeAllSessionsPostgres()` di `src/api/authApi.ts`, dan tombol **"Keluar dari Semua Perangkat Lain"** di `AccountSecurityModal.tsx`.
+   - Memperbarui dokumentasi dan komentar `src/utils/secureStorage.ts` agar jujur menyatakan perannya sebagai obfuskasi ringan metadata UI non-sensitif (bukan enkripsi kriptografi).
 
 ### Pembaruan Penuntasan Tahap 3: Dekomposisi Monolit, Pemangkasan Bundel, Perapian Struktur Proyek, & Uji Kontrak HTTP Nyata (23 Desember 2026)
 1. **Perapian Struktur File Proyek & Pembersihan Root**:

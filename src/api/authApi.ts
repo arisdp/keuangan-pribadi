@@ -252,6 +252,55 @@ export const logoutUserPostgres = async (): Promise<{ success: boolean }> => {
   return { success: result.ok };
 };
 
+export interface RevokeAllSessionsResponse {
+  success: boolean;
+  tokenVersion?: number;
+  keptCurrentSession?: boolean;
+  sessionToken?: string;
+  message?: string;
+}
+
+export const revokeAllSessionsPostgres = async (
+  keepCurrentSession = true
+): Promise<RevokeAllSessionsResponse> => {
+  const result = await apiFetchJson<RevokeAllSessionsResponse>(
+    '/api/db/auth/revoke-all-sessions',
+    {
+      method: 'POST',
+      headers: buildSecureDbHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ keepCurrentSession }),
+    },
+    'Gagal mencabut sesi perangkat lain.'
+  );
+
+  if (!result.ok || !result.data?.success) {
+    const intercepted = result.error || sanitizeApiErrorResponse({ status: result.status });
+    logClientInteraction({
+      action: 'POST /api/db/auth/revoke-all-sessions',
+      status: 'FAILURE',
+      statusCode: result.status || undefined,
+      message: intercepted.userMessage,
+      errorCode: intercepted.errorCode,
+    });
+    throw new Error(intercepted.userMessage);
+  }
+
+  if (keepCurrentSession && typeof result.data.sessionToken === 'string') {
+    setInMemorySessionToken(result.data.sessionToken);
+  } else if (!keepCurrentSession) {
+    clearInMemorySessionToken();
+  }
+
+  logClientInteraction({
+    action: 'POST /api/db/auth/revoke-all-sessions',
+    status: 'SUCCESS',
+    statusCode: result.status,
+    message: result.data.message || 'Sesi perangkat lain berhasil dicabut',
+  });
+
+  return result.data;
+};
+
 export const changePasswordPostgres = async (
   currentPassword: string,
   newPassword: string

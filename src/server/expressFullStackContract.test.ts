@@ -7,6 +7,7 @@ import {
   createHttpCompressionMiddleware,
   getProductionCspHeader,
 } from './httpCompression';
+import { createRequestIdMiddleware } from './requestContext';
 import {
   createSessionAuthMiddleware,
   type AuthenticatedExpressRequest,
@@ -28,12 +29,15 @@ import { signSessionToken } from './security';
 import {
   clearInMemorySessionToken,
   getInMemorySessionToken,
+  getLastApiRequestId,
   setApiOriginOverride,
+  setInMemorySessionToken,
 } from '../api/httpCore';
 import {
   fetchCurrentSessionUser,
   loginUserPostgres,
   logoutUserPostgres,
+  revokeAllSessionsPostgres,
 } from '../api/authApi';
 import {
   fetchSyncRevisionPostgres,
@@ -108,6 +112,7 @@ async function startContractTestServer(): Promise<ContractTestServer> {
 
   const app = express();
   app.disable('x-powered-by');
+  app.use(createRequestIdMiddleware());
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -187,6 +192,31 @@ async function startContractTestServer(): Promise<ContractTestServer> {
 
   router.post('/auth/logout', (_req, res) => {
     res.json({ success: true });
+  });
+
+  router.post('/auth/revoke-all-sessions', (req: AuthenticatedExpressRequest, res) => {
+    const user = req.userId ? usersById.get(req.userId) : null;
+    if (!user) {
+      return res.status(401).json({ error: 'Sesi tidak ditemukan.', code: 'AUTH_SESSION_REQUIRED' });
+    }
+    const keepCurrentSession =
+      (req.body as { keepCurrentSession?: unknown } | undefined)?.keepCurrentSession !== false;
+    user.tokenVersion += 1;
+    const freshToken = keepCurrentSession
+      ? signSessionToken({
+          userId: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          email: user.email,
+          tokenVersion: user.tokenVersion,
+        })
+      : undefined;
+    return res.json({
+      success: true,
+      tokenVersion: user.tokenVersion,
+      keptCurrentSession: keepCurrentSession,
+      ...(freshToken ? { sessionToken: freshToken } : {}),
+    });
   });
 
   router.get('/auth/me', (req: AuthenticatedExpressRequest, res) => {
@@ -441,8 +471,10 @@ test('Full-Stack HTTP Contract: security headers and Brotli/Gzip compression ove
   try {
     const brResp = await rawHttpGet(`${srv.baseUrl}/api/db/health`, {
       'Accept-Encoding': 'br, gzip',
+      'X-Request-Id': 'req-contract-12345',
     });
     assert.equal(brResp.status, 200);
+    assert.equal(brResp.headers['x-request-id'], 'req-contract-12345');
     assert.equal(brResp.headers['x-frame-options'], 'DENY');
     assert.equal(brResp.headers['x-content-type-options'], 'nosniff');
     const csp = String(brResp.headers['content-security-policy'] || '');
@@ -478,10 +510,28 @@ test('Full-Stack HTTP Contract: real apiClient auth, sync-revision, CRUD, Zod 40
     assert.equal(loginRes?.user?.role, 'owner');
     assert.ok(getInMemorySessionToken(), 'loginUserPostgres must hydrate in-memory bearer token');
 
-    // 2. Verify /auth/me & /sync-revision via real client
+    // 2. Verify /auth/me, X-Request-Id capture, & /sync-revision via real client
     const me = await fetchCurrentSessionUser();
     assert.equal(me.authenticated, true);
     assert.equal(me.user?.username, 'owner_test');
+    assert.ok(getLastApiRequestId(), 'httpCore must capture X-Request-Id correlation header');
+
+    const oldDeviceToken = getInMemorySessionToken();
+    assert.ok(oldDeviceToken);
+
+    // 2b. Revoke all other devices while keeping current device logged in with bumped tokenVersion
+    const revokeRes = await revokeAllSessionsPostgres(true);
+    assert.equal(revokeRes.success, true);
+    assert.equal(revokeRes.tokenVersion, 2);
+    const currentDeviceToken = getInMemorySessionToken();
+    assert.ok(currentDeviceToken && currentDeviceToken !== oldDeviceToken);
+
+    // Confirm old device token is now immediately rejected (401 SESSION_REVOKED), then restore current device token
+    setInMemorySessionToken(oldDeviceToken);
+    const oldDeviceProbe = await fetchSyncRevisionPostgres();
+    assert.equal(oldDeviceProbe.ok, false);
+    assert.equal(oldDeviceProbe.isUnauthorized, true);
+    setInMemorySessionToken(currentDeviceToken);
 
     const rev1 = await fetchSyncRevisionPostgres();
     assert.equal(rev1.ok, true);
@@ -555,7 +605,7 @@ test('Full-Stack HTTP Contract: real apiClient auth, sync-revision, CRUD, Zod 40
     assert.equal(deleted.syncRevision, 4);
 
     // 7. Token revocation (tokenVersion bumped on server -> 401 clears client session token)
-    srv.usersById.get('user-owner-1')!.tokenVersion = 2;
+    srv.usersById.get('user-owner-1')!.tokenVersion += 1;
     const revokedProbe = await fetchSyncRevisionPostgres();
     assert.equal(revokedProbe.ok, false);
     assert.equal(revokedProbe.isUnauthorized, true);

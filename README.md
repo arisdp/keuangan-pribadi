@@ -88,7 +88,7 @@ Penjelasan teknis lengkap untuk pengembang tersedia di [Indeks Dokumentasi Tekni
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Motion, Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons.
 - **Sistem Desain**: Light-first dengan sidebar gelap (`#0F172A`), tipografi Plus Jakarta Sans, Commissioner, dan IBM Plex Mono (`tabular-nums`), terdokumentasi di [DESIGN.md](./DESIGN.md).
 - **Backend**: Express.js modular (`server.ts`, `src/server/*`), validasi skema payload **Zod** (`src/server/requestSchemas.ts`, `HTTP 400 VALIDATION_ERROR`), autentikasi cookie `HttpOnly`, proteksi CSRF, pembatasan laju (*rate limiter*), kompresi respons Brotli/Gzip (`src/server/httpCompression.ts`), cache `immutable` untuk aset `/assets/*`, header `X-Frame-Options: DENY`, dan strict CSP (`script-src 'self'`, `frame-ancestors 'none'`).
-- **Kualitas Kode & Struktur Modular**: TypeScript ketat (`strict: true`, `noUnusedLocals: true`, `0` tipe `any` eksplisit), **ESLint 9** (`@typescript-eslint`, `react-hooks`, `jsx-a11y`), klien API modular di `src/api/*`, hook domain di `src/hooks/*`, komponen terpecah per fitur (`src/components/layout/`, `reports/closing/`, `debt/`, `transactions/`), serta chunk produksi `App-*.js` ramping (`< 250 kB`) berkat *lazy loading* data contoh dan pemisahan `core-finance-engine`.
+- **Kualitas Kode & Struktur Modular**: TypeScript ketat (`strict: true`, `noUnusedLocals: true`, `0` tipe `any` eksplisit, `0` `eslint-disable`), **ESLint 9** (`@typescript-eslint`, `react-hooks`, `jsx-a11y`), klien API modular di `src/api/*`, `WorkspaceContext` di `src/context/WorkspaceContext.tsx`, mesin akuntansi modular di `src/utils/accounting/*`, router sinkronisasi server modular di `src/server/sync*.ts`, hook domain di `src/hooks/*`, komponen terpecah per fitur (`src/components/layout/`, `reports/closing/`, `debt/`, `transactions/`, `investments/`, `dashboard/`, `ai/`), bundel awal Login ramping (`index-*.js` `11,9 kB`, `LoginScreen` lazy tanpa `vendor-motion`, serta `vendor-react` dan `icon-catalog` terpisah), dan pengujian E2E Playwright terhadap server Express nyata (`scripts/e2e-express-server.ts`).
 - **Database**: Neon PostgreSQL (`pg` + SSL), Drizzle ORM (21 tabel skema + migrasi SQL berversi `001` sampai `005`).
 - **AI & Dokumen**: `@google/genai` (23 endpoint AI dengan estimasi lokal jika API key belum diatur), `pdfjs-dist` (ekstraksi e-statement PDF lokal), `write-excel-file` (ekspor Excel 8-sheet), `jspdf` dan `html2canvas` (ekspor PDF), serta PWA Service Worker + antrean offline IndexedDB.
 
@@ -105,10 +105,10 @@ Penjelasan teknis lengkap untuk pengembang tersedia di [Indeks Dokumentasi Tekni
 
 ## Keamanan & Cadangan Data
 
-- **Sesi & Password**: autentikasi menggunakan cookie sesi `nw_session` bertanda tangan HMAC-SHA256 (`HttpOnly; SameSite=Lax; Secure` di produksi) dengan pencabutan sesi saat ganti password, kode pemulihan 1x pakai, dan hashing password `crypto.scrypt` asinkron.
-- **Isolasi Data**: setiap query database difilter ketat per pengguna dengan kontrol peran (`owner`, `finance`, `auditor`) dan penyamaran log sensitif.
-- **Backup Terenkripsi**: pengguna bisa mengunduh dan memulihkan seluruh data ke file JSON terenkripsi PBKDF2 + AES-GCM-256 melalui menu Backup & Restore.
-- **Antrean Offline PWA**: pencatatan transaksi saat koneksi terputus ditampung sementara di IndexedDB dan dikirim ulang saat perangkat kembali online.
+- **Sesi & Password**: autentikasi menggunakan cookie sesi `nw_session` bertanda tangan HMAC-SHA256 (`HttpOnly; SameSite=Lax; Secure` di produksi) dengan tombol **Keluar dari Semua Perangkat Lain** (`POST /api/db/auth/revoke-all-sessions`), pencabutan sesi saat ganti password, kode pemulihan 1x pakai, dan hashing password `crypto.scrypt` asinkron.
+- **Isolasi Data & Korelasi Log**: setiap query database difilter ketat per pengguna dengan kontrol peran (`owner`, `finance`, `auditor`), header korelasi `X-Request-Id` antar klien dan server, serta penyamaran log sensitif.
+- **Backup Terenkripsi Portabel**: pengguna bisa mengunduh dan memulihkan seluruh data beserta foto struk tersimpan di server ke file JSON terenkripsi PBKDF2 + AES-GCM-256 melalui menu Backup & Restore.
+- **Antrean Offline PWA & Pemulihan Tutup Tab**: pencatatan transaksi saat koneksi terputus diisolasi per akun (`userId`), dicek revisi server sebelum dikirim ulang, dan perubahan tertunda saat menutup tab berukuran besar (`> 60 KB`) otomatis diamankan lalu dipulihkan pada sesi berikutnya.
 
 ---
 
@@ -139,7 +139,7 @@ SESSION_SECRET="minimal-32-karakter-acak-untuk-cookie-sesi"
 # Server development pada http://localhost:3000
 npm run dev
 
-# Cek tipe TypeScript ketat + ESLint (TS, React Hooks, a11y) dan jalankan 52 berkas test
+# Cek tipe TypeScript ketat + ESLint (TS, React Hooks, a11y, 0 eslint-disable) dan jalankan 56 berkas test
 npm run lint
 npm test
 
@@ -167,7 +167,7 @@ npm start
 | :--- | :--- | :--- |
 | `GET` | `/api/health`, `/api/ready`, `/api/db/health` | Status server, kesiapan layanan, dan koneksi database |
 | `POST` | `/api/db/auth/register`, `/login` | Registrasi dan login dengan cookie `nw_session` `HttpOnly` |
-| `GET` / `POST` | `/api/db/auth/me`, `/logout`, `/change-password`, `/forgot-password` | Cek sesi, keluar, ganti kata sandi, dan pemulihan akun |
+| `GET` / `POST` | `/api/db/auth/me`, `/logout`, `/revoke-all-sessions`, `/change-password`, `/forgot-password` | Cek sesi, keluar, cabut semua sesi perangkat lain, ganti kata sandi, dan pemulihan akun |
 | `GET` / `POST` | `/api/db/sync` | Muat dan sinkronkan data keuangan per domain, dengan pengecekan kunci periode (`422`) dan revisi (`409`) |
 | `GET` / `POST` / `PATCH` / `DELETE` | `/api/db/transactions` | Daftar transaksi berpaginasi (termasuk filter `categoryId`) serta tambah, ubah, dan hapus transaksi |
 | `POST` / `GET` / `DELETE` | `/api/db/receipts` | Unggah, baca, dan hapus lampiran struk (JPEG/PNG/WebP, maks 2 MB) |

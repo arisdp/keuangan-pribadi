@@ -1478,6 +1478,7 @@ export function groupUnifiedCategoryOptions(
  */
 export function stripLegacyCoaBracket(categoryName: string): string {
   return String(categoryName || '')
+    .replace(/^\s*\[\d{4}(?:\/\d{4})?\]\s*/g, '')
     .replace(/\s*\[\d{4}(?:\/\d{4})?\]\s*$/g, '')
     .trim();
 }

@@ -1,11 +1,13 @@
 import { Suspense, useState } from 'react';
-import { LoginScreen } from './components/layout/LoginScreen';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { secureStorage } from './utils/secureStorage';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { PENDING_INITIAL_SEED_STORAGE_KEY } from './utils/authSessionConstants';
 import { User } from './types';
 
+const LoginScreen = lazyWithRetry<{
+  onLoginSuccess: (user: User, dataChoice: 'empty' | 'sample', isNewRegistration?: boolean) => void;
+}>(() => import('./components/layout/LoginScreen').then((m) => ({ default: m.LoginScreen })));
 const AuthenticatedApp = lazyWithRetry<{ onLogout?: () => void }>(() => import('./App'));
 
 export { PENDING_INITIAL_SEED_STORAGE_KEY };
@@ -58,7 +60,20 @@ export function AppShell() {
   if (!hasSession) {
     return (
       <ErrorBoundary fallbackTitle="Layar Autentikasi Nusantara Wealth">
-        <LoginScreen onLoginSuccess={handleLoginSuccess} />
+        <Suspense
+          fallback={
+            <div className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center gap-3 p-6 text-slate-700 font-sans">
+              <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-display font-bold flex items-center justify-center">
+                N
+              </div>
+              <p className="text-sm font-medium text-slate-600">
+                Memuat halaman masuk Nusantara Wealth...
+              </p>
+            </div>
+          }
+        >
+          <LoginScreen onLoginSuccess={handleLoginSuccess} />
+        </Suspense>
       </ErrorBoundary>
     );
   }

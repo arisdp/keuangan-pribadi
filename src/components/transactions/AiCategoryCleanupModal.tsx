@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { CategoryBudget, Transaction } from '../../types';
 import { CategoryNode, flattenCategoryHierarchy } from '../../categoryHierarchy';
-import { apiFetch } from '../../apiClient';
+import { apiFetch } from '../../api/httpCore';
 import { logger } from '../../utils/logger';
 
 interface CleanupSuggestionItem {
@@ -38,17 +38,9 @@ export const AiCategoryCleanupModal: React.FC<AiCategoryCleanupModalProps> = ({
   const [isAnalyzingCleanup, setIsAnalyzingCleanup] = useState<boolean>(false);
   const [cleanupSuggestions, setCleanupSuggestions] = useState<CleanupSuggestionItem[]>([]);
   const [cleanupSuccessNotice, setCleanupSuccessNotice] = useState<string | null>(null);
+  const hasAutoTriggeredRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    if (isOpen && cleanupSuggestions.length === 0 && uncategorizedTransactions.length > 0 && !isAnalyzingCleanup) {
-      void handleRunCleanupAI();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  const handleRunCleanupAI = async () => {
+  const handleRunCleanupAI = useCallback(async () => {
     if (uncategorizedTransactions.length === 0) return;
     setIsAnalyzingCleanup(true);
     setCleanupSuccessNotice(null);
@@ -171,7 +163,31 @@ export const AiCategoryCleanupModal: React.FC<AiCategoryCleanupModalProps> = ({
     } finally {
       setIsAnalyzingCleanup(false);
     }
-  };
+  }, [budgets, masterCategories, transactions, uncategorizedTransactions]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      hasAutoTriggeredRef.current = false;
+      return;
+    }
+    if (
+      !hasAutoTriggeredRef.current &&
+      cleanupSuggestions.length === 0 &&
+      uncategorizedTransactions.length > 0 &&
+      !isAnalyzingCleanup
+    ) {
+      hasAutoTriggeredRef.current = true;
+      void handleRunCleanupAI();
+    }
+  }, [
+    cleanupSuggestions.length,
+    handleRunCleanupAI,
+    isAnalyzingCleanup,
+    isOpen,
+    uncategorizedTransactions.length,
+  ]);
+
+  if (!isOpen) return null;
 
   const handleApplyCleanupBatch = () => {
     const selectedUpdates = cleanupSuggestions

@@ -93,9 +93,9 @@ export function useMasterConfigState(userScope?: string | null, legacyUsername?:
       if (savedUiMode === 'personal' || savedUiMode === 'advanced') {
         setUiMode(savedUiMode);
       }
-      const offlineKey = legacyUsername || scopeKey;
-      setOfflinePendingCount(loadOfflineTransactionQueue(offlineKey).length);
-      void hydrateOfflineQueueFromIndexedDb(offlineKey).then((items) => {
+      const offlineKey = userScope || legacyUsername || scopeKey;
+      setOfflinePendingCount(loadOfflineTransactionQueue(offlineKey, undefined, legacyUsername).length);
+      void hydrateOfflineQueueFromIndexedDb(offlineKey, undefined, legacyUsername).then((items) => {
         setOfflinePendingCount(items.length);
       });
     } catch {

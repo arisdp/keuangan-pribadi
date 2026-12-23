@@ -1,5 +1,11 @@
 import { showToast } from '../utils/toast';
 import {
+  clearPendingSyncRecovery,
+  KEEPALIVE_SAFE_BYTE_LIMIT,
+  measureUtf8ByteLength,
+  savePendingSyncRecovery,
+} from '../utils/pendingSyncRecovery';
+import {
   apiFetch,
   apiFetchJson,
   buildSecureDbHeaders,
@@ -289,6 +295,8 @@ export const syncToPostgres = async (
       });
     }
 
+    clearPendingSyncRecovery(userId.trim());
+
     return {
       success: true,
       fallback: false,
@@ -311,15 +319,30 @@ export const syncToPostgresKeepalive = (
   if (!userId || typeof userId !== 'string' || !userId.trim()) {
     return false;
   }
-  const sanitizedData = attachUserIdToSyncCollections(data, userId.trim());
+  const cleanUserId = userId.trim();
+  const sanitizedData = attachUserIdToSyncCollections(data, cleanUserId);
 
   try {
     const serialized = JSON.stringify(sanitizedData);
-    const byteLength =
-      typeof TextEncoder !== 'undefined'
-        ? new TextEncoder().encode(serialized).length
-        : serialized.length;
-    const useKeepalive = byteLength <= 60_000;
+    const byteLength = measureUtf8ByteLength(serialized);
+    const useKeepalive = byteLength <= KEEPALIVE_SAFE_BYTE_LIMIT;
+
+    if (!useKeepalive) {
+      // Browser silently cancels non-keepalive fetch() on tab close when payload > 60 KB.
+      // Stage a user-scoped recovery snapshot synchronously so next launch replays or reconciles it safely.
+      savePendingSyncRecovery({
+        userId: cleanUserId,
+        expectedRevision:
+          typeof sanitizedData.expectedRevision === 'number'
+            ? sanitizedData.expectedRevision
+            : null,
+        dirtyDomains: Array.isArray(sanitizedData.dirtyDomains)
+          ? sanitizedData.dirtyDomains.map(String)
+          : [],
+        byteLength,
+        syncBody: sanitizedData,
+      });
+    }
 
     void apiFetch('/api/db/sync', {
       method: 'POST',
@@ -328,9 +351,15 @@ export const syncToPostgresKeepalive = (
       }),
       body: serialized,
       ...(useKeepalive ? { keepalive: true } : {}),
-    }).catch(() => {
-      // Best-effort flush on tab teardown
-    });
+    })
+      .then((res) => {
+        if (res.ok) {
+          clearPendingSyncRecovery(cleanUserId);
+        }
+      })
+      .catch(() => {
+        // Best-effort flush on tab teardown; oversized payloads remain staged in recovery storage
+      });
     return true;
   } catch {
     return false;

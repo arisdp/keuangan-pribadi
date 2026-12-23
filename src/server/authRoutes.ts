@@ -1019,6 +1019,80 @@ authRouter.post('/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
+authRouter.post('/auth/revoke-all-sessions', async (req, res) => {
+  if (!isCsrfRequestValid(req)) {
+    return res.status(403).json({ error: 'Permintaan tidak valid (CSRF check gagal).' });
+  }
+  const session = extractSessionFromRequest(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
+  }
+  const keepCurrentSession =
+    (req.body as { keepCurrentSession?: unknown } | undefined)?.keepCurrentSession !== false;
+  const requestId = (req as { requestId?: string }).requestId;
+
+  try {
+    await ensureTablesExist();
+    const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+    if (found.length === 0) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
+      return res.status(401).json({ error: 'Akun sesi tidak lagi ditemukan.' });
+    }
+    if (!isSessionTokenVersionValid(session.tv, found[0].tokenVersion)) {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
+      return res.status(401).json({
+        error: 'Sesi login telah dicabut sebelumnya. Silakan login kembali.',
+        code: 'SESSION_REVOKED',
+      });
+    }
+
+    const nextTokenVersion = Number(found[0].tokenVersion ?? 0) + 1;
+    await db
+      .update(users)
+      .set({ tokenVersion: nextTokenVersion })
+      .where(eq(users.id, session.userId));
+
+    let freshToken: string | undefined;
+    if (keepCurrentSession) {
+      freshToken = signSessionToken({
+        userId: found[0].id,
+        username: found[0].username,
+        fullName: found[0].fullName,
+        email: found[0].email || '',
+        tokenVersion: nextTokenVersion,
+      });
+      res.setHeader(
+        'Set-Cookie',
+        buildSessionCookieHeader(freshToken, { isSecureContext: isSecureRequest(req) })
+      );
+    } else {
+      res.setHeader('Set-Cookie', buildClearSessionCookieHeader(isSecureRequest(req)));
+    }
+
+    dbLogger.info('All other sessions revoked', {
+      action: 'auth_revoke_all_sessions',
+      ownerUserId: session.userId,
+      ...(requestId ? { requestId } : {}),
+    });
+
+    return res.json({
+      success: true,
+      tokenVersion: nextTokenVersion,
+      keptCurrentSession: keepCurrentSession,
+      ...(freshToken ? { sessionToken: freshToken } : {}),
+      message: keepCurrentSession
+        ? 'Seluruh sesi pada perangkat lain telah dicabut. Perangkat ini tetap masuk.'
+        : 'Seluruh sesi pada semua perangkat telah dicabut.',
+    });
+  } catch (error: unknown) {
+    dbLogger.error('POST /auth/revoke-all-sessions error', error, {
+      action: 'auth_revoke_all_sessions',
+      ...(requestId ? { requestId } : {}),
+    });
+    return res.status(500).json({ error: 'Gagal mencabut sesi perangkat lain.' });
+  }
+});
+
 authRouter.post('/auth/change-password', async (req, res) => {
   if (!isCsrfRequestValid(req)) {
     return res.status(403).json({ error: 'Permintaan tidak valid (CSRF check gagal).' });
