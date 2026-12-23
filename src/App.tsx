@@ -1,9 +1,6 @@
-import {
-  clearClientInteractionLogs,
-  logoutUserPostgres,
-  syncFromPostgres,
-  syncToPostgres,
-} from './apiClient';
+import { clearClientInteractionLogs } from './api/httpCore';
+import { logoutUserPostgres } from './api/authApi';
+import { syncFromPostgres, syncToPostgres } from './api/syncApi';
 import { setAiClientCacheUserScope } from './utils/aiClientCache';
 import {
   clearUserBrowserCaches,
@@ -18,16 +15,12 @@ import {
   setAuditActiveUser,
 } from './utils/auditLogger';
 import { formatCurrencyIDR } from './utils/formatters';
-import type { ImportedTransactionInput } from './components/modals/BankStatementImportModal';
-import type { ResolvedStatementFormat } from './utils/statementImporter';
 import {
   applyAccountBalanceChange,
-  applyTransactionsToAccounts,
   calculateAccountGLBalance,
   calculateTotalEmergencyFund,
   calculateTotalLiquidCash,
   computePendingYearEndFixedAssetDepreciations,
-  createAccountRecord,
   getTransactionAccountDelta,
   isCreditAccount,
   LedgerAnomalyScanResult,
@@ -35,7 +28,6 @@ import {
   scanLedgerAnomalies,
   syncKprDebtsToFixedAssets,
   toLocalYYYYMMDD,
-  updateAccountMetadataAndStartingBalance,
 } from './utils/accountingEngine';
 import { secureStorage } from './utils/secureStorage';
 import {
@@ -47,37 +39,25 @@ import {
   detect7DayFrequencyVelocityAlerts,
   detectCategorySpendingAnomalies,
 } from './utils/anomalyDetection';
-import {
-  applyBulkEditToTransactions,
-  applyCategorizationRulesToTransactions,
-  buildReimbursementSettlement,
-  BulkEditTransactionPatch,
-  DEFAULT_STARTER_CATEGORIZATION_RULES,
-} from './utils/smartWorkflowEngine';
+import { DEFAULT_STARTER_CATEGORIZATION_RULES } from './utils/smartWorkflowEngine';
 import {
   DEFAULT_FX_RATES_TO_IDR,
   normalizeFxRates,
-  revalueForeignCurrencyAccounts,
 } from './utils/currencyFxEngine';
-import {
-  flushOfflineTransactionQueue,
-  loadOfflineTransactionQueue,
-} from './utils/offlineQueueEngine';
 import { OfflineQueueIndicator } from './components/layout/OfflineQueueIndicator';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppHeaderAndMobileDrawer } from './components/layout/AppHeaderAndMobileDrawer';
 import { AppConfirmModals } from './components/layout/AppConfirmModals';
+import { AppGlobalModals } from './components/layout/AppGlobalModals';
 import type { BackupRestorePayload } from './components/modals/BackupDataModal';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import {
   AppUiMode,
   Transaction,
   Account,
-  AccountType,
   AuditPreparationItem,
   CategorizationRule,
   CategoryBudget,
-  CurrencyCode,
   Debt,
   EmergencyFundConfig,
   EmergencyFundTransaction,
@@ -94,7 +74,7 @@ import {
   WorkspaceRole,
 } from './types';
 import { getUiModeCopy } from './utils/navigationAndMode';
-import { findLockedClosingForDate } from './utils/monthlyClosingAudit';
+import { getDefaultCleanStarterData } from './utils/starterWorkspaceDefaults';
 import {
   DEFAULT_KPR_COA_MAPPING,
   DEFAULT_KPR_PRESETS,
@@ -103,16 +83,6 @@ import {
   saveStoredKprCoaMapping,
   resetStoredKprCoaMapping,
 } from './utils/kprPresets';
-import {
-  INITIAL_ACCOUNTS,
-  INITIAL_BUDGETS,
-  INITIAL_TRANSACTIONS,
-  INITIAL_DEBTS,
-  INITIAL_EMERGENCY_CONFIG,
-  INITIAL_EMERGENCY_TXS,
-  INITIAL_INVESTMENTS,
-  INITIAL_RECURRING_TRANSACTIONS
-} from './initialData';
 import {
   CategoryNode,
   DEFAULT_CATEGORY_HIERARCHY,
@@ -140,41 +110,10 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav';
 const DashboardTab = lazy(() =>
   import('./components/dashboard/DashboardTab').then((m) => ({ default: m.DashboardTab }))
 );
-const OnboardingModal = lazy(() =>
-  import('./components/modals/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
-);
-const BackupDataModal = lazy(() =>
-  import('./components/modals/BackupDataModal').then((m) => ({ default: m.BackupDataModal }))
-);
-const AccountingIntegrityModal = lazy(() =>
-  import('./components/modals/AccountingIntegrityModal').then((m) => ({ default: m.AccountingIntegrityModal }))
-);
-const AccountSecurityModal = lazy(() =>
-  import('./components/modals/AccountSecurityModal').then((m) => ({ default: m.AccountSecurityModal }))
-);
-const AuditLogModal = lazy(() =>
-  import('./components/modals/AuditLogModal').then((m) => ({ default: m.AuditLogModal }))
-);
-const BatchInvestmentPriceModal = lazy(() =>
-  import('./components/modals/BatchInvestmentPriceModal').then((m) => ({ default: m.BatchInvestmentPriceModal }))
-);
-const GlobalSearchModal = lazy(() =>
-  import('./components/modals/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
-);
-const QuickTransactionModal = lazy(() =>
-  import('./components/modals/QuickTransactionModal').then((m) => ({ default: m.QuickTransactionModal }))
-);
 import { buildUnifiedDebts } from './utils/unifiedDebts';
 import { smartMergeTransactionsOnConflict } from './utils/syncConflictMerge';
 import type { GlobalSearchActionPayload } from './utils/globalSearchEngine';
-import {
-  applyCompensatingUndoToState,
-  applySingleTransactionDelete,
-  applySingleTransactionEdit,
-  computeCompensatingUndoPatchFromBeforeAfter,
-  LedgerDomainState,
-  TransactionEditPatch,
-} from './utils/transactionEditAndUndo';
+import type { LedgerDomainState } from './utils/transactionEditAndUndo';
 import {
   computeSyncDomainFingerprints,
   rehydrateOffloadedReceipts,
@@ -188,6 +127,8 @@ import { useInvestmentAndAssetHandlers } from './hooks/useInvestmentAndAssetHand
 import { useDebtAndKprHandlers } from './hooks/useDebtAndKprHandlers';
 import { useAdjustingEntryHandlers } from './hooks/useAdjustingEntryHandlers';
 import { useTransactionCreationHandler } from './hooks/useTransactionCreationHandler';
+import { useWorkspaceTransactionWorkflowHandlers } from './hooks/useWorkspaceTransactionWorkflowHandlers';
+import { useWorkspaceAccountAndRuleHandlers } from './hooks/useWorkspaceAccountAndRuleHandlers';
 import {
   canRolePerformAction,
   WorkspacePermissionAction,
@@ -232,7 +173,6 @@ import {
   loadNetWorthSnapshots,
   type NetWorthSnapshot,
 } from './utils/portfolioValuationEngine';
-import { DEFAULT_INVESTMENT_GOALS } from './components/investments/InvestmentGoalSection';
 import {
   getMasterChangeLogs,
   hydrateMasterChangeLogs,
@@ -1193,66 +1133,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
         // Seed ONLY during brand-new account registration when PostgreSQL has no saved state yet
         if (pendingSeed && !pgData.hasSavedState) {
-          const starterPkg =
-            pendingSeed === 'sample'
-              ? {
-                transactions: INITIAL_TRANSACTIONS,
-                accounts: INITIAL_ACCOUNTS,
-                budgets: INITIAL_BUDGETS,
-                debts: INITIAL_DEBTS,
-                investments: INITIAL_INVESTMENTS,
-                fixedAssets: syncKprDebtsToFixedAssets([], INITIAL_DEBTS),
-                recurringTransactions: INITIAL_RECURRING_TRANSACTIONS,
-                savingsGoals: [
-                  {
-                    id: 'goal-1',
-                    title: 'Dana Liburan Akhir Tahun',
-                    targetAmount: 15000000,
-                    currentAmount: 6500000,
-                    targetDate: '2026-12-25',
-                    category: 'Liburan',
-                    notes: 'Target menabung bulanan Rp 1.500.000'
-                  },
-                  {
-                    id: 'goal-2',
-                    title: 'DP Rumah Impian',
-                    targetAmount: 100000000,
-                    currentAmount: 42000000,
-                    targetDate: '2028-06-01',
-                    category: 'Rumah',
-                    notes: 'Alokasi dari bonus tahunan & simpanan rutin'
-                  }
-                ],
-                emergencyConfig: INITIAL_EMERGENCY_CONFIG,
-                emergencyTransactions: INITIAL_EMERGENCY_TXS,
-                masterCategories: DEFAULT_CATEGORY_HIERARCHY,
-                kprPresets: DEFAULT_KPR_PRESETS,
-                kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
-                masterChangeLogs: [],
-                investmentGoals: DEFAULT_INVESTMENT_GOALS,
-                referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
-              }
-              : (() => {
-                const { cleanAccounts, cleanBudgets, cleanEmergencyConfig } = getDefaultCleanStarterData();
-                return {
-                  transactions: [],
-                  accounts: cleanAccounts,
-                  budgets: cleanBudgets,
-                  debts: [],
-                  investments: [],
-                  fixedAssets: [],
-                  recurringTransactions: [],
-                  savingsGoals: [],
-                  emergencyConfig: cleanEmergencyConfig,
-                  emergencyTransactions: [],
-                  masterCategories: DEFAULT_CATEGORY_HIERARCHY,
-                  kprPresets: DEFAULT_KPR_PRESETS,
-                  kprCoaMapping: DEFAULT_KPR_COA_MAPPING,
-                  masterChangeLogs: [],
-                  investmentGoals: [],
-                  referenceCatalog: DEFAULT_MASTER_REFERENCE_CATALOG,
-                };
-              })();
+          const { buildStarterWorkspacePackage } = await import('./utils/starterWorkspaceSeed');
+          const starterPkg = await buildStarterWorkspacePackage(pendingSeed);
 
           const { _needsCategoryMigrationSync: _ignoreSeedMig, ...applied } =
             hydrationCallbacksRef.current.applySyncPackage(starterPkg);
@@ -1625,889 +1507,79 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setOfflinePendingCount,
   });
 
-  // Batch import bank / e-money statement rows atomically with period-lock protection
-  const handleBatchImportTransactions = (
-    rows: ImportedTransactionInput[],
-    meta: { sourceFormat: ResolvedStatementFormat; accountId: string }
-  ): { importedCount: number; blockedCount: number } => {
-    const nowTs = Date.now();
-    const createdTxs: Transaction[] = [];
-    const createdEmergencyTxs: EmergencyFundTransaction[] = [];
-    const deltaByAccount = new Map<string, number>();
-    let blockedCount = 0;
-
-    rows.forEach((row, idx) => {
-      const amt = normalizeAbsAmount(row.amount);
-      if (amt <= 0 || !row.date || !row.accountId) return;
-
-      const lockedPeriod = findLockedClosingForDate(row.date, monthlyClosings);
-      if (lockedPeriod) {
-        blockedCount++;
-        return;
-      }
-
-      const txId = `tx-imp-${nowTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
-      const isEmergencyAddition =
-        row.category === 'Tabungan Darurat' && row.type === 'saving';
-      const isEmergencyReduction = row.category === 'Pencairan Dana Darurat';
-      const linkedEmergencyTxId =
-        isEmergencyAddition || isEmergencyReduction
-          ? `etx-imp-${nowTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`
-          : undefined;
-
-      const importedCatId = resolveCategoryIdByName(row.category, masterCategories, row.type);
-      const tx: Transaction = {
-        id: txId,
-        date: row.date,
-        accountId: row.accountId,
-        type: row.type,
-        category: row.category,
-        ...(importedCatId ? { categoryId: importedCatId } : {}),
-        description: row.description.trim() || row.category,
-        amount: amt,
-        ...(linkedEmergencyTxId ? { linkedEmergencyTxId } : {}),
-        ...(row.isReimbursable ? { isReimbursable: true } : {}),
-        ...(row.reimbursementStatus ? { reimbursementStatus: row.reimbursementStatus } : {}),
-        ...(row.reimbursementCounterparty ? { reimbursementCounterparty: row.reimbursementCounterparty } : {}),
-        ...(row.matchedRuleId ? { matchedRuleId: row.matchedRuleId } : {}),
-      };
-
-      createdTxs.push(tx);
-      const delta = getTransactionAccountDelta(tx);
-      deltaByAccount.set(tx.accountId, (deltaByAccount.get(tx.accountId) || 0) + delta);
-
-      if (linkedEmergencyTxId && (isEmergencyAddition || isEmergencyReduction)) {
-        const sourceAcc = accounts.find((a) => a.id === tx.accountId);
-        createdEmergencyTxs.push({
-          id: linkedEmergencyTxId,
-          date: tx.date,
-          type: isEmergencyAddition ? 'addition' : 'reduction',
-          amount: tx.amount,
-          location: sourceAcc ? sourceAcc.name : 'Rekening Utama',
-          description: tx.description,
-          linkedTransactionId: tx.id,
-        });
-      }
-    });
-
-    if (createdTxs.length > 0) {
-      setTransactions((prev) => [...createdTxs, ...prev]);
-
-      setAccounts((prevAccounts) =>
-        prevAccounts.map((acc) => {
-          const totalDelta = deltaByAccount.get(acc.id);
-          if (!totalDelta) return acc;
-          return applyAccountBalanceChange(acc, totalDelta);
-        })
-      );
-
-      if (createdEmergencyTxs.length > 0) {
-        setEmergencyTransactions((prev) => [...prev, ...createdEmergencyTxs]);
-      }
-
-      const targetAcc = accounts.find((a) => a.id === meta.accountId);
-      recordAuditEvent({
-        domain: 'transaction',
-        action: 'statement.batch_import',
-        severity: 'info',
-        summary: `Impor mutasi (${meta.sourceFormat}): ${createdTxs.length} transaksi ditambahkan ke ${targetAcc?.name || meta.accountId}.`,
-        metadata: {
-          sourceFormat: meta.sourceFormat,
-          accountId: meta.accountId,
-          importedCount: createdTxs.length,
-          blockedCount,
-        },
-      });
-
-      showToast({
-        type: blockedCount > 0 ? 'warning' : 'success',
-        title: `${createdTxs.length} Transaksi Mutasi Diimpor`,
-        message:
-          blockedCount > 0
-            ? `${createdTxs.length} transaksi berhasil masuk jurnal ${targetAcc?.name || ''}, ${blockedCount} baris dilewati karena periode terkunci.`
-            : `Seluruh ${createdTxs.length} transaksi berhasil ditambahkan ke jurnal dan saldo ${targetAcc?.name || 'rekening'} telah diperbarui.`,
-        duration: 5500,
-      });
-    } else if (blockedCount > 0) {
-      showToast({
-        type: 'warning',
-        title: 'Impor Diblokir Periode Terkunci',
-        message: `${blockedCount} baris tidak dapat diimpor karena berada pada periode tutup buku yang terkunci.`,
-        duration: 6000,
-      });
-    }
-
-    return { importedCount: createdTxs.length, blockedCount };
-  };
-
-  // Edit a single transaction atomically and reconcile account/debt/emergency balances
-  const handleEditTransaction = (
-    txId: string,
-    patch: TransactionEditPatch
-  ): { ok: boolean; error?: string } => {
-    if (!canPerform('write_transaction')) {
-      const msg = 'Peran Auditor (hanya-baca) tidak diizinkan mengubah transaksi.';
-      showToast({ type: 'warning', title: 'Mode Auditor (Hanya Baca)', message: msg, duration: 4500 });
-      return { ok: false, error: msg };
-    }
-    const currentState = liveLedgerStateRef.current;
-    const existing = currentState.transactions.find((t) => t.id === txId);
-    if (!existing) return { ok: false, error: 'Transaksi tidak ditemukan.' };
-
-    const oldLocked = findLockedClosingForDate(existing.date, monthlyClosings);
-    const newLocked = findLockedClosingForDate(patch.date, monthlyClosings);
-    const locked = oldLocked || newLocked;
-    if (locked) {
-      const msg = `Periode ${locked.closingNumber} (${locked.periodKey}) sudah ditutup (Done). Buka kembali periode di Tutup Buku untuk mengedit transaksi ini.`;
-      showToast({
-        type: 'warning',
-        title: `Periode ${locked.closingNumber} Terkunci`,
-        message: msg,
-        duration: 6000,
-      });
-      return { ok: false, error: msg };
-    }
-
-    const res = applySingleTransactionEdit(currentState, txId, patch, masterCategories);
-    if (!res.ok || !res.nextState || !res.updatedTx) {
-      return { ok: false, error: res.error || 'Gagal memperbarui transaksi.' };
-    }
-
-    applyLedgerState(res.nextState);
-    recordAuditEvent({
-      domain: 'transaction',
-      action: 'transaction.edited',
-      severity: 'info',
-      summary: `Mengedit transaksi "${res.updatedTx.description}" (${formatCurrencyIDR(res.updatedTx.amount)}).`,
-      entityId: txId,
-      metadata: {
-        oldAmount: res.previousTx?.amount,
-        newAmount: res.updatedTx.amount,
-        oldDate: res.previousTx?.date,
-        newDate: res.updatedTx.date,
-        oldCategory: res.previousTx?.category,
-        newCategory: res.updatedTx.category,
-      },
-    });
-    showToast({
-      type: 'success',
-      title: 'Transaksi Diperbarui',
-      message: `"${res.updatedTx.description}" (${formatCurrencyIDR(res.updatedTx.amount)}) berhasil disimpan dan saldo terkait telah disesuaikan.`,
-    });
-    return { ok: true };
-  };
-
-  // Delete transaction atomically with concurrency-safe compensating Undo (6s)
-  const handleDeleteTransaction = (
-    id: string,
-    options?: { silentUndoToast?: boolean }
-  ): boolean => {
-    if (!canPerform('write_transaction')) {
-      showToast({
-        type: 'warning',
-        title: 'Mode Auditor (Hanya Baca)',
-        message: 'Peran Auditor tidak diizinkan menghapus transaksi.',
-        duration: 4500,
-      });
-      return false;
-    }
-    const beforeState = liveLedgerStateRef.current;
-    const targetTx = beforeState.transactions.find((t) => t.id === id);
-    if (!targetTx) return false;
-
-    const lockedPeriod = findLockedClosingForDate(targetTx.date, monthlyClosings);
-    if (lockedPeriod) {
-      recordAuditEvent({
-        domain: 'closing_audit',
-        action: 'period_lock.blocked_delete',
-        severity: 'warning',
-        summary: `Penghapusan transaksi ${targetTx.date} diblokir oleh periode terkunci ${lockedPeriod.closingNumber}.`,
-        entityId: id,
-        metadata: { date: targetTx.date, closingNumber: lockedPeriod.closingNumber },
-      });
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Transaksi bertanggal ${targetTx.date} tidak dapat dihapus karena periode ${lockedPeriod.periodKey} sudah ditutup (Done). Buka kembali periode di Tutup Buku & Paket Audit untuk melakukan koreksi.`,
-        duration: 6000,
-      });
-      return false;
-    }
-
-    const deleteRes = applySingleTransactionDelete(beforeState, id);
-    if (!deleteRes.deleted) return false;
-
-    const safeTxAmount = normalizeAbsAmount(targetTx.amount);
-    const undoPatch = computeCompensatingUndoPatchFromBeforeAfter(beforeState, deleteRes.nextState);
-    applyLedgerState(deleteRes.nextState);
-
-    recordAuditEvent({
-      domain: 'transaction',
-      action: 'transaction.deleted',
-      severity: 'warning',
-      summary: `Menghapus transaksi ${targetTx.type} (${targetTx.category}) sebesar ${formatCurrencyIDR(safeTxAmount)}.`,
-      entityId: id,
-      metadata: {
-        type: targetTx.type,
-        category: targetTx.category,
-        amount: safeTxAmount,
-        date: targetTx.date,
-      },
-    });
-
-    if (!options?.silentUndoToast) {
-      showToast({
-        type: 'info',
-        title: 'Transaksi Dihapus',
-        message: `${targetTx.description || targetTx.category} (${formatCurrencyIDR(safeTxAmount)}) berhasil dihapus.`,
-        duration: 6000,
-        action: {
-          label: 'Urungkan (Undo)',
-          onClick: () => {
-            const restored = applyCompensatingUndoToState(liveLedgerStateRef.current, undoPatch);
-            applyLedgerState(restored);
-            recordAuditEvent({
-              domain: 'transaction',
-              action: 'transaction.delete_undone',
-              severity: 'info',
-              summary: `Membatalkan penghapusan transaksi ${targetTx.category} (${formatCurrencyIDR(safeTxAmount)}) dengan kompensasi aman.`,
-              entityId: targetTx.id,
-            });
-            showToast({
-              type: 'success',
-              title: 'Penghapusan Dibatalkan',
-              message: `Transaksi "${targetTx.description || targetTx.category}" dan saldo terkait telah dipulihkan tanpa menimpa perubahan lain.`,
-            });
-          },
-        },
-      });
-    }
-
-    return true;
-  };
-
-  // Perform transfer (Mutasi Dana) between two accounts with optional BI-FAST / e-money top-up admin fee
-  const handleTransferFunds = (
-    amount: number,
-    fromAccountId: string,
-    toAccountId: string,
-    description: string,
-    options?: {
-      adminFee?: number;
-      date?: string;
-    }
-  ): boolean => {
-    const dateStr = options?.date || toLocalYYYYMMDD();
-
-    const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Mutasi dana bertanggal ${dateStr} diblokir karena periode ${lockedPeriod.periodKey} sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return false;
-    }
-
-    const outTxId = `${generateUniqueId('tx')}-out`;
-    const inTxId = `${generateUniqueId('tx')}-in`;
-
-    const fromAcc = accounts.find((a) => a.id === fromAccountId);
-    const toAcc = accounts.find((a) => a.id === toAccountId);
-
-    const rawTransferAmt = Number(amount);
-    const normalizedTransferAmt = Number.isFinite(rawTransferAmt) ? Math.abs(rawTransferAmt) : 0;
-    const rawFee = Number(options?.adminFee || 0);
-    const normalizedAdminFee = Number.isFinite(rawFee) && rawFee > 0 ? Math.abs(rawFee) : 0;
-    if (!fromAcc || !toAcc || normalizedTransferAmt <= 0) return false;
-
-    const transferCatId = resolveCategoryIdByName('Transfer Antar Akun', masterCategories, 'asset');
-    const outTx: Transaction = {
-      id: outTxId,
-      date: dateStr,
-      accountId: fromAccountId,
-      linkedAccountId: toAccountId,
-      type: 'expense',
-      category: 'Mutasi Keluar',
-      ...(transferCatId ? { categoryId: transferCatId } : {}),
-      description: `${description} (Ke ${toAcc.name})`,
-      amount: normalizedTransferAmt,
-    };
-
-    const inTx: Transaction = {
-      id: inTxId,
-      date: dateStr,
-      accountId: toAccountId,
-      linkedAccountId: fromAccountId,
-      type: 'income',
-      category: 'Mutasi Masuk',
-      ...(transferCatId ? { categoryId: transferCatId } : {}),
-      description: `${description} (Dari ${fromAcc.name})`,
-      amount: normalizedTransferAmt,
-    };
-
-    const createdTxs: Transaction[] = [outTx, inTx];
-    if (normalizedAdminFee > 0) {
-      const feeCatId = resolveCategoryIdByName('Biaya Admin', masterCategories, 'expense');
-      const feeTx: Transaction = {
-        id: `${generateUniqueId('tx')}-fee`,
-        date: dateStr,
-        accountId: fromAccountId,
-        type: 'expense',
-        category: 'Biaya Admin',
-        ...(feeCatId ? { categoryId: feeCatId } : {}),
-        description: `Biaya Admin ${description} (Ke ${toAcc.name})`,
-        amount: normalizedAdminFee,
-      };
-      createdTxs.push(feeTx);
-    }
-
-    setTransactions((prev) => [...createdTxs, ...prev]);
-
-    setAccounts((prevAccounts) => applyTransactionsToAccounts(prevAccounts, createdTxs, 'apply'));
-    return true;
-  };
-
-  // Handlers for Recurring Transactions
-  const handleAddRecurringTransaction = (recData: Omit<RecurringTransaction, 'id'>) => {
-    const recCatId =
-      recData.categoryId ||
-      resolveCategoryIdByName(recData.category, masterCategories, recData.type);
-    const newRec: RecurringTransaction = {
-      ...recData,
-      ...(recCatId ? { categoryId: recCatId } : {}),
-      id: generateUniqueId('rec'),
-    };
-    setRecurringTransactions((prev) => [...prev, newRec]);
-  };
-
-  const handleUpdateRecurringTransaction = (updatedRec: RecurringTransaction) => {
-    const recCatId =
-      updatedRec.categoryId ||
-      resolveCategoryIdByName(updatedRec.category, masterCategories, updatedRec.type);
-    const enriched = recCatId ? { ...updatedRec, categoryId: recCatId } : updatedRec;
-    setRecurringTransactions((prev) =>
-      prev.map((r) => (r.id === updatedRec.id ? enriched : r))
-    );
-  };
-
-  const handleDeleteRecurringTransaction = (id: string) => {
-    setRecurringTransactions((prev) => prev.filter((r) => r.id !== id));
-  };
-
-  const handleToggleRecurringTransaction = (id: string) => {
-    setRecurringTransactions((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, isActive: !r.isActive } : r))
-    );
-  };
-
-  const handleManualRunRecurringTransaction = (id: string) => {
-    const target = recurringTransactions.find((r) => r.id === id);
-    if (!target) return;
-
-    const dateStr = toLocalYYYYMMDD();
-    const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Transaksi berulang bertanggal ${dateStr} tidak dapat dijalankan karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return;
-    }
-
-    const newTx: Transaction = {
-      id: generateUniqueId('tx-rec'),
-      date: dateStr,
-      accountId: target.accountId,
-      type: target.type,
-      category: target.category,
-      description: `[Jadwal Otomatis] ${target.title}${target.description ? ` - ${target.description}` : ''}`,
-      amount: normalizeAbsAmount(target.amount),
-    };
-
-    setTransactions((prev) => [newTx, ...prev]);
-
-    setAccounts((prevAccounts) =>
-      prevAccounts.map((acc) => {
-        if (acc.id === target.accountId) {
-          return applyAccountBalanceChange(acc, getTransactionAccountDelta(newTx));
-        }
-        return acc;
-      })
-    );
-
-    setRecurringTransactions((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, lastProcessedDate: dateStr } : r))
-    );
-  };
-
-  const handleSettleRecurringBill = (
-    id: string,
-    overrides?: { amount?: number; accountId?: string; date?: string }
-  ): boolean => {
-    const target = recurringTransactions.find((r) => r.id === id);
-    if (!target) return false;
-
-    const dateStr = overrides?.date || toLocalYYYYMMDD();
-    const lockedPeriod = findLockedClosingForDate(dateStr, monthlyClosings);
-    if (lockedPeriod) {
-      showToast({
-        type: 'warning',
-        title: `Periode ${lockedPeriod.closingNumber} Terkunci`,
-        message: `Tagihan rutin bertanggal ${dateStr} tidak dapat dibayar karena periode sudah ditutup (Done).`,
-        duration: 5000,
-      });
-      return false;
-    }
-
-    const effectiveAccountId = overrides?.accountId || target.accountId;
-    const effectiveAmount = normalizeAbsAmount(
-      overrides?.amount !== undefined ? overrides.amount : target.amount
-    );
-    if (effectiveAmount <= 0) return false;
-
-    const recPayCatId =
-      target.categoryId ||
-      resolveCategoryIdByName(target.category, masterCategories, target.type);
-    const newTx: Transaction = {
-      id: generateUniqueId('tx-rec'),
-      date: dateStr,
-      accountId: effectiveAccountId,
-      type: target.type,
-      category: target.category,
-      ...(recPayCatId ? { categoryId: recPayCatId } : {}),
-      description: `[Jadwal Otomatis] ${target.title}${target.description ? ` - ${target.description}` : ''}`,
-      amount: effectiveAmount,
-    };
-
-    setTransactions((prev) => [newTx, ...prev]);
-    setAccounts((prevAccounts) =>
-      prevAccounts.map((acc) => {
-        if (acc.id === effectiveAccountId) {
-          return applyAccountBalanceChange(acc, getTransactionAccountDelta(newTx));
-        }
-        return acc;
-      })
-    );
-    setRecurringTransactions((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, lastProcessedDate: dateStr } : r))
-    );
-    return true;
-  };
-
-  // Batch update transaction categories while respecting Period Lock AC3
-  const handleBatchUpdateCategories = (updates: { id: string; category: string }[]) => {
-    if (!updates || updates.length === 0) return;
-    const updateMap = new Map(updates.map(u => [u.id, u.category]));
-    let skippedLocked = 0;
-    setTransactions((prev) =>
-      prev.map((tx) => {
-        const newCat = updateMap.get(tx.id);
-        if (newCat) {
-          if (findLockedClosingForDate(tx.date, monthlyClosings)) {
-            skippedLocked += 1;
-            return tx;
-          }
-          const nextCatId = resolveCategoryIdByName(newCat, masterCategories, tx.type);
-          return { ...tx, category: newCat, ...(nextCatId ? { categoryId: nextCatId } : {}) };
-        }
-        return tx;
-      })
-    );
-    if (skippedLocked > 0) {
-      showToast({
-        type: 'warning',
-        title: 'Sebagian Transaksi Dilewati (Periode Terkunci)',
-        message: `${skippedLocked} transaksi berada di bulan yang sudah ditutup (Done) sehingga kategorinya tetap dipertahankan.`,
-        duration: 5000,
-      });
-    }
-  };
-
-  // Update account details via accounting engine; protects startingBalance when closed periods exist (AC3)
-  const handleUpdateAccountBalance = (accountId: string, newStartingBalance: number, newName?: string) => {
-    if (!requireWritePermission('mengubah saldo awal atau detail rekening')) return;
-    const existing = accounts.find((acc) => acc.id === accountId);
-    const hasLockedClosing = monthlyClosings.some(
-      (mc) => mc.status === 'Done' && mc.isPeriodLocked !== false
-    );
-    if (
-      existing &&
-      hasLockedClosing &&
-      Math.abs((Number(existing.startingBalance) || 0) - (Number(newStartingBalance) || 0)) >= 0.01
-    ) {
-      showToast({
-        type: 'warning',
-        title: 'Saldo Awal Terkunci Oleh Tutup Buku',
-        message:
-          'Saldo awal rekening tidak dapat diubah saat masih ada periode tutup buku terkunci. Gunakan Jurnal Penyesuaian berbukti atau buka kembali periode terlebih dahulu.',
-        duration: 6000,
-      });
-      return;
-    }
-    setAccounts((prev) =>
-      prev.map((acc) =>
-        acc.id === accountId
-          ? updateAccountMetadataAndStartingBalance(acc, newStartingBalance, newName)
-          : acc
-      )
-    );
-    recordAuditEvent({
-      domain: 'account',
-      action: 'account.updated',
-      summary: `Memperbarui akun "${newName || existing?.name || accountId}" dengan saldo awal ${formatCurrencyIDR(newStartingBalance)}.`,
-      entityId: accountId,
-      metadata: {
-        previousStartingBalance: existing?.startingBalance,
-        newStartingBalance,
-      },
-    });
-  };
-
-  const handleUpdateAccountIcon = (accountId: string, iconKey: string | undefined) => {
-    const cleaned = iconKey?.trim() || undefined;
-    setReferenceCatalog((prev) => {
-      const nextIcons = { ...(prev.accountIcons || {}) };
-      if (cleaned) {
-        nextIcons[accountId] = cleaned;
-      } else {
-        delete nextIcons[accountId];
-      }
-      return {
-        ...prev,
-        accountIcons: nextIcons,
-      };
-    });
-    setAccounts((prev) =>
-      prev.map((acc) => (acc.id === accountId ? { ...acc, iconKey: cleaned } : acc))
-    );
-  };
-
-  const handleUpdateAccountNumber = (accountId: string, nextAccountNumber: string | undefined) => {
-    const cleaned = nextAccountNumber?.trim() || undefined;
-    setAccounts((prev) =>
-      prev.map((acc) => (acc.id === accountId ? { ...acc, accountNumber: cleaned } : acc))
-    );
-  };
-
-  const handleUpdateCategorizationRules = (nextRules: CategorizationRule[]) => {
-    setCategorizationRules(nextRules);
-    const scope = resolveUserStorageScope(currentUser);
-    if (scope) {
-      writeScopedLocalStorage(
-        'fin_auto_rules_',
-        scope,
-        JSON.stringify(nextRules),
-        currentUser?.username
-      );
-    }
-  };
-
-  const handleApplyRulesRetroactively = (): number => {
-    const res = applyCategorizationRulesToTransactions(transactions, categorizationRules, {
-      masterCategories,
-    });
-    if (res.updatedCount > 0) {
-      setTransactions(res.transactions);
-    }
-    return res.updatedCount;
-  };
-
-  const handleBulkEditTransactions = (
-    selectedIds: string[],
-    patch: BulkEditTransactionPatch
-  ): number => {
-    const res = applyBulkEditToTransactions(
-      transactions,
-      selectedIds,
-      patch,
-      new Date().toISOString(),
-      masterCategories
-    );
-    if (res.updatedCount > 0) {
-      setTransactions(res.transactions);
-      // If accountId changed on any selected row, recompute account balances cleanly
-      if (patch.accountId) {
-        setAccounts((prev) => applyTransactionsToAccounts(prev, res.transactions));
-      }
-    }
-    return res.updatedCount;
-  };
-
-  const handleBulkDeleteTransactions = (selectedIds: string[]): number => {
-    if (!canPerform('write_transaction')) {
-      showToast({
-        type: 'warning',
-        title: 'Mode Auditor (Hanya Baca)',
-        message: 'Peran Auditor tidak diizinkan menghapus transaksi.',
-        duration: 4500,
-      });
-      return 0;
-    }
-    const beforeState = liveLedgerStateRef.current;
-    let workingState = beforeState;
-    let deleted = 0;
-
-    for (const id of selectedIds) {
-      const tx = workingState.transactions.find((t) => t.id === id);
-      if (!tx) continue;
-      if (findLockedClosingForDate(tx.date, monthlyClosings)) continue;
-      const res = applySingleTransactionDelete(workingState, id);
-      if (res.deleted) {
-        workingState = res.nextState;
-        deleted += 1;
-      }
-    }
-
-    if (deleted > 0) {
-      const undoPatch = computeCompensatingUndoPatchFromBeforeAfter(beforeState, workingState);
-      applyLedgerState(workingState);
-      recordAuditEvent({
-        domain: 'transaction',
-        action: 'transaction.bulk_deleted',
-        severity: 'warning',
-        summary: `Menghapus massal ${deleted} transaksi sekaligus.`,
-        metadata: { deletedCount: deleted },
-      });
-      showToast({
-        type: 'info',
-        title: `${deleted} Transaksi Dihapus`,
-        message: 'Saldo rekening dan entitas terkait telah direkonsiliasi.',
-        duration: 6000,
-        action: {
-          label: 'Urungkan (Undo)',
-          onClick: () => {
-            const restored = applyCompensatingUndoToState(liveLedgerStateRef.current, undoPatch);
-            applyLedgerState(restored);
-            recordAuditEvent({
-              domain: 'transaction',
-              action: 'transaction.bulk_delete_undone',
-              severity: 'info',
-              summary: `Membatalkan penghapusan massal ${deleted} transaksi.`,
-              metadata: { restoredCount: deleted },
-            });
-            showToast({
-              type: 'success',
-              title: 'Hapus Massal Dibatalkan',
-              message: `${deleted} transaksi dan seluruh saldo terkait berhasil dipulihkan.`,
-            });
-          },
-        },
-      });
-    }
-
-    return deleted;
-  };
-
-  const handleSettleReimbursement = (sourceTx: Transaction, receivingAccountId: string) => {
-    const built = buildReimbursementSettlement(
-      sourceTx,
-      receivingAccountId,
-      toLocalYYYYMMDD(),
-      masterCategories
-    );
-    const settlementId = generateUniqueId('tx-reimb');
-    const ok = handleAddTransaction({
-      id: settlementId,
-      ...built.settlementTransaction,
-    });
-    if (ok) {
-      setTransactions((prev) =>
-        prev.map((tx) =>
-          tx.id === sourceTx.id
-            ? {
-                ...tx,
-                ...built.updatedSourcePatch,
-                reimbursedTransactionId: settlementId,
-              }
-            : tx
-        )
-      );
-      showToast({
-        type: 'success',
-        title: 'Talangan Lunas & Dicatat',
-        message: `Penggantian ${formatCurrencyIDR(Math.abs(sourceTx.amount))} masuk ke dompet (Piutang Talangan Lunas).`,
-      });
-    }
-  };
-
-  const handleSaveTransactionReceipt = (
-    txId: string,
-    receipt: {
-      receiptImageDataUrl?: string;
-      receiptStorageKey?: string;
-      receiptStorageProvider?: 'inline_base64' | 'server_blob' | 'r2' | 's3' | 'local_encrypted';
-      receiptFileName?: string;
-      receiptAttachedAt?: string;
-      receiptNote?: string;
-    }
-  ) => {
-    if (!requireWritePermission('mengubah bukti struk transaksi')) return;
-    setTransactions((prev) =>
-      prev.map((tx) =>
-        tx.id === txId
-          ? {
-              ...tx,
-              receiptImageDataUrl: receipt.receiptImageDataUrl,
-              receiptStorageKey: receipt.receiptStorageKey,
-              receiptStorageProvider: receipt.receiptStorageProvider,
-              receiptFileName: receipt.receiptFileName,
-              receiptAttachedAt: receipt.receiptAttachedAt,
-              receiptNote: receipt.receiptNote,
-            }
-          : tx
-      )
-    );
-  };
-
-  const handleUpdateFxRates = (nextRates: Record<string, number>, revalueWallets = true) => {
-    const normalized = normalizeFxRates(nextRates);
-    setFxRates(normalized);
-    const scope = resolveUserStorageScope(currentUser);
-    if (scope) {
-      writeScopedLocalStorage(
-        'fin_fx_rates_',
-        scope,
-        JSON.stringify(normalized),
-        currentUser?.username
-      );
-    }
-    if (revalueWallets) {
-      setAccounts((prev) => revalueForeignCurrencyAccounts(prev, normalized).accounts);
-    }
-  };
-
-  const handleFlushOfflineQueue = () => {
-    const uname = currentUser?.username;
-    if (!uname) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      showToast({
-        type: 'warning',
-        title: 'Masih Offline',
-        message: 'Tunggu koneksi internet kembali untuk menyinkronkan antrean transaksi.',
-      });
-      return;
-    }
-    const res = flushOfflineTransactionQueue(uname, (payload) => handleAddTransaction(payload));
-    setOfflinePendingCount(res.remainingCount);
-    if (res.flushedCount > 0) {
-      showToast({
-        type: 'success',
-        title: 'Antrean Offline Tersinkron',
-        message: `${res.flushedCount} transaksi offline berhasil diposting ke buku besar.`,
-      });
-    }
-  };
-
-  const latestAddTxRef = useRef(handleAddTransaction);
-  latestAddTxRef.current = handleAddTransaction;
-
-  useEffect(() => {
-    const onBackOnline = () => {
-      const uname = currentUser?.username;
-      if (!uname) return;
-      const queued = loadOfflineTransactionQueue(uname);
-      if (queued.length > 0) {
-        const res = flushOfflineTransactionQueue(uname, (payload) =>
-          latestAddTxRef.current(payload)
-        );
-        setOfflinePendingCount(res.remainingCount);
-        if (res.flushedCount > 0) {
-          showToast({
-            type: 'success',
-            title: 'Koneksi Kembali: Antrean Disinkronkan',
-            message: `${res.flushedCount} transaksi offline otomatis dicatat ke buku besar.`,
-          });
-        }
-      }
-    };
-    window.addEventListener('online', onBackOnline);
-    return () => window.removeEventListener('online', onBackOnline);
-  }, [currentUser?.username, monthlyClosings, setOfflinePendingCount]);
-
-  const handleAddAccount = (
-    name: string,
-    type: AccountType,
-    startingBalance: number,
-    accountNumber?: string,
-    initialDebt: number = 0,
-    dueDay?: number,
-    interestRate?: number,
-    minPayment?: number,
-    openingDate?: string,
-    iconKey?: string,
-    currencyMeta?: { currency: CurrencyCode; foreignBalance?: number; fxRateToIdr?: number }
-  ) => {
-    if (!canPerform('write_transaction')) {
-      showToast({
-        type: 'warning',
-        title: 'Mode Auditor (Hanya Baca)',
-        message: 'Peran Auditor tidak diizinkan menambah rekening baru.',
-        duration: 4500,
-      });
-      return;
-    }
-    const newAcc = createAccountRecord({
-      id: generateUniqueId('acc'),
-      name,
-      type,
-      startingBalance,
-      accountNumber,
-      initialDebt,
-      dueDay,
-      interestRate,
-      minPayment,
-      openingDate,
-    });
-    const cleanedIcon = iconKey?.trim() || undefined;
-    const enrichedAcc: Account = {
-      ...newAcc,
-      ...(cleanedIcon ? { iconKey: cleanedIcon } : {}),
-      ...(currencyMeta?.currency ? { currency: currencyMeta.currency } : {}),
-      ...(currencyMeta?.foreignBalance !== undefined ? { foreignBalance: currencyMeta.foreignBalance } : {}),
-      ...(currencyMeta?.fxRateToIdr !== undefined ? { fxRateToIdr: currencyMeta.fxRateToIdr } : {}),
-    };
-    setAccounts((prev) => [...prev, enrichedAcc]);
-    if (cleanedIcon) {
-      setReferenceCatalog((prev) => ({
-        ...prev,
-        accountIcons: {
-          ...(prev.accountIcons || {}),
-          [newAcc.id]: cleanedIcon,
-        },
-      }));
-    }
-    recordAuditEvent({
-      domain: 'account',
-      action: 'account.created',
-      summary: `Menambahkan akun ${type} "${name}" dengan saldo awal ${formatCurrencyIDR(startingBalance)}.`,
-      entityId: newAcc.id,
-      metadata: { type, startingBalance, initialDebt, currency: currencyMeta?.currency || 'IDR' },
-    });
-  };
-
-  const handleDeleteAccount = (id: string) => {
-    if (!requireWritePermission('menghapus rekening')) return;
-    const targetAcc = accounts.find((acc) => acc.id === id);
-    setAccounts((prev) => prev.filter((acc) => acc.id !== id));
-    setTransactions((prev) => prev.filter((tx) => tx.accountId !== id));
-    setReferenceCatalog((prev) => {
-      if (!prev.accountIcons || !(id in prev.accountIcons)) return prev;
-      const nextIcons = { ...prev.accountIcons };
-      delete nextIcons[id];
-      return { ...prev, accountIcons: nextIcons };
-    });
-    recordAuditEvent({
-      domain: 'account',
-      action: 'account.deleted',
-      severity: 'warning',
-      summary: `Menghapus akun "${targetAcc?.name || id}" beserta transaksi terkait.`,
-      entityId: id,
-    });
-  };
+  // Transaction workflow, transfer, recurring, bulk edit/delete, reimbursement & receipt handlers
+  const {
+    handleBatchImportTransactions,
+    handleEditTransaction,
+    handleDeleteTransaction,
+    handleTransferFunds,
+    handleAddRecurringTransaction,
+    handleUpdateRecurringTransaction,
+    handleDeleteRecurringTransaction,
+    handleToggleRecurringTransaction,
+    handleManualRunRecurringTransaction,
+    handleSettleRecurringBill,
+    handleBatchUpdateCategories,
+    handleBulkEditTransactions,
+    handleBulkDeleteTransactions,
+    handleSettleReimbursement,
+    handleSaveTransactionReceipt,
+  } = useWorkspaceTransactionWorkflowHandlers({
+    accounts,
+    transactions,
+    recurringTransactions,
+    masterCategories,
+    monthlyClosings,
+    liveLedgerStateRef,
+    applyLedgerState,
+    setTransactions,
+    setAccounts,
+    setEmergencyTransactions,
+    setRecurringTransactions,
+    handleAddTransaction,
+    canPerform,
+    requireWritePermission,
+    generateUniqueId,
+  });
+
+  // Account CRUD, FX rates, offline queue, rules, AI suggestions & smart cleanup handlers
+  const {
+    handleUpdateAccountBalance,
+    handleUpdateAccountIcon,
+    handleUpdateAccountNumber,
+    handleUpdateCategorizationRules,
+    handleApplyRulesRetroactively,
+    handleUpdateFxRates,
+    handleFlushOfflineQueue,
+    handleAddAccount,
+    handleDeleteAccount,
+    handleApplyBudgetSuggestion,
+    handleBatchApplyBudgetSuggestions,
+    handleApplyGoalAllocation,
+    handleConsolidateCategories,
+    handleReassignTransactionCategories,
+    handleBatchReassignTransactionCategories,
+  } = useWorkspaceAccountAndRuleHandlers({
+    currentUser,
+    accounts,
+    transactions,
+    categorizationRules,
+    masterCategories,
+    monthlyClosings,
+    setAccounts,
+    setTransactions,
+    setBudgets,
+    setRecurringTransactions,
+    setInvestmentGoals,
+    setReferenceCatalog,
+    setCategorizationRules,
+    setFxRates,
+    setOfflinePendingCount,
+    handleAddTransaction,
+    canPerform,
+    requireWritePermission,
+    generateUniqueId,
+  });
 
   const {
     handleUpdateBudgetLimit,
@@ -2597,220 +1669,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     generateUniqueId,
   });
 
-  // AI suggestion application handler
-  const handleApplyBudgetSuggestion = (category: string, recommendedLimit: number) => {
-    const resolvedCatId = resolveCategoryIdByName(category, masterCategories, 'expense');
-    setBudgets((prev) => {
-      const exists = prev.some(
-        (b) =>
-          (resolvedCatId && b.categoryId && b.categoryId === resolvedCatId) ||
-          b.category.toLowerCase() === category.toLowerCase()
-      );
-      if (exists) {
-        return prev.map((b) =>
-          (resolvedCatId && b.categoryId && b.categoryId === resolvedCatId) ||
-          b.category.toLowerCase() === category.toLowerCase()
-            ? { ...b, limit: recommendedLimit, ...(resolvedCatId ? { categoryId: resolvedCatId } : {}) }
-            : b
-        );
-      } else {
-        return [
-          ...prev,
-          { category, ...(resolvedCatId ? { categoryId: resolvedCatId } : {}), type: 'expense', limit: recommendedLimit },
-        ];
-      }
-    });
-  };
 
-  // Batch AI budget projection application handler
-  const handleBatchApplyBudgetSuggestions = (
-    items: Array<{ category: string; limit: number }>
-  ) => {
-    if (!Array.isArray(items) || items.length === 0) return;
-    setBudgets((prev) => {
-      const next = [...prev];
-      const indexByLower = new Map<string, number>();
-      next.forEach((b, idx) => {
-        indexByLower.set(String(b.category || '').trim().toLowerCase(), idx);
-      });
-
-      items.forEach((item) => {
-        const cleanCat = String(item.category || '').trim();
-        const cleanLimit = Math.max(0, Math.round(Number(item.limit) || 0));
-        if (!cleanCat || cleanLimit <= 0) return;
-        const lower = cleanCat.toLowerCase();
-        const existingIdx = indexByLower.get(lower);
-        if (existingIdx !== undefined) {
-          next[existingIdx] = { ...next[existingIdx], limit: cleanLimit };
-        } else {
-          const sugCatId = resolveCategoryIdByName(cleanCat, masterCategories, 'expense');
-          indexByLower.set(lower, next.length);
-          next.push({
-            category: cleanCat,
-            ...(sugCatId ? { categoryId: sugCatId } : {}),
-            type: 'expense',
-            limit: cleanLimit,
-          });
-        }
-      });
-
-      return next;
-    });
-  };
-
-  // AI Goal Tracker allocation handler (updates saving/investment budget & optional investment goal monthlyContribution)
-  const handleApplyGoalAllocation = (params: {
-    category: string;
-    monthlyLimit: number;
-    budgetType: 'saving' | 'investment';
-    investmentGoalId?: string;
-    goalTitle: string;
-  }) => {
-    const cleanCat = String(params.category || '').trim() || 'Tabungan Berjangka';
-    const cleanLimit = Math.max(0, Math.round(Number(params.monthlyLimit) || 0));
-    if (cleanLimit <= 0) return;
-
-    setBudgets((prev) => {
-      const lower = cleanCat.toLowerCase();
-      const exists = prev.some((b) => String(b.category || '').trim().toLowerCase() === lower);
-      if (exists) {
-        return prev.map((b) =>
-          String(b.category || '').trim().toLowerCase() === lower
-            ? { ...b, limit: cleanLimit, type: params.budgetType }
-            : b
-        );
-      }
-      const goalCatId = resolveCategoryIdByName(cleanCat, masterCategories, params.budgetType);
-      return [
-        ...prev,
-        {
-          category: cleanCat,
-          ...(goalCatId ? { categoryId: goalCatId } : {}),
-          type: params.budgetType,
-          limit: cleanLimit,
-        },
-      ];
-    });
-
-    if (params.investmentGoalId) {
-      setInvestmentGoals((prev) =>
-        prev.map((g) =>
-          g.id === params.investmentGoalId
-            ? { ...g, monthlyContribution: cleanLimit }
-            : g
-        )
-      );
-    }
-  };
-
-  // AI category consolidation handler: merges overly-specific transaction categories into a master category
-  const handleConsolidateCategories = (sourceCategories: string[], targetCategory: string) => {
-    const cleanTarget = targetCategory.trim();
-    if (!cleanTarget || !Array.isArray(sourceCategories) || sourceCategories.length === 0) return;
-
-    const sourceLowerSet = new Set(
-      sourceCategories
-        .map((s) => String(s || '').trim().toLowerCase())
-        .filter((s) => s && s !== cleanTarget.toLowerCase())
-    );
-
-    if (sourceLowerSet.size === 0) return;
-
-    const affectedTxCount = transactions.filter(
-      (t) =>
-        sourceLowerSet.has(String(t.category || '').trim().toLowerCase()) &&
-        !findLockedClosingForDate(t.date, monthlyClosings)
-    ).length;
-
-    const changedAt = new Date().toISOString();
-    setTransactions((prev) =>
-      prev.map((t) => {
-        if (findLockedClosingForDate(t.date, monthlyClosings)) return t;
-        const oldCat = String(t.category || '').trim();
-        if (!sourceLowerSet.has(oldCat.toLowerCase())) return t;
-        const nextHistory = [
-          ...(Array.isArray(t.categoryHistory) ? t.categoryHistory : []),
-          {
-            fromCategory: oldCat || 'Tanpa Kategori',
-            toCategory: cleanTarget,
-            changedAt,
-            source: 'Penggabungan Kategori AI',
-          },
-        ];
-        const nextTargetId = resolveCategoryIdByName(cleanTarget, masterCategories, t.type);
-        return {
-          ...t,
-          category: cleanTarget,
-          ...(nextTargetId ? { categoryId: nextTargetId } : {}),
-          categoryHistory: nextHistory,
-        };
-      })
-    );
-
-    setBudgets((prev) => {
-      let extraLimit = 0;
-      let inferredType: CategoryBudget['type'] = 'expense';
-
-      const remaining = prev.filter((b) => {
-        const lowerCat = String(b.category || '').trim().toLowerCase();
-        if (sourceLowerSet.has(lowerCat)) {
-          extraLimit += Number(b.limit) || 0;
-          inferredType = b.type;
-          return false;
-        }
-        return true;
-      });
-
-      const targetLower = cleanTarget.toLowerCase();
-      const targetBudgetCatId = resolveCategoryIdByName(cleanTarget, masterCategories, inferredType);
-      const hasTarget = remaining.some((b) => String(b.category || '').trim().toLowerCase() === targetLower);
-
-      if (hasTarget) {
-        return remaining.map((b) =>
-          String(b.category || '').trim().toLowerCase() === targetLower
-            ? {
-                ...b,
-                limit: (Number(b.limit) || 0) + extraLimit,
-                ...(targetBudgetCatId ? { categoryId: targetBudgetCatId } : {}),
-              }
-            : b
-        );
-      }
-
-      if (extraLimit > 0) {
-        return [
-          ...remaining,
-          {
-            category: cleanTarget,
-            ...(targetBudgetCatId ? { categoryId: targetBudgetCatId } : {}),
-            type: inferredType,
-            limit: extraLimit,
-          },
-        ];
-      }
-
-      return remaining;
-    });
-
-    setRecurringTransactions((prev) =>
-      prev.map((r) => {
-        if (!sourceLowerSet.has(String(r.category || '').trim().toLowerCase())) return r;
-        const nextCatId = resolveCategoryIdByName(cleanTarget, masterCategories, r.type);
-        return {
-          ...r,
-          category: cleanTarget,
-          ...(nextCatId ? { categoryId: nextCatId } : {}),
-        };
-      })
-    );
-
-    showToast({
-      type: 'success',
-      title: 'Kategori Berhasil Digabungkan',
-      message: `${sourceLowerSet.size} kategori (${affectedTxCount} transaksi) digabungkan ke kategori master "${cleanTarget}".`,
-      duration: 4500,
-    });
-  };
 
   // Shared >30% category spending anomaly alert state for Dashboard & AI navigation indicator
   const anomalyDetectionResult = useMemo(
@@ -2933,148 +1792,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     }, 260);
   };
 
-  // Targeted Smart Cleanup handler: moves only selected trigger transactions into a target budgeted category
-  const handleReassignTransactionCategories = (
-    transactionIds: string[],
-    targetCategory: string
-  ) => {
-    const cleanTarget = targetCategory.trim();
-    if (!cleanTarget || !Array.isArray(transactionIds) || transactionIds.length === 0) return;
 
-    const idSet = new Set(transactionIds);
-    const matchedCount = transactions.filter(
-      (t) =>
-        idSet.has(t.id) &&
-        String(t.category || '').trim() !== cleanTarget &&
-        !findLockedClosingForDate(t.date, monthlyClosings)
-    ).length;
-
-    if (matchedCount === 0) return;
-
-    const changedAt = new Date().toISOString();
-    setTransactions((prev) =>
-      prev.map((t) => {
-        if (!idSet.has(t.id) || findLockedClosingForDate(t.date, monthlyClosings)) return t;
-        const oldCat = String(t.category || '').trim() || 'Tanpa Kategori';
-        if (oldCat === cleanTarget) return t;
-        const nextHistory = [
-          ...(Array.isArray(t.categoryHistory) ? t.categoryHistory : []),
-          {
-            fromCategory: oldCat,
-            toCategory: cleanTarget,
-            changedAt,
-            source: 'Smart Cleanup',
-          },
-        ];
-        const nextCatId = resolveCategoryIdByName(cleanTarget, masterCategories, t.type);
-        return {
-          ...t,
-          category: cleanTarget,
-          ...(nextCatId ? { categoryId: nextCatId } : {}),
-          categoryHistory: nextHistory,
-        };
-      })
-    );
-
-    showToast({
-      type: 'success',
-      title: 'Smart Cleanup Diterapkan',
-      message: `${matchedCount} transaksi pemicu berhasil dipindahkan ke kategori "${cleanTarget}".`,
-      duration: 4500,
-    });
-  };
-
-  // Atomic cross-category batch Smart Cleanup handler
-  const handleBatchReassignTransactionCategories = (
-    assignments: Array<{ transactionIds: string[]; targetCategory: string }>
-  ) => {
-    if (!Array.isArray(assignments) || assignments.length === 0) return;
-
-    const txIdToTarget = new Map<string, string>();
-    const targetCategorySet = new Set<string>();
-
-    assignments.forEach((item) => {
-      const cleanTarget = String(item.targetCategory || '').trim();
-      if (!cleanTarget || !Array.isArray(item.transactionIds)) return;
-      item.transactionIds.forEach((id) => {
-        txIdToTarget.set(id, cleanTarget);
-      });
-    });
-
-    if (txIdToTarget.size === 0) return;
-
-    let movedCount = 0;
-    transactions.forEach((t) => {
-      if (findLockedClosingForDate(t.date, monthlyClosings)) return;
-      const nextTarget = txIdToTarget.get(t.id);
-      if (nextTarget && String(t.category || '').trim() !== nextTarget) {
-        movedCount += 1;
-        targetCategorySet.add(nextTarget);
-      }
-    });
-
-    if (movedCount === 0) return;
-
-    const changedAt = new Date().toISOString();
-    setTransactions((prev) =>
-      prev.map((t) => {
-        if (findLockedClosingForDate(t.date, monthlyClosings)) return t;
-        const nextTarget = txIdToTarget.get(t.id);
-        if (!nextTarget) return t;
-        const oldCat = String(t.category || '').trim() || 'Tanpa Kategori';
-        if (oldCat === nextTarget) return t;
-        const nextHistory = [
-          ...(Array.isArray(t.categoryHistory) ? t.categoryHistory : []),
-          {
-            fromCategory: oldCat,
-            toCategory: nextTarget,
-            changedAt,
-            source: 'Smart Cleanup Massal',
-          },
-        ];
-        const nextCatId = resolveCategoryIdByName(nextTarget, masterCategories, t.type);
-        return {
-          ...t,
-          category: nextTarget,
-          ...(nextCatId ? { categoryId: nextCatId } : {}),
-          categoryHistory: nextHistory,
-        };
-      })
-    );
-
-    showToast({
-      type: 'success',
-      title: 'Smart Cleanup Massal Diterapkan',
-      message: `${movedCount} transaksi pemicu dipindahkan ke ${targetCategorySet.size} kategori budget tujuan.`,
-      duration: 4500,
-    });
-  };
 
   const [aiNavTooltipPos, setAiNavTooltipPos] = useState<{ top: number; left: number } | null>(null);
   const [showMobileAiTooltip, setShowMobileAiTooltip] = useState(false);
-
-  const getDefaultCleanStarterData = () => {
-    const cleanAccounts: Account[] = [
-      { id: 'acc-1', name: 'Dompet Tunai', type: 'cash', startingBalance: 0, currentBalance: 0 },
-      { id: 'acc-2', name: 'Rekening Bank', type: 'bank', startingBalance: 0, currentBalance: 0 },
-      { id: 'acc-3', name: 'Gopay / E-Wallet', type: 'e-wallet', startingBalance: 0, currentBalance: 0 },
-    ];
-    const cleanBudgets: CategoryBudget[] = [
-      { category: 'Makanan', type: 'expense', limit: 0 },
-      { category: 'Transportasi', type: 'expense', limit: 0 },
-      { category: 'Hiburan', type: 'expense', limit: 0 },
-      { category: 'Utilitas & Tagihan', type: 'expense', limit: 0 },
-      { category: 'Belanja Bulanan', type: 'expense', limit: 0 },
-      { category: 'Tabungan Darurat', type: 'saving', limit: 0 },
-      { category: 'Investasi Saham', type: 'investment', limit: 0 },
-    ];
-    const cleanEmergencyConfig: EmergencyFundConfig = {
-      jobStability: 'medium',
-      dependents: 0,
-      monthlyExpense: 0,
-    };
-    return { cleanAccounts, cleanBudgets, cleanEmergencyConfig };
-  };
 
   // Reset to clean starting state (Delete all old transactions & user records, keep only clean default data with 0 balances)
   const handleResetData = () => {
@@ -3933,17 +2654,6 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           <p>Nusantara Wealth · Pembukuan Keuangan Pribadi</p>
         </footer>
 
-        {/* Onboarding Tutorial Modal (Lazy-Loaded On-Demand) */}
-        <Suspense fallback={null}>
-          {showOnboarding && (
-            <OnboardingModal
-              isOpen={showOnboarding}
-              onClose={handleCloseOnboarding}
-              username={currentUser ? currentUser.fullName : ''}
-            />
-          )}
-        </Suspense>
-
         <AppConfirmModals
           currentUser={currentUser}
           showLogoutModal={showLogoutModal}
@@ -3960,166 +2670,68 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           onConfirmResetData={executeResetData}
         />
 
-        {/* LAZY-LOADED SYSTEM & AUDIT MODALS (Loaded Only When Opened) */}
-        <Suspense fallback={null}>
-          {showSecurityModal && (
-            <AccountSecurityModal
-              isOpen={showSecurityModal}
-              onClose={() => setShowSecurityModal(false)}
-              currentUser={currentUser}
-              onAccountDeleted={executeLogout}
-            />
-          )}
-
-          {showAuditLogModal && (
-            <AuditLogModal
-              isOpen={showAuditLogModal}
-              onClose={() => setShowAuditLogModal(false)}
-              userId={
-                currentUser
-                  ? currentUser.uid || currentUser.id || `user-${currentUser.username}`
-                  : 'anonymous'
-              }
-              userDisplayName={currentUser?.fullName || currentUser?.username}
-            />
-          )}
-
-          {showBackupModal && (
-            <BackupDataModal
-              isOpen={showBackupModal}
-              onClose={() => setShowBackupModal(false)}
-              currentUser={currentUser}
-              appData={{
-                transactions,
-                accounts,
-                budgets,
-                debts,
-                investments,
-                fixedAssets,
-                emergencyConfig,
-                emergencyTransactions,
-                journalEntries: [],
-                journalLines: [],
-                masterCategories,
-                recurringTransactions,
-                savingsGoals,
-                kprPresets,
-                kprCoaMapping,
-                investmentGoals,
-                referenceCatalog,
-                monthlyClosings,
-                sourceDocuments,
-                auditPreparationItems,
-                categorizationRules,
-                fxRates,
-                uiMode,
-              }}
-              onRestoreData={handleRestoreData}
-              onOpenResetModal={handleResetData}
-            />
-          )}
-
-          {showIntegrityModal && (
-            <AccountingIntegrityModal
-              isOpen={showIntegrityModal}
-              onClose={() => setShowIntegrityModal(false)}
-              accounts={accounts}
-              transactions={transactions}
-              masterCategories={masterCategories}
-              ledgerScanResult={ledgerScanResult}
-              onRescanLedger={handleRescanLedger}
-              onUpdateAccounts={(updatedAccs) => setAccounts(updatedAccs)}
-              onUpdateTransactions={(updatedTxs) => setTransactions(updatedTxs)}
-              onHarmonize={(_updatedAccs, missingCategories) => {
-                if (missingCategories.length > 0) {
-                  const updatedTree = JSON.parse(JSON.stringify(masterCategories)) as CategoryNode[];
-                  const expGroup = updatedTree.find((n) => n.id === 'cat-exp' || n.name.toLowerCase().includes('pengeluaran'));
-                  if (expGroup && expGroup.children) {
-                    const otherGroup = expGroup.children.find((c) => c.name.toLowerCase().includes('lain'));
-                    missingCategories.forEach((catName) => {
-                      const newNode: CategoryNode = {
-                        id: `cat-auto-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-                        name: catName,
-                        type: 'item',
-                        transactionType: 'expense',
-                      };
-                      if (otherGroup && otherGroup.children) {
-                        otherGroup.children.push(newNode);
-                      } else if (expGroup.children) {
-                        expGroup.children.push(newNode);
-                      }
-                    });
-                    setMasterCategories(updatedTree);
-                  }
-                }
-                handleRescanLedger();
-                recordAuditEvent({
-                  domain: 'master_data',
-                  action: 'master_data.harmonized',
-                  summary: `Penyelarasan kategori selesai (${missingCategories.length} kategori baru ditambahkan).`,
-                  metadata: { addedCategories: missingCategories.length },
-                });
-                setShowIntegrityModal(false);
-                showToast({
-                  type: 'success',
-                  title: 'Kategori Diselaraskan',
-                  message: 'Master Kategori dan relasi transaksi berhasil diselaraskan.',
-                });
-              }}
-              onApplyAdjustmentEntries={(adjEntries) => {
-                const newTransactions: Transaction[] = adjEntries.map((e, idx) => ({
-                  ...e,
-                  amount: normalizeAbsAmount(e.amount),
-                  id: `tx-adj-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
-                }));
-
-                const updatedTxList = [...transactions, ...newTransactions];
-                setTransactions(updatedTxList);
-
-                setAccounts((prevAccounts) =>
-                  applyTransactionsToAccounts(prevAccounts, newTransactions, 'apply')
-                );
-              }}
-            />
-          )}
-
-          {isBatchPriceModalOpen && (
-            <BatchInvestmentPriceModal
-              isOpen={isBatchPriceModalOpen}
-              onClose={() => setIsBatchPriceModalOpen(false)}
-              investments={investments}
-              currentNetWorth={currentNetWorthForValuation}
-              onApplyBatchUpdates={handleBatchUpdateInvestmentPrices}
-              onNavigateToInvestments={() => {
-                setActiveTab('investments');
-                scrollWorkspaceToTop();
-              }}
-            />
-          )}
-          {isGlobalSearchOpen && (
-            <GlobalSearchModal
-              isOpen={isGlobalSearchOpen}
-              onClose={() => setIsGlobalSearchOpen(false)}
-              transactions={transactions}
-              accounts={accountsWithIcons}
-              onSelectResult={handleGlobalSearchSelect}
-            />
-          )}
-          {showQuickAddModal && canPerform('write_transaction') && (
-            <QuickTransactionModal
-              isOpen={showQuickAddModal}
-              onClose={() => setShowQuickAddModal(false)}
-              accounts={accountsWithIcons}
-              masterCategories={masterCategories}
-              recentTransactions={transactions}
-              quickAddPresets={quickAddPresets}
-              onUpdateQuickAddPresets={setQuickAddPresets}
-              onAddTransaction={handleAddTransaction}
-              onTransferFunds={handleTransferFunds}
-              onOpenFullForm={() => openTransactionEntry('expense', true)}
-            />
-          )}
-        </Suspense>
+        <AppGlobalModals
+          currentUser={currentUser}
+          canWrite={canPerform('write_transaction')}
+          showOnboarding={showOnboarding}
+          onCloseOnboarding={handleCloseOnboarding}
+          showSecurityModal={showSecurityModal}
+          onCloseSecurityModal={() => setShowSecurityModal(false)}
+          onAccountDeleted={executeLogout}
+          showAuditLogModal={showAuditLogModal}
+          onCloseAuditLogModal={() => setShowAuditLogModal(false)}
+          showBackupModal={showBackupModal}
+          onCloseBackupModal={() => setShowBackupModal(false)}
+          showIntegrityModal={showIntegrityModal}
+          onCloseIntegrityModal={() => setShowIntegrityModal(false)}
+          isBatchPriceModalOpen={isBatchPriceModalOpen}
+          onCloseBatchPriceModal={() => setIsBatchPriceModalOpen(false)}
+          isGlobalSearchOpen={isGlobalSearchOpen}
+          onCloseGlobalSearch={() => setIsGlobalSearchOpen(false)}
+          showQuickAddModal={showQuickAddModal}
+          onCloseQuickAddModal={() => setShowQuickAddModal(false)}
+          transactions={transactions}
+          accounts={accounts}
+          accountsWithIcons={accountsWithIcons}
+          budgets={budgets}
+          debts={debts}
+          investments={investments}
+          fixedAssets={fixedAssets}
+          emergencyConfig={emergencyConfig}
+          emergencyTransactions={emergencyTransactions}
+          masterCategories={masterCategories}
+          recurringTransactions={recurringTransactions}
+          savingsGoals={savingsGoals}
+          kprPresets={kprPresets}
+          kprCoaMapping={kprCoaMapping}
+          investmentGoals={investmentGoals}
+          referenceCatalog={referenceCatalog}
+          monthlyClosings={monthlyClosings}
+          sourceDocuments={sourceDocuments}
+          auditPreparationItems={auditPreparationItems}
+          categorizationRules={categorizationRules}
+          fxRates={fxRates}
+          uiMode={uiMode}
+          quickAddPresets={quickAddPresets}
+          ledgerScanResult={ledgerScanResult}
+          currentNetWorthForValuation={currentNetWorthForValuation}
+          onRestoreData={handleRestoreData}
+          onOpenResetModal={handleResetData}
+          onRescanLedger={handleRescanLedger}
+          onUpdateAccounts={setAccounts}
+          onUpdateTransactions={setTransactions}
+          onUpdateMasterCategories={setMasterCategories}
+          onApplyBatchUpdates={handleBatchUpdateInvestmentPrices}
+          onNavigateToInvestments={() => {
+            setActiveTab('investments');
+            scrollWorkspaceToTop();
+          }}
+          onSelectGlobalSearchResult={handleGlobalSearchSelect}
+          onUpdateQuickAddPresets={setQuickAddPresets}
+          onAddTransaction={handleAddTransaction}
+          onTransferFunds={handleTransferFunds}
+          onOpenFullTransactionForm={() => openTransactionEntry('expense', true)}
+        />
 
         {/* FIXED 5-ITEM MOBILE BOTTOM NAVIGATION BAR (THUMB ZONE) */}
         <MobileBottomNav

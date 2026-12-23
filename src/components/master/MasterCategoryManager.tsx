@@ -31,7 +31,7 @@ import {
   resolveCategoryVisual,
 } from '../../utils/iconRegistry';
 import { ErrorBoundary } from '../layout/ErrorBoundary';
-import { MasterCategoryCoaModals } from '../modals/MasterCategoryCoaModals';
+import { MasterCategoryModals } from '../modals/MasterCategoryModals';
 
 const MasterKprPresetsPanel = lazy(() =>
   import('./MasterKprPresetsPanel').then((m) => ({ default: m.MasterKprPresetsPanel }))
@@ -1904,7 +1904,7 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
         )}
       </div>
 
-      <MasterCategoryCoaModals
+      <MasterCategoryModals
         flatCategories={flatCategories}
         allCategoryNames={allCategoryNames}
         showAddModal={showAddModal}

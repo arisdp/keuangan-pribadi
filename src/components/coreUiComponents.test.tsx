@@ -14,6 +14,21 @@ import { AccountingIntegrityModal } from './modals/AccountingIntegrityModal';
 import { QuickTransactionModal } from './modals/QuickTransactionModal';
 import { IntegrityReport } from './reports/IntegrityReport';
 import { ReportsTab } from './reports/ReportsTab';
+import { ClosingChecklistTab } from './reports/closing/ClosingChecklistTab';
+import { SourceDocumentsTab } from './reports/closing/SourceDocumentsTab';
+import { AuditPreparationTab } from './reports/closing/AuditPreparationTab';
+import { DebtCreationFormCard } from './debt/DebtCreationFormCard';
+import { DebtWhatIfSimulatorCard } from './debt/DebtWhatIfSimulatorCard';
+import { TransactionNaturalInputBar } from './transactions/TransactionNaturalInputBar';
+import {
+  buildYearEndClosingDraft,
+  computeMonthlyClosingSnapshot,
+  createDraftMonthlyClosing,
+  evaluateMonthlyClosingGates,
+  summarizeAuditReadiness,
+} from '../utils/monthlyClosingAudit';
+import { DEFAULT_MASTER_REFERENCE_CATALOG } from '../utils/masterReferenceCatalog';
+import { toLoanProviderPresets } from '../utils/loanProviderPresets';
 
 const SAMPLE_ACCOUNTS: Account[] = [
   {
@@ -247,6 +262,154 @@ test('UI Component: QuickTransactionModal displays synced custom presets alongsi
   assert.ok(html.includes('Token Listrik'));
   assert.ok(html.includes('Kopi'));
   assert.equal(html.includes('\u2014'), false, 'No em dashes allowed in UI copy');
+});
+
+test('UI Component: Stage 3 decomposed Closing, Debt, and Transaction sub-components render cleanly', () => {
+  const snapshot = computeMonthlyClosingSnapshot({
+    periodKey: '2026-03',
+    transactions: SAMPLE_TRANSACTIONS,
+    accounts: SAMPLE_ACCOUNTS,
+    debts: [],
+    investments: [],
+    fixedAssets: [],
+    masterCategories: DEFAULT_CATEGORY_HIERARCHY,
+    sourceDocuments: [],
+  });
+  const draftClosing = createDraftMonthlyClosing({
+    periodKey: '2026-03',
+    snapshot,
+    preparedBy: 'Pengguna Uji',
+  });
+  const gateEval = evaluateMonthlyClosingGates(draftClosing, {
+    mode: 'personal',
+    trialBalanceBalanced: snapshot.trialBalanceBalanced,
+  });
+  const yearEnd = buildYearEndClosingDraft({
+    fiscalYear: '2026',
+    transactions: SAMPLE_TRANSACTIONS,
+    accounts: SAMPLE_ACCOUNTS,
+    debts: [],
+    masterCategories: DEFAULT_CATEGORY_HIERARCHY,
+  });
+
+  const closingHtml = renderToStaticMarkup(
+    <ClosingChecklistTab
+      selectedPeriodKey="2026-03"
+      onSelectPeriodKey={() => {}}
+      onShiftSelectedMonth={() => {}}
+      closingForm={draftClosing}
+      setClosingForm={() => {}}
+      liveSnapshot={snapshot}
+      gateEval={gateEval}
+      isSelectedPeriodLocked={false}
+      isPersonalMode={true}
+      monthlyClosings={[]}
+      yearEndClosing={yearEnd}
+      canPostYearEndClosing={false}
+      onRefreshSnapshotFigures={() => {}}
+      onMarkAllGatesVerified={() => {}}
+      onSaveDraftClosing={() => {}}
+      onCloseAndLockPeriod={() => {}}
+      onReopenPeriod={() => true}
+      onPostYearEndClosing={() => {}}
+      onExportClosingPackPdf={() => {}}
+      onExportClosingCsv={() => {}}
+    />
+  );
+  assert.ok(closingHtml.includes('Periode Tutup Buku'));
+  assert.equal(closingHtml.includes('\u2014'), false);
+
+  const docsHtml = renderToStaticMarkup(
+    <SourceDocumentsTab
+      todayStr="2026-03-31"
+      defaultFiscalYear="2026"
+      selectedPeriodKey="2026-03"
+      periodKeyLabel="2026-03"
+      documentCoveragePct={0}
+      currentUserName="Pengguna Uji"
+      transactions={SAMPLE_TRANSACTIONS}
+      sourceDocuments={[]}
+      onUpdateSourceDocuments={() => {}}
+      onExportDocsCsv={() => {}}
+    />
+  );
+  assert.ok(docsHtml.includes('Total Arsip Dokumen'));
+  assert.equal(docsHtml.includes('\u2014'), false);
+
+  const auditHtml = renderToStaticMarkup(
+    <AuditPreparationTab
+      todayStr="2026-03-31"
+      defaultFiscalYear="2026"
+      currentUserName="Pengguna Uji"
+      auditPreparationItems={[]}
+      auditSummary={summarizeAuditReadiness([], '2026-03-31')}
+      sourceDocuments={[]}
+      onUpdateAuditPreparationItems={() => {}}
+      onExportAuditCsv={() => {}}
+    />
+  );
+  assert.ok(auditHtml.includes('Kesiapan Berkas Audit Pribadi'));
+  assert.equal(auditHtml.includes('\u2014'), false);
+
+  const formatterIDR = new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+
+  const debtFormHtml = renderToStaticMarkup(
+    <DebtCreationFormCard
+      effectiveLoanPresets={toLoanProviderPresets(DEFAULT_MASTER_REFERENCE_CATALOG.loanProviderPresets)}
+      effectiveDebtCategories={DEFAULT_MASTER_REFERENCE_CATALOG.debtCategories}
+      liquidAccounts={SAMPLE_ACCOUNTS.filter((a) => a.type !== 'credit-card')}
+      totalDebtBalance={1_500_000}
+      formatterIDR={formatterIDR}
+      onSaveNewDebt={() => {}}
+      onAlert={() => {}}
+    />
+  );
+  assert.ok(debtFormHtml.includes('Tambah Catatan Utang Baru'));
+  assert.equal(debtFormHtml.includes('\u2014'), false);
+
+  const simHtml = renderToStaticMarkup(
+    <DebtWhatIfSimulatorCard
+      allDebts={[
+        {
+          id: 'debt-test-1',
+          name: 'KTA Uji',
+          category: 'KTA',
+          balance: 10_000_000,
+          interestRate: 12,
+          minPayment: 1_000_000,
+          purpose: 'consumptive',
+        },
+      ]}
+      accounts={SAMPLE_ACCOUNTS}
+      strategy="avalanche"
+      selectedSimDebtId="all"
+      onSelectSimDebtId={() => {}}
+      simExtraMonthly={500_000}
+      onChangeSimExtraMonthly={() => {}}
+      simLumpSum={0}
+      onChangeSimLumpSum={() => {}}
+      formatterIDR={formatterIDR}
+    />
+  );
+  assert.ok(simHtml.includes('Simulasi Percepatan Pelunasan Utang'));
+  assert.equal(simHtml.includes('\u2014'), false);
+
+  const nlHtml = renderToStaticMarkup(
+    <TransactionNaturalInputBar
+      accounts={SAMPLE_ACCOUNTS}
+      budgets={[]}
+      transactions={SAMPLE_TRANSACTIONS}
+      masterCategories={DEFAULT_CATEGORY_HIERARCHY}
+      onApplyParsedTransaction={() => {}}
+    />
+  );
+  assert.ok(nlHtml.includes('Catat lewat kalimat'));
+  assert.equal(nlHtml.includes('\u2014'), false);
 });
 
 test('UI Component: AccountingIntegrityModal renders wallet, category, anomaly, and log tabs with zero COA UI', () => {

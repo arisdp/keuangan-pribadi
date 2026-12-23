@@ -88,7 +88,7 @@ Penjelasan teknis lengkap untuk pengembang tersedia di [Indeks Dokumentasi Tekni
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Motion, Recharts, D3.js (`d3`, `d3-sankey`), Lucide Icons.
 - **Sistem Desain**: Light-first dengan sidebar gelap (`#0F172A`), tipografi Plus Jakarta Sans, Commissioner, dan IBM Plex Mono (`tabular-nums`), terdokumentasi di [DESIGN.md](./DESIGN.md).
 - **Backend**: Express.js modular (`server.ts`, `src/server/*`), validasi skema payload **Zod** (`src/server/requestSchemas.ts`, `HTTP 400 VALIDATION_ERROR`), autentikasi cookie `HttpOnly`, proteksi CSRF, pembatasan laju (*rate limiter*), kompresi respons Brotli/Gzip (`src/server/httpCompression.ts`), cache `immutable` untuk aset `/assets/*`, header `X-Frame-Options: DENY`, dan strict CSP (`script-src 'self'`, `frame-ancestors 'none'`).
-- **Kualitas Kode**: TypeScript ketat (`strict: true`, `noUnusedLocals: true`, `0` tipe `any` eksplisit) dan **ESLint 9** (`@typescript-eslint`, `react-hooks`, `jsx-a11y`) yang berjalan otomatis di `npm run lint` dan CI.
+- **Kualitas Kode & Struktur Modular**: TypeScript ketat (`strict: true`, `noUnusedLocals: true`, `0` tipe `any` eksplisit), **ESLint 9** (`@typescript-eslint`, `react-hooks`, `jsx-a11y`), klien API modular di `src/api/*`, hook domain di `src/hooks/*`, komponen terpecah per fitur (`src/components/layout/`, `reports/closing/`, `debt/`, `transactions/`), serta chunk produksi `App-*.js` ramping (`< 250 kB`) berkat *lazy loading* data contoh dan pemisahan `core-finance-engine`.
 - **Database**: Neon PostgreSQL (`pg` + SSL), Drizzle ORM (21 tabel skema + migrasi SQL berversi `001` sampai `005`).
 - **AI & Dokumen**: `@google/genai` (23 endpoint AI dengan estimasi lokal jika API key belum diatur), `pdfjs-dist` (ekstraksi e-statement PDF lokal), `write-excel-file` (ekspor Excel 8-sheet), `jspdf` dan `html2canvas` (ekspor PDF), serta PWA Service Worker + antrean offline IndexedDB.
 
@@ -139,7 +139,7 @@ SESSION_SECRET="minimal-32-karakter-acak-untuk-cookie-sesi"
 # Server development pada http://localhost:3000
 npm run dev
 
-# Cek tipe TypeScript ketat + ESLint (TS, React Hooks, a11y) dan jalankan 51 berkas test
+# Cek tipe TypeScript ketat + ESLint (TS, React Hooks, a11y) dan jalankan 52 berkas test
 npm run lint
 npm test
 

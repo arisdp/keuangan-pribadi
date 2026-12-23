@@ -15,9 +15,10 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── src/AppShell.tsx    -> Entry Auth Shell ringan (lazy-load App.tsx) |
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
 |  ├── src/App.tsx         -> Orchestrator State Global + Migrasi Kategori v1 + RBAC |
-|  ├── src/hooks/          -> 13 custom hooks (routing/modals, master config, sync) |
-|  ├── src/utils/          -> 69 modul (accountingEngine, syncRevisionGuard, userStorageScope) |
-|  └── src/components/     -> 128 komponen UI, D3 Sankey, & Audit Pribadi           |
+|  ├── src/api/            -> 7 modul klien HTTP per domain (`httpCore`, `authApi`, `syncApi`, `transactionsApi`, `receiptsApi`, `aiDebtApi`, `diagnosticsApi`) + barrel tipis `src/apiClient.ts` |
+|  ├── src/hooks/          -> 15 custom hooks (routing/modals, master config, sync, transaksi, akun/aturan) |
+|  ├── src/utils/          -> 72 modul (accountingEngine, periodLockGuard, starterWorkspaceDefaults, syncRevisionGuard, userStorageScope) |
+|  └── src/components/     -> 136 komponen UI modular (termasuk `layout/AppGlobalModals`, `reports/closing/*`, `debt/*`, `transactions/*`) |
 +------------------------------------+------------------------------------+
                                      | HTTP JSON + Cookie HttpOnly (nw_session)
                                      v
@@ -60,7 +61,8 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
      - Jika ada data lama yang baru ditingkatkan (`report.changed`), state otomatis dijadwalkan untuk tersimpan satu kali kembali ke PostgreSQL dengan `categoryMigrationVersion = 1`.
    - Menjalankan `syncKprDebtsToFixedAssets()` (`src/utils/accountingEngine.ts`) untuk menyinkronkan nilai ekuitas properti KPR terhadap sisa pokok utang KPR.
    - Menghitung lencana indikator **Audit Data & Saldo** pada header langsung dari `scanLedgerAnomalies()` dan selisih saldo dompet; seluruh modul COA warisan (`src/coaUtils.ts`, `src/utils/accountingLedger.ts`, `src/utils/setupSheetReference.ts`, `D3CoaInteractiveTree.tsx`, dan `MasterSetupSheetReferencePanel.tsx`) telah dihapus penuh dari kode sumber frontend.
-   - Menyinkronkan tab aktif dan sub-laporan dengan URL hash browser (`#/dashboard`, `#/reports/balance-sheet`, dst.) melalui `src/utils/appRouting.ts` dan `src/hooks/useAppNavigationAndModals.ts` sehingga tombol Back/Forward dan muat ulang halaman mempertahankan posisi pengguna, sementara state konfigurasi master & snapshot/preset diekstrak ke `src/hooks/useMasterConfigState.ts`.
+   - Menyinkronkan tab aktif dan sub-laporan dengan URL hash browser (`#/dashboard`, `#/reports/balance-sheet`, dst.) melalui `src/utils/appRouting.ts` dan `src/hooks/useAppNavigationAndModals.ts` sehingga tombol Back/Forward dan muat ulang halaman mempertahankan posisi pengguna, sementara state konfigurasi master & snapshot/preset diekstrak ke `src/hooks/useMasterConfigState.ts`, seluruh modal global ke `src/components/layout/AppGlobalModals.tsx`, dan seluruh handler mutasi transaksi/akun/aturan/AI ke `src/hooks/useWorkspaceTransactionWorkflowHandlers.ts` serta `src/hooks/useWorkspaceAccountAndRuleHandlers.ts`.
+   - Memisahkan nilai default awal bebas data contoh (`src/utils/starterWorkspaceDefaults.ts`) dari pemuat paket contoh malas (`src/utils/starterWorkspaceSeed.ts` yang mengimpor `initialData.ts` secara dinamis), memisahkan guard kunci periode ringan (`src/utils/periodLockGuard.ts`), dan mengelompokkan mesin perhitungan inti ke chunk bersama `core-finance-engine` di `vite.config.ts` sehingga ukuran bundel `App-*.js` turun signifikan dari `408,98 kB` menjadi `< 250 kB`.
 
 ---
 
@@ -117,7 +119,7 @@ Untuk kebutuhan ekspor cadangan yang aman dibawa lintas perangkat:
 1. **Auto-Sync Selektif Debounced + Pengecekan Revisi Proaktif Lintas Perangkat (`src/hooks/usePostgresDebouncedSync.ts`, `src/utils/syncRevisionGuard.ts`)**:
    - **Neon PostgreSQL (`450ms` debounce)**: Mutasi state di `App.tsx` dan custom hooks (`useBudgetAndEmergencyHandlers`, `useSavingsAndSnapshotHandlers`) dilacak per domain (`dirtyDomains`) dan dijadwalkan untuk dikirim ke `syncToPostgres()`, dengan pemeriksaan tanda tangan payload (`lastPgSyncSignatureRef`) sehingga payload identik tidak memicu panggilan ulang `POST /api/db/sync`. Jika panggilan gagal, signature di-reset agar percobaan berikutnya tetap berjalan.
    - **Deteksi Perubahan Lintas Perangkat Saat Fokus/Kembali ke Tab**: Ketika pengguna kembali ke jendela aplikasi (`window.focus` atau `document.visibilitychange` menjadi `visible`), hook memanggil endpoint ringan **`GET /api/db/sync-revision`** (dibatasi maksimal 1 kali per 15 detik). Jika revisi server lebih baru dan tidak ada perubahan lokal tertunda, data dimuat ulang otomatis; jika masih ada perubahan lokal yang belum tersimpan, banner konflik versi dimunculkan lebih awal sebelum terjadi bentrok simpan.
-2. **Transaksi Atomik, Penguncian Revisi `FOR UPDATE` & Retry Eksponensial (`src/apiClient.ts`, `src/server/syncRoutes.ts`, `src/server/transactionRoutes.ts`)**:
+2. **Transaksi Atomik, Penguncian Revisi `FOR UPDATE` & Retry Eksponensial (`src/api/*`, `src/server/syncRoutes.ts`, `src/server/transactionRoutes.ts`)**:
    - Di sisi server (`POST /api/db/sync` & `POST/PATCH/DELETE /api/db/transactions`), penyimpanan berjalan dalam transaksi tunggal `db.transaction` yang dibungkus `withDbRetry(..., 3)` dan mengunci baris `user_master_configs` dengan **`SELECT ... FOR UPDATE`** sebelum memeriksa `expectedRevision` (`HTTP 409 Conflict`).
    - Seluruh ID entitas di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) dan dideduplikasi sebelum penulisan massal, dilengkapi validasi Period Lock (`HTTP 422`), validasi jurnal opsional bila klien warisan mengirim payload jurnal (`HTTP 422`), dan penegakan RBAC (`HTTP 403`).
    - Lampiran gambar struk disimpan terpisah (*out-of-band*) melalui **`POST/GET/DELETE /api/db/receipts`** (`src/server/receiptRoutes.ts`) ke tabel `receipt_attachments` agar tidak membengkakkan payload sinkronisasi.

@@ -6,6 +6,8 @@ import { parseLocalDate, toLocalYYYYMMDD } from '../../utils/accountingEngine';
 import { getInvestmentEffectiveMarketValue } from '../../utils/goldPricing';
 import { showToast } from '../../utils/toast';
 import { DEFAULT_MASTER_REFERENCE_CATALOG } from '../../utils/masterReferenceCatalog';
+import { DEFAULT_INVESTMENT_GOALS } from '../../utils/starterWorkspaceDefaults';
+export { DEFAULT_INVESTMENT_GOALS };
 import {
   Target,
   Plus,
@@ -114,42 +116,6 @@ export function calculateInvestmentDuration(
 
   return { months, years, remMonths, targetReachedDateStr };
 }
-
-export const DEFAULT_INVESTMENT_GOALS: InvestmentGoal[] = [
-  {
-    id: 'inv-goal-1',
-    title: 'Beli Emas Antam 100 Gram',
-    targetAmount: 140000000,
-    currentAmount: 95000000,
-    targetDate: '2026-12-31',
-    category: 'Logam Mulia (Emas)',
-    notes: 'Untuk akumulasi portofolio lindung nilai jangka panjang keluarga',
-    monthlyContribution: 2500000,
-    annualReturnRate: 8,
-  },
-  {
-    id: 'inv-goal-2',
-    title: 'Dana Pensiun Mandiri 2030',
-    targetAmount: 500000000,
-    currentAmount: 220000000,
-    targetDate: '2030-08-17',
-    category: 'Reksadana',
-    notes: 'Target akumulasi Reksadana Saham & Obligasi untuk masa tua',
-    monthlyContribution: 3500000,
-    annualReturnRate: 11,
-  },
-  {
-    id: 'inv-goal-3',
-    title: 'DP Rumah & Properti Pertama',
-    targetAmount: 150000000,
-    currentAmount: 135000000,
-    targetDate: '2026-10-15',
-    category: 'Saham',
-    notes: 'Alokasi keuntungan deviden saham & capital gain',
-    monthlyContribution: 2000000,
-    annualReturnRate: 10,
-  },
-];
 
 export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
   investments = [],

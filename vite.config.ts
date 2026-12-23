@@ -15,15 +15,26 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('recharts') || id.includes('victory-vendor')) return 'vendor-recharts';
-            if (id.includes('/d3') || id.includes('d3-')) return 'vendor-d3';
-            if (id.includes('write-excel-file')) return 'vendor-excel';
-            if (id.includes('jspdf')) return 'vendor-jspdf';
-            if (id.includes('html2canvas')) return 'vendor-html2canvas';
-            if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('motion') || id.includes('framer-motion')) return 'vendor-motion';
+            const normalizedId = id.replace(/\\/g, '/');
+            if (!normalizedId.includes('node_modules')) {
+              if (
+                normalizedId.endsWith('/src/utils/accountingEngine.ts') ||
+                normalizedId.endsWith('/src/categoryHierarchy.ts') ||
+                normalizedId.endsWith('/src/utils/anomalyDetection.ts') ||
+                normalizedId.endsWith('/src/utils/iconRegistry.ts')
+              ) {
+                return 'core-finance-engine';
+              }
+              return undefined;
+            }
+            if (normalizedId.includes('recharts') || normalizedId.includes('victory-vendor')) return 'vendor-recharts';
+            if (normalizedId.includes('/d3') || normalizedId.includes('d3-')) return 'vendor-d3';
+            if (normalizedId.includes('write-excel-file')) return 'vendor-excel';
+            if (normalizedId.includes('jspdf')) return 'vendor-jspdf';
+            if (normalizedId.includes('html2canvas')) return 'vendor-html2canvas';
+            if (normalizedId.includes('pdfjs-dist')) return 'vendor-pdfjs';
+            if (normalizedId.includes('lucide-react')) return 'vendor-icons';
+            if (normalizedId.includes('motion') || normalizedId.includes('framer-motion')) return 'vendor-motion';
             return undefined;
           },
         },

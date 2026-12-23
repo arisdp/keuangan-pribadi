@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import {
-  createTransactionPostgres,
-  deleteTransactionPostgres,
   fetchSyncRevisionPostgres,
   syncToPostgres,
   syncToPostgresKeepalive,
+} from '../api/syncApi';
+import {
+  createTransactionPostgres,
+  deleteTransactionPostgres,
   updateTransactionPostgres,
-} from '../apiClient';
+} from '../api/transactionsApi';
 import { recordAuditEvent } from '../utils/auditLogger';
 import { clearLegacyLocalAccountNumberVault } from '../utils/localAccountNumberVault';
 import { secureStorage } from '../utils/secureStorage';

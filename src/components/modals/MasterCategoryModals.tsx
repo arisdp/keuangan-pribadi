@@ -28,7 +28,7 @@ export interface BulkMoveModalState {
   targetCategory: string;
 }
 
-interface MasterCategoryCoaModalsProps {
+interface MasterCategoryModalsProps {
   flatCategories: FlatCategoryOption[];
   allCategoryNames: string[];
 
@@ -62,7 +62,7 @@ interface MasterCategoryCoaModalsProps {
   executeBulkMoveAndAction: () => void;
 }
 
-export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = ({
+export const MasterCategoryModals: React.FC<MasterCategoryModalsProps> = ({
   flatCategories,
   allCategoryNames,
   showAddModal,
@@ -111,10 +111,10 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
 
             <form onSubmit={handleAddSubmit} className="space-y-4 text-xs">
               <div>
-                <label htmlFor="nw-mastercategorycoamodals-block-text-slate-600-font-bo" className="block text-slate-600 font-bold mb-1">
+                <label htmlFor="nw-mastercategorymodals-block-text-slate-600-font-bo" className="block text-slate-600 font-bold mb-1">
                   Pilih Kategori Induk
                 </label>
-                <select id="nw-mastercategorycoamodals-block-text-slate-600-font-bo"
+                <select id="nw-mastercategorymodals-block-text-slate-600-font-bo"
                   value={selectedParentId}
                   onChange={(e) => setSelectedParentId(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -130,10 +130,10 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
               </div>
 
               <div>
-                <label htmlFor="nw-mastercategorycoamodals-block-text-slate-600-font-bo-2" className="block text-slate-600 font-bold mb-1">
+                <label htmlFor="nw-mastercategorymodals-block-text-slate-600-font-bo-2" className="block text-slate-600 font-bold mb-1">
                   Tipe Level Kategori Baru
                 </label>
-                <select id="nw-mastercategorycoamodals-block-text-slate-600-font-bo-2"
+                <select id="nw-mastercategorymodals-block-text-slate-600-font-bo-2"
                   value={newCategoryType}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -150,10 +150,10 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
               </div>
 
               <div>
-                <label htmlFor="nw-mastercategorycoamodals-block-text-slate-600-font-bo-3" className="block text-slate-600 font-bold mb-1">
+                <label htmlFor="nw-mastercategorymodals-block-text-slate-600-font-bo-3" className="block text-slate-600 font-bold mb-1">
                   Nama Kategori Baru <span className="text-rose-500">*</span>
                 </label>
-                <input id="nw-mastercategorycoamodals-block-text-slate-600-font-bo-3"
+                <input id="nw-mastercategorymodals-block-text-slate-600-font-bo-3"
                   type="text"
                   required
                   placeholder="Contoh: Biaya Langganan Software, Honor Mengajar"
@@ -193,10 +193,10 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
               </div>
 
               <div>
-                <label htmlFor="nw-mastercategorycoamodals-block-text-slate-600-font-bo-4" className="block text-slate-600 font-bold mb-1">
+                <label htmlFor="nw-mastercategorymodals-block-text-slate-600-font-bo-4" className="block text-slate-600 font-bold mb-1">
                   Penjelasan di Laporan (Opsional)
                 </label>
-                <input id="nw-mastercategorycoamodals-block-text-slate-600-font-bo-4"
+                <input id="nw-mastercategorymodals-block-text-slate-600-font-bo-4"
                   type="text"
                   placeholder="Contoh: Masuk ke Pengeluaran Rutin bulanan"
                   value={newCategoryExplanation}
@@ -281,10 +281,10 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
               </div>
 
               <div>
-                <label htmlFor="nw-mastercategorycoamodals-block-text-slate-600-font-bo-5" className="block text-slate-600 font-bold mb-1">
+                <label htmlFor="nw-mastercategorymodals-block-text-slate-600-font-bo-5" className="block text-slate-600 font-bold mb-1">
                   Catatan Kategori di Laporan
                 </label>
-                <textarea id="nw-mastercategorycoamodals-block-text-slate-600-font-bo-5"
+                <textarea id="nw-mastercategorymodals-block-text-slate-600-font-bo-5"
                   rows={3}
                   value={editCatExplanation}
                   onChange={(e) => setEditCatExplanation(e.target.value)}
@@ -354,10 +354,10 @@ export const MasterCategoryCoaModals: React.FC<MasterCategoryCoaModalsProps> = (
               </div>
 
               <div>
-                <label htmlFor="nw-mastercategorycoamodals-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-700 mb-2">
+                <label htmlFor="nw-mastercategorymodals-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-700 mb-2">
                   Pilih Kategori Tujuan Baru
                 </label>
-                <select id="nw-mastercategorycoamodals-block-text-xs-font-bold-text"
+                <select id="nw-mastercategorymodals-block-text-xs-font-bold-text"
                   value={bulkMoveModalState.targetCategory}
                   onChange={(e) =>
                     setBulkMoveModalState((prev) => ({ ...prev, targetCategory: e.target.value }))

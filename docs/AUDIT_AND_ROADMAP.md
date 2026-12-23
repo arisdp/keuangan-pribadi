@@ -1,8 +1,25 @@
 # Audit Nusantara Wealth v2.8: Master Kategori Tunggal (Zero COA), Konsistensi Lintas Laporan, & Riwayat Evolusi v2.0 sampai v2.8
 
-> **Tanggal pembaruan audit terbaru:** 23 Desember 2026 (v2.8 + Sprint 1 sampai 3 + Penuntasan Tahap 1 Zero-COA & Tahap 2 Keandalan Data + Kualitas Kode)
-> **Verifikasi Akhir:** `npm run lint` (`tsc --noEmit` `"strict": true` & `"noUnusedLocals": true` + **ESLint 9** `@typescript-eslint/no-explicit-any`, `react-hooks`, `jsx-a11y`: 0 error, 0 warning) · `npm test` (51 berkas test, 226/226 lulus) · `npm audit --omit=dev --audit-level=high` (0 kerentanan tinggi/kritis) · `npm run build` (exit 0).
+> **Tanggal pembaruan audit terbaru:** 23 Desember 2026 (v2.8 + Sprint 1 sampai 3 + Penuntasan Tahap 1 Zero-COA, Tahap 2 Keandalan Data + Kualitas Kode, & Tahap 3 Dekomposisi Monolit + Perapian Proyek + Uji Kontrak HTTP)
+> **Verifikasi Akhir:** `npm run lint` (`tsc --noEmit` `"strict": true` & `"noUnusedLocals": true` + **ESLint 9** `@typescript-eslint/no-explicit-any`, `react-hooks`, `jsx-a11y`: 0 error, 0 warning) · `npm test` (52 berkas test, 229/229 lulus) · `npm audit --omit=dev --audit-level=high` (0 kerentanan tinggi/kritis) · `npm run build` (exit 0, `App-*.js < 250 kB`, 0 berkas yatim).
 > **Jaminan Data Eksisting:** Migrasi SQL berversi `004` (`category_single_reference_columns`) & `005` (`cloud_snapshots_and_quick_add_presets`) + migrasi aplikasi idempoten `categoryMigrationEngine` (v1) menjaga 100% data PostgreSQL dan berkas backup lama tetap utuh tanpa `DROP TABLE`/`DROP COLUMN` destruktif.
+
+### Pembaruan Penuntasan Tahap 3: Dekomposisi Monolit, Pemangkasan Bundel, Perapian Struktur Proyek, & Uji Kontrak HTTP Nyata (23 Desember 2026)
+1. **Perapian Struktur File Proyek & Pembersihan Root**:
+   - Menghapus berkas usang di root (`firebase-applet-config.json`, `bun.lock`, duplikat `favicon.ico` root yang identik dengan `public/favicon.ico`, serta `test-results/` tak terlacak) dan menambahkan `test-results/` serta `playwright-report/` ke `.gitignore`.
+   - Mengganti nama `MasterCategoryCoaModals.tsx` menjadi `MasterCategoryModals.tsx` dan memverifikasi **`0` berkas yatim** di seluruh `src/`.
+2. **Pecah `src/apiClient.ts` (`1.863` baris) Menjadi 7 Modul Domain (`src/api/*`)**:
+   - Memecah klien HTTP menjadi `httpCore.ts` (termasuk `setApiOriginOverride` untuk uji kontrak HTTP lokal), `diagnosticsApi.ts`, `authApi.ts`, `syncApi.ts`, `transactionsApi.ts`, `receiptsApi.ts`, dan `aiDebtApi.ts`, sementara `src/apiClient.ts` diringkas menjadi barrel ekspor ulang 8 baris demi kompatibilitas penuh.
+3. **Dekomposisi `src/App.tsx` & Pemangkasan Bundel Utama (`408,98 kB` -> `< 250 kB`)**:
+   - Memisahkan `src/utils/periodLockGuard.ts` (agar `App.tsx` tidak mengimpor engine tutup buku), `src/utils/starterWorkspaceDefaults.ts` vs `src/utils/starterWorkspaceSeed.ts` (impor dinamis `initialData.ts` tanpa peringatan static+dynamic Vite), `src/components/layout/AppGlobalModals.tsx` (seluruh 8 modal global), serta dua hook handler domain (`useWorkspaceTransactionWorkflowHandlers.ts` dan `useWorkspaceAccountAndRuleHandlers.ts`), memangkas `src/App.tsx` dari `4.158` menjadi `2.771` baris (`-1.387` baris).
+   - Menambahkan chunk bersama `core-finance-engine` di `vite.config.ts` sehingga chunk utama `App-*.js` turun **~40%** dari `408,98 kB` menjadi `< 250 kB` (`~72 kB` gzip).
+4. **Dekomposisi 3 Komponen Tab Besar untuk Isolasi Re-Render Formulir**:
+   - `MonthlyClosingAuditPanel.tsx` (`2.693` baris, 48 state) dipecah menjadi 3 tab mandiri di `src/components/reports/closing/` (`ClosingChecklistTab.tsx`, `SourceDocumentsTab.tsx`, `AuditPreparationTab.tsx`), menyusut menjadi `688` baris (3 state).
+   - `DebtTab.tsx` (`3.460` baris) dipecah menjadi `DebtCreationFormCard.tsx` (mengisolasi 19 state formulir tambah utang agar tidak me-render ulang grafik/kalender), `DebtWhatIfSimulatorCard.tsx`, dan `DebtConfirmationModals.tsx`, menyusut menjadi `2.024` baris (`-1.436` baris).
+   - `TransactionsTab.tsx` (`3.143` baris) dipecah menjadi `TransactionNaturalInputBar.tsx` (mengisolasi state input kalimat AI) dan `TransactionDebtLinkSection.tsx` (cicilan KPR/utang & pencairan utang baru), menyusut menjadi `2.578` baris (`-565` baris).
+5. **Uji Kontrak HTTP Full-Stack Express + `src/api/*` Nyata & Uji Render Komponen Baru**:
+   - Menambahkan `src/server/expressFullStackContract.test.ts` yang menyalakan server Express nyata di `127.0.0.1` dengan middleware produksi asli (`httpCompression`, header keamanan & CSP ketat, `sessionGuard`, `rbacMiddleware`, dan skema Zod `requestSchemas.ts`), lalu menjalankan panggilan HTTP nyata lewat `src/api/*` (login, `sync-revision`, CRUD transaksi, Zod `400`, konflik `409`, RBAC auditor `403`, pencabutan sesi `401`, dan logout tanpa mock `fetch`).
+   - Memperluas `src/components/coreUiComponents.test.tsx` untuk memverifikasi render bersih seluruh 6 sub-komponen baru hasil dekomposisi Tahap 3.
 
 ### Pembaruan Penuntasan Tahap 2: Validasi Skema Zod, Sinkronisasi Proaktif, Isolasi Storage, & ESLint Ketat (23 Desember 2026)
 1. **Validasi Skema Payload API dengan Zod (`src/server/requestSchemas.ts`)**:
