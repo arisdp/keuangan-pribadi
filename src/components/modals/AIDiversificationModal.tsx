@@ -205,9 +205,9 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
         <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
           {/* Risk Profile Selection */}
           <div className="space-y-3">
-            <label className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block">
+            <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block">
               Pilih Profil Risiko Keuangan Anda
-            </label>
+            </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 {
@@ -365,7 +365,7 @@ export const AIDiversificationModal: React.FC<AIDiversificationModalProps> = ({
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                       <XAxis dataKey="category" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} unit="%" />
-                      <Tooltip formatter={(val: any) => [`${val}%`, '']} />
+                      <Tooltip formatter={(val) => [`${val ?? 0}%`, '']} />
                       <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
                       <Bar dataKey="Saat Ini (%)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="Rekomendasi AI (%)" fill="#10b981" radius={[4, 4, 0, 0]} />

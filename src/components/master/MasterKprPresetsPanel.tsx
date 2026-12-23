@@ -446,8 +446,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
         {/* Category Bindings Row */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 block">Kategori Pencairan KPR</label>
-            <select
+            <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo" className="font-bold text-slate-600 block">Kategori Pencairan KPR</label>
+            <select id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo"
               value={draftCategoryMapping.disbursementIncomeCategory}
               onChange={(e) =>
                 setDraftCategoryMapping({
@@ -468,8 +468,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 block">Kategori Angsuran Pokok KPR</label>
-            <select
+            <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-2" className="font-bold text-slate-600 block">Kategori Angsuran Pokok KPR</label>
+            <select id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-2"
               value={draftCategoryMapping.principalPaymentCategory}
               onChange={(e) =>
                 setDraftCategoryMapping({
@@ -490,8 +490,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-600 block">Kategori Beban Bunga KPR</label>
-            <select
+            <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-3" className="font-bold text-slate-600 block">Kategori Beban Bunga KPR</label>
+            <select id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-3"
               value={draftCategoryMapping.interestExpenseCategory}
               onChange={(e) =>
                 setDraftCategoryMapping({
@@ -748,8 +748,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="sm:col-span-2 space-y-1">
-                <label className="font-bold text-slate-600 block">Nama Paket Preset</label>
-                <input
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-4" className="font-bold text-slate-600 block">Nama Paket Preset</label>
+                <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-4"
                   type="text"
                   required
                   value={formState.name}
@@ -760,8 +760,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               </div>
 
               <div className="sm:col-span-2 space-y-1">
-                <label className="font-bold text-slate-600 block">Deskripsi Singkat</label>
-                <input
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-5" className="font-bold text-slate-600 block">Deskripsi Singkat</label>
+                <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-5"
                   type="text"
                   value={formState.description}
                   onChange={(e) => setFormState({ ...formState, description: e.target.value })}
@@ -771,10 +771,15 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">Skema Bunga</label>
-                <select
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-6" className="font-bold text-slate-600 block">Skema Bunga</label>
+                <select id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-6"
                   value={formState.scheme}
-                  onChange={(e) => setFormState({ ...formState, scheme: e.target.value as any })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'tiered' || val === 'annuity' || val === 'flat') {
+                      setFormState({ ...formState, scheme: val });
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-bold text-slate-800"
                 >
                   <option value="tiered">Berjenjang (Fixed + Floating)</option>
@@ -785,8 +790,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 block">Tenor (Thn)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-7" className="font-bold text-slate-600 block">Tenor (Thn)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-7"
                     type="number"
                     min={1}
                     max={35}
@@ -798,8 +803,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 block">DP (%)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-8" className="font-bold text-slate-600 block">DP (%)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-8"
                     type="number"
                     min={0}
                     max={90}
@@ -816,8 +821,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               {formState.scheme === 'tiered' ? (
                 <>
                   <div className="space-y-1">
-                    <label className="font-bold text-slate-600 block">Bunga Fixed (%/thn)</label>
-                    <input
+                    <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-9" className="font-bold text-slate-600 block">Bunga Fixed (%/thn)</label>
+                    <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-9"
                       type="number"
                       step={0.1}
                       value={formState.fixedRate}
@@ -829,8 +834,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-600 block">Masa Fixed (Thn)</label>
-                      <input
+                      <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-10" className="font-bold text-slate-600 block">Masa Fixed (Thn)</label>
+                      <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-10"
                         type="number"
                         min={1}
                         max={35}
@@ -842,8 +847,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="font-bold text-slate-600 block">Floating (%/thn)</label>
-                      <input
+                      <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-11" className="font-bold text-slate-600 block">Floating (%/thn)</label>
+                      <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-11"
                         type="number"
                         step={0.1}
                         value={formState.floatingRate}
@@ -857,8 +862,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 </>
               ) : (
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="font-bold text-slate-600 block">Suku Bunga Tahunan (%)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-12" className="font-bold text-slate-600 block">Suku Bunga Tahunan (%)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-12"
                     type="number"
                     step={0.1}
                     value={formState.annualRate}
@@ -871,8 +876,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               )}
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">Batas Cap Floating (%/thn)</label>
-                <input
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-13" className="font-bold text-slate-600 block">Batas Cap Floating (%/thn)</label>
+                <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-13"
                   type="number"
                   step={0.1}
                   value={formState.floatingCapRate ?? 13.5}
@@ -883,10 +888,10 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-14" className="font-bold text-slate-600 block">
                   Penalti Pelunasan Dipercepat (%)
                 </label>
-                <input
+                <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-14"
                   type="number"
                   step={0.1}
                   value={formState.earlyRepaymentPenaltyPct ?? 0}
@@ -902,8 +907,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">Provisi Bank (% Plafon)</label>
-                <input
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-15" className="font-bold text-slate-600 block">Provisi Bank (% Plafon)</label>
+                <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-15"
                   type="number"
                   step={0.1}
                   value={formState.provisiPct}
@@ -915,8 +920,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 block">Biaya Admin (Rp)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-16" className="font-bold text-slate-600 block">Biaya Admin (Rp)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-16"
                     type="number"
                     step={50000}
                     value={formState.adminFee}
@@ -927,8 +932,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 block">Appraisal (Rp)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-17" className="font-bold text-slate-600 block">Appraisal (Rp)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-17"
                     type="number"
                     step={50000}
                     value={formState.appraisalFee ?? 500000}
@@ -940,8 +945,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-600 block">Notaris &amp; AJB (% Harga)</label>
-                <input
+                <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-18" className="font-bold text-slate-600 block">Notaris &amp; AJB (% Harga)</label>
+                <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-18"
                   type="number"
                   step={0.1}
                   value={formState.notaryAjbPct}
@@ -953,8 +958,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 block">BPHTB (% Harga)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-19" className="font-bold text-slate-600 block">BPHTB (% Harga)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-19"
                     type="number"
                     step={0.1}
                     value={formState.bphtbPct}
@@ -965,8 +970,8 @@ export const MasterKprPresetsPanel: React.FC<MasterKprPresetsPanelProps> = ({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-600 block">Asuransi (% Plafon)</label>
-                  <input
+                  <label htmlFor="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-20" className="font-bold text-slate-600 block">Asuransi (% Plafon)</label>
+                  <input id="nw-masterkprpresetspanel-font-bold-text-slate-600-blo-20"
                     type="number"
                     step={0.1}
                     value={formState.insurancePct}

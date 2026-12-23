@@ -419,7 +419,7 @@ export const exportReportSectionToPDF = async (
     }
 
     pdf.save(`${reportTitle.replace(/\s+/g, '_')}_${toLocalYYYYMMDD()}.pdf`);
-  } catch (err) {
+  } catch {
     logger.error('Failed to export financial report PDF');
     showToast({
       type: 'error',
@@ -527,7 +527,7 @@ export function buildMonthlyBalanceAndIncomeSummary(params: {
 
   const investmentItems = investments.map((inv) => ({
     name: inv.name,
-    category: (inv as any).assetType || inv.category || 'Investasi',
+    category: (inv as { assetType?: string }).assetType || inv.category || 'Investasi',
     balance: getInvestmentEffectiveMarketValue(inv),
   }));
 

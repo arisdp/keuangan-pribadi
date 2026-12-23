@@ -16,7 +16,13 @@ import { ensureTablesExist, withDbRetry } from './schemaMigration';
 import { createRequireWorkspacePermission } from './rbacMiddleware';
 import { canRolePerformAction } from '../utils/workspaceEntityEngine';
 import type { AuthenticatedExpressRequest } from './sessionGuard';
-import { requireJsonObjectBody } from './payloadValidators';
+import {
+  createBodyValidationMiddleware,
+  createTransactionBodySchema,
+  parseSchemaOrRespond400,
+  patchTransactionBodySchema,
+  transactionQuerySchema,
+} from './requestSchemas';
 import type { Account, WorkspaceRole } from '../types';
 
 export const transactionRouter = express.Router();
@@ -153,19 +159,27 @@ async function applyIncrementalAccountBalanceDelta(
 transactionRouter.get('/transactions', async (req: AuthenticatedTransactionRequest, res) => {
   try {
     const userId = String(req.userId || '');
+    const parsedQuery = parseSchemaOrRespond400(
+      transactionQuerySchema,
+      req.query,
+      res,
+      'Parameter filter transaksi tidak valid.'
+    );
+    if (!parsedQuery) return;
+
     await withDbRetry(async () => {
       await ensureTablesExist();
     });
 
-    const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
-    const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
-    const typeFilter = typeof req.query.type === 'string' ? req.query.type.trim() : '';
-    const categoryFilter = typeof req.query.category === 'string' ? req.query.category.trim() : '';
-    const categoryIdFilter = typeof req.query.categoryId === 'string' ? req.query.categoryId.trim() : '';
-    const accountFilter = typeof req.query.accountId === 'string' ? req.query.accountId.trim() : '';
-    const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom.trim() : '';
-    const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo.trim() : '';
-    const searchQuery = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    const page = parsedQuery.page;
+    const limit = parsedQuery.limit;
+    const typeFilter = parsedQuery.type;
+    const categoryFilter = parsedQuery.category;
+    const categoryIdFilter = parsedQuery.categoryId;
+    const accountFilter = parsedQuery.accountId;
+    const dateFrom = parsedQuery.dateFrom;
+    const dateTo = parsedQuery.dateTo;
+    const searchQuery = parsedQuery.search.toLowerCase();
 
     const conditions: SQL[] = [eq(transactions.userId, userId)];
     if (typeFilter && ['income', 'expense', 'saving', 'investment'].includes(typeFilter)) {
@@ -272,40 +286,33 @@ transactionRouter.get('/transactions', async (req: AuthenticatedTransactionReque
 // Per-resource Transaction CRUD (atomic balance + usedLimit + GL journal + expectedRevision + RBAC + Period Lock)
 transactionRouter.post(
   '/transactions',
+  createBodyValidationMiddleware(
+    createTransactionBodySchema,
+    'Data transaksi tidak valid. Periksa tanggal, tipe, akun, kategori, dan nominal.'
+  ),
   createRequireWorkspacePermission('write_transaction'),
   async (req: AuthenticatedTransactionRequest, res) => {
     try {
       const userId = String(req.userId || '');
-      const body = requireJsonObjectBody(req, res, 'Payload transaksi harus berupa objek JSON.');
-      if (!body) return;
-      const expectedRevision = parseExpectedRevision(req);
-      const date = typeof body.date === 'string' ? body.date.trim() : '';
-      const type = typeof body.type === 'string' ? body.type.trim() : '';
-      const accountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
-      const category = typeof body.category === 'string' ? body.category.trim() : '';
-      const categoryId =
-        typeof body.categoryId === 'string' && body.categoryId.trim()
-          ? body.categoryId.trim()
-          : null;
-      const financialImpact =
-        typeof body.financialImpact === 'string' && body.financialImpact.trim()
-          ? body.financialImpact.trim()
-          : null;
-      const description = typeof body.description === 'string' ? body.description.trim() : '';
-      const amount = Number(body.amount);
-
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        !['income', 'expense', 'saving', 'investment'].includes(type) ||
-        !accountId ||
-        !category ||
-        !Number.isFinite(amount) ||
-        amount <= 0
-      ) {
-        return res.status(400).json({
-          error: 'Data transaksi tidak valid. Periksa tanggal, tipe, akun, kategori, dan nominal.',
-        });
-      }
+      const parsedBody = parseSchemaOrRespond400(
+        createTransactionBodySchema,
+        req.body,
+        res,
+        'Data transaksi tidak valid. Periksa tanggal, tipe, akun, kategori, dan nominal.'
+      );
+      if (!parsedBody) return;
+      const expectedRevision =
+        parsedBody.expectedRevision !== undefined && parsedBody.expectedRevision !== null
+          ? parsedBody.expectedRevision
+          : parseExpectedRevision(req);
+      const date = parsedBody.date;
+      const type = parsedBody.type;
+      const accountId = parsedBody.accountId;
+      const category = parsedBody.category;
+      const categoryId = parsedBody.categoryId ? parsedBody.categoryId : null;
+      const financialImpact = parsedBody.financialImpact ? parsedBody.financialImpact : null;
+      const description = parsedBody.description;
+      const amount = parsedBody.amount;
 
       await withDbRetry(async () => {
         await ensureTablesExist();
@@ -328,10 +335,7 @@ transactionRouter.post(
         });
       }
 
-      const rawId =
-        typeof body.id === 'string' && body.id.trim()
-          ? body.id.trim()
-          : `tx-${crypto.randomUUID()}`;
+      const rawId = parsedBody.id ? parsedBody.id : `tx-${crypto.randomUUID()}`;
       const scopedId = ensureStrictUserScopedId(rawId, userId, 'tx', 0);
       const scopedAccId = ensureStrictUserScopedId(accountId, userId, 'acc', 0);
 
@@ -341,17 +345,15 @@ transactionRouter.post(
         date,
         accountId: scopedAccId,
         type,
-        receiptType: typeof body.receiptType === 'string' ? body.receiptType : null,
+        receiptType: parsedBody.receiptType ?? null,
         category,
         categoryId,
         financialImpact,
         description,
         amount: String(amount),
         entityId: 'personal',
-        receiptStorageKey:
-          typeof body.receiptStorageKey === 'string' ? body.receiptStorageKey : null,
-        receiptStorageProvider:
-          typeof body.receiptStorageProvider === 'string' ? body.receiptStorageProvider : null,
+        receiptStorageKey: parsedBody.receiptStorageKey ?? null,
+        receiptStorageProvider: parsedBody.receiptStorageProvider ?? null,
       };
       const rowToInsert = encryptTableRow(
         'transactions',
@@ -393,13 +395,25 @@ transactionRouter.post(
 
 transactionRouter.patch(
   '/transactions/:id',
+  createBodyValidationMiddleware(
+    patchTransactionBodySchema,
+    'Payload pembaruan transaksi tidak valid.'
+  ),
   createRequireWorkspacePermission('write_transaction'),
   async (req: AuthenticatedTransactionRequest, res) => {
     try {
       const userId = String(req.userId || '');
-      const body = requireJsonObjectBody(req, res, 'Payload pembaruan transaksi harus berupa objek JSON.');
-      if (!body) return;
-      const expectedRevision = parseExpectedRevision(req);
+      const parsedBody = parseSchemaOrRespond400(
+        patchTransactionBodySchema,
+        req.body,
+        res,
+        'Payload pembaruan transaksi tidak valid.'
+      );
+      if (!parsedBody) return;
+      const expectedRevision =
+        parsedBody.expectedRevision !== undefined && parsedBody.expectedRevision !== null
+          ? parsedBody.expectedRevision
+          : parseExpectedRevision(req);
       const rawId = String(req.params.id || '').trim();
       if (!rawId) return res.status(400).json({ error: 'ID transaksi wajib diisi.' });
       const scopedId = ensureStrictUserScopedId(rawId, userId, 'tx', 0);
@@ -420,10 +434,7 @@ transactionRouter.patch(
 
       const existing = existingRows[0];
       const existingDecrypted = decryptTableRow('transactions', existing, userId);
-      const nextDate =
-        typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date.trim())
-          ? body.date.trim()
-          : existing.date;
+      const nextDate = parsedBody.date ?? existing.date;
 
       const lockedPeriods = await db
         .select()
@@ -448,48 +459,35 @@ transactionRouter.patch(
         });
       }
 
-      const nextAmount =
-        body.amount !== undefined && Number.isFinite(Number(body.amount)) && Number(body.amount) > 0
-          ? Number(body.amount)
-          : Number(existing.amount);
-      const nextType =
-        typeof body.type === 'string' && ['income', 'expense', 'saving', 'investment'].includes(body.type)
-          ? body.type
-          : existing.type;
-
-      const nextAccountId =
-        typeof body.accountId === 'string' && body.accountId.trim()
-          ? ensureStrictUserScopedId(body.accountId.trim(), userId, 'acc', 0)
-          : existing.accountId;
-
-      const nextCategory =
-        typeof body.category === 'string' && body.category.trim()
-          ? body.category.trim()
-          : existing.category;
+      const nextAmount = parsedBody.amount ?? Number(existing.amount);
+      const nextType = parsedBody.type ?? existing.type;
+      const nextAccountId = parsedBody.accountId
+        ? ensureStrictUserScopedId(parsedBody.accountId, userId, 'acc', 0)
+        : existing.accountId;
+      const nextCategory = parsedBody.category ?? existing.category;
       const nextCategoryId =
-        typeof body.categoryId === 'string'
-          ? body.categoryId.trim() || null
+        parsedBody.categoryId !== undefined
+          ? parsedBody.categoryId || null
           : existing.categoryId;
       const nextFinancialImpact =
-        typeof body.financialImpact === 'string'
-          ? body.financialImpact.trim() || null
+        parsedBody.financialImpact !== undefined
+          ? parsedBody.financialImpact || null
           : existing.financialImpact;
       const nextDescription =
-        typeof body.description === 'string'
-          ? body.description.trim()
+        parsedBody.description !== undefined
+          ? parsedBody.description
           : String(existingDecrypted.description || '');
-
       const nextReceiptType =
-        typeof body.receiptType === 'string'
-          ? body.receiptType.trim() || null
+        parsedBody.receiptType !== undefined
+          ? parsedBody.receiptType || null
           : existing.receiptType;
       const nextReceiptStorageKey =
-        typeof body.receiptStorageKey === 'string'
-          ? body.receiptStorageKey.trim() || null
+        parsedBody.receiptStorageKey !== undefined
+          ? parsedBody.receiptStorageKey || null
           : existing.receiptStorageKey;
       const nextReceiptStorageProvider =
-        typeof body.receiptStorageProvider === 'string'
-          ? body.receiptStorageProvider.trim() || null
+        parsedBody.receiptStorageProvider !== undefined
+          ? parsedBody.receiptStorageProvider || null
           : existing.receiptStorageProvider;
 
       const patch: Partial<typeof transactions.$inferInsert> = {

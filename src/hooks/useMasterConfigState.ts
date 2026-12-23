@@ -38,12 +38,13 @@ import {
 import type { NetWorthSnapshot } from '../utils/portfolioValuationEngine';
 import type { QuickAddTemplate } from '../utils/quickAddEngine';
 import { DEFAULT_STARTER_CATEGORIZATION_RULES } from '../utils/smartWorkflowEngine';
+import { readScopedLocalStorage } from '../utils/userStorageScope';
 
 /**
  * Consolidates master data, user preferences, synced snapshots/presets, and
  * closing/audit document registers extracted from App.tsx.
  */
-export function useMasterConfigState(username?: string) {
+export function useMasterConfigState(userScope?: string | null, legacyUsername?: string) {
   const [masterCategories, setMasterCategories] = useState<CategoryNode[]>(
     DEFAULT_CATEGORY_HIERARCHY
   );
@@ -73,32 +74,34 @@ export function useMasterConfigState(username?: string) {
 
   // Hydrate lightweight browser preferences before authoritative PostgreSQL sync completes
   useEffect(() => {
-    if (!username) return;
+    const scopeKey = userScope || legacyUsername;
+    if (!scopeKey) return;
     try {
-      const savedRules = window.localStorage.getItem(`fin_auto_rules_${username}`);
+      const savedRules = readScopedLocalStorage('fin_auto_rules_', userScope, legacyUsername);
       if (savedRules) {
         const parsed = JSON.parse(savedRules);
         if (Array.isArray(parsed)) setCategorizationRules(parsed);
       }
-      const savedFx = window.localStorage.getItem(`fin_fx_rates_${username}`);
+      const savedFx = readScopedLocalStorage('fin_fx_rates_', userScope, legacyUsername);
       if (savedFx) {
         const parsedFx = JSON.parse(savedFx);
         if (parsedFx && typeof parsedFx === 'object') {
           setFxRates(normalizeFxRates(parsedFx));
         }
       }
-      const savedUiMode = window.localStorage.getItem(`fin_ui_mode_${username}`);
+      const savedUiMode = readScopedLocalStorage('fin_ui_mode_', userScope, legacyUsername);
       if (savedUiMode === 'personal' || savedUiMode === 'advanced') {
         setUiMode(savedUiMode);
       }
-      setOfflinePendingCount(loadOfflineTransactionQueue(username).length);
-      void hydrateOfflineQueueFromIndexedDb(username).then((items) => {
+      const offlineKey = legacyUsername || scopeKey;
+      setOfflinePendingCount(loadOfflineTransactionQueue(offlineKey).length);
+      void hydrateOfflineQueueFromIndexedDb(offlineKey).then((items) => {
         setOfflinePendingCount(items.length);
       });
     } catch {
       // Ignore localStorage restrictions cleanly
     }
-  }, [username]);
+  }, [userScope, legacyUsername]);
 
   useEffect(() => {
     saveStoredCategories(masterCategories);

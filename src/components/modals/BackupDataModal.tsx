@@ -375,14 +375,14 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
               {/* Passphrase Input */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                <label htmlFor="nw-backupdatamodal-block-text-xs-font-extrabold" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
                   Kata Sandi Enkripsi Backup
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                     <Key className="h-4 w-4" />
                   </div>
-                  <input
+                  <input id="nw-backupdatamodal-block-text-xs-font-extrabold"
                     type={showPassphrase ? 'text' : 'password'}
                     name="backup-passphrase"
                     autoComplete="new-password"
@@ -448,11 +448,11 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
               {/* File Dropzone */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                <label htmlFor="nw-backupdatamodal-block-text-xs-font-extrabold-2" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
                   Pilih File Backup Terenkripsi (.json)
                 </label>
                 <div className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center bg-slate-50 hover:bg-blue-50/40 transition cursor-pointer relative">
-                  <input
+                  <input id="nw-backupdatamodal-block-text-xs-font-extrabold-2"
                     type="file"
                     accept=".json"
                     onChange={handleFileChange}
@@ -481,14 +481,14 @@ export const BackupDataModal: React.FC<BackupDataModalProps> = ({
 
               {/* Restore Passphrase Input */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                <label htmlFor="nw-backupdatamodal-block-text-xs-font-extrabold-3" className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">
                   Kata Sandi Dekripsi
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                     <Key className="h-4 w-4" />
                   </div>
-                  <input
+                  <input id="nw-backupdatamodal-block-text-xs-font-extrabold-3"
                     type={showRestorePassphrase ? 'text' : 'password'}
                     name="restore-passphrase"
                     autoComplete="current-password"

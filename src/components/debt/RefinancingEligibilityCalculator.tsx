@@ -138,10 +138,11 @@ export const RefinancingEligibilityCalculator: React.FC<
       setMarketData(result);
       setLastFingerprint(inputFingerprint);
       setCustomTargetAprByDebtId({});
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(
-        err?.message ||
-          'Gagal mengambil suku bunga pasar melalui Search Grounding. Silakan coba lagi.'
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengambil suku bunga pasar melalui Search Grounding. Silakan coba lagi.'
       );
     } finally {
       setIsLoading(false);
@@ -662,9 +663,9 @@ export const RefinancingEligibilityCalculator: React.FC<
                         width={44}
                       />
                       <Tooltip
-                        formatter={(value: any, name: any) => [
-                          `${Number(value).toFixed(2)}% / thn`,
-                          name,
+                        formatter={(value, name) => [
+                          `${Number(value ?? 0).toFixed(2)}% / thn`,
+                          String(name ?? ''),
                         ]}
                         labelFormatter={(_label, payload) =>
                           payload?.[0]?.payload?.fullName || _label

@@ -229,15 +229,17 @@ export const CategorySubCategoryModal: React.FC<CategorySubCategoryModalProps> =
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="category-drilldown-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="category-drilldown-modal-title"
         className="w-full max-w-3xl bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden my-auto"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">

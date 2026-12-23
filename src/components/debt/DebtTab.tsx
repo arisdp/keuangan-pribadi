@@ -454,11 +454,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
     return `Rp ${Math.round(value)}`;
   };
 
-  // Extract credit cards and paylaters into virtual debts
-  const accountDebts = useMemo(
-    () => buildCreditAccountVirtualDebts(accounts, { useRawAccountId: true }),
-    [accounts]
-  );
+  type VirtualAccountDebt = ReturnType<typeof buildCreditAccountVirtualDebts>[number];
 
   const allDebts = useMemo(
     () => buildUnifiedDebts(debts, accounts, { useRawAccountId: true }),
@@ -1793,9 +1789,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
               {/* Pemilih Aturan Penyedia Pinjaman Otomatis */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-600 block">
+                <span className="text-xs font-bold text-slate-600 block">
                   Penyedia Pinjaman (Aturan Otomatis)
-                </label>
+                </span>
                 <div className="grid grid-cols-3 gap-1.5">
                   {effectiveLoanPresets.map((preset) => {
                     const isSelected = loanProviderId === preset.id;
@@ -1821,10 +1817,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600 block">
+                <label htmlFor="nw-debttab-text-xs-font-bold-text-slate" className="text-xs font-bold text-slate-600 block">
                   Nama Hutang / Kreditur
                 </label>
-                <input
+                <input id="nw-debttab-text-xs-font-bold-text-slate"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -1840,10 +1836,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-2" className="text-xs font-bold text-slate-600 block">
                     Kategori
                   </label>
-                  <select
+                  <select id="nw-debttab-text-xs-font-bold-text-slate-2"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -1857,10 +1853,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-3" className="text-xs font-bold text-slate-600 block">
                     Sifat Utang
                   </label>
-                  <select
+                  <select id="nw-debttab-text-xs-font-bold-text-slate-3"
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value as 'productive' | 'consumptive')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -1874,10 +1870,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               {isPresetLoanMode ? (
                 <div className="space-y-3.5">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-600 block">
+                    <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-4" className="text-xs font-bold text-slate-600 block">
                       Nominal Pinjaman Pokok (Rp)
                     </label>
-                    <FormattedNumberInput
+                    <FormattedNumberInput id="nw-debttab-text-xs-font-bold-text-slate-4"
                       value={loanPrincipalInput}
                       onChange={(val) => setLoanPrincipalInput(String(val))}
                       placeholder="Contoh: 3.000.000"
@@ -1914,10 +1910,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {/* Parameter Tarif Otomatis (Dapat Disunting Sesuai Promo/Tier Akun) */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-5" className="text-xs font-bold text-slate-600 block">
                         Bunga / Bln (%)
                       </label>
-                      <input
+                      <input id="nw-debttab-text-xs-font-bold-text-slate-5"
                         type="number"
                         step="0.05"
                         min="0"
@@ -1927,10 +1923,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-6" className="text-xs font-bold text-slate-600 block">
                         Biaya Admin (%)
                       </label>
-                      <input
+                      <input id="nw-debttab-text-xs-font-bold-text-slate-6"
                         type="number"
                         step="0.1"
                         min="0"
@@ -1940,10 +1936,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-7" className="text-xs font-bold text-slate-600 block">
                         Tgl Tempo
                       </label>
-                      <input
+                      <input id="nw-debttab-text-xs-font-bold-text-slate-7"
                         type="number"
                         min="1"
                         max="31"
@@ -1958,9 +1954,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {/* Metode Perhitungan & Override Cicilan Aktual */}
                   <div className="space-y-2.5 pt-0.5">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <span className="text-xs font-bold text-slate-600 block">
                         Metode Hitung Cicilan
-                      </label>
+                      </span>
                       <div className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
@@ -2097,10 +2093,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               ) : (
                 <div className="space-y-3.5">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-600 block">
+                    <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-8" className="text-xs font-bold text-slate-600 block">
                       Sisa Pokok Hutang (Rp)
                     </label>
-                    <FormattedNumberInput
+                    <FormattedNumberInput id="nw-debttab-text-xs-font-bold-text-slate-8"
                       value={balance}
                       onChange={(val) => setBalance(String(val))}
                       placeholder="Contoh: 15.000.000"
@@ -2110,10 +2106,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-9" className="text-xs font-bold text-slate-600 block">
                         Bunga (% APR/Thn)
                       </label>
-                      <input
+                      <input id="nw-debttab-text-xs-font-bold-text-slate-9"
                         type="number"
                         step="0.1"
                         min="0"
@@ -2125,10 +2121,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-10" className="text-xs font-bold text-slate-600 block">
                         Tgl Jatuh Tempo
                       </label>
-                      <input
+                      <input id="nw-debttab-text-xs-font-bold-text-slate-10"
                         type="number"
                         min="1"
                         max="31"
@@ -2141,10 +2137,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-600 block">
+                    <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-11" className="text-xs font-bold text-slate-600 block">
                       Cicilan Minimum / Bulan (Rp)
                     </label>
-                    <FormattedNumberInput
+                    <FormattedNumberInput id="nw-debttab-text-xs-font-bold-text-slate-11"
                       value={minPayment}
                       onChange={(val) => setMinPayment(String(val))}
                       placeholder="Contoh: 750.000"
@@ -2195,10 +2191,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   {linkBankEnabled && (
                     <div className="space-y-3 pt-2.5 border-t border-slate-200">
                       <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-600 block">
+                        <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-12" className="text-xs font-bold text-slate-600 block">
                           Pilih Akun Bank / Kas Terhubung
                         </label>
-                        <select
+                        <select id="nw-debttab-text-xs-font-bold-text-slate-12"
                           value={addDisburseAccountId}
                           onChange={(e) => setAddDisburseAccountId(e.target.value)}
                           className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -2215,9 +2211,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                       {/* SKENARIO PENCAIRAN: 2 jalur yang jelas sesuai standar akuntansi */}
                       <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-600 block">
+                        <span className="text-xs font-bold text-slate-600 block">
                           Skenario Pencairan Pinjaman
-                        </label>
+                        </span>
 
                         {/* Skenario 1: Dana masuk ke kas/bank */}
                         <button
@@ -2258,9 +2254,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         {/* Sub-pilihan tujuan alokasi aset/beban untuk skenario 2 */}
                         {debtDisbursementMode === 'direct_asset' && (
                           <div className="pl-3 space-y-1.5 border-l-2 border-blue-200">
-                            <label className="text-xs font-bold text-blue-700 block">
+                            <span className="text-xs font-bold text-blue-700 block">
                               Tujuan Alokasi Aset / Beban:
-                            </label>
+                            </span>
                             <div className="grid grid-cols-1 gap-1">
                               {directDisbursementCoaOptions.slice(0, 3).map((opt) => (
                                 <button
@@ -2589,9 +2585,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 Terkoneksi Rekening
                               </span>
                             )}
-                            {d.isAccount && ((d as typeof accountDebts[number]).overlimitAmount ?? 0) > 0 && (
+                            {d.isAccount && ((d as VirtualAccountDebt).overlimitAmount ?? 0) > 0 && (
                               <span className="text-xs font-bold text-rose-700 font-mono tabular-nums">
-                                · Overlimit (Sisa Limit {formatterIDR.format((d as typeof accountDebts[number]).remainingLimit ?? 0)})
+                                · Overlimit (Sisa Limit {formatterIDR.format((d as VirtualAccountDebt).remainingLimit ?? 0)})
                               </span>
                             )}
                             {index === 0 && (
@@ -2850,7 +2846,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       <div className="space-y-2.5">
                         {computePaginationSlice(paidOffDebts, paidDebtPage, paidDebtPageSize).pageItems.map((d) => {
                           const creditAcc = d.isAccount
-                            ? (d as typeof accountDebts[number])
+                            ? (d as VirtualAccountDebt)
                             : null;
                           const paidProgress =
                             debtProgressById[d.id] || computeDebtPaidProgress(d, transactions);
@@ -2985,10 +2981,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-900/80 p-4 rounded-xl border border-slate-800">
           {/* Target Debt Select */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 block">
+            <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-13" className="text-xs font-bold text-slate-300 block">
               Pilih Utang Target
             </label>
-            <select
+            <select id="nw-debttab-text-xs-font-bold-text-slate-13"
               value={selectedSimDebtId}
               onChange={(e) => setSelectedSimDebtId(e.target.value)}
               className="w-full bg-slate-800 text-white text-xs font-semibold rounded-xl border border-slate-700 p-2.5 focus:outline-none focus:border-blue-500 cursor-pointer"
@@ -3004,10 +3000,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
           {/* Extra Monthly Input */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 block">
+            <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-14" className="text-xs font-bold text-slate-300 block">
               Tambahan Cicilan Bulanan
             </label>
-            <FormattedNumberInput
+            <FormattedNumberInput id="nw-debttab-text-xs-font-bold-text-slate-14"
               value={simExtraMonthly}
               onChange={(val) => setSimExtraMonthly(typeof val === 'number' ? val : parseFloat(val) || 0)}
               placeholder="0"
@@ -3034,10 +3030,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
           {/* Lump Sum Extra Input */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 block">
+            <label htmlFor="nw-debttab-text-xs-font-bold-text-slate-15" className="text-xs font-bold text-slate-300 block">
               Pembayaran Sekaligus (Bonus/THR)
             </label>
-            <FormattedNumberInput
+            <FormattedNumberInput id="nw-debttab-text-xs-font-bold-text-slate-15"
               value={simLumpSum}
               onChange={(val) => setSimLumpSum(typeof val === 'number' ? val : parseFloat(val) || 0)}
               placeholder="0"
@@ -3380,7 +3376,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       {/* Custom confirmation modal */}
       {confirmModal && confirmModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setConfirmModal(null)} />
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/60 transition-opacity"
+            onClick={() => setConfirmModal(null)}
+          />
           <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-rose-700">
               <div className="p-2 bg-rose-50 rounded-lg">
@@ -3417,7 +3417,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
       {/* Custom alert modal */}
       {alertModal && alertModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setAlertModal(null)} />
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/60 transition-opacity"
+            onClick={() => setAlertModal(null)}
+          />
           <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-blue-700">
               <div className="p-2 bg-blue-50 rounded-lg">

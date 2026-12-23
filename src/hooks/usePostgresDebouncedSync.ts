@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   createTransactionPostgres,
   deleteTransactionPostgres,
+  fetchSyncRevisionPostgres,
   syncToPostgres,
   syncToPostgresKeepalive,
   updateTransactionPostgres,
@@ -17,6 +18,10 @@ import {
   SyncDomainFingerprints,
 } from '../utils/syncDirtyTracker';
 import { detectSinglePlainTransactionDelta } from '../utils/incrementalSyncPlanner';
+import {
+  evaluateRemoteRevisionCheck,
+  shouldPollSyncRevision,
+} from '../utils/syncRevisionGuard';
 import { Transaction, User } from '../types';
 
 export interface SyncConflictInfo {
@@ -48,6 +53,7 @@ export interface UsePostgresDebouncedSyncParams {
   } | null>;
   onSessionExpired: () => void;
   onSyncConflict: (info: SyncConflictInfo) => void;
+  onRemoteRevisionAhead?: (info: { localRevision: number | null; remoteRevision: number }) => void;
   syncWindowSinceDate?: string | null;
   debounceMs?: number;
 }
@@ -77,6 +83,7 @@ export function usePostgresDebouncedSync({
   pendingLegacyLocalMigrationRef,
   onSessionExpired,
   onSyncConflict,
+  onRemoteRevisionAhead,
   syncWindowSinceDate = null,
   debounceMs = 900,
 }: UsePostgresDebouncedSyncParams): void {
@@ -90,12 +97,37 @@ export function usePostgresDebouncedSync({
   const pendingTimerRef = useRef<number | null>(null);
   const inFlightSyncCountRef = useRef<number>(0);
   const pendingEmergencyFlushRef = useRef<(() => boolean) | null>(null);
+  const lastRevisionCheckAtRef = useRef<number>(0);
+  const revisionCheckInFlightRef = useRef<boolean>(false);
+  const lifecycleStateRef = useRef({
+    isAuthenticated: Boolean(currentUser),
+    isHydrated: isPgHydrated,
+    isLoading: loadingPg,
+    isSyncPaused: syncPaused,
+    onSessionExpired,
+    onSyncConflict,
+    onRemoteRevisionAhead,
+  });
+  lifecycleStateRef.current = {
+    isAuthenticated: Boolean(currentUser),
+    isHydrated: isPgHydrated,
+    isLoading: loadingPg,
+    isSyncPaused: syncPaused,
+    onSessionExpired,
+    onSyncConflict,
+    onRemoteRevisionAhead,
+  };
+
+  const latestPayloadRef = useRef(payload);
+  latestPayloadRef.current = payload;
 
   // Seed baseline fingerprints once hydrated so the very first edit computes exact dirtyDomains
   useEffect(() => {
     if (isPgHydrated && !prevFingerprintsRef.current) {
-      prevFingerprintsRef.current = computeSyncDomainFingerprints(payload).fingerprints;
-      prevTransactionsRef.current = payload.transactions;
+      prevFingerprintsRef.current = computeSyncDomainFingerprints(
+        latestPayloadRef.current
+      ).fingerprints;
+      prevTransactionsRef.current = latestPayloadRef.current.transactions;
     }
     if (!isPgHydrated) {
       prevFingerprintsRef.current = null;
@@ -133,24 +165,92 @@ export function usePostgresDebouncedSync({
       }
     };
 
+    const checkRemoteRevisionIfStale = () => {
+      if (revisionCheckInFlightRef.current) return;
+      const nowMs = Date.now();
+      const state = lifecycleStateRef.current;
+      const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+      if (
+        !shouldPollSyncRevision({
+          nowMs,
+          lastCheckedAtMs: lastRevisionCheckAtRef.current,
+          isAuthenticated: state.isAuthenticated,
+          isHydrated: state.isHydrated,
+          isLoading: state.isLoading,
+          isSyncPaused: state.isSyncPaused,
+          isSyncInFlight: inFlightSyncCountRef.current > 0,
+          isOnline: online,
+        })
+      ) {
+        return;
+      }
+
+      lastRevisionCheckAtRef.current = nowMs;
+      revisionCheckInFlightRef.current = true;
+      void fetchSyncRevisionPostgres()
+        .then((probe) => {
+          if (probe.isUnauthorized) {
+            lifecycleStateRef.current.onSessionExpired();
+            return;
+          }
+          if (!probe.ok || typeof probe.syncRevision !== 'number') return;
+
+          const hasUnsavedLocalChanges =
+            pendingEmergencyFlushRef.current !== null || pendingTimerRef.current !== null;
+          const decision = evaluateRemoteRevisionCheck({
+            localRevision: syncRevisionRef.current,
+            remoteRevision: probe.syncRevision,
+            hasUnsavedLocalChanges,
+            isSyncInFlight: inFlightSyncCountRef.current > 0,
+          });
+
+          if (decision === 'silent_refresh') {
+            lifecycleStateRef.current.onRemoteRevisionAhead?.({
+              localRevision: syncRevisionRef.current,
+              remoteRevision: probe.syncRevision,
+            });
+          } else if (decision === 'conflict_warning') {
+            lifecycleStateRef.current.onSyncConflict({
+              expectedRevision: syncRevisionRef.current,
+              currentRevision: probe.syncRevision,
+              detectedAt: new Date().toISOString(),
+            });
+          }
+        })
+        .catch(() => {
+          // Non-fatal background freshness probe
+        })
+        .finally(() => {
+          revisionCheckInFlightRef.current = false;
+        });
+    };
+
+    const handleWindowFocus = () => {
+      checkRemoteRevisionIfStale();
+    };
+
     const handleVisibilityChange = () => {
       if (
         document.visibilityState === 'hidden' &&
         pendingEmergencyFlushRef.current !== null
       ) {
         flushEmergencyIfPending();
+      } else if (document.visibilityState === 'visible') {
+        checkRemoteRevisionIfStale();
       }
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('focus', handleWindowFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('focus', handleWindowFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [syncRevisionRef]);
 
   useEffect(() => {
     if (
@@ -342,7 +442,7 @@ export function usePostgresDebouncedSync({
               });
               syncRevisionRef.current = null;
               secureStorage.removeItem('fin_current_user');
-              onSessionExpired();
+              lifecycleStateRef.current.onSessionExpired();
               showToast({
                 type: 'warning',
                 title: 'Sesi Login Berakhir',
@@ -361,7 +461,7 @@ export function usePostgresDebouncedSync({
                   currentRevision: res.currentRevision,
                 },
               });
-              onSyncConflict({
+              lifecycleStateRef.current.onSyncConflict({
                 expectedRevision: syncRevisionRef.current,
                 currentRevision: res.currentRevision,
                 detectedAt: new Date().toISOString(),
@@ -478,7 +578,7 @@ export function usePostgresDebouncedSync({
               lastPgSyncSignatureRef.current = '';
               syncRevisionRef.current = null;
               secureStorage.removeItem('fin_current_user');
-              onSessionExpired();
+              lifecycleStateRef.current.onSessionExpired();
               showToast({
                 type: 'warning',
                 title: 'Sesi Login Berakhir',
@@ -491,7 +591,7 @@ export function usePostgresDebouncedSync({
             if (res.isConflict) {
               prevFingerprintsRef.current = prevFingerprintsSnapshot;
               prevTransactionsRef.current = prevTransactionsSnapshot;
-              onSyncConflict({
+              lifecycleStateRef.current.onSyncConflict({
                 expectedRevision: syncRevisionRef.current,
                 currentRevision: res.currentRevision,
                 detectedAt: new Date().toISOString(),
@@ -533,5 +633,10 @@ export function usePostgresDebouncedSync({
     syncPaused,
     isReadOnlyRole,
     payload,
+    debounceMs,
+    lastPgSyncSignatureRef,
+    pendingLegacyLocalMigrationRef,
+    syncRevisionRef,
+    syncWindowSinceDate,
   ]);
 }

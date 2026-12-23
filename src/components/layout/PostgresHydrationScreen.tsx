@@ -22,6 +22,12 @@ import {
   User,
 } from '../../types';
 import {
+  readScopedLocalStorage,
+  removeScopedLocalStorage,
+  resolveUserStorageScope,
+  writeScopedLocalStorage,
+} from '../../utils/userStorageScope';
+import {
   BackupDetailsDrawer,
   FinancialSummaryModalButton,
   MiniSparklineStatsRow,
@@ -75,15 +81,13 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
   const [showPgStatusMenu, setShowPgStatusMenu] = useState<boolean>(false);
   const pgStatusMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const userStorageScope = resolveUserStorageScope(currentUser);
+
   useEffect(() => {
-    if (!currentUser.username) return;
-    try {
-      const saved = window.localStorage.getItem(`fin_pg_card_note_${currentUser.username}`);
-      if (saved !== null) setPgCardNote(saved);
-    } catch {
-      // Ignore storage access errors
-    }
-  }, [currentUser.username]);
+    if (!userStorageScope) return;
+    const saved = readScopedLocalStorage('fin_pg_card_note_', userStorageScope, currentUser.username);
+    setPgCardNote(saved ?? '');
+  }, [userStorageScope, currentUser.username]);
 
   useEffect(() => {
     return () => {
@@ -733,11 +737,11 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
                                     window.clearTimeout(pgNoteIdleTimerRef.current);
                                   }
                                   setPgCardNote('');
-                                  try {
-                                    window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
-                                  } catch {
-                                    // Ignore storage access errors
-                                  }
+                                  removeScopedLocalStorage(
+                                    'fin_pg_card_note_',
+                                    userStorageScope,
+                                    currentUser.username
+                                  );
                                   setPgNoteSaveState('saved');
                                   pgNoteIdleTimerRef.current = window.setTimeout(() => {
                                     setPgNoteSaveState('idle');
@@ -767,14 +771,19 @@ export const PostgresHydrationScreen: React.FC<PostgresHydrationScreenProps> = (
                                 window.clearTimeout(pgNoteIdleTimerRef.current);
                               }
                               pgNoteSaveTimerRef.current = window.setTimeout(() => {
-                                try {
-                                  if (nextVal.length > 0) {
-                                    window.localStorage.setItem(`fin_pg_card_note_${currentUser.username}`, nextVal);
-                                  } else {
-                                    window.localStorage.removeItem(`fin_pg_card_note_${currentUser.username}`);
-                                  }
-                                } catch {
-                                  // Ignore storage access errors
+                                if (nextVal.length > 0) {
+                                  writeScopedLocalStorage(
+                                    'fin_pg_card_note_',
+                                    userStorageScope,
+                                    nextVal,
+                                    currentUser.username
+                                  );
+                                } else {
+                                  removeScopedLocalStorage(
+                                    'fin_pg_card_note_',
+                                    userStorageScope,
+                                    currentUser.username
+                                  );
                                 }
                                 setPgNoteSaveState('saved');
                                 pgNoteIdleTimerRef.current = window.setTimeout(() => {

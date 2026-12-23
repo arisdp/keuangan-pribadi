@@ -91,10 +91,12 @@ export const AiFinancialInsightsCard: React.FC<AiFinancialInsightsCardProps> = (
         const typed = json as AiFinancialInsightsResponse;
         writeAiClientCache('ai-financial-insights', snapshot.signature, typed);
         setData(typed);
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
         setError(
-          err?.message || 'Gagal menyusun AI Financial Insights dari layanan Gemini.'
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyusun AI Financial Insights dari layanan Gemini.'
         );
       } finally {
         if (!controller.signal.aborted) {

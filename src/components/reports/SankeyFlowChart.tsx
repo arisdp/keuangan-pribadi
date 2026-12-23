@@ -403,7 +403,7 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
       });
 
       return graph as { nodes: CustomSankeyNode[]; links: CustomSankeyLink[] };
-    } catch (e) {
+    } catch {
       logger.error('Sankey layout error');
       return null;
     }
@@ -878,8 +878,8 @@ export const SankeyFlowChart: React.FC<SankeyFlowChartProps> = ({
               {/* Links */}
               <g fill="none">
                 {sankeyGraph.links.map((link, idx) => {
-                  const pathGenerator = sankeyLinkHorizontal();
-                  const d = pathGenerator(link as any) || undefined;
+                  const pathGenerator = sankeyLinkHorizontal<CustomSankeyNode, CustomSankeyLink>();
+                  const d = pathGenerator(link) || undefined;
                   const sourceNode = link.source as CustomSankeyNode;
                   const targetNode = link.target as CustomSankeyNode;
 

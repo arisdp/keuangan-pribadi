@@ -230,7 +230,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     return Object.entries(map)
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
-  }, [investments, syncedFixedAssets, debts]);
+  }, [activeInvestments, syncedFixedAssets, debts]);
 
   const pieData =
     pieViewMode === 'combined'
@@ -455,15 +455,30 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
     });
   }
 
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
+  const CustomTooltip = ({
+    active,
+    payload,
+    label,
+  }: {
+    active?: boolean;
+    payload?: Array<{
+      payload?: {
+        'Nilai Portofolio'?: number;
+        'Modal Investasi'?: number;
+        assetsSnapshot?: Array<{ name: string; category: string; balance: number }>;
+        fullDate?: string;
+      };
+    }>;
+    label?: string | number;
+  }) => {
+    if (active && payload && payload.length && payload[0].payload) {
       const data = payload[0].payload;
-      const value = data['Nilai Portofolio'];
-      const capital = data['Modal Investasi'];
+      const value = Number(data['Nilai Portofolio'] ?? 0);
+      const capital = Number(data['Modal Investasi'] ?? 0);
       const profit = value - capital;
       const roi = capital > 0 ? (profit / capital) * 100 : 0;
       const assets = data.assetsSnapshot || [];
-      const fullDate = data.fullDate || label;
+      const fullDate = data.fullDate || String(label ?? '');
 
       return (
         <div className="bg-slate-900 border border-slate-800 text-white p-4 rounded-xl shadow-lg text-xs space-y-3 font-medium min-w-[280px]">
@@ -504,7 +519,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             <div className="border-t border-slate-800/80 pt-2.5 space-y-1.5">
               <p className="text-xs uppercase text-slate-400 font-bold mb-1">Rincian Aset Terdaftar</p>
               <div className="max-h-28 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent">
-                {assets.map((asset: any, idx: number) => {
+                {assets.map((asset, idx: number) => {
                   const assetShare = value > 0 ? (asset.balance / value) * 100 : 0;
                   return (
                     <div key={idx} className="flex justify-between items-center text-xs gap-2">
@@ -813,7 +828,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
         roi,
       };
     }).sort((a, b) => b.roi - a.roi);
-  }, [investments]);
+  }, [activeInvestments]);
 
   return (
     <div id="investment-tab-content" className="space-y-6">
@@ -1418,7 +1433,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             const assetHistoriesMap = activeInvestments.map(inv => {
               const rawHistory = inv.priceHistory || [];
               const qty = inv.units ?? inv.quantity ?? 0;
-              let points: { date: string; unitPrice: number; valuation: number }[] = rawHistory.map(ph => ({
+              const points: { date: string; unitPrice: number; valuation: number }[] = rawHistory.map(ph => ({
                 date: ph.date,
                 unitPrice: ph.unitPrice,
                 valuation: ph.unitPrice * qty,
@@ -1467,7 +1482,7 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
             ).sort();
 
             const priceChartData = allDates.map(date => {
-              const dataPoint: any = { date };
+              const dataPoint: Record<string, string | number> = { date };
               const dateObj = parseLocalDate(date) || new Date();
               dataPoint.displayDate = dateObj.toLocaleDateString('id-ID', {
                 day: 'numeric',
@@ -2034,10 +2049,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
             <div className="space-y-4 text-xs">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-600 mb-1">
                   Nama Instrumen Investasi
                 </label>
-                <input
+                <input id="nw-investmenttab-block-text-xs-font-bold-text"
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
@@ -2046,10 +2061,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-600 mb-1">
                   Kategori Aset
                 </label>
-                <select
+                <select id="nw-investmenttab-block-text-xs-font-bold-text-2"
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 font-semibold"
@@ -2071,10 +2086,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-600 mb-1">
                     Jumlah Unit / Kuantitas
                   </label>
-                  <input
+                  <input id="nw-investmenttab-block-text-xs-font-bold-text-3"
                     type="number"
                     step="any"
                     value={editUnits}
@@ -2084,10 +2099,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-600 mb-1">
                     Nama Satuan (cth: Gram)
                   </label>
-                  <input
+                  <input id="nw-investmenttab-block-text-xs-font-bold-text-4"
                     type="text"
                     value={editUnitName}
                     onChange={(e) => setEditUnitName(e.target.value)}
@@ -2440,10 +2455,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                     return (
                       <div className="space-y-2">
                         <div>
-                          <label className="block text-xs font-bold text-slate-600 mb-1">
+                          <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text-5" className="block text-xs font-bold text-slate-600 mb-1">
                             Rekening Sumber Dana (Wajib Sinkron Jurnal & Kas)
                           </label>
-                          <select
+                          <select id="nw-investmenttab-block-text-xs-font-bold-text-5"
                             value={topUpAccountId}
                             onChange={(e) => setTopUpAccountId(e.target.value)}
                             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -2565,10 +2580,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                   </p>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                    <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text-6" className="block text-xs font-bold text-slate-600 mb-1">
                       Jumlah Imbal Hasil (Rp)
                     </label>
-                    <input
+                    <input id="nw-investmenttab-block-text-xs-font-bold-text-6"
                       type="number"
                       value={logDividendAmount}
                       onChange={(e) => setLogDividendAmount(Number(e.target.value))}
@@ -2587,10 +2602,10 @@ export const InvestmentTab: React.FC<InvestmentTabProps> = ({
                     return (
                       <div className="space-y-2">
                         <div>
-                          <label className="block text-xs font-bold text-slate-600 mb-1">
+                          <label htmlFor="nw-investmenttab-block-text-xs-font-bold-text-7" className="block text-xs font-bold text-slate-600 mb-1">
                             Rekening Kas / Bank Penerima (Wajib Sinkron Jurnal)
                           </label>
-                          <select
+                          <select id="nw-investmenttab-block-text-xs-font-bold-text-7"
                             value={logDividendAccountId}
                             onChange={(e) => setLogDividendAccountId(e.target.value)}
                             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"

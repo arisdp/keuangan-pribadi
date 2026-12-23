@@ -134,7 +134,10 @@ export const DebtPayoffCalendar: React.FC<DebtPayoffCalendarProps> = ({
     [viewedMonthKey]
   );
 
-  const monthEvents = projection.eventsByMonth[viewedMonthKey] || [];
+  const monthEvents = useMemo(
+    () => projection.eventsByMonth[viewedMonthKey] || [],
+    [projection.eventsByMonth, viewedMonthKey]
+  );
   const monthTotalPayment = useMemo(
     () => monthEvents.reduce((sum, ev) => sum + ev.totalPayment, 0),
     [monthEvents]

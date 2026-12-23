@@ -239,12 +239,17 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-[115] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Bukti Struk dan Nota Pribadi"
         className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50/70">
           <div className="min-w-0">
@@ -337,10 +342,10 @@ export const ReceiptAttachmentModal: React.FC<ReceiptAttachmentModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label htmlFor="nw-receiptattachmentmodal-block-text-xs-font-medium-te" className="block text-xs font-medium text-slate-700 mb-1">
               Nomor Referensi / Catatan (Opsional)
             </label>
-            <input
+            <input id="nw-receiptattachmentmodal-block-text-xs-font-medium-te"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}

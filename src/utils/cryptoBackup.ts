@@ -83,7 +83,7 @@ export async function encryptBackupData(
 export async function decryptBackupData(
   payload: EncryptedBackupPayload,
   passphrase: string
-): Promise<any> {
+): Promise<unknown> {
   if (!payload.encrypted || !payload.ciphertext || !payload.salt || !payload.iv) {
     throw new Error('Format file backup tidak valid atau tidak terenkripsi.');
   }
@@ -124,7 +124,7 @@ export async function decryptBackupData(
     );
     const jsonStr = dec.decode(decryptedBuf);
     return JSON.parse(jsonStr);
-  } catch (err) {
+  } catch {
     throw new Error('Kata sandi enkripsi salah atau file terkorupsi.');
   }
 }

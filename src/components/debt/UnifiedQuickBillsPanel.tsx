@@ -128,7 +128,7 @@ export const UnifiedQuickTransferPanel: React.FC<UnifiedQuickTransferPanelProps>
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       <div>
-        <label className="block text-xs font-semibold text-slate-600 mb-1">
+        <label htmlFor="tx-unified-amount-input" className="block text-xs font-semibold text-slate-600 mb-1">
           Nominal Transfer / Top-Up (IDR)
         </label>
         <div className="relative">
@@ -158,10 +158,10 @@ export const UnifiedQuickTransferPanel: React.FC<UnifiedQuickTransferPanelProps>
 
       <div className="grid grid-cols-1 gap-2.5">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">
+          <label htmlFor="nw-unifiedquickbillspanel-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-600 mb-1">
             Dari Rekening / Dompet
           </label>
-          <select
+          <select id="nw-unifiedquickbillspanel-block-text-xs-font-semibold-"
             value={fromAccountId}
             onChange={(e) => setFromAccountId(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -188,10 +188,10 @@ export const UnifiedQuickTransferPanel: React.FC<UnifiedQuickTransferPanelProps>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">
+          <label htmlFor="nw-unifiedquickbillspanel-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-600 mb-1">
             Ke Rekening / E-Money Tujuan
           </label>
-          <select
+          <select id="nw-unifiedquickbillspanel-block-text-xs-font-semibold--2"
             value={toAccountId}
             onChange={(e) => setToAccountId(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -210,12 +210,12 @@ export const UnifiedQuickTransferPanel: React.FC<UnifiedQuickTransferPanelProps>
       {/* Admin Fee & Date */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">
+          <label htmlFor="nw-unifiedquickbillspanel-block-text-xs-font-semibold--3" className="block text-xs font-semibold text-slate-600 mb-1">
             Biaya Admin (Opsional)
           </label>
           <div className="relative">
             <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">Rp</span>
-            <FormattedNumberInput
+            <FormattedNumberInput id="nw-unifiedquickbillspanel-block-text-xs-font-semibold--3"
               placeholder="0"
               value={adminFee}
               onChange={(val) => setAdminFee(val)}
@@ -241,8 +241,8 @@ export const UnifiedQuickTransferPanel: React.FC<UnifiedQuickTransferPanelProps>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
-          <input
+          <label htmlFor="nw-unifiedquickbillspanel-block-text-xs-font-semibold--4" className="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+          <input id="nw-unifiedquickbillspanel-block-text-xs-font-semibold--4"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -253,10 +253,10 @@ export const UnifiedQuickTransferPanel: React.FC<UnifiedQuickTransferPanelProps>
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-600 mb-1">
+        <label htmlFor="nw-unifiedquickbillspanel-block-text-xs-font-semibold--5" className="block text-xs font-semibold text-slate-600 mb-1">
           Catatan Mutasi (Opsional)
         </label>
-        <input
+        <input id="nw-unifiedquickbillspanel-block-text-xs-font-semibold--5"
           type="text"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -410,10 +410,10 @@ export const UnifiedQuickBillsPanel: React.FC<UnifiedQuickBillsPanelProps> = ({
   return (
     <div className="space-y-3.5">
       <div>
-        <label className="block text-xs font-semibold text-slate-600 mb-1">
+        <label htmlFor="nw-unifiedquickbillspanel-block-text-xs-font-semibold--6" className="block text-xs font-semibold text-slate-600 mb-1">
           Bayar Dari Dompet / Bank
         </label>
-        <select
+        <select id="nw-unifiedquickbillspanel-block-text-xs-font-semibold--6"
           value={sourceAccountId}
           onChange={(e) => setSourceAccountId(e.target.value)}
           className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"

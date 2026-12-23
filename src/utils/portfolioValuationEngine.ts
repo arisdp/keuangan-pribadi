@@ -155,6 +155,15 @@ export function saveNetWorthSnapshots(
   }
 }
 
+export function clearLegacyNetWorthSnapshotsLocal(userId?: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage || !userId) return;
+    window.localStorage.removeItem(getSnapshotStorageKey(userId));
+  } catch {
+    // Ignore storage access errors cleanly
+  }
+}
+
 export function recordNetWorthSnapshot(
   existing: NetWorthSnapshot[],
   draft: Omit<NetWorthSnapshot, 'id' | 'monthKey'>

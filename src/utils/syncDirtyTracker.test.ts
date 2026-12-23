@@ -28,8 +28,16 @@ test('computeSyncDomainFingerprints & detectDirtySyncDomains detect only modifie
 
 test('enforceInlineReceiptSyncBudget keeps newest receipts inline, offloads older oversized ones, and rehydrates from local vault', () => {
   const mockStore = new Map<string, string>();
-  const prevWindow = (globalThis as any).window;
-  (globalThis as any).window = {
+  const globalWindowHost = globalThis as unknown as {
+    window?: {
+      localStorage?: {
+        getItem: (k: string) => string | null;
+        setItem: (k: string, v: string) => void;
+      };
+    };
+  };
+  const prevWindow = globalWindowHost.window;
+  globalWindowHost.window = {
     localStorage: {
       getItem: (k: string) => mockStore.get(k) ?? null,
       setItem: (k: string, v: string) => {
@@ -98,6 +106,6 @@ test('enforceInlineReceiptSyncBudget keeps newest receipts inline, offloads olde
     const oldRestored = rehydrated.find((t) => t.id === 'tx-old')!;
     assert.equal(oldRestored.receiptImageDataUrl, bigOldReceipt);
   } finally {
-    (globalThis as any).window = prevWindow;
+    globalWindowHost.window = prevWindow;
   }
 });

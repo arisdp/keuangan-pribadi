@@ -3,7 +3,11 @@ import { ComponentType, lazy, LazyExoticComponent } from 'react';
 const CHUNK_RELOAD_GUARD_KEY = 'nw_lazy_chunk_reloaded_at';
 
 export function isDynamicImportError(error: unknown): boolean {
-  const msg = String((error as any)?.message || error || '');
+  const errMessage =
+    error && typeof error === 'object' && 'message' in error
+      ? (error as { message?: unknown }).message
+      : undefined;
+  const msg = String(errMessage || error || '');
   return (
     /Failed to fetch dynamically imported module/i.test(msg) ||
     /Importing a module script failed/i.test(msg) ||
@@ -16,11 +20,11 @@ export function isDynamicImportError(error: unknown): boolean {
  * Wraps React.lazy with automatic transient retries and a single guarded page reload
  * when Vite dev server restarts or a new deployment invalidates cached chunk URLs.
  */
-export function lazyWithRetry<T extends ComponentType<any>>(
-  importer: () => Promise<{ default: T }>,
+export function lazyWithRetry<P extends object = Record<string, never>>(
+  importer: () => Promise<{ default: ComponentType<P> }>,
   retries = 2,
   retryDelayMs = 400
-): LazyExoticComponent<T> {
+): LazyExoticComponent<ComponentType<P>> {
   return lazy(async () => {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -49,7 +53,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
           window.sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, String(Date.now()));
           window.location.reload();
           // Keep Suspense pending while browser reloads so ErrorBoundary doesn't flash
-          return new Promise<{ default: T }>(() => {});
+          return new Promise<{ default: ComponentType<P> }>(() => {});
         }
       } catch {
         // Fall through to ErrorBoundary if sessionStorage is unavailable

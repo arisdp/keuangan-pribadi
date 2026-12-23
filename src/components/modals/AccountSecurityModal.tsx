@@ -256,8 +256,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 </div>
               )}
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Password Saat Ini</label>
-                <input
+                <label htmlFor="nw-accountsecuritymodal-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-600 mb-1">Password Saat Ini</label>
+                <input id="nw-accountsecuritymodal-block-text-xs-font-bold-text"
                   type="password"
                   value={currentPassword}
                   disabled={isGoogleUser}
@@ -267,8 +267,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Password Baru (min. 6 karakter)</label>
-                <input
+                <label htmlFor="nw-accountsecuritymodal-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-600 mb-1">Password Baru (min. 6 karakter)</label>
+                <input id="nw-accountsecuritymodal-block-text-xs-font-bold-text-2"
                   type="password"
                   value={newPassword}
                   disabled={isGoogleUser}
@@ -278,8 +278,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Konfirmasi Password Baru</label>
-                <input
+                <label htmlFor="nw-accountsecuritymodal-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-600 mb-1">Konfirmasi Password Baru</label>
+                <input id="nw-accountsecuritymodal-block-text-xs-font-bold-text-3"
                   type="password"
                   value={confirmNewPassword}
                   disabled={isGoogleUser}
@@ -421,8 +421,8 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
               )}
               {!isGoogleUser && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Verifikasi Password Akun</label>
-                  <input
+                  <label htmlFor="nw-accountsecuritymodal-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-600 mb-1">Verifikasi Password Akun</label>
+                  <input id="nw-accountsecuritymodal-block-text-xs-font-bold-text-4"
                     type="password"
                     value={deletePassword}
                     onChange={(e) => setDeletePassword(e.target.value)}
@@ -433,10 +433,10 @@ export const AccountSecurityModal: React.FC<AccountSecurityModalProps> = ({
                 </div>
               )}
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-accountsecuritymodal-block-text-xs-font-bold-text-5" className="block text-xs font-bold text-slate-600 mb-1">
                   Ketik <span className="font-mono text-rose-700 font-black">HAPUS AKUN</span> untuk konfirmasi
                 </label>
-                <input
+                <input id="nw-accountsecuritymodal-block-text-xs-font-bold-text-5"
                   type="text"
                   value={deleteConfirmText}
                   onChange={(e) => setDeleteConfirmText(e.target.value)}

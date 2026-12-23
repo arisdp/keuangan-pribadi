@@ -60,7 +60,19 @@ export interface DiscrepancyItem {
     | 'add-missing-cat'
     | 'reconcile-investment'
     | 'revalue-fx-accounts';
-  payload?: any;
+  payload?: {
+    accountId?: string;
+    targetBalance?: number;
+    txIndex?: number;
+    transactionId?: string;
+    duplicateIndices?: number[];
+    categoryName?: string;
+    investmentId?: string;
+    kind?: string;
+    type?: string;
+    reason?: string;
+    [key: string]: unknown;
+  };
 }
 
 interface IntegrityReportProps {
@@ -637,7 +649,12 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
     } else if (item.fixType === 'add-missing-cat' && item.payload?.categoryName && onHarmonizeCategories) {
       onHarmonizeCategories([item.payload.categoryName]);
       showToast(`Kategori "${item.payload.categoryName}" ditambahkan ke Master Kategori.`);
-    } else if (item.fixType === 'reconcile-investment' && item.payload?.investmentId && onUpdateInvestments) {
+    } else if (
+      item.fixType === 'reconcile-investment' &&
+      item.payload?.investmentId &&
+      typeof item.payload.targetBalance === 'number' &&
+      onUpdateInvestments
+    ) {
       const { investmentId, targetBalance } = item.payload;
       const updated = investments.map((inv) =>
         inv.id === investmentId ? { ...inv, balance: targetBalance } : inv
@@ -690,9 +707,15 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
         // Selisih saldo dompet diselesaikan melalui penyesuaian berbukti agar jejak audit tetap rapi.
       } else if (item.fixType === 'add-missing-cat' && item.payload?.categoryName) {
         missingCatsToAdd.push(item.payload.categoryName);
-      } else if (item.fixType === 'reconcile-investment' && item.payload?.investmentId) {
+      } else if (
+        item.fixType === 'reconcile-investment' &&
+        item.payload?.investmentId &&
+        typeof item.payload.targetBalance === 'number'
+      ) {
+        const targetInvId = item.payload.investmentId;
+        const targetInvBalance = item.payload.targetBalance;
         updatedInvestments = updatedInvestments.map((inv) =>
-          inv.id === item.payload.investmentId ? { ...inv, balance: item.payload.targetBalance } : inv
+          inv.id === targetInvId ? { ...inv, balance: targetInvBalance } : inv
         );
       } else if (item.fixType === 'revalue-fx-accounts') {
         shouldRevalueFx = true;
@@ -1029,7 +1052,12 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
             {/* Severity Filter Dropdown */}
             <select
               value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value as any)}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === 'all' || val === 'critical' || val === 'warning' || val === 'info') {
+                  setSeverityFilter(val);
+                }
+              }}
               className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="all">Semua Severity</option>
@@ -1138,13 +1166,16 @@ export const IntegrityReport: React.FC<IntegrityReportProps> = ({
                     <>
                       <select
                         value={
-                          orphanReassignTargets[item.payload.txIndex] ||
+                          (typeof item.payload?.txIndex === 'number'
+                            ? orphanReassignTargets[item.payload.txIndex]
+                            : undefined) ||
                           accounts.find((a) => a.type === 'bank' || a.type === 'cash' || a.type === 'e-wallet')?.id ||
                           accounts[0]?.id ||
                           ''
                         }
                         onChange={(e) => {
-                          const txIdx = item.payload.txIndex as number;
+                          const txIdx = item.payload?.txIndex;
+                          if (typeof txIdx !== 'number') return;
                           const val = e.target.value;
                           setOrphanReassignTargets((prev) => ({ ...prev, [txIdx]: val }));
                         }}

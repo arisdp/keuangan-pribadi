@@ -84,7 +84,7 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
     setAmount(Math.abs(transaction.amount || 0));
     setAccountId(transaction.accountId || accounts[0]?.id || '');
     setError(null);
-  }, [transaction, accounts]);
+  }, [transaction, accounts, masterCategories]);
 
   const categoryOptions = useMemo(() => {
     const list = collectCategoriesByType(masterCategories, type);
@@ -120,15 +120,17 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Edit Transaksi"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Edit Transaksi"
         className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -179,8 +181,8 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal</label>
-                <input
+                <label htmlFor="nw-transactioneditmodal-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-700 mb-1">Tanggal</label>
+                <input id="nw-transactioneditmodal-block-text-xs-font-bold-text"
                   type="date"
                   required
                   value={date}
@@ -190,8 +192,8 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Jenis Transaksi</label>
-                <select
+                <label htmlFor="nw-transactioneditmodal-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-700 mb-1">Jenis Transaksi</label>
+                <select id="nw-transactioneditmodal-block-text-xs-font-bold-text-2"
                   value={type}
                   onChange={(e) => setType(e.target.value as 'income' | 'expense' | 'saving')}
                   disabled={Boolean(transaction.linkedDebtId)}
@@ -205,8 +207,8 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Deskripsi / Keterangan</label>
-              <input
+              <label htmlFor="nw-transactioneditmodal-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-700 mb-1">Deskripsi / Keterangan</label>
+              <input id="nw-transactioneditmodal-block-text-xs-font-bold-text-3"
                 type="text"
                 required
                 value={description}
@@ -218,8 +220,8 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
-                <select
+                <label htmlFor="nw-transactioneditmodal-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+                <select id="nw-transactioneditmodal-block-text-xs-font-bold-text-4"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -233,8 +235,8 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nominal (Rp)</label>
-                <FormattedNumberInput
+                <label htmlFor="nw-transactioneditmodal-block-text-xs-font-bold-text-5" className="block text-xs font-bold text-slate-700 mb-1">Nominal (Rp)</label>
+                <FormattedNumberInput id="nw-transactioneditmodal-block-text-xs-font-bold-text-5"
                   value={amount}
                   onChange={(val) => setAmount(Number(val) || 0)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -243,8 +245,8 @@ export const TransactionEditModal: React.FC<TransactionEditModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Rekening / Dompet</label>
-              <select
+              <label htmlFor="nw-transactioneditmodal-block-text-xs-font-bold-text-6" className="block text-xs font-bold text-slate-700 mb-1">Rekening / Dompet</label>
+              <select id="nw-transactioneditmodal-block-text-xs-font-bold-text-6"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"

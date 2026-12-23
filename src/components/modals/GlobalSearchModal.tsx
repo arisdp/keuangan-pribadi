@@ -119,15 +119,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 backdrop-blur-xs px-3 pt-12 sm:pt-20 pb-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Pencarian Global Nusantara Wealth"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pencarian Global Nusantara Wealth"
         className="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200">
           <Search className="h-5 w-5 text-blue-600 shrink-0" />

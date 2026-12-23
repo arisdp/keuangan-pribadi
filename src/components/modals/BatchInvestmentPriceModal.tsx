@@ -584,12 +584,12 @@ export const BatchInvestmentPriceModal: React.FC<BatchInvestmentPriceModalProps>
 
                             {row.isGold && (
                               <div>
-                                <label className="block text-xs font-medium text-slate-600 mb-1">
+                                <label htmlFor="nw-batchinvestmentpricemodal-block-text-xs-font-medium-te" className="block text-xs font-medium text-slate-600 mb-1">
                                   Harga Beli Pasar Emas (opsional)
                                 </label>
                                 <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white focus-within:border-blue-600">
                                   <span className="text-xs font-mono text-slate-400">Rp</span>
-                                  <FormattedNumberInput
+                                  <FormattedNumberInput id="nw-batchinvestmentpricemodal-block-text-xs-font-medium-te"
                                     value={buyInputVal}
                                     onChange={(_raw, numVal) =>
                                       handleMarketBuyChange(

@@ -152,7 +152,7 @@ if (isDatabaseConfigured) {
 
 const pool = new Pool(poolConfig);
 
-pool.on('error', (err: any) => {
+pool.on('error', (err: Error & { code?: string }) => {
   const errCode = typeof err?.code === 'string' ? err.code : 'POOL_IDLE_ERROR';
   console.warn(`[DB Pool Warning] Idle database client reset (code=${errCode}).`);
 });

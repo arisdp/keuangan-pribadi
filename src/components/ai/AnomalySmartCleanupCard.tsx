@@ -588,9 +588,9 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
       if (Object.keys(nextSelections).length > 0) {
         setSelectedTxMap((prev) => ({ ...prev, ...nextSelections }));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setAiError(
-        err?.message || 'Terjadi kendala saat meminta saran kategori AI.'
+        err instanceof Error ? err.message : 'Terjadi kendala saat meminta saran kategori AI.'
       );
     } finally {
       if (scope === 'all') {
@@ -1399,13 +1399,11 @@ export const AnomalySmartCleanupCard: React.FC<AnomalySmartCleanupCardProps> = (
                             >
                               {/* Top Row: Checkbox + Nominal */}
                               <div className="flex items-center justify-between gap-2">
-                                <div
-                                  className="flex items-center"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
+                                <div className="flex items-center">
                                   <input
                                     type="checkbox"
                                     checked={isChecked}
+                                    onClick={(e) => e.stopPropagation()}
                                     onChange={() =>
                                       toggleTriggerTx(anom.category, item.tx.id)
                                     }

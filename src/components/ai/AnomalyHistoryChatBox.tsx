@@ -137,10 +137,11 @@ export const AnomalyHistoryChatBox: React.FC<AnomalyHistoryChatBoxProps> = ({
           citedCategories,
         },
       ]);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err?.message ||
-          'Terjadi kendala saat menghubungi asisten analisis historis.'
+        err instanceof Error
+          ? err.message
+          : 'Terjadi kendala saat menghubungi asisten analisis historis.'
       );
       setLastFailedPrompt(cleanQuestion);
     } finally {

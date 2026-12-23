@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
   Account,
   AppUiMode,
@@ -155,17 +155,33 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
         })
   );
 
+  const closingSyncInputsRef = useRef({
+    liveSnapshot,
+    savedClosingForPeriod,
+    currentUserName,
+  });
+  closingSyncInputsRef.current = {
+    liveSnapshot,
+    savedClosingForPeriod,
+    currentUserName,
+  };
+
   useEffect(() => {
+    const {
+      liveSnapshot: latestSnapshot,
+      savedClosingForPeriod: latestSaved,
+      currentUserName: latestUserName,
+    } = closingSyncInputsRef.current;
     setShowReopenBox(false);
     setReopenReasonInput('');
-    if (savedClosingForPeriod) {
-      setClosingForm({ ...savedClosingForPeriod });
+    if (latestSaved) {
+      setClosingForm({ ...latestSaved });
     } else {
       setClosingForm(
         createDraftMonthlyClosing({
-          periodKey: liveSnapshot.periodKey,
-          snapshot: liveSnapshot,
-          preparedBy: currentUserName,
+          periodKey: latestSnapshot.periodKey,
+          snapshot: latestSnapshot,
+          preparedBy: latestUserName,
         })
       );
     }
@@ -1302,10 +1318,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <label className="text-xs font-extrabold text-slate-600">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text-" className="text-xs font-extrabold text-slate-600">
                     Entries Completed:
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text-"
                     disabled={isSelectedPeriodLocked}
                     value={closingForm.entriesCompleted}
                     onChange={(e) =>
@@ -1411,10 +1427,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">
+                    <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--2" className="text-xs font-extrabold text-slate-600 block">
                       Open Adjustments
                     </label>
-                    <input
+                    <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--2"
                       type="number"
                       min={0}
                       disabled={isSelectedPeriodLocked}
@@ -1433,10 +1449,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">
+                    <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--3" className="text-xs font-extrabold text-slate-600 block">
                       Piutang Terbuka (Rp)
                     </label>
-                    <input
+                    <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--3"
                       type="number"
                       min={0}
                       disabled={isSelectedPeriodLocked}
@@ -1454,10 +1470,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">
+                    <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--4" className="text-xs font-extrabold text-slate-600 block">
                       Prepared By (Penyusun) *
                     </label>
-                    <input
+                    <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--4"
                       type="text"
                       disabled={isSelectedPeriodLocked}
                       value={closingForm.preparedBy}
@@ -1468,10 +1484,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-extrabold text-slate-600 block">
+                    <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--5" className="text-xs font-extrabold text-slate-600 block">
                       Reviewed By (Peninjau)
                     </label>
-                    <input
+                    <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--5"
                       type="text"
                       disabled={isSelectedPeriodLocked}
                       value={closingForm.reviewedBy}
@@ -1486,9 +1502,9 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-extrabold text-slate-600">
+                    <span className="text-xs font-extrabold text-slate-600">
                       Ringkasan Posisi Keuangan (Financial Position) *
-                    </label>
+                    </span>
                     {!isSelectedPeriodLocked && (
                       <button
                         type="button"
@@ -1517,10 +1533,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--6" className="text-xs font-extrabold text-slate-600 block">
                     Catatan Penutupan / Hal Terbuka (Notes)
                   </label>
-                  <textarea
+                  <textarea id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--6"
                     rows={2}
                     disabled={isSelectedPeriodLocked}
                     value={closingForm.notes}
@@ -1772,10 +1788,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-slate-600 block">
+                <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--7" className="text-xs font-extrabold text-slate-600 block">
                   Tautkan ke Transaksi (Opsional, Isi Otomatis)
                 </label>
-                <select
+                <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--7"
                   value={docLinkedTxId}
                   onChange={(e) => handleLinkTxToDoc(e.target.value)}
                   className="w-full bg-blue-50/50 border border-blue-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800"
@@ -1791,10 +1807,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--8" className="text-xs font-extrabold text-slate-600 block">
                     Jenis Dokumen *
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--8"
                     value={docType}
                     onChange={(e) => setDocType(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -1807,10 +1823,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--9" className="text-xs font-extrabold text-slate-600 block">
                     Tanggal Dokumen *
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--9"
                     type="date"
                     required
                     value={docDate}
@@ -1825,10 +1841,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--10" className="text-xs font-extrabold text-slate-600 block">
                     Pihak / Penerbit *
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--10"
                     type="text"
                     required
                     value={docPartyName}
@@ -1841,10 +1857,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--11" className="text-xs font-extrabold text-slate-600 block">
                     No. Dokumen / Invoice
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--11"
                     type="text"
                     value={docNumber}
                     onChange={(e) => setDocNumber(e.target.value)}
@@ -1856,8 +1872,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">Nominal (Rp)</label>
-                  <input
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--12" className="text-xs font-extrabold text-slate-600 block">Nominal (Rp)</label>
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--12"
                     type="number"
                     min={0}
                     value={docAmount}
@@ -1866,8 +1882,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">PPN / Pajak</label>
-                  <input
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--13" className="text-xs font-extrabold text-slate-600 block">PPN / Pajak</label>
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--13"
                     type="number"
                     min={0}
                     value={docTaxAmount}
@@ -1876,8 +1892,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">PPh (TDS)</label>
-                  <input
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--14" className="text-xs font-extrabold text-slate-600 block">PPh (TDS)</label>
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--14"
                     type="number"
                     min={0}
                     value={docTdsAmount}
@@ -1889,10 +1905,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--15" className="text-xs font-extrabold text-slate-600 block">
                     Index Key (YYYY/MM/PARTY)
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--15"
                     type="text"
                     value={docIndexKey}
                     onChange={(e) => setDocIndexKey(e.target.value)}
@@ -1900,10 +1916,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--16" className="text-xs font-extrabold text-slate-600 block">
                     Departemen / Pos
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--16"
                     value={docDept}
                     onChange={(e) => setDocDept(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -1919,10 +1935,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--17" className="text-xs font-extrabold text-slate-600 block">
                     Lokasi Simpan (Fisik / Drive)
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--17"
                     type="text"
                     value={docStorageLocation}
                     onChange={(e) => setDocStorageLocation(e.target.value)}
@@ -1930,10 +1946,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--18" className="text-xs font-extrabold text-slate-600 block">
                     Masa Retensi
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--18"
                     type="text"
                     value={docRetention}
                     onChange={(e) => setDocRetention(e.target.value)}
@@ -1945,10 +1961,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--19" className="text-xs font-extrabold text-slate-600 block">
                     Ketersediaan Dokumen
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--19"
                     value={docAvailability}
                     onChange={(e) => setDocAvailability(e.target.value as DocumentAvailabilityStatus)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -1961,10 +1977,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--20" className="text-xs font-extrabold text-slate-600 block">
                     Status Verifikasi
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--20"
                     value={docVerificationStatus}
                     onChange={(e) => setDocVerificationStatus(e.target.value as AuditWorkflowStatus)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -1980,10 +1996,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--21" className="text-xs font-extrabold text-slate-600 block">
                     NPWP / Tax ID Pihak
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--21"
                     type="text"
                     value={docPartyTaxId}
                     onChange={(e) => setDocPartyTaxId(e.target.value)}
@@ -1992,10 +2008,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--22" className="text-xs font-extrabold text-slate-600 block">
                     Ref Voucher / Jurnal
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--22"
                     type="text"
                     value={docLinkedVoucher}
                     onChange={(e) => setDocLinkedVoucher(e.target.value)}
@@ -2006,8 +2022,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-slate-600 block">Catatan</label>
-                <input
+                <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--23" className="text-xs font-extrabold text-slate-600 block">Catatan</label>
+                <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--23"
                   type="text"
                   value={docNotes}
                   onChange={(e) => setDocNotes(e.target.value)}
@@ -2306,10 +2322,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-slate-600 block">
+                <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--24" className="text-xs font-extrabold text-slate-600 block">
                   Nama Item Audit *
                 </label>
-                <input
+                <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--24"
                   type="text"
                   required
                   value={auditTitle}
@@ -2321,10 +2337,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--25" className="text-xs font-extrabold text-slate-600 block">
                     Seksi Audit (10 Seksi) *
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--25"
                     value={auditSection}
                     onChange={(e) => setAuditSection(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -2337,10 +2353,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--26" className="text-xs font-extrabold text-slate-600 block">
                     Periode Cakupan
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--26"
                     type="text"
                     value={auditPeriodCovered}
                     onChange={(e) => setAuditPeriodCovered(e.target.value)}
@@ -2351,10 +2367,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-slate-600 block">
+                <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--27" className="text-xs font-extrabold text-slate-600 block">
                   Dokumen yang Dibutuhkan
                 </label>
-                <textarea
+                <textarea id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--27"
                   rows={2}
                   value={auditDocReq}
                   onChange={(e) => setAuditDocReq(e.target.value)}
@@ -2364,10 +2380,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-slate-600 block">
+                <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--28" className="text-xs font-extrabold text-slate-600 block">
                   Referensi / Lokasi File (atau Index Key Dokumen)
                 </label>
-                <input
+                <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--28"
                   type="text"
                   value={auditRefLoc}
                   onChange={(e) => setAuditRefLoc(e.target.value)}
@@ -2383,10 +2399,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--29" className="text-xs font-extrabold text-slate-600 block">
                     Tanggal Diminta *
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--29"
                     type="date"
                     required
                     value={auditRequestedDate}
@@ -2395,10 +2411,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--30" className="text-xs font-extrabold text-slate-600 block">
                     Tanggal Diterima
                   </label>
-                  <input
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--30"
                     type="date"
                     value={auditReceivedDate}
                     onChange={(e) => setAuditReceivedDate(e.target.value)}
@@ -2409,8 +2425,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">Query Raised</label>
-                  <select
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--31" className="text-xs font-extrabold text-slate-600 block">Query Raised</label>
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--31"
                     value={auditQueryRaised}
                     onChange={(e) => setAuditQueryRaised(e.target.value as 'Yes' | 'No')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -2420,10 +2436,10 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--32" className="text-xs font-extrabold text-slate-600 block">
                     Adjustment Required
                   </label>
-                  <select
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--32"
                     value={auditAdjRequired}
                     onChange={(e) => {
                       const val = e.target.value as 'Yes' | 'No';
@@ -2480,8 +2496,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">Status</label>
-                  <select
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--33" className="text-xs font-extrabold text-slate-600 block">Status</label>
+                  <select id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--33"
                     value={auditStatus}
                     onChange={(e) => setAuditStatus(e.target.value as AuditWorkflowStatus)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800"
@@ -2494,8 +2510,8 @@ export const MonthlyClosingAuditPanel: React.FC<MonthlyClosingAuditPanelProps> =
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-slate-600 block">Reviewer</label>
-                  <input
+                  <label htmlFor="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--34" className="text-xs font-extrabold text-slate-600 block">Reviewer</label>
+                  <input id="nw-monthlyclosingauditpanel-text-xs-font-extrabold-text--34"
                     type="text"
                     value={auditReviewedBy}
                     onChange={(e) => setAuditReviewedBy(e.target.value)}

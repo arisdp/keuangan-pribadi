@@ -259,8 +259,8 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
 
         {/* Year Selector */}
         <div className="flex items-center gap-2 shrink-0">
-          <label className="text-xs font-bold text-slate-500 uppercase">Tahun Pajak:</label>
-          <select
+          <label htmlFor="nw-taxcalculatorcard-text-xs-font-bold-text-slate" className="text-xs font-bold text-slate-500 uppercase">Tahun Pajak:</label>
+          <select id="nw-taxcalculatorcard-text-xs-font-bold-text-slate"
             value={selectedYear}
             onChange={(e) => setSelectedYear(parseInt(e.target.value))}
             className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -278,10 +278,10 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* 1. Profile Wajib Pajak */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-extrabold text-slate-600 uppercase tracking-wider">
+          <label htmlFor="nw-taxcalculatorcard-block-text-xs-font-extrabold" className="block text-xs font-extrabold text-slate-600 uppercase tracking-wider">
             1. Profil Wajib Pajak
           </label>
-          <select
+          <select id="nw-taxcalculatorcard-block-text-xs-font-extrabold"
             value={taxProfile}
             onChange={(e) => setTaxProfile(e.target.value as TaxProfileType)}
             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -333,10 +333,10 @@ export const TaxCalculatorCard: React.FC<TaxCalculatorCardProps> = ({
 
         {/* 3. Status PTKP */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-extrabold text-slate-600 uppercase tracking-wider">
+          <label htmlFor="nw-taxcalculatorcard-block-text-xs-font-extrabold-2" className="block text-xs font-extrabold text-slate-600 uppercase tracking-wider">
             3. Status PTKP (Batas Bebas Pajak)
           </label>
-          <select
+          <select id="nw-taxcalculatorcard-block-text-xs-font-extrabold-2"
             value={ptkpCode}
             disabled={taxProfile === 'umkm'}
             onChange={(e) => setPtkpCode(e.target.value)}

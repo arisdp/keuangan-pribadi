@@ -100,13 +100,15 @@ export async function extractTextFromPdfFile(
   let pdfDoc: pdfjsLib.PDFDocumentProxy;
   try {
     pdfDoc = await loadingTask.promise;
-  } catch (err: any) {
-    if (err?.name === 'PasswordException') {
-      const isIncorrect = err?.code === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD;
+  } catch (err: unknown) {
+    const errObj = err && typeof err === 'object' ? (err as { name?: unknown; code?: unknown; message?: unknown }) : null;
+    if (errObj?.name === 'PasswordException') {
+      const isIncorrect = errObj.code === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD;
       throw new PdfPasswordRequiredError(isIncorrect ? 'incorrect_password' : 'need_password');
     }
     throw new Error(
-      err?.message || 'Gagal membaca file PDF. Pastikan file tidak rusak dan berupa PDF teks (bukan hasil scan foto).'
+      (typeof errObj?.message === 'string' && errObj.message) ||
+        'Gagal membaca file PDF. Pastikan file tidak rusak dan berupa PDF teks (bukan hasil scan foto).'
     );
   }
 

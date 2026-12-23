@@ -206,8 +206,10 @@ export const InvestmentRoiD3Chart: React.FC<InvestmentRoiD3ChartProps> = ({
 
   // Sync active asset IDs on load or category filter change
   useEffect(() => {
-    if (assetSeriesList.length > 0 && activeAssetIds.size === 0) {
-      setActiveAssetIds(new Set(assetSeriesList.map((a) => a.id)));
+    if (assetSeriesList.length > 0) {
+      setActiveAssetIds((prev) =>
+        prev.size === 0 ? new Set(assetSeriesList.map((a) => a.id)) : prev
+      );
     }
   }, [assetSeriesList]);
 

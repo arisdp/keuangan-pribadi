@@ -16,7 +16,7 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── src/ThemeContext.tsx -> Light mode enforcement                     |
 |  ├── src/App.tsx         -> Orchestrator State Global + Migrasi Kategori v1 + RBAC |
 |  ├── src/hooks/          -> 13 custom hooks (routing/modals, master config, sync) |
-|  ├── src/utils/          -> 67 modul (accountingEngine, masterChangeLog, rollForward) |
+|  ├── src/utils/          -> 69 modul (accountingEngine, syncRevisionGuard, userStorageScope) |
 |  └── src/components/     -> 128 komponen UI, D3 Sankey, & Audit Pribadi           |
 +------------------------------------+------------------------------------+
                                      | HTTP JSON + Cookie HttpOnly (nw_session)
@@ -31,7 +31,7 @@ Nusantara Wealth menggunakan arsitektur **Single-Origin Full-Stack** yang dilaya
 |  ├── /api/* AI (`src/server/aiRoutes.ts` -> `src/server/ai/*`)          |
 |  │     └── @google/genai (23 endpoints modular)                         |
 |  └── /api/db/* (`src/server/api.ts` -> auth, sync, transactions,        |
-|        receipts + rbacMiddleware + syncDomainPlanner + migrations 001-5)|
+|        receipts + requestSchemas (Zod) + rbacMiddleware + migrations)   |
 |        └── Drizzle ORM + pg Pool (`src/db/index.ts`, `src/db/schema.ts`)|
 +------------------------------------+------------------------------------+
                                      | SSL (sslmode=require)
@@ -97,7 +97,7 @@ Selain tab di atas, `App.tsx` mengelola modal global di tingkat root:
 - **Seluruh data finansial pribadi dan konfigurasi master** (rekening, transaksi dengan `categoryId` & `financialImpact`, lampiran struk `receipt_attachments`, anggaran dengan `categoryId`, utang & KPR, aset tetap, investasi & harga beli/jual emas, dana darurat, target tabungan dengan `categoryId`, `masterCategories` + `categoryMigrationVersion`, `netWorthSnapshots`, `quickAddPresets`, preset KPR, katalog referensi, serta tabel Tutup Buku & Arsip Audit Pribadi) **dimuat langsung saat login dari `GET /api/db/sync` dan disimpan secara atomik ke Neon PostgreSQL** (`POST /api/db/sync` dengan `dirtyDomains`, jalur CRUD transaksi tunggal inkremental `POST/PATCH/DELETE /api/db/transactions` via `incrementalSyncPlanner.ts`, `SELECT ... FOR UPDATE` pada `syncRevision` HTTP `409`, & validasi Period Lock HTTP `422`).
 - **Migrasi Otomatis Data Browser Lama**: Jika akun lama masih menyimpan `netWorthSnapshots` atau `quickAddPresets` di `localStorage` saat kolom PostgreSQL kosong, aplikasi memindahkannya satu kali secara otomatis ke PostgreSQL tanpa kehilangan riwayat.
 - **Jalur Sinkronisasi Bebas COA**: `App.tsx` tidak lagi membangkitkan atau mengirim `journalEntries`/`journalLines` COA pada payload `POST /api/db/sync`; di sisi server, `syncRoutes.ts` hanya menyentuh tabel jurnal warisan apabila payload eksplisit dikirim (`hasJournalPayload`), sehingga baris historis lama di database tetap aman tanpa ditimpa maupun dihapus.
-- **Tidak ada penyimpanan salinan data keuangan di `localStorage` browser**; `secureStorage` (`NW_ENC_V1:` obfuscation ringan, bukan enkripsi kriptografis) hanya menyimpan metadata non-keuangan seperti identitas sesi tampilan (`fin_current_user`) dan preferensi mode antarmuka (**Mode Ringkas** vs **Mode Lengkap**, `appUiMode`).
+- **Isolasi Penyimpanan Browser per `userId` (`src/utils/aiClientCache.ts`, `src/utils/userStorageScope.ts`)**: Cache ringkasan AI (`nw_ai_cache_v2:${userId}:*`), preferensi tampilan, aturan kategorisasi, kurs, catatan kartu status, dan struk offload semuanya diisolasi ketat per `userId` (bukan kunci global) serta dibersihkan otomatis saat logout agar tidak bocor antar akun pada browser yang sama. Salinan lokal lama `netWorthSnapshots` dan `quickAddPresets` otomatis dihapus setelah data otoritatif tersimpan di PostgreSQL.
 - Untuk detail penuh protokol sinkronisasi, lihat **[DATA_SYNCHRONIZATION_PROTOCOL.md](./DATA_SYNCHRONIZATION_PROTOCOL.md)**.
 
 ### 4.2 Cadangan Terenkripsi Portabel (`src/utils/cryptoBackup.ts`)
@@ -114,8 +114,9 @@ Untuk kebutuhan ekspor cadangan yang aman dibawa lintas perangkat:
 
 ## 5. Mekanisme Sinkronisasi PostgreSQL & Optimasi Pipeline
 
-1. **Auto-Sync Selektif Debounced + Payload Signature Deduplication (`src/hooks/usePostgresDebouncedSync.ts`)**:
+1. **Auto-Sync Selektif Debounced + Pengecekan Revisi Proaktif Lintas Perangkat (`src/hooks/usePostgresDebouncedSync.ts`, `src/utils/syncRevisionGuard.ts`)**:
    - **Neon PostgreSQL (`450ms` debounce)**: Mutasi state di `App.tsx` dan custom hooks (`useBudgetAndEmergencyHandlers`, `useSavingsAndSnapshotHandlers`) dilacak per domain (`dirtyDomains`) dan dijadwalkan untuk dikirim ke `syncToPostgres()`, dengan pemeriksaan tanda tangan payload (`lastPgSyncSignatureRef`) sehingga payload identik tidak memicu panggilan ulang `POST /api/db/sync`. Jika panggilan gagal, signature di-reset agar percobaan berikutnya tetap berjalan.
+   - **Deteksi Perubahan Lintas Perangkat Saat Fokus/Kembali ke Tab**: Ketika pengguna kembali ke jendela aplikasi (`window.focus` atau `document.visibilitychange` menjadi `visible`), hook memanggil endpoint ringan **`GET /api/db/sync-revision`** (dibatasi maksimal 1 kali per 15 detik). Jika revisi server lebih baru dan tidak ada perubahan lokal tertunda, data dimuat ulang otomatis; jika masih ada perubahan lokal yang belum tersimpan, banner konflik versi dimunculkan lebih awal sebelum terjadi bentrok simpan.
 2. **Transaksi Atomik, Penguncian Revisi `FOR UPDATE` & Retry Eksponensial (`src/apiClient.ts`, `src/server/syncRoutes.ts`, `src/server/transactionRoutes.ts`)**:
    - Di sisi server (`POST /api/db/sync` & `POST/PATCH/DELETE /api/db/transactions`), penyimpanan berjalan dalam transaksi tunggal `db.transaction` yang dibungkus `withDbRetry(..., 3)` dan mengunci baris `user_master_configs` dengan **`SELECT ... FOR UPDATE`** sebelum memeriksa `expectedRevision` (`HTTP 409 Conflict`).
    - Seluruh ID entitas di-scope ketat dengan prefix `${userId}_` (`ensureStrictUserScopedId`) dan dideduplikasi sebelum penulisan massal, dilengkapi validasi Period Lock (`HTTP 422`), validasi jurnal opsional bila klien warisan mengirim payload jurnal (`HTTP 422`), dan penegakan RBAC (`HTTP 403`).

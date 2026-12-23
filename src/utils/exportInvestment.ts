@@ -174,7 +174,7 @@ export const exportInvestmentsToPDF = async (
 
         pdf.save(`Laporan_Portofolio_Investasi_${toLocalYYYYMMDD()}.pdf`);
         return;
-      } catch (err) {
+      } catch {
         logger.error('Failed to capture PDF canvas, falling back to generated PDF');
       }
     }

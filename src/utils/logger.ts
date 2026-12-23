@@ -2,8 +2,12 @@ export const REDACTED_PLACEHOLDER = '[REDACTED]';
 
 const isProductionEnvironment = (): boolean => {
   try {
-    if (typeof import.meta !== 'undefined' && (import.meta as any).env) {
-      if ((import.meta as any).env.PROD === true || (import.meta as any).env.MODE === 'production') {
+    const metaEnv =
+      typeof import.meta !== 'undefined'
+        ? (import.meta as unknown as { env?: { PROD?: boolean; MODE?: string } }).env
+        : undefined;
+    if (metaEnv) {
+      if (metaEnv.PROD === true || metaEnv.MODE === 'production') {
         return true;
       }
     }
@@ -90,7 +94,8 @@ export function filterSensitiveLogValue(
   if (typeof value === 'symbol' || typeof value === 'function') return '[Function]';
 
   if (value instanceof Error) {
-    const rawCode = typeof (value as any).code === 'string' ? ` (${filterSensitiveLogText((value as any).code)})` : '';
+    const codeVal = (value as Error & { code?: unknown }).code;
+    const rawCode = typeof codeVal === 'string' ? ` (${filterSensitiveLogText(codeVal)})` : '';
     const safeName = filterSensitiveLogText(value.name || 'Error');
     const safeMessage = filterSensitiveLogText(value.message || 'Operation failed');
     return `${safeName}${rawCode}: ${safeMessage}`;

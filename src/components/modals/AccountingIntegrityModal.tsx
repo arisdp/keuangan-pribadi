@@ -211,7 +211,7 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
     });
 
     return entries;
-  }, [accountAudit, accounts]);
+  }, [accountAudit]);
 
   // 3. MASTER CATEGORY MAPPING AUDIT (by durable categoryId, live name, or alias)
   const categoryAudit = useMemo(() => {
@@ -1433,10 +1433,10 @@ export const AccountingIntegrityModal: React.FC<AccountingIntegrityModalProps> =
 
               {proposedAdjustmentEntries.length > 0 && (
                 <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label htmlFor="nw-accountingintegritymodal-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-700">
                     Catatan bukti pemeriksaan (opsional)
                   </label>
-                  <input
+                  <input id="nw-accountingintegritymodal-block-text-xs-font-bold-text"
                     type="text"
                     value={reconciliationEvidenceNote}
                     onChange={(e) => setReconciliationEvidenceNote(e.target.value)}

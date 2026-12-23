@@ -60,6 +60,15 @@ export const DebtPayoffTrendsChart: React.FC<DebtPayoffTrendsChartProps> = ({
     return `${sign}${Math.round(abs)}`;
   };
 
+  const maxChartY = useMemo(() => {
+    const maxPoint = Math.max(
+      trends.initialBalance,
+      ...trends.points.map((p) => p.totalBalance)
+    );
+    if (maxPoint <= 0) return 1_000_000;
+    return Math.ceil((maxPoint * 1.12) / 100_000) * 100_000;
+  }, [trends]);
+
   if (!trends.hasInterestBearingDebts) {
     return (
       <section
@@ -86,15 +95,6 @@ export const DebtPayoffTrendsChart: React.FC<DebtPayoffTrendsChartProps> = ({
   const isNetDecreased = trends.totalReduction > 0;
   const isNetIncreased = trends.totalReduction < 0;
   const lineStrokeColor = isNetIncreased ? '#e11d48' : '#059669';
-
-  const maxChartY = useMemo(() => {
-    const maxPoint = Math.max(
-      trends.initialBalance,
-      ...trends.points.map((p) => p.totalBalance)
-    );
-    if (maxPoint <= 0) return 1_000_000;
-    return Math.ceil((maxPoint * 1.12) / 100_000) * 100_000;
-  }, [trends]);
 
   return (
     <section

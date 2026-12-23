@@ -356,10 +356,10 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
 
             <form onSubmit={handleSaveRecSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="nw-recurringtransactionssection-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-600 mb-1">
                   Nama / Judul Jadwal
                 </label>
-                <input
+                <input id="nw-recurringtransactionssection-block-text-xs-font-semibold-"
                   type="text"
                   placeholder="Contoh: Gaji Bulanan, Tagihan Indihome, Langganan Netflix"
                   value={recTitle}
@@ -370,9 +370,9 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                <span className="block text-xs font-semibold text-slate-600 mb-1.5">
                   Tipe Transaksi
-                </label>
+                </span>
                 <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
                   {(['expense', 'income', 'saving', 'investment'] as TransactionType[]).map((t) => (
                     <button
@@ -394,8 +394,8 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
-                <select
+                <label htmlFor="nw-recurringtransactionssection-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+                <select id="nw-recurringtransactionssection-block-text-xs-font-semibold--2"
                   value={recCategory}
                   onChange={(e) => setRecCategory(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
@@ -420,10 +420,10 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
+                <label htmlFor="nw-recurringtransactionssection-block-text-xs-font-semibold--3" className="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
                 <div className="relative">
                   <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">Rp</span>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-recurringtransactionssection-block-text-xs-font-semibold--3"
                     placeholder="0"
                     value={recAmount}
                     onChange={(val) => setRecAmount(val)}
@@ -434,10 +434,10 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="nw-recurringtransactionssection-block-text-xs-font-semibold--4" className="block text-xs font-semibold text-slate-600 mb-1">
                   Rekening Sumber / Target
                 </label>
-                <select
+                <select id="nw-recurringtransactionssection-block-text-xs-font-semibold--4"
                   value={recAccountId}
                   onChange={(e) => setRecAccountId(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
@@ -451,10 +451,10 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="nw-recurringtransactionssection-block-text-xs-font-semibold--5" className="block text-xs font-semibold text-slate-600 mb-1">
                   Jatuh Tempo Bulanan (Tanggal 1 - 28)
                 </label>
-                <select
+                <select id="nw-recurringtransactionssection-block-text-xs-font-semibold--5"
                   value={recDayOfMonth}
                   onChange={(e) => setRecDayOfMonth(parseInt(e.target.value, 10))}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
@@ -468,10 +468,10 @@ export const RecurringTransactionsSection: React.FC<RecurringTransactionsSection
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="nw-recurringtransactionssection-block-text-xs-font-semibold--6" className="block text-xs font-semibold text-slate-600 mb-1">
                   Catatan Tambahan
                 </label>
-                <input
+                <input id="nw-recurringtransactionssection-block-text-xs-font-semibold--6"
                   type="text"
                   placeholder="Keterangan singkat..."
                   value={recDescription}

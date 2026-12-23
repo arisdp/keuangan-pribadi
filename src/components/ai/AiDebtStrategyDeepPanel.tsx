@@ -111,8 +111,10 @@ export const AiDebtStrategyDeepPanel: React.FC<AiDebtStrategyDeepPanelProps> = (
         throw new Error(data?.error || 'Gagal menjalankan analisis strategi utang AI.');
       }
       setAiResult(data as AiDebtStrategyResult);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Terjadi kendala saat menghubungi layanan Gemini.');
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Terjadi kendala saat menghubungi layanan Gemini.'
+      );
     } finally {
       setIsLoading(false);
     }

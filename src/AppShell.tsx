@@ -6,7 +6,7 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { PENDING_INITIAL_SEED_STORAGE_KEY } from './utils/authSessionConstants';
 import { User } from './types';
 
-const AuthenticatedApp = lazyWithRetry(() => import('./App'));
+const AuthenticatedApp = lazyWithRetry<{ onLogout?: () => void }>(() => import('./App'));
 
 export { PENDING_INITIAL_SEED_STORAGE_KEY };
 

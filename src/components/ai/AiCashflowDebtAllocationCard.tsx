@@ -123,8 +123,10 @@ export const AiCashflowDebtAllocationCard: React.FC<AiCashflowDebtAllocationCard
       ) {
         setSelectedPosture(data.recommendedPosture);
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Terjadi kendala saat menghubungi layanan Gemini.');
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Terjadi kendala saat menghubungi layanan Gemini.'
+      );
     } finally {
       setIsLoading(false);
     }

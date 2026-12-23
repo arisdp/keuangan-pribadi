@@ -159,9 +159,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         'empty',
         false
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       const cleanMsg =
-        err?.message || 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+        err instanceof Error
+          ? err.message
+          : 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
       const lowerMsg = cleanMsg.toLowerCase();
 
       if (lowerMsg.includes('tidak cocok') || lowerMsg.includes('salah')) {
@@ -236,9 +238,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           true
         );
       }, 900);
-    } catch (err: any) {
+    } catch (err: unknown) {
       const cleanMsg =
-        err?.message || 'Terjadi kendala saat membuat akun. Silakan coba beberapa saat lagi.';
+        err instanceof Error
+          ? err.message
+          : 'Terjadi kendala saat membuat akun. Silakan coba beberapa saat lagi.';
       const lowerMsg = cleanMsg.toLowerCase();
 
       if (lowerMsg.includes('terdaftar') || lowerMsg.includes('sudah digunakan')) {

@@ -296,7 +296,7 @@ export const BudgetTab: React.FC<BudgetTabProps> = ({
     });
 
     return map;
-  }, [budgets, transactions, selectedMonth]);
+  }, [budgets, transactions, selectedMonth, masterCategories]);
 
   // Overall Summary Metrics
   const summaryMetrics = useMemo(() => {

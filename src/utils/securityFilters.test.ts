@@ -49,10 +49,10 @@ test('filterSensitiveLogValue masks nested objects, Error objects, and circular 
   };
   circular.self = circular;
 
-  const result = filterSensitiveLogValue(circular) as Record<string, any>;
+  const result = filterSensitiveLogValue(circular) as Record<string, unknown>;
   assert.equal(result.label, 'safe-value');
   assert.equal(result[REDACTED_PLACEHOLDER], REDACTED_PLACEHOLDER);
-  assert.equal(result.nested.safeCount, 42);
+  assert.equal((result.nested as Record<string, unknown>).safeCount, 42);
   assert.equal(result.self, '[Circular]');
 
   const errOutput = filterConsoleArgs([new Error('Failed using DATABASE_URL with token=xyz')])[0] as string;

@@ -150,12 +150,17 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Aturan Auto-Kategorisasi Permanen"
         className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 bg-slate-50/70">
           <div>
@@ -186,8 +191,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Nama Aturan</label>
-                <input
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te" className="block text-xs font-medium text-slate-700 mb-1">Nama Aturan</label>
+                <input id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -196,8 +201,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Kata Kunci Deskripsi *</label>
-                <input
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-2" className="block text-xs font-medium text-slate-700 mb-1">Kata Kunci Deskripsi *</label>
+                <input id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-2"
                   type="text"
                   required
                   value={pattern}
@@ -210,8 +215,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Mode Cocok</label>
-                <select
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-3" className="block text-xs font-medium text-slate-700 mb-1">Mode Cocok</label>
+                <select id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-3"
                   value={matchMode}
                   onChange={(e) => setMatchMode(e.target.value as CategorizationRuleMatchMode)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900"
@@ -222,8 +227,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Jenis Transaksi</label>
-                <select
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-4" className="block text-xs font-medium text-slate-700 mb-1">Jenis Transaksi</label>
+                <select id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-4"
                   value={applyToType}
                   onChange={(e) => setApplyToType(e.target.value as TransactionType | 'all')}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900"
@@ -234,8 +239,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1">Kategori Tujuan *</label>
-                <input
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-5" className="block text-xs font-medium text-slate-700 mb-1">Kategori Tujuan *</label>
+                <input id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-5"
                   list="auto-rule-category-options"
                   value={targetCategory}
                   onChange={(e) => setTargetCategory(e.target.value)}
@@ -252,8 +257,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Dompet Default (Opsional)</label>
-                <select
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-6" className="block text-xs font-medium text-slate-700 mb-1">Dompet Default (Opsional)</label>
+                <select id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-6"
                   value={targetAccountId}
                   onChange={(e) => setTargetAccountId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900"
@@ -267,8 +272,8 @@ export const AutoCategorizationRulesModal: React.FC<AutoCategorizationRulesModal
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Prioritas (kecil = duluan)</label>
-                <input
+                <label htmlFor="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-7" className="block text-xs font-medium text-slate-700 mb-1">Prioritas (kecil = duluan)</label>
+                <input id="nw-autocategorizationrulesmodal-block-text-xs-font-medium-te-7"
                   type="number"
                   min={1}
                   max={999}

@@ -154,10 +154,10 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
         
         {/* Initial capital */}
         <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-600">
+          <label htmlFor="nw-inflationpurchasingpowercalc-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-600">
             Modal Awal / Valuasi (Rp)
           </label>
-          <FormattedNumberInput
+          <FormattedNumberInput id="nw-inflationpurchasingpowercalc-block-text-xs-font-semibold-"
             value={initialCapital}
             onChange={(val) => setInitialCapital(typeof val === 'number' ? val : parseFloat(val) || 0)}
             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -166,10 +166,10 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
 
         {/* Monthly contribution */}
         <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-600">
+          <label htmlFor="nw-inflationpurchasingpowercalc-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-600">
             Top Up Bulanan (Rp)
           </label>
-          <FormattedNumberInput
+          <FormattedNumberInput id="nw-inflationpurchasingpowercalc-block-text-xs-font-semibold--2"
             value={monthlyTopUp}
             onChange={(val) => setMonthlyTopUp(typeof val === 'number' ? val : parseFloat(val) || 0)}
             className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -326,7 +326,7 @@ export const InflationPurchasingPowerCalculator: React.FC<InflationPurchasingPow
                 tickFormatter={(val) => `Rp${(val / 1000000).toFixed(0)}Jt`}
               />
               <Tooltip
-                formatter={(val: any) => [formatterIDR.format(Number(val)), '']}
+                formatter={(val) => [formatterIDR.format(Number(val ?? 0)), '']}
                 contentStyle={{ borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}
               />
               <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 'bold' }} />

@@ -524,7 +524,7 @@ const buildTxAuditFingerprint = (tx: AuditTransactionLike | null | undefined, us
   const receiptType = String(tx?.receiptType || '').trim();
   const cat = String(tx?.category || '').trim();
   const amt = (Math.round((Number(tx?.amount) || 0) * 100) / 100).toFixed(2);
-  const isAdj = Boolean(tx?.isAdjustment) ? '1' : '0';
+  const isAdj = tx?.isAdjustment ? '1' : '0';
   const debit = String(tx?.coaDebitCode || '').trim();
   const credit = String(tx?.coaCreditCode || '').trim();
   return `${date}|${acc}|${type}|${receiptType}|${cat}|${amt}|${isAdj}|${debit}|${credit}`;

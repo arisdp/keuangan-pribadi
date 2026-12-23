@@ -38,8 +38,8 @@ export function useServerTransactionPagination(initialLimit = 50) {
         setItems(res.items as Transaction[]);
         setPagination(res.pagination);
         setIsServerMode(true);
-      } catch (err: any) {
-        setError(err?.message || 'Gagal memuat transaksi dari server.');
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat transaksi dari server.');
       } finally {
         setLoading(false);
       }

@@ -21,7 +21,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
   transactions = [],
   accounts = [],
   emergencyBalance = 0,
-  budgets = [],
+  budgets: _budgets = [],
 }) => {
   // Current liquid savings balance (Cash, Bank, E-Wallet)
   const currentLiquidBalance = useMemo(() => {
@@ -105,7 +105,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
       (endDate.getFullYear() - startDate.getFullYear()) * 12 + (endDate.getMonth() - startDate.getMonth()) + 1
     );
     return Math.round(totalInc / monthDiff);
-  }, [transactions, totalMonthlyExpense]);
+  }, [transactions]);
 
   // Calculate monthly savings under What-If scenario
   const selectedMonthlyExpense = useMemo(() => {
@@ -239,7 +239,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
 
           {/* Preset buttons for % reduction */}
           <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-2">
+            <label htmlFor="nw-whatifsavingssimulator-text-xs-font-semibold-text-s" className="text-xs font-semibold text-slate-600 block mb-2">
               Persentase Hemat / Efisiensi (%):
             </label>
             <div className="flex flex-wrap gap-2">
@@ -260,7 +260,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
 
             {/* Custom range slider */}
             <div className="mt-3 flex items-center gap-3">
-              <input
+              <input id="nw-whatifsavingssimulator-text-xs-font-semibold-text-s"
                 type="range"
                 min="1"
                 max="50"
@@ -277,10 +277,10 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
           {/* Timeframe and return horizon */}
           <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">
+              <label htmlFor="nw-whatifsavingssimulator-text-xs-font-bold-text-slate" className="text-xs font-bold text-slate-600 block mb-1">
                 Jangka Waktu Proyeksi:
               </label>
-              <select
+              <select id="nw-whatifsavingssimulator-text-xs-font-bold-text-slate"
                 value={projectionYears}
                 onChange={(e) => setProjectionYears(Number(e.target.value))}
                 className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800"
@@ -293,10 +293,10 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">
+              <label htmlFor="nw-whatifsavingssimulator-text-xs-font-bold-text-slate-2" className="text-xs font-bold text-slate-600 block mb-1">
                 Return Investasi (%/thn):
               </label>
-              <select
+              <select id="nw-whatifsavingssimulator-text-xs-font-bold-text-slate-2"
                 value={investmentReturnRate}
                 onChange={(e) => setInvestmentReturnRate(Number(e.target.value))}
                 className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800"
@@ -324,9 +324,8 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                   const catSaved = Math.round(cat.avgMonthly * (reductionPct / 100));
 
                   return (
-                    <div
+                    <label
                       key={cat.category}
-                      onClick={() => toggleCategory(cat.category)}
                       className={`flex items-center justify-between p-2.5 rounded-lg border text-xs cursor-pointer transition ${
                         isChecked
                           ? 'bg-white border-blue-200'
@@ -337,7 +336,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => {}}
+                          onChange={() => toggleCategory(cat.category)}
                           className="rounded text-blue-600 focus:ring-blue-500 accent-blue-600"
                         />
                         <span className="font-semibold text-slate-800 truncate">
@@ -350,7 +349,7 @@ export const WhatIfSavingsSimulator: React.FC<WhatIfSavingsSimulatorProps> = ({
                           Hemat: +{formatterIDR.format(catSaved)}
                         </span>
                       </div>
-                    </div>
+                    </label>
                   );
                 })
               )}

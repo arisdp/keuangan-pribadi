@@ -1,4 +1,15 @@
-import { syncToPostgres, syncFromPostgres, logoutUserPostgres } from './apiClient';
+import {
+  clearClientInteractionLogs,
+  logoutUserPostgres,
+  syncFromPostgres,
+  syncToPostgres,
+} from './apiClient';
+import { setAiClientCacheUserScope } from './utils/aiClientCache';
+import {
+  clearUserBrowserCaches,
+  resolveUserStorageScope,
+  writeScopedLocalStorage,
+} from './utils/userStorageScope';
 import { GlobalToastContainer } from './components/layout/GlobalToastContainer';
 import { showToast } from './utils/toast';
 import {
@@ -63,6 +74,7 @@ import {
   Transaction,
   Account,
   AccountType,
+  AuditPreparationItem,
   CategorizationRule,
   CategoryBudget,
   CurrencyCode,
@@ -71,6 +83,11 @@ import {
   EmergencyFundTransaction,
   FixedAsset,
   InvestmentAsset,
+  InvestmentGoal,
+  KprCoaMappingConfig,
+  KprPreset,
+  MonthlyClosingStatement,
+  SourceDocumentRecord,
   User,
   RecurringTransaction,
   SavingsGoal,
@@ -206,10 +223,12 @@ const MasterCategoryManager = lazy(() =>
 );
 import {
   buildUpcomingObligations,
+  clearLegacyQuickAddTemplatesLocal,
   loadQuickAddTemplates,
   QuickAddTemplate,
 } from './utils/quickAddEngine';
 import {
+  clearLegacyNetWorthSnapshotsLocal,
   loadNetWorthSnapshots,
   type NetWorthSnapshot,
 } from './utils/portfolioValuationEngine';
@@ -376,7 +395,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setQuickAddPresets,
     offlinePendingCount,
     setOfflinePendingCount,
-  } = useMasterConfigState(currentUser?.username);
+  } = useMasterConfigState(resolveUserStorageScope(currentUser), currentUser?.username);
 
   const accountsWithIcons = useMemo(() => {
     const iconMap = referenceCatalog.accountIcons;
@@ -485,9 +504,25 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const prefersReducedMotion = useReducedMotion();
   const pendingInitialSeedRef = useRef<'empty' | 'sample' | null>(null);
 
+  const recurringHydrationInputsRef = useRef({
+    accounts,
+    masterCategories,
+    recurringTransactions,
+  });
+  recurringHydrationInputsRef.current = {
+    accounts,
+    masterCategories,
+    recurringTransactions,
+  };
+
   // Automatic scheduled transaction processing after PostgreSQL hydration
   useEffect(() => {
-    if (!currentUser || loadingPg || !isPgHydrated || recurringTransactions.length === 0) return;
+    const {
+      accounts: latestAccounts,
+      masterCategories: latestMasterCategories,
+      recurringTransactions: latestRecurringTransactions,
+    } = recurringHydrationInputsRef.current;
+    if (!currentUser || loadingPg || !isPgHydrated || latestRecurringTransactions.length === 0) return;
 
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -495,9 +530,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     const currentDay = now.getDate();
     const currentYM = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
 
-    let newTxsToAdd: Transaction[] = [];
-    let updatedAccounts = [...accounts];
-    let updatedRecurring = [...recurringTransactions];
+    const newTxsToAdd: Transaction[] = [];
+    let updatedAccounts = [...latestAccounts];
+    let updatedRecurring = [...latestRecurringTransactions];
     let hasChanges = false;
 
     updatedRecurring = updatedRecurring.map((rec) => {
@@ -512,7 +547,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
         const normalizedRecAmt = normalizeAbsAmount(rec.amount);
         const recCatId =
-          rec.categoryId || resolveCategoryIdByName(rec.category, masterCategories, rec.type);
+          rec.categoryId || resolveCategoryIdByName(rec.category, latestMasterCategories, rec.type);
         const newTx: Transaction = {
           id: `tx-rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
           date: txDate,
@@ -608,12 +643,9 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   const handleChangeUiMode = (nextMode: AppUiMode) => {
     setUiMode(nextMode);
-    if (currentUser?.username) {
-      try {
-        window.localStorage.setItem(`fin_ui_mode_${currentUser.username}`, nextMode);
-      } catch {
-        // Ignore storage quota errors
-      }
+    const scope = resolveUserStorageScope(currentUser);
+    if (scope) {
+      writeScopedLocalStorage('fin_ui_mode_', scope, nextMode, currentUser?.username);
     }
     showToast({
       type: 'info',
@@ -626,12 +658,13 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     });
   };
 
-  // Sync centralized audit logger active tenant scope
+  // Sync centralized audit logger & AI client cache active tenant scope
   useEffect(() => {
     const activeUserId = currentUser
       ? currentUser.uid || currentUser.id || `user-${currentUser.username}`
       : null;
     setAuditActiveUser(activeUserId);
+    setAiClientCacheUserScope(activeUserId);
   }, [currentUser]);
 
   // Track user workspace navigation activity after PostgreSQL hydration
@@ -779,27 +812,44 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     }
   }, [currentUser]);
 
-  const applySyncPackage = (pkg: Record<string, any>) => {
-    const rawTransactions = Array.isArray(pkg.transactions) ? pkg.transactions : [];
-    const rawAccounts = Array.isArray(pkg.accounts) ? pkg.accounts : [];
-    const rawBudgets = Array.isArray(pkg.budgets) ? pkg.budgets : [];
-    const nextDebts = Array.isArray(pkg.debts) ? pkg.debts : [];
-    const nextInvestments = Array.isArray(pkg.investments) ? pkg.investments : [];
+  const applySyncPackage = (pkg: Record<string, unknown>) => {
+    const rawTransactions: Transaction[] = Array.isArray(pkg.transactions)
+      ? (pkg.transactions as Transaction[])
+      : [];
+    const rawAccounts: Account[] = Array.isArray(pkg.accounts)
+      ? (pkg.accounts as Account[])
+      : [];
+    const rawBudgets: CategoryBudget[] = Array.isArray(pkg.budgets)
+      ? (pkg.budgets as CategoryBudget[])
+      : [];
+    const nextDebts: Debt[] = Array.isArray(pkg.debts) ? (pkg.debts as Debt[]) : [];
+    const nextInvestments: InvestmentAsset[] = Array.isArray(pkg.investments)
+      ? (pkg.investments as InvestmentAsset[])
+      : [];
     const nextFixedAssets = syncKprDebtsToFixedAssets(
-      Array.isArray(pkg.fixedAssets) ? pkg.fixedAssets : [],
+      Array.isArray(pkg.fixedAssets) ? (pkg.fixedAssets as FixedAsset[]) : [],
       nextDebts
     );
-    const nextEmergencyConfig = pkg.emergencyConfig || { jobStability: 'medium', dependents: 0, monthlyExpense: 0 };
-    const nextEmergencyTxs = Array.isArray(pkg.emergencyTransactions) ? pkg.emergencyTransactions : [];
-    const rawRecurring = Array.isArray(pkg.recurringTransactions) ? pkg.recurringTransactions : [];
-    const rawSavingsGoals = Array.isArray(pkg.savingsGoals) ? pkg.savingsGoals : [];
+    const nextEmergencyConfig: EmergencyFundConfig =
+      pkg.emergencyConfig && typeof pkg.emergencyConfig === 'object'
+        ? (pkg.emergencyConfig as EmergencyFundConfig)
+        : { jobStability: 'medium', dependents: 0, monthlyExpense: 0 };
+    const nextEmergencyTxs: EmergencyFundTransaction[] = Array.isArray(pkg.emergencyTransactions)
+      ? (pkg.emergencyTransactions as EmergencyFundTransaction[])
+      : [];
+    const rawRecurring: RecurringTransaction[] = Array.isArray(pkg.recurringTransactions)
+      ? (pkg.recurringTransactions as RecurringTransaction[])
+      : [];
+    const rawSavingsGoals: SavingsGoal[] = Array.isArray(pkg.savingsGoals)
+      ? (pkg.savingsGoals as SavingsGoal[])
+      : [];
 
     const rawMasterCategories =
       Array.isArray(pkg.masterCategories) && pkg.masterCategories.length > 0
-        ? mergeMissingDefaultCategories(pkg.masterCategories)
+        ? mergeMissingDefaultCategories(pkg.masterCategories as CategoryNode[])
         : DEFAULT_CATEGORY_HIERARCHY;
     const rawCategorizationRules: CategorizationRule[] = Array.isArray(pkg.categorizationRules)
-      ? pkg.categorizationRules
+      ? (pkg.categorizationRules as CategorizationRule[])
       : categorizationRules;
 
     // Idempotent Category-First Single Reference migration (backfills categoryId & financialImpact for existing DB data)
@@ -820,15 +870,20 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     const incomingMigrationVer = Number(pkg.categoryMigrationVersion ?? 0);
     const needsCategoryMigrationSync =
       migration.report.changed || incomingMigrationVer < CURRENT_CATEGORY_MIGRATION_VERSION;
-    const nextKprPresets =
+    const nextKprPresets: KprPreset[] =
       Array.isArray(pkg.kprPresets) && pkg.kprPresets.length > 0
-        ? pkg.kprPresets
+        ? (pkg.kprPresets as KprPreset[])
         : DEFAULT_KPR_PRESETS;
-    const nextKprCoaMapping =
+    const nextKprCoaMapping: KprCoaMappingConfig =
       pkg.kprCoaMapping && typeof pkg.kprCoaMapping === 'object'
-        ? { ...DEFAULT_KPR_COA_MAPPING, ...pkg.kprCoaMapping }
+        ? {
+            ...DEFAULT_KPR_COA_MAPPING,
+            ...(pkg.kprCoaMapping as Partial<KprCoaMappingConfig>),
+          }
         : DEFAULT_KPR_COA_MAPPING;
-    const nextReferenceCatalog = mergeMasterReferenceCatalog(pkg.referenceCatalog);
+    const nextReferenceCatalog = mergeMasterReferenceCatalog(
+      pkg.referenceCatalog as Parameters<typeof mergeMasterReferenceCatalog>[0]
+    );
     const earliestTransactionDateByAccount = new Map<string, string>();
     nextTransactions.forEach((transaction) => {
       if (!transaction.accountId || !transaction.date) return;
@@ -874,20 +929,32 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         usedLimit: Math.max(0, limit - recordedAvailableLimit),
       };
     });
-    const nextChangeLogs = Array.isArray(pkg.masterChangeLogs) ? pkg.masterChangeLogs : [];
-    const nextInvestmentGoals = Array.isArray(pkg.investmentGoals) ? pkg.investmentGoals : [];
-    const nextMonthlyClosings = Array.isArray(pkg.monthlyClosings) ? pkg.monthlyClosings : [];
-    const nextSourceDocuments = Array.isArray(pkg.sourceDocuments) ? pkg.sourceDocuments : [];
-    const nextAuditPreparationItems = Array.isArray(pkg.auditPreparationItems) ? pkg.auditPreparationItems : [];
+    const nextChangeLogs = Array.isArray(pkg.masterChangeLogs)
+      ? (pkg.masterChangeLogs as Parameters<typeof hydrateMasterChangeLogs>[0])
+      : [];
+    const nextInvestmentGoals: InvestmentGoal[] = Array.isArray(pkg.investmentGoals)
+      ? (pkg.investmentGoals as InvestmentGoal[])
+      : [];
+    const nextMonthlyClosings: MonthlyClosingStatement[] = Array.isArray(pkg.monthlyClosings)
+      ? (pkg.monthlyClosings as MonthlyClosingStatement[])
+      : [];
+    const nextSourceDocuments: SourceDocumentRecord[] = Array.isArray(pkg.sourceDocuments)
+      ? (pkg.sourceDocuments as SourceDocumentRecord[])
+      : [];
+    const nextAuditPreparationItems: AuditPreparationItem[] = Array.isArray(
+      pkg.auditPreparationItems
+    )
+      ? (pkg.auditPreparationItems as AuditPreparationItem[])
+      : [];
     const nextCategorizationRules: CategorizationRule[] = migratedCategorizationRules;
     const nextFxRates: Record<string, number> =
       pkg.fxRates && typeof pkg.fxRates === 'object'
-        ? normalizeFxRates(pkg.fxRates)
+        ? normalizeFxRates(pkg.fxRates as Record<string, number>)
         : fxRates;
     const nextUiMode: AppUiMode =
       pkg.uiMode === 'personal' || pkg.uiMode === 'advanced' ? pkg.uiMode : uiMode;
     const serverSnapshots: NetWorthSnapshot[] = Array.isArray(pkg.netWorthSnapshots)
-      ? pkg.netWorthSnapshots
+      ? (pkg.netWorthSnapshots as NetWorthSnapshot[])
       : [];
     const legacyLocalSnapshots =
       serverSnapshots.length === 0 && currentUser?.username
@@ -897,7 +964,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
       serverSnapshots.length > 0 ? serverSnapshots : legacyLocalSnapshots;
 
     const serverQuickPresets: QuickAddTemplate[] = Array.isArray(pkg.quickAddPresets)
-      ? pkg.quickAddPresets
+      ? (pkg.quickAddPresets as QuickAddTemplate[])
       : [];
     const legacyLocalPresets =
       serverQuickPresets.length === 0 && currentUser?.username
@@ -940,19 +1007,26 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     setUiMode(nextUiMode);
     setNetWorthSnapshots(nextNetWorthSnapshots);
     setQuickAddPresets(nextQuickAddPresets);
-    if (currentUser?.username) {
-      try {
-        window.localStorage.setItem(
-          `fin_auto_rules_${currentUser.username}`,
-          JSON.stringify(nextCategorizationRules)
-        );
-        window.localStorage.setItem(
-          `fin_fx_rates_${currentUser.username}`,
-          JSON.stringify(nextFxRates)
-        );
-        window.localStorage.setItem(`fin_ui_mode_${currentUser.username}`, nextUiMode);
-      } catch {
-        // Ignore storage quota errors
+    const activeUserScope = resolveUserStorageScope(currentUser);
+    if (activeUserScope) {
+      writeScopedLocalStorage(
+        'fin_auto_rules_',
+        activeUserScope,
+        JSON.stringify(nextCategorizationRules),
+        currentUser?.username
+      );
+      writeScopedLocalStorage(
+        'fin_fx_rates_',
+        activeUserScope,
+        JSON.stringify(nextFxRates),
+        currentUser?.username
+      );
+      writeScopedLocalStorage('fin_ui_mode_', activeUserScope, nextUiMode, currentUser?.username);
+      if (serverSnapshots.length > 0 && currentUser?.username) {
+        clearLegacyNetWorthSnapshotsLocal(currentUser.username);
+      }
+      if (serverQuickPresets.length > 0 && currentUser?.username) {
+        clearLegacyQuickAddTemplatesLocal(currentUser.username);
       }
     }
 
@@ -992,6 +1066,15 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const transactionsRef = useRef<Transaction[]>(transactions);
   transactionsRef.current = transactions;
 
+  const hydrationCallbacksRef = useRef({
+    applySyncPackage,
+    onLogout,
+  });
+  hydrationCallbacksRef.current = {
+    applySyncPackage,
+    onLogout,
+  };
+
   // Authoritative Download from PostgreSQL on login / reload (NEVER loads browser financial cache or overwrites with sample)
   useEffect(() => {
     if (!currentUser) {
@@ -1027,7 +1110,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
             lastPgSyncSignatureRef.current = '';
             secureStorage.removeItem('fin_current_user');
             setCurrentUser(null);
-            onLogout?.();
+            hydrationCallbacksRef.current.onLogout?.();
             showToast({
               type: 'warning',
               title: 'Sesi Login Berakhir',
@@ -1171,7 +1254,8 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
                 };
               })();
 
-          const { _needsCategoryMigrationSync: _ignoreSeedMig, ...applied } = applySyncPackage(starterPkg);
+          const { _needsCategoryMigrationSync: _ignoreSeedMig, ...applied } =
+            hydrationCallbacksRef.current.applySyncPackage(starterPkg);
           const payloadToSave = {
             ...applied,
             userFullName: currentUser.fullName,
@@ -1203,7 +1287,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
         const rehydratedTxs = Array.isArray(pgData.transactions)
           ? rehydrateOffloadedReceipts(pgData.transactions, activeUserId)
           : pgData.transactions;
-        const applied = applySyncPackage({
+        const applied = hydrationCallbacksRef.current.applySyncPackage({
           ...pgData,
           transactions: rehydratedTxs,
           accounts: localMigration.accounts,
@@ -1272,7 +1356,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     return () => {
       cancelled = true;
     };
-  }, [currentUser, pgReloadCounter, includeAllHistory]);
+  }, [currentUser, pgReloadCounter, includeAllHistory, setSyncConflict]);
 
   // Debounced PostgreSQL sync extracted into dedicated hook with O(1) dirty-domain fingerprinting, lazy GL & receipt budget guard
   const syncPayloadMemo = useMemo(
@@ -1352,6 +1436,20 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     },
     onSyncConflict: (info) => {
       setSyncConflict(info);
+    },
+    onRemoteRevisionAhead: ({ remoteRevision }) => {
+      recordAuditEvent({
+        domain: 'sync',
+        action: 'sync.remote_revision_refresh',
+        summary: `Versi data terbaru (revisi ${remoteRevision}) terdeteksi dari perangkat lain dan dimuat otomatis.`,
+      });
+      showToast({
+        type: 'info',
+        title: 'Data Diperbarui dari Perangkat Lain',
+        message: 'Perubahan terbaru ditemukan di server dan sedang dimuat otomatis.',
+        duration: 3500,
+      });
+      setPgReloadCounter((prev) => prev + 1);
     },
     syncWindowSinceDate: pgSyncMeta?.truncated ? (pgSyncMeta.windowSinceDate ?? null) : null,
     debounceMs: 450,
@@ -2097,12 +2195,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   const handleUpdateCategorizationRules = (nextRules: CategorizationRule[]) => {
     setCategorizationRules(nextRules);
-    if (currentUser?.username) {
-      try {
-        window.localStorage.setItem(`fin_auto_rules_${currentUser.username}`, JSON.stringify(nextRules));
-      } catch {
-        // Ignore storage quota errors
-      }
+    const scope = resolveUserStorageScope(currentUser);
+    if (scope) {
+      writeScopedLocalStorage(
+        'fin_auto_rules_',
+        scope,
+        JSON.stringify(nextRules),
+        currentUser?.username
+      );
     }
   };
 
@@ -2266,12 +2366,14 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
   const handleUpdateFxRates = (nextRates: Record<string, number>, revalueWallets = true) => {
     const normalized = normalizeFxRates(nextRates);
     setFxRates(normalized);
-    if (currentUser?.username) {
-      try {
-        window.localStorage.setItem(`fin_fx_rates_${currentUser.username}`, JSON.stringify(normalized));
-      } catch {
-        // Ignore storage quota errors
-      }
+    const scope = resolveUserStorageScope(currentUser);
+    if (scope) {
+      writeScopedLocalStorage(
+        'fin_fx_rates_',
+        scope,
+        JSON.stringify(normalized),
+        currentUser?.username
+      );
     }
     if (revalueWallets) {
       setAccounts((prev) => revalueForeignCurrencyAccounts(prev, normalized).accounts);
@@ -2300,13 +2402,18 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     }
   };
 
+  const latestAddTxRef = useRef(handleAddTransaction);
+  latestAddTxRef.current = handleAddTransaction;
+
   useEffect(() => {
     const onBackOnline = () => {
       const uname = currentUser?.username;
       if (!uname) return;
       const queued = loadOfflineTransactionQueue(uname);
       if (queued.length > 0) {
-        const res = flushOfflineTransactionQueue(uname, (payload) => handleAddTransaction(payload));
+        const res = flushOfflineTransactionQueue(uname, (payload) =>
+          latestAddTxRef.current(payload)
+        );
         setOfflinePendingCount(res.remainingCount);
         if (res.flushedCount > 0) {
           showToast({
@@ -2319,7 +2426,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     };
     window.addEventListener('online', onBackOnline);
     return () => window.removeEventListener('online', onBackOnline);
-  }, [currentUser?.username, monthlyClosings]);
+  }, [currentUser?.username, monthlyClosings, setOfflinePendingCount]);
 
   const handleAddAccount = (
     name: string,
@@ -3116,7 +3223,10 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
     if (exitingUserId) {
       clearAuditEvents(exitingUserId);
     }
+    clearUserBrowserCaches(resolveUserStorageScope(currentUser), currentUser?.username);
+    clearClientInteractionLogs();
     setAuditActiveUser(null);
+    setAiClientCacheUserScope(null);
     logoutUserPostgres().catch(() => { });
     pendingInitialSeedRef.current = null;
     lastPgSyncSignatureRef.current = '';

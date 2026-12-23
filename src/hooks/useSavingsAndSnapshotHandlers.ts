@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   Account,
   Debt,
@@ -53,56 +53,59 @@ export function useSavingsAndSnapshotHandlers({
   setSavingsGoals,
   requireWritePermission,
 }: UseSavingsAndSnapshotHandlersParams) {
-  const computeCurrentWealthSnapshotValues = (overrideInvestments?: InvestmentAsset[]) => {
-    const todayStr = toLocalYYYYMMDD();
-    const effInvestments = overrideInvestments ?? investments;
-    const liquidCash = calculateTotalLiquidCash(accounts);
-    const emergencyFundValue = calculateTotalEmergencyFund(emergencyTransactions);
-    const syncedFixed = syncKprDebtsToFixedAssets(fixedAssets, debts, todayStr);
-    const combinedPortfolio = calculateCombinedPortfolioWealth(
-      effInvestments,
-      syncedFixed,
-      debts,
-      todayStr
-    );
-    const investmentValue = combinedPortfolio.totalInvestmentValue;
-    const fixedAssetValue = combinedPortfolio.totalFixedAssetBookValue;
-    const totalAssets = liquidCash + emergencyFundValue + investmentValue + fixedAssetValue;
-    const totalDebtsVal = calculateTotalDebts(accounts, debts);
-    const netWorth = totalAssets - totalDebtsVal;
-    const foreignAccounts = accounts.filter((acc) => (acc.currency || 'IDR') !== 'IDR');
-    let foreignCurrencyExposureIdr: number | undefined;
-    let fxSnapshotRates: Record<string, number> | undefined;
-    if (foreignAccounts.length > 0) {
-      foreignCurrencyExposureIdr = Math.round(
-        foreignAccounts.reduce((sum, acc) => sum + (Number(acc.currentBalance) || 0), 0)
+  const computeCurrentWealthSnapshotValues = useCallback(
+    (overrideInvestments?: InvestmentAsset[]) => {
+      const todayStr = toLocalYYYYMMDD();
+      const effInvestments = overrideInvestments ?? investments;
+      const liquidCash = calculateTotalLiquidCash(accounts);
+      const emergencyFundValue = calculateTotalEmergencyFund(emergencyTransactions);
+      const syncedFixed = syncKprDebtsToFixedAssets(fixedAssets, debts, todayStr);
+      const combinedPortfolio = calculateCombinedPortfolioWealth(
+        effInvestments,
+        syncedFixed,
+        debts,
+        todayStr
       );
-      fxSnapshotRates = {};
-      for (const acc of foreignAccounts) {
-        const cur = acc.currency || 'IDR';
-        fxSnapshotRates[cur] =
-          typeof acc.fxRateToIdr === 'number' && Number.isFinite(acc.fxRateToIdr) && acc.fxRateToIdr > 0
-            ? acc.fxRateToIdr
-            : getFxRateToIdr(cur, fxRates);
+      const investmentValue = combinedPortfolio.totalInvestmentValue;
+      const fixedAssetValue = combinedPortfolio.totalFixedAssetBookValue;
+      const totalAssets = liquidCash + emergencyFundValue + investmentValue + fixedAssetValue;
+      const totalDebtsVal = calculateTotalDebts(accounts, debts);
+      const netWorth = totalAssets - totalDebtsVal;
+      const foreignAccounts = accounts.filter((acc) => (acc.currency || 'IDR') !== 'IDR');
+      let foreignCurrencyExposureIdr: number | undefined;
+      let fxSnapshotRates: Record<string, number> | undefined;
+      if (foreignAccounts.length > 0) {
+        foreignCurrencyExposureIdr = Math.round(
+          foreignAccounts.reduce((sum, acc) => sum + (Number(acc.currentBalance) || 0), 0)
+        );
+        fxSnapshotRates = {};
+        for (const acc of foreignAccounts) {
+          const cur = acc.currency || 'IDR';
+          fxSnapshotRates[cur] =
+            typeof acc.fxRateToIdr === 'number' && Number.isFinite(acc.fxRateToIdr) && acc.fxRateToIdr > 0
+              ? acc.fxRateToIdr
+              : getFxRateToIdr(cur, fxRates);
+        }
       }
-    }
-    return {
-      date: todayStr,
-      liquidCash,
-      emergencyFundValue,
-      investmentValue,
-      fixedAssetValue,
-      totalAssets,
-      totalDebts: totalDebtsVal,
-      netWorth,
-      ...(foreignCurrencyExposureIdr !== undefined ? { foreignCurrencyExposureIdr } : {}),
-      ...(fxSnapshotRates ? { fxSnapshotRates } : {}),
-    };
-  };
+      return {
+        date: todayStr,
+        liquidCash,
+        emergencyFundValue,
+        investmentValue,
+        fixedAssetValue,
+        totalAssets,
+        totalDebts: totalDebtsVal,
+        netWorth,
+        ...(foreignCurrencyExposureIdr !== undefined ? { foreignCurrencyExposureIdr } : {}),
+        ...(fxSnapshotRates ? { fxSnapshotRates } : {}),
+      };
+    },
+    [accounts, emergencyTransactions, fixedAssets, debts, investments, fxRates]
+  );
 
   const currentNetWorthForValuation = useMemo(() => {
     return computeCurrentWealthSnapshotValues().netWorth;
-  }, [accounts, emergencyTransactions, fixedAssets, debts, investments]);
+  }, [computeCurrentWealthSnapshotValues]);
 
   const handleCaptureNetWorthSnapshot = (options?: {
     source?: 'manual' | 'batch_price_update';

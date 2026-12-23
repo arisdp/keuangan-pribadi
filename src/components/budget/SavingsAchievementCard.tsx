@@ -403,11 +403,12 @@ export const SavingsAchievementCard: React.FC<SavingsAchievementCardProps> = ({
           setAiError(null);
           setAiLoading(false);
         }
-      } catch (err: any) {
-        if (controller.signal.aborted || err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         setAiError(
-          err?.message ||
-            'Gagal menghubungi layanan AI untuk memproyeksikan tanggal target.'
+          err instanceof Error
+            ? err.message
+            : 'Gagal menghubungi layanan AI untuk memproyeksikan tanggal target.'
         );
         setAiLoading(false);
       }

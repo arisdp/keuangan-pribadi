@@ -235,7 +235,9 @@ const MasterChangeLogTable: React.FC<{
                     </span>
                   </td>
                   <td className="py-3 px-4 text-slate-600 text-xs">{log.details}</td>
-                  <td className="py-3 px-4 text-slate-600 font-mono text-xs">{(log as any).performedBy || 'System'}</td>
+                  <td className="py-3 px-4 text-slate-600 font-mono text-xs">
+                    {(log as { performedBy?: string }).performedBy || 'System'}
+                  </td>
                 </tr>
               ))
             ) : (
@@ -1027,7 +1029,9 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
               {isRenaming ? (
                 <form onSubmit={submitRename} className="flex items-center gap-1.5 flex-1 min-w-0">
                   <input
-                    autoFocus
+                    ref={(el) => {
+                      if (el) el.focus();
+                    }}
                     type="text"
                     value={renamingNodeValue}
                     onChange={(e) => setRenamingNodeValue(e.target.value)}
@@ -1609,10 +1613,10 @@ export const MasterCategoryManager: React.FC<MasterCategoryManagerProps> = ({
                                 fontSize: '12px',
                                 fontWeight: 600,
                               }}
-                              formatter={(value: any) => [
+                              formatter={(value) => [
                                 chartMetric === 'count'
-                                  ? `${Number(value).toLocaleString('id-ID')} Transaksi`
-                                  : `Rp ${Number(value).toLocaleString('id-ID')}`,
+                                  ? `${Number(value ?? 0).toLocaleString('id-ID')} Transaksi`
+                                  : `Rp ${Number(value ?? 0).toLocaleString('id-ID')}`,
                                 chartMetric === 'count' ? 'Frekuensi' : 'Total Nominal',
                               ]}
                             />

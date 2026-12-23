@@ -194,6 +194,56 @@ interface ReportsTabProps {
   onLoadAllHistory?: () => void;
 }
 
+type ReportId =
+  | 'pivot-tree'
+  | 'income-statement'
+  | 'cashflow'
+  | 'balance-sheet'
+  | 'adjusting-entries'
+  | 'monthly-closing'
+  | 'budget-realization'
+  | 'tax-calculator'
+  | 'advanced-analytics'
+  | 'sankey-flow'
+  | 'financial-ratios'
+  | 'ai-reconciliation'
+  | 'integrity-report';
+
+type ReportCategoryId = 'statements' | 'audit' | 'analytics' | 'planning';
+
+const REPORT_ITEMS: Array<{
+  id: ReportId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  category: ReportCategoryId;
+}> = [
+  // Laporan Keuangan (4)
+  { id: 'pivot-tree', label: 'Pivot Keuangan', icon: Table, category: 'statements' },
+  { id: 'income-statement', label: 'Laba-Rugi', icon: TrendingUp, category: 'statements' },
+  { id: 'cashflow', label: 'Arus Kas', icon: BarChart3, category: 'statements' },
+  { id: 'balance-sheet', label: 'Neraca', icon: Scale, category: 'statements' },
+  // Audit & Tutup Buku (4)
+  { id: 'adjusting-entries', label: 'Adjusting Entries', icon: BookOpen, category: 'audit' },
+  { id: 'monthly-closing', label: 'Tutup Buku & Audit Pack', icon: ClipboardCheck, category: 'audit' },
+  { id: 'ai-reconciliation', label: 'Rekonsiliasi Kategori & Mutasi', icon: FileCheck, category: 'audit' },
+  { id: 'integrity-report', label: 'Integritas Dataset', icon: ShieldCheck, category: 'audit' },
+  // Analisis Visual (2)
+  { id: 'advanced-analytics', label: 'Analisis, Tren & Distribusi', icon: TrendingUp, category: 'analytics' },
+  { id: 'sankey-flow', label: 'Diagram Sankey', icon: GitCommit, category: 'analytics' },
+  // Rasio & Pajak (3)
+  { id: 'financial-ratios', label: 'Rasio Kesehatan CFP', icon: Activity, category: 'planning' },
+  { id: 'budget-realization', label: 'Budget vs Realisasi', icon: Sliders, category: 'planning' },
+  { id: 'tax-calculator', label: 'Estimasi Pajak & Zakat', icon: Calculator, category: 'planning' },
+];
+
+const PERSONAL_ESSENTIAL_REPORT_IDS: ReadonlySet<ReportId> = new Set([
+  'income-statement',
+  'cashflow',
+  'balance-sheet',
+  'budget-realization',
+  'tax-calculator',
+  'monthly-closing',
+]);
 
 export const ReportsTab: React.FC<ReportsTabProps> = ({
   transactions,
@@ -220,7 +270,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onUpdateAuditPreparationItems,
   onPostAuditJournalTransaction,
   onUpdateMasterCategories,
-  onResetMasterCategories,
+  onResetMasterCategories: _onResetMasterCategories,
   onUpdateAccounts,
   onUpdateTransactions,
   onUpdateInvestments,
@@ -243,59 +293,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const [trialBalancePageSize, setTrialBalancePageSize] = useState(15);
   const [budgetTablePage, setBudgetTablePage] = useState(1);
   const [budgetTablePageSize, setBudgetTablePageSize] = useState(10);
-  type ReportId =
-    | 'pivot-tree'
-    | 'income-statement'
-    | 'cashflow'
-    | 'balance-sheet'
-    | 'adjusting-entries'
-    | 'monthly-closing'
-    | 'budget-realization'
-    | 'tax-calculator'
-    | 'advanced-analytics'
-    | 'sankey-flow'
-    | 'financial-ratios'
-    | 'ai-reconciliation'
-    | 'integrity-report';
-  type ReportCategoryId = 'statements' | 'audit' | 'analytics' | 'planning';
-
-  const reportItems: Array<{
-    id: ReportId;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    category: ReportCategoryId;
-  }> = [
-    // Laporan Keuangan (4)
-    { id: 'pivot-tree', label: 'Pivot Keuangan', icon: Table, category: 'statements' },
-    { id: 'income-statement', label: 'Laba-Rugi', icon: TrendingUp, category: 'statements' },
-    { id: 'cashflow', label: 'Arus Kas', icon: BarChart3, category: 'statements' },
-    { id: 'balance-sheet', label: 'Neraca', icon: Scale, category: 'statements' },
-    // Audit & Tutup Buku (4)
-    { id: 'adjusting-entries', label: 'Adjusting Entries', icon: BookOpen, category: 'audit' },
-    { id: 'monthly-closing', label: 'Tutup Buku & Audit Pack', icon: ClipboardCheck, category: 'audit' },
-    { id: 'ai-reconciliation', label: 'Rekonsiliasi Kategori & Mutasi', icon: FileCheck, category: 'audit' },
-    { id: 'integrity-report', label: 'Integritas Dataset', icon: ShieldCheck, category: 'audit' },
-    // Analisis Visual (2)
-    { id: 'advanced-analytics', label: 'Analisis, Tren & Distribusi', icon: TrendingUp, category: 'analytics' },
-    { id: 'sankey-flow', label: 'Diagram Sankey', icon: GitCommit, category: 'analytics' },
-    // Rasio & Pajak (3)
-    { id: 'financial-ratios', label: 'Rasio Kesehatan CFP', icon: Activity, category: 'planning' },
-    { id: 'budget-realization', label: 'Budget vs Realisasi', icon: Sliders, category: 'planning' },
-    { id: 'tax-calculator', label: 'Estimasi Pajak & Zakat', icon: Calculator, category: 'planning' },
-  ];
-
-  const PERSONAL_ESSENTIAL_REPORT_IDS: ReadonlySet<ReportId> = new Set([
-    'income-statement',
-    'cashflow',
-    'balance-sheet',
-    'budget-realization',
-    'tax-calculator',
-    'monthly-closing',
-  ]);
 
   const visibleReportItems = useMemo(() => {
-    if (!isPersonalMode) return reportItems;
-    return reportItems
+    if (!isPersonalMode) return REPORT_ITEMS;
+    return REPORT_ITEMS
       .filter((item) => PERSONAL_ESSENTIAL_REPORT_IDS.has(item.id))
       .map((item) => {
         if (item.id === 'income-statement') return { ...item, label: 'Ringkasan Bulanan' };
@@ -310,14 +311,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const [isReportPending, startReportTransition] = useTransition();
   const [activeReport, setActiveReport] = useState<ReportId>(() => {
     if (initialReport) {
-      const matched = reportItems.find((item) => item.id === initialReport);
+      const matched = REPORT_ITEMS.find((item) => item.id === initialReport);
       if (matched) return matched.id;
     }
     return isPersonalMode ? 'income-statement' : 'pivot-tree';
   });
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<ReportCategoryId>(() => {
     if (initialReport) {
-      const matched = reportItems.find((item) => item.id === initialReport);
+      const matched = REPORT_ITEMS.find((item) => item.id === initialReport);
       if (matched) return matched.category;
     }
     return 'statements';
@@ -330,12 +331,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     }
   }, [isPersonalMode, activeReport]);
 
+  const initialReportUiRef = useRef({ isPersonalMode, onChangeUiMode });
+  initialReportUiRef.current = { isPersonalMode, onChangeUiMode };
+
   useEffect(() => {
     if (!initialReport) return;
-    const matched = reportItems.find((item) => item.id === initialReport);
+    const matched = REPORT_ITEMS.find((item) => item.id === initialReport);
     if (matched) {
-      if (isPersonalMode && !PERSONAL_ESSENTIAL_REPORT_IDS.has(matched.id)) {
-        onChangeUiMode?.('advanced');
+      if (
+        initialReportUiRef.current.isPersonalMode &&
+        !PERSONAL_ESSENTIAL_REPORT_IDS.has(matched.id)
+      ) {
+        initialReportUiRef.current.onChangeUiMode?.('advanced');
       }
       setSelectedCategoryFilter(matched.category);
       setActiveReport(matched.id);
@@ -532,7 +539,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         message: `Ringkasan Neraca & Laba-Rugi ${summaryForToast.periodLabel} (${filename}) berhasil dibuat.`,
       });
       setShowExportModal(false);
-    } catch (error) {
+    } catch {
       logger.error('Failed to export structured PDF');
       showToast({
         type: 'error',
@@ -557,7 +564,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
       pdf.save(`Laporan_Keuangan_NusantaraWealth_${toLocalYYYYMMDD()}.pdf`);
       setShowExportModal(false);
-    } catch (error) {
+    } catch {
       logger.error('Failed to export PDF');
       showToast({
         type: 'error',
@@ -717,7 +724,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             otherByTypeAndCat.get(`${b.type}:${catKey}`) ??
             0;
 
-      const limit = (b as any).monthlyLimit || b.limit || 0;
+      const legacyBudget = b as CategoryBudget & { monthlyLimit?: number; id?: string };
+      const limit = legacyBudget.monthlyLimit || b.limit || 0;
       const isGoalBudget = b.type === 'saving' || b.type === 'investment';
       const variance = isGoalBudget ? actual - limit : limit - actual;
       const usagePercent = limit > 0 ? (actual / limit) * 100 : 0;
@@ -750,7 +758,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       }
 
       return {
-        id: (b as any).id || b.categoryId || liveCatName,
+        id: legacyBudget.id || b.categoryId || liveCatName,
         category: liveCatName,
         isGoalBudget,
         budgetLimit: limit,
@@ -983,15 +991,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       {/* MODAL EKSPOR LAPORAN PDF TERSTRUKTUR (NERACA & LABA-RUGI BULANAN) */}
       {showExportModal && (
         <div
+          role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-          onClick={() => !isExporting && setShowExportModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isExporting) setShowExportModal(false);
+          }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="export-report-modal-title"
             className="bg-white rounded-xl border border-slate-200 w-full max-w-lg overflow-hidden shadow-lg"
-            onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
@@ -1870,12 +1880,15 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     C. Aset Investasi & Portofolio
                   </p>
                   <div className="space-y-1.5 pl-2 text-slate-600">
-                    {investments.map((inv, index) => (
-                      <div key={inv.id ? `inv-${inv.id}-${index}` : `inv-${index}`} className="flex justify-between">
-                        <span>{inv.name} ({(inv as any).assetType || inv.category || (inv as any).type || 'Investasi'})</span>
-                        <span className="font-mono font-semibold">{formatterIDR.format(getInvestmentEffectiveMarketValue(inv))}</span>
-                      </div>
-                    ))}
+                    {investments.map((inv, index) => {
+                      const legacyInv = inv as InvestmentAsset & { assetType?: string; type?: string };
+                      return (
+                        <div key={inv.id ? `inv-${inv.id}-${index}` : `inv-${index}`} className="flex justify-between">
+                          <span>{inv.name} ({legacyInv.assetType || inv.category || legacyInv.type || 'Investasi'})</span>
+                          <span className="font-mono font-semibold">{formatterIDR.format(getInvestmentEffectiveMarketValue(inv))}</span>
+                        </div>
+                      );
+                    })}
                     {balanceSheetData.investmentFairValueAdjustment !== undefined &&
                       Math.abs(balanceSheetData.investmentFairValueAdjustment) >= 1 && (
                         <div className="pt-1.5 mt-1 border-t border-dashed border-slate-200 space-y-1 text-xs text-slate-500">

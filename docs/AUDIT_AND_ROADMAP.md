@@ -1,8 +1,23 @@
 # Audit Nusantara Wealth v2.8: Master Kategori Tunggal (Zero COA), Konsistensi Lintas Laporan, & Riwayat Evolusi v2.0 sampai v2.8
 
-> **Tanggal pembaruan audit terbaru:** 22 Desember 2026 (v2.8 + Sprint 1 sampai 3 + Penuntasan Penuh Tahap 1 Zero-COA & Hardening Server)
-> **Verifikasi Akhir:** `npm run lint` (`tsc --noEmit` dengan `"strict": true` & `"noUnusedLocals": true`: 0 error) · `npm test` (48 berkas test, 100% lulus, termasuk 6 test render komponen React inti & test kompresi HTTP/CSP server) · `npm run build` (exit 0: `App` 401.00 kB, `AccountingIntegrityModal` 48.39 kB, `MasterCategoryManager` 66.34 kB, `dist/server.cjs` 428.0 kB).
+> **Tanggal pembaruan audit terbaru:** 23 Desember 2026 (v2.8 + Sprint 1 sampai 3 + Penuntasan Tahap 1 Zero-COA & Tahap 2 Keandalan Data + Kualitas Kode)
+> **Verifikasi Akhir:** `npm run lint` (`tsc --noEmit` `"strict": true` & `"noUnusedLocals": true` + **ESLint 9** `@typescript-eslint/no-explicit-any`, `react-hooks`, `jsx-a11y`: 0 error, 0 warning) · `npm test` (51 berkas test, 226/226 lulus) · `npm audit --omit=dev --audit-level=high` (0 kerentanan tinggi/kritis) · `npm run build` (exit 0).
 > **Jaminan Data Eksisting:** Migrasi SQL berversi `004` (`category_single_reference_columns`) & `005` (`cloud_snapshots_and_quick_add_presets`) + migrasi aplikasi idempoten `categoryMigrationEngine` (v1) menjaga 100% data PostgreSQL dan berkas backup lama tetap utuh tanpa `DROP TABLE`/`DROP COLUMN` destruktif.
+
+### Pembaruan Penuntasan Tahap 2: Validasi Skema Zod, Sinkronisasi Proaktif, Isolasi Storage, & ESLint Ketat (23 Desember 2026)
+1. **Validasi Skema Payload API dengan Zod (`src/server/requestSchemas.ts`)**:
+   - Memasang validasi Zod terstruktur pada seluruh endpoint autentikasi (`authRoutes.ts`), query & CRUD transaksi (`transactionRoutes.ts`), serta seluruh koleksi & JSONB `POST /api/db/sync` (`syncRoutes.ts`: batas kedalaman pohon `masterCategories <= 8` dan `<= 1.000` node, validasi angka & format tanggal `netWorthSnapshots`, kurs positif `fxRates`, `quickAddPresets`, `categorizationRules`), dengan respons seragam `HTTP 400 VALIDATION_ERROR` sebelum menyentuh database.
+   - Menambahkan unit test & integrasi HTTP di `src/server/requestSchemas.test.ts`.
+2. **Pengecekan `syncRevision` Proaktif Saat Fokus / Kembali ke Tab**:
+   - Menambahkan endpoint ringan `GET /api/db/sync-revision` di `src/server/syncRoutes.ts`, fungsi `fetchSyncRevisionPostgres()` di `src/apiClient.ts`, serta guard murni `src/utils/syncRevisionGuard.ts` (`shouldPollSyncRevision`, `evaluateRemoteRevisionCheck`) + unit test `syncRevisionGuard.test.ts`.
+   - Menghubungkan listener `window.focus` & `document.visibilitychange` bertrottle (`15 detik`) di `usePostgresDebouncedSync.ts` dan `App.tsx` untuk memuat ulang data secara otomatis saat tidak ada perubahan lokal tertunda, atau memunculkan peringatan konflik lebih awal bila ada perubahan lokal yang belum tersimpan.
+3. **Isolasi Penuh `localStorage` per `userId` & Pembersihan Logout**:
+   - Memperbaiki kebocoran cache AI lintas akun di `src/utils/aiClientCache.ts` (kunci ber-scope `nw_ai_cache_v2:${userId}:${namespace}` + penghapusan otomatis kunci global lama `nw_ai_cache_v1:*`).
+   - Menambahkan `src/utils/userStorageScope.ts` (`resolveUserStorageScope`, migrasi kunci `username` ke `userId`, dan `clearUserBrowserCaches` saat logout bersama pembersihan log interaksi klien serta salinan lokal `netWorthSnapshots`/`quickAddPresets` setelah tersimpan di PostgreSQL), diverifikasi penuh di `src/utils/aiClientCache.test.ts`.
+4. **ESLint 9 Ketat, Nol Tipe `any`, Perbaikan Bug Hook, & Aksesibilitas Formulir/Modal**:
+   - Memasang ESLint 9 (`eslint.config.js`: `@typescript-eslint/no-explicit-any: "error"`, `@typescript-eslint/no-unused-vars`, `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`, `jsx-a11y`) dan mengintegrasikannya ke `npm run lint` (`tsc --noEmit && eslint src server.ts`).
+   - Menghapus **100% seluruh 85 pemakaian `any` eksplisit** di seluruh `src/` dan `server.ts`, memperbaiki bug nyata `react-hooks/rules-of-hooks` (`useMemo` setelah early return di `DebtPayoffTrendsChart.tsx`), menuntaskan seluruh 30 temuan `react-hooks/exhaustive-deps`, memperbaiki seluruh 36 interaksi keyboard/modal, dan mengasosiasikan `htmlFor`/`id` serta semantik `<span>` pada seluruh label formulir yang terdeteksi.
+   - Menjalankan `npm audit fix --omit=dev` sehingga `npm audit --omit=dev --audit-level=high` bersih dengan **`0` kerentanan tinggi/kritis**.
 
 ### Pembaruan Penuntasan Tahap 1: Nol Sisa COA, Hardening Server, & Presisi Valas Roll-Forward (22 Desember 2026)
 1. **Penghapusan Tuntas Seluruh Kode & UI COA**:

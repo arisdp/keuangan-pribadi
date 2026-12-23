@@ -29,7 +29,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
   config,
   transactions,
   onUpdateConfig,
-  onAddTransaction,
+  onAddTransaction: _onAddTransaction,
   onDeleteTransaction,
 }) => {
   // Calculator Form State
@@ -131,12 +131,12 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
           <form onSubmit={handleUpdateConfigSubmit} className="space-y-4">
             {/* Kestabilan Pekerjaan */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+              <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                 <span>Stabilitas Pekerjaan</span>
                 <span className="text-xs text-slate-500 capitalize font-normal">
                   (High: 3 bln, Med: 6 bln, Low: 9 bln)
                 </span>
-              </label>
+              </span>
               <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg">
                 {(['high', 'medium', 'low'] as const).map((s) => (
                   <button
@@ -157,10 +157,10 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
 
             {/* Jumlah Tanggungan */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+              <label htmlFor="nw-emergencyfundtab-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
                 Jumlah Tanggungan (+1 bln / orang)
               </label>
-              <input
+              <input id="nw-emergencyfundtab-block-text-xs-font-semibold-"
                 type="number"
                 min="0"
                 max="10"
@@ -173,12 +173,12 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
 
             {/* Pengeluaran Bulanan Esensial */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+              <label htmlFor="nw-emergencyfundtab-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
                 Pengeluaran Bulanan Esensial
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-xs font-bold text-slate-500">Rp</span>
-                <FormattedNumberInput
+                <FormattedNumberInput id="nw-emergencyfundtab-block-text-xs-font-semibold--2"
                   placeholder="0"
                   value={monthlyExpense}
                   onChange={(val) => setMonthlyExpense(val)}
@@ -336,7 +336,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                     <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={formatShortIDR} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <Tooltip
-                      formatter={(val: any) => [formatterIDR.format(Number(val)), 'Nominal']}
+                      formatter={(val) => [formatterIDR.format(Number(val ?? 0)), 'Nominal']}
                       contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc', fontSize: '11px' }}
                     />
                     <Bar dataKey="target" radius={[6, 6, 0, 0]}>
@@ -357,7 +357,7 @@ export const EmergencyFundTab: React.FC<EmergencyFundTabProps> = ({
                     <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <YAxis tickFormatter={formatShortIDR} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <Tooltip
-                      formatter={(val: any) => [formatterIDR.format(Number(val)), 'Saldo Akumulasi']}
+                      formatter={(val) => [formatterIDR.format(Number(val ?? 0)), 'Saldo Akumulasi']}
                       contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc', fontSize: '11px' }}
                     />
                     {recommendedTarget > 0 && (

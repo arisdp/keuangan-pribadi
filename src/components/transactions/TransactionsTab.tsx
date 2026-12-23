@@ -291,7 +291,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           message: 'Izin pemberitahuan belum diberikan atau diblokir di setelan browser.',
         });
       }
-    } catch (err) {
+    } catch {
       logger.error('Notification permission request failed');
     }
   };
@@ -397,7 +397,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             ? 'Nominal belum terdeteksi dari teks. Harap masukkan nominal transaksi secara manual sebelum menyimpan.'
             : 'Form transaksi berhasil diisi secara otomatis oleh AI Gemini! Silakan periksa atau langsung simpan.')
       );
-    } catch (err: any) {
+    } catch {
       logger.error('Natural language parse failed');
       // Fallback local regex parsing (tanpa mengarang nominal fiktif)
       const text = naturalLanguageInput.toLowerCase();
@@ -608,7 +608,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           setCategory(data.category);
         }
       }
-    } catch (err) {
+    } catch {
       logger.error('Category suggestion failed');
     } finally {
       setIsSuggestingCategory(false);
@@ -621,7 +621,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [interestPortion, setInterestPortion] = useState<string>('0');
 
   const estimateMonthlyDebtInterest = (
-    debt?: { balance: number; interestRate?: number; isAccount?: boolean; [key: string]: any },
+    debt?: (Partial<Debt> & { balance: number; interestRate?: number; isAccount?: boolean }),
     payAmt?: number
   ) => {
     if (!debt || debt.isAccount || !debt.interestRate || debt.interestRate <= 0 || debt.balance <= 0) return 0;
@@ -673,13 +673,27 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   };
 
+  const getCategoriesByTypeRef = React.useRef<(t: TransactionType) => string[]>(() => []);
+  const handoffCallbacksRef = React.useRef({
+    activateDebtPaymentMode,
+    onClearPreselectedPayDebt,
+    category,
+    onClearEntryIntent,
+  });
+  handoffCallbacksRef.current = {
+    activateDebtPaymentMode,
+    onClearPreselectedPayDebt,
+    category,
+    onClearEntryIntent,
+  };
+
   // Pre-fill Jurnal Transaksi form when navigated from DebtTab
   React.useEffect(() => {
     if (!preselectedPayDebtId) return;
     setUnifiedTab('expense');
     setIsDetailExpanded(true);
-    activateDebtPaymentMode(preselectedPayDebtId);
-    onClearPreselectedPayDebt?.();
+    handoffCallbacksRef.current.activateDebtPaymentMode(preselectedPayDebtId);
+    handoffCallbacksRef.current.onClearPreselectedPayDebt?.();
     setTimeout(() => {
       document.getElementById('tx-input-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
@@ -693,12 +707,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     if (entryIntent.mode === 'expense' || entryIntent.mode === 'income') {
       setType(entryIntent.mode);
       if (entryIntent.mode !== 'income') setReceiptType('operating_income');
-      const cats = getCategoriesByType(entryIntent.mode);
-      if (cats.length > 0 && !cats.includes(category)) {
+      const cats = getCategoriesByTypeRef.current(entryIntent.mode);
+      if (cats.length > 0 && !cats.includes(handoffCallbacksRef.current.category)) {
         setCategory(cats[0]);
       }
     }
-    onClearEntryIntent?.();
+    handoffCallbacksRef.current.onClearEntryIntent?.();
     setTimeout(() => {
       document.getElementById('tx-input-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       const amountEl = document.getElementById('tx-unified-amount-input') as HTMLInputElement | null;
@@ -1243,6 +1257,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       })
       .map((opt) => opt.name);
   };
+  getCategoriesByTypeRef.current = getCategoriesByType;
 
   const groupedCategories = React.useMemo(() => {
     const expenseSet = new Set<string>([
@@ -1661,9 +1676,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 {/* Detail Lengkap: Full 4-Type Selector (Keluar / Masuk / Nabung / Invest) */}
                 {isDetailExpanded && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    <span className="block text-xs font-semibold text-slate-600 mb-1.5">
                       Tipe Jurnal Lanjutan (KPR, Tabungan &amp; Investasi)
-                    </label>
+                    </span>
                     <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg">
                       {(['expense', 'income', 'saving', 'investment'] as TransactionType[]).map((t) => (
                         <button
@@ -1790,10 +1805,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               (isDetailExpanded || receiptType !== 'operating_income') &&
               (uiMode === 'advanced' || receiptType !== 'operating_income' ? (
                 <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5">
-                  <label className="block text-xs font-bold text-emerald-900">
+                  <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text" className="block text-xs font-bold text-emerald-900">
                     Sifat Penerimaan Kas
                   </label>
-                  <select
+                  <select id="nw-transactionstab-block-text-xs-font-bold-text"
                     value={receiptType}
                     onChange={(e) => setReceiptType(e.target.value as ReceiptType)}
                     className="w-full bg-white border border-emerald-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -1836,10 +1851,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Tanggal */}
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+              <label htmlFor="nw-transactionstab-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
               <div className="relative">
                 <Calendar className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-                <input
+                <input id="nw-transactionstab-block-text-xs-font-semibold-"
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
@@ -1851,8 +1866,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             {/* Akun Sumber/Penerima */}
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Akun Keuangan</label>
-              <select
+              <label htmlFor="nw-transactionstab-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-600 mb-1">Akun Keuangan</label>
+              <select id="nw-transactionstab-block-text-xs-font-semibold--2"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
@@ -1873,7 +1888,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2">
-                  <label className="block text-xs font-semibold text-slate-600">Kategori</label>
+                  <span className="block text-xs font-semibold text-slate-600">Kategori</span>
                   {isSuggestingCategory && (
                     <span className="flex items-center gap-1 text-xs text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md">
                       <RefreshCw className="h-3 w-3 animate-spin" />
@@ -2026,9 +2041,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </p>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                    <span className="block text-xs font-bold text-slate-600 mb-1">
                       Pilih Hutang / KPR yang Dibayar atau Dilunasi
-                    </label>
+                    </span>
                     {activeDebtsList.length === 0 ? (
                       <div className="text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded-lg border border-rose-100 font-medium">
                         Belum ada catatan utang atau KPR aktif. Silakan tambah utang atau KPR baru melalui menu <strong>Hutang</strong> terlebih dahulu.
@@ -2329,8 +2344,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </div>
                 <div className="space-y-2.5 text-xs">
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Nama Hutang / Kreditur</label>
-                    <input
+                    <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-600 mb-1">Nama Hutang / Kreditur</label>
+                    <input id="nw-transactionstab-block-text-xs-font-bold-text-2"
                       type="text"
                       placeholder="e.g. Pinjaman Bank Mandiri"
                       value={newDebtName}
@@ -2341,8 +2356,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">Bunga APR (%)</label>
-                      <input
+                      <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-600 mb-1">Bunga APR (%)</label>
+                      <input id="nw-transactionstab-block-text-xs-font-bold-text-3"
                         type="number"
                         placeholder="e.g. 12"
                         value={newDebtInterestRate}
@@ -2352,8 +2367,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">Cicilan Min/Bulan (Rp)</label>
-                      <FormattedNumberInput
+                      <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-600 mb-1">Cicilan Min/Bulan (Rp)</label>
+                      <FormattedNumberInput id="nw-transactionstab-block-text-xs-font-bold-text-4"
                         placeholder="e.g. 400.000"
                         value={newDebtMinPayment}
                         onChange={(val) => setNewDebtMinPayment(val)}
@@ -2364,8 +2379,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">Tujuan Hutang</label>
-                      <select
+                      <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-5" className="block text-xs font-bold text-slate-600 mb-1">Tujuan Hutang</label>
+                      <select id="nw-transactionstab-block-text-xs-font-bold-text-5"
                         value={newDebtPurpose}
                         onChange={(e) => setNewDebtPurpose(e.target.value as 'productive' | 'consumptive')}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
@@ -2375,8 +2390,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">Kategori Hutang</label>
-                      <select
+                      <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-6" className="block text-xs font-bold text-slate-600 mb-1">Kategori Hutang</label>
+                      <select id="nw-transactionstab-block-text-xs-font-bold-text-6"
                         value={newDebtCategory}
                         onChange={(e) => setNewDebtCategory(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
@@ -2388,10 +2403,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                    <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-7" className="block text-xs font-bold text-slate-600 mb-1">
                       Tujuan Pencairan
                     </label>
-                    <select
+                    <select id="nw-transactionstab-block-text-xs-font-bold-text-7"
                       value={newDebtDisbursementMode}
                       onChange={(e) => {
                         const mode = e.target.value as 'cash' | 'direct_asset' | 'direct_expense';
@@ -2407,10 +2422,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </div>
                   {newDebtDisbursementMode !== 'cash' && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-600 mb-1">
+                      <label htmlFor="nw-transactionstab-block-text-xs-font-bold-text-8" className="block text-xs font-bold text-slate-600 mb-1">
                         Pos Tujuan Pencairan
                       </label>
-                      <select
+                      <select id="nw-transactionstab-block-text-xs-font-bold-text-8"
                         value={newDebtDisbursementCoaCode}
                         onChange={(e) => setNewDebtDisbursementCoaCode(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
@@ -2465,7 +2480,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             <div>
               <div className="flex justify-between items-end mb-1">
-                <label className="block text-xs font-semibold text-slate-600">Keterangan / Memo</label>
+                <span className="block text-xs font-semibold text-slate-600">Keterangan / Memo</span>
                 <button 
                   type="button" 
                   onClick={handleSuggestCategory}

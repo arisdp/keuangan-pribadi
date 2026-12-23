@@ -243,9 +243,9 @@ export const TransactionFilterPanel: React.FC<TransactionFilterPanelProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+              <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5 text-blue-600" /> Rentang Tanggal
-              </label>
+              </span>
               {(filterStartDate || filterEndDate) && (
                 <button
                   type="button"
@@ -337,9 +337,9 @@ export const TransactionFilterPanel: React.FC<TransactionFilterPanelProps> = ({
 
           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+              <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
                 <DollarSign className="h-3.5 w-3.5 text-emerald-700" /> Rentang Nominal (Rp)
-              </label>
+              </span>
               {(filterMinAmount || filterMaxAmount) && (
                 <button
                   type="button"
@@ -420,10 +420,10 @@ export const TransactionFilterPanel: React.FC<TransactionFilterPanelProps> = ({
           </div>
 
           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs space-y-2 lg:col-span-1 md:col-span-2">
-            <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+            <label htmlFor="nw-transactionfilterpanel-text-xs-font-bold-text-slate" className="text-xs font-bold text-slate-600 flex items-center gap-1">
               <Wallet className="h-3.5 w-3.5 text-blue-600" /> Filter Akun Keuangan
             </label>
-            <select
+            <select id="nw-transactionfilterpanel-text-xs-font-bold-text-slate"
               value={filterAccountId}
               onChange={(e) => setFilterAccountId(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-slate-700"

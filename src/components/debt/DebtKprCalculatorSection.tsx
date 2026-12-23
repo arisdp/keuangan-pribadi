@@ -194,10 +194,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate" className="text-xs font-bold text-slate-600 block">
                     Nama Properti / Pinjaman KPR
                   </label>
-                  <input
+                  <input id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate"
                     type="text"
                     value={kprName}
                     onChange={(e) => setKprName(e.target.value)}
@@ -207,10 +207,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-2" className="text-xs font-bold text-slate-600 block">
                     Harga Properti (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-2"
                     value={kprPropertyPrice}
                     onChange={(val) =>
                       setKprPropertyPrice(typeof val === 'number' ? val : parseFloat(val) || 0)
@@ -222,9 +222,9 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-600">
+                    <span className="text-xs font-bold text-slate-600">
                       Uang Muka / DP (Rp)
-                    </label>
+                    </span>
                     <span className="text-xs font-extrabold text-blue-700">
                       {kprCalculation.dpPercent.toFixed(1)}%
                     </span>
@@ -256,9 +256,9 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
 
               {/* Scheme Selector */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-600 block">
+                <span className="text-xs font-bold text-slate-600 block">
                   Skema Perhitungan Bunga KPR
-                </label>
+                </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     {
@@ -303,10 +303,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
               {/* Tenor & Rate Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-3" className="text-xs font-bold text-slate-600 block">
                     Tenor (Tahun)
                   </label>
-                  <input
+                  <input id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-3"
                     type="number"
                     min={1}
                     max={35}
@@ -337,10 +337,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                 {kprScheme === 'tiered' ? (
                   <>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-4" className="text-xs font-bold text-slate-600 block">
                         Bunga Fixed (%/thn)
                       </label>
-                      <input
+                      <input id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-4"
                         type="number"
                         step="0.1"
                         min={0}
@@ -368,10 +368,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-600 block">
+                      <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-5" className="text-xs font-bold text-slate-600 block">
                         Est. Floating (%/thn)
                       </label>
-                      <input
+                      <input id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-5"
                         type="number"
                         step="0.1"
                         min={0}
@@ -440,9 +440,9 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-slate-600 block">
+                    <span className="text-xs font-semibold text-slate-600 block">
                       Cicilan Riil Akad Bank (Opsional, Rp/bln)
-                    </label>
+                    </span>
                     {kprActualBankInstallment > 0 && (
                       <button
                         type="button"
@@ -469,10 +469,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-6" className="text-xs font-bold text-slate-600 block">
                     Tgl Jatuh Tempo / Bln
                   </label>
-                  <input
+                  <input id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-6"
                     type="number"
                     min={1}
                     max={31}
@@ -484,10 +484,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 block">
+                  <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-7" className="text-xs font-bold text-slate-600 block">
                     Sifat Kewajiban
                   </label>
-                  <select
+                  <select id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-7"
                     value={kprPurpose}
                     onChange={(e) => setKprPurpose(e.target.value as 'productive' | 'consumptive')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -541,10 +541,10 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                   <div className="space-y-3 pt-2 border-t border-slate-200">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-600 block">
+                        <label htmlFor="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-8" className="text-xs font-bold text-slate-600 block">
                           Pilih Akun Bank / Kas
                         </label>
-                        <select
+                        <select id="nw-debtkprcalculatorsection-text-xs-font-bold-text-slate-8"
                           value={kprDisburseAccountId}
                           onChange={(e) => setKprDisburseAccountId(e.target.value)}
                           className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -559,9 +559,9 @@ export const DebtKprCalculatorSection: React.FC<DebtKprCalculatorSectionProps> =
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-bold text-slate-600 block">
+                        <span className="text-xs font-bold text-slate-600 block">
                           Skenario Pencairan KPR
-                        </label>
+                        </span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                           <button
                             type="button"

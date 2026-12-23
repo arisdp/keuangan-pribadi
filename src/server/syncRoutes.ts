@@ -52,8 +52,12 @@ import {
   asRecord,
   asRecordArray,
   getErrorCode,
-  requireJsonObjectBody,
 } from './payloadValidators';
+import {
+  createBodyValidationMiddleware,
+  parseSchemaOrRespond400,
+  syncPostBodySchema,
+} from './requestSchemas';
 import { canRolePerformAction } from '../utils/workspaceEntityEngine';
 import type { WorkspaceRole } from '../types';
 
@@ -346,6 +350,37 @@ export function parseWindowedSyncQuery(
   return { includeAll, sinceDate, limit };
 }
 
+// Lightweight revision check for cross-device focus/visibility conflict prevention
+syncRouter.get('/sync-revision', async (req: AuthenticatedSyncRequest, res) => {
+  try {
+    const userId = String(req.userId || '');
+    await withDbRetry(async () => {
+      await ensureTablesExist();
+    });
+
+    const rows = await db
+      .select({
+        syncRevision: userMasterConfigs.syncRevision,
+        updatedAt: userMasterConfigs.updatedAt,
+      })
+      .from(userMasterConfigs)
+      .where(eq(userMasterConfigs.userId, userId))
+      .limit(1);
+
+    const row = rows[0];
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      syncRevision: Number(row?.syncRevision ?? 0),
+      updatedAt: row?.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+    });
+  } catch (error: unknown) {
+    console.error('GET /sync-revision Error:', formatSafeServerError(error));
+    return res.status(500).json({
+      error: 'Gagal memeriksa versi sinkronisasi terbaru.',
+    });
+  }
+});
+
 // Full state sync GET
 syncRouter.get('/sync', async (req: AuthenticatedSyncRequest, res) => {
   try {
@@ -513,7 +548,7 @@ syncRouter.get('/sync', async (req: AuthenticatedSyncRequest, res) => {
     res.json({
       hasSavedState,
       role: userRole,
-      syncRevision: Number(masterCfg?.syncRevision ?? 1),
+      syncRevision: Number(masterCfg?.syncRevision ?? 0),
       syncMeta: {
         totalTransactionCount,
         loadedTransactionCount,
@@ -612,13 +647,20 @@ syncRouter.get('/sync', async (req: AuthenticatedSyncRequest, res) => {
 // Selective-domain atomic sync POST (protected by RBAC, optimistic concurrency, period lock, and balanced GL validation)
 syncRouter.post(
   '/sync',
+  createBodyValidationMiddleware(syncPostBodySchema, 'Payload sinkronisasi tidak valid.'),
   createRequireWorkspacePermission('write_transaction'),
   async (req: AuthenticatedSyncRequest, res) => {
     try {
       const userId = String(req.userId || '');
       const userRole: WorkspaceRole = req.workspaceRole || 'owner';
-      const body = requireJsonObjectBody(req, res, 'Payload sinkronisasi harus berupa objek JSON.');
-      if (!body) return;
+      const validatedBody = parseSchemaOrRespond400(
+        syncPostBodySchema,
+        req.body,
+        res,
+        'Payload sinkronisasi tidak valid.'
+      );
+      if (!validatedBody) return;
+      const body = validatedBody as UnknownRecord;
 
       const hasJournalPayload =
         Array.isArray(body.journalEntries) && Array.isArray(body.journalLines);

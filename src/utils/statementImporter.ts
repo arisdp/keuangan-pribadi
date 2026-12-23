@@ -441,13 +441,13 @@ function inferColumnMapping(
     [/keterangan/, /deskripsi/, /uraian/, /remark/, /description/, /merchant/, /detail/, /catatan/, /memo/, /transaksi/],
     dateCol >= 0 ? [dateCol] : []
   );
-  let debitCol = findCol([/debet/, /debit/, /keluar/, /pengeluaran/, /outflow/]);
-  let creditCol = findCol([/kredit/, /credit/, /masuk/, /pemasukan/, /inflow/], debitCol >= 0 ? [debitCol] : []);
+  const debitCol = findCol([/debet/, /debit/, /keluar/, /pengeluaran/, /outflow/]);
+  const creditCol = findCol([/kredit/, /credit/, /masuk/, /pemasukan/, /inflow/], debitCol >= 0 ? [debitCol] : []);
   let amountCol = findCol(
     [/jumlah/, /nominal/, /amount/, /mutasi/, /nilai/, /total/],
     [debitCol, creditCol].filter((i) => i >= 0)
   );
-  let typeCol = findCol(
+  const typeCol = findCol(
     [/\bcr\/?db\b/, /\bdb\/?cr\b/, /tipe/, /type/, /jenis/, /arah/, /dk/, /d\/c/],
     [dateCol, descCol, debitCol, creditCol, amountCol].filter((i) => i >= 0)
   );
@@ -1222,7 +1222,7 @@ const EXPENSE_TEXT_PATTERN =
 function parseNotificationOrFreeformLines(
   rawText: string,
   referenceDate: string,
-  sourceFormat: ResolvedStatementFormat
+  _sourceFormat: ResolvedStatementFormat
 ): {
   rawRows: Array<{ date: string; description: string; amount: number; type: TransactionType; rawLine: string }>;
   skippedLines: number;

@@ -1289,6 +1289,39 @@ export interface SyncFromPostgresOptions {
   includeAll?: boolean;
 }
 
+export interface SyncRevisionProbeResult {
+  ok: boolean;
+  syncRevision?: number;
+  updatedAt?: string | null;
+  isUnauthorized?: boolean;
+}
+
+export const fetchSyncRevisionPostgres = async (): Promise<SyncRevisionProbeResult> => {
+  const result = await apiFetchJson<{ syncRevision?: number; updatedAt?: string | null }>(
+    '/api/db/sync-revision',
+    {
+      method: 'GET',
+      cache: 'no-store',
+      headers: buildSecureDbHeaders(),
+    }
+  );
+
+  if (!result.ok || !result.data) {
+    if (result.status === 401) {
+      clearInMemorySessionToken();
+      return { ok: false, isUnauthorized: true };
+    }
+    return { ok: false };
+  }
+
+  return {
+    ok: true,
+    syncRevision:
+      typeof result.data.syncRevision === 'number' ? result.data.syncRevision : undefined,
+    updatedAt: typeof result.data.updatedAt === 'string' ? result.data.updatedAt : null,
+  };
+};
+
 export const syncFromPostgres = async (
   _userId?: string,
   options?: SyncFromPostgresOptions

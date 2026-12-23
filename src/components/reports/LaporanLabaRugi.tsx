@@ -613,10 +613,12 @@ export const LaporanLabaRugi: React.FC<LaporanLabaRugiProps> = ({
           setAiError(null);
           setAiLoading(false);
         }
-      } catch (err: any) {
-        if (controller.signal.aborted || err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         setAiError(
-          err?.message || 'Gagal menghubungi layanan AI untuk merangkum performa.'
+          err instanceof Error
+            ? err.message
+            : 'Gagal menghubungi layanan AI untuk merangkum performa.'
         );
         setAiLoading(false);
       }

@@ -218,7 +218,7 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
       });
       return next;
     });
-  }, [periodKey, drafts.length]);
+  }, [periodKey, drafts]);
 
   const selectedDrafts = useMemo(
     () => filteredDrafts.filter((d) => selectedIds[d.id] && d.adjustmentAmount > 0),
@@ -378,17 +378,17 @@ export const AdjustingEntriesPanel: React.FC<AdjustingEntriesPanelProps> = ({
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg w-fit">
-            {[
+            {([
               { id: 'all', label: `Semua Akrual Utang (${drafts.length})` },
               {
                 id: 'debt_interest_accrual',
                 label: `Akrual Bunga Utang (${drafts.filter((d) => d.type === 'debt_interest_accrual').length})`,
               },
-            ].map((tab) => (
+            ] as const).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setFilterType(tab.id as any)}
+                onClick={() => setFilterType(tab.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   filterType === tab.id
                     ? 'bg-white text-blue-700 shadow-2xs'

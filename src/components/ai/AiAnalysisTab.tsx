@@ -1405,10 +1405,10 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-1.5">
-                    <label className="text-xs font-semibold text-blue-700 block">
+                    <label htmlFor="nw-aianalysistab-text-xs-font-semibold-text-b" className="text-xs font-semibold text-blue-700 block">
                       Kategori Utama (Baseline)
                     </label>
-                    <select
+                    <select id="nw-aianalysistab-text-xs-font-semibold-text-b"
                       value={twoCategoryComparisonData.effectivePrimary}
                       onChange={(e) => setPrimaryComparisonCategory(e.target.value)}
                       className="w-full bg-white border border-blue-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -1428,10 +1428,10 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-1.5">
-                    <label className="text-xs font-semibold text-rose-700 block">
+                    <label htmlFor="nw-aianalysistab-text-xs-font-semibold-text-r" className="text-xs font-semibold text-rose-700 block">
                       Kategori Anomali (Pembanding)
                     </label>
-                    <select
+                    <select id="nw-aianalysistab-text-xs-font-semibold-text-r"
                       value={twoCategoryComparisonData.effectiveAnomaly}
                       onChange={(e) => setAnomalyComparisonCategory(e.target.value)}
                       className="w-full bg-white border border-rose-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer"
@@ -2158,7 +2158,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
               <div>
                 <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2 flex-wrap">
                   <span>Komparasi Pengeluaran Bulanan: {compareResult.currentMonthName || 'Bulan Ini'} vs {compareResult.previousMonthName || 'Bulan Lalu'}</span>
-                  {(compareResult as any).isFallback ? (
+                  {'isFallback' in compareResult && (compareResult as { isFallback?: boolean }).isFallback ? (
                     <span className="px-2.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-md">
                       Mode Estimasi Lokal (Non-AI)
                     </span>
@@ -2723,7 +2723,7 @@ export const AiAnalysisTab: React.FC<AiAnalysisTabProps> = ({
       {/* Tampilan hasil analisis */}
       {result && !loading && (
         <div className="space-y-6">
-          {(result as any).isFallback && (
+          {'isFallback' in result && (result as { isFallback?: boolean }).isFallback && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
               <span>

@@ -125,10 +125,12 @@ export const AiBudgetProjectionCard: React.FC<AiBudgetProjectionCardProps> = ({
         if (isManualRefresh) {
           setEditedLimits({});
         }
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
         setError(
-          err?.message || 'Gagal memproyeksikan anggaran bulan depan dengan AI.'
+          err instanceof Error
+            ? err.message
+            : 'Gagal memproyeksikan anggaran bulan depan dengan AI.'
         );
       } finally {
         if (!controller.signal.aborted) {

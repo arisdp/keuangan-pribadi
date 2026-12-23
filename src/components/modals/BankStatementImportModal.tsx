@@ -209,15 +209,16 @@ export const BankStatementImportModal: React.FC<BankStatementImportModalProps> =
       setPdfPasswordInput('');
       setCustomMapping(null);
       setParseWarnings([]);
-    } catch (err: any) {
-      if (err?.name === 'PdfPasswordRequiredError') {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'PdfPasswordRequiredError') {
         setPendingPdfFile(file);
         setUploadedFileName(file.name);
         setPdfPasswordError(err.message);
       } else {
         setPendingPdfFile(null);
         setParseWarnings([
-          err?.message || 'Gagal membaca file PDF mutasi. Pastikan PDF berisi teks (bukan scan foto).',
+          (err instanceof Error && err.message) ||
+            'Gagal membaca file PDF mutasi. Pastikan PDF berisi teks (bukan scan foto).',
         ]);
       }
     } finally {

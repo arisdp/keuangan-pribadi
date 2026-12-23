@@ -196,6 +196,7 @@ export const DebtReconciliationModal: React.FC<DebtReconciliationModalProps> = (
       aria-labelledby="debt-reconcile-title"
     >
       <div
+        role="presentation"
         className="fixed inset-0 bg-slate-900/60 transition-opacity"
         onClick={onClose}
       />

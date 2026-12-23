@@ -63,9 +63,9 @@ interface AccountsTabProps {
 export const AccountsTab: React.FC<AccountsTabProps> = ({
   accounts,
   transactions = [],
-  journalLines = [],
+  journalLines: _journalLines = [],
   uiMode = 'advanced',
-  onUpdateAccounts,
+  onUpdateAccounts: _onUpdateAccounts,
   onUpdateAccountBalance,
   onUpdateAccountIcon,
   onUpdateAccountNumber,
@@ -528,7 +528,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 <div 
                   key={acc.id}
                   id={`account-card-${acc.id}`}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedAccountId(isSelected ? null : acc.id)}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                      e.preventDefault();
+                      setSelectedAccountId(isSelected ? null : acc.id);
+                    }
+                  }}
                   className={`group bg-gradient-to-br ${cardBg} p-5 rounded-xl border shadow-xs relative flex flex-col justify-between min-h-[12rem] h-auto transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none motion-reduce:transform-none ${
                     isCardBusy ? '' : 'hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 cursor-pointer'
                   } ${
@@ -584,7 +592,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         </>
                       )}
                     </div>
-                    <div onClick={(e) => editingId === acc.id && e.stopPropagation()} className="shrink-0">
+                    <div
+                      role="presentation"
+                      onClick={(e) => editingId === acc.id && e.stopPropagation()}
+                      className="shrink-0"
+                    >
                       {editingId === acc.id ? (
                         <IconPickerButton
                           mode="account"
@@ -611,7 +623,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     {!isCreditOrPaylater ? (
                       <div>
                         {editingId === acc.id && acc.type === 'bank' ? (
-                          <div onClick={(e) => e.stopPropagation()} className="space-y-1">
+                          <div
+                            role="presentation"
+                            onClick={(e) => e.stopPropagation()}
+                            className="space-y-1"
+                          >
                             <input
                               type="text"
                               value={tempAccountNumber}
@@ -669,7 +685,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           {editingId === acc.id ? (
-                            <div onClick={(e) => e.stopPropagation()} className="flex-1 space-y-1">
+                            <div
+                              role="presentation"
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex-1 space-y-1"
+                            >
                               <input
                                 type="text"
                                 value={tempAccountNumber}
@@ -754,9 +774,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                               {isTooltipVisible && (
                                 <div
-                                  role="tooltip"
+                                  role="presentation"
                                   onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-rose-500/80 shadow-lg text-xs space-y-2.5 animate-fadeIn cursor-default"
+                                  className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80"
+                                >
+                                <div
+                                  role="tooltip"
+                                  className="p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-rose-500/80 shadow-lg text-xs space-y-2.5 animate-fadeIn cursor-default"
                                 >
                                   <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
                                     <div className="flex items-center gap-1.5 text-rose-400 font-bold">
@@ -823,6 +847,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                       Bayar Selisih Overlimit ({formatterIDR.format(displayOverlimitAmount)})
                                     </button>
                                   )}
+                                </div>
                                 </div>
                               )}
                             </div>
@@ -899,8 +924,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   {isSyncedWithLedger ? 'Saldo Sesuai' : 'Perlu Dicek'}
                                 </span>
                               </div>
+                              <div role="presentation" onClick={(e) => e.stopPropagation()}>
                               <details
-                                onClick={(e) => e.stopPropagation()}
                                 className="text-xs text-slate-300"
                               >
                                 <summary className="cursor-pointer hover:text-white font-semibold select-none">
@@ -928,6 +953,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   )}
                                 </div>
                               </details>
+                              </div>
                             </div>
                           );
                         })()}
@@ -937,9 +963,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                   {/* Inline Repayment Repay Section */}
                   {payingId === acc.id && isCreditOrPaylater && (
+                    <div role="presentation" onClick={(e) => e.stopPropagation()}>
                     <form 
                       onSubmit={(e) => handlePayBillSubmit(e, acc)}
-                      onClick={(e) => e.stopPropagation()}
                       className="bg-slate-900 border border-rose-950/50 p-3.5 rounded-xl space-y-3 mt-2 text-slate-200 text-xs"
                     >
                       <div className="flex justify-between items-center pb-1.5 border-b border-slate-800">
@@ -957,8 +983,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-400 mb-1">Sumber Pembayaran</label>
-                        <select
+                        <label htmlFor="nw-accountstab-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-400 mb-1">Sumber Pembayaran</label>
+                        <select id="nw-accountstab-block-text-xs-font-bold-text"
                           value={sourceAccountId}
                           onChange={(e) => setSourceAccountId(e.target.value)}
                           onClick={(e) => e.stopPropagation()}
@@ -976,8 +1002,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-xs font-bold text-slate-400 mb-1">Jumlah Bayar</label>
-                          <FormattedNumberInput
+                          <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-400 mb-1">Jumlah Bayar</label>
+                          <FormattedNumberInput id="nw-accountstab-block-text-xs-font-bold-text-2"
                             value={paymentAmount}
                             onChange={(val) => setPaymentAmount(val)}
                             onClick={(e) => e.stopPropagation()}
@@ -1031,6 +1057,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         );
                       })()}
                     </form>
+                    </div>
                   )}
 
                   {/* Bottom line: Balances & Actions */}
@@ -1070,6 +1097,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                         {editingId === acc.id ? (
                           <div 
+                            role="presentation"
                             className="flex flex-wrap items-center gap-1.5 bg-slate-900 p-1.5 rounded-lg border border-slate-800"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -1256,8 +1284,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5">Nama Akun / Rekening</label>
-                <input
+                <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-600 mb-1.5">Nama Akun / Rekening</label>
+                <input id="nw-accountstab-block-text-xs-font-bold-text-3"
                   type="text"
                   placeholder={
                     type === 'credit-card' ? 'e.g. Visa Platinum Mandiri, CC BCA' : 
@@ -1272,8 +1300,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5">Tipe Akun</label>
-                <select
+                <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-600 mb-1.5">Tipe Akun</label>
+                <select id="nw-accountstab-block-text-xs-font-bold-text-4"
                   value={type}
                   onChange={(e) => setType(e.target.value as AccountType)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
@@ -1287,9 +1315,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                <span className="block text-xs font-bold text-slate-600 mb-1.5">
                   Ikon Merek / Rekening
-                </label>
+                </span>
                 <div className="flex items-center justify-between gap-2">
                   <IconPickerButton
                     mode="account"
@@ -1328,10 +1356,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
               {!isSelectedCreditOrPaylater && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                  <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-5" className="block text-xs font-bold text-slate-600 mb-1.5">
                     Mata Uang Dompet / Valas
                   </label>
-                  <select
+                  <select id="nw-accountstab-block-text-xs-font-bold-text-5"
                     value={newAccountCurrency}
                     onChange={(e) => setNewAccountCurrency(e.target.value as CurrencyCode)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1380,13 +1408,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               {isSelectedCreditOrPaylater && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                    <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-6" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3 text-amber-700" />
                       Saldo Awal Hutang (Pemakaian Berjalan)
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-500">Rp</span>
-                      <FormattedNumberInput
+                      <FormattedNumberInput id="nw-accountstab-block-text-xs-font-bold-text-6"
                         placeholder="0"
                         value={initialDebt}
                         onChange={(val) => setInitialDebt(val)}
@@ -1399,10 +1427,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                    <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-7" className="block text-xs font-bold text-slate-600 mb-1.5">
                       Tanggal Awal Pembukuan Kredit
                     </label>
-                    <input
+                    <input id="nw-accountstab-block-text-xs-font-bold-text-7"
                       type="date"
                       value={openingDate}
                       onChange={(e) => setOpeningDate(e.target.value)}
@@ -1414,11 +1442,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                    <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-8" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3 text-blue-600" />
                       Tanggal Jatuh Tempo Bulanan (1-31)
                     </label>
-                    <input
+                    <input id="nw-accountstab-block-text-xs-font-bold-text-8"
                       type="number"
                       placeholder="e.g. 15"
                       value={dueDayInput}
@@ -1441,11 +1469,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                      <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-9" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                         <Percent className="h-3 w-3 text-blue-600" />
                         Bunga Setahun (APR %)
                       </label>
-                      <input
+                      <input id="nw-accountstab-block-text-xs-font-bold-text-9"
                         type="number"
                         placeholder="e.g. 21"
                         step="0.1"
@@ -1457,11 +1485,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                      <label htmlFor="nw-accountstab-block-text-xs-font-bold-text-10" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
                         <DollarSign className="h-3 w-3 text-emerald-700" />
                         Cicilan Min Bulanan (Rp)
                       </label>
-                      <FormattedNumberInput
+                      <FormattedNumberInput id="nw-accountstab-block-text-xs-font-bold-text-10"
                         placeholder="e.g. 100.000"
                         value={minPaymentInput}
                         onChange={(val) => setMinPaymentInput(val)}
@@ -1494,7 +1522,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
       {confirmModal && confirmModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setConfirmModal(null)} />
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/60 transition-opacity"
+            onClick={() => setConfirmModal(null)}
+          />
           <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-rose-700">
               <div className="p-2 bg-rose-50 rounded-lg">
@@ -1530,7 +1562,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
       {alertModal && alertModal.isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-900/60 transition-opacity" onClick={() => setAlertModal(null)} />
+          <div
+            role="presentation"
+            className="fixed inset-0 bg-slate-900/60 transition-opacity"
+            onClick={() => setAlertModal(null)}
+          />
           <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-sm w-full overflow-hidden relative z-10 p-6 space-y-4 animate-slide-in">
             <div className="flex items-center gap-3 text-blue-600">
               <div className="p-2 bg-blue-50 rounded-lg">

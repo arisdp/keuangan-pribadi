@@ -104,8 +104,8 @@ export function sanitizeLogContext(
 }
 
 export function formatSafeServerError(error: unknown): { code: string; summary: string } {
-  const errObj = (error && typeof error === 'object' ? error : null) as Record<string, any> | null;
-  const causeObj = (errObj?.cause && typeof errObj.cause === 'object' ? errObj.cause : null) as Record<string, any> | null;
+  const errObj = (error && typeof error === 'object' ? error : null) as Record<string, unknown> | null;
+  const causeObj = (errObj?.cause && typeof errObj.cause === 'object' ? errObj.cause : null) as Record<string, unknown> | null;
 
   const rawCode =
     errObj?.code ||

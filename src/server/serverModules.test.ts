@@ -32,6 +32,7 @@ import {
 import {
   planRemovedIds,
   resolveSyncTransactionAccountId,
+  syncRouter,
 } from './syncRoutes';
 import {
   createHttpCompressionMiddleware,
@@ -40,8 +41,19 @@ import {
 } from './httpCompression';
 import type { WorkspaceRole } from '../types';
 
+interface TestAuthenticatedRequest extends express.Request {
+  userId?: string;
+}
+
+interface RouterLayerLike {
+  route?: {
+    path?: string;
+    methods?: Record<string, boolean>;
+  };
+}
+
 function testAuthAndCsrfMiddleware(
-  req: express.Request,
+  req: TestAuthenticatedRequest,
   res: express.Response,
   next: express.NextFunction
 ) {
@@ -52,7 +64,7 @@ function testAuthAndCsrfMiddleware(
   if (!session?.userId) {
     return res.status(401).json({ error: 'Session required', code: 'AUTH_SESSION_REQUIRED' });
   }
-  (req as any).userId = session.userId;
+  req.userId = session.userId;
   return next();
 }
 
@@ -203,7 +215,7 @@ test('HTTP integration: RBAC middleware enforces 401/403/200 across auditor, fin
         },
       });
       assert.equal(auditorWrite.status, 403);
-      const auditorBody = (await auditorWrite.json()) as any;
+      const auditorBody = (await auditorWrite.json()) as { code?: string; role?: string };
       assert.equal(auditorBody.code, 'FORBIDDEN_ROLE');
       assert.equal(auditorBody.role, 'auditor');
 
@@ -230,7 +242,7 @@ test('HTTP integration: RBAC middleware enforces 401/403/200 across auditor, fin
         },
       });
       assert.equal(financeReopen.status, 403);
-      const financeReopenBody = (await financeReopen.json()) as any;
+      const financeReopenBody = (await financeReopen.json()) as { code?: string };
       assert.equal(financeReopenBody.code, 'FORBIDDEN_ROLE');
 
       const financeDeleteAcc = await fetch(`${baseUrl}/account`, {
@@ -288,7 +300,7 @@ test('HTTP integration: DDL schema migration endpoints are disabled by default (
             },
           });
           assert.equal(res.status, 403, `${endpoint} must return 403 when flag is disabled`);
-          const body = (await res.json()) as any;
+          const body = (await res.json()) as { code?: string };
           assert.equal(body.code, 'SCHEMA_MIGRATION_DISABLED');
         }
       }
@@ -447,8 +459,26 @@ test('HTTP integration: receiptRouter rejects malformed storage keys with 400 an
 
 test('Modular aiRouter mounts all 3 domain sub-routers cleanly', () => {
   assert.ok(aiRouter, 'aiRouter should be defined');
-  const stack = (aiRouter as any).stack || [];
+  const stack = (aiRouter as unknown as { stack?: RouterLayerLike[] }).stack || [];
   assert.equal(stack.length, 3, 'aiRouter should mount exactly 3 domain sub-routers');
+});
+
+test('syncRouter exposes GET /sync-revision and rejects unauthenticated probes with 401', async () => {
+  const stack = (syncRouter as unknown as { stack?: RouterLayerLike[] }).stack || [];
+  const hasRevisionRoute = stack.some(
+    (layer) => layer.route?.path === '/sync-revision' && Boolean(layer.route?.methods?.get)
+  );
+  assert.equal(hasRevisionRoute, true, 'syncRouter must register GET /sync-revision');
+
+  await withTestServer(
+    (app) => {
+      app.use('/api/db', testAuthAndCsrfMiddleware, syncRouter);
+    },
+    async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/db/sync-revision`);
+      assert.equal(res.status, 401);
+    }
+  );
 });
 
 test('Incremental CRUD account delta updates both currentBalance and usedLimit atomically for credit accounts', () => {

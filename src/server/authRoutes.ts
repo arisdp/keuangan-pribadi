@@ -29,8 +29,18 @@ import { createSharedRateLimiter } from './sharedRateLimiter';
 import {
   getErrorCode,
   getErrorMessage,
-  requireJsonObjectBody,
 } from './payloadValidators';
+import {
+  changePasswordBodySchema,
+  deleteAccountBodySchema,
+  forgotPasswordBodySchema,
+  loginBodySchema,
+  parseSchemaOrRespond400,
+  recoveryCodeRegenerateBodySchema,
+  registerBodySchema,
+  resetPasswordTokenBodySchema,
+  resetPasswordWithRecoveryCodeBodySchema,
+} from './requestSchemas';
 import {
   isTransactionalEmailConfigured,
   sendPasswordResetEmail,
@@ -359,21 +369,20 @@ authRouter.post('/auth/register', async (req, res) => {
   dbLogger.info('Registration request received', { action: 'auth_register' });
 
   try {
-    const body = requireJsonObjectBody(req, res, 'Data pendaftaran harus berupa objek JSON.');
-    if (!body) return;
-    const { username, password, fullName, email } = body;
-    const cleanUsername = String(username || '').trim();
-    const cleanPassword = String(password || '').trim();
-    const cleanFullName = String(fullName || '').trim();
-    const cleanEmail = String(email || '').trim();
-
-    if (!cleanUsername || !cleanPassword || !cleanFullName) {
-      dbLogger.info('Registration rejected: missing required fields', { action: 'auth_register' });
-      return res.status(400).json({ error: 'Username, password, dan nama lengkap wajib diisi' });
+    const parsed = parseSchemaOrRespond400(
+      registerBodySchema,
+      req.body,
+      res,
+      'Data pendaftaran tidak valid.'
+    );
+    if (!parsed) {
+      dbLogger.info('Registration rejected: schema validation failed', { action: 'auth_register' });
+      return;
     }
-    if (cleanPassword.length < 6) {
-      return res.status(400).json({ error: 'Password minimal 6 karakter demi keamanan akun.' });
-    }
+    const cleanUsername = parsed.username;
+    const cleanPassword = parsed.password;
+    const cleanFullName = parsed.fullName;
+    const cleanEmail = parsed.email;
 
     const lowerUsername = cleanUsername.toLowerCase();
     const lowerEmail = cleanEmail.toLowerCase();
@@ -480,16 +489,18 @@ authRouter.post('/auth/register', async (req, res) => {
 authRouter.post('/auth/login', async (req, res) => {
   if (!(await enforceAuthRateLimit(req, res, 'login'))) return;
   try {
-    const body = requireJsonObjectBody(req, res, 'Kredensial login harus berupa objek JSON.');
-    if (!body) return;
-    const { username, email, password } = body;
-    const cleanIdentifier = String(username || email || '').trim();
-    const cleanPassword = String(password || '').trim();
-
-    if (!cleanIdentifier || !cleanPassword) {
-      dbLogger.info('Login rejected: missing credentials', { action: 'auth_login' });
-      return res.status(400).json({ error: 'Username/Email dan Password wajib diisi' });
+    const parsed = parseSchemaOrRespond400(
+      loginBodySchema,
+      req.body,
+      res,
+      'Kredensial login tidak valid.'
+    );
+    if (!parsed) {
+      dbLogger.info('Login rejected: schema validation failed', { action: 'auth_login' });
+      return;
     }
+    const cleanIdentifier = (parsed.username || parsed.email).trim();
+    const cleanPassword = parsed.password;
 
     const lowerIdentifier = cleanIdentifier.toLowerCase();
     let foundUsers: Array<typeof users.$inferSelect> = [];
@@ -592,17 +603,19 @@ authRouter.post('/auth/login', async (req, res) => {
 authRouter.post('/auth/forgot-password', async (req, res) => {
   if (!(await enforceAuthRateLimit(req, res, 'forgot'))) return;
   try {
-    const body = requireJsonObjectBody(req, res, 'Payload permintaan reset password tidak valid.');
-    if (!body) return;
-    const { identifier } = body;
-    const cleanIdentifier = String(identifier || '').trim();
-
-    if (!cleanIdentifier) {
-      dbLogger.info('Forgot password request missing identifier', {
+    const parsed = parseSchemaOrRespond400(
+      forgotPasswordBodySchema,
+      req.body,
+      res,
+      'Payload permintaan reset password tidak valid.'
+    );
+    if (!parsed) {
+      dbLogger.info('Forgot password request failed validation', {
         action: 'auth_forgot_password',
       });
-      return res.status(400).json({ error: 'Username atau Email wajib diisi' });
+      return;
     }
+    const cleanIdentifier = parsed.identifier;
 
     await ensureTablesExist();
 
@@ -696,21 +709,15 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
 authRouter.post('/auth/reset-password-token', async (req, res) => {
   if (!(await enforceAuthRateLimit(req, res, 'reset_token'))) return;
   try {
-    const body = requireJsonObjectBody(req, res, 'Payload reset token tidak valid.');
-    if (!body) return;
-    const rawToken = String(body.token || '').trim();
-    const newPassword = String(body.newPassword || '');
-
-    if (!rawToken || rawToken.length < 32) {
-      return res.status(400).json({
-        error: 'Token reset kata sandi tidak valid atau tidak lengkap.',
-      });
-    }
-    if (newPassword.length < 6) {
-      return res.status(400).json({
-        error: 'Kata sandi baru minimal terdiri dari 6 karakter.',
-      });
-    }
+    const parsed = parseSchemaOrRespond400(
+      resetPasswordTokenBodySchema,
+      req.body,
+      res,
+      'Payload reset token tidak valid.'
+    );
+    if (!parsed) return;
+    const rawToken = parsed.token;
+    const newPassword = parsed.newPassword;
 
     await ensureTablesExist();
 
@@ -822,14 +829,14 @@ authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
     return res.status(401).json({ error: 'Sesi login tidak valid.' });
   }
   try {
-    const body = requireJsonObjectBody(req, res, 'Payload konfirmasi kata sandi tidak valid.');
-    if (!body) return;
-    const currentPassword = String(body.currentPassword || '').trim();
-    if (!currentPassword) {
-      return res.status(400).json({
-        error: 'Masukkan kata sandi saat ini untuk mengonfirmasi pembuatan kode pemulihan baru.',
-      });
-    }
+    const parsed = parseSchemaOrRespond400(
+      recoveryCodeRegenerateBodySchema,
+      req.body,
+      res,
+      'Payload konfirmasi kata sandi tidak valid.'
+    );
+    if (!parsed) return;
+    const currentPassword = parsed.currentPassword;
 
     await ensureTablesExist();
     const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
@@ -877,18 +884,16 @@ authRouter.post('/auth/recovery-codes/regenerate', async (req, res) => {
 authRouter.post('/auth/reset-password-with-recovery-code', async (req, res) => {
   if (!(await enforceAuthRateLimit(req, res, 'forgot'))) return;
   try {
-    const body = requireJsonObjectBody(req, res, 'Payload kode pemulihan tidak valid.');
-    if (!body) return;
-    const { identifier, recoveryCode, newPassword } = body;
-    const cleanIdentifier = String(identifier || '').trim();
-    const cleanCode = String(recoveryCode || '').trim();
-    const cleanNewPassword = String(newPassword || '');
-
-    if (!cleanIdentifier || !cleanCode || cleanNewPassword.length < 6) {
-      return res.status(400).json({
-        error: 'Username/email, kode pemulihan, dan kata sandi baru (minimal 6 karakter) wajib diisi.',
-      });
-    }
+    const parsed = parseSchemaOrRespond400(
+      resetPasswordWithRecoveryCodeBodySchema,
+      req.body,
+      res,
+      'Payload kode pemulihan tidak valid.'
+    );
+    if (!parsed) return;
+    const cleanIdentifier = parsed.identifier;
+    const cleanCode = parsed.recoveryCode;
+    const cleanNewPassword = parsed.newPassword;
 
     await ensureTablesExist();
     const lowerIdentifier = cleanIdentifier.toLowerCase();
@@ -1023,15 +1028,15 @@ authRouter.post('/auth/change-password', async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
   }
   try {
-    const body = requireJsonObjectBody(req, res, 'Payload ubah kata sandi tidak valid.');
-    if (!body) return;
-    const currentPassword = String(body.currentPassword || '').trim();
-    const newPassword = String(body.newPassword || '').trim();
-    if (!currentPassword || newPassword.length < 6) {
-      return res.status(400).json({
-        error: 'Password saat ini wajib diisi dan password baru minimal 6 karakter.',
-      });
-    }
+    const parsed = parseSchemaOrRespond400(
+      changePasswordBodySchema,
+      req.body,
+      res,
+      'Payload ubah kata sandi tidak valid.'
+    );
+    if (!parsed) return;
+    const currentPassword = parsed.currentPassword;
+    const newPassword = parsed.newPassword;
     const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
     if (found.length === 0) {
       return res.status(404).json({ error: 'Akun tidak ditemukan.' });
@@ -1087,17 +1092,14 @@ authRouter.delete('/me', async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: silakan login terlebih dahulu.' });
   }
   try {
-    const body = requireJsonObjectBody(req, res, 'Payload konfirmasi penghapusan akun tidak valid.');
-    if (!body) return;
-    const confirmText = String(body.confirmText || '')
-      .trim()
-      .toUpperCase();
-    const password = String(body.password || '').trim();
-    if (confirmText !== 'HAPUS AKUN') {
-      return res.status(400).json({
-        error: 'Ketik persis "HAPUS AKUN" untuk mengonfirmasi penghapusan akun permanen.',
-      });
-    }
+    const parsed = parseSchemaOrRespond400(
+      deleteAccountBodySchema,
+      req.body,
+      res,
+      'Payload konfirmasi penghapusan akun tidak valid.'
+    );
+    if (!parsed) return;
+    const password = parsed.password;
 
     const found = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
     if (found.length === 0) {

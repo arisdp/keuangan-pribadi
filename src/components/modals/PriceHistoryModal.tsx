@@ -210,10 +210,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  <label htmlFor="nw-pricehistorymodal-text-xs-font-semibold-text-s" className="text-xs font-semibold text-slate-700 block mb-1">
                     Pilih Aset
                   </label>
-                  <select
+                  <select id="nw-pricehistorymodal-text-xs-font-semibold-text-s"
                     value={addAssetId}
                     onChange={(e) => setAddAssetId(e.target.value)}
                     required
@@ -228,10 +228,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  <label htmlFor="nw-pricehistorymodal-text-xs-font-semibold-text-s-2" className="text-xs font-semibold text-slate-700 block mb-1">
                     Tanggal Perubahan
                   </label>
-                  <input
+                  <input id="nw-pricehistorymodal-text-xs-font-semibold-text-s-2"
                     type="date"
                     value={addDate}
                     onChange={(e) => setAddDate(e.target.value)}
@@ -256,10 +256,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
 
                 {isAddAssetGold && (
                   <div>
-                    <label className="text-xs font-semibold text-amber-800 block mb-1">
+                    <label htmlFor="nw-pricehistorymodal-text-xs-font-semibold-text-a" className="text-xs font-semibold text-amber-800 block mb-1">
                       Harga Beli Pasar Emas (Rp · Opsional)
                     </label>
-                    <input
+                    <input id="nw-pricehistorymodal-text-xs-font-semibold-text-a"
                       type="number"
                       value={addBuyUnitPrice || ''}
                       onChange={(e) => setAddBuyUnitPrice(Number(e.target.value))}
@@ -270,10 +270,10 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                 )}
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  <label htmlFor="nw-pricehistorymodal-text-xs-font-semibold-text-s-3" className="text-xs font-semibold text-slate-700 block mb-1">
                     Catatan / Event
                   </label>
-                  <input
+                  <input id="nw-pricehistorymodal-text-xs-font-semibold-text-s-3"
                     type="text"
                     value={addNote}
                     onChange={(e) => setAddNote(e.target.value)}
@@ -316,8 +316,8 @@ export const PriceHistoryModal: React.FC<PriceHistoryModalProps> = ({
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} domain={['auto', 'auto']} />
                     <Tooltip
-                      formatter={(val: any, name: any) => [
-                        formatterIDR.format(Number(val)),
+                      formatter={(val, name) => [
+                        formatterIDR.format(Number(val ?? 0)),
                         name === 'buyPrice' ? 'Harga Beli Pasar' : 'Harga Jual / Unit',
                       ]}
                     />

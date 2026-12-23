@@ -180,7 +180,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
     const expenseTxs = transactions.filter((tx) => isOperatingExpense(tx) && tx.amount > 0);
     if (expenseTxs.length === 0) {
       return {
-        chartRows: [] as Record<string, any>[],
+        chartRows: [] as Array<Record<string, string | number | null>>,
         timelineMonths: [] as string[],
         timelineMonthSet: new Set<string>(),
         primaryCategories: [] as string[],
@@ -328,7 +328,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
       const yoyYm = shiftMonthYYYYMM(ym, -12);
       const prevCatMap = monthlyByCat.get(yoyYm);
 
-      const row: Record<string, any> = {
+      const row: Record<string, string | number | null> = {
         ym,
         yoyYm,
         monthLabel: formatMonthLabel(ym),
@@ -447,7 +447,11 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
     });
   };
 
-  const handleBarSegmentClick = (category: string, barItem: any, index: number) => {
+  const handleBarSegmentClick = (
+    category: string,
+    barItem: { payload?: Record<string, string | number | null> } | null | undefined,
+    index: number
+  ) => {
     const row = barItem?.payload ?? chartRows[index];
     if (!row || !row.ym) return;
     const value = Number(row[category] || 0);
@@ -726,7 +730,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                   cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                   content={({ active, payload }) => {
                     if (!active || !payload || payload.length === 0) return null;
-                    const row = payload[0].payload as Record<string, any>;
+                    const row = payload[0].payload as Record<string, string | number | null>;
                     const totalActual = Number(row.totalAktual || 0);
                     const totalVisible = Number(row.totalVisibleAktual ?? totalActual);
                     const target = Number(row.targetHematAI || 0);
@@ -819,7 +823,7 @@ export const AiCategoryExpenseTrendChart: React.FC<AiCategoryExpenseTrendChartPr
                           {showYoYTrend && (
                             <div className="pt-1 mt-1 border-t border-slate-100 space-y-0.5">
                               <div className="flex justify-between gap-4 font-semibold text-blue-700">
-                                <span>YoY ({formatMonthLabel(row.yoyYm)}):</span>
+                                <span>YoY ({formatMonthLabel(String(row.yoyYm ?? ''))}):</span>
                                 <span className="font-mono tabular-nums">
                                   {yoyVal !== null ? formatterIDR.format(yoyVal) : 'Tidak ada data'}
                                 </span>

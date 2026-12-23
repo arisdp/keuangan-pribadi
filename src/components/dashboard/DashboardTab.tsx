@@ -344,7 +344,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const monthlyIncome = monthlySummary.operatingIncome;
   const monthlyExpense = monthlySummary.operatingExpense;
-  const monthlySaving = monthlySummary.emergencyAdditions;
 
   // Unified 6-month historical Net Worth trend + 3-month blended projection
   const netWorthTrendWithProjection = React.useMemo(() => {
@@ -453,7 +452,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [forecastChartView, setForecastChartView] = React.useState<'trend' | 'balance'>('trend');
 
   // Weekly 3 priorities local trigger state.
-  const [analysisTriggerCount, setAnalysisTriggerCount] = React.useState(0);
   const [isRefreshingInsights, setIsRefreshingInsights] = React.useState(false);
   const [lastAnalyzedAt, setLastAnalyzedAt] = React.useState(() =>
     new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -462,7 +460,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const handleTriggerWawasanAi = React.useCallback(() => {
     setIsRefreshingInsights(true);
     window.setTimeout(() => {
-      setAnalysisTriggerCount((c) => c + 1);
       setLastAnalyzedAt(
         new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
       );
@@ -612,10 +609,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     };
   }, [budgetProgress]);
 
-  const INDONESIAN_MONTHS = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
+  const INDONESIAN_MONTHS = React.useMemo(
+    () => [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ],
+    []
+  );
 
   // Compute cross-month aware days until dueDay (clamped to month-end for short months like Feb 28/29)
   const computeDaysUntilMonthlyDueDay = (dueDay: number): number => {
@@ -740,12 +740,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [isFocusMode, setIsFocusMode] = React.useState(false);
 
   // Helper to format values considering Focus Mode
-  const formatValue = (amount: number, isSensitive = true) => {
-    if (isFocusMode && isSensitive) {
-      return 'Rp ••••••';
-    }
-    return formatterIDR.format(amount);
-  };
+  const formatValue = React.useCallback(
+    (amount: number, isSensitive = true) => {
+      if (isFocusMode && isSensitive) {
+        return 'Rp ••••••';
+      }
+      return formatterIDR.format(amount);
+    },
+    [isFocusMode]
+  );
 
   const formatCompactValue = (num: number, isSensitive = true) => {
     if (isFocusMode && isSensitive) {
@@ -776,8 +779,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     emergencyTransactions,
     emergencyConfig,
     systemTodayStr,
-    isFocusMode,
-    analysisTriggerCount,
+    formatValue,
   ]);
 
   // Cash flow forecast computation memo.
@@ -966,8 +968,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     liquidAccounts,
     monthlyIncome,
     monthlyExpense,
-    monthlySaving,
-    upcomingPayments,
     actualYear,
     actualMonth,
     actualDay,
@@ -975,7 +975,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     forecastExpenseAdjPct,
     forecastIncludeUpcomingBills,
     INDONESIAN_MONTHS,
-    formatterIDR,
+    accounts,
+    creditAccountIds,
+    debts,
   ]);
 
   const unifiedPriorityActions = React.useMemo(
@@ -1077,16 +1079,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <span className="text-xs font-extrabold uppercase text-slate-500 px-2 tracking-wider flex items-center gap-1 shrink-0">
               <Calendar className="h-3.5 w-3.5 text-blue-600" /> Filter:
             </span>
-            {[
+            {([
               { id: 'this-week', label: 'Minggu Ini' },
               { id: 'this-month', label: 'Bulan Ini' },
               { id: 'last-3-months', label: '3 Bulan' },
               { id: 'all', label: 'Semua' },
-            ].map((p) => (
+            ] as const).map((p) => (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setDashboardPeriod(p.id as any)}
+                onClick={() => setDashboardPeriod(p.id)}
                 className={`px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition cursor-pointer shrink-0 whitespace-nowrap ${
                   dashboardPeriod === p.id
                     ? 'bg-blue-600 text-white shadow-xs'
@@ -2347,7 +2349,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     if (!d) return selectedDateStr;
                     const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
                     return d.toLocaleDateString('id-ID', options);
-                  } catch (e) {
+                  } catch {
                     return selectedDateStr;
                   }
                 })() : 'Silakan pilih tanggal pada kalender'}
@@ -2459,8 +2461,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
             <form onSubmit={handleSaveGoalModal} className="space-y-4">
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Judul / Impian Target</label>
+                <label htmlFor="nw-dash-goal-title" className="block text-xs font-bold text-slate-700">Judul / Impian Target</label>
                 <input
+                  id="nw-dash-goal-title"
                   type="text"
                   required
                   placeholder="Contoh: DP Rumah, Liburan Bali, Gadget Baru"
@@ -2472,8 +2475,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Target Nominal (Rp)</label>
+                  <label htmlFor="nw-dash-goal-target" className="block text-xs font-bold text-slate-700">Target Nominal (Rp)</label>
                   <FormattedNumberInput
+                    id="nw-dash-goal-target"
                     required
                     placeholder="Contoh: 15.000.000"
                     value={goalTargetAmountInput}
@@ -2483,8 +2487,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Saldo Terkumpul Awal (Rp)</label>
+                  <label htmlFor="nw-dash-goal-current" className="block text-xs font-bold text-slate-700">Saldo Terkumpul Awal (Rp)</label>
                   <FormattedNumberInput
+                    id="nw-dash-goal-current"
                     placeholder="0"
                     value={goalCurrentAmountInput}
                     onChange={(_, numVal) => setGoalCurrentAmountInput(numVal)}
@@ -2495,8 +2500,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Kategori Impian</label>
+                  <label htmlFor="nw-dash-goal-category" className="block text-xs font-bold text-slate-700">Kategori Impian</label>
                   <select
+                    id="nw-dash-goal-category"
                     value={goalCategoryInput}
                     onChange={(e) => setGoalCategoryInput(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
@@ -2521,8 +2527,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Batas Waktu (Deadline)</label>
+                  <label htmlFor="nw-dash-goal-deadline" className="block text-xs font-bold text-slate-700">Batas Waktu (Deadline)</label>
                   <input
+                    id="nw-dash-goal-deadline"
                     type="date"
                     required
                     value={goalTargetDateInput}
@@ -2533,8 +2540,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Catatan Tambahan (Opsional)</label>
+                <label htmlFor="nw-dash-goal-notes" className="block text-xs font-bold text-slate-700">Catatan Tambahan (Opsional)</label>
                 <input
+                  id="nw-dash-goal-notes"
                   type="text"
                   placeholder="Contoh: Nabung 1.2jt per bulan"
                   value={goalNotesInput}
@@ -2592,8 +2600,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Nominal Setoran Baru (Rp)</label>
+                <label htmlFor="nw-dash-deposit-amount" className="block text-xs font-bold text-slate-700">Nominal Setoran Baru (Rp)</label>
                 <FormattedNumberInput
+                  id="nw-dash-deposit-amount"
                   required
                   placeholder="Contoh: 500.000"
                   value={depositAmountInput}

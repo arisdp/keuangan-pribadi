@@ -820,10 +820,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
             <form onSubmit={handleSubmitAdd} className="space-y-4 text-xs">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-600 mb-1">
                   Nama Aset Tetap
                 </label>
-                <input
+                <input id="nw-fixedassetsection-block-text-xs-font-bold-text"
                   type="text"
                   required
                   placeholder="Contoh: Motor Honda PCX, MacBook Pro, Apartemen Studio"
@@ -835,10 +835,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-600 mb-1">
                     Kategori Aset
                   </label>
-                  <select
+                  <select id="nw-fixedassetsection-block-text-xs-font-bold-text-2"
                     value={addCategory}
                     onChange={(e) => handleSelectAddCategory(e.target.value as FixedAssetCategory)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -852,10 +852,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-600 mb-1">
                     Tanggal Perolehan
                   </label>
-                  <input
+                  <input id="nw-fixedassetsection-block-text-xs-font-bold-text-3"
                     type="date"
                     required
                     value={addDate}
@@ -867,10 +867,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-600 mb-1">
                     Harga Perolehan / Beli (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-fixedassetsection-block-text-xs-font-bold-text-4"
                     required
                     placeholder="Contoh: 35.000.000"
                     value={addPrice}
@@ -880,10 +880,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-5" className="block text-xs font-bold text-slate-600 mb-1">
                     Laju Nilai Tahunan (%/thn)
                   </label>
-                  <input
+                  <input id="nw-fixedassetsection-block-text-xs-font-bold-text-5"
                     type="number"
                     step="0.5"
                     value={addRatePct}
@@ -912,9 +912,9 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               {/* Funding Mode Switcher */}
               <div className="space-y-2 pt-2 border-t border-slate-100">
-                <label className="block text-xs font-bold text-slate-600">
+                <span className="block text-xs font-bold text-slate-600">
                   Dampak ke Saldo Rekening
-                </label>
+                </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -957,10 +957,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               {addFundingMode === 'account_deduction' && (
                 <div className="space-y-2">
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                    <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-6" className="block text-xs font-bold text-slate-600 mb-1">
                       Rekening Pembayar
                     </label>
-                    <select
+                    <select id="nw-fixedassetsection-block-text-xs-font-bold-text-6"
                       value={addAccountId}
                       onChange={(e) => setAddAccountId(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1000,10 +1000,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-7" className="block text-xs font-bold text-slate-600 mb-1">
                   Catatan (Opsional)
                 </label>
-                <input
+                <input id="nw-fixedassetsection-block-text-xs-font-bold-text-7"
                   type="text"
                   placeholder="Contoh: Pembelian tunai resmi / nomor seri aset"
                   value={addNotes}
@@ -1054,10 +1054,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
             <form onSubmit={handleSubmitEdit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-8" className="block text-xs font-bold text-slate-600 mb-1">
                   Nama Aset
                 </label>
-                <input
+                <input id="nw-fixedassetsection-block-text-xs-font-bold-text-8"
                   type="text"
                   required
                   value={editName}
@@ -1068,10 +1068,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-9" className="block text-xs font-bold text-slate-600 mb-1">
                     Kategori
                   </label>
-                  <select
+                  <select id="nw-fixedassetsection-block-text-xs-font-bold-text-9"
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value as FixedAssetCategory)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800"
@@ -1085,10 +1085,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-10" className="block text-xs font-bold text-slate-600 mb-1">
                     Tanggal Perolehan
                   </label>
-                  <input
+                  <input id="nw-fixedassetsection-block-text-xs-font-bold-text-10"
                     type="date"
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
@@ -1099,10 +1099,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-11" className="block text-xs font-bold text-slate-600 mb-1">
                     Harga Perolehan (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-fixedassetsection-block-text-xs-font-bold-text-11"
                     value={editPrice}
                     disabled={Boolean(editingAsset.isKprLinked)}
                     onChange={(_, numVal) => setEditPrice(numVal)}
@@ -1116,10 +1116,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-12" className="block text-xs font-bold text-slate-600 mb-1">
                     Laju Tahunan (%/thn)
                   </label>
-                  <input
+                  <input id="nw-fixedassetsection-block-text-xs-font-bold-text-12"
                     type="number"
                     step="0.5"
                     value={editRatePct}
@@ -1130,10 +1130,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
+                <label htmlFor="nw-fixedassetsection-block-text-xs-font-bold-text-13" className="block text-xs font-bold text-slate-600 mb-1">
                   Catatan
                 </label>
-                <input
+                <input id="nw-fixedassetsection-block-text-xs-font-bold-text-13"
                   type="text"
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
@@ -1326,10 +1326,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-600 mb-1">
                     Nominal Penyesuaian (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-fixedassetsection-block-text-xs-font-semibold-"
                     value={adjAmount}
                     onChange={(_, numVal) => setAdjAmount(numVal)}
                     placeholder="Contoh: 5.000.000"
@@ -1337,10 +1337,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  <label htmlFor="nw-fixedassetsection-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-600 mb-1">
                     Tanggal Penyesuaian
                   </label>
-                  <input
+                  <input id="nw-fixedassetsection-block-text-xs-font-semibold--2"
                     type="date"
                     value={adjDate}
                     onChange={(e) => setAdjDate(e.target.value)}
@@ -1350,10 +1350,10 @@ export const FixedAssetSection: React.FC<FixedAssetSectionProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <label htmlFor="nw-fixedassetsection-block-text-xs-font-semibold--3" className="block text-xs font-semibold text-slate-600 mb-1">
                   Keterangan / Alasan Penyesuaian
                 </label>
-                <input
+                <input id="nw-fixedassetsection-block-text-xs-font-semibold--3"
                   type="text"
                   value={adjNote}
                   onChange={(e) => setAdjNote(e.target.value)}

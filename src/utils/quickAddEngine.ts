@@ -140,6 +140,15 @@ export function saveQuickAddTemplates(userId: string | undefined, templates: Qui
   }
 }
 
+export function clearLegacyQuickAddTemplatesLocal(userId?: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage || !userId) return;
+    window.localStorage.removeItem(getStorageKey(TEMPLATES_STORAGE_PREFIX, userId));
+  } catch {
+    // Ignore storage access errors cleanly
+  }
+}
+
 export function loadQuickAddMemory(userId?: string): QuickAddMemory {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return {};

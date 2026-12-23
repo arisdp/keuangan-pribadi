@@ -523,10 +523,12 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
       setYieldPrepopulatedFromAi(true);
       setIsManuallyEdited(true);
       setAiYieldStatus('success');
-    } catch (err: any) {
+    } catch (err: unknown) {
       setAiYieldStatus('error');
       setAiYieldError(
-        err?.message || 'Tidak dapat menghubungi layanan AI untuk mengambil data pasar.'
+        err instanceof Error
+          ? err.message
+          : 'Tidak dapat menghubungi layanan AI untuk mengambil data pasar.'
       );
     }
   };
@@ -734,10 +736,10 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
               <div className="lg:col-span-5 min-w-0">
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Aset Investasi Target
                 </label>
-                <select
+                <select id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold-"
                   value={selectedAssetId}
                   onChange={(e) => handleAssetChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -760,10 +762,10 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
               </div>
 
               <div className="lg:col-span-3 min-w-0">
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Ticker / Simbol Pasar
                 </label>
-                <input
+                <input id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--2"
                   type="text"
                   value={tickerInput}
                   onChange={(e) => setTickerInput(e.target.value.toUpperCase())}
@@ -896,10 +898,10 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
             {/* Simulation Parameter Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--3" className="block text-xs font-semibold text-slate-700 mb-1">
                   Expected Dividend Yield (%/Thn)
                 </label>
-                <input
+                <input id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--3"
                   type="number"
                   min={0}
                   max={50}
@@ -924,10 +926,10 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--4" className="block text-xs font-semibold text-slate-700 mb-1">
                   Pertumbuhan Harga / Tahun (%)
                 </label>
-                <input
+                <input id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--4"
                   type="number"
                   min={-20}
                   max={50}
@@ -964,10 +966,10 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--5" className="block text-xs font-semibold text-slate-700 mb-1">
                   Setoran Rutin Bulanan (DCA)
                 </label>
-                <FormattedNumberInput
+                <FormattedNumberInput id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--5"
                   value={monthlyDca}
                   onChange={(_, numVal) => setMonthlyDca(Math.max(0, numVal))}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-mono tabular-nums font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -979,9 +981,9 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <span className="block text-xs font-semibold text-slate-700 mb-1">
                   Frekuensi Pembagian Dividen
-                </label>
+                </span>
                 <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/70 rounded-lg">
                   {(
                     [
@@ -1007,11 +1009,11 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--6" className="block text-xs font-semibold text-slate-700 mb-1">
                   Pajak Dividen (%)
                 </label>
                 <div className="flex items-center gap-2">
-                  <input
+                  <input id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--6"
                     type="number"
                     min={0}
                     max={35}
@@ -1052,10 +1054,10 @@ export const DividendReinvestmentModal: React.FC<DividendReinvestmentModalProps>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--7" className="block text-xs font-semibold text-slate-700 mb-1">
                   Kenaikan Dividen / Tahun (%)
                 </label>
-                <input
+                <input id="nw-dividendreinvestmentmodal-block-text-xs-font-semibold--7"
                   type="number"
                   min={0}
                   max={25}

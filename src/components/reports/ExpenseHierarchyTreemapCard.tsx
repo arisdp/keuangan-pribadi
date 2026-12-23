@@ -311,7 +311,7 @@ export const ExpenseHierarchyTreemapCard: React.FC<ExpenseHierarchyTreemapCardPr
           <div className="lg:col-span-2 h-[340px] rounded-xl border border-slate-200 bg-slate-50/50 p-2">
             <ResponsiveContainer width="100%" height="100%">
               <Treemap
-                data={chartItems as any}
+                data={chartItems as unknown as Array<Record<string, unknown>>}
                 dataKey="size"
                 nameKey="name"
                 isAnimationActive={false}

@@ -156,10 +156,10 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
             {/* Left inputs */}
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                <label htmlFor="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate" className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
                   Pilih Aset Investasi
                 </label>
-                <select
+                <select id="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate"
                   value={selectedAssetId}
                   onChange={(e) => {
                     const nextId = e.target.value;
@@ -206,9 +206,9 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
 
               {/* Mode selection */}
               <div>
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
                   Metode Proyeksi Keuntungan
-                </label>
+                </span>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -241,10 +241,10 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
             <div className="space-y-4">
               {calcMode === 'targetPrice' && !isAll ? (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                  <label htmlFor="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate-2" className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
                     Target Harga Unit di Masa Depan (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate-2"
                     value={targetUnitPrice}
                     onChange={(_, numVal) => setTargetUnitPrice(numVal)}
                     className="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-sm font-bold font-mono tabular-nums text-blue-700"
@@ -259,10 +259,10 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
                 </div>
               ) : (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                  <label htmlFor="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate-3" className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
                     Target Pertumbuhan Tahunan (% Annual Return)
                   </label>
-                  <input
+                  <input id="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate-3"
                     type="number"
                     step="0.5"
                     value={annualGrowthRate}
@@ -273,9 +273,9 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
               )}
 
               <div>
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
                   Jangka Waktu Investasi (Tahun)
-                </label>
+                </span>
                 <div className="flex gap-2">
                   {[1, 3, 5, 10].map((yr) => (
                     <button
@@ -295,10 +295,10 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                <label htmlFor="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate-4" className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-1">
                   Rencana Top Up DCA Bulanan (Rp)
                 </label>
-                <FormattedNumberInput
+                <FormattedNumberInput id="nw-investmentsimulationcalculat-text-xs-font-bold-text-slate-4"
                   value={monthlyDca}
                   onChange={(_, numVal) => setMonthlyDca(numVal)}
                   placeholder="Contoh: 500.000"
@@ -370,7 +370,7 @@ export const InvestmentSimulationCalculator: React.FC<InvestmentSimulationCalcul
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                   <XAxis dataKey="year" tick={{ fontSize: 10 }} />
                   <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(val: any) => [formatterIDR.format(Number(val)), '']} />
+                  <Tooltip formatter={(val) => [formatterIDR.format(Number(val ?? 0)), '']} />
                   <Area
                     type="monotone"
                     dataKey="totalValuation"

@@ -137,12 +137,13 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
           writeAiClientCache('anomaly-auto-insights', requestSignature, result);
           setData(result);
         }
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
         if (!signal.aborted) {
           setError(
-            err?.message ||
-              'Tidak dapat terhubung ke layanan AI untuk Insight Otomatis.'
+            err instanceof Error
+              ? err.message
+              : 'Tidak dapat terhubung ke layanan AI untuk Insight Otomatis.'
           );
         }
       } finally {
@@ -342,10 +343,22 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
                   insight.mainCategory.toLowerCase();
 
               return (
-                <article
+                <div
                   key={insight.mainCategory}
+                  role={onSelectMainCategory ? 'button' : undefined}
+                  tabIndex={onSelectMainCategory ? 0 : undefined}
                   onClick={() => {
                     if (onSelectMainCategory && matchedSlice) {
+                      onSelectMainCategory(matchedSlice.mainCategory);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      onSelectMainCategory &&
+                      matchedSlice &&
+                      (e.key === 'Enter' || e.key === ' ')
+                    ) {
+                      e.preventDefault();
                       onSelectMainCategory(matchedSlice.mainCategory);
                     }
                   }}
@@ -417,7 +430,7 @@ export const AnomalyAutoInsightsPanel: React.FC<AnomalyAutoInsightsPanelProps> =
                       ))}
                     </ol>
                   </div>
-                </article>
+                </div>
               );
             })}
           </div>

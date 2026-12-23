@@ -34,12 +34,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 's
 
       {showGuide && (
         <div
+          role="presentation"
           className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-          onClick={() => setShowGuide(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowGuide(false);
+          }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pasang Nusantara Wealth"
             className="w-full max-w-sm rounded-2xl bg-white p-6 border border-slate-200 shadow-xl text-slate-900"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>

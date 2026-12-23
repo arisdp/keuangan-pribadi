@@ -348,29 +348,32 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
   }, [periodIndex, transactions, selectedYear, masterCategories, kprCoaMapping]);
 
   // Calculate values for a category node (recursive aggregation by durable node ID)
-  const getNodeValues = (node: CategoryNode): { monthValues: Record<string, number>; totalOverall: number } => {
-    const monthValues: Record<string, number> = {};
-    monthColumns.forEach((m) => {
-      monthValues[m.key] = 0;
-    });
-
-    if (node.children && node.children.length > 0) {
-      node.children.forEach((child) => {
-        const childVal = getNodeValues(child);
-        monthColumns.forEach((m) => {
-          monthValues[m.key] += childVal.monthValues[m.key] || 0;
-        });
-      });
-    } else {
+  const getNodeValues = React.useCallback(
+    (node: CategoryNode): { monthValues: Record<string, number>; totalOverall: number } => {
+      const monthValues: Record<string, number> = {};
       monthColumns.forEach((m) => {
-        monthValues[m.key] = nodeMonthAmountMap[`${node.id}_${m.key}`] || 0;
+        monthValues[m.key] = 0;
       });
-    }
 
-    const totalOverall = Object.values(monthValues).reduce((sum, val) => sum + val, 0);
+      if (node.children && node.children.length > 0) {
+        node.children.forEach((child) => {
+          const childVal = getNodeValues(child);
+          monthColumns.forEach((m) => {
+            monthValues[m.key] += childVal.monthValues[m.key] || 0;
+          });
+        });
+      } else {
+        monthColumns.forEach((m) => {
+          monthValues[m.key] = nodeMonthAmountMap[`${node.id}_${m.key}`] || 0;
+        });
+      }
 
-    return { monthValues, totalOverall };
-  };
+      const totalOverall = Object.values(monthValues).reduce((sum, val) => sum + val, 0);
+
+      return { monthValues, totalOverall };
+    },
+    [monthColumns, nodeMonthAmountMap]
+  );
 
   // Render Category Row recursively matching spreadsheet tree view
   const renderTreeRow = (node: CategoryNode, depth = 0): React.ReactNode => {
@@ -388,7 +391,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     // Row styling based on hierarchy level
     let rowBg = 'hover:bg-slate-50';
     let textStyle = 'text-slate-700 font-medium';
-    let indentPadding = `${depth * 24 + 12}px`;
+    const indentPadding = `${depth * 24 + 12}px`;
 
     if (node.type === 'type') {
       rowBg = 'bg-slate-100/90 hover:bg-slate-200/80 font-black text-slate-900 border-t-2 border-slate-300';
@@ -508,7 +511,7 @@ export const HierarchicalPivotReport: React.FC<HierarchicalPivotReportProps> = (
     const totalOverall = Object.values(monthTotals).reduce((sum, v) => sum + v, 0);
 
     return { monthTotals, totalOverall };
-  }, [masterCategories, monthColumns, nodeMonthAmountMap, unmappedMonthBuckets]);
+  }, [masterCategories, monthColumns, getNodeValues, unmappedMonthBuckets]);
 
   return (
     <div className="space-y-4 animate-fadeIn">

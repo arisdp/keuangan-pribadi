@@ -137,18 +137,36 @@ export function createHttpCompressionMiddleware(options?: {
       bufferedChunks.length = 0;
     };
 
-    (res as any).write = (
+    type RawWriteFn = (
+      chunk: unknown,
+      encodingOrCb?: BufferEncoding | ((error?: Error | null) => void),
+      cb?: (error?: Error | null) => void
+    ) => boolean;
+    type RawEndFn = (
+      chunk?: unknown,
+      encodingOrCb?: BufferEncoding | (() => void),
+      cb?: () => void
+    ) => express.Response;
+
+    const rawOriginalWrite = originalWrite as unknown as RawWriteFn;
+    const rawOriginalEnd = originalEnd as unknown as RawEndFn;
+    const writableRes = res as unknown as {
+      write: RawWriteFn;
+      end: RawEndFn;
+    };
+
+    writableRes.write = (
       chunk: unknown,
       encodingOrCb?: BufferEncoding | ((error?: Error | null) => void),
       cb?: (error?: Error | null) => void
     ): boolean => {
       if (bypassed) {
-        return (originalWrite as any)(chunk, encodingOrCb, cb);
+        return rawOriginalWrite(chunk, encodingOrCb, cb);
       }
       if (shouldBypass()) {
         bypassed = true;
         flushBypassedChunks();
-        return (originalWrite as any)(chunk, encodingOrCb, cb);
+        return rawOriginalWrite(chunk, encodingOrCb, cb);
       }
       const enc = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
       if (chunk !== undefined && chunk !== null) {
@@ -159,13 +177,13 @@ export function createHttpCompressionMiddleware(options?: {
       return true;
     };
 
-    (res as any).end = (
+    writableRes.end = (
       chunk?: unknown,
       encodingOrCb?: BufferEncoding | (() => void),
       cb?: () => void
     ): express.Response => {
       if (bypassed) {
-        return (originalEnd as any)(chunk, encodingOrCb, cb);
+        return rawOriginalEnd(chunk, encodingOrCb, cb);
       }
 
       const enc = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
@@ -185,7 +203,7 @@ export function createHttpCompressionMiddleware(options?: {
 
       if (shouldBypass() || fullBody.length < thresholdBytes) {
         bypassed = true;
-        return (originalEnd as any)(fullBody, doneCb);
+        return rawOriginalEnd(fullBody, doneCb);
       }
 
       try {
@@ -203,10 +221,10 @@ export function createHttpCompressionMiddleware(options?: {
         res.setHeader('Content-Encoding', chosenEncoding);
         res.setHeader('Content-Length', String(compressed.length));
         bypassed = true;
-        return (originalEnd as any)(compressed, doneCb);
+        return rawOriginalEnd(compressed, doneCb);
       } catch {
         bypassed = true;
-        return (originalEnd as any)(fullBody, doneCb);
+        return rawOriginalEnd(fullBody, doneCb);
       }
     };
 

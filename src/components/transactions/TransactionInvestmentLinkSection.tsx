@@ -72,10 +72,10 @@ export const TransactionInvestmentLinkSection: React.FC<TransactionInvestmentLin
           </div>
           <div className="space-y-2.5 text-xs">
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">
+              <label htmlFor="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text" className="block text-xs font-bold text-slate-600 mb-1">
                 Nama Aset / Saham / Reksadana
               </label>
-              <input
+              <input id="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text"
                 type="text"
                 placeholder="e.g. Saham BBRI, Emas Antam, dsb."
                 value={newInvestmentName}
@@ -85,8 +85,8 @@ export const TransactionInvestmentLinkSection: React.FC<TransactionInvestmentLin
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Kategori Aset</label>
-              <select
+              <label htmlFor="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text-2" className="block text-xs font-bold text-slate-600 mb-1">Kategori Aset</label>
+              <select id="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text-2"
                 value={newInvestmentCategory}
                 onChange={(e) => setNewInvestmentCategory(e.target.value)}
                 className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
@@ -112,9 +112,9 @@ export const TransactionInvestmentLinkSection: React.FC<TransactionInvestmentLin
             Koneksi Likuidasi Investasi
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">
+            <span className="block text-xs font-bold text-slate-600 mb-1">
               Pilih Aset Investasi yang Dijual
-            </label>
+            </span>
             {investments.length === 0 ? (
               <div className="text-xs text-rose-700 bg-rose-50 px-3 py-2 rounded-lg border border-rose-100 font-medium">
                 Belum ada portofolio investasi yang aktif. Tambahkan investasi melalui menu
@@ -137,10 +137,10 @@ export const TransactionInvestmentLinkSection: React.FC<TransactionInvestmentLin
             )}
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">
+            <label htmlFor="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text-3" className="block text-xs font-bold text-slate-600 mb-1">
               Biaya Broker &amp; PPh Final Penjualan (Opsional, Rp)
             </label>
-            <FormattedNumberInput
+            <FormattedNumberInput id="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text-3"
               placeholder="Contoh: 35.000 (0,25% fee + 0,1% PPh Final saham)"
               value={invSellFeeOrTax}
               onChange={(val) => setInvSellFeeOrTax(val)}
@@ -174,8 +174,8 @@ export const TransactionInvestmentLinkSection: React.FC<TransactionInvestmentLin
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             {/* Satuan */}
             <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">Jenis Satuan</label>
-              <select
+              <label htmlFor="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text-4" className="block text-xs font-bold text-slate-600 mb-1">Jenis Satuan</label>
+              <select id="nw-transactioninvestmentlinksec-block-text-xs-font-bold-text-4"
                 value={invUnitName}
                 onChange={(e) =>
                   handleUnitPriceOrQtyChange(invUnitPrice, invQuantity, e.target.value)

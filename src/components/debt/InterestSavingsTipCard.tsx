@@ -94,10 +94,11 @@ export const InterestSavingsTipCard: React.FC<InterestSavingsTipCardProps> = ({
       const result = await fetchDebtInterestSavingsTip(payload);
       setTip(result);
       setLastFingerprint(inputFingerprint);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(
-        err?.message ||
-          'Gagal memuat rekomendasi target utang dari Gemini. Silakan coba lagi.'
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat rekomendasi target utang dari Gemini. Silakan coba lagi.'
       );
     } finally {
       setIsLoading(false);

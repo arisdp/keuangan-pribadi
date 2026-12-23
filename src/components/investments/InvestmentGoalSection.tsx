@@ -671,10 +671,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
               
               {/* Title */}
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold-" className="block text-xs font-semibold text-slate-600">
                   Nama Target Investasi
                 </label>
-                <input
+                <input id="nw-investmentgoalsection-block-text-xs-font-semibold-"
                   type="text"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
@@ -687,10 +687,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
               {/* Target amount and current amount */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
+                  <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--2" className="block text-xs font-semibold text-slate-600">
                     Target Dana (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-investmentgoalsection-block-text-xs-font-semibold--2"
                     value={formTargetAmount}
                     onChange={(val) => setFormTargetAmount(typeof val === 'number' ? val : parseFloat(val) || 0)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-mono tabular-nums font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -698,10 +698,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
+                  <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--3" className="block text-xs font-semibold text-slate-600">
                     Saldo Terkumpul Saat Ini (Rp)
                   </label>
-                  <FormattedNumberInput
+                  <FormattedNumberInput id="nw-investmentgoalsection-block-text-xs-font-semibold--3"
                     value={formCurrentAmount}
                     onChange={(val) => setFormCurrentAmount(typeof val === 'number' ? val : parseFloat(val) || 0)}
                     disabled={!!formLinkedAssetId}
@@ -713,10 +713,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
               {/* Target date and category */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
+                  <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--4" className="block text-xs font-semibold text-slate-600">
                     Tanggal Jatuh Tempo (Target Date)
                   </label>
-                  <input
+                  <input id="nw-investmentgoalsection-block-text-xs-font-semibold--4"
                     type="date"
                     value={formTargetDate}
                     onChange={(e) => setFormTargetDate(e.target.value)}
@@ -726,10 +726,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
+                  <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--5" className="block text-xs font-semibold text-slate-600">
                     Kategori Instrumen
                   </label>
-                  <select
+                  <select id="nw-investmentgoalsection-block-text-xs-font-semibold--5"
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -759,10 +759,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-slate-600">
+                    <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--6" className="block text-xs font-semibold text-slate-600">
                       Kontribusi Top-up Bulanan (Rp)
                     </label>
-                    <FormattedNumberInput
+                    <FormattedNumberInput id="nw-investmentgoalsection-block-text-xs-font-semibold--6"
                       value={formMonthlyContribution}
                       onChange={(val) => setFormMonthlyContribution(typeof val === 'number' ? val : parseFloat(val) || 0)}
                       className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono tabular-nums font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -770,11 +770,11 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-slate-600">
+                    <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--7" className="block text-xs font-semibold text-slate-600">
                       Asumsi Return Investasi (% / Tahun)
                     </label>
                     <div className="relative">
-                      <input
+                      <input id="nw-investmentgoalsection-block-text-xs-font-semibold--7"
                         type="number"
                         step="0.5"
                         min="0"
@@ -814,10 +814,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
               {/* Linked asset */}
               {investments.length > 0 && (
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-600">
+                  <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--8" className="block text-xs font-semibold text-slate-600">
                     Hubungkan dengan Aset Portofolio (Opsional)
                   </label>
-                  <select
+                  <select id="nw-investmentgoalsection-block-text-xs-font-semibold--8"
                     value={formLinkedAssetId}
                     onChange={(e) => {
                       const id = e.target.value;
@@ -844,10 +844,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
 
               {/* Notes */}
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--9" className="block text-xs font-semibold text-slate-600">
                   Catatan Tambahan / Strategi Target
                 </label>
-                <textarea
+                <textarea id="nw-investmentgoalsection-block-text-xs-font-semibold--9"
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="Misal: Alokasikan 20% gaji bulanan ke reksadana saham setiap tanggal 25"
@@ -897,10 +897,10 @@ export const InvestmentGoalSection: React.FC<InvestmentGoalSectionProps> = ({
 
             <form onSubmit={handleExecuteTopUp} className="space-y-3 text-xs">
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="nw-investmentgoalsection-block-text-xs-font-semibold--10" className="block text-xs font-semibold text-slate-600">
                   Nominal Tambahan Modal (Rp)
                 </label>
-                <FormattedNumberInput
+                <FormattedNumberInput id="nw-investmentgoalsection-block-text-xs-font-semibold--10"
                   value={topUpAmount}
                   onChange={(val) => setTopUpAmount(typeof val === 'number' ? val : parseFloat(val) || 0)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 font-mono tabular-nums font-bold text-emerald-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"

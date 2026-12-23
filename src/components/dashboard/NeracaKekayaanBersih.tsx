@@ -679,14 +679,16 @@ export const NeracaKekayaanBersih: React.FC<NeracaKekayaanBersihProps> = ({
       {activeNetWorthModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={() => setActiveNetWorthModal(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="net-worth-modal-title"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveNetWorthModal(null);
+          }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="net-worth-modal-title"
             className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden flex flex-col max-h-[85vh]"
-            onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4">

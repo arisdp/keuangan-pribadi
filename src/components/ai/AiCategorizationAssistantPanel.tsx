@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   SlidersHorizontal,
   ChevronDown,
@@ -115,10 +115,13 @@ export const AiCategorizationAssistantPanel: React.FC<
     return analysis.proposals;
   }, [analysis.proposals, confidenceFilter]);
 
-  const getEffectiveCategory = (txId: string, proposed: string | null) => {
-    if (categoryOverrides[txId]) return categoryOverrides[txId];
-    return proposed || '';
-  };
+  const getEffectiveCategory = useCallback(
+    (txId: string, proposed: string | null) => {
+      if (categoryOverrides[txId]) return categoryOverrides[txId];
+      return proposed || '';
+    },
+    [categoryOverrides]
+  );
 
   const actionableSelectedUpdates = useMemo(() => {
     const updates: { id: string; category: string }[] = [];
@@ -130,7 +133,7 @@ export const AiCategorizationAssistantPanel: React.FC<
       }
     });
     return updates;
-  }, [analysis.proposals, selectedIds, categoryOverrides]);
+  }, [analysis.proposals, selectedIds, getEffectiveCategory]);
 
   const toggleSelectOne = (txId: string) => {
     setSelectedIds((prev) => {
@@ -146,7 +149,7 @@ export const AiCategorizationAssistantPanel: React.FC<
       visibleProposals
         .filter((p) => Boolean(getEffectiveCategory(p.transactionId, p.proposedCategory)))
         .map((p) => p.transactionId),
-    [visibleProposals, categoryOverrides]
+    [visibleProposals, getEffectiveCategory]
   );
 
   const isAllVisibleSelected =

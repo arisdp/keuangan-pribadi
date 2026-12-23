@@ -128,10 +128,12 @@ export const AiFinancialGoalTrackerCard: React.FC<AiFinancialGoalTrackerCardProp
         const typed = json as AiGoalTrackerResponse;
         writeAiClientCache('ai-goal-tracker', evaluation.signature, typed);
         setAiResult(typed);
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
         setError(
-          err?.message || 'Gagal meminta saran penyesuaian tabungan dari Gemini.'
+          err instanceof Error
+            ? err.message
+            : 'Gagal meminta saran penyesuaian tabungan dari Gemini.'
         );
       } finally {
         if (!controller.signal.aborted) {

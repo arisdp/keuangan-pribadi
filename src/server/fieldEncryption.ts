@@ -304,7 +304,7 @@ export function safeDecryptFieldValue(
 /**
  * Encrypts all registered sensitive columns on a table row object before DB insert.
  */
-export function encryptTableRow<T extends Record<string, any>>(
+export function encryptTableRow<T extends object>(
   table: EncryptedTableName,
   row: T,
   userId: string,
@@ -313,7 +313,7 @@ export function encryptTableRow<T extends Record<string, any>>(
   const columns: readonly string[] = SENSITIVE_DB_COLUMNS[table];
   if (!columns || columns.length === 0) return row;
 
-  const next: Record<string, any> = { ...row };
+  const next: Record<string, unknown> = { ...(row as Record<string, unknown>) };
   for (const column of columns) {
     if (column in next && typeof next[column] === 'string') {
       next[column] = encryptFieldValue(next[column], { userId, table, column }, options);
@@ -325,7 +325,7 @@ export function encryptTableRow<T extends Record<string, any>>(
 /**
  * Decrypts all registered sensitive columns on a table row object after DB read.
  */
-export function decryptTableRow<T extends Record<string, any>>(
+export function decryptTableRow<T extends object>(
   table: EncryptedTableName,
   row: T,
   userId: string,
@@ -334,7 +334,7 @@ export function decryptTableRow<T extends Record<string, any>>(
   const columns: readonly string[] = SENSITIVE_DB_COLUMNS[table];
   if (!columns || columns.length === 0) return row;
 
-  const next: Record<string, any> = { ...row };
+  const next: Record<string, unknown> = { ...(row as Record<string, unknown>) };
   for (const column of columns) {
     if (column in next && typeof next[column] === 'string') {
       next[column] = safeDecryptFieldValue(next[column], { userId, table, column }, options);
