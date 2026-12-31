@@ -67,6 +67,20 @@ test.describe('Nusantara Wealth Real Express Full-Stack Flows (Zero API Route Mo
     await page.reload();
     await expect(page.getByText(/Kopi/i).first()).toBeVisible({ timeout: 15_000 });
 
+    // Navigate to Accounts master view (#/accounts) and verify 4+8 layout, history table, Add modal, and zero overflow
+    await page.goto('/#/accounts');
+    await expect(page.getByRole('heading', { name: /Rekening & Dompet/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/BCA Tabungan/i).first()).toBeVisible();
+    await expect(page.getByText(/Kopi/i).first()).toBeVisible();
+    const accountsOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+    });
+    expect(accountsOverflow).toBe(false);
+    await page.getByRole('button', { name: /Tambah Rekening/i }).click();
+    await expect(page.getByRole('heading', { name: /Tambah Rekening Baru/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: /Tambah Rekening Baru/i })).not.toBeVisible();
+
     // Navigate to Neraca / Balance Sheet and verify zero errors
     await page.goto('/#/reports/balance-sheet');
     await expect(page.getByText(/Neraca Saldo/i).first()).toBeVisible({ timeout: 15_000 });

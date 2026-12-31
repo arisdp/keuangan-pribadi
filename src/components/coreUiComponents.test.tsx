@@ -82,7 +82,7 @@ const SAMPLE_TRANSACTIONS: Transaction[] = [
   },
 ];
 
-test('UI Component: AccountsTab reconciles credit card balances without journalLines or COA warnings', () => {
+test('UI Component: AccountsTab renders 4+8 layout, reconciles credit card balances without COA warnings, and shows transaction history', () => {
   const html = renderToStaticMarkup(
     <AccountsTab
       accounts={SAMPLE_ACCOUNTS}
@@ -94,6 +94,10 @@ test('UI Component: AccountsTab reconciles credit card balances without journalL
     />
   );
 
+  assert.ok(html.includes('Rekening &amp; Dompet'), 'Expected Accounts card heading');
+  assert.ok(html.includes('Tambah Rekening'), 'Expected Add Account dashed CTA');
+  assert.ok(html.includes('Riwayat Transaksi'), 'Expected right-column transaction history table');
+  assert.ok(html.includes('BCA Tabungan Utama'), 'Expected bank account rendered');
   assert.ok(html.includes('BCA Visa Platinum'), 'Expected credit card name rendered');
   assert.ok(html.includes('Saldo Sesuai'), 'Expected reconciled credit card status badge');
   assert.equal(html.includes('Cek COA'), false, 'Should not display retired COA warning');
