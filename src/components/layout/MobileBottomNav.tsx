@@ -29,16 +29,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const isMoreActive = isDrawerOpen || isSecondaryMobileTab(activeTab);
 
   const navItemClass = (active: boolean) =>
-    `relative flex flex-col items-center justify-center min-h-[48px] px-1 py-1.5 rounded-lg transition-colors cursor-pointer ${
+    `relative flex flex-col items-center justify-center min-h-[48px] px-1 py-1.5 rounded-lg transition-colors duration-state-change cursor-pointer ${
       active
-        ? 'text-blue-700 font-semibold'
-        : 'text-slate-600 hover:text-slate-900 font-medium'
+        ? 'text-light-primary font-semibold'
+        : 'text-light-on-surface-variant hover:text-light-on-surface font-medium'
     }`;
 
   return (
     <nav
       aria-label="Navigasi bawah mobile"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest/95 backdrop-blur-md border-t border-light-outline-variant pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid grid-cols-5 items-center h-16 px-1.5 gap-0.5 max-w-lg mx-auto">
         {/* 1. Ringkasan */}
@@ -51,7 +51,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           {!isDrawerOpen && activeTab === 'dashboard' && (
             <span
               aria-hidden="true"
-              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-blue-700"
+              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-light-primary"
             />
           )}
           <LayoutDashboard className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -68,7 +68,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           {!isDrawerOpen && activeTab === 'transactions' && (
             <span
               aria-hidden="true"
-              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-blue-700"
+              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-light-primary"
             />
           )}
           <ArrowRightLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -81,7 +81,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             type="button"
             onClick={onOpenQuickAdd}
             aria-label="Buka Jurnal dan Transaksi Mode Cepat untuk mencatat transaksi, transfer, atau bayar tagihan"
-            className="w-full min-h-[48px] px-2 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:scale-95 text-white flex flex-col items-center justify-center transition-transform cursor-pointer shadow-xs"
+            className="w-full min-h-[48px] px-2 py-1.5 rounded-lg bg-light-primary hover:bg-light-primary-container active:scale-95 text-light-on-primary flex flex-col items-center justify-center transition-all duration-state-change cursor-pointer shadow-xs"
           >
             <span className="inline-flex items-center gap-0.5">
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -107,7 +107,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           {!isDrawerOpen && activeTab === 'accounts' && (
             <span
               aria-hidden="true"
-              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-blue-700"
+              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-light-primary"
             />
           )}
           <CreditCard className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -125,7 +125,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           {isMoreActive && (
             <span
               aria-hidden="true"
-              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-blue-700"
+              className="absolute top-0 left-3 right-3 h-0.5 rounded-full bg-light-primary"
             />
           )}
           {isDrawerOpen ? (

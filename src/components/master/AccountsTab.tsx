@@ -88,36 +88,36 @@ const MiniAccountCardArtwork: React.FC<{ type: AccountType }> = ({ type }) => {
   if (type === 'cash') {
     return (
       <svg viewBox="0 0 64 40" className="w-14 h-9 shrink-0 rounded-md" aria-hidden="true">
-        <rect width="64" height="40" rx="6" fill="#047857" />
-        <rect x="8" y="10" width="14" height="10" rx="2" fill="#ECFDF5" opacity="0.88" />
-        <rect x="8" y="26" width="28" height="4" rx="2" fill="#ECFDF5" opacity="0.72" />
+        <rect width="64" height="40" rx="5" fill="#006B58" />
+        <rect x="8" y="10" width="14" height="10" rx="2" fill="#E8F2FF" opacity="0.85" />
+        <rect x="8" y="26" width="28" height="4" rx="2" fill="#E8F2FF" opacity="0.7" />
       </svg>
     );
   }
   if (type === 'e-wallet') {
     return (
       <svg viewBox="0 0 64 40" className="w-14 h-9 shrink-0 rounded-md" aria-hidden="true">
-        <rect width="64" height="40" rx="6" fill="#0F172A" />
-        <rect x="8" y="11" width="16" height="9" rx="2.5" fill="#93C5FD" opacity="0.85" />
-        <circle cx="50" cy="26" r="5" fill="#3B82F6" opacity="0.9" />
-        <rect x="8" y="26" width="24" height="4" rx="2" fill="#E2E8F0" opacity="0.72" />
+        <rect width="64" height="40" rx="5" fill="#263544" />
+        <rect x="8" y="11" width="16" height="9" rx="2.5" fill="#B2C5FF" opacity="0.85" />
+        <circle cx="50" cy="26" r="5" fill="#2E6DEC" opacity="0.9" />
+        <rect x="8" y="26" width="24" height="4" rx="2" fill="#E8F2FF" opacity="0.75" />
       </svg>
     );
   }
   if (type === 'credit-card') {
     return (
       <svg viewBox="0 0 64 40" className="w-14 h-9 shrink-0 rounded-md" aria-hidden="true">
-        <rect width="64" height="40" rx="6" fill="#BE123C" />
-        <circle cx="46" cy="14" r="6" fill="#FDA4AF" opacity="0.85" />
+        <rect width="64" height="40" rx="5" fill="#BA1A1A" />
+        <circle cx="46" cy="14" r="6" fill="#FFDAD6" opacity="0.85" />
         <circle cx="52" cy="14" r="6" fill="#FFFFFF" opacity="0.55" />
-        <rect x="8" y="26" width="26" height="4" rx="2" fill="#FFE4E6" opacity="0.82" />
+        <rect x="8" y="26" width="26" height="4" rx="2" fill="#FFDAD6" opacity="0.82" />
       </svg>
     );
   }
   if (type === 'paylater') {
     return (
       <svg viewBox="0 0 64 40" className="w-14 h-9 shrink-0 rounded-md" aria-hidden="true">
-        <rect width="64" height="40" rx="6" fill="#B45309" />
+        <rect width="64" height="40" rx="5" fill="#B45309" />
         <rect x="8" y="10" width="14" height="10" rx="2" fill="#FEF3C7" opacity="0.88" />
         <circle cx="50" cy="15" r="5" fill="#FDE68A" opacity="0.75" />
         <rect x="8" y="26" width="26" height="4" rx="2" fill="#FEF3C7" opacity="0.78" />
@@ -126,10 +126,10 @@ const MiniAccountCardArtwork: React.FC<{ type: AccountType }> = ({ type }) => {
   }
   return (
     <svg viewBox="0 0 64 40" className="w-14 h-9 shrink-0 rounded-md" aria-hidden="true">
-      <rect width="64" height="40" rx="6" fill="#1D4ED8" />
-      <circle cx="46" cy="14" r="6" fill="#BFDBFE" opacity="0.88" />
+      <rect width="64" height="40" rx="5" fill="#0054CD" />
+      <circle cx="46" cy="14" r="6" fill="#B2C5FF" opacity="0.85" />
       <circle cx="52" cy="14" r="6" fill="#FFFFFF" opacity="0.55" />
-      <rect x="8" y="26" width="24" height="4" rx="2" fill="#EFF6FF" opacity="0.82" />
+      <rect x="8" y="26" width="22" height="4" rx="2" fill="#E8F2FF" opacity="0.8" />
     </svg>
   );
 };
@@ -555,25 +555,25 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {/* Main 12-Column Master-Detail Layout (4 cols Accounts + 8 cols Transaction History) */}
       <section
         aria-label="Daftar rekening dan riwayat transaksi"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start"
       >
         {/* Left 4 cols: Accounts Card */}
-        <article className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+        <article className="lg:col-span-4 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
           <header className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Rekening &amp; Dompet</h2>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <h2 className="font-headline text-lg font-semibold text-light-on-surface">Rekening &amp; Dompet</h2>
+              <p className="text-xs text-light-on-surface-variant mt-0.5">
                 Pilih rekening untuk melihat detail &amp; mutasi.
               </p>
             </div>
-            <span className="text-xs font-semibold text-slate-600 shrink-0 tabular-nums">
+            <span className="text-xs font-semibold text-light-on-surface-variant shrink-0 tabular-nums">
               {accounts.length} aktif
             </span>
           </header>
 
           <div className="flex flex-col gap-3">
             {accounts.length === 0 ? (
-              <div className="p-5 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-center text-xs text-slate-600">
+              <div className="p-5 rounded-md border border-dashed border-light-outline-variant bg-light-surface-container-low/60 text-center text-xs text-light-on-surface-variant">
                 Belum ada rekening terdaftar. Tambahkan rekening pertama Anda di bawah ini.
               </div>
             ) : (
@@ -595,21 +595,21 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 const isSelected = selectedAccountId === acc.id;
 
                 let statusLabel = 'Aktif';
-                let dotColor = 'bg-emerald-600';
-                let textStatusColor = 'text-emerald-700';
+                let dotColor = 'bg-success';
+                let textStatusColor = 'text-light-secondary';
 
                 if (isOverlimit) {
                   statusLabel = 'Overlimit';
-                  dotColor = 'bg-rose-600';
-                  textStatusColor = 'text-rose-700';
+                  dotColor = 'bg-light-error';
+                  textStatusColor = 'text-light-error';
                 } else if (isCredit) {
                   statusLabel = isReconciled ? 'Saldo Sesuai' : 'Perlu Dicek';
-                  dotColor = isReconciled ? 'bg-emerald-600' : 'bg-amber-600';
-                  textStatusColor = isReconciled ? 'text-emerald-700' : 'text-amber-800';
+                  dotColor = isReconciled ? 'bg-success' : 'bg-warning';
+                  textStatusColor = isReconciled ? 'text-light-secondary' : 'text-warning';
                 } else if (!isReconciled) {
                   statusLabel = 'Selisih Saldo';
-                  dotColor = 'bg-amber-600';
-                  textStatusColor = 'text-amber-800';
+                  dotColor = 'bg-warning';
+                  textStatusColor = 'text-warning';
                 }
 
                 const isForeignWallet = !isCredit && acc.currency && acc.currency !== 'IDR';
@@ -637,18 +637,18 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       setShowAllTxRows(false);
                       setSelectedAccountId(isSelected ? null : acc.id);
                     }}
-                    className={`w-full text-left p-3.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    className={`w-full text-left p-gutter-md rounded-md border transition-colors duration-state-change cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-50/45 ring-1 ring-blue-600/20'
+                        ? 'border-light-primary bg-light-surface-container-low ring-1 ring-light-primary/20'
                         : isOverlimit
-                        ? 'border-rose-300 bg-rose-50/30 hover:bg-rose-50/60'
-                        : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300'
+                        ? 'border-light-error/40 bg-light-error-container/30 hover:bg-light-error-container/50'
+                        : 'border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low/50'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <MiniAccountCardArtwork type={acc.type} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-slate-900 truncate">
+                        <p className="font-headline text-sm font-semibold text-light-on-surface truncate">
                           {acc.name}
                         </p>
                         <div className={`inline-flex items-center gap-1.5 mt-0.5 ${textStatusColor}`}>
@@ -656,20 +656,20 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`}
                             aria-hidden="true"
                           />
-                          <span className="text-xs font-medium truncate">{statusLabel}</span>
+                          <span className="text-xs font-semibold truncate">{statusLabel}</span>
                         </div>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
                       <p
-                        className={`text-sm font-bold font-mono tabular-nums ${
-                          acc.currentBalance < 0 ? 'text-rose-700' : 'text-slate-900'
+                        className={`font-headline text-sm font-semibold tabular-nums ${
+                          acc.currentBalance < 0 ? 'text-light-error' : 'text-light-on-surface'
                         }`}
                       >
                         {primaryBalanceText}
                       </p>
-                      <p className="text-xs text-slate-600 truncate max-w-[135px]">
+                      <p className="text-xs text-light-on-surface-variant truncate max-w-[135px]">
                         {secondarySubText}
                       </p>
                     </div>
@@ -682,24 +682,24 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="w-full p-4 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-400 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              className="w-full p-gutter-md rounded-md border border-dashed border-light-outline-variant bg-light-surface-container-low/50 hover:bg-light-surface-container-low cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
             >
               <span className="flex flex-col items-center justify-center gap-1.5 text-center">
-                <span className="w-8 h-8 rounded-full bg-[#0F172A] text-white inline-flex items-center justify-center">
+                <span className="w-8 h-8 rounded-full bg-sidebar-bg text-sidebar-text inline-flex items-center justify-center">
                   <Plus className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="text-xs font-semibold text-slate-700">Tambah Rekening</span>
+                <span className="text-xs font-semibold text-light-on-surface-variant">Tambah Rekening</span>
               </span>
             </button>
           </div>
         </article>
 
         {/* Right 8 cols: Account Detail Controls + Transaction History Table */}
-        <article className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <header className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <article className="lg:col-span-8 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg overflow-hidden">
+          <header className="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 truncate">
+                <h2 className="font-headline text-xl font-semibold text-light-on-surface truncate">
                   {selectedAccount
                     ? `Riwayat Transaksi: ${selectedAccount.name}`
                     : 'Riwayat Transaksi Semua Rekening'}
@@ -712,13 +712,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       setPayingId(null);
                       setSelectedAccountId(null);
                     }}
-                    className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-light-surface-container-low hover:bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant text-xs font-semibold transition-colors duration-state-change cursor-pointer"
                   >
                     Tampilkan Semua
                   </button>
                 )}
               </div>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-light-on-surface-variant mt-0.5">
                 {filteredTxs.length} transaksi tercatat
                 {selectedAccount ? ` pada ${getAccountTypeLabel(selectedAccount.type)}` : ' di seluruh dompet dan rekening'}
               </p>
@@ -728,7 +728,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               <button
                 type="button"
                 onClick={() => workspaceActions.setActiveTab('transactions')}
-                className="inline-flex items-center gap-1.5 min-h-[38px] max-sm:min-h-[44px] px-3.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-blue-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="inline-flex items-center gap-1.5 min-h-[38px] max-sm:min-h-[44px] px-gutter-md py-1.5 rounded-md bg-light-surface-container-low hover:bg-light-surface-container text-light-primary border border-light-outline-variant text-xs font-semibold transition-colors duration-state-change cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
               >
                 <span>Buka Buku Transaksi</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1228,25 +1228,25 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             ) : (
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200">
-                    <th className="px-5 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                  <tr className="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <th className="px-gutter-lg py-gutter-sm text-xs font-semibold text-light-on-surface-variant uppercase tracking-wider">
                       Tanggal
                     </th>
-                    <th className="px-5 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-gutter-lg py-gutter-sm text-xs font-semibold text-light-on-surface-variant uppercase tracking-wider">
                       Keterangan
                     </th>
-                    <th className="px-5 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-gutter-lg py-gutter-sm text-xs font-semibold text-light-on-surface-variant uppercase tracking-wider">
                       Kategori
                     </th>
-                    <th className="px-5 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                    <th className="px-gutter-lg py-gutter-sm text-xs font-semibold text-light-on-surface-variant uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-5 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider text-right">
+                    <th className="px-gutter-lg py-gutter-sm text-xs font-semibold text-light-on-surface-variant uppercase tracking-wider text-right">
                       Nominal
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-light-outline-variant">
                   {visibleTxs.map((tx) => {
                     const isCreditRepayForSelected = Boolean(
                       selectedAccount &&
@@ -1258,47 +1258,47 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     const txAccount = accountMap.get(tx.accountId);
 
                     let badgeText = 'Keluar';
-                    let badgeClass = 'bg-slate-100 text-slate-700 border border-slate-200';
+                    let badgeClass = 'bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant';
                     if (tx.isAdjustment) {
                       badgeText = uiMode === 'advanced' ? 'Penyesuaian' : 'Koreksi';
-                      badgeClass = 'bg-amber-50 text-amber-800 border border-amber-200';
+                      badgeClass = 'bg-warning text-on-warning';
                     } else if (isCreditRepayForSelected) {
                       badgeText = 'Pelunasan';
-                      badgeClass = 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+                      badgeClass = 'bg-success text-on-success';
                     } else if (tx.type === 'income') {
                       badgeText = 'Masuk';
-                      badgeClass = 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+                      badgeClass = 'bg-success text-on-success';
                     } else if (tx.type === 'saving') {
                       badgeText = 'Tabungan';
-                      badgeClass = 'bg-blue-50 text-blue-800 border border-blue-200';
+                      badgeClass = 'bg-info text-on-info';
                     } else if (tx.type === 'investment') {
                       badgeText = 'Investasi';
-                      badgeClass = 'bg-blue-50 text-blue-800 border border-blue-200';
+                      badgeClass = 'bg-info text-on-info';
                     }
 
                     return (
                       <tr
                         key={tx.id}
-                        className="hover:bg-slate-50/80 transition-colors"
+                        className="hover:bg-light-surface-container-low/50 transition-colors duration-state-change"
                       >
-                        <td className="px-5 py-3.5 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                        <td className="px-gutter-lg py-gutter-md font-mono text-xs text-light-on-surface tabular-nums whitespace-nowrap">
                           {tx.date}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="px-gutter-lg py-gutter-md">
                           <p
-                            className="text-sm font-medium text-slate-900 truncate max-w-[240px]"
+                            className="text-sm font-medium text-light-on-surface truncate max-w-[240px]"
                             title={tx.description || tx.category}
                           >
                             {tx.description || tx.category}
                           </p>
                           {!selectedAccount && txAccount && (
-                            <p className="text-xs text-slate-600 mt-0.5 truncate max-w-[240px]">
+                            <p className="text-xs text-light-on-surface-variant mt-0.5 truncate max-w-[240px]">
                               {txAccount.name}
                             </p>
                           )}
                         </td>
-                        <td className="px-5 py-3.5">
-                          <span className="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium whitespace-nowrap">
+                        <td className="px-gutter-lg py-gutter-md">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-light-on-surface-variant font-medium whitespace-nowrap">
                             <CategoryIconBadge
                               categoryName={tx.category}
                               transactionType={tx.type}
@@ -1307,7 +1307,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             <span className="truncate max-w-[150px]">{tx.category}</span>
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap">
+                        <td className="px-gutter-lg py-gutter-md whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}`}
                           >
@@ -1315,8 +1315,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           </span>
                         </td>
                         <td
-                          className={`px-5 py-3.5 font-mono text-sm font-semibold text-right tabular-nums whitespace-nowrap ${
-                            isInflow ? 'text-emerald-700' : 'text-slate-900'
+                          className={`px-gutter-lg py-gutter-md font-mono text-xs font-medium text-right tabular-nums whitespace-nowrap ${
+                            isInflow ? 'text-light-secondary' : 'text-light-on-surface'
                           }`}
                         >
                           {isInflow ? '+' : '-'}

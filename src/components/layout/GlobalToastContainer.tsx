@@ -17,20 +17,20 @@ export const GlobalToastContainer: React.FC = () => {
   return (
     <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm sm:max-w-md w-full px-3 pointer-events-none">
       {toasts.map((toast) => {
-        let bgColor = 'bg-slate-900/95 border-slate-700 text-slate-100';
+        let bgColor = 'bg-light-inverse-surface/95 border-sidebar-border text-light-inverse-on-surface';
         let IconComponent = Info;
-        let iconColor = 'text-blue-400';
+        let iconColor = 'text-light-inverse-primary';
 
         if (toast.type === 'success') {
-          bgColor = 'bg-slate-900/95 border-emerald-500/50 text-slate-100 shadow-emerald-950/20';
+          bgColor = 'bg-light-inverse-surface/95 border-emerald-500/50 text-light-inverse-on-surface shadow-emerald-950/20';
           IconComponent = CheckCircle2;
           iconColor = 'text-emerald-400';
         } else if (toast.type === 'error') {
-          bgColor = 'bg-slate-900/95 border-rose-500/60 text-slate-100 shadow-rose-950/20';
+          bgColor = 'bg-light-inverse-surface/95 border-rose-500/60 text-light-inverse-on-surface shadow-rose-950/20';
           IconComponent = AlertCircle;
           iconColor = 'text-rose-400';
         } else if (toast.type === 'warning') {
-          bgColor = 'bg-slate-900/95 border-amber-500/50 text-slate-100 shadow-amber-950/20';
+          bgColor = 'bg-light-inverse-surface/95 border-amber-500/50 text-light-inverse-on-surface shadow-amber-950/20';
           IconComponent = AlertTriangle;
           iconColor = 'text-amber-400';
         }

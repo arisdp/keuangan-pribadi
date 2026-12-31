@@ -1,36 +1,108 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-sans: "Commissioner", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-headline: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-label: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-success: #15803d;
+  --color-on-success: #ffffff;
+  --color-warning: #b45309;
+  --color-on-warning: #ffffff;
+  --color-info: #0369a1;
+  --color-on-info: #ffffff;
+
+  --color-sidebar-bg: #263544;
+  --color-sidebar-surface: #1d2a37;
+  --color-sidebar-text: #e9eff5;
+  --color-sidebar-muted: #a9b7d0;
+  --color-sidebar-border: #324354;
+
+  --color-light-primary: #0054cd;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-container: #2e6dec;
+  --color-light-on-primary-container: #fefcff;
+  --color-light-secondary: #006b58;
+  --color-light-on-secondary: #ffffff;
+  --color-light-secondary-container: #6cf7d4;
+  --color-light-on-secondary-container: #00705c;
+  --color-light-tertiary: #934600;
+  --color-light-on-tertiary: #ffffff;
+  --color-light-tertiary-container: #b95a00;
+  --color-light-on-tertiary-container: #fffbff;
+  --color-light-error: #ba1a1a;
+  --color-light-on-error: #ffffff;
+  --color-light-error-container: #ffdad6;
+  --color-light-on-error-container: #93000a;
+  --color-light-background: #f7f9ff;
+  --color-light-on-background: #0d1d2b;
+  --color-light-surface: #f7f9ff;
+  --color-light-surface-dim: #ccdcef;
+  --color-light-surface-bright: #f7f9ff;
+  --color-light-surface-container-lowest: #ffffff;
+  --color-light-surface-container-low: #edf4ff;
+  --color-light-surface-container: #e3efff;
+  --color-light-surface-container-high: #daeafe;
+  --color-light-surface-container-highest: #d4e4f8;
+  --color-light-on-surface: #0d1d2b;
+  --color-light-surface-variant: #dfe2f3;
+  --color-light-on-surface-variant: #424654;
+  --color-light-outline: #737786;
+  --color-light-outline-variant: #c3c6d7;
+  --color-light-inverse-surface: #233241;
+  --color-light-inverse-on-surface: #e8f2ff;
+  --color-light-inverse-primary: #b2c5ff;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 32px;
+  --spacing-page-margin: 24px;
+
+  --transition-duration-state-change: 100ms;
+  --transition-duration-surface-enter: 200ms;
+  --transition-duration-surface-exit: 150ms;
 }
 
 :root {
-  --nw-nav-bg: #0f172a;
-  --nw-nav-bg-deep: #020617;
-  --nw-on-nav: #f8fafc;
-  --nw-nav-muted: #94a3b8;
-  --nw-nav-active: #1e293b;
-  --nw-primary: #1d4ed8;
-  --nw-primary-container: #2563eb;
-  --nw-primary-tint: #eff6ff;
-  --nw-positive: #047857;
+  --nw-nav-bg: #263544;
+  --nw-nav-bg-deep: #1d2a37;
+  --nw-on-nav: #e9eff5;
+  --nw-nav-muted: #a9b7d0;
+  --nw-nav-active: #1d2a37;
+  --nw-primary: #0054cd;
+  --nw-primary-container: #2e6dec;
+  --nw-primary-tint: #edf4ff;
+  --nw-secondary: #006b58;
+  --nw-secondary-container: #6cf7d4;
+  --nw-positive: #15803d;
   --nw-positive-container: #ecfdf5;
   --nw-warning: #b45309;
   --nw-warning-container: #fffbeb;
-  --nw-negative: #be123c;
-  --nw-negative-container: #fff1f2;
-  --nw-bg: #f8fafc;
+  --nw-info: #0369a1;
+  --nw-negative: #ba1a1a;
+  --nw-negative-container: #ffdad6;
+  --nw-bg: #f7f9ff;
   --nw-surface: #ffffff;
-  --nw-surface-low: #f1f5f9;
-  --nw-outline: #64748b;
-  --nw-outline-variant: #e2e8f0;
+  --nw-surface-low: #edf4ff;
+  --nw-on-surface: #0d1d2b;
+  --nw-on-surface-variant: #424654;
+  --nw-outline: #737786;
+  --nw-outline-variant: #c3c6d7;
 }
 
 @layer base {
   *, ::before, ::after {
     box-sizing: border-box;
+  }
+
+  [hidden] {
+    display: none !important;
   }
 
   html, body {
@@ -41,13 +113,13 @@
     overflow-x: hidden;
     font-family: var(--font-sans);
     background-color: var(--nw-bg);
-    color: var(--nw-nav-bg);
+    color: var(--nw-on-surface);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4 {
-    font-family: var(--font-display);
+    font-family: var(--font-headline);
   }
 
   .font-mono {
@@ -76,7 +148,7 @@
   }
 
   :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid #0054cd;
     outline-offset: 2px;
   }
 }
@@ -113,7 +185,7 @@
 .sidebar-scroll {
   color-scheme: dark;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  scrollbar-color: rgba(169, 183, 208, 0.32) transparent;
   scrollbar-gutter: stable;
 }
 
@@ -126,21 +198,21 @@
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.22);
+  background-color: rgba(169, 183, 208, 0.24);
   border-radius: 9999px;
 }
 
 .sidebar-scroll:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.42);
+  background-color: rgba(169, 183, 208, 0.45);
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.62);
+  background-color: rgba(169, 183, 208, 0.65);
 }
 
 .workspace-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: #c3c6d7 transparent;
 }
 
 .workspace-scroll::-webkit-scrollbar {
@@ -152,14 +224,14 @@
 }
 
 .workspace-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: #c3c6d7;
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 .workspace-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: #737786;
 }
 
 @keyframes slideIn {
@@ -174,7 +246,7 @@
 }
 
 .animate-slide-in {
-  animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideIn 0.2s cubic-bezier(0.2, 0, 0, 1) forwards;
 }
 
 @keyframes fadeIn {
@@ -189,13 +261,13 @@
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.2s cubic-bezier(0.2, 0, 0, 1) forwards;
 }
 
 @keyframes highlightRow {
   0% {
-    background-color: rgba(37, 99, 235, 0.16);
-    box-shadow: inset 3px 0 0 0 #2563eb;
+    background-color: rgba(0, 84, 205, 0.14);
+    box-shadow: inset 3px 0 0 0 #0054cd;
   }
   100% {
     background-color: transparent;
@@ -204,7 +276,7 @@
 }
 
 .animate-highlight-row {
-  animation: highlightRow 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: highlightRow 2.4s cubic-bezier(0.2, 0, 0, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

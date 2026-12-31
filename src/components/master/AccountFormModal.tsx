@@ -162,13 +162,13 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-xl border border-slate-200 shadow-xl">
-        <div className="sticky top-0 z-10 bg-white px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+      <div className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-light-surface-container-lowest rounded-xl border border-light-outline-variant shadow-xl">
+        <div className="sticky top-0 z-10 bg-light-surface-container-lowest px-6 py-4 border-b border-light-outline-variant flex items-center justify-between gap-3">
           <div>
-            <h2 id="account-form-modal-title" className="text-base font-bold text-slate-900">
+            <h2 id="account-form-modal-title" className="font-headline text-base font-bold text-light-on-surface">
               Tambah Rekening Baru
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-light-on-surface-variant mt-0.5">
               Daftarkan rekening bank, dompet tunai, e-wallet, kartu kredit, atau PayLater.
             </p>
           </div>
@@ -176,7 +176,7 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup formulir tambah rekening"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
           >
             <X className="h-5 w-5" />
           </button>
@@ -443,24 +443,24 @@ export const AccountFormModal: React.FC<AccountFormModalProps> = ({
             </div>
           )}
 
-          <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-start gap-2.5">
-            <Info className="h-4 w-4 text-blue-700 shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="text-xs text-slate-600 leading-relaxed">
+          <div className="bg-light-surface-container-low p-3 rounded-lg border border-light-outline-variant flex items-start gap-2.5">
+            <Info className="h-4 w-4 text-light-primary shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-xs text-light-on-surface-variant leading-relaxed">
               Rekening baru otomatis muncul sebagai pilihan sumber atau tujuan dana pada form transaksi dan mutasi.
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-light-outline-variant">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low text-light-on-surface-variant text-xs font-semibold transition-colors duration-state-change cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-5 py-2 rounded-lg bg-light-primary hover:bg-light-primary-container text-light-on-primary text-xs font-semibold transition-colors duration-state-change cursor-pointer inline-flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Simpan Rekening

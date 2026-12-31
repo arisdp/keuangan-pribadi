@@ -62,11 +62,11 @@ export function AppShell() {
       <ErrorBoundary fallbackTitle="Layar Autentikasi Nusantara Wealth">
         <Suspense
           fallback={
-            <div className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center gap-3 p-6 text-slate-700 font-sans">
-              <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-display font-bold flex items-center justify-center">
+            <div className="min-h-dvh bg-light-background flex flex-col items-center justify-center gap-3 p-6 text-light-on-surface font-sans">
+              <div className="w-10 h-10 rounded-lg bg-sidebar-bg text-sidebar-text font-headline font-bold flex items-center justify-center">
                 N
               </div>
-              <p className="text-sm font-medium text-slate-600">
+              <p className="text-sm font-medium text-light-on-surface-variant">
                 Memuat halaman masuk Nusantara Wealth...
               </p>
             </div>
@@ -82,11 +82,11 @@ export function AppShell() {
     <ErrorBoundary fallbackTitle="Ruang Kerja Nusantara Wealth">
       <Suspense
         fallback={
-          <div className="min-h-dvh bg-slate-50 flex flex-col items-center justify-center gap-3 p-6 text-slate-700 font-sans">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-display font-bold flex items-center justify-center">
+          <div className="min-h-dvh bg-light-background flex flex-col items-center justify-center gap-3 p-6 text-light-on-surface font-sans">
+            <div className="w-10 h-10 rounded-lg bg-sidebar-bg text-sidebar-text font-headline font-bold flex items-center justify-center">
               N
             </div>
-            <p className="text-sm font-medium text-slate-600">
+            <p className="text-sm font-medium text-light-on-surface-variant">
               Memuat ruang kerja Nusantara Wealth...
             </p>
           </div>

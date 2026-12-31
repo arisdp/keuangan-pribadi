@@ -2179,7 +2179,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
   return (
     <WorkspaceProvider data={workspaceContextData} actions={workspaceContextActions}>
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-slate-50 grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-slate-900">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-light-background grid grid-cols-1 lg:grid-cols-[minmax(240px,260px)_minmax(0,1fr)] font-sans text-light-on-surface">
       <AppSidebar
         navGroups={NAV_GROUPS}
         openNavGroups={openNavGroups}
@@ -2240,7 +2240,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
 
         <main
           ref={mainScrollRef}
-          className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6 lg:px-7 lg:py-7 xl:px-8 bg-slate-50"
+          className="workspace-scroll min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-24 sm:px-5 sm:pt-6 lg:px-7 lg:py-7 xl:px-8 bg-light-surface"
         >
           <div className="w-full max-w-[1440px] mx-auto">
             {activeWorkspaceRole === 'auditor' && (
@@ -2753,7 +2753,7 @@ export default function App({ onLogout }: { onLogout?: () => void } = {}) {
           </div>
         </main>
 
-        <footer className="hidden lg:block bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500 font-medium shrink-0">
+        <footer className="hidden lg:block bg-light-surface-container-lowest border-t border-light-outline-variant py-3 text-center text-xs text-light-on-surface-variant font-medium shrink-0">
           <p>Nusantara Wealth · Pembukuan Keuangan Pribadi</p>
         </footer>
 
